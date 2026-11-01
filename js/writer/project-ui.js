@@ -16,16 +16,17 @@ const WriterProjectUI = (() => {
   const area = (name, label, value = '') => '<label>' + esc(label) + '<textarea name="' + name + '" rows="4">' + esc(value) + '</textarea></label>';
   function mount(host, api) {
     let mode = 'write', busy = false, filter = '', bibleId = '', noteId = '', report = '', compare = '', selectedSnapshot = '';
+    let outlineView = true;
     let splitRange = null;
     let commentRange = null;
     const sessionStart = Object.values(api.project().activity).reduce((sum, n) => sum + n, 0);
     const collapsed = new Set();
-    const panel = document.createElement('section'); panel.id = 'project-tool'; panel.className = 'project-tool'; panel.hidden = true;
+    const panel = document.createElement('section'); panel.id = 'project-tool'; panel.className = 'project-tool project-table-view'; panel.hidden = true;
     document.querySelector('.wr-mid').insertBefore(panel, document.querySelector('.wr-status'));
     const bar = document.createElement('div'); bar.className = 'project-mode-bar';
     bar.innerHTML = '<nav aria-label="Book workspace">' + MODES.map(([id, title]) => '<button type="button" data-project-mode="' + id + '"' + (id === 'write' ? ' aria-current="page"' : '') + '>' + title + '</button>').join('') + '</nav><input id="project-search" type="search" placeholder="Search your book…" aria-label="Search manuscript, notes and story bible"><select id="project-search-type" aria-label="Search area"><option value="all">All areas</option><option value="manuscript">Manuscript</option><option value="bible">Story Bible</option><option value="notes">Research notes</option><option value="attachment">Files</option></select><button type="button" data-project-action="help" aria-label="Book workspace help">?</button>';
     document.querySelector('.wr-top').after(bar);
-    host.innerHTML = '<header><img src="/img/more-logo.svg?v=cube-1" class="project-brand" alt="More"><span class="book-eyebrow">BOOK PROJECT · LOCAL FIRST</span><h2 id="project-title"></h2><p>Your words. Your book.</p></header>' +
+    host.innerHTML = '<header><img src="/img/more-logo.svg?v=cube-1" class="project-brand" alt="More"><span class="book-eyebrow">BOOK WORKSPACE</span><h2 id="project-title"></h2><p>Your words. Your book.</p></header>' +
       '<div class="project-actions"><button type="button" data-project-action="projects">Projects</button><button type="button" data-project-action="settings">Book settings</button></div>' +
       '<div class="project-tree-tools"><select id="project-add" aria-label="Add manuscript item"><option value="">＋ Add to book</option><option value="part">Part</option><option value="chapter">Chapter</option><option value="scene">Scene</option><optgroup label="Front matter"><option value="front|Title page">Title page</option><option value="front|Copyright">Copyright</option><option value="front|Contents">Table of contents</option><option value="front|Dedication">Dedication</option><option value="front|Preface">Preface</option></optgroup><optgroup label="Back matter"><option value="back|Acknowledgments">Acknowledgments</option><option value="back|About the author">About the author</option><option value="back|Appendix">Appendix</option></optgroup></select><button type="button" data-project-action="collapse" aria-label="Collapse or expand all branches">⇅</button></div>' +
       '<input id="project-filter" type="search" placeholder="Filter title, status, label or POV" aria-label="Filter manuscript tree"><div id="project-tree" class="project-tree" role="tree" aria-label="Manuscript structure"></div><div class="project-inspect" id="project-inspect"></div>' +
@@ -79,7 +80,7 @@ const WriterProjectUI = (() => {
       host.querySelector('#project-word-progress').value = project.target ? Math.min(100, total / project.target * 100) : 0;
       const path = []; let node = item;
       while (node) { path.unshift(node); node = project.nodes.find(n => n.id === node.parentId); }
-      crumb.innerHTML = '<span>' + esc(project.title) + '</span>' + path.map(n => '<span aria-hidden="true">›</span><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button>').join('') + '<span class="project-local-badge">Local project</span>';
+      crumb.innerHTML = '<span>' + esc(project.title) + '</span>' + path.map(n => '<span aria-hidden="true">›</span><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button>').join('') + '<span class="project-local-badge">On this device</span>';
       if (!host.querySelector('#project-inspect').contains(document.activeElement)) host.querySelector('#project-inspect').innerHTML = inspector(item);
       if (force && mode !== 'write') await renderView();
     }
@@ -92,10 +93,11 @@ const WriterProjectUI = (() => {
     function formCard(id, contents) { return '<form class="project-form-card" data-project-form="' + id + '">' + contents + '<button class="book-primary">Save</button></form>'; }
     async function renderView() {
       const p = api.project();
+      panel.classList.toggle('project-table-view', outlineView);
       if (mode === 'plan') {
         const beats = BEATS[p.structureTemplate] || [];
-        panel.innerHTML = headline('Plan the book', 'Keep the outline separate from the prose. Every card opens its own manuscript item.') +
-          '<div class="project-view-toolbar"><label>Structure overlay<select id="project-beats"><option value="">No overlay</option>' + Object.keys(BEATS).map(name => '<option' + (name === p.structureTemplate ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></label><button type="button" data-project-action="outline">Table view</button><button type="button" data-project-action="cards">Card view</button></div>' +
+        panel.innerHTML = headline('Plan the book', 'Keep the outline separate from the prose. Review structure, synopsis and status. Select a title to open its manuscript item.') +
+          '<div class="project-view-toolbar"><label>Structure overlay<select id="project-beats"><option value="">No overlay</option>' + Object.keys(BEATS).map(name => '<option' + (name === p.structureTemplate ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></label><button type="button" data-project-action="outline" aria-pressed="' + outlineView + '">Outline</button><button type="button" data-project-action="cards" aria-pressed="' + (!outlineView) + '">Board</button></div>' +
           (beats.length ? '<div class="project-beats">' + beats.map(beat => '<span><strong>' + esc(beat) + '</strong> ' + p.nodes.filter(n => n.beat === beat).length + '</span>').join('') + '</div>' : '') +
           '<div class="project-cards">' + P().ordered(p).map(n => '<article class="project-card"><span class="book-eyebrow">' + esc(n.kind) + ' · ' + esc(n.status) + '</span><h2><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button></h2><p>' + esc(n.synopsis || 'Add a synopsis in item details.') + '</p><footer>' + n.words + ' words' + (n.target ? ' / ' + n.target : '') + ' · ' + esc(n.pov || 'No POV') + '</footer>' + (beats.length ? '<label>Story beat<select data-project-beat="' + esc(n.id) + '"><option value="">Unassigned</option>' + beats.map(beat => '<option' + (n.beat === beat ? ' selected' : '') + '>' + esc(beat) + '</option>').join('') + '</select></label>' : '') + '</article>').join('') + '</div>';
       } else if (mode === 'bible') {
@@ -115,10 +117,20 @@ const WriterProjectUI = (() => {
       } else if (mode === 'progress') {
         const total = p.nodes.reduce((s, n) => s + (n.words || 0), 0), today = new Date().toLocaleDateString('en-CA'), daily = p.activity[today] || 0;
         const days = p.deadline ? Math.max(1, Math.ceil((new Date(p.deadline + 'T23:59:59') - Date.now()) / 86400000)) : 0;
-        panel.innerHTML = headline('A little further, every day', 'Track words added to the manuscript. Deleted words do not erase earlier writing activity.') +
-          '<div class="project-stat-cards"><article><small>MANUSCRIPT</small><strong>' + total.toLocaleString() + '</strong><span>of ' + Number(p.target).toLocaleString() + ' words</span></article><article><small>TODAY</small><strong>' + daily.toLocaleString() + '</strong><span>of ' + p.dailyGoal + ' words</span></article><article><small>THIS SESSION</small><strong>' + Math.max(0, Object.values(p.activity).reduce((s, n) => s + n, 0) - sessionStart).toLocaleString() + '</strong><span>of ' + p.sessionGoal + ' words</span></article><article><small>TO FINISH</small><strong>' + (days ? Math.ceil(Math.max(0, p.target - total) / days).toLocaleString() : '—') + '</strong><span>words / day' + (p.deadline ? ' before ' + esc(p.deadline) : ' · set a deadline') + '</span></article></div>' +
-          formCard('goals', field('target', 'Book word target', p.target, 'number') + field('dailyGoal', 'Daily word goal', p.dailyGoal, 'number') + field('sessionGoal', 'Session word goal', p.sessionGoal, 'number') + field('deadline', 'Deadline', p.deadline, 'date')) +
-          '<h2>Writing history</h2><div class="project-history-bars">' + Object.entries(p.activity).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 60).map(([date, count]) => '<div><span>' + esc(date) + '</span><meter min="0" max="' + Math.max(p.dailyGoal, count, 1) + '" value="' + count + '"></meter><strong>' + count + ' words</strong></div>').join('') + '</div><button type="button" data-project-action="csv">Export activity CSV</button>';
+        const session = Math.max(0, Object.values(p.activity).reduce((s, n) => s + n, 0) - sessionStart);
+        const percent = p.target > 0 ? Math.min(100, Math.round(total / p.target * 1000) / 10) : 0;
+        const activity = Object.entries(p.activity).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 60);
+        const stat = (label, value, detail) => '<div class="project-metric"><dt>' + label + '</dt><dd>' + value + '</dd><span>' + detail + '</span></div>';
+        panel.innerHTML = headline('Writing progress', 'A clear view of your manuscript, daily output and writing goals.') +
+          '<dl class="project-metrics" aria-label="Writing statistics">' +
+          stat('Manuscript', total.toLocaleString(), 'of ' + Number(p.target).toLocaleString() + ' words') +
+          stat('Today', daily.toLocaleString(), 'of ' + Number(p.dailyGoal).toLocaleString() + ' words') +
+          stat('This session', session.toLocaleString(), 'of ' + Number(p.sessionGoal).toLocaleString() + ' words') +
+          stat('Daily pace to finish', days ? Math.ceil(Math.max(0, p.target - total) / days).toLocaleString() : '—', p.deadline ? 'words / day · ' + esc(p.deadline) : 'Set a deadline below') + '</dl>' +
+          '<section class="project-completion" aria-label="Manuscript completion"><div><span>Manuscript completion</span><strong>' + percent + '%</strong></div><progress max="100" value="' + percent + '" aria-label="Manuscript completion">' + percent + '%</progress></section>' +
+          '<div class="project-progress-layout"><section class="project-activity"><div class="project-section-heading"><h2>Writing activity</h2><button type="button" data-project-action="csv">Export CSV</button></div><p class="project-hint">Words added each day. Deletions do not reduce recorded activity.</p>' +
+          '<div class="project-history-bars">' + (activity.length ? '<div class="project-history-labels"><span>Date</span><span>Daily output</span><span>Words</span></div>' + activity.map(([date, count]) => '<div><time datetime="' + esc(date) + '">' + esc(date) + '</time><meter aria-label="Words written on ' + esc(date) + '" min="0" max="' + Math.max(p.dailyGoal, count, 1) + '" value="' + count + '"></meter><strong>' + count.toLocaleString() + '</strong></div>').join('') : '<div class="project-empty-state"><strong>Your writing history starts here</strong><p>Write in any chapter or scene to record your first day of progress.</p></div>') + '</div></section>' +
+          '<section class="project-goals"><div class="project-section-heading"><h2>Writing goals</h2></div><p class="project-hint">Set a sustainable pace for your book.</p>' + formCard('goals', field('target', 'Manuscript target · words', p.target, 'number') + field('dailyGoal', 'Daily goal · words', p.dailyGoal, 'number') + field('sessionGoal', 'Session goal · words', p.sessionGoal, 'number') + field('deadline', 'Target completion date', p.deadline, 'date')) + '</section></div>';
       } else if (mode === 'revision') {
         const versions = (await P().all('snapshots', p.id)).filter(s => s.nodeId === api.activeId()).sort((a, b) => b.at - a.at);
         panel.innerHTML = headline('Revision desk', 'Snapshots belong to the selected manuscript item. Reports flag patterns; they never rewrite your prose.') +
@@ -197,8 +209,8 @@ const WriterProjectUI = (() => {
       else if (name === 'crutch') {
         await api.flush(); const docs = await P().all('scenes', p.id), terms = ['just', 'really', 'very', 'she saw', 'he felt'];
         report = '<h2>Crutch-word report</h2>' + terms.map(term => { const count = docs.reduce((sum, s) => sum + ((s.text || '').match(new RegExp('\\b' + term + '\\b', 'gi')) || []).length, 0); return '<p><strong>' + esc(term) + '</strong> · ' + count + ' occurrences</p>'; }).join('');
-      } else if (name === 'outline') { panel.classList.add('project-table-view'); }
-      else if (name === 'cards') panel.classList.remove('project-table-view');
+      } else if (name === 'outline') { outlineView = true; panel.classList.add('project-table-view'); }
+      else if (name === 'cards') { outlineView = false; panel.classList.remove('project-table-view'); }
     }
     async function submit(event) {
       const form = event.target.closest('form[data-project-form]'); if (!form) return;
