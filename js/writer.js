@@ -25,6 +25,10 @@
   const sceneRevisions = new Map();
   let projectDirty = false;
   let projectSaveError = null;
+  let projectPending = 0;
+  let projectProtection = null;
+  const blockedJournals = new Map();
+
   function projectQueue(action) {
     const next = projectWrites.then(action);
     projectWrites = next.catch(function (error) { setStatus(error.message || 'Could not save on this device'); });
@@ -32,19 +36,28 @@
   }
   function persistProject(label) {
     if (!projectState || !doc) return Promise.resolve();
-    if (!projectDirty && !label) return projectSaveError ? Promise.reject(projectSaveError) : projectWrites;
+    if (projectSaveError) {
+      const error = projectSaveError;
+      const blockedJournalId = blockedJournals.get(projectState.activeId) || WriterProject.uid('draft');
+      blockedJournals.set(projectState.activeId, blockedJournalId);
+      return WriterProject.stageDraft(projectState.project.id, projectState.activeId, doc, sceneRevisions.get(projectState.activeId) || 0, blockedJournalId).then(function () { if (bookWorkspace) bookWorkspace.protectionChanged(); throw error; });
+    }
+    if (!projectDirty && !label) return projectWrites.then(function () { if (projectSaveError) throw projectSaveError; });
     const projectId = projectState.project.id, nodeId = projectState.activeId;
     const draft = WriterProject.clone(doc);
-    projectDirty = false;
+    projectDirty = false; projectPending++;
+    const staged = WriterProject.stageDraft(projectId, nodeId, draft, sceneRevisions.get(nodeId) || 0).then(id => ({ id }), error => ({ error }));
     return projectQueue(async function () {
-      const result = await WriterProject.saveScene(projectId, nodeId, draft, sceneRevisions.get(nodeId) || 0, label);
+      const journal = await staged; if (journal.error) throw journal.error;
+      const result = await WriterProject.saveScene(projectId, nodeId, draft, sceneRevisions.get(nodeId) || 0, label, journal.id, blockedJournals.get(nodeId));
+      projectState.project = result.project;
       if (result.conflict) throw Error('This scene changed in another tab. Your local draft was saved as a recovery snapshot. Reopen the project to resolve it.');
       sceneRevisions.set(nodeId, result.scene.revision);
-      projectState.project = result.project;
+      blockedJournals.delete(nodeId);
       projectSaveError = null;
-      setStatus('Saved on this device');
+      setStatus(projectPending > 1 || projectDirty ? 'Saving…' : 'Saved on this device');
       if (bookWorkspace) bookWorkspace.refresh();
-    }).catch(function (error) { projectSaveError = error; projectDirty = true; throw error; });
+    }).catch(function (error) { projectSaveError = error; projectDirty = true; setStatus(error.message || 'Save interrupted — open Protection'); if (bookWorkspace) bookWorkspace.protectionChanged(); throw error; }).finally(function () { projectPending--; });
   }
   let saveTimer = null;
   let commentThreads = [];
@@ -312,14 +325,31 @@
       bookWorkspace = WriterProjectUI.mount(document.getElementById('book-sidebar'), {
         project: function () { return projectState.project; }, doc: function () { return doc; }, activeId: function () { return projectState.activeId; },
         select: selectProjectItem, flush: function () { return persistProject(); },
+        backupBundle: async function () {
+          let error; try { await persistProject(); } catch (failure) { error = failure; }
+          const bundle = await WriterProject.archive(projectState.project);
+          if (error) bundle.drafts.push(emergencyProjectDraft()); return bundle;
+        },
+        protection: function () { return projectProtection; }, saveError: function () { return projectSaveError?.message || ''; },
+        retrySave: function () { projectSaveError = null; projectDirty = true; return persistProject(); },
+        history: async function (direction) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.history(projectState.project, direction); projectState.project = result.project; if (!result.project.nodes.some(n => n.id === projectState.activeId)) projectState.activeId = result.id; }); await reloadProjectItem(); },
+        remove: async function (id) { await persistProject(); await projectQueue(async function () { projectState.project = await WriterProject.remove(projectState.project, id); }); await reloadProjectItem(); },
+        restoreDeleted: async function (id) { await persistProject(); await projectQueue(async function () { projectState.project = await WriterProject.restoreDeleted(projectState.project, id); }); await reloadProjectItem(); },
+        recover: async function (store, id) {
+          // A failed current save is already retained by the journal/recovery snapshot. Keep it; never overwrite its source.
+          if (!projectSaveError) await persistProject(); else { await persistProject().catch(function () {}); await projectWrites; }
+          let recovered; await projectQueue(async function () { recovered = await WriterProject.recover(projectState.project, store, id); projectState.project = recovered.project; });
+          projectSaveError = null; projectDirty = false; projectState.activeId = recovered.id; await reloadProjectItem();
+        },
+        attach: async function (file) { await persistProject(); await projectQueue(async function () { await WriterProject.attach(projectState.project.id, file); projectState.project = await WriterProject.get('projects', projectState.project.id); }); },
         replaceDoc: function (next) { doc = next; editor.replaceDocument(next); },
         renameProject: function () { fileName = projectState.project.title; if (el.title) el.title.value = fileName; },
         update: async function (mutate) { await persistProject(); return projectQueue(async function () { projectState.project = await WriterProject.update(projectState.project, mutate); }); },
         add: async function (kind, title, parentId) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.add(projectState.project, kind, title, parentId); projectState.project = result.project; }); await selectProjectItem(projectState.project.nodes[projectState.project.nodes.length - 1].id); },
         snapshot: function (label) { return persistProject(label); },
         duplicate: duplicateProjectItem,
-        split: async function (title, range) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.split(projectState.project, projectState.activeId, range, title); projectState.project = result.project; const old = await WriterProject.get('scenes', projectState.activeId); sceneRevisions.set(old.id, old.revision); }); const currentIndex = projectState.project.nodes.findIndex(n => n.id === projectState.activeId); await selectProjectItem(projectState.project.nodes[currentIndex + 1].id); },
-        merge: async function () { await persistProject(); await projectQueue(async function () { const result = await WriterProject.merge(projectState.project, projectState.activeId); projectState.project = result.project; const row = await WriterProject.get('scenes', result.id); sceneRevisions.set(result.id, row.revision); doc = row.doc; editor.switchDocument(doc, result.id); }); },
+        split: async function (title, range) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.split(projectState.project, projectState.activeId, range, title); projectState.project = result.project; const old = await WriterProject.get('scenes', projectState.activeId); sceneRevisions.set(old.id, old.revision); editor.clearDocumentHistories(); }); const currentIndex = projectState.project.nodes.findIndex(n => n.id === projectState.activeId); await selectProjectItem(projectState.project.nodes[currentIndex + 1].id); },
+        merge: async function () { await persistProject(); await projectQueue(async function () { const result = await WriterProject.merge(projectState.project, projectState.activeId); projectState.project = result.project; const row = await WriterProject.get('scenes', result.id); sceneRevisions.set(result.id, row.revision); doc = row.doc; editor.clearDocumentHistories(); editor.switchDocument(doc, result.id); }); },
         selection: function () { return editor.selectionRange(); },
         cover: async function (file, src, aspect) {
           await persistProject(); await projectQueue(async function () { const result = await WriterProject.cover(projectState.project, file, src, aspect); projectState.project = result.project; });
@@ -385,6 +415,19 @@
     return parts;
   }
 
+  function emergencyProjectDraft() {
+    return { id: WriterProject.uid('draft'), projectId: projectState.project.id, nodeId: projectState.activeId,
+      doc: WriterProject.clone(doc), baseRevision: sceneRevisions.get(projectState.activeId) || 0, at: Date.now(), label: 'Unsaved editor draft' };
+  }
+  async function reloadProjectItem() {
+    const active = projectState.project.nodes.find(n => n.id === projectState.activeId) || projectState.project.nodes.find(n => n.kind === 'scene') || projectState.project.nodes[0];
+    if (!active) throw Error('No manuscript item is available.');
+    const scene = await WriterProject.get('scenes', active.id); if (!scene) throw Error('Manuscript item missing. Restore a project backup.');
+    projectState.activeId = active.id; sceneRevisions.set(active.id, scene.revision); doc = scene.doc;
+    projectDirty = false; editor.clearDocumentHistories(); editor.switchDocument(doc, active.id);
+    try { localStorage.setItem('more_book_active:' + projectState.project.id, active.id); } catch (_) {}
+    if (bookWorkspace) bookWorkspace.refresh(); refreshStats();
+  }
   async function selectProjectItem(id) {
     if (!projectState || id === projectState.activeId) return;
     await persistProject();
@@ -553,6 +596,8 @@
         fileId = project.id; fileName = project.title; doc = scene.doc;
         history.replaceState(null, '', 'writer.html#project=' + encodeURIComponent(project.id));
         mountEditor(); setStatus('Saved on this device');
+        projectProtection = WriterProtection.start(() => projectState.project, () => persistProject(), () => { if (bookWorkspace) bookWorkspace.protectionChanged(); }, emergencyProjectDraft);
+        bookWorkspace.protectionChanged();
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/writer-book-sw.js').catch(function () { /* Project data still works in the loaded tab; shell caching needs HTTPS or localhost. */ });
         if (window.moreLoad) moreLoad.done();
       } catch (error) { setStatus(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message }); }
@@ -1225,6 +1270,8 @@
         location.hash = 'project=' + created.id; location.reload();
       } catch (error) { await MoreDialog.alert(error.message); }
     });
+    window.addEventListener('beforeunload', function (event) { if (projectState && (projectDirty || projectPending || projectSaveError)) { event.preventDefault(); event.returnValue = ''; } });
+    window.addEventListener('pagehide', function () { if (projectState && doc) persistProject().catch(function () {}); });
     window.addEventListener('blur', function () { if (doc) save().catch(function () {}); });
     document.addEventListener('visibilitychange', function () { if (document.hidden && doc) save().catch(function () {}); });
     if (el.title) {

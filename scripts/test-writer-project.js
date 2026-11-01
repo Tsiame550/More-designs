@@ -48,6 +48,7 @@ const Zip = require('adm-zip');
       const hits = await P.search(project, 'lantern');
       check(hits.some(h => h.type === 'bible') && hits.some(h => h.type === 'notes'), 'global search covers bible and notes');
       await P.attach(project.id, new File(['Research attachment bytes'], 'reference.txt', { type: 'text/plain' }));
+      project = await P.get('projects', project.id);
       const coverSource = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
       const artwork = new File([Uint8Array.from(atob(coverSource.split(',')[1]), c => c.charCodeAt(0))], 'cover.png', { type: 'image/png' });
       const covered = await P.cover(project, artwork, coverSource, 1); project = covered.project;

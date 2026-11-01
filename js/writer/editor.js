@@ -2225,6 +2225,7 @@ const WriterEditor = (() => {
     return {
       setDoc: setDoc,
       switchDocument: switchDocument,
+      clearDocumentHistories: function () { documentHistories.clear(); state.hist = H().create(); },
       getFocusId: function () { return state.focusId || ''; },
       getDoc: getDoc,
       replaceDocument: replaceDocument,

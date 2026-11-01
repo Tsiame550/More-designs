@@ -8,16 +8,20 @@ const WriterProject = (() => {
   let database;
   function open() {
     if (!database) database = new Promise((resolve, reject) => {
-      const request = indexedDB.open('more_books_v1', 1);
+      const request = indexedDB.open('more_books_v1', 2);
       request.onupgradeneeded = () => {
         const db = request.result;
-        db.createObjectStore('projects', { keyPath: 'id' });
-        for (const name of ['scenes', 'snapshots', 'attachments']) {
+        if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+        for (const name of ['scenes', 'snapshots', 'attachments', 'operations', 'drafts']) {
+          if (db.objectStoreNames.contains(name)) continue;
           const store = db.createObjectStore(name, { keyPath: 'id' });
           store.createIndex('projectId', 'projectId');
         }
+        if (!db.objectStoreNames.contains('protection')) db.createObjectStore('protection', { keyPath: 'id' });
       };
-      request.onsuccess = () => resolve(request.result);
+      let blocked = false;
+      request.onblocked = () => { blocked = true; database = null; reject(Error('Close other Writer tabs and reopen this book to finish the storage upgrade. Your books have been kept.')); };
+      request.onsuccess = () => { if (blocked) { request.result.close(); return; } request.result.onversionchange = () => { request.result.close(); database = null; }; resolve(request.result); };
       request.onerror = () => { database = null; reject(request.error); };
     });
     return database;
@@ -74,6 +78,106 @@ const WriterProject = (() => {
     next.nodes.splice(before < 0 ? next.nodes.length : before, 0, item);
     return next;
   }
+  function structure(project) { return { nodes: clone(project.nodes), trash: clone(project.trash || []) }; }
+  function structureKey(value) {
+    const clean = clone(value);
+    for (const n of [...clean.nodes, ...clean.trash.flatMap(t => t.nodes)]) { delete n.words; delete n.revision; delete n.depth; }
+    return JSON.stringify(clean);
+  }
+  async function recordOperation(stores, before, after, label, documentsBefore = [], documentsAfter = []) {
+    if (structureKey(structure(before)) === structureKey(structure(after)) && !documentsAfter.length) return;
+    for (const id of after.historyRedo || []) await req(stores.operations.delete(id));
+    const operation = { id: uid('operation'), projectId: after.id, label, at: Date.now(), before: structure(before), after: structure(after), documentsBefore, documentsAfter };
+    await req(stores.operations.add(operation));
+    after.historyUndo = [...(after.historyUndo || []), operation.id]; after.historyRedo = [];
+    for (const id of after.historyUndo.splice(0, Math.max(0, after.historyUndo.length - 30))) await req(stores.operations.delete(id));
+  }
+  async function history(project, direction) {
+    if (!['undo', 'redo'].includes(direction)) throw Error('Choose undo or redo.');
+    return transaction(['projects', 'scenes', 'operations', 'snapshots'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id));
+      if (!current || current.revision !== project.revision) throw Error('This book changed in another tab. Reopen it before using structural undo.');
+      const from = direction === 'undo' ? 'historyUndo' : 'historyRedo', to = direction === 'undo' ? 'historyRedo' : 'historyUndo';
+      const id = (current[from] || []).at(-1), op = id && await req(stores.operations.get(id));
+      if (!op) throw Error('No structural changes to ' + direction + '.');
+      const expected = direction === 'undo' ? op.after : op.before, target = direction === 'undo' ? op.before : op.after;
+      if (structureKey(structure(current)) !== structureKey(expected)) throw Error('The manuscript structure has newer changes. Restore the required items from Protection instead.');
+      const expectedDocs = direction === 'undo' ? op.documentsAfter : op.documentsBefore;
+      for (const record of expectedDocs) {
+        const latest = await req(stores.scenes.get(record.id));
+        if (!latest || JSON.stringify(latest.doc) !== JSON.stringify(record.doc)) throw Error('A scene has newer writing. Structural ' + direction + ' was stopped to protect it. Save a copy of that writing before reverting this operation.');
+      }
+      const nextDocs = direction === 'undo' ? op.documentsBefore : op.documentsAfter;
+      const records = new Map();
+      for (const item of [...current.nodes, ...target.nodes]) if (!records.has(item.id)) records.set(item.id, await req(stores.scenes.get(item.id)));
+      // Even a newly created scene removed by undo remains recoverable as a snapshot.
+      for (const previous of expectedDocs) {
+        const latest = records.get(previous.id) || await req(stores.scenes.get(previous.id));
+        if (latest) await req(stores.snapshots.add({ id: uid('snapshot'), projectId: current.id, nodeId: latest.id, doc: latest.doc, label: 'Before structural ' + direction + ' — ' + op.label, kind: target.nodes.some(n => n.id === latest.id) ? 'manual' : 'recovery', at: Date.now() }));
+      }
+      for (const record of nextDocs) {
+        const latest = records.get(record.id) || await req(stores.scenes.get(record.id));
+        const restored = { ...record, projectId: current.id, revision: (latest?.revision || 0) + 1, updatedAt: Date.now() };
+        await req(stores.scenes.put(restored)); records.set(record.id, restored);
+      }
+      current.nodes = clone(target.nodes).map(n => {
+        const record = records.get(n.id); if (!record) throw Error('A manuscript record is missing. Restore a project backup.');
+        return { ...n, words: words(record.doc), revision: record.revision };
+      });
+      current.trash = clone(target.trash); current[from].pop(); current[to] = [...(current[to] || []), id];
+      current.revision++; current.updatedAt = Date.now(); await req(stores.projects.put(current));
+      return { project: current, label: op.label, id: nextDocs.find(d => current.nodes.some(n => n.id === d.id))?.id || current.nodes[0]?.id };
+    });
+  }
+  async function remove(project, id) {
+    return update(project, next => {
+      const root = next.nodes.find(n => n.id === id); if (!root) throw Error('Manuscript item not found.');
+      const ids = descendants(next, id); if (ids.size === next.nodes.length) throw Error('Keep at least one manuscript item. Add an empty chapter before deleting this branch.');
+      const siblings = next.nodes.filter(n => n.parentId === root.parentId), index = siblings.findIndex(n => n.id === id);
+      next.trash = [...(next.trash || []), { id: uid('deleted'), rootId: id, label: root.title, at: Date.now(), nodes: next.nodes.filter(n => ids.has(n.id)), beforeId: siblings[index + 1]?.id || null }];
+      next.nodes = next.nodes.filter(n => !ids.has(n.id)); return next;
+    }, 'Delete manuscript branch');
+  }
+  async function restoreDeleted(project, id) {
+    return update(project, next => {
+      const entry = (next.trash || []).find(t => t.id === id); if (!entry) throw Error('Deleted branch not found.');
+      const branch = clone(entry.nodes), root = branch.find(n => n.id === entry.rootId);
+      if (branch.some(n => next.nodes.some(existing => existing.id === n.id))) throw Error('This branch is already in the manuscript.');
+      if (!next.nodes.some(n => n.id === root.parentId)) root.parentId = null;
+      const before = next.nodes.findIndex(n => n.id === entry.beforeId && n.parentId === root.parentId);
+      next.nodes.splice(before < 0 ? next.nodes.length : before, 0, ...branch);
+      next.trash = next.trash.filter(t => t.id !== id); return next;
+    }, 'Restore deleted branch');
+  }
+  async function stageDraft(projectId, nodeId, doc, baseRevision, recoveryId) {
+    const record = { id: recoveryId || uid('draft'), projectId, nodeId, doc: clone(doc), baseRevision, at: Date.now(), label: doc.meta?.title || 'Interrupted draft' };
+    await transaction(['drafts'], 'readwrite', stores => req(stores.drafts.put(record))); return record.id;
+  }
+  async function recover(project, store, id) {
+    if (!['drafts', 'snapshots'].includes(store)) throw Error('Unknown recovery source.');
+    return transaction(['projects', 'scenes', 'snapshots', 'drafts', 'operations'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id)), source = await req(stores[store].get(id));
+      if (!current || current.revision !== project.revision) throw Error('This book changed. Reopen it before recovering writing.');
+      if (!source || source.projectId !== current.id || !source.doc) throw Error('This draft is no longer waiting for recovery.');
+      const before = clone(current), old = [...current.nodes, ...(current.trash || []).flatMap(t => t.nodes)].find(n => n.id === source.nodeId);
+      const item = node('scene', 'Recovered — ' + (old?.title || source.label || 'draft')); item.words = words(source.doc); current.nodes.push(item);
+      const scene = { id: item.id, projectId: current.id, doc: clone(source.doc), text: text(source.doc), revision: 0 };
+      await req(stores.scenes.add(scene));
+      if (store === 'drafts') await req(stores.drafts.delete(id));
+      else { source.recoveredAt = Date.now(); await req(stores.snapshots.put(source)); }
+      await recordOperation(stores, before, current, 'Recover draft as new scene', [], [scene]);
+      current.revision++; current.updatedAt = Date.now(); await req(stores.projects.put(current)); return { project: current, id: item.id };
+    });
+  }
+  async function dismissRecovery(projectId, store, id) {
+    if (!['drafts', 'snapshots'].includes(store)) throw Error('Unknown recovery source.');
+    return transaction(['drafts', 'snapshots'], 'readwrite', async stores => {
+      const source = await req(stores[store].get(id)); if (!source || source.projectId !== projectId) throw Error('Recovery draft not found.');
+      // Dismissing never erases the prose: it becomes an ordinary revision snapshot.
+      source.id = store === 'drafts' ? uid('snapshot') : source.id; source.kind = 'manual'; source.label = 'Dismissed recovery — ' + source.label; source.recoveredAt = Date.now();
+      await req(stores.snapshots.put(source)); if (store === 'drafts') await req(stores.drafts.delete(id));
+    });
+  }
   async function create(title, source) {
     const project = { id: uid('book'), version: 1, title: title || 'Untitled book', author: '', subtitle: '', series: '', seriesNumber: '', genre: '', audience: '', language: 'en', isbn: '', target: 80000, dailyGoal: 500, sessionGoal: 250, deadline: '', autosaveSeconds: 30, separator: '* * *', theme: 'warm', updatedAt: Date.now(), revision: 0, nodes: [], bible: [], notes: [], activity: {}, navigation: [], structureTemplate: '', customStatuses: [], collections: [] };
     const scenes = [];
@@ -121,19 +225,21 @@ const WriterProject = (() => {
     });
     return project;
   }
-  async function update(project, mutate) {
-    return transaction(['projects'], 'readwrite', async stores => {
+  async function update(project, mutate, label = 'Change manuscript structure') {
+    return transaction(['projects', 'operations'], 'readwrite', async stores => {
       const current = await req(stores.projects.get(project.id));
       if (!current || current.revision !== project.revision) throw Error('This book changed in another tab. Reopen it before editing the structure.');
       const next = mutate(clone(current)) || current;
+      await recordOperation(stores, current, next, label);
       next.revision++; next.updatedAt = Date.now(); await req(stores.projects.put(next)); return next;
     });
   }
   async function add(project, kind, title, parentId) {
     const item = node(kind, title, parentId);
     if (parentId && !project.nodes.some(n => n.id === parentId)) throw Error('Parent item not found');
-    return transaction(['projects', 'scenes'], 'readwrite', async stores => {
+    return transaction(['projects', 'scenes', 'operations'], 'readwrite', async stores => {
       const current = await req(stores.projects.get(project.id));
+      const beforeProject = current && clone(current);
       if (!current || current.revision !== project.revision) throw Error('Book changed in another tab. Reopen it.');
       current.nodes.push(item); current.revision++; current.updatedAt = Date.now();
       const doc = documentFor(title);
@@ -142,15 +248,18 @@ const WriterProject = (() => {
       if (kind === 'front' && /^(table of )?contents$/i.test(title)) doc.content = [{ id: uid('toc'), type: 'toc', title: 'Contents', entries: [], maxLevel: 3, bookContents: true }];
       item.words = words(doc);
       await req(stores.scenes.add({ id: item.id, projectId: project.id, doc, revision: 0, text: text(doc) }));
+      await recordOperation(stores, beforeProject, current, 'Add manuscript item', [], [await req(stores.scenes.get(item.id))]);
       await req(stores.projects.put(current)); return { project: current, id: item.id };
     });
   }
-  async function saveScene(projectId, id, doc, expectedRevision, snapshotLabel) {
-    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+  async function saveScene(projectId, id, doc, expectedRevision, snapshotLabel, draftId, blockedDraftId) {
+    return transaction(['projects', 'scenes', 'snapshots', 'drafts'], 'readwrite', async stores => {
+      if (draftId) { const draft = await req(stores.drafts.get(draftId)); if (!draft || draft.projectId !== projectId || draft.nodeId !== id) throw Error('Draft journal mismatch.'); }
       const previous = await req(stores.scenes.get(id)), project = await req(stores.projects.get(projectId));
       if (!previous || !project || previous.projectId !== projectId) throw Error('Scene not found');
       if (previous.revision !== expectedRevision || !project.nodes.some(n => n.id === id)) {
         await req(stores.snapshots.put({ id: uid('recovery'), projectId, nodeId: id, label: 'Conflicting local draft', at: Date.now(), doc, kind: 'recovery' }));
+        if (draftId) await req(stores.drafts.delete(draftId));
         return { conflict: true, project, scene: previous };
       }
       const at = Date.now(), count = words(doc), item = project.nodes.find(n => n.id === id);
@@ -168,12 +277,15 @@ const WriterProject = (() => {
       }
       const scene = { ...previous, doc, text: text(doc), revision: item.revision, updatedAt: at };
       await req(stores.scenes.put(scene)); await req(stores.projects.put(project));
+      if (draftId) await req(stores.drafts.delete(draftId));
+      if (blockedDraftId) { const blocked = await req(stores.drafts.get(blockedDraftId)); if (blocked?.projectId === projectId && blocked.nodeId === id && JSON.stringify(blocked.doc) === JSON.stringify(doc)) await req(stores.drafts.delete(blockedDraftId)); }
       return { project, scene };
     });
   }
   async function split(project, id, range, title) {
-    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+    return transaction(['projects', 'scenes', 'snapshots', 'operations'], 'readwrite', async stores => {
       const current = await req(stores.projects.get(project.id)), original = await req(stores.scenes.get(id));
+      const beforeProject = current && clone(current);
       const item = current?.nodes.find(n => n.id === id);
       if (!current || current.revision !== project.revision || !original || !item || item.kind !== 'scene') throw Error('Choose a scene and reopen it if it changed in another tab.');
       if (current.nodes.some(n => n.parentId === id)) throw Error('Split a leaf scene, not a scene containing other items.');
@@ -201,12 +313,15 @@ const WriterProject = (() => {
       await req(stores.snapshots.add({ id: uid('snapshot'), projectId: project.id, nodeId: id, label: 'Before scene split', kind: 'manual', at: Date.now(), doc: original.doc }));
       await req(stores.scenes.put({ ...original, doc: before, text: text(before), revision: item.revision }));
       await req(stores.scenes.add({ id: next.id, projectId: project.id, doc: after, text: text(after), revision: 0 }));
+      const afterRecords = [await req(stores.scenes.get(id)), await req(stores.scenes.get(next.id))];
+      await recordOperation(stores, beforeProject, current, 'Split scene', [original], afterRecords);
       await req(stores.projects.put(current)); return { project: current, id: next.id };
     });
   }
   async function duplicate(project, id) {
-    return transaction(['projects', 'scenes'], 'readwrite', async stores => {
+    return transaction(['projects', 'scenes', 'operations'], 'readwrite', async stores => {
       const current = await req(stores.projects.get(project.id));
+      const beforeProject = current && clone(current);
       if (!current || current.revision !== project.revision) throw Error('Book changed in another tab. Reopen it before duplicating.');
       const branchIds = descendants(current, id), branch = ordered(current).filter(n => branchIds.has(n.id));
       if (!branch.length) throw Error('Manuscript item not found');
@@ -221,6 +336,7 @@ const WriterProject = (() => {
       }
       current.nodes.splice(current.nodes.findIndex(n => n.id === id) + 1, 0, ...copies);
       for (const entry of [...current.bible, ...current.notes]) if (entry.sceneIds) entry.sceneIds = [...new Set(entry.sceneIds.concat(entry.sceneIds.map(key => mapping.get(key)).filter(Boolean)))];
+      await recordOperation(stores, beforeProject, current, 'Duplicate manuscript branch', [], await Promise.all(copies.map(n => req(stores.scenes.get(n.id)))));
       current.revision++; current.updatedAt = Date.now(); await req(stores.projects.put(current)); return { project: current, id: mapping.get(id) };
     });
   }
@@ -259,8 +375,9 @@ const WriterProject = (() => {
     });
   }
   async function merge(project, id) {
-    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+    return transaction(['projects', 'scenes', 'snapshots', 'operations'], 'readwrite', async stores => {
       const current = await req(stores.projects.get(project.id)), item = current?.nodes.find(n => n.id === id);
+      const beforeProject = current && clone(current);
       if (!current || current.revision !== project.revision || !item || item.kind !== 'scene') throw Error('Choose a scene and reopen it if the structure changed.');
       const siblings = current.nodes.filter(n => n.parentId === item.parentId), other = siblings[siblings.findIndex(n => n.id === id) + 1];
       if (!other || other.kind !== 'scene' || current.nodes.some(n => n.parentId === other.id || n.parentId === id)) throw Error('Merge requires two adjacent leaf scenes under the same parent.');
@@ -286,6 +403,7 @@ const WriterProject = (() => {
       item.words = words(doc); item.revision = first.revision + 1;
       current.nodes = current.nodes.filter(n => n.id !== other.id); current.revision++; current.updatedAt = Date.now();
       await req(stores.scenes.put({ ...first, doc, text: text(doc), revision: item.revision }));
+      await recordOperation(stores, beforeProject, current, 'Merge scenes', [first, second], [await req(stores.scenes.get(id)), second]);
       await req(stores.projects.put(current)); return { project: current, id };
     });
   }
@@ -361,10 +479,10 @@ const WriterProject = (() => {
     return hits;
   }
   async function archive(project) {
-    const bundle = await transaction(['projects', 'scenes', 'snapshots', 'attachments'], 'readonly', async stores => {
+    const bundle = await transaction(['projects', 'scenes', 'snapshots', 'attachments', 'drafts'], 'readonly', async stores => {
       const current = await req(stores.projects.get(project.id)); if (!current) throw Error('Project not found');
       return { format: 'more-book-project', version: 1, exportedAt: new Date().toISOString(), project: current,
-        scenes: await req(stores.scenes.index('projectId').getAll(project.id)), snapshots: await req(stores.snapshots.index('projectId').getAll(project.id)), attachments: await req(stores.attachments.index('projectId').getAll(project.id)) };
+        scenes: await req(stores.scenes.index('projectId').getAll(project.id)), snapshots: await req(stores.snapshots.index('projectId').getAll(project.id)), attachments: await req(stores.attachments.index('projectId').getAll(project.id)), drafts: await req(stores.drafts.index('projectId').getAll(project.id)) };
     });
     const attachments = bundle.attachments;
     for (const item of attachments) {
@@ -381,16 +499,21 @@ const WriterProject = (() => {
     const nodeIds = new Set(project.nodes.map(n => n.id));
     if (nodeIds.size !== project.nodes.length || project.nodes.some(n => n.parentId && !nodeIds.has(n.parentId)) || ordered(project).length !== project.nodes.length) throw Error('Invalid manuscript structure');
     if (project.nodes.some(n => !bundle.scenes.some(s => s.id === n.id && s.doc && Array.isArray(s.doc.content)))) throw Error('Archive has missing scenes');
-    const mapping = new Map(project.nodes.map(n => [n.id, uid('node')]));
+    const deletedNodes = (project.trash || []).flatMap(t => t.nodes || []);
+    if (deletedNodes.some(n => nodeIds.has(n.id) || !bundle.scenes.some(s => s.id === n.id && s.doc && Array.isArray(s.doc.content)))) throw Error('Invalid deleted manuscript items');
+    const mapping = new Map([...project.nodes, ...deletedNodes, ...bundle.scenes].map(n => [n.id, uid('node')]));
     const attachmentIds = new Map((bundle.attachments || []).map(a => [a.id, uid('attachment')]));
     if (project.cover) project.cover = attachmentIds.get(project.cover) || '';
-    project.nodes.forEach(n => { n.id = mapping.get(n.id); n.parentId = mapping.get(n.parentId) || null; });
+    for (const entry of project.trash || []) { entry.id = uid('deleted'); entry.rootId = mapping.get(entry.rootId); entry.beforeId = mapping.get(entry.beforeId) || null; }
+    [...project.nodes, ...deletedNodes].forEach(n => { n.id = mapping.get(n.id); n.parentId = mapping.get(n.parentId) || null; });
+    project.historyUndo = []; project.historyRedo = [];
     project.id = id; project.revision = 0; project.updatedAt = Date.now(); project.aiAssistOptIn = false;
     for (const entry of [...(project.bible || []), ...(project.notes || [])]) if (entry.sceneIds) entry.sceneIds = entry.sceneIds.map(key => mapping.get(key)).filter(Boolean);
-    await transaction(['projects', 'scenes', 'snapshots', 'attachments'], 'readwrite', async stores => {
+    await transaction(['projects', 'scenes', 'snapshots', 'attachments', 'drafts'], 'readwrite', async stores => {
       await req(stores.projects.add(project));
       for (const scene of bundle.scenes.filter(s => mapping.has(s.id))) await req(stores.scenes.add({ ...scene, id: mapping.get(scene.id), projectId: id }));
-      for (const snap of bundle.snapshots || []) await req(stores.snapshots.add({ ...snap, id: uid('snapshot'), nodeId: mapping.get(snap.nodeId), projectId: id }));
+      for (const snap of bundle.snapshots || []) await req(stores.snapshots.add({ ...snap, id: uid('snapshot'), nodeId: mapping.get(snap.nodeId) || uid('node'), projectId: id }));
+      for (const draft of bundle.drafts || []) await req(stores.drafts.add({ ...draft, id: uid('draft'), nodeId: mapping.get(draft.nodeId) || uid('node'), projectId: id }));
       for (const attachment of bundle.attachments || []) {
         const bytes = Uint8Array.from(atob(attachment.data || ''), c => c.charCodeAt(0));
         await req(stores.attachments.add({ ...attachment, id: attachmentIds.get(attachment.id), projectId: id, blob: new Blob([bytes], { type: attachment.type }) }));
@@ -401,7 +524,10 @@ const WriterProject = (() => {
   async function attach(projectId, file) {
     if (file.size > 20 * 1024 * 1024) throw Error('Keep each reference file under 20 MB.');
     const record = { id: uid('attachment'), projectId, name: file.name, type: file.type, bytes: file.size, blob: file, at: Date.now() };
-    await transaction(['attachments'], 'readwrite', stores => req(stores.attachments.add(record))); return record;
+    await transaction(['attachments', 'projects'], 'readwrite', async stores => {
+      const project = await req(stores.projects.get(projectId)); if (!project) throw Error('Project not found.');
+      await req(stores.attachments.add(record)); project.revision++; project.updatedAt = Date.now(); await req(stores.projects.put(project));
+    }); return record;
   }
   async function cover(project, file, src, aspect) {
     if (file.size > 3 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(file.type)) throw Error('Choose a PNG or JPEG cover under 3 MB.');
@@ -443,7 +569,7 @@ const WriterProject = (() => {
     }
     throw Error('Open a More book project ZIP or JSON archive');
   }
-  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, create, sample, update, add, saveScene, split, merge, duplicate, replace, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
+  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, history, remove, restoreDeleted, stageDraft, recover, dismissRecovery, create, sample, update, add, saveScene, split, merge, duplicate, replace, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
 })();
 if (typeof globalThis !== 'undefined') globalThis.WriterProject = WriterProject;
 if (typeof module !== 'undefined' && module.exports) module.exports = WriterProject;

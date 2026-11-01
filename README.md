@@ -64,6 +64,27 @@ They are local to the browser profile and are **not cloud-synced**. Download
 backups before clearing browser storage or moving devices. Offline reload needs
 one successful online visit to install the static book-shell cache.
 
+**Protection** in the book sidebar provides interrupted-draft preview/recovery,
+a deleted-branch restore list, and persistent structural undo/redo for the last
+30 operations. Split/merge undo stops if affected documents have newer writing;
+text undo remains independent. Recovery always creates a new scene. The draft
+journal is committed before the main scene save and cleared in that save's
+transaction. A crash before a journal transaction commits can still lose the
+latest edit; this is not an unconditional no-data-loss guarantee.
+
+For automatic external backups, open **Protection → Choose backup folder** in
+desktop Chrome/Edge on HTTPS or localhost. Grant access to a folder on your
+computer or mounted drive. Changed projects are backed up while the book is open
+(default: every five minutes, last ten ZIPs retained). Reconnect access if the
+browser revokes permission. A new ZIP is closed before older app-created backups
+are rotated; unrelated files are never removed. Finished files remain after
+clearing browser storage. Other browsers retain manual ZIP download/restore.
+Restore a backup with **Compile → Restore a project archive**. Archives include
+deleted items and pending drafts; restored copies get fresh IDs and a fresh
+structural undo history. Folder handles/permissions are device-specific and are
+never included in the archive. If a main save fails, ZIP backups also include the
+current in-memory scene as a recovery draft, provided the project can still be read.
+
 Compile supports included nodes, scene separators, submission/paperback presets,
 DOCX, PDF, EPUB 2/3, plain text, Markdown and RTF. EPUB currently requires embedded
 images. The original book workspace also retains chapter navigation, reordering and deletion,
@@ -77,7 +98,7 @@ The complete user specification and an honest feature-by-feature audit are in
 [BOOK_EDITOR_STATUS.md](docs/BOOK_EDITOR_STATUS.md). This implementation is not
 the complete launch specification; the audit records remaining integration and
 validation work, including localization, advanced typography, accessibility,
-collaboration, encryption and structural undo.
+collaboration, encryption and advanced production workflows.
 
 Book checks: `node scripts/test-writer-book.js` and
 `CHROMIUM_PATH=/usr/bin/chromium node scripts/test-writer-book-browser.js`

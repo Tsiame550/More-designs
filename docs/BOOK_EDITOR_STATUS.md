@@ -25,8 +25,10 @@ collapsed details. Empty features are not represented as working buttons.
 
 ## Data and migration contracts
 
-New projects use `more_books_v1` IndexedDB stores: projects (metadata/tree), scenes
-(independent rich documents), snapshots, attachments. Scene writes and count updates
+New projects use `more_books_v1` IndexedDB stores: projects (metadata/tree/trash), scenes
+(independent rich documents), snapshots, attachments, drafts, operations and protection.
+The database upgrades in place from version 1 to version 2. Folder permissions and
+handles stay only in the protection store and are never exported. Scene writes and count updates
 are transactional. A stale scene revision creates a recovery snapshot instead of
 silently overwriting another tab. Structure writes reject stale project revisions.
 The editor holds only the active scene and a bounded recent undo cache; compilation
@@ -38,8 +40,29 @@ it does not replace the original or silently migrate cloud documents. Local proj
 are not cloud-synced and are not collaborative. Project ZIP backup/restore is the
 portable interchange, with binary attachments and snapshot history. A restore uses
 new identities and resets AI consent. Browser site-data deletion deletes local
-projects; external backups remain necessary. Journal writes protect committed edits;
-OS/browser termination before a transaction commits can still lose the last edit.
+projects; external backups remain necessary. Journal writes precede the main scene transaction, which clears that journal only
+on an accepted save or after retaining a conflict snapshot. OS/browser termination
+before the journal commits can still lose the last edit. Failed-save recovery
+creates separate scenes instead of overwriting accepted text. Reviewed recovery
+sources stay accessible; there is no permanent manuscript-trash purge in this iteration.
+
+Protection offers external rotating folder ZIP backups via desktop Chrome/Edge
+File System Access on HTTPS/localhost. Access is explicitly granted in the browser;
+backups run only while the book is open and permission remains granted. The last
+successful backup and permission/write errors are visible. On a failed main save,
+manual/folder ZIPs also include an in-memory recovery draft, provided existing
+project records can still be read; this does not claim the main save succeeded. File writes close before
+rotation, which deletes only previously tracked app-created files. Web Locks prevent
+concurrent backup writers in supporting browsers, and configuration generations
+prevent an in-flight backup from overwriting a newer pause/folder setting. Manual
+ZIP remains the fallback. Automated folder tests use real browser filesystem handles
+in an OPFS test directory; physical/removable-drive and cross-browser checks remain.
+
+Manuscript structure has a persistent 30-operation undo/redo log, separate from text
+history. Moves preserve newer prose; undo/redo for splits/merges rejects documents
+with newer edits. Deleted branches retain their independent scene records. Restored
+ZIPs include trash, journals and recovery snapshots, with remapped IDs; structural
+history is reset on restore rather than importing device-local operation IDs.
 
 The book application shell has a narrowly scoped static-asset service-worker cache.
 It never caches API data, tokens or project documents. Offline reload is supported
@@ -54,8 +77,9 @@ unverified provider-wide privacy guarantee is made.
 
 - Full UI localization, accessibility audit, scene-switch performance SLA across
   devices, and stress/crash/recovery testing are not complete.
-- Structural undo/redo across multi-scene operations, deletion/recovery UI beyond Cut,
-  customizable colored labels, complete per-session statistics and streaks need work.
+- Customizable colored labels, complete per-session statistics and streaks need work.
+  Structural undo is now available for 30 operations with newer-edit guards; it does
+  not merge later prose edits across a reverted split or merge.
 - Rich structured relationships, entity images/maps, consistency checking, saved
   collections, timeline and freeform planning board are not complete.
 - Project-native cloud sync, comments permissions/co-editing, mobile capture/dictation,
@@ -74,6 +98,11 @@ unverified provider-wide privacy guarantee is made.
 copy, stale-write recovery, compile exclusions/style preservation, attachment archive
 roundtrip/CRC checks, EPUB package checks, and 500,000-word cursor-search timing.
 `test-writer-project-ui.js`: application-level project workflow and reload tests.
+`test-writer-protection.js`: in-place v1 database migration; moves/split/merge undo
+and redo; stale-write and newer-prose guards; trash/archive restoration; forced main
+save failure followed by latest-draft recovery after reload; actual editor cursor
+split/merge and structural history; folder backup rotation, permission loss and
+failed-write preservation; folder controls through a browser filesystem test backend.
 `test-writer-book.js` / `test-writer-book-browser.js`: existing flat-book compatibility.
 Existing Writer engine suite still has the previously recorded `moreLoad.pane`
 assertion failure; this iteration does not claim a green full suite.
@@ -111,7 +140,7 @@ including intentionally excluded features and priority guidance.
 | 2.13 | Should | Partial / integration or validation remains | Outline view: spreadsheet-like rows (title, synopsis, status, label, word count, target, POV, date). |
 | 2.14 | Should | Partial / integration or validation remains | Collections/smart folders: saved filters (e.g., "all scenes from Villain's POV," "all unwritten scenes"). |
 | 2.15 | Should | Partial / integration or validation remains | Freeform board/canvas view for rearranging cards spatially. |
-| 2.16 | Should | Planned | Undo/redo across structural operations (not just text). |
+| 2.16 | Should | Implemented (30 operations; newer-edit guard) | Undo/redo across structural operations (not just text). |
 | 2.17 | Nice | Planned | Timeline view mapping scenes to in-story dates. |
 | 2.18 | Nice | Planned | Multiple simultaneous manuscripts in one project (e.g., main + companion novella). |
 | 3.01 | Must | Partial / integration or validation remains | Rich text: bold, italic, underline, strikethrough, headings, blockquote, lists, horizontal rule. |
