@@ -383,15 +383,17 @@ button{cursor:pointer;font-family:var(--font-ui)}
 
 <div class="toast" id="toast"></div>
 
+<script src="/js/more-api-base.js"></script>
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
 const API_BASE = (() => {
+  if (typeof moreApiBase === 'function') return moreApiBase();
   const stored = localStorage.getItem('more_api_base');
   if (stored) return stored;
   const h = window.location.hostname;
   if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
   const meta = document.querySelector('meta[name="more-api"]');
-  return (meta && meta.content) ? meta.content : 'http://localhost:3001';
+  return (meta && meta.content) ? meta.content : window.location.origin;
 })();
 
 const token = () => localStorage.getItem('more_api_token');
@@ -1108,8 +1110,12 @@ function showToast(msg, duration = 3000) {
       })() : undefined),
     });
     if (!r.ok) {
-      localStorage.removeItem('more_api_token');
-      window.location.replace('login.html?redirect=' + encodeURIComponent('onboarding.html'));
+      if (r.status === 401 || r.status === 403) {
+        localStorage.removeItem('more_api_token');
+        window.location.replace('login.html?redirect=' + encodeURIComponent('onboarding.html'));
+      } else {
+        console.warn('[Onboarding] Session check failed:', r.status);
+      }
       return;
     }
     const data = await r.json();

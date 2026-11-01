@@ -595,13 +595,15 @@ let FILES_FAIL=false;
 
 // ── MAGIC LINK FORWARD ──
 // If the backend redirected here with a token in the URL, hand off to verify.html
-(function(){
+const AUTH_FORWARDING = (function(){
   const p = new URLSearchParams(window.location.search);
-  if(p.get('auth_token')) window.location.replace('verify.html?' + p.toString());
+  if (!p.get('auth_token')) return false;
+  window.location.replace('verify.html?' + p.toString());
+  return true;
 })();
 
 // ── AUTH GUARD ──
-if(!TOKEN){ window.location.href='login.html'; }
+if(!TOKEN && !AUTH_FORWARDING){ window.location.href='login.html'; }
 
 // ── BOOT ──
 function fetchTimeout(url, opts, ms){
@@ -1425,7 +1427,7 @@ window.addEventListener('storage', function(e) {
 });
 // Also poll every 2 seconds in case storage event doesn't fire (same-tab signout)
 setInterval(function() {
-  if (!localStorage.getItem('more_api_token')) {
+  if (!AUTH_FORWARDING && !localStorage.getItem('more_api_token')) {
     window.location.href = 'login.html';
   }
 }, 2000);
@@ -1494,7 +1496,7 @@ document.querySelectorAll('.tp-waitlist-btn').forEach(btn => {
 });
 
 paintHubLoadings();
-init();
+if (!AUTH_FORWARDING) init();
 </script>
 <script src="/js/error-handler.js"></script>
 </body>

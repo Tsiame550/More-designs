@@ -674,7 +674,7 @@ document.getElementById('signup-pw2').addEventListener('keydown', e => { if(e.ke
 // ── GOOGLE OAUTH ──
 function signInWithGoogle(){
   // return_to must be the URL the phone can open after Google (LAN IP, not localhost).
-  const returnTo = encodeURIComponent(window.location.origin + '/dashboard.html');
+  const returnTo = encodeURIComponent(window.location.origin + '/verify.html');
   window.location.href = `${API_BASE}/auth/google?return_to=${returnTo}`;
 }
 

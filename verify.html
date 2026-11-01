@@ -297,15 +297,17 @@
   </div>
 </div>
 
+<script src="/js/more-api-base.js"></script>
 <script>
 // ── CONFIG (same pattern as index.html / dashboard.html) ──
 const API_BASE = (function(){
+  if (typeof moreApiBase === 'function') return moreApiBase();
   const stored = localStorage.getItem('more_api_base');
   if (stored) return stored;
   const h = window.location.hostname;
   if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
   const meta = document.querySelector('meta[name="more-api"]');
-  return (meta && meta.content) ? meta.content : 'http://localhost:3001';
+  return (meta && meta.content) ? meta.content : window.location.origin;
 })();
 
 // ── ERROR PAGE HELPER ──
