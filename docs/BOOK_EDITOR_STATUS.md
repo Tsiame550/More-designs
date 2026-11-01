@@ -91,8 +91,11 @@ unverified provider-wide privacy guarantee is made.
   typography, complex scripts, cross-scene references and complex chart export need further work.
   PDF tables/footnotes/dynamic fields and unsupported inline marks are blocked by
   preflight. DOCX references the bundled family but does not embed it.
-- Portable project ZIP import exists; Scrivener and general project import preserving
-  structure are incomplete. Legacy DOCX import remains separate from project import.
+- Preview-first book import now supports DOCX, Markdown, TXT, RTF and common zipped
+  Scrivener v2/v3 layouts, with original files/reports, independent scene documents
+  and transactional creation. See [BOOK_IMPORTS.md](BOOK_IMPORTS.md). Complex Word/RTF
+  layout, source revision/comment history and broader Scrivener compatibility remain
+  incomplete; this is not a universal lossless interchange implementation.
 - Spell/grammar capabilities partly rely on the browser/legacy editor. Custom dictionary,
   smart typography coverage, focus modes, split editor, sprints and TTS remain partial.
 
@@ -102,6 +105,9 @@ unverified provider-wide privacy guarantee is made.
 copy, stale-write recovery, compile exclusions/style preservation, attachment archive
 roundtrip/CRC checks, EPUB package checks, and 500,000-word cursor-search timing.
 `test-writer-project-ui.js`: application-level project workflow and reload tests.
+`test-writer-import.js`: compressed DOCX/Scrivener fixtures, Markdown/TXT/RTF, Unicode,
+chapter/scene detection, mark offsets, source retention/archive roundtrip, ZIP guards,
+transaction rollback and preview/cancel/create/reload with the original book retained.
 `test-writer-publishing.js`: Unicode/font embedding, PDF text completeness, trim sizes,
 front/body numbering, DOCX section XML, persisted Compile controls, optional official
 EPUBCheck invocation (5.2.1 used for this iteration with zero errors/warnings).
@@ -293,5 +299,5 @@ including intentionally excluded features and priority guidance.
 | 17.01 | Must | Implemented | In-app tutorial / sample project showing structure, story bible, compile. |
 | 17.02 | Must | Implemented | Searchable help docs and keyboard-shortcut reference. |
 | 17.03 | Should | Partial / integration or validation remains | Contextual tips on first use of each feature. |
-| 17.04 | Should | Partial / integration or validation remains | Import guide from common tools (Word, Scrivener, Google Docs). |
+| 17.04 | Should | Implemented (Word/Scrivener/Google Docs guide) | Import guide from common tools (Word, Scrivener, Google Docs). |
 | 17.05 | Nice | Partial / integration or validation remains | Video walkthroughs; community forum. |

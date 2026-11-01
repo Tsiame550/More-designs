@@ -4,8 +4,9 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "test:imports": "node scripts/test-writer-import.js",
     "test:publishing": "node scripts/test-writer-publishing.js",
-    "test:books": "node scripts/test-writer-book.js && node scripts/test-writer-project.js && node scripts/test-writer-project-ui.js && node scripts/test-writer-protection.js && node scripts/test-writer-publishing.js && node scripts/test-writer-offline.js && node scripts/test-writer-book-browser.js",
+    "test:books": "node scripts/test-writer-book.js && node scripts/test-writer-project.js && node scripts/test-writer-project-ui.js && node scripts/test-writer-protection.js && node scripts/test-writer-import.js && node scripts/test-writer-publishing.js && node scripts/test-writer-offline.js && node scripts/test-writer-book-browser.js",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

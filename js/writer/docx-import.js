@@ -9,47 +9,34 @@ const WriterDocxImport = (() => {
   }
 
   function marksFromNode(node) {
-    const marks = [];
-    let text = '';
-    function walkInline(n, active) {
-      active = active || {};
+    const marks = []; let text = '';
+    function walkInline(n, active = {}) {
       if (n.nodeType === 3) {
-        const chunk = String(n.nodeValue || '').replace(/\s+/g, ' ');
-        if (!chunk) return;
-        const from = text.length;
-        text += chunk;
-        const to = text.length;
-        if (active.bold) marks.push({ type: 'bold', from: from, to: to });
-        if (active.italic) marks.push({ type: 'italic', from: from, to: to });
-        if (active.strike) marks.push({ type: 'strike', from: from, to: to });
-        if (active.code) marks.push({ type: 'code', from: from, to: to });
-        if (active.href) marks.push({ type: 'link', from: from, to: to, href: active.href });
-        return;
+        const chunk = String(n.nodeValue || '').replace(/\r\n?/g, '\n').replace(/[ \t\f\v]+/g, ' ');
+        const from = text.length; text += chunk;
+        for (const type of ['bold', 'italic', 'underline', 'strike', 'code']) if (active[type] && chunk) marks.push({ type, from, to: text.length });
+        if (active.href && chunk) marks.push({ type: 'link', from, to: text.length, href: active.href }); return;
       }
       if (n.nodeType !== 1) return;
-      const tag = n.tagName.toLowerCase();
-      const next = Object.assign({}, active);
+      const tag = n.tagName.toLowerCase(), next = { ...active };
       if (tag === 'strong' || tag === 'b') next.bold = true;
       if (tag === 'em' || tag === 'i') next.italic = true;
-      if (tag === 's' || tag === 'strike' || tag === 'del') next.strike = true;
+      if (tag === 'u') next.underline = true;
+      if (['s','strike','del'].includes(tag)) next.strike = true;
       if (tag === 'code') next.code = true;
       if (tag === 'a' && n.getAttribute('href')) next.href = n.getAttribute('href');
-      if (tag === 'br') {
-        text += ' ';
-        return;
-      }
-      Array.prototype.forEach.call(n.childNodes || [], function (c) { walkInline(c, next); });
+      if (tag === 'br') { text += '\n'; return; }
+      Array.prototype.forEach.call(n.childNodes || [], c => walkInline(c, next));
     }
-    Array.prototype.forEach.call(node.childNodes || [], function (c) { walkInline(c, {}); });
-    text = text.replace(/\s+/g, ' ').trim();
-    // Recompute mark offsets after trim is lossy — rebuild from walk on a clone without edge spaces
-    return { text: text, marks: mergeMarks(marks, text) };
+    Array.prototype.forEach.call(node.childNodes || [], c => walkInline(c));
+    const leading = (text.match(/^\s*/) || [''])[0].length, result = text.trim();
+    return { text: result, marks: mergeMarks(marks.map(m => ({ ...m, from: m.from - leading, to: m.to - leading })), result) };
   }
 
   function mergeMarks(marks, text) {
     const len = text.length;
     return (marks || []).filter(function (m) {
-      return m && m.to > m.from && m.from < len;
+      return m && m.to > Math.max(0, m.from) && m.from < len;
     }).map(function (m) {
       return Object.assign({}, m, {
         from: Math.max(0, m.from),
@@ -63,8 +50,7 @@ const WriterDocxImport = (() => {
     if (typeof document === 'undefined') {
       return blocksFromHtmlNode(null, html);
     }
-    const wrap = document.createElement('div');
-    wrap.innerHTML = String(html || '');
+    const wrap = new DOMParser().parseFromString(String(html || ''), 'text/html').body;
     walk(wrap, blocks);
     if (!blocks.length) blocks.push({ type: 'paragraph', text: '', styleId: 'normal', marks: [] });
     return blocks;
@@ -112,10 +98,12 @@ const WriterDocxImport = (() => {
     });
   }
 
-  function walk(root, blocks) {
+  function walk(root, blocks, listDepth = 0) {
     Array.prototype.forEach.call(root.childNodes || [], function (node) {
       if (node.nodeType !== 1) return;
       const tag = node.tagName.toLowerCase();
+      if (tag === 'hr') { blocks.push({ type: 'pageBreak' }); return; }
+      if (tag === 'blockquote') { const start = blocks.length; walk(node, blocks, listDepth); for (const block of blocks.slice(start)) if (block.type === 'paragraph') block.styleId = 'quote'; return; }
       if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
         const level = Number(tag.charAt(1));
         const inline = marksFromNode(node);
@@ -150,16 +138,18 @@ const WriterDocxImport = (() => {
         const ordered = tag === 'ol';
         Array.prototype.forEach.call(node.children || [], function (li) {
           if (li.tagName && li.tagName.toLowerCase() === 'li') {
-            const inline = marksFromNode(li);
+            const own = li.cloneNode(true); for (const nested of [...own.children].filter(n => /^(ul|ol)$/i.test(n.tagName))) nested.remove();
+            const inline = marksFromNode(own);
             if (inline.text) {
               blocks.push({
                 type: 'listItem',
-                ordered: ordered,
+                ordered: ordered, indent: listDepth,
                 text: inline.text,
                 styleId: 'normal',
                 marks: inline.marks,
               });
             }
+            for (const nested of [...li.children].filter(n => /^(ul|ol)$/i.test(n.tagName))) walk({ childNodes: [nested] }, blocks, listDepth + 1);
           }
         });
         return;
@@ -207,7 +197,7 @@ const WriterDocxImport = (() => {
         blocks.push({ type: 'paragraph', text: '', styleId: 'normal', marks: [] });
         return;
       }
-      walk(node, blocks);
+      walk(node, blocks, listDepth);
     });
   }
 
@@ -218,12 +208,12 @@ const WriterDocxImport = (() => {
       if (M && b.type === 'heading' && M.headingBlock) {
         const h = M.headingBlock(b.level || 1, b.text || '');
         h.marks = b.marks || [];
-        return h;
+        return Object.assign(h, b, { id: h.id });
       }
       if (M && b.type === 'listItem' && M.listItemBlock) {
         const li = M.listItemBlock(!!b.ordered, b.text || '');
         li.marks = b.marks || [];
-        return li;
+        return Object.assign(li, b, { id: li.id });
       }
       if (M && b.type === 'table' && M.tableBlock) {
         const rows = b.rows || [];
@@ -240,6 +230,7 @@ const WriterDocxImport = (() => {
         });
         return tbl;
       }
+      if (M && b.type === 'pageBreak') return M.pageBreakBlock();
       if (M && b.type === 'figure' && M.figureBlock) {
         return M.figureBlock(b.src, { alt: b.alt || '', width: b.width || 420 });
       }
@@ -247,7 +238,7 @@ const WriterDocxImport = (() => {
         const p = M.emptyParagraph();
         p.text = b.text || '';
         p.marks = b.marks || [];
-        return p;
+        return Object.assign(p, b, { id: p.id });
       }
       return Object.assign({ id: 'blk-' + Math.random().toString(36).slice(2, 10) }, b);
     });
@@ -317,6 +308,7 @@ const WriterDocxImport = (() => {
         "p[style-name='Quote'] => p:fresh",
       ],
     };
+    if (opts.bookMode) convertOpts.styleMap.unshift("p[style-name='Title'] => p.book-title:fresh", 'u => u', 'strike => s', "br[type='page'] => hr:fresh");
     if (api.images && api.images.imgElement) {
       convertOpts.convertImage = api.images.imgElement(function (image) {
         return image.read('base64').then(function (imageBuffer) {
@@ -341,4 +333,4 @@ const WriterDocxImport = (() => {
 
 if (typeof globalThis !== 'undefined') globalThis.WriterDocxImport = WriterDocxImport;
 if (typeof module !== 'undefined' && module.exports) module.exports = WriterDocxImport;
-
+

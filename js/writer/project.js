@@ -178,8 +178,11 @@ const WriterProject = (() => {
       await req(stores.snapshots.put(source)); if (store === 'drafts') await req(stores.drafts.delete(id));
     });
   }
+  function blankProject(title) {
+    return { id: uid('book'), version: 1, title: title || 'Untitled book', author: '', subtitle: '', series: '', seriesNumber: '', genre: '', audience: '', language: 'en', isbn: '', target: 80000, dailyGoal: 500, sessionGoal: 250, deadline: '', autosaveSeconds: 30, separator: '* * *', theme: 'warm', updatedAt: Date.now(), revision: 0, nodes: [], bible: [], notes: [], activity: {}, navigation: [], structureTemplate: '', customStatuses: [], collections: [] };
+  }
   async function create(title, source) {
-    const project = { id: uid('book'), version: 1, title: title || 'Untitled book', author: '', subtitle: '', series: '', seriesNumber: '', genre: '', audience: '', language: 'en', isbn: '', target: 80000, dailyGoal: 500, sessionGoal: 250, deadline: '', autosaveSeconds: 30, separator: '* * *', theme: 'warm', updatedAt: Date.now(), revision: 0, nodes: [], bible: [], notes: [], activity: {}, navigation: [], structureTemplate: '', customStatuses: [], collections: [] };
+    const project = blankProject(title);
     const scenes = [];
     if (source) {
       const sections = WriterBook.parts(source);
@@ -201,6 +204,38 @@ const WriterProject = (() => {
     await transaction(['projects', 'scenes'], 'readwrite', async stores => {
       await req(stores.projects.add(project));
       for (const scene of scenes) await req(stores.scenes.add(scene));
+    });
+    return project;
+  }
+  async function importBook(prepared) {
+    if (!prepared || !Array.isArray(prepared.items) || !prepared.items.length || prepared.items.length > 10000) throw Error('The import has no supported manuscript structure.');
+    const project = blankProject(String(prepared.title || 'Imported book').slice(0, 160));
+    project.author = String(prepared.author || '').slice(0, 300); project.language = String(prepared.language || 'en').slice(0, 40);
+    const keys = new Set(prepared.items.map(i => i.key));
+    if (keys.size !== prepared.items.length || prepared.items.some(i => !KINDS.includes(i.kind) || !i.key || i.parentKey && !keys.has(i.parentKey) || !i.doc || !Array.isArray(i.doc.content))) throw Error('Invalid imported manuscript structure.');
+    const mapping = new Map(prepared.items.map(i => [i.key, uid('node')])), records = [];
+    for (const item of prepared.items) {
+      const n = node(item.kind, item.title, mapping.get(item.parentKey) || null); n.id = mapping.get(item.key);
+      Object.assign(n, { preserveTitle: !!item.preserveTitle, synopsis: String(item.synopsis || ''), label: String(item.label || ''), status: String(item.status || 'Draft'), include: item.include !== false });
+      const doc = WriterModel.ensureDoc(clone(item.doc)); if (!doc.content.length) doc.content.push(WriterModel.emptyParagraph()); doc.meta.title = project.title;
+      n.words = words(doc); project.nodes.push(n); records.push({ id: n.id, projectId: project.id, doc, text: text(doc), revision: 0 });
+    }
+    if (ordered(project).length !== project.nodes.length) throw Error('The imported manuscript has a circular or unreachable branch.');
+    project.customStatuses = [...new Set(project.nodes.map(n => n.status).filter(s => !STATUS.includes(s)))];
+    project.notes = (prepared.notes || []).map(note => ({ id: uid('note'), title: String(note.title || 'Imported note'), text: String(note.text || ''), tags: 'imported', sceneIds: (note.sceneKeys || []).map(key => mapping.get(key)).filter(Boolean) }));
+    const warnings = (prepared.warnings || []).map(String);
+    project.importInfo = { format: String(prepared.format || ''), sourceName: prepared.sourceFile?.name || '', importedAt: Date.now(), options: clone(prepared.options || {}), warnings };
+    project.notes.unshift({ id: uid('note'), title: 'Import report', text: 'Source: ' + project.importInfo.sourceName + '\nFormat: ' + project.importInfo.format + '\n\n' + (warnings.join('\n') || 'No conversion warnings.') + '\n\nThe original uploaded file is kept as a research attachment. Import creates a new book and does not alter other projects.', tags: 'import-report', sceneIds: [] });
+    const attachments = [...(prepared.attachments || [])];
+    if (prepared.sourceFile) attachments.unshift({ name: prepared.sourceFile.name, blob: prepared.sourceFile, kind: 'import-source' });
+    if (attachments.some(a => !(a.blob instanceof Blob))) throw Error('An imported attachment is incomplete.');
+    await transaction(['projects', 'scenes', 'snapshots', 'attachments'], 'readwrite', async stores => {
+      await req(stores.projects.add(project));
+      for (const record of records) {
+        await req(stores.scenes.add(record));
+        await req(stores.snapshots.add({ id: uid('snapshot'), projectId: project.id, nodeId: record.id, doc: record.doc, label: 'Imported original', kind: 'manual', at: Date.now() }));
+      }
+      for (const a of attachments) await req(stores.attachments.add({ id: uid('attachment'), projectId: project.id, name: String(a.name || 'Imported file'), type: a.blob.type || 'application/octet-stream', bytes: a.blob.size, blob: a.blob, kind: a.kind || 'imported', at: Date.now() }));
     });
     return project;
   }
@@ -423,7 +458,7 @@ const WriterProject = (() => {
       // Empty containers contribute headings, never a duplicated manuscript.
       if (n.kind !== 'scene') {
         let title = n.title;
-        if (n.kind === 'chapter') { const label = n.title.replace(/^Chapter\s+\d+\s*[:—-]?\s*/i, ''); title = 'Chapter ' + chapter + (label ? ': ' + label : ''); }
+        if (n.kind === 'chapter' && !n.preserveTitle) { const label = n.title.replace(/^Chapter\s+\d+\s*[:—-]?\s*/i, ''); title = 'Chapter ' + chapter + (label ? ': ' + label : ''); }
         if ((!body.length || body[0].type !== 'heading') && !n.cover && !(n.kind === 'front' && body[0]?.type === 'toc')) body.unshift(WriterModel.headingBlock(Math.min(3, n.depth + 1), title));
         else if (n.kind === 'chapter' || n.kind === 'part') body[0].text = title;
         if (n.kind === 'front') body.filter(b => b.type === 'heading').forEach(b => { b.bookCompileGroup = 'front'; });
@@ -573,7 +608,7 @@ const WriterProject = (() => {
     }
     throw Error('Open a More book project ZIP or JSON archive');
   }
-  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, history, remove, restoreDeleted, stageDraft, recover, dismissRecovery, create, sample, update, add, saveScene, split, merge, duplicate, replace, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
+  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, history, remove, restoreDeleted, stageDraft, recover, dismissRecovery, create, importBook, sample, update, add, saveScene, split, merge, duplicate, replace, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
 })();
 if (typeof globalThis !== 'undefined') globalThis.WriterProject = WriterProject;
 if (typeof module !== 'undefined' && module.exports) module.exports = WriterProject;

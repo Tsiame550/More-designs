@@ -85,6 +85,12 @@ structural undo history. Folder handles/permissions are device-specific and are
 never included in the archive. If a main save fails, ZIP backups also include the
 current in-memory scene as a recovery draft, provided the project can still be read.
 
+**Projects → Import a book** accepts DOCX, Markdown, TXT, RTF and zipped Scrivener
+projects with an outline preview and chapter-detection options. Import creates a
+new book, retains the source upload and conversion report, and writes the whole
+project atomically. See [BOOK_IMPORTS.md](docs/BOOK_IMPORTS.md) for preparation,
+format support and conversion limits.
+
 Compile includes book trim/margin/typography controls and a **Check book** preflight.
 PDF and EPUB embed the licensed Liberation Serif family. PDF/DOCX separate opening
 Roman numerals from the main text; submission uses continuous Arabic numbering.
