@@ -1113,6 +1113,18 @@ const WriterExport = (() => {
     const mediaFiles = [];
     let relsExtra = '';
     function emitP(block, xmlFrag) {
+      if (doc.meta && doc.meta.book && doc.meta.book.projectCompile && block) {
+        const st = (doc.styles || []).find(s => s.id === (block.styleId || (block.type === 'heading' ? 'h' + (block.level || 1) : 'normal'))) || {};
+        const family = String(block.fontFamily || st.fontFamily || 'Times New Roman').split(',')[0].replace(/["']/g, '').trim();
+        const size = Math.max(2, Math.round(Number(block.fontSize || st.fontSize || 12) * 2));
+        const align = ['left', 'right', 'center', 'justify'].includes(block.align) ? block.align === 'justify' ? 'both' : block.align : 'left';
+        const properties = '<w:widowControl/><w:jc w:val="' + align + '"/><w:spacing w:line="' + Math.round((Number(st.lineHeight) || 1.6) * 240) + '" w:lineRule="auto" w:after="' + Math.round((Number(st.spaceAfter) || 0) * 20) + '"/>';
+        xmlFrag = xmlFrag.includes('<w:pPr>') ? xmlFrag.replace('<w:pPr>', '<w:pPr>' + properties) : xmlFrag.replace('<w:p>', '<w:p><w:pPr>' + properties + '</w:pPr>');
+        const rawColor = String(block.color || st.color || '#111827').replace('#', '');
+        const color = /^[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '111827';
+        const run = '<w:rFonts w:ascii="' + escXml(family) + '" w:hAnsi="' + escXml(family) + '"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/><w:color w:val="' + color + '"/>';
+        xmlFrag = xmlFrag.replace(/<w:r>(<w:rPr>)?/g, function (_, has) { return '<w:r><w:rPr>' + run + (has ? '' : '</w:rPr>'); });
+      }
       return commentWrap(xmlFrag, cIndex[block && block.id] || []);
     }
     (doc.content || []).forEach(function (block, bi) {
@@ -1264,10 +1276,11 @@ const WriterExport = (() => {
 
     const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-      '<w:p><w:pPr><w:jc w:val="both"/></w:pPr>' +
+      '<w:p><w:pPr><w:jc w:val="both"/>' + (sec0.header && sec0.header.bookPageNumbers ? '<w:tabs><w:tab w:val="right" w:pos="' + Math.max(1, w - ml - mr) + '"/></w:tabs>' : '') + '</w:pPr>' +
       '<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="6B7280"/></w:rPr><w:t>' + escXml(headerLeft || ' ') + '</w:t></w:r>' +
       '<w:r><w:tab/></w:r>' +
       '<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="6B7280"/></w:rPr><w:t>' + escXml(headerRight || '') + '</w:t></w:r>' +
+      (sec0.header && sec0.header.bookPageNumbers ? '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>' : '') +
       '</w:p></w:hdr>';
     const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
@@ -1334,7 +1347,7 @@ const WriterExport = (() => {
       headerFooterRels +
       relsExtra +
       '</Relationships>';
-    const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    let styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
       '<w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/>' +
       '<w:rPr><w:sz w:val="22"/><w:szCs w:val="22"/><w:color w:val="374151"/></w:rPr></w:style>' +
@@ -1348,6 +1361,11 @@ const WriterExport = (() => {
       '<w:pPr><w:outlineLvl w:val="2"/><w:spacing w:before="120" w:after="60"/></w:pPr>' +
       '<w:rPr><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/><w:color w:val="111827"/></w:rPr></w:style>' +
       '</w:styles>';
+    if (doc.meta && doc.meta.book && doc.meta.book.projectCompile) {
+      const normal = (doc.styles || []).find(s => s.id === 'normal') || {};
+      const family = String(normal.fontFamily || 'Times New Roman').split(',')[0].replace(/["']/g, '').trim();
+      styles = styles.replace(/<w:style w:type="paragraph" w:styleId="Normal">[\s\S]*?<\/w:style>/, '<w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:widowControl/><w:spacing w:line="' + Math.round((Number(normal.lineHeight) || 1.6) * 240) + '" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="' + escXml(family) + '" w:hAnsi="' + escXml(family) + '"/><w:sz w:val="' + Math.round((Number(normal.fontSize) || 12) * 2) + '"/></w:rPr></w:style>');
+    }
     const files = [
       { name: '[Content_Types].xml', data: types },
       { name: '_rels/.rels', data: rels },
@@ -2744,7 +2762,7 @@ const WriterExport = (() => {
 
   return {
     titleOf, slug, toHtml, toDocx, toDocxAsync, toPdf, toPdfAsync, pdfPlan, pdfBox, collectRasters, toDesign, toMegstudio, toFormBuilder, toSiteZip, siteFiles, toMarkdown, download,
-    toCss, sheetsHtml, bodyHtml, pageTokens, tokenMap,
+    toCss, sheetsHtml, bodyHtml, pageTokens, tokenMap, zipStore, crc32,
   };
 })();
 

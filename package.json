@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "test:books": "node scripts/test-writer-book.js && node scripts/test-writer-project.js && node scripts/test-writer-project-ui.js && node scripts/test-writer-offline.js && node scripts/test-writer-book-browser.js",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

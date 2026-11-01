@@ -52,16 +52,37 @@ npm run dev
 
 ## Tests
 
-Writer is a book workspace with chapter navigation, reordering and deletion,
+Writer now has a local-first **Book project** workspace with independent manuscript
+items and seven focused areas: Manuscript, Plan, Story Bible, Research, Progress,
+Revision, and Compile. Open `writer.html#project=new` to create a local project
+without signing in. From an existing Writer file, **Book project** makes an
+independent local copy; the original cloud file stays intact.
+
+Projects journal scenes in IndexedDB, keep local snapshots, reject conflicting
+scene writes, and support full project ZIP backup/restore with attachments.
+They are local to the browser profile and are **not cloud-synced**. Download
+backups before clearing browser storage or moving devices. Offline reload needs
+one successful online visit to install the static book-shell cache.
+
+Compile supports included nodes, scene separators, submission/paperback presets,
+DOCX, PDF, EPUB 2/3, plain text, Markdown and RTF. EPUB currently requires embedded
+images. The original book workspace also retains chapter navigation, reordering and deletion,
 front/back matter, cover artwork, six book starters, author metadata and word
 targets. Existing Writer files remain editable. Book content and settings use
-the existing document save and undo flow. PDF and DOCX remain available; EPUB
-and print wraparound covers are not included. Page presets change manuscript
+the existing document save and undo flow. Print wraparound covers are not included. Page presets change manuscript
 geometry and do not certify a file against a printer's submission requirements.
+
+The complete user specification and an honest feature-by-feature audit are in
+[BOOK_EDITOR_SPECIFICATION.md](docs/BOOK_EDITOR_SPECIFICATION.md) and
+[BOOK_EDITOR_STATUS.md](docs/BOOK_EDITOR_STATUS.md). This implementation is not
+the complete launch specification; the audit records remaining integration and
+validation work, including localization, advanced typography, accessibility,
+collaboration, encryption and structural undo.
 
 Book checks: `node scripts/test-writer-book.js` and
 `CHROMIUM_PATH=/usr/bin/chromium node scripts/test-writer-book-browser.js`
 (omit `CHROMIUM_PATH` to use installed Playwright Chromium).
+Run the complete book regression target with `CHROMIUM_PATH=/usr/bin/chromium npm run test:books`.
 
 Webworks AI keeps a bounded conversation for each user and design file in the
 current browser tab, including across reloads. Chat and design requests share

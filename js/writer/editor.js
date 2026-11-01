@@ -1966,6 +1966,17 @@ const WriterEditor = (() => {
       state.lastLayout = null;
       renderPages();
     }
+    const documentHistories = new Map();
+    let documentKey = '';
+    function switchDocument(next, key) {
+      if (documentKey) documentHistories.set(documentKey, state.hist);
+      documentKey = key;
+      state.hist = documentHistories.get(key) || H().create();
+      if (documentHistories.size > 4) documentHistories.delete(documentHistories.keys().next().value);
+      state.focusId = null; state.stickySel = null; state.docSelected = false;
+      state.findHit = null; state.proofHits = []; state.typeToken++;
+      setDoc(next);
+    }
 
     function replaceDocument(next) {
       pushHist('replace');
@@ -2213,6 +2224,7 @@ const WriterEditor = (() => {
 
     return {
       setDoc: setDoc,
+      switchDocument: switchDocument,
       getFocusId: function () { return state.focusId || ''; },
       getDoc: getDoc,
       replaceDocument: replaceDocument,

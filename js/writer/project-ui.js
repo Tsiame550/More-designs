@@ -1,0 +1,310 @@
+/* Progressive book workspace: one active tool, one independent manuscript item. */
+const WriterProjectUI = (() => {
+  'use strict';
+  const P = () => WriterProject;
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MODES = [['write', 'Manuscript'], ['plan', 'Plan'], ['bible', 'Story Bible'], ['research', 'Research'], ['progress', 'Progress'], ['revision', 'Revision'], ['compile', 'Compile']];
+  const BEATS = {
+    'Three act': ['Setup', 'Confrontation', 'Resolution'],
+    'Four act': ['Setup', 'Response', 'Attack', 'Resolution'],
+    "Hero’s journey": ['Ordinary world', 'Call to adventure', 'Threshold', 'Trials', 'Ordeal', 'Reward', 'Return'],
+    'Save the cat': ['Opening image', 'Theme', 'Setup', 'Catalyst', 'Debate', 'Break into two', 'B story', 'Fun and games', 'Midpoint', 'Bad guys close in', 'All is lost', 'Dark night', 'Break into three', 'Finale', 'Final image'],
+    'Seven point': ['Hook', 'Plot turn 1', 'Pinch 1', 'Midpoint', 'Pinch 2', 'Plot turn 2', 'Resolution'],
+    Romance: ['Meet', 'Connection', 'Deepening', 'Separation', 'Reunion'],
+  };
+  const field = (name, label, value = '', type = 'text') => '<label>' + esc(label) + '<input name="' + name + '" type="' + type + '" value="' + esc(value) + '"' + (type === 'number' ? ' min="0"' : '') + '></label>';
+  const area = (name, label, value = '') => '<label>' + esc(label) + '<textarea name="' + name + '" rows="4">' + esc(value) + '</textarea></label>';
+  function mount(host, api) {
+    let mode = 'write', busy = false, filter = '', bibleId = '', noteId = '', report = '', compare = '', selectedSnapshot = '';
+    let splitRange = null;
+    let commentRange = null;
+    const sessionStart = Object.values(api.project().activity).reduce((sum, n) => sum + n, 0);
+    const collapsed = new Set();
+    const panel = document.createElement('section'); panel.id = 'project-tool'; panel.className = 'project-tool'; panel.hidden = true;
+    document.querySelector('.wr-mid').insertBefore(panel, document.querySelector('.wr-status'));
+    const bar = document.createElement('div'); bar.className = 'project-mode-bar';
+    bar.innerHTML = '<nav aria-label="Book workspace">' + MODES.map(([id, title]) => '<button type="button" data-project-mode="' + id + '"' + (id === 'write' ? ' aria-current="page"' : '') + '>' + title + '</button>').join('') + '</nav><input id="project-search" type="search" placeholder="Search your book…" aria-label="Search manuscript, notes and story bible"><select id="project-search-type" aria-label="Search area"><option value="all">All areas</option><option value="manuscript">Manuscript</option><option value="bible">Story Bible</option><option value="notes">Research notes</option><option value="attachment">Files</option></select><button type="button" data-project-action="help" aria-label="Book workspace help">?</button>';
+    document.querySelector('.wr-top').after(bar);
+    host.innerHTML = '<header><img src="/img/more-logo.svg?v=cube-1" class="project-brand" alt="More"><span class="book-eyebrow">BOOK PROJECT · LOCAL FIRST</span><h2 id="project-title"></h2><p>Your words. Your book.</p></header>' +
+      '<div class="project-actions"><button type="button" data-project-action="projects">Projects</button><button type="button" data-project-action="settings">Book settings</button></div>' +
+      '<div class="project-tree-tools"><select id="project-add" aria-label="Add manuscript item"><option value="">＋ Add to book</option><option value="part">Part</option><option value="chapter">Chapter</option><option value="scene">Scene</option><optgroup label="Front matter"><option value="front|Title page">Title page</option><option value="front|Copyright">Copyright</option><option value="front|Contents">Table of contents</option><option value="front|Dedication">Dedication</option><option value="front|Preface">Preface</option></optgroup><optgroup label="Back matter"><option value="back|Acknowledgments">Acknowledgments</option><option value="back|About the author">About the author</option><option value="back|Appendix">Appendix</option></optgroup></select><button type="button" data-project-action="collapse" aria-label="Collapse or expand all branches">⇅</button></div>' +
+      '<input id="project-filter" type="search" placeholder="Filter title, status, label or POV" aria-label="Filter manuscript tree"><div id="project-tree" class="project-tree" role="tree" aria-label="Manuscript structure"></div><div class="project-inspect" id="project-inspect"></div>' +
+      '<footer class="book-progress"><span id="project-word-total"></span><progress id="project-word-progress" max="100" value="0" aria-label="Book word target"></progress><small>Saved on this device. Export a project backup to move it.</small></footer>';
+    const crumb = document.createElement('div'); crumb.className = 'project-breadcrumb'; crumb.id = 'project-breadcrumb'; bar.after(crumb);
+    async function act(task) {
+      if (busy) return; busy = true; host.setAttribute('aria-busy', 'true');
+      host.inert = true; panel.inert = true; bar.inert = true;
+      try { await task(); await refresh(true); }
+      catch (error) { await MoreDialog.alert(error.message || 'The operation could not be completed. Your saved project has been kept.'); }
+      finally { busy = false; host.removeAttribute('aria-busy'); host.inert = false; panel.inert = false; bar.inert = false; }
+    }
+    async function change(mutate) { await api.update(mutate); }
+    function current() { return api.project().nodes.find(n => n.id === api.activeId()); }
+    function headline(title, subtitle) { return '<header class="project-page-head"><span class="book-eyebrow">' + esc(api.project().title) + '</span><h1>' + title + '</h1><p>' + subtitle + '</p></header>'; }
+    function sceneOptions(ids = []) { return P().ordered(api.project()).map(n => '<option value="' + esc(n.id) + '"' + (ids.includes(n.id) ? ' selected' : '') + '>' + esc(n.title) + '</option>').join(''); }
+    function inspector(item) {
+      if (!item) return '';
+      const statuses = [...new Set(P().STATUS.concat(api.project().customStatuses || []))];
+      return '<details><summary>Item details</summary><form data-project-form="node"><label>Status<select name="status">' + statuses.map(s => '<option' + (s === item.status ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>' +
+        field('label', 'Label / tag', item.label) + field('target', 'Word target', item.target || 0, 'number') + field('pov', 'Point of view', item.pov) + field('date', 'Story date', item.date) +
+        area('synopsis', 'Synopsis', item.synopsis) + '<label class="project-check"><input type="checkbox" name="include"' + (item.include ? ' checked' : '') + '>Include in compile</label><button class="book-primary">Save item details</button></form>' +
+        '<div class="project-item-tools"><button type="button" data-project-action="rename">Rename</button><button type="button" data-project-action="duplicate">Duplicate</button><button type="button" data-project-action="move">Move…</button><button type="button" data-project-action="up">Move up</button><button type="button" data-project-action="down">Move down</button><button type="button" data-project-action="delete">Cut branch</button>' + (item.kind === 'scene' ? '<button type="button" data-project-action="split">Split at cursor</button><button type="button" data-project-action="merge">Merge next scene</button>' : '') + '</div></details>' +
+        '<details><summary>Linked references</summary>' + api.project().bible.filter(e => (e.sceneIds || []).includes(item.id)).map(e => '<button type="button" class="project-record" data-project-bible="' + esc(e.id) + '">' + esc(e.name) + '</button>').join('') + api.project().notes.filter(e => (e.sceneIds || []).includes(item.id)).map(e => '<button type="button" class="project-record" data-project-note="' + esc(e.id) + '">' + esc(e.title) + '</button>').join('') + '</details>';
+    }
+    async function refresh(force = false) {
+      const project = api.project(), item = current(); if (!project) return;
+      host.querySelector('#project-title').textContent = project.title;
+      const tree = P().ordered(project), counts = { part: 0, chapter: 0, scene: 0 };
+      const totals = new Map(project.nodes.map(n => [n.id, n.words || 0]));
+      for (const n of tree.slice().reverse()) if (n.parentId && totals.has(n.parentId)) totals.set(n.parentId, totals.get(n.parentId) + totals.get(n.id));
+      const chapterNumbers = new Map(); let number = 0;
+      tree.forEach(n => { if (n.kind === 'chapter') chapterNumbers.set(n.id, ++number); });
+      const visible = tree.filter(n => {
+        if (filter && ![n.title, n.status, n.label, n.pov].join(' ').toLowerCase().includes(filter)) return false;
+        let parent = n.parentId;
+        while (parent) { if (collapsed.has(parent) && !filter) return false; parent = project.nodes.find(row => row.id === parent)?.parentId; }
+        return true;
+      });
+      tree.forEach(n => { counts[n.kind] = (counts[n.kind] || 0) + 1; });
+      host.querySelector('#project-tree').innerHTML = visible.map(n => {
+        const children = project.nodes.some(row => row.parentId === n.id);
+        const count = totals.get(n.id) || 0;
+        const chapterLabel = n.title.replace(/^Chapter\s+\d+\s*[:—-]?\s*/i, '').trim();
+        const title = n.kind === 'chapter' ? chapterLabel ? chapterNumbers.get(n.id) + ' · ' + chapterLabel : 'Chapter ' + chapterNumbers.get(n.id) : n.title;
+        return '<div class="project-tree-row' + (n.id === api.activeId() ? ' is-active' : '') + '" role="treeitem" aria-level="' + (n.depth + 1) + '" aria-selected="' + (n.id === api.activeId()) + '" draggable="true" data-project-node="' + esc(n.id) + '" style="padding-left:' + Math.min(120, n.depth * 14) + 'px">' +
+          '<button type="button" data-project-collapse="' + esc(n.id) + '" aria-label="' + (collapsed.has(n.id) ? 'Expand ' : 'Collapse ') + esc(n.title) + '"' + (!children ? ' disabled' : '') + '>' + (children ? collapsed.has(n.id) ? '›' : '⌄' : '·') + '</button><button type="button" data-project-select="' + esc(n.id) + '"><span>' + esc(title || 'Chapter ' + chapterNumbers.get(n.id)) + '</span><small>' + esc(n.kind) + ' · ' + esc(n.status) + ' · ' + count.toLocaleString() + ' words' + (n.include && n.status !== 'Cut' ? '' : ' · excluded') + '</small></button><span class="project-status-dot" title="' + esc(n.status) + '" data-status="' + esc(n.status) + '"></span></div>';
+      }).join('') || '<p class="book-empty">No matching manuscript items.</p>';
+      const total = project.nodes.reduce((sum, n) => sum + (n.words || 0), 0);
+      host.querySelector('#project-word-total').textContent = total.toLocaleString() + ' / ' + Number(project.target || 0).toLocaleString() + ' words';
+      host.querySelector('#project-word-progress').value = project.target ? Math.min(100, total / project.target * 100) : 0;
+      const path = []; let node = item;
+      while (node) { path.unshift(node); node = project.nodes.find(n => n.id === node.parentId); }
+      crumb.innerHTML = '<span>' + esc(project.title) + '</span>' + path.map(n => '<span aria-hidden="true">›</span><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button>').join('') + '<span class="project-local-badge">Local project</span>';
+      if (!host.querySelector('#project-inspect').contains(document.activeElement)) host.querySelector('#project-inspect').innerHTML = inspector(item);
+      if (force && mode !== 'write') await renderView();
+    }
+    function setMode(next) {
+      mode = next; document.body.dataset.projectView = next;
+      panel.hidden = next === 'write';
+      bar.querySelectorAll('[data-project-mode]').forEach(b => { if (b.dataset.projectMode === next) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+      if (next !== 'write') act(async function () {});
+    }
+    function formCard(id, contents) { return '<form class="project-form-card" data-project-form="' + id + '">' + contents + '<button class="book-primary">Save</button></form>'; }
+    async function renderView() {
+      const p = api.project();
+      if (mode === 'plan') {
+        const beats = BEATS[p.structureTemplate] || [];
+        panel.innerHTML = headline('Plan the book', 'Keep the outline separate from the prose. Every card opens its own manuscript item.') +
+          '<div class="project-view-toolbar"><label>Structure overlay<select id="project-beats"><option value="">No overlay</option>' + Object.keys(BEATS).map(name => '<option' + (name === p.structureTemplate ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></label><button type="button" data-project-action="outline">Table view</button><button type="button" data-project-action="cards">Card view</button></div>' +
+          (beats.length ? '<div class="project-beats">' + beats.map(beat => '<span><strong>' + esc(beat) + '</strong> ' + p.nodes.filter(n => n.beat === beat).length + '</span>').join('') + '</div>' : '') +
+          '<div class="project-cards">' + P().ordered(p).map(n => '<article class="project-card"><span class="book-eyebrow">' + esc(n.kind) + ' · ' + esc(n.status) + '</span><h2><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button></h2><p>' + esc(n.synopsis || 'Add a synopsis in item details.') + '</p><footer>' + n.words + ' words' + (n.target ? ' / ' + n.target : '') + ' · ' + esc(n.pov || 'No POV') + '</footer>' + (beats.length ? '<label>Story beat<select data-project-beat="' + esc(n.id) + '"><option value="">Unassigned</option>' + beats.map(beat => '<option' + (n.beat === beat ? ' selected' : '') + '>' + esc(beat) + '</option>').join('') + '</select></label>' : '') + '</article>').join('') + '</div>';
+      } else if (mode === 'bible') {
+        const entry = p.bible.find(e => e.id === bibleId) || { type: 'Character', name: '', sceneIds: [], fields: {} };
+        panel.innerHTML = headline('Story Bible', 'People, places and rules that belong to this book. Link them to the scenes where they appear.') +
+          '<div class="project-two-column"><div><button type="button" data-project-action="new-bible">＋ New entry</button>' + p.bible.map(e => '<button type="button" class="project-record" data-project-bible="' + esc(e.id) + '"><small>' + esc(e.type) + '</small><strong>' + esc(e.name) + '</strong></button>').join('') + '</div>' +
+          formCard('bible', '<h2>' + (entry.id ? 'Edit entry' : 'New entry') + '</h2>' + field('name', 'Name', entry.name) + field('type', 'Entry type', entry.type) + '<p class="project-hint">Character, Location, Object, Organization, or your own type.</p>' + area('description', 'Description / reference notes', entry.description) +
+          '<details><summary>Character & world details</summary>' + ['Aliases', 'Role', 'Age', 'Appearance', 'Personality', 'Motivation', 'Goal', 'Conflict', 'Flaw', 'Backstory', 'Relationships', 'Arc notes', 'Voice', 'Geography', 'History', 'Rules', 'Owner'].map(name => area('field-' + name, name, entry.fields?.[name])).join('') + '</details>' +
+          '<label>Appears in<select name="sceneIds" multiple size="6">' + sceneOptions(entry.sceneIds) + '</select></label>' + (entry.id ? '<button type="button" data-project-action="delete-bible">Delete entry</button>' : '')) + '</div>';
+      } else if (mode === 'research') {
+        const note = p.notes.find(n => n.id === noteId) || {};
+        const attachments = await P().all('attachments', p.id);
+        panel.innerHTML = headline('Research & notes', 'Keep references out of the manuscript. Capture a source URL and your own clipping text.') +
+          '<div class="project-two-column"><div><button type="button" data-project-action="new-note">＋ New note</button>' + p.notes.map(n => '<button type="button" class="project-record" data-project-note="' + esc(n.id) + '"><strong>' + esc(n.title) + '</strong><small>' + esc(n.tags || '') + '</small></button>').join('') +
+          '<h2>Attachments</h2><label class="project-upload">Attach reference files<input id="project-attachment" type="file" multiple></label>' + attachments.map(a => '<button type="button" class="project-record" data-project-attachment="' + esc(a.id) + '"><strong>' + esc(a.name) + '</strong><small>' + Math.ceil(a.bytes / 1024) + ' KB</small></button>').join('') + '</div>' +
+          formCard('note', field('title', 'Note title', note.title) + field('url', 'Source URL', note.url, 'url') + field('tags', 'Tags', note.tags) + area('text', 'Research / captured text', note.text) + '<label>Linked manuscript items<select name="sceneIds" multiple size="6">' + sceneOptions(note.sceneIds) + '</select></label>' + (note.id ? '<button type="button" data-project-action="delete-note">Delete note</button>' : '')) + '</div>';
+      } else if (mode === 'progress') {
+        const total = p.nodes.reduce((s, n) => s + (n.words || 0), 0), today = new Date().toLocaleDateString('en-CA'), daily = p.activity[today] || 0;
+        const days = p.deadline ? Math.max(1, Math.ceil((new Date(p.deadline + 'T23:59:59') - Date.now()) / 86400000)) : 0;
+        panel.innerHTML = headline('A little further, every day', 'Track words added to the manuscript. Deleted words do not erase earlier writing activity.') +
+          '<div class="project-stat-cards"><article><small>MANUSCRIPT</small><strong>' + total.toLocaleString() + '</strong><span>of ' + Number(p.target).toLocaleString() + ' words</span></article><article><small>TODAY</small><strong>' + daily.toLocaleString() + '</strong><span>of ' + p.dailyGoal + ' words</span></article><article><small>THIS SESSION</small><strong>' + Math.max(0, Object.values(p.activity).reduce((s, n) => s + n, 0) - sessionStart).toLocaleString() + '</strong><span>of ' + p.sessionGoal + ' words</span></article><article><small>TO FINISH</small><strong>' + (days ? Math.ceil(Math.max(0, p.target - total) / days).toLocaleString() : '—') + '</strong><span>words / day' + (p.deadline ? ' before ' + esc(p.deadline) : ' · set a deadline') + '</span></article></div>' +
+          formCard('goals', field('target', 'Book word target', p.target, 'number') + field('dailyGoal', 'Daily word goal', p.dailyGoal, 'number') + field('sessionGoal', 'Session word goal', p.sessionGoal, 'number') + field('deadline', 'Deadline', p.deadline, 'date')) +
+          '<h2>Writing history</h2><div class="project-history-bars">' + Object.entries(p.activity).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 60).map(([date, count]) => '<div><span>' + esc(date) + '</span><meter min="0" max="' + Math.max(p.dailyGoal, count, 1) + '" value="' + count + '"></meter><strong>' + count + ' words</strong></div>').join('') + '</div><button type="button" data-project-action="csv">Export activity CSV</button>';
+      } else if (mode === 'revision') {
+        const versions = (await P().all('snapshots', p.id)).filter(s => s.nodeId === api.activeId()).sort((a, b) => b.at - a.at);
+        panel.innerHTML = headline('Revision desk', 'Snapshots belong to the selected manuscript item. Reports flag patterns; they never rewrite your prose.') +
+          '<div class="project-view-toolbar"><button type="button" data-project-action="snapshot">Save snapshot</button><button type="button" data-project-action="crutch">Find crutch words</button><button type="button" data-project-action="comment">Add comment</button><button type="button" data-project-action="track" aria-pressed="' + (!!api.doc().trackChanges?.enabled) + '">Suggestion mode: ' + (api.doc().trackChanges?.enabled ? 'On' : 'Off') + '</button></div>' +
+          '<div class="project-two-column"><div><h2>' + esc(current()?.title || 'Current item') + '</h2>' + versions.map(s => '<article class="project-version"><strong>' + esc(s.label) + '</strong><small>' + new Date(s.at).toLocaleString() + '</small><button type="button" data-project-compare="' + esc(s.id) + '">Compare</button><button type="button" data-project-restore="' + esc(s.id) + '">Restore</button></article>').join('') + '</div><div>' + (report || '<p class="project-hint">Choose a report or compare a snapshot.</p>') + compare + '</div></div>';
+        panel.innerHTML += '<section class="project-comments"><h2>Comments on this item</h2>' + (api.doc().bookComments || []).map(c => '<article class="project-version"><span class="book-eyebrow">' + (c.resolved ? 'Resolved' : 'Open') + '</span>' + (c.quote ? '<blockquote>' + esc(c.quote) + '</blockquote>' : '') + '<p>' + esc(c.content) + '</p>' + (c.replies || []).map(r => '<p class="project-comment-reply">↳ ' + esc(r.content) + '</p>').join('') + '<button type="button" data-project-reply="' + esc(c.id) + '">Reply</button><button type="button" data-project-resolve="' + esc(c.id) + '">' + (c.resolved ? 'Reopen' : 'Resolve') + '</button></article>').join('') + '</section>';
+        panel.innerHTML += '<h2>Find & replace</h2>' + formCard('replace', field('query', 'Find') + field('replacement', 'Replace with') + '<label>Scope<select name="scope"><option value="scene">Current item</option><option value="chapter">Current chapter / branch</option><option value="book">Whole manuscript</option></select></label><label class="project-check"><input type="checkbox" name="regex">Regular expression</label><label class="project-check"><input type="checkbox" name="caseSensitive">Case sensitive</label><p class="project-hint">Snapshots of changed scenes are kept. Changes are committed together; a failed pattern changes nothing.</p>');
+      } else if (mode === 'compile') {
+        panel.innerHTML = headline('Compile your book', 'Assemble included items in tree order. Cut branches and unchecked items stay in the project, outside the export.') +
+          '<label class="project-upload">Cover artwork (PNG or JPEG)<input id="project-cover" type="file" accept="image/png,image/jpeg"></label><form data-project-form="compile" class="project-form-card"><label>Destination<select name="preset"><option value="submission">Agent submission · double-spaced</option><option value="paperback">Paperback · 6 × 9 in</option><option value="current">Default manuscript</option></select></label><label>Format<select name="format"><option value="docx">DOCX</option><option value="pdf">PDF</option><option value="text">Plain text</option><option value="markdown">Markdown</option><option value="rtf">RTF</option><option value="epub">EPUB 3</option><option value="epub2">EPUB 2</option></select></label>' + field('separator', 'Scene separator', p.separator) + '<button class="book-primary">Compile & download</button></form><h2>Included manuscript</h2><div class="project-compile-list">' + P().ordered(p).map(n => '<label class="project-check"><input type="checkbox" data-project-include="' + esc(n.id) + '"' + (n.include ? ' checked' : '') + '><span>' + esc(n.title) + '</span><small>' + esc(n.kind) + ' · ' + esc(n.status) + '</small></label>').join('') + '</div><div class="project-backup-callout"><h2>Take your entire project with you</h2><p>Manuscript, research, story bible, files, settings and snapshots in a portable ZIP. This is separate from a reader-facing export.</p><button type="button" data-project-action="backup">Download project ZIP</button><label class="project-upload">Restore a project archive<input id="project-import" type="file" accept=".zip,.json"></label></div>';
+      }
+    }
+    function dialog(title, contents, submit) {
+      const el = document.createElement('dialog'); el.className = 'project-dialog';
+      el.innerHTML = '<form method="dialog"><button class="book-dialog-close" aria-label="Close">×</button></form><h1>' + esc(title) + '</h1>' + contents;
+      document.body.appendChild(el); el.addEventListener('close', () => el.remove());
+      if (submit) el.querySelector('form[data-project-form]').addEventListener('submit', event => { event.preventDefault(); act(async () => { await submit(new FormData(event.target)); el.close(); }); });
+      el.showModal(); return el;
+    }
+    async function action(name) {
+      const p = api.project(), item = current();
+      if (name === 'help') {
+        const topics = [
+          ['Start a book', 'Projects opens recent books or creates a new one. Existing cloud Writer files can be copied into a local book project with Book project. Your source document stays unchanged.'],
+          ['Organize', 'Add Parts, Chapters, Scenes, or front/back matter. A scene is an independent rich-text document. Drag an item before another, or hold Alt while dropping to place it inside. Item details also includes keyboard-accessible Move controls.'],
+          ['Write and revise', 'Click an item to write. The selected document is journaled in IndexedDB after changes. Ctrl/Cmd+S saves, Ctrl/Cmd+Z undoes text edits. Use snapshots before major revisions. Cut marks a branch out of the compiled book without deleting its draft.'],
+          ['Split and merge', 'Put the cursor in a scene paragraph, then choose Item details → Split at cursor. Merge next scene joins two adjacent sibling scenes. Snapshots of the originals are kept.'],
+          ['Plan', 'Cards hold synopses, status, POV and word targets. Optional story-structure overlays assign beats without inserting story text. Table view gives a compact outline.'],
+          ['Reference material', 'Story Bible entries can be characters, places, objects, groups or your own types. Research stores notes, source links, captured text and attachments. Linked references appear in item details.'],
+          ['Compile', 'Compile assembles included nodes in tree order. Cut branches are excluded. Choose a destination and DOCX, PDF, EPUB, RTF, Markdown or plain text. EPUB needs embedded image data. Printer-specific validation and font licensing remain your responsibility.'],
+          ['Backups and privacy', 'Local projects stay in this browser profile. Clearing site storage deletes them. Download a Project ZIP regularly; restore makes a new project copy with new IDs. Cloud documents and local projects are distinct. AI is optional and requires consent before sending a passage. Provider retention policies apply.'],
+          ['Keyboard shortcuts', 'Ctrl/Cmd+K: global search. Ctrl/Cmd+Alt+1–7: switch workspace. Ctrl/Cmd+S: save. Ctrl/Cmd+Z: undo current scene text. Tab reaches every control; manuscript items also support arrow-key navigation.'],
+        ];
+        const help = dialog('Your book workspace', '<input id="project-help-search" type="search" placeholder="Search help…" aria-label="Search help">' + topics.map(([title, text]) => '<article class="project-help-topic"><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p></article>').join(''));
+        help.querySelector('input').addEventListener('input', event => help.querySelectorAll('article').forEach(article => { article.hidden = !article.textContent.toLowerCase().includes(event.target.value.toLowerCase()); }));
+      } else if (name === 'projects') {
+        const projects = (await P().all('projects')).sort((a, b) => b.updatedAt - a.updatedAt);
+        const el = dialog('Your books', '<button type="button" id="project-new">＋ New book project</button><button type="button" id="project-clone">Duplicate this book</button><button type="button" id="project-sample">Open sample book</button>' + projects.map(b => '<button type="button" class="project-record" data-project-open="' + esc(b.id) + '"><strong>' + esc(b.title) + '</strong><small>' + new Date(b.updatedAt).toLocaleDateString() + ' · ' + b.nodes.length + ' manuscript items</small></button>').join(''));
+        el.addEventListener('click', event => act(async () => {
+          const open = event.target.closest('[data-project-open]'); if (open) { await api.flush(); location.hash = 'project=' + open.dataset.projectOpen; location.reload(); }
+          if (event.target.id === 'project-new') { const title = await MoreDialog.prompt('Book title', 'Untitled book'); if (title) { const created = await P().create(title); await api.flush(); location.hash = 'project=' + created.id; location.reload(); } }
+          if (event.target.id === 'project-sample') { await api.flush(); const created = await P().sample(); location.hash = 'project=' + created.id; location.reload(); }
+          if (event.target.id === 'project-clone') { await api.flush(); const bundle = await P().archive(api.project()); bundle.project.title += ' — copy'; const created = await P().restore(bundle); location.hash = 'project=' + created.id; location.reload(); }
+        }));
+      } else if (name === 'settings') {
+        dialog('Book settings', formCard('settings', ['title', 'subtitle', 'author', 'series', 'seriesNumber', 'genre', 'audience', 'language', 'isbn'].map(k => field(k, { seriesNumber: 'Series number', audience: 'Target audience', isbn: 'ISBN (optional)' }[k] || k[0].toUpperCase() + k.slice(1), p[k])).join('') + '<label>Workspace theme<select name="theme">' + ['warm', 'light', 'dark', 'contrast'].map(t => '<option' + (t === p.theme ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' + field('autosaveSeconds', 'Save indicator interval (seconds)', p.autosaveSeconds, 'number') + field('customStatuses', 'Additional statuses (comma separated)', (p.customStatuses || []).join(', ')) + '<label class="project-check"><input type="checkbox" name="aiAssistOptIn"' + (p.aiAssistOptIn ? ' checked' : '') + '>Allow optional AI assistance for this project</label>'), async form => {
+          await change(next => { for (const [key, value] of form) next[key] = key === 'autosaveSeconds' ? Math.max(5, Math.min(300, Number(value) || 30)) : key === 'customStatuses' ? String(value).split(',').map(s => s.trim()).filter(Boolean).slice(0, 20) : String(value).slice(0, 300); next.aiAssistOptIn = form.has('aiAssistOptIn'); next.title = next.title.trim() || 'Untitled book'; return next; });
+          api.renameProject(); document.body.dataset.bookTheme = api.project().theme;
+        });
+      } else if (name === 'collapse') { if (collapsed.size) collapsed.clear(); else p.nodes.forEach(n => collapsed.add(n.id)); }
+      else if (name === 'rename' && item) { const title = await MoreDialog.prompt('Item title', item.title); if (title?.trim()) await change(next => { next.nodes.find(n => n.id === item.id).title = title.trim().slice(0, 160); return next; }); }
+      else if (name === 'delete' && item) { if (await MoreDialog.confirm('Mark “' + item.title + '” and its branch as Cut? It stays recoverable in this project and is excluded from compile.')) await change(next => { next.nodes.find(n => n.id === item.id).status = 'Cut'; return next; }); }
+      else if (name === 'move' && item) { dialog('Move manuscript item', formCard('move', '<label>Parent<select name="parentId"><option value="">Book root</option>' + P().ordered(p).filter(n => !P().descendants(p, item.id).has(n.id)).map(n => '<option value="' + esc(n.id) + '"' + (item.parentId === n.id ? ' selected' : '') + '>' + esc(n.title) + '</option>').join('') + '</select></label>'), async form => change(next => P().move(next, item.id, form.get('parentId') || null))); }
+      else if ((name === 'up' || name === 'down') && item) { const siblings = p.nodes.filter(n => n.parentId === item.parentId), index = siblings.findIndex(n => n.id === item.id); if ((name === 'up' && index > 0) || (name === 'down' && index < siblings.length - 1)) { const before = name === 'up' ? siblings[index - 1].id : siblings[index + 2]?.id; await change(next => P().move(next, item.id, item.parentId, before)); } }
+      else if (name === 'duplicate' && item) { await api.duplicate(item.id); }
+      else if (name === 'split') { const range = splitRange; const title = await MoreDialog.prompt('New scene title', 'Next scene'); if (title) await api.split(title, range); }
+      else if (name === 'merge') { if (await MoreDialog.confirm('Merge this scene with the next sibling scene? Snapshots of both scenes will be kept.')) await api.merge(); }
+      else if (name === 'new-bible') bibleId = '';
+      else if (name === 'new-note') noteId = '';
+      else if (name === 'delete-bible' && await MoreDialog.confirm('Delete this story bible entry?')) { await change(next => { next.bible = next.bible.filter(e => e.id !== bibleId); return next; }); bibleId = ''; }
+      else if (name === 'delete-note' && await MoreDialog.confirm('Delete this research note?')) { await change(next => { next.notes = next.notes.filter(e => e.id !== noteId); return next; }); noteId = ''; }
+      else if (name === 'snapshot') { const label = await MoreDialog.prompt('Snapshot name', 'Before revision'); if (label) await api.snapshot(label); }
+      else if (name === 'comment') {
+        const content = await MoreDialog.prompt('Comment on the selected passage or this item', '');
+        if (content?.trim()) {
+          const doc = P().clone(api.doc()), range = commentRange && commentRange.sceneId === api.activeId() ? commentRange : null;
+          const block = doc.content.find(b => b.id === range?.id) || doc.content[0];
+          const comment = { id: P().uid('comment'), content: content.trim(), node_id: block.id, pin_x: range?.from, pin_y: range?.to, quote: range ? String(block.text || '').slice(range.from, range.to) : '', resolved: false, replies: [], created_at: new Date().toISOString(), author: { name: p.author || 'Author' } };
+          doc.bookComments = (doc.bookComments || []).concat(comment); api.replaceDoc(doc); await api.flush();
+        }
+      }
+      else if (name === 'comments') api.openPanel('comments');
+      else if (name === 'track') api.track();
+      else if (name === 'backup') { await api.flush(); const bundle = await P().archive(api.project()); WriterExport.download(WriterExport.zipStore([{ name: 'project.json', data: JSON.stringify(bundle) }]), p.title + '.morebook.zip', 'application/zip'); }
+      else if (name === 'csv') { const csv = 'date,words\n' + Object.entries(p.activity).map(([date, count]) => date + ',' + count).join('\n'); WriterExport.download(csv, 'writing-history.csv', 'text/csv'); }
+      else if (name === 'crutch') {
+        await api.flush(); const docs = await P().all('scenes', p.id), terms = ['just', 'really', 'very', 'she saw', 'he felt'];
+        report = '<h2>Crutch-word report</h2>' + terms.map(term => { const count = docs.reduce((sum, s) => sum + ((s.text || '').match(new RegExp('\\b' + term + '\\b', 'gi')) || []).length, 0); return '<p><strong>' + esc(term) + '</strong> · ' + count + ' occurrences</p>'; }).join('');
+      } else if (name === 'outline') { panel.classList.add('project-table-view'); }
+      else if (name === 'cards') panel.classList.remove('project-table-view');
+    }
+    async function submit(event) {
+      const form = event.target.closest('form[data-project-form]'); if (!form) return;
+      event.preventDefault(); const values = new FormData(form), type = form.dataset.projectForm;
+      await act(async () => {
+        if (type === 'node') await change(next => { const n = next.nodes.find(n => n.id === api.activeId()); if (!n) return next; for (const [k, value] of values) n[k] = k === 'target' ? Math.max(0, Number(value) || 0) : String(value).slice(0, 20000); n.include = values.has('include'); return next; });
+        else if (type === 'goals') await change(next => { for (const [k, value] of values) next[k] = k === 'deadline' ? value : Math.max(0, Number(value) || 0); return next; });
+        else if (type === 'bible') {
+          const entry = { id: bibleId || P().uid('entry'), name: String(values.get('name') || '').trim(), type: String(values.get('type') || 'Character'), description: values.get('description'), fields: {}, sceneIds: values.getAll('sceneIds') };
+          if (!entry.name) throw Error('Give this story bible entry a name.');
+          for (const [key, value] of values) if (key.startsWith('field-')) entry.fields[key.slice(6)] = value;
+          await change(next => { next.bible = next.bible.filter(e => e.id !== entry.id).concat(entry); return next; }); bibleId = entry.id;
+        } else if (type === 'note') {
+          const entry = { id: noteId || P().uid('note'), title: String(values.get('title') || 'Untitled note'), text: values.get('text'), url: values.get('url'), tags: values.get('tags'), sceneIds: values.getAll('sceneIds') };
+          await change(next => { next.notes = next.notes.filter(e => e.id !== entry.id).concat(entry); return next; }); noteId = entry.id;
+        } else if (type === 'compile') { await change(next => { next.separator = String(values.get('separator') || ''); return next; }); await api.compile(values.get('format'), { preset: values.get('preset') }); }
+        else if (type === 'replace') {
+          let ids;
+          if (values.get('scope') === 'scene') ids = [api.activeId()];
+          if (values.get('scope') === 'chapter') { let n = current(); while (n?.parentId && n.kind !== 'chapter') n = api.project().nodes.find(row => row.id === n.parentId); ids = [...P().descendants(api.project(), n?.id || api.activeId())]; }
+          if (!await MoreDialog.confirm('Apply find & replace to ' + (ids ? ids.length + ' manuscript item(s)' : 'the whole manuscript') + '? Snapshots of every changed scene will be kept.')) return;
+          const count = await api.replace(String(values.get('query')), String(values.get('replacement')), { ids, regex: values.has('regex'), caseSensitive: values.has('caseSensitive') });
+          report = '<h2>Find & replace complete</h2><p>' + count + ' replacements saved.</p>';
+        }
+      });
+    }
+    async function click(event) {
+      const target = event.target.closest('button'); if (!target) return;
+      if (target.dataset.projectMode) { setMode(target.dataset.projectMode); return; }
+      if (target.dataset.projectCollapse) { const id = target.dataset.projectCollapse; if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id); await refresh(); return; }
+      if (!['projectSelect', 'projectAction', 'projectBible', 'projectNote', 'projectAttachment', 'projectCompare', 'projectRestore', 'projectReply', 'projectResolve'].some(key => target.dataset[key])) return;
+      await act(async () => {
+        if (target.dataset.projectSelect) { await api.select(target.dataset.projectSelect); mode = 'write'; document.body.dataset.projectView = 'write'; panel.hidden = true; bar.querySelectorAll('[data-project-mode]').forEach(b => { if (b.dataset.projectMode === 'write') b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); }
+        else if (target.dataset.projectAction) await action(target.dataset.projectAction);
+        else if (target.dataset.projectBible) { bibleId = target.dataset.projectBible; mode = 'bible'; panel.hidden = false; document.body.dataset.projectView = mode; }
+        else if (target.dataset.projectNote) { noteId = target.dataset.projectNote; mode = 'research'; panel.hidden = false; document.body.dataset.projectView = mode; }
+        else if (target.dataset.projectAttachment) { const file = await P().get('attachments', target.dataset.projectAttachment); if (file) { const url = URL.createObjectURL(file.blob); const a = document.createElement('a'); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); } }
+        else if (target.dataset.projectResolve || target.dataset.projectReply) {
+          const doc = P().clone(api.doc()), id = target.dataset.projectResolve || target.dataset.projectReply, comment = (doc.bookComments || []).find(c => c.id === id);
+          if (!comment) return;
+          if (target.dataset.projectResolve) comment.resolved = !comment.resolved;
+          else { const content = await MoreDialog.prompt('Reply', ''); if (!content?.trim()) return; comment.replies = (comment.replies || []).concat({ id: P().uid('reply'), content: content.trim(), at: Date.now() }); }
+          api.replaceDoc(doc); await api.flush();
+        }
+        else if (target.dataset.projectCompare) {
+          const snap = await P().get('snapshots', target.dataset.projectCompare);
+          const before = P().text(snap.doc).split('\n'), after = P().text(api.doc()).split('\n');
+          compare = '<h2>Snapshot comparison</h2><div class="project-diff"><section><h3>' + esc(snap.label) + '</h3>' + before.map(line => '<p class="' + (after.includes(line) ? '' : 'diff-removed') + '">' + esc(line || ' ') + '</p>').join('') + '</section><section><h3>Current draft</h3>' + after.map(line => '<p class="' + (before.includes(line) ? '' : 'diff-added') + '">' + esc(line || ' ') + '</p>').join('') + '</section></div>';
+        } else if (target.dataset.projectRestore) { const snap = await P().get('snapshots', target.dataset.projectRestore); if (await MoreDialog.confirm('Restore this snapshot? A snapshot of the current draft will be saved first.')) { await api.snapshot('Before restore'); api.replaceDoc(P().clone(snap.doc)); await api.flush(); } }
+      });
+    }
+    for (const root of [host, panel, bar, crumb]) { root.addEventListener('click', click); root.addEventListener('submit', submit); }
+    host.addEventListener('pointerdown', event => { if (event.target.closest('[data-project-action=split]')) splitRange = api.selection(); });
+    for (const root of [host, bar, panel]) root.addEventListener('pointerdown', () => { const range = api.selection(); if (range) commentRange = { id: range.id, from: range.from, to: range.to, sceneId: api.activeId() }; });
+    host.querySelector('#project-filter').addEventListener('input', event => { filter = event.target.value.toLowerCase(); refresh(); });
+    host.querySelector('#project-add').addEventListener('change', event => act(async () => {
+      const [kind, defaultTitle] = event.target.value.split('|'); event.target.value = ''; if (!kind) return;
+      const title = defaultTitle || await MoreDialog.prompt(kind[0].toUpperCase() + kind.slice(1) + ' title', kind === 'scene' ? 'New scene' : kind === 'chapter' ? 'New chapter' : kind === 'part' ? 'New part' : 'New page');
+      if (!title) return;
+      const selected = current(), parentId = kind === 'scene' ? selected && selected.kind === 'chapter' ? selected.id : selected?.parentId : kind === 'chapter' && selected?.kind === 'part' ? selected.id : null;
+      await api.add(kind, title, parentId || null);
+    }));
+    panel.addEventListener('change', event => {
+      if (!['project-beats', 'project-attachment', 'project-import', 'project-cover'].includes(event.target.id) && !event.target.dataset.projectBeat && !event.target.dataset.projectInclude) return;
+      act(async () => {
+      if (event.target.id === 'project-beats') await change(next => { next.structureTemplate = event.target.value; return next; });
+      if (event.target.dataset.projectBeat) await change(next => { next.nodes.find(n => n.id === event.target.dataset.projectBeat).beat = event.target.value; return next; });
+      if (event.target.dataset.projectInclude) await change(next => { next.nodes.find(n => n.id === event.target.dataset.projectInclude).include = event.target.checked; return next; });
+      if (event.target.id === 'project-cover' && event.target.files[0]) {
+        const file = event.target.files[0];
+        const src = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file); });
+        const image = new Image(); image.src = src; await image.decode();
+        await api.cover(file, src, image.naturalWidth / image.naturalHeight);
+      }
+      if (event.target.id === 'project-attachment') for (const file of event.target.files) await P().attach(api.project().id, file);
+      if (event.target.id === 'project-import' && event.target.files[0]) { const file = event.target.files[0]; if (file.size > 150 * 1024 * 1024) throw Error('Keep project archives under 150 MB.'); const restored = await P().restore(P().readArchive(await file.arrayBuffer())); await api.flush(); location.hash = 'project=' + restored.id; location.reload(); }
+      });
+    });
+    let queryTimer, generation = 0;
+    bar.querySelector('#project-search').addEventListener('input', event => {
+      clearTimeout(queryTimer); const query = event.target.value, mine = ++generation;
+      queryTimer = setTimeout(async () => {
+        try { await api.flush(); let hits = await P().search(api.project(), query); const scope = bar.querySelector('#project-search-type').value; if (scope !== 'all') hits = hits.filter(hit => hit.type === scope); if (mine !== generation) return; if (!query.trim()) { setMode('write'); return; } mode = 'search'; document.body.dataset.projectView = mode; panel.hidden = false;
+          panel.innerHTML = headline('Search your book', hits.length + ' results for “' + esc(query) + '”') + hits.map(hit => '<article class="project-search-result"><span class="book-eyebrow">' + esc(hit.type) + '</span><button type="button" ' + (hit.type === 'manuscript' ? 'data-project-select' : hit.type === 'bible' ? 'data-project-bible' : hit.type === 'attachment' ? 'data-project-attachment' : 'data-project-note') + '="' + esc(hit.id) + '">' + esc(hit.title) + '</button><p>' + esc(hit.excerpt) + '</p></article>').join('');
+        } catch (error) { await MoreDialog.alert(error.message); }
+      }, 200);
+    });
+    bar.querySelector('#project-search-type').addEventListener('change', () => bar.querySelector('#project-search').dispatchEvent(new Event('input')));
+    let dragged = '';
+    host.addEventListener('dragstart', event => { const row = event.target.closest('[data-project-node]'); if (row) { dragged = row.dataset.projectNode; event.dataTransfer.setData('text/plain', dragged); } });
+    host.addEventListener('dragover', event => { if (event.target.closest('[data-project-node]')) event.preventDefault(); });
+    host.addEventListener('drop', event => { const row = event.target.closest('[data-project-node]'); if (!row || !dragged) return; event.preventDefault(); const id = dragged; dragged = ''; act(async () => { const target = api.project().nodes.find(n => n.id === row.dataset.projectNode); if (!target || id === target.id) return; await change(next => P().move(next, id, event.altKey ? target.id : target.parentId, event.altKey ? null : target.id)); }); });
+    host.addEventListener('keydown', event => {
+      const button = event.target.closest('[data-project-select]'); if (!button || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault(); const buttons = [...host.querySelectorAll('[data-project-select]')], index = buttons.indexOf(button);
+      buttons[Math.max(0, Math.min(buttons.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))].focus();
+    });
+    document.addEventListener('keydown', event => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key.toLowerCase() === 'k') { event.preventDefault(); event.stopImmediatePropagation(); bar.querySelector('input').focus(); }
+      else if (event.altKey && /^[1-7]$/.test(event.key)) { event.preventDefault(); event.stopImmediatePropagation(); setMode(MODES[Number(event.key) - 1][0]); }
+    }, true);
+    document.body.classList.add('book-project-open'); document.body.dataset.projectView = mode; document.body.dataset.bookTheme = api.project().theme;
+    refresh();
+    return { refresh, setMode };
+  }
+  return { mount, BEATS };
+})();
+if (typeof globalThis !== 'undefined') globalThis.WriterProjectUI = WriterProjectUI;

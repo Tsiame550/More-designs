@@ -50,7 +50,7 @@ const WriterToc = (() => {
     block.entries = headings(doc).filter(function (h) {
       if (block.bookContents) {
         const heading = doc.content.find(b => b.id === h.headingId);
-        if (heading && ['cover', 'title', 'copyright', 'dedication', 'contents', 'preface'].includes(heading.bookMatter)) return false;
+        if (heading && (heading.bookCompileGroup === 'front' || ['cover', 'title', 'copyright', 'dedication', 'contents', 'preface'].includes(heading.bookMatter))) return false;
       }
       return (h.level || 1) <= max;
     });

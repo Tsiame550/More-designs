@@ -169,6 +169,7 @@ const WriterSections = (() => {
       headerRight = sec.header.right || '';
       footer = slotText(sec.footer);
     }
+    if (sec.header && sec.header.bookPageNumbers) headerRight = [headerRight, String(pageIndex + 1)].filter(Boolean).join(' ');
     return {
       sectionIndex: secIdx,
       sectionId: sec.id,

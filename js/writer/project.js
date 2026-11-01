@@ -1,0 +1,449 @@
+/* Local-first book projects. Manuscript nodes live in separate IndexedDB records. */
+const WriterProject = (() => {
+  'use strict';
+  const STATUS = ['Draft', 'Revised', 'Final', 'Needs Work', 'Cut'];
+  const KINDS = ['part', 'chapter', 'scene', 'front', 'back'];
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const uid = prefix => prefix + '-' + (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  let database;
+  function open() {
+    if (!database) database = new Promise((resolve, reject) => {
+      const request = indexedDB.open('more_books_v1', 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        db.createObjectStore('projects', { keyPath: 'id' });
+        for (const name of ['scenes', 'snapshots', 'attachments']) {
+          const store = db.createObjectStore(name, { keyPath: 'id' });
+          store.createIndex('projectId', 'projectId');
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => { database = null; reject(request.error); };
+    });
+    return database;
+  }
+  function req(request) { return new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); }
+  async function transaction(names, mode, action) {
+    const db = await open(), tx = db.transaction(names, mode);
+    const done = new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || Error('Local save interrupted')); });
+    const stores = Object.fromEntries(names.map(name => [name, tx.objectStore(name)]));
+    let result;
+    try { result = await action(stores); } catch (error) { try { tx.abort(); } catch (_) {} await done.catch(() => {}); throw error; }
+    await done; return result;
+  }
+  const get = (store, id) => transaction([store], 'readonly', stores => req(stores[store].get(id)));
+  const all = (store, projectId) => transaction([store], 'readonly', stores => req(projectId ? stores[store].index('projectId').getAll(projectId) : stores[store].getAll()));
+  function text(doc) { return (doc.content || []).map(block => typeof block.text === 'string' ? block.text : block.type === 'table' ? block.rows.map(row => row.map(cell => cell.text || '').join(' ')).join('\n') : '').join('\n'); }
+  const words = doc => text(doc).trim().split(/\s+/u).filter(Boolean).length;
+  function documentFor(title) {
+    const doc = WriterModel.ensureDoc({ product: 'writer', schemaVersion: 1, content: [WriterModel.emptyParagraph()], meta: { title, locale: 'en' } });
+    doc.styles.forEach(style => { style.fontFamily = 'Georgia, serif'; if (style.id === 'normal') { style.fontSize = 12; style.lineHeight = 1.6; } });
+    return doc;
+  }
+  function node(kind, title, parentId = null) {
+    if (!KINDS.includes(kind)) throw Error('Unknown manuscript item');
+    return { id: uid('node'), kind, title: String(title || 'Untitled').slice(0, 160), parentId, status: 'Draft', label: '', synopsis: '', target: 0, include: true, words: 0, revision: 0, pov: '', date: '' };
+  }
+  function ordered(project, parentId = null, depth = 0, output = [], seen = new Set()) {
+    const children = new Map();
+    for (const item of project.nodes) { const key = item.parentId || null; if (!children.has(key)) children.set(key, []); children.get(key).push(item); }
+    const stack = (children.get(parentId) || []).map(item => ({ item, depth })).reverse();
+    while (stack.length) {
+      const row = stack.pop(), item = row.item;
+      if (seen.has(item.id)) throw Error('Cyclic manuscript structure');
+      seen.add(item.id); output.push({ ...item, depth: row.depth });
+      const next = children.get(item.id) || [];
+      for (let i = next.length - 1; i >= 0; i--) stack.push({ item: next[i], depth: row.depth + 1 });
+    }
+    return output;
+  }
+  function descendants(project, id) {
+    const result = new Set([id]);
+    const children = new Map();
+    for (const n of project.nodes) { if (!children.has(n.parentId)) children.set(n.parentId, []); children.get(n.parentId).push(n.id); }
+    const queue = [id];
+    while (queue.length) for (const child of children.get(queue.pop()) || []) if (!result.has(child)) { result.add(child); queue.push(child); }
+    return result;
+  }
+  function move(project, id, parentId, beforeId) {
+    const next = clone(project), item = next.nodes.find(n => n.id === id);
+    if (!item || (parentId && !next.nodes.some(n => n.id === parentId))) throw Error('Manuscript destination not found');
+    if (descendants(next, id).has(parentId)) throw Error('An item cannot be moved inside itself');
+    next.nodes = next.nodes.filter(n => n.id !== id); item.parentId = parentId || null;
+    const before = next.nodes.findIndex(n => n.id === beforeId && n.parentId === item.parentId);
+    next.nodes.splice(before < 0 ? next.nodes.length : before, 0, item);
+    return next;
+  }
+  async function create(title, source) {
+    const project = { id: uid('book'), version: 1, title: title || 'Untitled book', author: '', subtitle: '', series: '', seriesNumber: '', genre: '', audience: '', language: 'en', isbn: '', target: 80000, dailyGoal: 500, sessionGoal: 250, deadline: '', autosaveSeconds: 30, separator: '* * *', theme: 'warm', updatedAt: Date.now(), revision: 0, nodes: [], bible: [], notes: [], activity: {}, navigation: [], structureTemplate: '', customStatuses: [], collections: [] };
+    const scenes = [];
+    if (source) {
+      const sections = WriterBook.parts(source);
+      if (sections.length && sections[0].start > 0) sections.unshift({ start: 0, end: sections[0].start, title: 'Opening pages', group: 'front' });
+      if (!sections.length) sections.push({ start: 0, end: source.content.length, title: 'Chapter 1', group: 'body' });
+      for (const section of sections) {
+        const item = node(section.group === 'front' ? 'front' : section.group === 'back' ? 'back' : 'chapter', section.title);
+        const doc = clone(source); doc.content = source.content.slice(section.start, section.end).map(clone);
+        while (doc.content.length && doc.content[doc.content.length - 1].type === 'pageBreak') doc.content.pop();
+        if (!doc.content.length) doc.content.push(WriterModel.emptyParagraph());
+        item.words = words(doc); project.nodes.push(item); scenes.push({ id: item.id, projectId: project.id, doc, revision: 0, text: text(doc) });
+      }
+      Object.assign(project, (source.meta && source.meta.book) ? { author: source.meta.book.author || '', target: source.meta.book.targetWords || 80000 } : {});
+    } else {
+      const chapter = node('chapter', 'Chapter 1'), scene = node('scene', 'Scene 1', chapter.id);
+      project.nodes.push(chapter, scene);
+      for (const item of project.nodes) scenes.push({ id: item.id, projectId: project.id, doc: documentFor(item.title), revision: 0, text: '' });
+    }
+    await transaction(['projects', 'scenes'], 'readwrite', async stores => {
+      await req(stores.projects.add(project));
+      for (const scene of scenes) await req(stores.scenes.add(scene));
+    });
+    return project;
+  }
+  async function sample() {
+    let project = await create('Sample book — A Lantern in the Snow');
+    const chapter = project.nodes[0], scene = project.nodes[1];
+    const doc = documentFor(scene.title);
+    doc.content = ['Mara reached the old signal tower before the snow covered its steps. In the window above her, a lantern burned where no one had lived for twenty years.',
+      '“Someone is waiting,” she said. The keeper beside her shook his head, but he did not look up.',
+      'This sample scene is independent. Try a revision, save a snapshot, then open the next scene. Your real books are not changed by editing this sample.'].map(text => ({ ...WriterModel.emptyParagraph(), text }));
+    project = (await saveScene(project.id, scene.id, doc, 0, 'Original sample')).project;
+    const second = await add(project, 'scene', 'Inside the tower', chapter.id); project = second.project;
+    const next = documentFor('Inside the tower'); next.content[0].text = 'The door opened without a sound. Mara found a map on the table and a second lantern, still warm. She had drawn that map herself, before she was old enough to write her name.';
+    project = (await saveScene(project.id, second.id, next, 0)).project;
+    project = await update(project, p => {
+      p.author = 'More sample project'; p.target = 5000; p.dailyGoal = 200; p.structureTemplate = 'Three act';
+      p.nodes.find(n => n.id === chapter.id).title = 'The signal';
+      Object.assign(p.nodes.find(n => n.id === scene.id), { title: 'At the window', synopsis: 'Mara sees a light in the abandoned tower.', pov: 'Mara', beat: 'Setup', target: 500, label: 'Mystery' });
+      p.bible = [{ id: uid('entry'), type: 'Character', name: 'Mara', description: 'A mapmaker returning to her childhood town.', fields: { Goal: 'Discover who lit the lantern.', Conflict: 'The keeper wants the tower left alone.', Voice: 'Direct, observant, reluctant to ask for help.' }, sceneIds: [scene.id, second.id] }];
+      p.notes = [{ id: uid('note'), title: 'How to use this project', text: 'Manuscript: switch scenes and try Item details. Plan: assign beats and write synopses. Story Bible: inspect Mara and her scene links. Revision: compare the original snapshot. Compile: exclude an item, export a reader copy, then download a complete Project ZIP.', tags: 'tutorial', sceneIds: [scene.id] }];
+      return p;
+    });
+    return project;
+  }
+  async function update(project, mutate) {
+    return transaction(['projects'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id));
+      if (!current || current.revision !== project.revision) throw Error('This book changed in another tab. Reopen it before editing the structure.');
+      const next = mutate(clone(current)) || current;
+      next.revision++; next.updatedAt = Date.now(); await req(stores.projects.put(next)); return next;
+    });
+  }
+  async function add(project, kind, title, parentId) {
+    const item = node(kind, title, parentId);
+    if (parentId && !project.nodes.some(n => n.id === parentId)) throw Error('Parent item not found');
+    return transaction(['projects', 'scenes'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id));
+      if (!current || current.revision !== project.revision) throw Error('Book changed in another tab. Reopen it.');
+      current.nodes.push(item); current.revision++; current.updatedAt = Date.now();
+      const doc = documentFor(title);
+      if (kind === 'front' && /^title page$/i.test(title)) doc.content = [WriterModel.headingBlock(1, current.title), { ...WriterModel.emptyParagraph(), text: current.author || 'Author name' }];
+      if (kind === 'front' && /^copyright$/i.test(title)) doc.content[0].text = '© ' + new Date().getFullYear() + ' ' + (current.author || 'Author name') + '. All rights reserved.';
+      if (kind === 'front' && /^(table of )?contents$/i.test(title)) doc.content = [{ id: uid('toc'), type: 'toc', title: 'Contents', entries: [], maxLevel: 3, bookContents: true }];
+      item.words = words(doc);
+      await req(stores.scenes.add({ id: item.id, projectId: project.id, doc, revision: 0, text: text(doc) }));
+      await req(stores.projects.put(current)); return { project: current, id: item.id };
+    });
+  }
+  async function saveScene(projectId, id, doc, expectedRevision, snapshotLabel) {
+    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+      const previous = await req(stores.scenes.get(id)), project = await req(stores.projects.get(projectId));
+      if (!previous || !project || previous.projectId !== projectId) throw Error('Scene not found');
+      if (previous.revision !== expectedRevision || !project.nodes.some(n => n.id === id)) {
+        await req(stores.snapshots.put({ id: uid('recovery'), projectId, nodeId: id, label: 'Conflicting local draft', at: Date.now(), doc, kind: 'recovery' }));
+        return { conflict: true, project, scene: previous };
+      }
+      const at = Date.now(), count = words(doc), item = project.nodes.find(n => n.id === id);
+      if (!item) throw Error('Scene was removed in another tab');
+      const key = new Date().toLocaleDateString('en-CA');
+      project.activity[key] = (project.activity[key] || 0) + Math.max(0, count - (item.words || 0));
+      item.words = count; item.revision = previous.revision + 1;
+      project.updatedAt = at; project.revision++;
+      if (snapshotLabel || !previous.backupAt || at - previous.backupAt > 3600000) {
+        await req(stores.snapshots.put({ id: uid('snapshot'), projectId, nodeId: id, label: snapshotLabel || 'Automatic hourly snapshot', at, doc: snapshotLabel ? doc : previous.doc, kind: snapshotLabel ? 'manual' : 'automatic' }));
+        previous.backupAt = at;
+        const snapshots = await req(stores.snapshots.index('projectId').getAll(projectId));
+        const rotating = snapshots.filter(s => s.nodeId === id && s.kind === 'automatic').sort((a, b) => b.at - a.at);
+        for (const old of rotating.slice(24)) await req(stores.snapshots.delete(old.id));
+      }
+      const scene = { ...previous, doc, text: text(doc), revision: item.revision, updatedAt: at };
+      await req(stores.scenes.put(scene)); await req(stores.projects.put(project));
+      return { project, scene };
+    });
+  }
+  async function split(project, id, range, title) {
+    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id)), original = await req(stores.scenes.get(id));
+      const item = current?.nodes.find(n => n.id === id);
+      if (!current || current.revision !== project.revision || !original || !item || item.kind !== 'scene') throw Error('Choose a scene and reopen it if it changed in another tab.');
+      if (current.nodes.some(n => n.parentId === id)) throw Error('Split a leaf scene, not a scene containing other items.');
+      const before = clone(original.doc), index = before.content.findIndex(b => b.id === range?.id);
+      if (index < 0 || typeof before.content[index].text !== 'string' || !range.collapsed) throw Error('Place the cursor inside a scene paragraph before splitting.');
+      const right = WriterModel.splitTextBlock(before.content[index], range.from);
+      const after = clone(original.doc); after.content = [right, ...before.content.slice(index + 1)]; before.content = before.content.slice(0, index + 1);
+      const beforeIds = new Set(before.content.map(b => b.id)), afterIds = new Set(after.content.map(b => b.id));
+      before.bookComments = []; after.bookComments = [];
+      for (const comment of original.doc.bookComments || []) {
+        if (comment.node_id === range.id && Number(comment.pin_y) > range.from) {
+          const moved = clone(comment); moved.id = uid('comment'); moved.node_id = right.id;
+          moved.pin_x = Math.max(0, Number(comment.pin_x) - range.from); moved.pin_y = Number(comment.pin_y) - range.from;
+          after.bookComments.push(moved);
+        }
+        if (beforeIds.has(comment.node_id) && (comment.node_id !== range.id || !Number.isFinite(Number(comment.pin_x)) || Number(comment.pin_x) < range.from)) {
+          const kept = clone(comment); if (kept.node_id === range.id && Number.isFinite(Number(kept.pin_y))) kept.pin_y = Math.min(kept.pin_y, range.from);
+          before.bookComments.push(kept);
+        } else if (afterIds.has(comment.node_id)) after.bookComments.push(clone(comment));
+      }
+      const next = node('scene', title || 'New scene', item.parentId);
+      current.nodes.splice(current.nodes.findIndex(n => n.id === id) + 1, 0, next);
+      item.words = words(before); item.revision = original.revision + 1; next.words = words(after);
+      current.updatedAt = Date.now(); current.revision++;
+      await req(stores.snapshots.add({ id: uid('snapshot'), projectId: project.id, nodeId: id, label: 'Before scene split', kind: 'manual', at: Date.now(), doc: original.doc }));
+      await req(stores.scenes.put({ ...original, doc: before, text: text(before), revision: item.revision }));
+      await req(stores.scenes.add({ id: next.id, projectId: project.id, doc: after, text: text(after), revision: 0 }));
+      await req(stores.projects.put(current)); return { project: current, id: next.id };
+    });
+  }
+  async function duplicate(project, id) {
+    return transaction(['projects', 'scenes'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id));
+      if (!current || current.revision !== project.revision) throw Error('Book changed in another tab. Reopen it before duplicating.');
+      const branchIds = descendants(current, id), branch = ordered(current).filter(n => branchIds.has(n.id));
+      if (!branch.length) throw Error('Manuscript item not found');
+      const mapping = new Map(branch.map(n => [n.id, uid('node')])), copies = [];
+      for (const item of branch) {
+        const record = await req(stores.scenes.get(item.id)); if (!record) throw Error('A manuscript item is missing');
+        const next = clone(item); delete next.depth;
+        next.id = mapping.get(item.id); next.parentId = mapping.get(item.parentId) || item.parentId; next.revision = 0;
+        if (item.id === id) next.title += ' — copy';
+        copies.push(next);
+        await req(stores.scenes.add({ ...record, id: next.id, doc: clone(record.doc), revision: 0, projectId: current.id }));
+      }
+      current.nodes.splice(current.nodes.findIndex(n => n.id === id) + 1, 0, ...copies);
+      for (const entry of [...current.bible, ...current.notes]) if (entry.sceneIds) entry.sceneIds = [...new Set(entry.sceneIds.concat(entry.sceneIds.map(key => mapping.get(key)).filter(Boolean)))];
+      current.revision++; current.updatedAt = Date.now(); await req(stores.projects.put(current)); return { project: current, id: mapping.get(id) };
+    });
+  }
+  async function replace(project, query, replacement, options = {}) {
+    if (!String(query)) throw Error('Enter text to find');
+    const ids = options.ids ? new Set(options.ids) : new Set(project.nodes.map(n => n.id));
+    const changed = [], worker = new Worker('/js/writer/project-replace-worker.js');
+    let count = 0;
+    try {
+      for (const item of project.nodes.filter(n => ids.has(n.id))) {
+        const previous = await get('scenes', item.id);
+        if (!previous) throw Error('A manuscript item is missing');
+        const result = await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('The search pattern took too long. No scenes were changed.')), 2000);
+          worker.onmessage = event => { clearTimeout(timer); event.data.error ? reject(Error(event.data.error)) : resolve(event.data); };
+          worker.onerror = () => { clearTimeout(timer); reject(Error('Could not run the search worker. No scenes were changed.')); };
+          worker.postMessage({ doc: previous.doc, query, replacement, regex: !!options.regex, caseSensitive: !!options.caseSensitive });
+        });
+        if (result.count) { changed.push({ previous, doc: result.doc }); count += result.count; }
+      }
+    } finally { worker.terminate(); }
+    if (!changed.length) return { project, count: 0 };
+    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id));
+      if (!current || current.revision !== project.revision) throw Error('The book changed during search. No replacements were saved. Try again.');
+      for (const item of changed) {
+        const record = await req(stores.scenes.get(item.previous.id));
+        if (!record || record.revision !== item.previous.revision) throw Error('A scene changed during search. No replacements were saved.');
+        await req(stores.snapshots.add({ id: uid('snapshot'), projectId: project.id, nodeId: record.id, doc: record.doc, at: Date.now(), label: 'Before project find & replace', kind: 'manual' }));
+        record.doc = item.doc; record.text = text(item.doc); record.revision++;
+        const node = current.nodes.find(n => n.id === record.id); node.revision = record.revision; node.words = words(item.doc);
+        await req(stores.scenes.put(record));
+      }
+      current.revision++; current.updatedAt = Date.now(); await req(stores.projects.put(current));
+      return { project: current, count };
+    });
+  }
+  async function merge(project, id) {
+    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id)), item = current?.nodes.find(n => n.id === id);
+      if (!current || current.revision !== project.revision || !item || item.kind !== 'scene') throw Error('Choose a scene and reopen it if the structure changed.');
+      const siblings = current.nodes.filter(n => n.parentId === item.parentId), other = siblings[siblings.findIndex(n => n.id === id) + 1];
+      if (!other || other.kind !== 'scene' || current.nodes.some(n => n.parentId === other.id || n.parentId === id)) throw Error('Merge requires two adjacent leaf scenes under the same parent.');
+      const first = await req(stores.scenes.get(id)), second = await req(stores.scenes.get(other.id));
+      if (!first || !second) throw Error('A scene is missing. Restore a project backup.');
+      for (const style of second.doc.styles || []) {
+        const same = (first.doc.styles || []).find(s => s.id === style.id);
+        if (same && JSON.stringify(same) !== JSON.stringify(style)) throw Error('These scenes use different paragraph style definitions. Match their styles before merging.');
+      }
+      for (const record of [first, second]) await req(stores.snapshots.add({ id: uid('snapshot'), projectId: project.id, nodeId: id, label: record.id === id ? 'Before merge — current scene' : 'Before merge — next scene', kind: 'manual', at: Date.now(), doc: record.doc }));
+      const doc = clone(first.doc), existing = new Set(doc.content.map(b => b.id));
+      const remapped = new Map();
+      doc.content.push(...clone(second.doc.content).map(b => { if (existing.has(b.id)) { const old = b.id; b.id = uid('blk'); remapped.set(old, b.id); } return b; }));
+      doc.bookComments = (doc.bookComments || []).concat((second.doc.bookComments || []).map(comment => ({ ...clone(comment), id: uid('comment'), node_id: remapped.get(comment.node_id) || comment.node_id })));
+      for (const key of ['footnotes', 'fields', 'objects', 'styles']) {
+        doc[key] = doc[key] || [];
+        for (const value of second.doc[key] || []) {
+          const same = doc[key].find(v => v.id && v.id === value.id);
+          if (same && JSON.stringify(same) !== JSON.stringify(value)) throw Error('This merge has conflicting ' + key + '. The original scenes have been kept.');
+          if (!same) doc[key].push(clone(value));
+        }
+      }
+      item.words = words(doc); item.revision = first.revision + 1;
+      current.nodes = current.nodes.filter(n => n.id !== other.id); current.revision++; current.updatedAt = Date.now();
+      await req(stores.scenes.put({ ...first, doc, text: text(doc), revision: item.revision }));
+      await req(stores.projects.put(current)); return { project: current, id };
+    });
+  }
+  async function compile(project, options = {}) {
+    const documents = [], excluded = new Set();
+    const collected = { styles: [], footnotes: [], objects: [], fields: [], sources: [] };
+    let firstSetup = null;
+    for (const n of project.nodes) if (!n.include || n.status === 'Cut') for (const id of descendants(project, n.id)) excluded.add(id);
+    let chapter = 0, previousKind = '';
+    for (const n of ordered(project)) {
+      if (excluded.has(n.id) || (options.ids && !options.ids.includes(n.id))) continue;
+      const scene = await get('scenes', n.id); if (!scene) throw Error('Missing manuscript item: ' + n.title);
+      if (!firstSetup) firstSetup = clone(scene.doc.pageSetup);
+      const body = clone(scene.doc.content || []);
+      if (n.kind === 'chapter') chapter++;
+      // Empty containers contribute headings, never a duplicated manuscript.
+      if (n.kind !== 'scene') {
+        let title = n.title;
+        if (n.kind === 'chapter') { const label = n.title.replace(/^Chapter\s+\d+\s*[:—-]?\s*/i, ''); title = 'Chapter ' + chapter + (label ? ': ' + label : ''); }
+        if ((!body.length || body[0].type !== 'heading') && !n.cover && !(n.kind === 'front' && body[0]?.type === 'toc')) body.unshift(WriterModel.headingBlock(Math.min(3, n.depth + 1), title));
+        else if (n.kind === 'chapter' || n.kind === 'part') body[0].text = title;
+        if (n.kind === 'front') body.filter(b => b.type === 'heading').forEach(b => { b.bookCompileGroup = 'front'; });
+        if (documents.length) documents.push(WriterModel.pageBreakBlock());
+      } else if (previousKind === 'scene' && (project.separator || '').trim()) documents.push({ ...WriterModel.emptyParagraph(), text: project.separator, align: 'center' });
+      const ids = new Map();
+      for (const value of [...body, ...(scene.doc.styles || []), ...(scene.doc.footnotes || []), ...(scene.doc.objects || []), ...(scene.doc.fields || []), ...(scene.doc.citations?.sources || [])]) if (value.id) ids.set(value.id, n.id + '-' + value.id);
+      function remap(value) {
+        if (!value || typeof value !== 'object') return;
+        for (const key of Object.keys(value)) {
+          if (typeof value[key] === 'string' && (key === 'id' || /Id$|_id$/.test(key)) && ids.has(value[key])) value[key] = ids.get(value[key]);
+          else if (typeof value[key] === 'object') remap(value[key]);
+        }
+      }
+      body.forEach(remap);
+      for (const key of ['styles', 'footnotes', 'objects', 'fields']) for (const value of scene.doc[key] || []) { const next = clone(value); remap(next); collected[key].push(next); }
+      for (const source of scene.doc.citations?.sources || []) { const next = clone(source); remap(next); collected.sources.push(next); }
+      documents.push(...body); previousKind = n.kind;
+    }
+    const result = documentFor(project.title); result.content = documents.length ? documents : [WriterModel.emptyParagraph()];
+    if (firstSetup) result.pageSetup = firstSetup;
+    result.styles.push(...collected.styles); result.footnotes = collected.footnotes; result.objects = collected.objects; result.fields = collected.fields; result.citations.sources = collected.sources;
+    result.meta = { title: project.title, locale: project.language, book: { author: project.author, isbn: project.isbn, projectCompile: true } };
+    for (const block of result.content) if (block.type === 'toc' && block.bookContents) block.entries = result.content.filter(b => b.type === 'heading' && b.bookCompileGroup !== 'front').map(b => ({ headingId: b.id, text: b.text, level: b.level || 1 }));
+    if (options.preset === 'submission') {
+      result.pageSetup = { size: 'letter', width: 816, height: 1056, orientation: 'portrait', margins: { top: 96, right: 96, bottom: 96, left: 96 }, columns: 1, background: '#ffffff' };
+      result.styles.forEach(s => { s.fontFamily = 'Times New Roman, serif'; s.fontSize = 12; s.lineHeight = 2; s.spaceAfter = 0; s.color = '#000000'; });
+      result.content.forEach(b => { if (typeof b.text === 'string') { b.fontFamily = 'Times New Roman, serif'; b.fontSize = 12; b.color = '#000000'; } });
+      result.sections[0].header = { enabled: true, content: [{ ...WriterModel.emptyParagraph(), text: [project.author, project.title].filter(Boolean).join(' / ') }], right: '', bookPageNumbers: true };
+      result.sections[0].footer.pageNumbers = false;
+      result.sections[0].footer.enabled = false;
+    } else if (options.preset === 'paperback') return WriterBook.format(result, 'trade');
+    return result;
+  }
+  async function search(project, query) {
+    const term = String(query || '').trim().toLocaleLowerCase(); if (!term) return [];
+    const titles = new Map(project.nodes.map(n => [n.id, n.title]));
+    // Cursor processing avoids loading all rich-text scene documents into memory.
+    const hits = await transaction(['scenes'], 'readonly', stores => new Promise((resolve, reject) => {
+      const output = [], request = stores.scenes.index('projectId').openCursor(project.id);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const cursor = request.result; if (!cursor) { resolve(output); return; }
+        const scene = cursor.value, title = titles.get(scene.id);
+        if (title) {
+          const position = (scene.text || '').toLocaleLowerCase().indexOf(term);
+          if (position >= 0 || title.toLocaleLowerCase().includes(term)) output.push({ type: 'manuscript', id: scene.id, title, excerpt: (scene.text || '').slice(Math.max(0, position - 40), Math.max(140, position + 140)) });
+        }
+        cursor.continue();
+      };
+    }));
+    for (const type of ['bible', 'notes']) for (const entry of project[type]) if (JSON.stringify(entry).toLocaleLowerCase().includes(term)) hits.push({ type, id: entry.id, title: entry.name || entry.title, excerpt: entry.description || entry.text || '' });
+    for (const entry of await all('attachments', project.id)) if (entry.name.toLocaleLowerCase().includes(term)) hits.push({ type: 'attachment', id: entry.id, title: entry.name, excerpt: entry.type || 'Reference file' });
+    return hits;
+  }
+  async function archive(project) {
+    const bundle = await transaction(['projects', 'scenes', 'snapshots', 'attachments'], 'readonly', async stores => {
+      const current = await req(stores.projects.get(project.id)); if (!current) throw Error('Project not found');
+      return { format: 'more-book-project', version: 1, exportedAt: new Date().toISOString(), project: current,
+        scenes: await req(stores.scenes.index('projectId').getAll(project.id)), snapshots: await req(stores.snapshots.index('projectId').getAll(project.id)), attachments: await req(stores.attachments.index('projectId').getAll(project.id)) };
+    });
+    const attachments = bundle.attachments;
+    for (const item of attachments) {
+      const bytes = new Uint8Array(await item.blob.arrayBuffer());
+      let binary = ''; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      item.data = btoa(binary); delete item.blob;
+    }
+    return bundle;
+  }
+  async function restore(bundle) {
+    if (!bundle || bundle.format !== 'more-book-project' || bundle.version !== 1 || !bundle.project || !Array.isArray(bundle.project.nodes) || !Array.isArray(bundle.scenes)) throw Error('Not a supported More book archive');
+    const project = clone(bundle.project), id = uid('book');
+    if (!Array.isArray(project.bible) || !Array.isArray(project.notes) || !project.activity || typeof project.activity !== 'object') throw Error('Project metadata is incomplete');
+    const nodeIds = new Set(project.nodes.map(n => n.id));
+    if (nodeIds.size !== project.nodes.length || project.nodes.some(n => n.parentId && !nodeIds.has(n.parentId)) || ordered(project).length !== project.nodes.length) throw Error('Invalid manuscript structure');
+    if (project.nodes.some(n => !bundle.scenes.some(s => s.id === n.id && s.doc && Array.isArray(s.doc.content)))) throw Error('Archive has missing scenes');
+    const mapping = new Map(project.nodes.map(n => [n.id, uid('node')]));
+    const attachmentIds = new Map((bundle.attachments || []).map(a => [a.id, uid('attachment')]));
+    if (project.cover) project.cover = attachmentIds.get(project.cover) || '';
+    project.nodes.forEach(n => { n.id = mapping.get(n.id); n.parentId = mapping.get(n.parentId) || null; });
+    project.id = id; project.revision = 0; project.updatedAt = Date.now(); project.aiAssistOptIn = false;
+    for (const entry of [...(project.bible || []), ...(project.notes || [])]) if (entry.sceneIds) entry.sceneIds = entry.sceneIds.map(key => mapping.get(key)).filter(Boolean);
+    await transaction(['projects', 'scenes', 'snapshots', 'attachments'], 'readwrite', async stores => {
+      await req(stores.projects.add(project));
+      for (const scene of bundle.scenes.filter(s => mapping.has(s.id))) await req(stores.scenes.add({ ...scene, id: mapping.get(scene.id), projectId: id }));
+      for (const snap of bundle.snapshots || []) await req(stores.snapshots.add({ ...snap, id: uid('snapshot'), nodeId: mapping.get(snap.nodeId), projectId: id }));
+      for (const attachment of bundle.attachments || []) {
+        const bytes = Uint8Array.from(atob(attachment.data || ''), c => c.charCodeAt(0));
+        await req(stores.attachments.add({ ...attachment, id: attachmentIds.get(attachment.id), projectId: id, blob: new Blob([bytes], { type: attachment.type }) }));
+      }
+    });
+    return project;
+  }
+  async function attach(projectId, file) {
+    if (file.size > 20 * 1024 * 1024) throw Error('Keep each reference file under 20 MB.');
+    const record = { id: uid('attachment'), projectId, name: file.name, type: file.type, bytes: file.size, blob: file, at: Date.now() };
+    await transaction(['attachments'], 'readwrite', stores => req(stores.attachments.add(record))); return record;
+  }
+  async function cover(project, file, src, aspect) {
+    if (file.size > 3 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(file.type)) throw Error('Choose a PNG or JPEG cover under 3 MB.');
+    return transaction(['projects', 'scenes', 'attachments', 'snapshots'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id));
+      if (!current || current.revision !== project.revision) throw Error('The project changed. Reopen it before changing the cover.');
+      let item = current.nodes.find(n => n.kind === 'front' && n.cover);
+      const record = item ? await req(stores.scenes.get(item.id)) : null;
+      if (!item) { item = node('front', 'Cover'); item.cover = true; current.nodes.unshift(item); }
+      const doc = record ? clone(record.doc) : WriterBook.format(documentFor('Cover'), 'trade');
+      if (record) await req(stores.snapshots.add({ id: uid('snapshot'), projectId: project.id, nodeId: item.id, doc: record.doc, label: 'Before cover replacement', kind: 'manual', at: Date.now() }));
+      doc.content = doc.content.filter(b => !b.bookCover && !(b.type === 'paragraph' && !b.text));
+      const width = Math.min(456, 640 * aspect), figure = WriterModel.figureBlock(src, { width, height: width / aspect, alt: current.title + ' cover' }); figure.bookCover = true;
+      doc.content.unshift(figure); item.revision = (record?.revision || 0) + 1; item.words = words(doc);
+      const attachment = { id: uid('attachment'), projectId: project.id, name: file.name, type: file.type, bytes: file.size, blob: file, at: Date.now() };
+      await req(stores.attachments.add(attachment)); current.cover = attachment.id;
+      current.revision++; current.updatedAt = Date.now();
+      await req(stores.scenes.put({ id: item.id, projectId: project.id, doc, text: text(doc), revision: item.revision }));
+      await req(stores.projects.put(current)); return { project: current, id: item.id };
+    });
+  }
+  function readArchive(buffer) {
+    const bytes = new Uint8Array(buffer);
+    if (bytes[0] === 123) return JSON.parse(new TextDecoder().decode(bytes));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let offset = 0;
+    while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+      const method = view.getUint16(offset + 8, true), size = view.getUint32(offset + 18, true), length = view.getUint16(offset + 26, true), extra = view.getUint16(offset + 28, true);
+      const start = offset + 30 + length + extra;
+      if (start + size > bytes.length) throw Error('Truncated project archive');
+      const name = new TextDecoder().decode(bytes.subarray(offset + 30, offset + 30 + length));
+      if (name === 'project.json') {
+        if (method !== 0) throw Error('Open a More-created project archive');
+        const payload = bytes.subarray(start, start + size);
+        if (WriterExport.crc32(payload) !== view.getUint32(offset + 14, true)) throw Error('Project archive checksum failed. Restore an intact backup.');
+        return JSON.parse(new TextDecoder().decode(payload));
+      }
+      offset = start + size;
+    }
+    throw Error('Open a More book project ZIP or JSON archive');
+  }
+  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, create, sample, update, add, saveScene, split, merge, duplicate, replace, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
+})();
+if (typeof globalThis !== 'undefined') globalThis.WriterProject = WriterProject;
+if (typeof module !== 'undefined' && module.exports) module.exports = WriterProject;

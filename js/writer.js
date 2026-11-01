@@ -9,7 +9,8 @@
       ? 'http://localhost:3001'
       : (document.querySelector('meta[name="more-api"]') || {}).content || location.origin);
   const TOKEN = localStorage.getItem('more_api_token') || '';
-  if (!TOKEN) {
+  const projectRequested = new URLSearchParams(location.hash.slice(1)).has('project') || !location.hash;
+  if (!TOKEN && !projectRequested) {
     location.href = 'login.html?redirect=' + encodeURIComponent(location.pathname + location.hash);
     return;
   }
@@ -19,6 +20,32 @@
   let doc = null;
   let editor = null;
   let bookWorkspace = null;
+  let projectState = null;
+  let projectWrites = Promise.resolve();
+  const sceneRevisions = new Map();
+  let projectDirty = false;
+  let projectSaveError = null;
+  function projectQueue(action) {
+    const next = projectWrites.then(action);
+    projectWrites = next.catch(function (error) { setStatus(error.message || 'Could not save on this device'); });
+    return next;
+  }
+  function persistProject(label) {
+    if (!projectState || !doc) return Promise.resolve();
+    if (!projectDirty && !label) return projectSaveError ? Promise.reject(projectSaveError) : projectWrites;
+    const projectId = projectState.project.id, nodeId = projectState.activeId;
+    const draft = WriterProject.clone(doc);
+    projectDirty = false;
+    return projectQueue(async function () {
+      const result = await WriterProject.saveScene(projectId, nodeId, draft, sceneRevisions.get(nodeId) || 0, label);
+      if (result.conflict) throw Error('This scene changed in another tab. Your local draft was saved as a recovery snapshot. Reopen the project to resolve it.');
+      sceneRevisions.set(nodeId, result.scene.revision);
+      projectState.project = result.project;
+      projectSaveError = null;
+      setStatus('Saved on this device');
+      if (bookWorkspace) bookWorkspace.refresh();
+    }).catch(function (error) { projectSaveError = error; projectDirty = true; throw error; });
+  }
   let saveTimer = null;
   let commentThreads = [];
   let focusMode = false;
@@ -43,11 +70,12 @@
   function scheduleSave() {
     clearTimeout(saveTimer);
     setStatus('Saving…');
-    saveTimer = setTimeout(save, 900);
+    saveTimer = setTimeout(function () { save().catch(function () {}); }, projectState ? (Number(projectState.project.autosaveSeconds) || 30) * 1000 : 900);
     persistLocal();
   }
 
   function persistLocal() {
+    if (projectState) { persistProject().catch(function () {}); return; }
     if (!fileId || !doc || typeof LocalStore === 'undefined' || !LocalStore.set) return;
     try {
       LocalStore.set(idbKey(), { data: doc, name: fileName, savedAt: Date.now() });
@@ -55,6 +83,7 @@
   }
 
   async function save() {
+    if (projectState) return persistProject();
     if (!fileId || !doc) return;
     persistLocal();
     try {
@@ -254,6 +283,7 @@
     editor = WriterEditor.create(host, {
       onChange: function (next) {
         doc = next;
+        if (projectState) projectDirty = true;
         if (typeof WriterBook !== 'undefined') WriterBook.refreshContents(doc);
         if (doc.meta) doc.meta.title = fileName;
         scheduleSave();
@@ -276,9 +306,36 @@
         openCommandPalette('/');
       },
       onTrash: function () { openPropPane('trash'); },
-      getComments: function () { return commentThreads || []; },
+      getComments: function () { return projectState ? (doc.bookComments || []) : (commentThreads || []); },
     });
-    if (!bookWorkspace && typeof WriterBook !== 'undefined' && document.getElementById('book-sidebar')) {
+    if (!bookWorkspace && projectState && typeof WriterProjectUI !== 'undefined') {
+      bookWorkspace = WriterProjectUI.mount(document.getElementById('book-sidebar'), {
+        project: function () { return projectState.project; }, doc: function () { return doc; }, activeId: function () { return projectState.activeId; },
+        select: selectProjectItem, flush: function () { return persistProject(); },
+        replaceDoc: function (next) { doc = next; editor.replaceDocument(next); },
+        renameProject: function () { fileName = projectState.project.title; if (el.title) el.title.value = fileName; },
+        update: async function (mutate) { await persistProject(); return projectQueue(async function () { projectState.project = await WriterProject.update(projectState.project, mutate); }); },
+        add: async function (kind, title, parentId) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.add(projectState.project, kind, title, parentId); projectState.project = result.project; }); await selectProjectItem(projectState.project.nodes[projectState.project.nodes.length - 1].id); },
+        snapshot: function (label) { return persistProject(label); },
+        duplicate: duplicateProjectItem,
+        split: async function (title, range) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.split(projectState.project, projectState.activeId, range, title); projectState.project = result.project; const old = await WriterProject.get('scenes', projectState.activeId); sceneRevisions.set(old.id, old.revision); }); const currentIndex = projectState.project.nodes.findIndex(n => n.id === projectState.activeId); await selectProjectItem(projectState.project.nodes[currentIndex + 1].id); },
+        merge: async function () { await persistProject(); await projectQueue(async function () { const result = await WriterProject.merge(projectState.project, projectState.activeId); projectState.project = result.project; const row = await WriterProject.get('scenes', result.id); sceneRevisions.set(result.id, row.revision); doc = row.doc; editor.switchDocument(doc, result.id); }); },
+        selection: function () { return editor.selectionRange(); },
+        cover: async function (file, src, aspect) {
+          await persistProject(); await projectQueue(async function () { const result = await WriterProject.cover(projectState.project, file, src, aspect); projectState.project = result.project; });
+        },
+        replace: async function (query, replacement, options) {
+          await persistProject(); let count = 0;
+          await projectQueue(async function () { const result = await WriterProject.replace(projectState.project, query, replacement, options); projectState.project = result.project; count = result.count;
+            const current = await WriterProject.get('scenes', projectState.activeId); sceneRevisions.set(current.id, current.revision); doc = current.doc; editor.switchDocument(doc, current.id);
+          });
+          return count;
+        },
+        compile: compileProject,
+        openPanel: openPropPane,
+        track: function () { editor.setTrackEnabled(!editor.isTrackEnabled()); },
+      });
+    } else if (!bookWorkspace && typeof WriterBook !== 'undefined' && document.getElementById('book-sidebar')) {
       bookWorkspace = WriterBook.mount(document.getElementById('book-sidebar'), {
         getDoc: function () { return doc; },
         commit: function (next) { editor.replaceDocument(next); },
@@ -292,8 +349,21 @@
       });
     }
     editor.setDoc(doc);
+    if (projectState && editor.switchDocument) editor.switchDocument(doc, projectState.activeId);
+    if (projectState) {
+      const toggle = document.getElementById('book-toggle');
+      if (toggle) toggle.addEventListener('click', function () { const closed = document.body.classList.toggle('book-sidebar-closed'); toggle.setAttribute('aria-expanded', String(!closed)); });
+    }
     host.addEventListener('focusin', function () { syncTypeBar(); });
-    document.addEventListener('selectionchange', function () { syncMarks(); });
+    document.addEventListener('selectionchange', function () {
+      syncMarks();
+      if (projectState) {
+        let label = document.getElementById('project-selection-count');
+        if (!label) { label = document.createElement('span'); label.id = 'project-selection-count'; document.querySelector('.wr-status').prepend(label); }
+        const range = editor.selectionRange(), text = range && !range.collapsed ? window.getSelection().toString() : '';
+        label.hidden = !text; label.textContent = text ? text.trim().split(/\s+/).filter(Boolean).length + ' selected words · ' + text.length + ' characters' : '';
+      }
+    });
     syncTypeBar();
     refreshChrome();
     refreshStats();
@@ -313,6 +383,44 @@
       } catch (_) {}
     });
     return parts;
+  }
+
+  async function selectProjectItem(id) {
+    if (!projectState || id === projectState.activeId) return;
+    await persistProject();
+    const scene = await WriterProject.get('scenes', id);
+    if (!scene || scene.projectId !== projectState.project.id) throw Error('Scene not found in this project');
+    projectState.activeId = id; sceneRevisions.set(id, scene.revision);
+    doc = scene.doc; WriterModel.ensureDoc(doc);
+    if (editor.switchDocument) editor.switchDocument(doc, id); else editor.setDoc(doc);
+    try { localStorage.setItem('more_book_active:' + projectState.project.id, id); } catch (_) {}
+    if (bookWorkspace) bookWorkspace.refresh();
+    refreshStats();
+  }
+  async function duplicateProjectItem(id) {
+    await persistProject();
+    let created;
+    await projectQueue(async function () {
+      created = await WriterProject.duplicate(projectState.project, id);
+      projectState.project = created.project;
+    });
+    await selectProjectItem(created.id);
+  }
+  async function compileProject(kind, options) {
+    await persistProject();
+    const project = projectState.project, manuscript = await WriterProject.compile(project, options || {});
+    const base = project.title.replace(/[^\w\-]+/g, '-') || 'book';
+    if (kind === 'docx') WriterExport.download(await WriterExport.toDocxAsync(manuscript, exportOpts()), base + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    else if (kind === 'pdf') WriterExport.download(await WriterExport.toPdfAsync(manuscript), base + '.pdf', 'application/pdf');
+    else if (kind === 'epub' || kind === 'epub2') WriterExport.download(WriterProjectExport.epub(manuscript, project, kind === 'epub2' ? 2 : 3), base + '.epub', 'application/epub+zip');
+    else if (kind === 'rtf') WriterExport.download(WriterProjectExport.rtf(manuscript), base + '.rtf', 'application/rtf');
+    else if (kind === 'text') WriterExport.download(WriterProject.text(manuscript), base + '.txt', 'text/plain');
+    else if (kind === 'markdown') WriterExport.download(WriterMarkdown.toMarkdown(manuscript), base + '.md', 'text/markdown');
+    else if (kind === 'html') WriterExport.download(WriterExport.toHtml(manuscript), base + '.html', 'text/html');
+    else if (kind === 'link') { await MoreDialog.alert('Local projects are stored on this device. Use Compile → Download project ZIP to share a copy.'); return; }
+    else if (kind === 'print') { await MoreDialog.alert('Compile a PDF, then print the downloaded book.'); return; }
+    else throw Error('Choose a book format in Compile.');
+    setStatus('Compiled ' + kind.toUpperCase());
   }
 
   async function load(id) {
@@ -425,6 +533,31 @@
 
   async function openWriterDoc() {
     const hash = parseHash();
+    if (hash.project || (!hash.file && !hash.fromMeg && !hash.article)) {
+      try {
+        const project = hash.project && hash.project !== 'new' ? await WriterProject.get('projects', hash.project) : await WriterProject.create('Untitled book');
+        if (!project) throw Error('This local project is not stored in this browser. Restore its project ZIP or open a project on this device.');
+        let activeId;
+        try { activeId = localStorage.getItem('more_book_active:' + project.id); } catch (_) {}
+        if (!project.nodes.some(n => n.id === activeId)) activeId = project.nodes.find(n => n.kind === 'scene')?.id || project.nodes[0]?.id;
+        if (!activeId) throw Error('The book has no manuscript items');
+        const scene = await WriterProject.get('scenes', activeId);
+        if (!scene) throw Error('Manuscript item missing. Restore a project backup.');
+        projectState = { project, activeId }; sceneRevisions.set(activeId, scene.revision);
+        window.moreBookAiConsent = async function () {
+          if (projectState.project.aiAssistOptIn) return true;
+          const allowed = await MoreDialog.confirm('Enable optional AI assistance for this book? The selected scene or passage will be sent to your configured AI provider when you ask for help. Provider privacy and retention terms apply. Proposed prose will require your approval before insertion.');
+          if (allowed) await projectQueue(async function () { projectState.project = await WriterProject.update(projectState.project, next => { next.aiAssistOptIn = true; return next; }); });
+          return !!allowed;
+        };
+        fileId = project.id; fileName = project.title; doc = scene.doc;
+        history.replaceState(null, '', 'writer.html#project=' + encodeURIComponent(project.id));
+        mountEditor(); setStatus('Saved on this device');
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/writer-book-sw.js').catch(function () { /* Project data still works in the loaded tab; shell caching needs HTTPS or localhost. */ });
+        if (window.moreLoad) moreLoad.done();
+      } catch (error) { setStatus(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message }); }
+      return;
+    }
     let id = hash.file;
     if (!id && (hash.fromMeg || hash.article)) {
       try {
@@ -529,6 +662,7 @@
   }
 
   async function runExport(kind) {
+    if (projectState) { try { await compileProject(kind, { preset: 'submission' }); } catch (error) { await MoreDialog.alert(error.message); } return; }
     if (!doc || typeof WriterExport === 'undefined') {
       setStatus('Export unavailable');
       return;
@@ -960,7 +1094,7 @@
     }
     const w = stats.words || 0;
     const wordsEl = document.getElementById('stat-words');
-    if (wordsEl) wordsEl.textContent = w + (w === 1 ? ' word' : ' words');
+    if (wordsEl) wordsEl.textContent = w + (w === 1 ? ' word' : ' words') + (projectState ? ' · current item' : '');
     const readEl = document.getElementById('stat-read');
     if (readEl) readEl.textContent = (stats.readingMinutes || 0) + ' min';
     const pageEl = document.getElementById('stat-page');
@@ -1081,11 +1215,24 @@
   }
 
   function wireUi() {
+    const projectButton = document.getElementById('book-project-new');
+    if (projectButton) projectButton.addEventListener('click', async function () {
+      try {
+        if (projectState) return;
+        if (doc && !await MoreDialog.confirm('Create a local-first book project copy? Your existing cloud document stays unchanged. The new project is stored in this browser and can be backed up as a ZIP.')) return;
+        const created = await WriterProject.create(fileName || 'Untitled book', doc);
+        if (doc) await save();
+        location.hash = 'project=' + created.id; location.reload();
+      } catch (error) { await MoreDialog.alert(error.message); }
+    });
+    window.addEventListener('blur', function () { if (doc) save().catch(function () {}); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && doc) save().catch(function () {}); });
     if (el.title) {
       el.title.addEventListener('change', function () {
         fileName = el.title.value.trim() || 'Untitled document';
         if (doc && doc.meta) doc.meta.title = fileName;
         scheduleSave();
+        if (projectState) projectQueue(async function () { projectState.project = await WriterProject.update(projectState.project, next => { next.title = fileName; return next; }); if (bookWorkspace) bookWorkspace.refresh(); });
       });
     }
 
@@ -1870,6 +2017,7 @@
         from: source.from,
         to: source.to,
       });
+      if (projectState && !await MoreDialog.confirm('Apply this proposed revision?\n\n' + String(plan.text || '').slice(0, 6000))) { sayIntel('The proposed revision was not applied.'); return; }
       doc = WriterIntel.applyPlan(doc, plan);
       commitIntelDoc();
       writerTurns.push({ role: 'assistant', content: plan.text || '' });
@@ -1882,6 +2030,7 @@
     const plan = await WriterIntel.composePlan(doc, askText, writerTurns);
     const figures = (plan.blocks || []).filter(function (b) { return b && b.type === 'figure' && b.src; });
     const textBlocks = (plan.blocks || []).filter(function (b) { return b && b.text; });
+    if (projectState && !await MoreDialog.confirm('Insert this proposed writing?\n\n' + textBlocks.map(b => b.text).join('\n\n').slice(0, 6000))) { sayIntel('The proposed writing was not inserted.'); return; }
 
     for (let i = 0; i < figures.length; i++) {
       const fig = figures[i];

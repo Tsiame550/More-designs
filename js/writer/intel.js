@@ -572,6 +572,7 @@ const WriterIntel = (() => {
   }
 
   async function ask(system, user, maxTokens, history) {
+    if (typeof window !== 'undefined' && typeof window.moreBookAiConsent === 'function' && !await window.moreBookAiConsent()) throw new Error('AI assistance is off for this project. No manuscript was sent.');
     let messages = Array.isArray(history) && history.length
       ? history.slice(-8).map(function (m) {
         return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 4000) };
