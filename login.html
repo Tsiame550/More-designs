@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — More</title>
+  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --surface:       #FFFFFF;
+      --surface-2:     #F5F5F5;
+      --surface-3:     #EEEEEE;
+      --border:        rgba(0,0,0,0.08);
+      --border-md:     rgba(0,0,0,0.22);
+      --border-strong: rgba(0,0,0,0.40);
+      --text-primary:   #000000;
+      --text-secondary: #333333;
+      --text-tertiary:  #666666;
+      --accent:         #000000;
+      --accent-hover:   #262626;
+      --accent-dim:     #F5F5F5;
+      --accent-text:    #000000;
+      --danger:         #DC2626;
+      --success:        #166534;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md: 0 2px 8px rgba(0,0,0,0.07);
+      --shadow-lg: 0 4px 20px rgba(0,0,0,0.09);
+      --shadow-xl: 0 8px 40px rgba(0,0,0,0.13);
+      --r-sm: 4px; --r-md: 8px; --r-lg: 10px; --r-xl: 14px;
+      --font-ui:   'DM Sans', system-ui, sans-serif;
+      --font-serif:'Instrument Serif', Georgia, serif;
+      --ease: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-ui);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    /* LEFT PANEL */
+    .left {
+      background: var(--text-primary);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 48px;
+      position: relative;
+      overflow: hidden;
+    }
+    .left::before {
+      content: '';
+      position: absolute;
+      bottom: -80px; right: -80px;
+      width: 380px; height: 380px;
+      border-radius: 50%;
+      background: rgba(27, 79, 216, 0.18);
+      pointer-events: none;
+    }
+    .left::after {
+      content: '';
+      position: absolute;
+      top: 60px; right: 40px;
+      width: 140px; height: 140px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.04);
+      pointer-events: none;
+    }
+    .left-top {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 15px; font-weight: 600; letter-spacing: -0.3px;
+      text-decoration: none; color: #fff;
+      position: relative; z-index: 1;
+    }
+    .left-top .sv-logo { --sv-script: #FEFFFC; --sv-script-line: #D0FF00; }
+    .left-body { position: relative; z-index: 1; }
+    .left-tagline {
+      font-family: var(--font-serif);
+      font-size: clamp(28px, 3.2vw, 42px);
+      line-height: 1.15; letter-spacing: -0.5px;
+      margin-bottom: 20px; color: #fff;
+    }
+    .left-tagline em { font-style: italic; color: rgba(255,255,255,0.55); }
+    .left-features { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+    .left-features li {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 13.5px; color: rgba(255,255,255,0.65); line-height: 1.45;
+    }
+    .left-features li::before {
+      content: ''; flex-shrink: 0; margin-top: 5px;
+      width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+    }
+    .left-footer { font-size: 12px; color: rgba(255,255,255,0.3); position: relative; z-index: 1; }
+
+    /* RIGHT PANEL */
+    .right {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 40px 48px; background: var(--surface);
+    }
+
+    .form-wrap {
+      width: 100%; max-width: 360px;
+      animation: form-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes form-in {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex; background: var(--surface-2);
+      border-radius: var(--r-md); padding: 3px; margin-bottom: 28px;
+    }
+    .tab {
+      flex: 1; font-family: var(--font-ui); font-size: 13px; font-weight: 500;
+      padding: 7px 12px; border-radius: 6px; border: none;
+      background: transparent; color: var(--text-secondary);
+      cursor: pointer; transition: background 140ms, color 140ms, box-shadow 140ms;
+    }
+    .tab.active {
+      background: var(--surface); color: var(--text-primary);
+      box-shadow: var(--shadow-sm), 0 0 0 1px var(--border-md);
+    }
+
+    /* HEADINGS */
+    .form-title {
+      font-family: var(--font-serif); font-size: 24px;
+      letter-spacing: -0.4px; color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+    .form-sub {
+      font-size: 13.5px; color: var(--text-secondary);
+      line-height: 1.5; margin-bottom: 24px; min-height: 40px;
+    }
+
+    /* GOOGLE BUTTON */
+    .btn-google {
+      width: 100%; font-family: var(--font-ui); font-size: 14px; font-weight: 500;
+      padding: 10px 16px; border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong); background: var(--surface);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      gap: 10px; color: var(--text-primary); transition: background 100ms; margin-bottom: 16px;
+    }
+    .btn-google:hover { background: var(--surface-2); }
+    .google-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+    /* DIVIDER */
+    .divider {
+      text-align: center; position: relative; font-size: 12px;
+      color: var(--text-tertiary); margin-bottom: 16px;
+    }
+    .divider::before, .divider::after {
+      content: ''; position: absolute; top: 50%;
+      width: calc(50% - 20px); height: 1px; background: var(--border-md);
+    }
+    .divider::before { left: 0; }
+    .divider::after  { right: 0; }
+
+    /* LABELS */
+    .field-label {
+      display: block; font-size: 12px; font-weight: 500;
+      color: var(--text-secondary); margin-bottom: 5px; letter-spacing: 0.01em;
+    }
+
+    /* INPUTS */
+    .field-input {
+      width: 100%; font-family: var(--font-ui); font-size: 14px;
+      padding: 10px 12px; border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--text-primary); outline: none;
+      margin-bottom: 12px; transition: border-color 120ms;
+    }
+    .field-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,0,0,0.12); }
+    .field-input::placeholder { color: var(--text-tertiary); }
+    .field-input.err { border-color: var(--danger); }
+
+    /* FORGOT PASSWORD LINK ROW */
+    .forgot-row {
+      display: flex; justify-content: flex-end;
+      margin-top: -6px; margin-bottom: 14px;
+    }
+    .forgot-row a {
+      font-size: 12px; color: var(--accent); text-decoration: none;
+    }
+    .forgot-row a:hover { text-decoration: underline; }
+
+    /* SUBMIT BUTTON */
+    .submit-btn {
+      width: 100%; font-family: var(--font-ui); font-size: 14px; font-weight: 500;
+      color: #fff; background: var(--accent); padding: 11px; border-radius: var(--r-sm);
+      border: none; cursor: pointer; transition: background 120ms;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .submit-btn:hover { background: var(--accent-hover); }
+    .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    /* STATUS */
+    .status {
+      font-size: 13px; margin-top: 10px; line-height: 1.45; min-height: 18px;
+    }
+    .status.error   { color: var(--danger); }
+    .status.success { color: var(--success); }
+    .status a { color: inherit; font-weight: 600; text-underline-offset: 2px; }
+
+    /* SPINNER */
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.6s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* SWITCH LINK */
+    .switch-link {
+      margin-top: 18px; font-size: 12px; color: var(--text-tertiary);
+      text-align: center;
+    }
+    .switch-link a { color: var(--accent); text-decoration: none; }
+    .switch-link a:hover { text-decoration: underline; }
+
+    /* FOOTER */
+    .form-footer {
+      margin-top: 24px; font-size: 12px; color: var(--text-tertiary);
+      text-align: center; line-height: 1.6;
+    }
+    .form-footer a { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }
+    .form-footer a:hover { color: var(--text-primary); }
+
+    /* RESPONSIVE */
+    @media (max-width: 760px) {
+      .page { grid-template-columns: 1fr; }
+      .left { display: none; }
+      .right { padding: 32px 24px; min-height: 100vh; }
+    }
+  </style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+<script src="/js/brand-logo.js"></script>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- LEFT: brand panel -->
+  <div class="left">
+    <a class="left-top" href="index.html">
+      <span class="more-logo sv-logo more-logo--on-dark" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    </a>
+
+    <div class="left-body">
+      <div class="left-tagline">Design, <em>collaborate,</em><br>ship faster.</div>
+      <ul class="left-features">
+        <li>Real-time multiplayer canvas with live cursors</li>
+        <li>Version history on every file, forever</li>
+        <li>Built-in component library and design tokens</li>
+        <li>One-click export to any format</li>
+        <li>Sign in with Google or email &amp; password</li>
+      </ul>
+    </div>
+
+    <div class="left-footer">&copy; 2025 More. All rights reserved.</div>
+  </div>
+
+  <!-- RIGHT: auth form -->
+  <div class="right">
+    <div class="form-wrap">
+
+      <!-- Mode toggle -->
+      <div class="tabs" role="tablist" aria-label="Sign in or create account">
+        <button class="tab active" id="tab-signin" role="tab" aria-selected="true"  onclick="setMode('signin')">Sign in</button>
+        <button class="tab"        id="tab-signup" role="tab" aria-selected="false" onclick="setMode('signup')">Create account</button>
+      </div>
+
+      <!-- Title & subtitle -->
+      <div class="form-title" id="form-title">Welcome back</div>
+      <div class="form-sub"   id="form-sub">Enter your credentials to sign in to your account.</div>
+
+      <!-- ── SIGN IN PANEL ── -->
+      <div id="panel-signin">
+        <button class="btn-google" id="btn-google-signin" onclick="signInWithGoogle()">
+          <svg class="google-icon" viewBox="0 0 18 18" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+            <path fill="#FBBC05" d="M3.964 10.706c-.18-.54-.282-1.117-.282-1.706s.102-1.166.282-1.706V4.962H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.038l3.007-2.332z"/>
+            <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.962L3.964 7.294C4.672 5.167 6.656 3.58 9 3.58z"/>
+          </svg>
+          Continue with Google
+        </button>
+        <div class="divider" id="divider-signin">or</div>
+        <label class="field-label" for="signin-email">Email address</label>
+        <input class="field-input" type="email" id="signin-email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email">
+        <label class="field-label" for="signin-pw">Password</label>
+        <input class="field-input" type="password" id="signin-pw" placeholder="Your password" autocomplete="current-password">
+        <div class="forgot-row">
+          <a href="forgot-password.html">Forgot password?</a>
+        </div>
+        <button class="submit-btn" id="signin-submit" onclick="handleSignin()">
+          <span id="signin-btn-text">Sign in</span>
+        </button>
+        <div class="status" id="signin-status" role="alert" aria-live="polite"></div>
+        <div class="switch-link">No account yet? <a href="#" onclick="setMode('signup');return false;">Create one free</a></div>
+      </div>
+
+      <!-- ── SIGN UP PANEL ── -->
+      <div id="panel-signup" style="display:none">
+        <button class="btn-google" id="btn-google-signup" onclick="signInWithGoogle()">
+          <svg class="google-icon" viewBox="0 0 18 18" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
+            <path fill="#FBBC05" d="M3.964 10.706c-.18-.54-.282-1.117-.282-1.706s.102-1.166.282-1.706V4.962H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.038l3.007-2.332z"/>
+            <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.962L3.964 7.294C4.672 5.167 6.656 3.58 9 3.58z"/>
+          </svg>
+          Continue with Google
+        </button>
+        <div class="divider" id="divider-signup">or</div>
+        <label class="field-label" for="signup-email">Email address</label>
+        <input class="field-input" type="email" id="signup-email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email">
+        <label class="field-label" for="signup-pw">Password</label>
+        <input class="field-input" type="password" id="signup-pw" placeholder="Create a password (min. 8 chars)" autocomplete="new-password">
+        <label class="field-label" for="signup-pw2">Confirm password</label>
+        <input class="field-input" type="password" id="signup-pw2" placeholder="Re-enter your password" autocomplete="new-password">
+        <button class="submit-btn" id="signup-submit" onclick="handleSignup()">
+          <span id="signup-btn-text">Create account</span>
+        </button>
+        <div class="status" id="signup-status" role="alert" aria-live="polite"></div>
+        <div class="switch-link">Already have an account? <a href="#" onclick="setMode('signin');return false;">Sign in</a></div>
+      </div>
+
+      <!-- Footer -->
+      <div class="form-footer">
+        By continuing, you agree to our
+        <a href="terms.html">Terms of Service</a> and
+        <a href="privacy.html">Privacy Policy</a>.<br>
+        <a href="index.html" style="margin-top:6px;display:inline-block">← Back to home</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="/js/more-api-base.js"></script>
+<script src="/js/auth-bypass.js"></script>
+<script>
+// ── CONFIG ──
+const API_BASE = (function(){
+  if(typeof moreApiBase==='function') return moreApiBase();
+  const host = window.location.hostname;
+  if(host === 'localhost' || host === '127.0.0.1'){
+    const stored = localStorage.getItem('more_api_base');
+    if(stored) return stored;
+    return 'http://localhost:3001';
+  }
+  // Phone / LAN: never call localhost — the phone is not the PC
+  try {
+    const bad = localStorage.getItem('more_api_base');
+    if(bad && /localhost|127\.0\.0\.1/i.test(bad)) localStorage.removeItem('more_api_base');
+  } catch(_){}
+  const meta = document.querySelector('meta[name="more-api"]');
+  if(meta && meta.content && !/localhost|127\.0\.0\.1/i.test(meta.content)) return meta.content;
+  return location.origin;
+})();
+
+// ── AUTH TOKEN FORWARD ──
+(function(){
+  const p = new URLSearchParams(window.location.search);
+  if(p.get('auth_token')) window.location.replace('verify.html?' + p.toString());
+})();
+
+// ── AUTH BYPASS (temporary) — skip login when more_AUTH_DISABLED=1 ──
+(async function(){
+  const params = new URLSearchParams(window.location.search);
+  const destFallback = params.get('redirect') || 'dashboard.html';
+  try {
+    if (window.moreAuthBypass && typeof window.moreAuthBypass.ensure === 'function') {
+      const d = await window.moreAuthBypass.ensure();
+      if (d && (d.authDisabled || d.token || window.__more_AUTH_DISABLED)) {
+        window.location.replace(destFallback);
+      }
+    }
+  } catch {}
+})();
+
+// ── ALREADY LOGGED IN ──
+(async function(){
+  const token = localStorage.getItem('more_api_token');
+  if(!token || token === 'dev-bypass-pending') return;
+  const params = new URLSearchParams(window.location.search);
+  const destFallback = params.get('redirect') || 'dashboard.html';
+  try{
+    const r = await fetch(`${API_BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(4000),
+    });
+    if(r.ok){
+      const isNewUser = sessionStorage.getItem('more_new_user');
+      sessionStorage.removeItem('more_new_user'); // clear immediately so returning users aren't re-routed
+      const dest = isNewUser ? 'onboarding.html' : destFallback;
+      try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
+      if (window.moreBoot) moreBoot.show();
+      window.location.replace(dest);
+      return;
+    }
+    if(r.status === 401 || r.status === 403){
+      localStorage.removeItem('more_api_token');
+      return;
+    }
+    // Server error but token present — don't force a new sign-in
+    const sub = document.getElementById('form-sub');
+    if(sub) sub.textContent = 'You already have a session. Continue to your workspace or try signing in again.';
+    const form = document.querySelector('.form-card') || document.body;
+    const bar = document.createElement('div');
+    bar.innerHTML = '<a href="'+destFallback.replace(/"/g,'')+'" style="display:block;text-align:center;margin:0 0 16px;padding:12px;background:#F5F5F5;color:#000000;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">Continue to more →</a>';
+    const anchor = document.getElementById('form-sub');
+    if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+  } catch {
+    // Network blip — keep token and offer continue
+    const dest = destFallback;
+    const anchor = document.getElementById('form-sub');
+    if(anchor){
+      anchor.textContent = 'You appear to be signed in. If the server is waking up, open your workspace directly.';
+      const bar = document.createElement('div');
+      bar.innerHTML = '<a href="'+String(dest).replace(/"/g,'')+'" style="display:inline-block;margin-top:10px;padding:10px 16px;background:#000000;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">Open workspace →</a>';
+      anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+    }
+  }
+})();
+
+// ── HIDE GOOGLE IF NOT CONFIGURED / LAN IP (Google rejects private IP redirects) ──
+(async function(){
+  function hideGoogle(note){
+    ['btn-google-signin','btn-google-signup'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.style.display='none';
+    });
+    ['divider-signin','divider-signup'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.style.display='none';
+    });
+    if(!note) return;
+    const sub=document.getElementById('form-sub');
+    if(sub && !document.getElementById('lan-google-note')){
+      const p=document.createElement('p');
+      p.id='lan-google-note';
+      p.style.cssText='margin:0 0 14px;font-size:13px;line-height:1.45;color:var(--text-secondary)';
+      p.textContent=note;
+      sub.insertAdjacentElement('afterend', p);
+    }
+  }
+  const host=location.hostname;
+  const isLan=/^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+  if(isLan){
+    hideGoogle('Google sign-in needs a public domain (Google blocks LAN IPs). Use email and password here, or sign in with Google on the PC.');
+    return;
+  }
+  try{
+    const r = await fetch(`${API_BASE}/auth/google`, {
+      method:'HEAD', redirect:'manual', signal: AbortSignal.timeout(3000),
+    });
+    if(r.status === 501) hideGoogle();
+  } catch {}
+})();
+
+// ── MODE TOGGLE ──
+let _mode = 'signin';
+
+(function(){
+  const p = new URLSearchParams(window.location.search);
+  const m = p.get('mode');
+  if(m === 'signup') setMode('signup');
+})();
+
+function setMode(mode){
+  _mode = mode;
+  document.getElementById('tab-signin').classList.toggle('active', mode==='signin');
+  document.getElementById('tab-signin').setAttribute('aria-selected', mode==='signin');
+  document.getElementById('tab-signup').classList.toggle('active', mode==='signup');
+  document.getElementById('tab-signup').setAttribute('aria-selected', mode==='signup');
+
+  document.getElementById('panel-signin').style.display = mode==='signin' ? '' : 'none';
+  document.getElementById('panel-signup').style.display = mode==='signup' ? '' : 'none';
+
+  const title = document.getElementById('form-title');
+  const sub   = document.getElementById('form-sub');
+
+  if(mode === 'signin'){
+    title.textContent = 'Welcome back';
+    sub.textContent   = 'Enter your credentials to sign in to your account.';
+    setTimeout(() => document.getElementById('signin-email').focus(), 80);
+  } else {
+    title.textContent = 'Create your account';
+    sub.textContent   = 'Fill in the details below to get started for free.';
+    setTimeout(() => document.getElementById('signup-email').focus(), 80);
+  }
+
+  // Clear statuses
+  ['signin-status','signup-status'].forEach(id=>{
+    const el=document.getElementById(id); el.textContent=''; el.className='status';
+  });
+}
+
+// ── HELPERS ──
+function setLoading(submitId, textId, loading, label){
+  const btn = document.getElementById(submitId);
+  const txt = document.getElementById(textId);
+  btn.disabled = loading;
+  if(loading){
+    txt.innerHTML = '';
+    const sp = document.createElement('div'); sp.className = 'spinner'; btn.appendChild(sp);
+  } else {
+    const sp = btn.querySelector('.spinner'); if(sp) sp.remove();
+    txt.textContent = label;
+  }
+}
+function setStatus(id, msg, type){
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'status' + (type ? ' '+type : '');
+}
+
+// ── SIGN IN ──
+async function handleSignin(){
+  const email = document.getElementById('signin-email').value.trim();
+  const pw    = document.getElementById('signin-pw').value;
+
+  if(!email || !/\S+@\S+\.\S+/.test(email)){
+    setStatus('signin-status','Please enter a valid email address.','error'); return;
+  }
+  if(!pw){
+    setStatus('signin-status','Please enter your password.','error'); return;
+  }
+
+  setLoading('signin-submit','signin-btn-text',true,'');
+  setStatus('signin-status','','');
+
+  let navigating = false;
+  try{
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, 12000);
+    let r;
+    try {
+      r = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: pw }),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const d = await r.json().catch(() => ({}));
+    if(r.ok){
+      if(!d.token){
+        setStatus('signin-status','Sign-in succeeded but no session was returned. Try again.','error');
+        return;
+      }
+      localStorage.setItem('more_api_token', d.token);
+      // Skip onboarding when the account already has a profile name
+      if (d.user && d.user.name) {
+        try { localStorage.setItem('more_onboarded', '1'); } catch (_) {}
+      }
+      const params = new URLSearchParams(window.location.search);
+      const needsOnboarding = !localStorage.getItem('more_onboarded') && !(d.user && d.user.name);
+      const dest = needsOnboarding
+        ? 'onboarding.html'
+        : (params.get('redirect') || 'dashboard.html');
+      setStatus('signin-status','Signed in — opening workspace…','success');
+      try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
+      if (window.moreBoot) moreBoot.show();
+      navigating = true;
+      window.location.replace(dest);
+      return;
+    } else if(d.code === 'EMAIL_UNVERIFIED'){
+      const el = document.getElementById('signin-status');
+      el.className = 'status error';
+      el.textContent = '';
+      const msg = document.createTextNode("✉️ Your email isn't verified yet. ");
+      const link = document.createElement('a');
+      link.href = '#';
+      link.textContent = 'Resend verification email';
+      link.onclick = (e) => { e.preventDefault(); resendVerification(email); };
+      el.append(msg, link);
+    } else {
+      setStatus('signin-status', d.error || 'Invalid email or password.', 'error');
+    }
+  } catch (err) {
+    const aborted = err && (err.name === 'AbortError' || err.name === 'TimeoutError');
+    const onPhone = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+    setStatus('signin-status', aborted
+      ? 'Sign-in timed out. Check your connection and try again.'
+      : (onPhone
+        ? 'Cannot reach the API at '+API_BASE+'. On phone use http://<PC-Wi‑Fi-IP>:3001 (not localhost), same Wi‑Fi as the PC.'
+        : 'Cannot reach the More server. Make sure the backend is running (npm run server).'),'error');
+  } finally {
+    if (!navigating) setLoading('signin-submit','signin-btn-text',false,'Sign in');
+  }
+}
+document.getElementById('signin-pw').addEventListener('keydown', e => { if(e.key==='Enter') handleSignin(); });
+
+// ── SIGN UP ──
+async function handleSignup(){
+  const email = document.getElementById('signup-email').value.trim();
+  const pw    = document.getElementById('signup-pw').value;
+  const pw2   = document.getElementById('signup-pw2').value;
+
+  if(!email || !/\S+@\S+\.\S+/.test(email)){
+    setStatus('signup-status','Please enter a valid email address.','error'); return;
+  }
+  if(!pw || pw.length < 8){
+    setStatus('signup-status','Password must be at least 8 characters.','error'); return;
+  }
+  if(pw !== pw2){
+    setStatus('signup-status','Passwords do not match.','error'); return;
+  }
+
+  setLoading('signup-submit','signup-btn-text',true,'');
+  setStatus('signup-status','','');
+
+  try{
+    const r = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pw }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const d = await r.json().catch(() => ({}));
+    if(r.ok || d.pending_verification){
+      const el = document.getElementById('signup-status');
+      el.className = 'status success';
+      el.textContent = '';
+      const msg = document.createTextNode('✉️ Check your inbox — we sent a verification link to ');
+      const strong = document.createElement('strong');
+      strong.textContent = document.getElementById('signup-email').value.trim();
+      const msg2 = document.createTextNode('. Click it to activate your account.');
+      el.append(msg, strong, msg2);
+    } else if(d.code === 'UNVERIFIED'){
+      const el = document.getElementById('signup-status');
+      el.className = 'status error';
+      el.textContent = '';
+      const userEmail = document.getElementById('signup-email').value.trim();
+      const msg = document.createTextNode(d.error + ' ');
+      const link = document.createElement('a');
+      link.href = '#';
+      link.textContent = 'Resend email';
+      link.onclick = (e) => { e.preventDefault(); resendVerification(userEmail); };
+      el.append(msg, link);
+    } else {
+      setStatus('signup-status', d.error || 'Something went wrong. Please try again.', 'error');
+    }
+  } catch {
+    setStatus('signup-status',
+      !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)
+        ? 'Cannot reach the API at '+API_BASE+'. Use the PC Wi‑Fi address, not localhost.'
+        : 'Cannot reach the More server. Make sure the backend is running (npm run server).','error');
+  } finally {
+    setLoading('signup-submit','signup-btn-text',false,'Create account');
+  }
+}
+document.getElementById('signup-pw2').addEventListener('keydown', e => { if(e.key==='Enter') handleSignup(); });
+
+// ── GOOGLE OAUTH ──
+function signInWithGoogle(){
+  // return_to must be the URL the phone can open after Google (LAN IP, not localhost).
+  const returnTo = encodeURIComponent(window.location.origin + '/dashboard.html');
+  window.location.href = `${API_BASE}/auth/google?return_to=${returnTo}`;
+}
+
+async function resendVerification(email) {
+  try {
+    const r = await fetch(`${API_BASE}/auth/resend-verification`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const activePanel = document.getElementById('panel-signup').style.display !== 'none' ? 'signup-status' : 'signin-status';
+    setStatus(activePanel, '✉️ Verification email resent — check your inbox.', 'success');
+  } catch {
+    const activePanel = document.getElementById('panel-signup').style.display !== 'none' ? 'signup-status' : 'signin-status';
+    setStatus(activePanel, 'Could not resend — check your connection.', 'error');
+  }
+}
+</script>
+
+<script src="/js/error-handler.js"></script>
+</body>
+</html>

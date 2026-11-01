@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terms of Service · more</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F6F2;
+  --border:rgba(0,0,0,0.07);
+  --border-md:rgba(0,0,0,0.11);
+  --border-strong:rgba(0,0,0,0.16);
+  --text-primary:#141410;
+  --text-secondary:#56544C;
+  --text-tertiary:#9A9890;
+  --accent:#000000;
+  --accent-hover:#262626;
+  --accent-dim:#F5F5F5;
+  --accent-text:#000000;
+  --surface-1:#FFFFFF;
+  --surface-2:rgba(0,0,0,0.04);
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-serif:'Instrument Serif',Georgia,serif;
+  --r-sm:6px;
+  --r-md:10px;
+  --r-lg:14px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.06),0 1px 2px rgba(0,0,0,0.04);
+  font-family:var(--font-ui);
+  background:var(--bg);
+  color:var(--text-primary);
+  font-size:15px;
+  -webkit-font-smoothing:antialiased;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+a{color:inherit;text-decoration:none}
+
+/* NAV */
+#nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  height:54px;padding:0 36px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(247,246,242,0.85);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+}
+.nav-logo{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;letter-spacing:-0.3px;color:var(--text-primary);flex-shrink:0}
+.nav-logo img{width:20px;height:20px}
+.nav-actions{display:flex;align-items:center;gap:8px}
+.btn-ghost{font-family:var(--font-ui);font-size:13px;font-weight:500;color:var(--text-secondary);padding:6px 14px;border-radius:var(--r-sm);transition:background 100ms,color 100ms;display:inline-block}
+.btn-ghost:hover{background:var(--surface-2);color:var(--text-primary)}
+.btn-primary{font-family:var(--font-ui);font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:6px 18px;border-radius:var(--r-sm);display:inline-block;transition:background 100ms}
+.btn-primary:hover{background:var(--accent-hover)}
+
+/* LAYOUT */
+.page-wrap{
+  max-width:740px;
+  margin:0 auto;
+  padding:calc(54px + 64px) 24px 80px;
+}
+
+/* HEADER */
+.legal-eyebrow{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;
+  color:var(--accent-text);background:var(--accent-dim);
+  padding:4px 10px;border-radius:20px;margin-bottom:20px;
+}
+.legal-title{
+  font-family:var(--font-serif);
+  font-size:clamp(32px,5vw,48px);
+  font-weight:400;
+  letter-spacing:-0.5px;
+  line-height:1.1;
+  color:var(--text-primary);
+  margin-bottom:16px;
+}
+.legal-meta{
+  font-size:13px;color:var(--text-tertiary);margin-bottom:48px;
+  padding-bottom:32px;border-bottom:1px solid var(--border-md);
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+}
+.legal-meta-item{display:flex;align-items:center;gap:6px}
+.legal-meta-dot{width:3px;height:3px;border-radius:50%;background:var(--border-strong)}
+
+/* TOC */
+.toc{
+  background:var(--surface-1);
+  border:1px solid var(--border-md);
+  border-radius:var(--r-lg);
+  padding:20px 24px;
+  margin-bottom:48px;
+}
+.toc-title{font-size:11px;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:12px}
+.toc-list{list-style:none;display:flex;flex-direction:column;gap:2px;counter-reset:toc-counter}
+.toc-list li a{
+  font-size:13.5px;color:var(--text-secondary);padding:4px 0;display:block;
+  transition:color 100ms;
+}
+.toc-list li a:hover{color:var(--accent)}
+.toc-list li a::before{content:counter(toc-counter)". ";counter-increment:toc-counter;color:var(--text-tertiary)}
+
+/* CONTENT */
+.legal-section{margin-bottom:48px}
+.legal-section:last-child{margin-bottom:0}
+.section-number{
+  font-size:11px;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;
+  color:var(--text-tertiary);margin-bottom:8px;
+}
+.section-heading{
+  font-family:var(--font-serif);
+  font-size:22px;font-weight:400;
+  color:var(--text-primary);
+  margin-bottom:16px;
+  letter-spacing:-0.2px;
+}
+.legal-body{font-size:14.5px;line-height:1.75;color:var(--text-secondary)}
+.legal-body p{margin-bottom:14px}
+.legal-body p:last-child{margin-bottom:0}
+.legal-body strong{color:var(--text-primary);font-weight:500}
+.legal-body ul{margin:12px 0 14px 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.legal-body ul li{font-size:14.5px;line-height:1.65;color:var(--text-secondary)}
+.legal-body a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.legal-body a:hover{color:var(--accent-hover)}
+
+/* CALLOUT */
+.legal-callout{
+  background:var(--accent-dim);
+  border-left:3px solid var(--accent);
+  border-radius:0 var(--r-sm) var(--r-sm) 0;
+  padding:14px 18px;
+  margin:20px 0;
+  font-size:13.5px;line-height:1.65;color:var(--accent-text);
+}
+
+/* WARNING CALLOUT */
+.legal-warning{
+  background:#FFF7ED;
+  border-left:3px solid #EA8B00;
+  border-radius:0 var(--r-sm) var(--r-sm) 0;
+  padding:14px 18px;
+  margin:20px 0;
+  font-size:13.5px;line-height:1.65;color:#7C3B00;
+}
+
+/* DIVIDER */
+.legal-divider{border:none;border-top:1px solid var(--border);margin:0 0 48px}
+
+/* CONTACT CARD */
+.contact-card{
+  background:var(--surface-1);
+  border:1px solid var(--border-md);
+  border-radius:var(--r-lg);
+  padding:24px;
+  margin-top:48px;
+  display:flex;align-items:flex-start;gap:16px;
+}
+.contact-icon{
+  width:40px;height:40px;border-radius:10px;
+  background:var(--accent-dim);
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;font-size:18px;
+}
+.contact-label{font-size:12px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:4px}
+.contact-text{font-size:14.5px;color:var(--text-secondary);line-height:1.55;margin-bottom:8px}
+.contact-link{font-size:13.5px;font-weight:500;color:var(--accent);text-decoration:none}
+.contact-link:hover{color:var(--accent-hover)}
+
+/* FOOTER */
+footer{
+  padding:28px 36px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  border-top:1px solid var(--border);background:var(--bg);
+}
+.footer-logo{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-0.2px}
+.footer-logo img{width:18px;height:18px}
+.footer-copy{font-size:12px;color:var(--text-tertiary);margin-top:4px}
+.footer-links{display:flex;align-items:center;gap:0}
+.footer-link{font-size:13px;color:var(--text-tertiary);padding:4px 12px;transition:color 100ms}
+.footer-link:hover{color:var(--text-primary)}
+.footer-link.active{color:var(--accent);font-weight:500}
+
+@media(max-width:600px){
+  #nav{padding:0 20px}
+  .page-wrap{padding-top:calc(54px + 40px);padding-left:20px;padding-right:20px}
+  footer{padding:22px 20px}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<nav id="nav">
+  <a class="nav-logo" href="index.html">
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  </a>
+  <div class="nav-actions">
+    <a href="login.html?mode=signin" class="btn-ghost">Sign in</a>
+    <a href="login.html?mode=signup" class="btn-primary">Get started</a>
+  </div>
+</nav>
+
+<div class="page-wrap">
+
+  <div class="legal-eyebrow">Legal</div>
+  <h1 class="legal-title">Terms of Service</h1>
+  <div class="legal-meta">
+    <span class="legal-meta-item">Effective: January 1, 2025</span>
+    <span class="legal-meta-dot"></span>
+    <span class="legal-meta-item">Last updated: May 1, 2026</span>
+    <span class="legal-meta-dot"></span>
+    <span class="legal-meta-item">Also available: <a href="privacy.html" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px">Privacy Policy</a></span>
+  </div>
+
+  <div class="legal-callout">
+    These Terms govern your use of more. By creating an account or using the service, you agree to be bound by them. Questions? Email <a href="mailto:hello@more.app">hello@more.app</a>.
+  </div>
+
+  <nav class="toc" aria-label="Table of contents">
+    <div class="toc-title">Contents</div>
+    <ol class="toc-list">
+      <li><a href="#t1">Acceptance of terms</a></li>
+      <li><a href="#t2">Your account</a></li>
+      <li><a href="#t3">Acceptable use</a></li>
+      <li><a href="#t4">Your content</a></li>
+      <li><a href="#t5">Intellectual property</a></li>
+      <li><a href="#t6">Subscriptions &amp; payment</a></li>
+      <li><a href="#t7">Free plans &amp; trials</a></li>
+      <li><a href="#t8">Termination</a></li>
+      <li><a href="#t9">Disclaimers</a></li>
+      <li><a href="#t10">Limitation of liability</a></li>
+      <li><a href="#t11">Governing law</a></li>
+      <li><a href="#t12">Changes to these terms</a></li>
+      <li><a href="#t13">Contact</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section class="legal-section" id="t1">
+    <div class="section-number">01</div>
+    <h2 class="section-heading">Acceptance of terms</h2>
+    <div class="legal-body">
+      <p>These Terms of Service ("Terms") constitute a legally binding agreement between you and more ("More", "we", "us", or "our") governing your access to and use of the more platform, website, and related services (collectively, the "Service").</p>
+      <p>By creating an account, clicking "Get started", or otherwise accessing the Service, you confirm that you have read, understood, and agree to be bound by these Terms and our <a href="privacy.html">Privacy Policy</a>.</p>
+      <p>If you are using the Service on behalf of an organisation, you represent and warrant that you have the authority to bind that organisation to these Terms.</p>
+      <p><strong>If you do not agree to these Terms, do not use the Service.</strong></p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 2 -->
+  <section class="legal-section" id="t2">
+    <div class="section-number">02</div>
+    <h2 class="section-heading">Your account</h2>
+    <div class="legal-body">
+      <p>To use most features of the Service, you must register for an account using a valid email address. You are responsible for all activity that occurs under your account.</p>
+      <p>You must be at least 16 years old to create an account. If you are under 18, you represent that a parent or legal guardian has reviewed and agreed to these Terms.</p>
+      <p>You agree to keep your account credentials secure and to notify us immediately at <a href="mailto:hello@more.app">hello@more.app</a> if you believe your account has been compromised. We use magic-link authentication — we will never ask for your password.</p>
+      <p>You may not create accounts for others without their knowledge, impersonate any person or entity, or provide false account information.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 3 -->
+  <section class="legal-section" id="t3">
+    <div class="section-number">03</div>
+    <h2 class="section-heading">Acceptable use</h2>
+    <div class="legal-body">
+      <p>You agree to use the Service only for lawful purposes. You must not:</p>
+      <ul>
+        <li>Upload, post, or transmit content that infringes any intellectual property or other rights of any party</li>
+        <li>Use the Service to distribute malware, spam, or other harmful content</li>
+        <li>Attempt to gain unauthorised access to any part of the Service or its related systems</li>
+        <li>Interfere with or disrupt the integrity or performance of the Service</li>
+        <li>Harvest or collect user data without consent</li>
+        <li>Use the Service for any unlawful, fraudulent, or abusive purpose</li>
+        <li>Reverse engineer, decompile, or attempt to extract the source code of the Service</li>
+        <li>Resell or sublicense access to the Service without written permission</li>
+      </ul>
+      <p>We reserve the right to investigate violations and to suspend or terminate accounts that breach these rules.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 4 -->
+  <section class="legal-section" id="t4">
+    <div class="section-number">04</div>
+    <h2 class="section-heading">Your content</h2>
+    <div class="legal-body">
+      <p><strong>Ownership.</strong> You retain all intellectual property rights in the content you upload to more — your designs, files, and assets are yours.</p>
+      <p><strong>Licence to more.</strong> By uploading content, you grant more a limited, non-exclusive, worldwide, royalty-free licence to store, display, and transmit your content solely to provide the Service to you. We do not claim ownership of your content and will not use it for any other purpose.</p>
+      <p><strong>Your responsibility.</strong> You are solely responsible for the content you upload. You warrant that you have all necessary rights to upload it and that it does not violate any applicable laws or third-party rights.</p>
+      <p><strong>No AI training.</strong> We do not use your design content to train machine learning or AI models.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 5 -->
+  <section class="legal-section" id="t5">
+    <div class="section-number">05</div>
+    <h2 class="section-heading">Intellectual property</h2>
+    <div class="legal-body">
+      <p>The Service and its original content (excluding your content), features, and functionality are and will remain the exclusive property of more. The more name, logo, and all related marks are trademarks of more. Nothing in these Terms grants you the right to use any more trademarks, logos, or other brand features without our prior written consent.</p>
+      <p>Feedback you provide about the Service may be used by us without restriction or compensation to you.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 6 -->
+  <section class="legal-section" id="t6">
+    <div class="section-number">06</div>
+    <h2 class="section-heading">Subscriptions &amp; payment</h2>
+    <div class="legal-body">
+      <p><strong>Billing.</strong> Paid plans are billed in advance on a monthly or annual basis. By subscribing, you authorise us to charge your payment method on a recurring basis.</p>
+      <p><strong>Pricing.</strong> Current pricing is available at <a href="index.html#pricing">more.app/#pricing</a>. We reserve the right to change pricing with at least 30 days' notice to subscribers.</p>
+      <p><strong>Cancellation.</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of your current billing period — you will retain access until then.</p>
+      <p><strong>Refunds.</strong> Subscription fees are generally non-refundable. If you believe you were charged in error, contact us within 14 days of the charge at <a href="mailto:hello@more.app">hello@more.app</a>.</p>
+      <p><strong>Taxes.</strong> Prices shown exclude applicable taxes. You are responsible for any taxes, duties, or levies arising from your use of the Service.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 7 -->
+  <section class="legal-section" id="t7">
+    <div class="section-number">07</div>
+    <h2 class="section-heading">Free plans &amp; trials</h2>
+    <div class="legal-body">
+      <p>We may offer free plans or trial periods at our discretion. Free plans are subject to usage limits described on our pricing page. We reserve the right to modify or discontinue free tiers at any time with reasonable notice.</p>
+      <p>If a paid trial is offered, you will be charged at the end of the trial unless you cancel before it expires.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 8 -->
+  <section class="legal-section" id="t8">
+    <div class="section-number">08</div>
+    <h2 class="section-heading">Termination</h2>
+    <div class="legal-body">
+      <p><strong>By you.</strong> You may delete your account at any time from account settings. Deletion is permanent and will remove your content from the Service, subject to our retention policy in the <a href="privacy.html">Privacy Policy</a>.</p>
+      <p><strong>By us.</strong> We may suspend or terminate your access immediately, without prior notice, if you violate these Terms, engage in fraudulent or harmful activity, or if we are required to do so by law. We will notify you by email where reasonably practicable.</p>
+      <p><strong>Effect of termination.</strong> Upon termination, your right to use the Service ceases immediately. Sections 4, 5, 9, 10, and 11 survive termination.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 9 -->
+  <section class="legal-section" id="t9">
+    <div class="section-number">09</div>
+    <h2 class="section-heading">Disclaimers</h2>
+    <div class="legal-body">
+      <div class="legal-warning">
+        The Service is provided "as is" and "as available" without warranties of any kind, express or implied. To the fullest extent permitted by applicable law, we disclaim all warranties, including merchantability, fitness for a particular purpose, and non-infringement.
+      </div>
+      <p>We do not warrant that the Service will be uninterrupted, error-free, or free of viruses or other harmful components. You use the Service at your own risk.</p>
+      <p>We are not responsible for the content, accuracy, or opinions expressed in content you or other users upload.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 10 -->
+  <section class="legal-section" id="t10">
+    <div class="section-number">10</div>
+    <h2 class="section-heading">Limitation of liability</h2>
+    <div class="legal-body">
+      <p>To the maximum extent permitted by law, more and its officers, directors, employees, and agents will not be liable for any indirect, incidental, special, consequential, or punitive damages — including loss of profits, data, or goodwill — arising from your use of or inability to use the Service.</p>
+      <p>Our total aggregate liability to you for any claims arising from these Terms or your use of the Service will not exceed the greater of (a) the amount you paid us in the 12 months before the claim arose, or (b) £100 GBP.</p>
+      <p>Some jurisdictions do not allow the exclusion of certain warranties or limitation of liability, so some of the above may not apply to you.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 11 -->
+  <section class="legal-section" id="t11">
+    <div class="section-number">11</div>
+    <h2 class="section-heading">Governing law</h2>
+    <div class="legal-body">
+      <p>These Terms are governed by and construed in accordance with the laws of England and Wales, without regard to conflict of law principles.</p>
+      <p>Any disputes arising from or relating to these Terms or the Service shall be subject to the exclusive jurisdiction of the courts of England and Wales, except where mandatory consumer protection laws in your jurisdiction provide otherwise.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 12 -->
+  <section class="legal-section" id="t12">
+    <div class="section-number">12</div>
+    <h2 class="section-heading">Changes to these terms</h2>
+    <div class="legal-body">
+      <p>We may update these Terms from time to time. When we make material changes, we will notify you by email at least 14 days before the changes take effect, and update the "Last updated" date at the top of this page.</p>
+      <p>If you continue to use the Service after the updated Terms take effect, you accept the revised Terms. If you do not agree to the changes, you must stop using the Service and may delete your account.</p>
+    </div>
+  </section>
+
+  <hr class="legal-divider">
+
+  <!-- 13 -->
+  <section class="legal-section" id="t13">
+    <div class="section-number">13</div>
+    <h2 class="section-heading">Contact</h2>
+    <div class="legal-body">
+      <p>For questions about these Terms or the Service:</p>
+    </div>
+
+    <div class="contact-card">
+      <div class="contact-icon">✉</div>
+      <div>
+        <div class="contact-label">General &amp; Legal Enquiries</div>
+        <div class="contact-text">We aim to respond to all enquiries within 3 business days.</div>
+        <a href="mailto:hello@more.app" class="contact-link">hello@more.app</a>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div>
+    <div class="footer-logo">
+      <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    </div>
+    <div class="footer-copy">&#169; 2026 More. All rights reserved.</div>
+  </div>
+  <div class="footer-links">
+    <a class="footer-link" href="privacy.html">Privacy</a>
+    <a class="footer-link active" href="terms.html">Terms</a>
+  </div>
+</footer>
+
+</body>
+</html>

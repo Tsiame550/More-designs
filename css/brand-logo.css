@@ -1,0 +1,64 @@
+/* MORE lockup — provided mark */
+
+.sv-logo,
+.more-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.more-logo-mark {
+  display: block;
+  width: auto;
+  height: 28px;
+  object-fit: contain;
+}
+
+.more-logo--sm .more-logo-mark,
+.sv-logo--sm .more-logo-mark { height: 22px; }
+.more-logo--lg .more-logo-mark,
+.sv-logo--lg .more-logo-mark { height: 40px; }
+.more-logo--xl .more-logo-mark,
+.sv-logo--xl .more-logo-mark { height: 72px; }
+
+.more-logo--pulse .more-logo-mark {
+  animation: more-logo-pulse 1.05s ease-in-out infinite;
+}
+
+@keyframes more-logo-pulse {
+  0%, 100% { transform: scaleY(0.88); opacity: 0.75; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.sv-boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  transition: opacity 280ms ease;
+}
+html.sv-skip-boot #sv-boot-splash,
+.sv-boot-splash[hidden],
+.sv-boot-splash.is-done {
+  display: none !important;
+}
+.sv-boot-splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sv-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}

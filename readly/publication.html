@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Publication — Readly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/readly/css/readly.css">
+</head>
+<body class="press-shell">
+<header class="press-top">
+  <div class="press-top-inner">
+    <a class="press-brand" href="/readly"><span class="press-brand-mark">R</span><span>Readly</span></a>
+    <nav class="press-nav">
+      <a href="/readly">All publications</a>
+      <a href="#" id="pubFeedLink" style="display:none" target="_blank" rel="noopener">RSS</a>
+    </nav>
+  </div>
+</header>
+<main class="press-main">
+  <header class="press-pub-masthead">
+    <h1 id="pubTitle">Publication</h1>
+    <p id="pubSubtitle"></p>
+  </header>
+  <section class="press-section">
+    <h2>Editions</h2>
+    <div class="press-edition-list" id="editionList"></div>
+    <div class="press-state" id="editionEmpty" style="display:none"><h2>No editions yet</h2></div>
+    <div class="press-state error" id="editionError" style="display:none"><h2>Not found</h2><p></p><a class="press-btn press-btn-ghost" href="/readly">Back</a></div>
+  </section>
+</main>
+<script src="/readly/js/readly-core.js"></script>
+<script src="/readly/js/publication.js"></script>
+</body>
+</html>

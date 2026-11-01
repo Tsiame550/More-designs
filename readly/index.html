@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Readly — Magazines, newspapers &amp; articles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/readly/css/readly.css">
+</head>
+<body class="press-shell">
+<header class="press-top">
+  <div class="press-top-inner">
+    <a class="press-brand" href="/readly">
+      <span class="press-brand-mark">R</span>
+      <span>Readly<small>Reader network</small></span>
+    </a>
+    <nav class="press-nav">
+      <a href="/readly">Publications</a>
+      <a href="/megstudio.html">Publish with Megstudio</a>
+    </nav>
+  </div>
+</header>
+<main class="press-main">
+  <section class="press-hero">
+    <h1>Read magazines and newspapers from Megstudio publishers.</h1>
+    <p>No more account needed. Browse publications, open editions, and read on the web.</p>
+    <div class="press-hero-actions">
+      <a class="press-btn press-btn-primary" href="#publications">Browse publications</a>
+      <a class="press-btn press-btn-ghost" href="/megstudio.html">I publish — open Megstudio</a>
+    </div>
+  </section>
+  <section class="press-section" id="publications">
+    <h2>On Readly now</h2>
+    <div class="press-grid" id="pubGrid"></div>
+    <div class="press-state" id="pubEmpty" style="display:none">
+      <h2>No publications yet</h2>
+      <p>Publish an edition from Megstudio and it appears here automatically.</p>
+      <a class="press-btn press-btn-primary" href="/megstudio.html" style="margin-top:12px">Publish the first edition</a>
+    </div>
+    <div class="press-state error" id="pubError" style="display:none">
+      <h2>Could not load catalog</h2>
+      <p></p>
+    </div>
+  </section>
+</main>
+<footer class="press-footer">Published with <a href="/megstudio.html">more Megstudio</a></footer>
+<script src="/readly/js/readly-core.js"></script>
+<script src="/readly/js/home.js"></script>
+</body>
+</html>

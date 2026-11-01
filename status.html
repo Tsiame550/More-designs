@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Status — More</title>
+  <link rel="stylesheet" href="/css/account-pages.css" />
+</head>
+<body>
+<div class="main" style="margin-left:0"><div class="main-inner" style="max-width:520px">
+  <h1 class="page-title">System status</h1>
+  <p class="page-sub" id="updated">Checking…</p>
+  <div class="card card-body" id="status-card"></div>
+  <p style="margin-top:16px;font-size:12px;color:var(--text-tertiary)"><a href="support.html">Report an issue</a></p>
+</div></div>
+<script src="/js/loading-ui.js"></script>
+<script>
+(async function () {
+  const el = document.getElementById('status-card');
+  LoadingUI.show(el, LoadingUI.block('Checking system status…'));
+  const base = window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin;
+  try {
+    const r = await fetch(base + '/status');
+    const d = await r.json();
+    const ok = d.ok && d.status === 'operational';
+    el.innerHTML = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">' +
+      '<span style="width:10px;height:10px;border-radius:50%;background:' + (ok ? '#22c55e' : '#ef4444') + '"></span>' +
+      '<strong>' + (ok ? 'All systems operational' : 'Degraded performance') + '</strong></div>' +
+      '<div class="checkout-line"><span>API</span><span>' + (d.ok ? 'Up' : 'Down') + '</span></div>' +
+      '<div class="checkout-line"><span>Database</span><span>' + (d.database || '—') + '</span></div>' +
+      '<div class="checkout-line"><span>Payments</span><span>' + (d.payments ? 'Configured' : 'Preview') + '</span></div>' +
+      '<div class="checkout-line"><span>AI proxy</span><span>' + (d.ai ? 'Configured' : 'Off') + '</span></div>';
+    document.getElementById('updated').textContent = 'Updated ' + new Date(d.ts || Date.now()).toLocaleString();
+  } catch (e) {
+    el.textContent = 'Could not reach status API.';
+  }
+})();
+</script>
+</body>
+</html>

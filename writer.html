@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More Writer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;700&family=Playfair+Display:wght@700&family=Courier+Prime:wght@400;700&family=Great+Vibes&display=swap">
+<link rel="stylesheet" href="/css/writer.css">
+<link rel="stylesheet" href="/css/loading.css">
+<link rel="stylesheet" href="/css/brand-logo.css">
+<link rel="stylesheet" href="/css/mobile-shell.css">
+<script src="/js/more-api-base.js"></script>
+<script src="/js/mobile-shell.js"></script>
+</head>
+<body>
+<div class="wr-body">
+  <nav class="wr-nav" aria-label="Writer">
+    <a class="wr-nav-logo" href="dashboard.html" aria-label="More">
+      <span class="more-logo sv-logo"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    </a>
+    <a href="dashboard.html" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span class="wr-nav-label">Home</span></a>
+    <a href="dashboard.html#writer" class="on" title="Writer" aria-current="page" aria-label="Writer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4z"/><path d="M13 7l4 4"/></svg><span class="wr-nav-label">Writer</span></a>
+    <a href="app.html" title="Design" aria-label="Design"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19l7-7 2 2-7 7H12v-2z"/><path d="M16 5l3 3"/><path d="M4 20h4"/></svg><span class="wr-nav-label">Design</span></a>
+    <button type="button" id="nav-assets" title="Assets" aria-label="Assets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2 2 0 0 1 5 5.5h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="wr-nav-label">Assets</span></button>
+    <button type="button" id="nav-brand" title="Brand" aria-label="Brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 8.5 12 14l8-5.5L12 3z"/><path d="M4 13.5 12 19l8-5.5"/></svg><span class="wr-nav-label">Brand</span></button>
+    <button type="button" id="nav-more" title="More" aria-label="More" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg><span class="wr-nav-label">More</span></button>
+    <div id="nav-more-menu" class="wr-nav-more" hidden>
+      <button type="button" id="nav-forms" title="Forms">Forms</button>
+      <button type="button" id="nav-templates" title="Templates">Templates</button>
+      <button type="button" id="nav-outline" title="Outline">Outline</button>
+      <button type="button" id="nav-research" title="Research">Research</button>
+      <button type="button" id="nav-versions" title="Versions">Versions</button>
+      <button type="button" id="nav-comments" title="Comments">Comments</button>
+      <button type="button" data-prop="trash">Trash</button>
+      <a href="support.html" title="Help">Help</a>
+      <div id="recent-files" class="wr-recent" title="Recent files"></div>
+      <p class="wr-recent-empty" id="recent-empty">Your Writer files will show here.</p>
+    </div>
+    <span class="wr-nav-gap"></span>
+    <a href="dashboard.html#library" title="Library" aria-label="Library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H18v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5A2.5 2.5 0 0 1 6.5 8H18"/></svg><span class="wr-nav-label">Library</span></a>
+    <a href="settings.html" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg><span class="wr-nav-label">Settings</span></a>
+  </nav>
+
+  <div class="wr-mid">
+<header class="wr-top">
+  <button type="button" id="btn-back" class="wr-link wr-sr">Dashboard</button>
+  <button type="button" id="cmd-search" class="wr-search" title="Command palette (Ctrl+K)">
+    Search anything… <kbd>Ctrl</kbd><kbd>K</kbd>
+  </button>
+  <input id="doc-title" class="doc-title" value="Untitled document" maxlength="120" title="Document title" />
+  <span id="save-status" class="status wr-sr">Saved</span>
+  <a id="live-chip" class="wr-live" href="#" target="_blank" rel="noopener" hidden title="Open live site">Live</a>
+  <span class="wr-top-spacer"></span>
+  <button type="button" id="ai-reopen" class="wr-ai-reopen" hidden title="Open AI Assistant">AI</button>
+  <button type="button" id="btn-share" class="wr-share">Share</button>
+  <button type="button" id="btn-forms" class="wr-link">Forms</button>
+  <button type="button" id="btn-ship" class="wr-link wr-link-strong" title="Ship desk">Ship</button>
+  <button type="button" id="btn-focus" class="wr-link" title="Focus mode">Focus</button>
+  <div class="wr-menu">
+    <button type="button" id="btn-export" class="wr-link">Export</button>
+    <div id="export-menu" class="wr-drop" hidden>
+    <button type="button" data-export="print">Print</button>
+      <button type="button" data-export="pdf">PDF</button>
+      <button type="button" data-export="docx">DOCX</button>
+      <button type="button" data-export="html">HTML</button>
+      <button type="button" data-export="markdown">Markdown</button>
+      <button type="button" data-export="link">Copy link</button>
+      <button type="button" data-export="design">Send to Design</button>
+      <button type="button" data-export="megstudio">Send to MegStudio</button>
+      <button type="button" data-export="formbuilder">Open in Forms</button>
+      <button type="button" data-export="publish">Publish live URL</button>
+      <button type="button" data-export="open-live" id="export-open-live" hidden>Open live site</button>
+      <button type="button" data-export="copy-live" id="export-copy-live" hidden>Copy live URL</button>
+    </div>
+  </div>
+  <a href="settings.html" class="wr-avatar" id="user-avatar" title="Account">U</a>
+</header>
+
+    <div class="wr-ribbon">
+      <div class="wr-tabs" role="tablist">
+        <button type="button" class="on" data-tab="home">Home</button>
+        <button type="button" data-tab="insert">Insert</button>
+        <button type="button" data-tab="design">Design</button>
+        <button type="button" data-tab="layout">Layout</button>
+        <button type="button" data-tab="references">References</button>
+        <button type="button" data-tab="mailings">Mailings</button>
+        <button type="button" data-tab="review">Review</button>
+        <button type="button" data-tab="view">View</button>
+        <button type="button" data-tab="ai">AI / Research</button>
+        <a href="support.html" class="tablike">Help</a>
+      </div>
+      <div class="toolbar wr-ribbon-home" data-pane="home" role="toolbar" aria-label="Home">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-clipboard">
+            <button type="button" data-cmd="paste" class="wr-rbig" title="Paste">
+              <span>Paste</span>
+            </button>
+            <div class="wr-rstack">
+              <button type="button" data-cmd="cut" title="Cut">Cut</button>
+              <button type="button" data-cmd="copy" title="Copy">Copy</button>
+              <button type="button" data-cmd="format-painter" title="Paint">Paint</button>
+            </div>
+          </div>
+          <span class="wr-rlabel">Clipboard</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-rstack wr-editing">
+            <button type="button" data-cmd="undo" title="Undo (Ctrl+Z)">Undo</button>
+            <button type="button" data-cmd="redo" title="Redo (Ctrl+Y)">Redo</button>
+          </div>
+          <span class="wr-rlabel">History</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-rstack wr-editing">
+            <button type="button" data-cmd="select-all" title="Select all (Ctrl+A)">Select all</button>
+            <button type="button" data-cmd="delete" title="Delete">Delete</button>
+          </div>
+          <span class="wr-rlabel">Editing</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-fontrow">
+            <select id="font-select" aria-label="Font"></select>
+            <input id="size-select" class="wr-size-input" type="text" inputmode="decimal" list="wr-size-list" value="11" aria-label="Font size" title="Type a size in points, from 1 to 1638" autocomplete="off" spellcheck="false">
+            <datalist id="wr-size-list">
+              <option value="8"></option>
+              <option value="9"></option>
+              <option value="10"></option>
+              <option value="11"></option>
+              <option value="12"></option>
+              <option value="14"></option>
+              <option value="16"></option>
+              <option value="18"></option>
+              <option value="20"></option>
+              <option value="22"></option>
+              <option value="24"></option>
+              <option value="26"></option>
+              <option value="28"></option>
+              <option value="36"></option>
+              <option value="48"></option>
+              <option value="72"></option>
+            </datalist>
+            <div class="wr-ricons">
+              <button type="button" data-cmd="bold" title="Bold"><b>B</b></button>
+              <button type="button" data-cmd="italic" title="Italic"><i>I</i></button>
+              <button type="button" data-cmd="underline" title="Underline"><u>U</u></button>
+              <button type="button" data-cmd="strike" title="Strikethrough"><s>S</s></button>
+              <button type="button" data-cmd="sub" title="Subscript">X<sub>2</sub></button>
+              <button type="button" data-cmd="sup" title="Superscript">X<sup>2</sup></button>
+              <button type="button" data-cmd="color" title="Text color" class="wr-color-btn">A</button>
+              <button type="button" data-cmd="highlight" title="Highlight">HL</button>
+            </div>
+          </div>
+          <span class="wr-rlabel">Font</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-paragrid">
+            <button type="button" data-cmd="ul" title="Bullets">•</button>
+            <button type="button" data-cmd="ol" title="Numbering">1.</button>
+            <button type="button" data-cmd="indent-less" title="Decrease indent">⇤</button>
+            <button type="button" data-cmd="indent-more" title="Increase indent">⇥</button>
+            <button type="button" data-cmd="left" title="Align left">☰</button>
+            <button type="button" data-cmd="center" title="Align center">≡</button>
+            <button type="button" data-cmd="right" title="Align right">☰</button>
+            <button type="button" data-cmd="justify" title="Justify">☰</button>
+          </div>
+          <span class="wr-rlabel">Paragraph</span>
+        </div>
+        <div class="wr-rgroup wr-rgroup-styles">
+          <div class="wr-rgroup-body wr-styles">
+            <button type="button" data-cmd="normal" class="wr-style-card on" data-style="normal" title="Normal">
+              <span class="wr-style-preview wr-style-normal">AaBbCc</span>
+              <span>Normal</span>
+            </button>
+            <button type="button" data-cmd="h1" class="wr-style-card" data-style="h1" title="Heading 1">
+              <span class="wr-style-preview wr-style-h1">AaBbCc</span>
+              <span>Heading 1</span>
+            </button>
+            <button type="button" data-cmd="h2" class="wr-style-card" data-style="h2" title="Heading 2">
+              <span class="wr-style-preview wr-style-h2">AaBbCc</span>
+              <span>Heading 2</span>
+            </button>
+            <button type="button" data-cmd="h3" class="wr-style-card" data-style="h3" title="Heading 3">
+              <span class="wr-style-preview wr-style-h3">AaBbCc</span>
+              <span>Heading 3</span>
+            </button>
+          </div>
+          <span class="wr-rlabel">Styles</span>
+          <select id="style-select" class="wr-sr" aria-label="Style">
+            <option value="normal">Normal</option>
+            <option value="h1">Heading 1</option>
+            <option value="h2">Heading 2</option>
+            <option value="h3">Heading 3</option>
+          </select>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <label class="file-btn wr-ricon-btn" title="Image">Image<input type="file" id="home-img-file" accept="image/*" hidden></label>
+            <button type="button" id="btn-home-library" title="More Library">Library</button>
+            <button type="button" data-cmd="table" title="Table">Table</button>
+            <button type="button" data-cmd="chart" title="Chart">Chart</button>
+            <button type="button" data-cmd="link" title="Link">Link</button>
+            <button type="button" data-cmd="code" title="Inline code">Code</button>
+          </div>
+          <span class="wr-rlabel">Insert</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-intel="rewrite" title="Rewrite">Rewrite</button>
+            <button type="button" data-intel="summarize" title="Summarize">Summarize</button>
+            <button type="button" id="home-translate" title="Translate">Translate</button>
+            <button type="button" id="home-templates" title="Templates">Templates</button>
+            <button type="button" id="home-commands" title="Command palette (Ctrl+K)">Commands</button>
+          </div>
+          <span class="wr-rlabel">Tools</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="insert" hidden role="toolbar" aria-label="Insert">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <span class="wr-tool">
+              <button type="button" data-cmd="table">Table</button>
+              <button type="button" class="wr-tool-pen" data-customize="table" title="Customize table" aria-label="Customize table"></button>
+            </span>
+            <label class="file-btn">Image<input type="file" id="img-file" accept="image/*" hidden></label>
+            <button type="button" id="btn-insert-library" title="More Library">Library</button>
+            <button type="button" id="btn-edit-photolab" data-cmd="edit-photolab">Edit in PhotoLab</button>
+            <span class="wr-tool">
+              <button type="button" data-cmd="chart">Chart</button>
+              <button type="button" class="wr-tool-pen" data-customize="chart" title="Customize chart" aria-label="Customize chart"></button>
+            </span>
+          </div>
+          <span class="wr-rlabel">Media</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <span class="wr-tool">
+              <button type="button" data-cmd="qr">QR</button>
+              <button type="button" class="wr-tool-pen" data-customize="qr" title="Customize QR" aria-label="Customize QR"></button>
+            </span>
+            <span class="wr-tool">
+              <button type="button" data-cmd="barcode">Barcode</button>
+              <button type="button" class="wr-tool-pen" data-customize="barcode" title="Customize barcode" aria-label="Customize barcode"></button>
+            </span>
+            <span class="wr-tool">
+              <button type="button" data-cmd="stamp">Stamp</button>
+              <button type="button" class="wr-tool-pen" data-customize="stamp" title="Customize stamp" aria-label="Customize stamp"></button>
+            </span>
+            <span class="wr-tool">
+              <button type="button" data-cmd="sign">Signature</button>
+              <button type="button" class="wr-tool-pen" data-customize="sign" title="Customize signature" aria-label="Customize signature"></button>
+            </span>
+            <span class="wr-tool">
+              <button type="button" data-cmd="field">Field</button>
+              <button type="button" class="wr-tool-pen" data-customize="field" title="Customize field" aria-label="Customize field"></button>
+            </span>
+          </div>
+          <span class="wr-rlabel">Marks</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <label class="file-btn">OCR<input type="file" id="ocr-file" accept="image/*" hidden></label>
+            <label class="file-btn">Import DOCX<input type="file" id="docx-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+            <label class="file-btn">Import MD<input type="file" id="md-file" accept=".md,.markdown,text/markdown,text/plain" hidden></label>
+          </div>
+          <span class="wr-rlabel">Import</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="layout" hidden role="toolbar" aria-label="Layout">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="cols-1" title="One column">1 col</button>
+            <button type="button" data-cmd="cols-2" title="Two columns">2 col</button>
+            <button type="button" data-cmd="cols-3" title="Three columns">3 col</button>
+          </div>
+          <span class="wr-rlabel">Columns</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="break">Page break</button>
+            <button type="button" data-cmd="column-break">Column break</button>
+            <button type="button" data-cmd="section-break">Section break</button>
+          </div>
+          <span class="wr-rlabel">Breaks</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="diff-first" aria-pressed="false" id="btn-diff-first">Different first page</button>
+          </div>
+          <span class="wr-rlabel">Pages</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="references" hidden role="toolbar" aria-label="References">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="toc">Contents</button>
+            <button type="button" data-cmd="footnote">Footnote</button>
+            <button type="button" data-cmd="xref">Cross-ref</button>
+            <button type="button" data-cmd="cite">Citation</button>
+          </div>
+          <span class="wr-rlabel">References</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="mailings" hidden role="toolbar" aria-label="Mailings">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="merge-field">Merge field</button>
+            <button type="button" data-cmd="merge-recipients">Recipients</button>
+            <button type="button" data-cmd="merge-preview">Preview</button>
+            <button type="button" data-cmd="merge-finish">Finish merge</button>
+          </div>
+          <span class="wr-rlabel">Mail merge</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="review" hidden role="toolbar" aria-label="Review">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="find">Find</button>
+            <button type="button" data-cmd="find-next">Find next</button>
+            <button type="button" data-cmd="find-prev">Find previous</button>
+          </div>
+          <span class="wr-rlabel">Find</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="btn-comment-mode" data-cmd="comment-mode" aria-pressed="false">Comment</button>
+            <button type="button" data-cmd="comment-prev">Prev comment</button>
+            <button type="button" data-cmd="comment-next">Next comment</button>
+            <button type="button" data-cmd="comments-panel">Comments</button>
+          </div>
+          <span class="wr-rlabel">Comments</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-cmd="proof">Proof</button>
+            <button type="button" data-cmd="proof-fix">Fix proof</button>
+            <button type="button" data-cmd="proof-clear">Clear proof</button>
+          </div>
+          <span class="wr-rlabel">Proofing</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="btn-track-mode" data-cmd="track-mode" aria-pressed="false">Track changes</button>
+            <button type="button" data-cmd="suggest-delete">Suggest delete</button>
+            <button type="button" data-cmd="suggest-replace">Suggest replace</button>
+            <button type="button" data-cmd="suggest-insert">Suggest insert</button>
+            <button type="button" data-cmd="sug-prev">Prev suggestion</button>
+            <button type="button" data-cmd="sug-next">Next suggestion</button>
+            <button type="button" data-cmd="sug-accept">Accept</button>
+            <button type="button" data-cmd="sug-reject">Reject</button>
+            <button type="button" data-cmd="sug-accept-all">Accept all</button>
+            <button type="button" data-cmd="sug-reject-all">Reject all</button>
+          </div>
+          <span class="wr-rlabel">Tracking</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="btn-lock-section" data-cmd="lock-section" aria-pressed="false" title="Lock current section for review">Lock section</button>
+          </div>
+          <span class="wr-rlabel">Protect</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="ai" hidden role="toolbar" aria-label="AI / Research">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-intel="summarize">Summarize</button>
+            <button type="button" data-intel="rewrite">Rewrite</button>
+            <button type="button" data-intel="shorten">Shorten</button>
+            <button type="button" data-intel="expand">Expand</button>
+          </div>
+          <span class="wr-rlabel">Rewrite</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-intel="toc">Table of contents</button>
+            <button type="button" data-intel="clean">Clean spacing</button>
+            <button type="button" data-intel="improve">Improve writing</button>
+            <button type="button" data-intel="coach">Writing coach</button>
+          </div>
+          <span class="wr-rlabel">Assist</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="btn-research">Search sources</button>
+            <button type="button" id="btn-translate">Translate</button>
+          </div>
+          <span class="wr-rlabel">Research</span>
+        </div>
+        <span id="intel-hint" class="wr-hint">Select text to rewrite. Nothing is written until you apply a preview. Citations never come from AI.</span>
+      </div>
+      <div class="toolbar" data-pane="design" hidden role="toolbar" aria-label="Design">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="design-brand">Brand kit</button>
+          </div>
+          <span class="wr-rlabel">Brand</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <label class="field wr-inline">Size
+              <select id="page-size">
+                <option value="letter">Letter (8.5 x 11 in)</option>
+                <option value="a4">A4 (210 x 297 mm)</option>
+                <option value="legal">Legal (8.5 x 14 in)</option>
+              </select>
+            </label>
+            <label class="field wr-inline">Orientation
+              <select id="page-orient">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+            <label class="field wr-inline">Margins
+              <select id="margin-in">
+                <option value="0.5">Narrow (0.5 in)</option>
+                <option value="1" selected>Normal (1 in)</option>
+                <option value="1.25">Wide (1.25 in)</option>
+              </select>
+            </label>
+          </div>
+          <span class="wr-rlabel">Page</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <label class="field wr-inline">Background
+              <input id="page-bg" type="color" value="#ffffff" />
+            </label>
+            <label class="field wr-inline">Columns
+              <select id="page-cols">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </label>
+          </div>
+          <span class="wr-rlabel">Look</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <label class="wr-check"><input type="checkbox" id="chk-header" checked /> Header and footer</label>
+            <label class="wr-check"><input type="checkbox" id="chk-pagenum" checked /> Page numbers</label>
+            <label class="wr-check"><input type="checkbox" id="chk-diff-first" /> Different first page</label>
+          </div>
+          <span class="wr-rlabel">Chrome</span>
+        </div>
+      </div>
+      <div class="toolbar" data-pane="view" hidden role="toolbar" aria-label="View">
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="view-focus" title="Focus mode">Focus</button>
+            <button type="button" id="view-outline" title="Outline">Outline</button>
+            <button type="button" id="view-ship" title="Ship desk">Ship desk</button>
+            <button type="button" id="view-print-preview" title="Print preview" aria-pressed="false">Print preview</button>
+          </div>
+          <span class="wr-rlabel">Views</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" id="view-rulers" title="Show rulers" aria-pressed="false">Rulers</button>
+          </div>
+          <span class="wr-rlabel">Guides</span>
+        </div>
+        <div class="wr-rgroup">
+          <div class="wr-rgroup-body wr-ricons">
+            <button type="button" data-zoom="0.5" title="Zoom 50%">50%</button>
+            <button type="button" data-zoom="0.75" title="Zoom 75%">75%</button>
+            <button type="button" data-zoom="1" title="Zoom 100%">100%</button>
+            <button type="button" data-zoom="1.25" title="Zoom 125%">125%</button>
+            <button type="button" id="view-zoom-fit" title="Fit page">Fit</button>
+          </div>
+          <span class="wr-rlabel">Zoom</span>
+        </div>
+      </div>
+    </div>
+    <div id="findbar" class="findbar" hidden>
+      <input id="find-q" placeholder="Find" />
+      <input id="find-r" placeholder="Replace with" />
+      <label class="wr-check find-case"><input type="checkbox" id="find-case" /> Match case</label>
+      <label class="wr-check find-case"><input type="checkbox" id="find-word" /> Whole word</label>
+      <label class="wr-check find-case"><input type="checkbox" id="find-regex" /> Regex</label>
+      <button type="button" id="btn-find-prev">Previous</button>
+      <button type="button" id="btn-find-next">Next</button>
+      <button type="button" id="btn-find-go">Replace all</button>
+      <span id="find-count" class="find-count">0 matches</span>
+    </div>
+    <div id="trackbar" class="trackbar" hidden>
+      <span id="track-label" class="track-label">No suggestions</span>
+      <button type="button" id="btn-track-accept">Accept</button>
+      <button type="button" id="btn-track-reject">Reject</button>
+      <button type="button" id="btn-track-next">Next</button>
+    </div>
+    <aside id="sug-rail" class="wr-sug-rail" hidden aria-label="Suggestions"></aside>
+    <div class="main" id="writer-app" data-load-root>
+      <div class="wr-ruler-corner" aria-hidden="true"></div>
+      <div class="wr-ruler-h" id="wr-ruler-h" aria-hidden="true"></div>
+      <div class="wr-ruler-v" id="wr-ruler-v" aria-hidden="true"></div>
+      <div class="stage" data-writer-pages></div>
+      <div class="w-zoom" aria-label="Zoom">
+        <button type="button" id="canvas-zoom-out" title="Zoom out">−</button>
+        <span id="canvas-zoom-label">75%</span>
+        <button type="button" id="canvas-zoom-in" title="Zoom in">+</button>
+      </div>
+      <div class="sv-boot" data-sv-boot role="status" aria-live="polite">
+        <div class="sv-loading"><div class="sv-spinner sv-spinner--lg"></div><span>Opening document…</span></div>
+      </div>
+    </div>
+    <div id="print-preview-bar" class="wr-preview-bar" hidden>
+      <span>Print preview</span>
+      <button type="button" id="btn-print-now">Print</button>
+      <button type="button" id="btn-exit-preview">Exit preview</button>
+    </div>
+    <footer class="wr-status">
+      <span id="stat-page">Page 1 of 1</span>
+      <span id="stat-words">0 words</span>
+      <span id="stat-read">0 min</span>
+      <span id="stat-ship">Ship —</span>
+      <span id="stat-outputs" title="PDF, owned HTML, and live URL">PDF · HTML · Live</span>
+      <button type="button" id="stat-locale" class="wr-locale" title="Document language — open Translate to change">English</button>
+      <span class="wr-status-spacer"></span>
+      <button type="button" id="zoom-out">−</button>
+      <span id="zoom-label">75%</span>
+      <button type="button" id="zoom-in">+</button>
+    </footer>
+  </div>
+
+  <aside class="wr-props wr-props-ai">
+    <div class="wr-prop-tabs">
+      <button type="button" class="on" data-prop="ai">AI Assistant</button>
+      <button type="button" data-prop="templates">Templates</button>
+      <button type="button" data-prop="assets">Assets</button>
+      <button type="button" data-prop="comments">Comments</button>
+      <button type="button" data-prop="outline" class="wr-sr">Outline</button>
+      <button type="button" data-prop="page" class="wr-sr">Page</button>
+      <button type="button" data-prop="trash" id="prop-trash">Trash</button>
+    </div>
+    <button type="button" id="ai-back" class="wr-ai-back" data-prop="ai" hidden>Back to assistant</button>
+    <div data-prop-pane="ai" class="wr-ai">
+      <header class="wr-ai-top">
+        <span class="wr-ai-spark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.2 6.2L19 9.5l-5.8 1.3L12 17l-1.2-6.2L5 9.5l5.8-1.3L12 2z"/><path d="M18 14l.6 2.4L21 17l-2.4.6L18 20l-.6-2.4L15 17l2.4-.6L18 14z"/></svg></span>
+        <div>
+          <h3>AI Assistant</h3>
+          <p>Write better. Work faster. Create more.</p>
+        </div>
+        <div class="wr-ai-win">
+          <button type="button" id="ai-min" title="Minimize" aria-label="Minimize">–</button>
+          <button type="button" id="ai-expand" title="Expand" aria-label="Expand">□</button>
+          <button type="button" id="ai-close" title="Close" aria-label="Close">×</button>
+        </div>
+      </header>
+      <div class="wr-ai-scroll">
+        <div class="wr-ai-hello">
+          <span class="wr-ai-bot" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="6" y="8" width="20" height="16" rx="8"/><circle cx="12" cy="16" r="1.6"/><circle cx="20" cy="16" r="1.6"/><path d="M12 20h8"/></svg></span>
+          <div>
+            <strong>Hi! I'm your AI assistant.</strong>
+            <p id="rail-intel-copy">Tell me what you want to do, or choose a tool below.</p>
+          </div>
+        </div>
+        <div id="ai-thread" class="wr-ai-thread" hidden></div>
+        <form id="ai-ask" class="wr-ai-ask">
+          <input id="ai-ask-input" type="text" maxlength="240" placeholder="Ask me anything..." aria-label="Ask me anything" />
+          <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg></button>
+        </form>
+        <div class="wr-ai-chips">
+          <button type="button" data-intel="summarize">Write a summary</button>
+          <button type="button" data-intel="improve">Fix grammar</button>
+          <button type="button" data-intel="shorten">Make it shorter</button>
+        </div>
+        <div class="wr-ai-tools-head">
+          <h4><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.1-2.1a4 4 0 0 1-5.3 5.3L8.2 19a2 2 0 0 1-2.8 0 2 2 0 0 1 0-2.8l6.3-6.3a4 4 0 0 1 5.3-5.3l-2.3 2.7z"/></svg> Quick Tools</h4>
+          <button type="button" id="ai-view-all">View all</button>
+        </div>
+        <div class="wr-ai-grid" id="ai-tool-grid">
+          <button type="button" class="wr-ai-card" data-intel="improve"><span class="wr-ai-ico blue"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><span class="wr-ai-copy"><b>Improve Writing</b><small>Make your text clearer and more professional.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="rewrite"><span class="wr-ai-ico purple"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.5-5.8L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.5 5.8L4 16"/><path d="M4 20v-4h4"/></svg></span><span class="wr-ai-copy"><b>Rewrite</b><small>Try a different style or tone.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="summarize"><span class="wr-ai-ico green"><svg viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z"/><path d="M9 12h6M9 16h4"/></svg></span><span class="wr-ai-copy"><b>Summarize</b><small>Get the key points in seconds.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="shorten"><span class="wr-ai-ico orange"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h10M5 16h6"/></svg></span><span class="wr-ai-copy"><b>Shorten</b><small>Make it more concise and focused.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="expand"><span class="wr-ai-ico teal"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg></span><span class="wr-ai-copy"><b>Expand</b><small>Add more detail and depth.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="clean"><span class="wr-ai-ico pink"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span class="wr-ai-copy"><b>Clean spacing</b><small>Fix spacing and formatting issues.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="coach"><span class="wr-ai-ico violet"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg></span><span class="wr-ai-copy"><b>Writing Coach</b><small>Get tips to improve your writing.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card" data-intel="toc"><span class="wr-ai-ico blue"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span><span class="wr-ai-copy"><b>Table of contents</b><small>Generate a clickable TOC for your document.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card wr-ai-card-wide" id="rail-translate"><span class="wr-ai-ico cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.2 2.4 3.2 5.2 3.2 8s-1 5.6-3.2 8c-2.2-2.4-3.2-5.2-3.2-8s1-5.6 3.2-8z"/></svg></span><span class="wr-ai-copy"><b>Translate</b><small>Translate your document to any language.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
+          <button type="button" class="wr-ai-card wr-sr" id="rail-research">Search sources</button>
+        </div>
+      </div>
+      <footer class="wr-ai-foot">
+        <span><i class="wr-ai-dot" aria-hidden="true"></i> Powered by More AI</span>
+        <span>GPT-5</span>
+      </footer>
+    </div>
+    <div data-prop-pane="templates" hidden>
+      <h3>Templates</h3>
+      <p class="hint">Real Writer starters. Using one replaces this document.</p>
+      <div id="rail-templates" class="wr-rail-list"></div>
+    </div>
+    <div data-prop-pane="assets" hidden>
+      <h3>Assets</h3>
+      <button type="button" id="rail-open-assets" class="wr-rail-btn">Open asset library</button>
+      <div id="spine-recent-assets"></div>
+    </div>
+    <div data-prop-pane="comments" hidden>
+      <h3>Comments</h3>
+      <p class="hint" id="rail-cmt-status">Open comments on this document.</p>
+      <div id="rail-comments" class="wr-rail-list"></div>
+      <button type="button" id="rail-open-comments" class="wr-rail-btn">Open comments</button>
+    </div>
+    <div data-prop-pane="page" hidden>
+      <h3>Document</h3>
+      <dl class="wr-meta">
+        <div><dt>Total pages</dt><dd id="meta-pages">1</dd></div>
+        <div><dt>Word count</dt><dd id="meta-words">0</dd></div>
+        <div><dt>Last saved</dt><dd id="meta-saved">Just now</dd></div>
+      </dl>
+    </div>
+    <div data-prop-pane="trash" hidden>
+      <h3>Trash</h3>
+      <p class="hint">Deleted pages stay here until you restore them.</p>
+      <div id="writer-trash" class="wr-rail-list"></div>
+    </div>
+    <div data-prop-pane="outline" hidden>
+      <h3>Outline</h3>
+      <p class="hint" id="outline-hint">Headings in this document. Click to jump. Use arrows to move a section.</p>
+      <div class="outline-list" id="outline-list"></div>
+      <p class="outline-empty" id="outline-empty">No headings yet. Apply Heading 1–3 on the paper.</p>
+    </div>
+    <div data-prop-pane="meta" hidden>
+      <h3>Properties</h3>
+      <p class="wr-hint">Click the paper to type. Double click a chart to edit it. Double click a QR code to edit it. Select a stamp or signature and press Delete to remove it.</p>
+    </div>
+    <div data-prop-pane="brand" hidden>
+      <h3>Brand</h3>
+      <p class="hint">Colors and type for this document live with the Brand tools.</p>
+    </div>
+    <div data-prop-pane="research" hidden>
+      <h3>Research</h3>
+      <p class="hint">Search sources from the References ribbon. Citations are never invented.</p>
+    </div>
+  </aside>
+</div>
+
+<section id="stamp-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="stamp-back" class="wr-link">Back</button>
+    <h2>Stamp</h2>
+    <button type="button" id="stamp-insert" class="wr-link wr-link-strong">Insert</button>
+    <button type="button" id="stamp-save-asset" class="wr-link">Save to Assets</button>
+  </header>
+  <div class="stamp-studio-body">
+    <aside class="stamp-shapes">
+      <h3>Shape</h3>
+      <button type="button" data-shape="ring" class="on">Circle</button>
+      <button type="button" data-shape="seal">Seal</button>
+      <button type="button" data-shape="square">Square</button>
+      <button type="button" data-shape="rounded">Rounded</button>
+      <button type="button" data-shape="oval">Oval</button>
+      <button type="button" data-shape="banner">Banner</button>
+      <button type="button" data-shape="ribbon">Ribbon</button>
+      <button type="button" data-shape="hexagon">Hexagon</button>
+      <button type="button" data-shape="octagon">Octagon</button>
+      <button type="button" data-shape="diamond">Diamond</button>
+      <button type="button" data-shape="star">Star</button>
+      <button type="button" data-shape="shield">Shield</button>
+      <button type="button" data-shape="wax">Wax</button>
+      <button type="button" data-shape="triangle">Triangle</button>
+      <button type="button" data-shape="pill">Pill</button>
+      <h3>Presets</h3>
+      <button type="button" data-preset="approved">Approved</button>
+      <button type="button" data-preset="confidential">Confidential</button>
+      <button type="button" data-preset="copy">Copy</button>
+      <button type="button" data-preset="paid">Paid</button>
+      <button type="button" data-preset="draft">Draft</button>
+      <button type="button" data-preset="received">Received</button>
+      <button type="button" data-preset="void">Void</button>
+      <button type="button" data-preset="certified">Certified</button>
+      <button type="button" data-preset="original">Original</button>
+      <button type="button" data-preset="cancelled">Cancelled</button>
+      <button type="button" data-preset="urgent">Urgent</button>
+      <button type="button" data-preset="rejected">Rejected</button>
+      <button type="button" data-preset="inspected">Inspected</button>
+      <button type="button" data-preset="notarized">Notarized</button>
+      <button type="button" data-preset="sample">Sample</button>
+      <button type="button" data-preset="filed">Filed</button>
+    </aside>
+    <div class="stamp-preview" id="stamp-preview"></div>
+    <aside class="stamp-controls">
+      <h3>Ink and fill</h3>
+      <label class="field">Ink<input id="st-ink" type="color" value="#8B1E1E" /></label>
+      <label class="field">Text color<input id="st-textink" type="color" value="#8B1E1E" /></label>
+      <label class="field">Fill<input id="st-fill" type="color" value="#ffffff" /></label>
+      <label class="field">Inner fill<input id="st-innerfill" type="color" value="#ffffff" /></label>
+      <label class="wr-check"><input type="checkbox" id="st-nofill" checked /> No fill</label>
+      <label class="wr-check"><input type="checkbox" id="st-noinner" checked /> No inner fill</label>
+      <label class="wr-check"><input type="checkbox" id="st-invert" /> Invert ink and fill</label>
+      <h3>Text</h3>
+      <label class="field">Center<input id="st-center" value="APPROVED" maxlength="22" /></label>
+      <label class="field">Second line<input id="st-center2" value="" maxlength="22" placeholder="Optional" /></label>
+      <label class="field">Outer ring<input id="st-outer" value="more" maxlength="36" /></label>
+      <label class="field">Bottom arc<input id="st-bottom" value="" maxlength="28" placeholder="City or office" /></label>
+      <label class="field">Subtext<input id="st-sub" value="" maxlength="28" placeholder="Date or office" /></label>
+      <label class="field">Date line<input id="st-date" value="" maxlength="24" placeholder="10 Sep 2026" /></label>
+      <label class="field">Serial<input id="st-serial" value="" maxlength="22" placeholder="No. 0001" /></label>
+      <label class="wr-check"><input type="checkbox" id="st-showouter" checked /> Show outer text</label>
+      <label class="wr-check"><input type="checkbox" id="st-showcenter" checked /> Show center text</label>
+      <label class="wr-check"><input type="checkbox" id="st-showsub" checked /> Show subtext</label>
+      <label class="wr-check"><input type="checkbox" id="st-caps" checked /> Uppercase</label>
+      <label class="wr-check"><input type="checkbox" id="st-italic" /> Italic</label>
+      <h3>Type</h3>
+      <label class="field">Font
+        <select id="st-font" aria-label="Stamp font"></select>
+      </label>
+      <label class="field">Weight
+        <select id="st-weightfont">
+          <option value="600">Semibold</option>
+          <option value="800" selected>Black</option>
+          <option value="500">Medium</option>
+        </select>
+      </label>
+      <label class="field">Center size<input id="st-centersize" type="range" min="10" max="28" value="16" /></label>
+      <label class="field">Outer size<input id="st-outersize" type="range" min="6" max="16" value="10" /></label>
+      <label class="field">Sub size<input id="st-subsize" type="range" min="6" max="14" value="9" /></label>
+      <label class="field">Letter spacing<input id="st-tracking" type="range" min="0" max="6" value="1" /></label>
+      <label class="field">Arc sweep<input id="st-arcsweep" type="range" min="120" max="300" value="240" /></label>
+      <h3>Look</h3>
+      <label class="field">Line weight<input id="st-weight" type="range" min="1" max="14" value="4" /></label>
+      <label class="field">Stroke
+        <select id="st-dash">
+          <option value="solid">Solid</option>
+          <option value="dashed">Dashed</option>
+          <option value="dotted">Dotted</option>
+          <option value="long">Long dash</option>
+        </select>
+      </label>
+      <label class="field">Rotation<input id="st-rotate" type="range" min="-90" max="90" value="-8" /></label>
+      <label class="field">Size<input id="st-size" type="range" min="72" max="360" value="180" /></label>
+      <label class="field">Opacity<input id="st-opacity" type="range" min="25" max="100" value="100" /></label>
+      <label class="field">Rings
+        <select id="st-rings">
+          <option value="1">One</option>
+          <option value="2" selected>Two</option>
+          <option value="3">Three</option>
+        </select>
+      </label>
+      <label class="field">Ring gap<input id="st-ringgap" type="range" min="6" max="24" value="12" /></label>
+      <label class="field">Seal points<input id="st-scallops" type="range" min="8" max="36" value="18" /></label>
+      <label class="field">Corner round<input id="st-corner" type="range" min="0" max="40" value="16" /></label>
+      <label class="field">Oval height<input id="st-oval" type="range" min="40" max="100" value="72" /></label>
+      <label class="field">Banner notch<input id="st-notch" type="range" min="0" max="28" value="10" /></label>
+      <label class="field">Emblem
+        <select id="st-emblem">
+          <option value="none">None</option>
+          <option value="star">Star</option>
+          <option value="check">Check</option>
+          <option value="x">X mark</option>
+          <option value="dot">Dot</option>
+          <option value="laurel">Laurel</option>
+          <option value="crest">Crest</option>
+        </select>
+      </label>
+      <label class="field">Shadow
+        <select id="st-shadow">
+          <option value="none">None</option>
+          <option value="soft">Soft</option>
+          <option value="hard">Hard</option>
+        </select>
+      </label>
+      <label class="field">On the page
+        <select id="st-align">
+          <option value="left">Left</option>
+          <option value="center">Center</option>
+          <option value="right">Right</option>
+        </select>
+      </label>
+      <label class="wr-check"><input type="checkbox" id="st-caption" /> Label under stamp</label>
+      <button type="button" id="st-today" class="stamp-mini">Use today’s date</button>
+    </aside>
+  </div>
+</section>
+<section id="table-studio" class="stamp-studio table-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="table-back" class="wr-link">Back</button>
+    <h2>Table</h2>
+    <button type="button" id="table-insert" class="wr-link wr-link-strong">Insert</button>
+  </header>
+  <div class="stamp-studio-body">
+    <aside class="stamp-shapes">
+      <h3>Style</h3>
+      <button type="button" data-tblpreset="grid" class="on">Grid</button>
+      <button type="button" data-tblpreset="lined">Lined</button>
+      <button type="button" data-tblpreset="plain">Plain</button>
+      <button type="button" data-tblpreset="invoice">Invoice</button>
+      <button type="button" data-tblpreset="financial">Financial</button>
+      <button type="button" data-tblpreset="contrast">Contrast</button>
+      <button type="button" data-tblpreset="compact">Compact</button>
+      <h3>Size</h3>
+      <label class="field">Rows<input id="tbl-rows" type="number" min="1" max="50" value="3" /></label>
+      <label class="field">Columns<input id="tbl-cols" type="number" min="1" max="20" value="3" /></label>
+      <label class="field">Width
+        <select id="tbl-width">
+          <option value="100">Full</option>
+          <option value="75">75%</option>
+          <option value="50">Half</option>
+        </select>
+      </label>
+      <label class="field">On the page
+        <select id="tbl-talign">
+          <option value="stretch">Stretch</option>
+          <option value="left">Left</option>
+          <option value="center">Center</option>
+          <option value="right">Right</option>
+        </select>
+      </label>
+    </aside>
+    <div class="table-preview-stage">
+      <div id="table-preview" class="table-preview"></div>
+    </div>
+    <aside class="stamp-controls">
+      <h3>Structure</h3>
+      <label class="wr-check"><input type="checkbox" id="tbl-header" checked /> Header row</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-headercol" /> Header column</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-footer" /> Footer row</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-firstcol" /> Highlight first column</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-lastcol" /> Highlight last column</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-numbered" /> Number first column</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-repeat" checked /> Repeat header when printing</label>
+      <label class="field">Caption<input id="tbl-caption" maxlength="80" placeholder="Optional title" /></label>
+      <label class="field">Caption place
+        <select id="tbl-cappos">
+          <option value="top">Above</option>
+          <option value="bottom">Below</option>
+        </select>
+      </label>
+      <h3>Borders</h3>
+      <label class="field">Show
+        <select id="tbl-borders">
+          <option value="all">All cells</option>
+          <option value="outer">Outer only</option>
+          <option value="inner">Inner only</option>
+          <option value="horizontal">Horizontal</option>
+          <option value="vertical">Vertical</option>
+          <option value="bottom">Row underlines</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+      <label class="field">Style
+        <select id="tbl-bstyle">
+          <option value="solid">Solid</option>
+          <option value="dashed">Dashed</option>
+          <option value="dotted">Dotted</option>
+          <option value="double">Double</option>
+        </select>
+      </label>
+      <label class="field">Color<input id="tbl-bcolor" type="color" value="#D1D5DB" /></label>
+      <label class="field">Thickness<input id="tbl-bwidth" type="range" min="0" max="4" value="1" /></label>
+      <h3>Color</h3>
+      <label class="field">Header fill<input id="tbl-fill" type="color" value="#F3F4F6" /></label>
+      <label class="field">Header text<input id="tbl-hcolor" type="color" value="#111827" /></label>
+      <label class="field">Body fill<input id="tbl-body" type="color" value="#ffffff" /></label>
+      <label class="field">Text<input id="tbl-tcolor" type="color" value="#374151" /></label>
+      <label class="field">Stripe<input id="tbl-stripec" type="color" value="#F9FAFB" /></label>
+      <label class="field">Accent<input id="tbl-accent" type="color" value="#111827" /></label>
+      <label class="field">Banding
+        <select id="tbl-stripe">
+          <option value="none">None</option>
+          <option value="row">Rows</option>
+          <option value="col">Columns</option>
+          <option value="both">Both</option>
+        </select>
+      </label>
+      <h3>Type and cells</h3>
+      <label class="field">Font
+        <select id="tbl-font" aria-label="Table font"></select>
+      </label>
+      <label class="field">Body size<input id="tbl-fsize" type="range" min="9" max="18" value="13" /></label>
+      <label class="field">Header size<input id="tbl-hsize" type="range" min="9" max="20" value="13" /></label>
+      <label class="field">Line height<input id="tbl-lh" type="range" min="110" max="200" value="140" /></label>
+      <label class="field">Horizontal
+        <select id="tbl-align">
+          <option value="left">Left</option>
+          <option value="center">Center</option>
+          <option value="right">Right</option>
+        </select>
+      </label>
+      <label class="field">Vertical
+        <select id="tbl-valign">
+          <option value="top">Top</option>
+          <option value="middle">Middle</option>
+          <option value="bottom">Bottom</option>
+        </select>
+      </label>
+      <label class="field">Cell padding<input id="tbl-pad" type="range" min="2" max="20" value="8" /></label>
+      <label class="field">Min row height<input id="tbl-minh" type="range" min="0" max="48" value="0" /></label>
+      <label class="field">Columns
+        <select id="tbl-colw">
+          <option value="equal">Equal</option>
+          <option value="auto">Fit content</option>
+        </select>
+      </label>
+      <label class="field">Corner round<input id="tbl-radius" type="range" min="0" max="16" value="0" /></label>
+      <label class="wr-check"><input type="checkbox" id="tbl-compact" /> Compact</label>
+      <label class="wr-check"><input type="checkbox" id="tbl-shadow" /> Shadow</label>
+    </aside>
+  </div>
+</section>
+<dialog id="table-dialog" hidden></dialog>
+<section id="template-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="tpl-back" class="wr-link">Back</button>
+    <h2>Templates</h2>
+  </header>
+  <div class="tpl-grid" id="tpl-grid"></div>
+</section>
+<section id="intel-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="intel-back" class="wr-link">Discard</button>
+    <h2 id="intel-title">Preview</h2>
+    <button type="button" id="intel-apply" class="wr-link wr-link-strong">Apply</button>
+  </header>
+  <p id="intel-status" class="intel-status">Nothing is written until you apply. You can undo after apply.</p>
+  <div class="intel-split">
+    <section>
+      <h3>Current</h3>
+      <pre id="intel-before"></pre>
+    </section>
+    <section>
+      <h3>Proposed</h3>
+      <pre id="intel-after"></pre>
+    </section>
+  </div>
+  <div id="intel-fixes" class="intel-fixes" hidden></div>
+</section>
+<section id="merge-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="merge-back" class="wr-link">Back</button>
+    <h2>Mail merge</h2>
+    <button type="button" id="merge-do-finish" class="wr-link wr-link-strong">Finish merge</button>
+  </header>
+  <p class="intel-status" id="merge-status">Load a CSV of recipients. Insert merge fields like {{FirstName}} on the page, then preview or finish.</p>
+  <div class="merge-body">
+    <aside class="merge-side">
+      <h3>Recipients</h3>
+      <label class="file-btn merge-file">Load CSV<input type="file" id="merge-csv" accept=".csv,text/csv,text/plain" hidden></label>
+      <button type="button" id="merge-sample" class="wr-link">Use sample data</button>
+      <p class="merge-meta" id="merge-meta">No recipients loaded.</p>
+      <div class="merge-nav">
+        <button type="button" id="merge-prev">Previous</button>
+        <span id="merge-pos">0 / 0</span>
+        <button type="button" id="merge-next">Next</button>
+      </div>
+      <button type="button" id="merge-apply-preview" class="primary-ish">Show preview on page</button>
+    </aside>
+    <div class="merge-main">
+      <h3>Fields in this letter</h3>
+      <div id="merge-fields" class="merge-fields"></div>
+      <h3>Preview</h3>
+      <pre id="merge-preview-text" class="merge-preview"></pre>
+    </div>
+  </div>
+</section>
+<section id="research-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="res-back" class="wr-link">Back</button>
+    <h2>Research</h2>
+    <button type="button" id="res-bib" class="wr-link wr-link-strong">Insert references</button>
+  </header>
+  <p class="intel-status" id="res-note">Search Crossref and OpenAlex. Verify a DOI on the server before insert. Unverified hits cannot be cited. AI is never asked for references.</p>
+  <div class="res-body">
+    <aside class="res-search">
+      <h3>Search</h3>
+      <label class="field">Citation style
+        <select id="res-style">
+          <option value="apa">APA</option>
+          <option value="harvard">Harvard</option>
+          <option value="mla">MLA</option>
+        </select>
+      </label>
+      <label class="field">Query<input id="res-q" type="search" maxlength="400" placeholder="Title, author, or topic" /></label>
+      <button type="button" id="res-go" class="wr-btn wr-btn-dark">Search catalogs</button>
+      <label class="field">DOI<input id="res-doi" maxlength="200" placeholder="10.xxxx/..." /></label>
+      <button type="button" id="res-verify-doi" class="wr-btn">Verify DOI</button>
+      <p class="hint" id="res-quote-hint">If you selected a quote, verify will check it against the abstract.</p>
+    </aside>
+    <div class="res-results" id="res-results">
+      <p class="hint">Results appear here. Each hit stays unverified until you confirm the DOI.</p>
+    </div>
+    <aside class="res-library">
+      <h3>Citation review</h3>
+      <p class="hint" id="res-counts">Verified sources only. These are the records that can be inserted.</p>
+      <button type="button" id="res-scan-claims" class="wr-btn" style="margin-bottom:10px">Scan claims</button>
+      <div id="res-claims" class="res-claims" hidden></div>
+      <div id="res-library"></div>
+    </aside>
+  </div>
+</section>
+<section id="ocr-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="ocr-back" class="wr-link">Discard</button>
+    <h2>Extract text</h2>
+    <button type="button" id="ocr-apply" class="wr-link wr-link-strong" disabled>Apply</button>
+  </header>
+  <p class="intel-status" id="ocr-status">Upload a scan. The document stays unchanged until you apply a reconstruction.</p>
+  <div class="intel-split">
+    <section>
+      <h3>Source</h3>
+      <img id="ocr-img" alt="" hidden />
+    </section>
+    <section>
+      <h3>Proposed blocks</h3>
+      <pre id="ocr-after"></pre>
+    </section>
+  </div>
+</section>
+<section id="brand-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="brand-back" class="wr-link">Back</button>
+    <h2>Brand kit</h2>
+    <button type="button" id="brand-apply" class="wr-link wr-link-strong" disabled>Apply</button>
+  </header>
+  <p class="intel-status" id="brand-status">Kits come from Spine. Apply maps fonts and colors onto Writer styles.</p>
+  <div class="tpl-grid" id="brand-grid"></div>
+</section>
+<section id="assets-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="assets-back" class="wr-link">Back</button>
+    <h2>Assets</h2>
+    <label class="wr-link wr-link-strong file-btn" style="margin:0">Upload<input type="file" id="assets-file" accept="image/*" hidden></label>
+  </header>
+  <p class="intel-status" id="assets-status">Insert a cloud image without leaving the document.</p>
+  <div class="tpl-grid" id="assets-grid"></div>
+</section>
+<section id="versions-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="ver-back" class="wr-link">Back</button>
+    <h2>Versions</h2>
+    <button type="button" id="ver-save" class="wr-link wr-link-strong">Save version</button>
+  </header>
+  <p class="intel-status" id="ver-status">Named snapshots of this Writer file. Restore replaces the live document. Compare shows a text-level diff.</p>
+  <div class="ver-list" id="ver-list"></div>
+  <div id="ver-diff" class="ver-diff" hidden>
+    <h3 id="ver-diff-title">Compare</h3>
+    <div id="ver-diff-body" class="ver-diff-body"></div>
+  </div>
+</section>
+<section id="comments-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="cmt-back" class="wr-link">Back</button>
+    <h2>Comments</h2>
+    <button type="button" id="cmt-mode" class="wr-link wr-link-strong">Add on selection</button>
+  </header>
+  <p class="intel-status" id="cmt-status">Threaded notes on blocks or selected text. Resolve when done. Use @name in replies.</p>
+  <div class="cmt-toolbar">
+    <button type="button" class="wr-link on" data-cmt-filter="open">Open</button>
+    <button type="button" class="wr-link" data-cmt-filter="all">All</button>
+    <button type="button" class="wr-link" data-cmt-filter="resolved">Resolved</button>
+  </div>
+  <div class="cmt-list" id="cmt-list"></div>
+</section>
+<aside id="cmt-thread" class="cmt-thread" hidden>
+  <header class="cmt-thread-bar">
+    <div>
+      <strong id="cmt-thread-title">Comment</strong>
+      <div class="cmt-thread-sub" id="cmt-thread-sub"></div>
+    </div>
+    <div class="cmt-thread-actions">
+      <button type="button" id="cmt-resolve" class="wr-link">Resolve</button>
+      <button type="button" id="cmt-close" class="wr-link">Close</button>
+    </div>
+  </header>
+  <div class="cmt-thread-messages" id="cmt-thread-messages"></div>
+  <div class="cmt-thread-compose">
+    <textarea id="cmt-reply" rows="3" placeholder="Reply or start a thread… Use @name to mention"></textarea>
+    <button type="button" id="cmt-send" class="wr-btn-dark">Send</button>
+  </div>
+</aside>
+<section id="chart-studio" class="stamp-studio" hidden>
+  <header class="stamp-studio-bar">
+    <button type="button" id="cht-back" class="wr-link">Back</button>
+    <h2>Chart</h2>
+    <button type="button" id="cht-insert" class="wr-link wr-link-strong">Insert</button>
+  </header>
+  <div class="res-body cht-layout">
+    <aside class="res-search cht-side">
+      <h3>Source</h3>
+      <p class="hint" id="cht-source-hint">Pick a table. Numbers come from the column you choose.</p>
+      <label class="field">Table
+        <select id="cht-table">
+          <option value="">Paste numbers instead</option>
+        </select>
+      </label>
+      <div id="cht-table-map">
+        <label class="field">Labels
+          <select id="cht-label-col"></select>
+        </label>
+        <label class="field">Values
+          <select id="cht-value-col"></select>
+        </label>
+        <label class="field">Second series
+          <select id="cht-value-col2">
+            <option value="">None</option>
+          </select>
+        </label>
+        <label class="wr-check"><input type="checkbox" id="cht-skip-footer" checked /> Skip total row</label>
+        <p class="hint" id="cht-link-note"></p>
+      </div>
+      <div id="cht-csv-wrap" hidden>
+        <label class="field">Paste CSV<textarea id="cht-csv" rows="5" placeholder="Item,Amount,Qty&#10;Design and ship,4800,1&#10;Template pack,900,1"></textarea></label>
+      </div>
+      <h3>Look</h3>
+      <label class="field">Title<input id="cht-title" maxlength="80" placeholder="Quarterly sales" /></label>
+      <div class="w-grid2">
+        <label class="field">Kind
+          <select id="cht-type">
+            <option value="bar">Bar</option>
+            <option value="line">Line</option>
+          </select>
+        </label>
+        <label class="field">Color<input id="cht-color" type="color" value="#1D4ED8" /></label>
+      </div>
+      <label class="field">Second color<input id="cht-color2" type="color" value="#0F766E" /></label>
+    </aside>
+    <div class="cht-stage">
+      <div class="cht-zoom" role="group" aria-label="Zoom">
+        <button type="button" id="cht-zoom-out" title="Zoom out">−</button>
+        <button type="button" id="cht-zoom-label" title="Reset zoom">125%</button>
+        <button type="button" id="cht-zoom-in" title="Zoom in">+</button>
+      </div>
+      <div id="cht-preview"></div>
+      <p class="cht-readout" id="cht-readout"></p>
+    </div>
+  </div>
+</section>
+<dialog id="publish-dialog" class="w-dialog">
+  <form method="dialog" id="publish-form">
+    <h3 id="publish-title">Published</h3>
+    <p class="hint" id="publish-hint">Your document is live. Copy the link or open it in a new tab.</p>
+    <label>Live URL
+      <input id="publish-url" type="text" readonly />
+    </label>
+    <p class="publish-meta" id="publish-meta"></p>
+    <div class="w-dialog-actions">
+      <button type="submit" value="cancel">Close</button>
+      <button type="button" id="publish-copy">Copy URL</button>
+      <button type="submit" value="open" class="primary" id="publish-open">Open site</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="field-dialog" class="w-dialog">
+  <form method="dialog" id="field-form">
+    <h3>Field</h3>
+    <p class="hint">A fillable field in the document. Open Forms from Writer to build and publish from these fields.</p>
+    <label>Kind
+      <select id="fld-kind">
+        <option value="text">Text</option>
+        <option value="date">Date</option>
+        <option value="select">Dropdown</option>
+        <option value="checkbox">Checkbox</option>
+        <option value="signature">Signature field</option>
+      </select>
+    </label>
+    <label>Label<input id="fld-label" maxlength="80" placeholder="Name" /></label>
+    <label>Options (one per line)<textarea id="fld-opts" rows="4" placeholder="Sales&#10;Support"></textarea></label>
+    <label class="wr-check"><input type="checkbox" id="fld-req" /> Required</label>
+    <div class="w-dialog-actions">
+      <button type="submit" value="cancel">Cancel</button>
+      <button type="submit" value="ok" class="primary">Insert</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="footnote-dialog" class="w-dialog">
+  <form method="dialog" id="footnote-form">
+    <h3>Footnote</h3>
+    <p class="hint">Inserts a numbered note at the caret. Notes collect at the end of HTML, PDF, and DOCX.</p>
+    <label>Note text<textarea id="fn-text" rows="4" maxlength="800" placeholder="Source detail or aside"></textarea></label>
+    <div class="w-dialog-actions">
+      <button type="submit" value="cancel">Cancel</button>
+      <button type="submit" value="ok" class="primary">Insert</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="xref-dialog" class="w-dialog">
+  <form method="dialog" id="xref-form">
+    <h3>Cross-reference</h3>
+    <p class="hint">Link to a figure, table, or heading. Labels update when you refresh notes.</p>
+    <label>Target
+      <select id="xref-target"></select>
+    </label>
+    <div class="w-dialog-actions">
+      <button type="submit" value="cancel">Cancel</button>
+      <button type="submit" value="ok" class="primary">Insert</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="translate-dialog" class="w-dialog">
+  <form method="dialog" id="translate-form">
+    <h3>Translate</h3>
+    <p class="hint">Choose a language. The document text is replaced in place. Undo brings the original back.</p>
+    <label>Language
+      <select id="tr-locale"></select>
+    </label>
+    <label class="wr-check"><input type="checkbox" id="tr-selection" /> Selection only, if one is active</label>
+    <div class="w-dialog-actions">
+      <button type="submit" value="cancel">Cancel</button>
+      <button type="submit" value="ok" class="primary">Translate</button>
+    </div>
+  </form>
+</dialog>
+<div id="cmd-palette" class="cmd-palette" hidden>
+  <input id="cmd-q" type="search" placeholder="Type a command or /h1 Title" autocomplete="off" />
+  <div id="cmd-list" class="cmd-list" role="listbox"></div>
+  <p class="cmd-hint">Enter to run · Esc to close · / on an empty line also opens this</p>
+</div>
+<dialog id="ship-dialog" class="w-dialog w-dialog-wide">
+  <form method="dialog" id="ship-form">
+    <h3>Ship desk</h3>
+    <p class="hint" id="ship-score">Score —</p>
+    <p class="hint" id="ship-outputs">PDF · HTML · Live</p>
+    <ul id="ship-issues" class="ship-issues"></ul>
+    <div class="w-dialog-actions">
+      <button type="button" id="ship-autofix">Clean + refresh TOC</button>
+      <button type="button" id="ship-html">Export HTML</button>
+      <button type="button" id="ship-pdf">Print PDF</button>
+      <button type="button" id="ship-md">Export Markdown</button>
+      <button type="button" id="ship-publish" class="primary">Publish live URL</button>
+      <button type="submit" value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="coach-dialog" class="w-dialog w-dialog-wide">
+  <form method="dialog" id="coach-form">
+    <h3>Writing coach</h3>
+    <p class="hint" id="coach-line">Local checks only. No AI, no invented citations.</p>
+    <ul id="coach-issues" class="ship-issues coach-issues"></ul>
+    <div class="w-dialog-actions">
+      <button type="button" id="coach-apply-proof">Fix proof issues</button>
+      <button type="submit" value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="sign-dialog" class="w-dialog">
+  <form method="dialog" id="sign-form">
+    <h3>Signature</h3>
+    <p class="hint">Draw with the mouse, or type a name.</p>
+    <canvas id="sign-pad" width="480" height="140"></canvas>
+    <label>Typed name<input id="sign-name" maxlength="80" placeholder="Jane Doe" /></label>
+    <div class="w-dialog-actions">
+      <button type="button" id="sign-clear">Clear</button>
+      <button type="button" id="sign-save-asset">Save to Assets</button>
+      <button type="submit" value="cancel">Cancel</button>
+      <button type="submit" value="ok" class="primary">Insert</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="wr-ctx" class="wr-ctx" hidden role="menu"></div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/more-spine.js"></script>
+<script src="/js/local-store.js"></script>
+<script src="/js/image-optimize.js"></script>
+<script src="/js/writer/model.js"></script>
+<script src="/js/writer/history.js"></script>
+<script src="/js/writer/layout.js"></script>
+<script src="/js/writer/qr.js"></script>
+<script src="/js/writer/barcode.js"></script>
+<script src="/js/writer/stamp.js"></script>
+<script src="/js/writer/pdf-font.js"></script>
+<script src="/js/writer/export.js"></script>
+<script src="/js/writer/publish.js"></script>
+<script src="/js/writer/templates.js"></script>
+<script src="/js/writer/toc.js"></script>
+<script src="/js/writer/notes.js"></script>
+<script src="/js/writer/outline.js"></script>
+<script src="/js/writer/sections.js"></script>
+<script src="/js/writer/edition.js"></script>
+<script src="/js/writer/intel.js"></script>
+<script src="/js/writer/research.js"></script>
+<script src="/js/writer/forms.js"></script>
+<script src="/js/writer/merge.js"></script>
+<script src="/js/writer/chart.js"></script>
+<script src="/js/writer/ocr.js"></script>
+<script src="/js/writer/translate.js"></script>
+<script src="/js/writer/brand.js"></script>
+<script src="/js/writer/versions.js"></script>
+<script src="/js/writer/comments.js"></script>
+<script src="/js/writer/review.js"></script>
+<script src="/js/writer/track.js"></script>
+<script src="/js/writer/coach.js"></script>
+<script src="/js/writer/ship.js"></script>
+<script src="/js/writer/markdown.js"></script>
+<script src="/js/writer/command.js"></script>
+<script src="/js/writer/docx-import.js"></script>
+<script src="/js/vendor/mammoth.browser.min.js"></script>
+<script src="/js/writer/editor.js"></script>
+<script src="/js/deploy.js"></script>
+<script src="/js/writer/ribbon-icons.js"></script>
+<script src="/js/writer/studios.js"></script>
+<script src="/js/more-library.js"></script>
+<script src="/js/photolab-handoff.js"></script>
+<script src="/js/writer/fonts.js"></script>
+<script src="/js/writer.js"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FormBuilder — More</title>
+<link rel="stylesheet" href="/css/formbuilder.css">
+<link rel="stylesheet" href="/css/loading.css">
+<script src="/js/mobile-shell.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <button type="button" id="btn-back" class="back">Writer</button>
+  <input id="doc-title" class="doc-title" value="Untitled form" maxlength="120" />
+  <span id="save-status" class="status">Saved</span>
+  <div class="modes" role="tablist">
+    <button type="button" id="mode-build" class="active">Build</button>
+    <button type="button" id="mode-fill">Fill</button>
+  </div>
+  <button type="button" class="btn" id="btn-library" title="Set a logo from More Library">Library</button>
+  <button type="button" class="btn" id="btn-export-html">Download HTML</button>
+  <button type="button" class="btn" id="btn-print">Print / PDF</button>
+  <button type="button" class="btn primary" id="btn-publish">Publish</button>
+  <a id="live-chip" class="live-chip" href="#" target="_blank" rel="noopener" hidden>Live</a>
+</header>
+<main class="main">
+  <aside class="panel" id="build-panel">
+    <h3>Fields</h3>
+    <p class="hint">Forms live under Writer. Build fields here or send them from a document, then Fill and Publish.</p>
+    <div class="tpl-row" id="fb-starters">
+      <button type="button" data-starter="contact">Starter: Contact</button>
+      <button type="button" data-starter="intake">Starter: Intake</button>
+      <button type="button" data-starter="signup">Starter: Signup</button>
+    </div>
+    <div class="field-list" id="field-list"></div>
+    <div class="row">
+      <button type="button" class="btn" id="btn-add-field">+ Field</button>
+      <button type="button" class="btn" id="btn-remove-field">Remove</button>
+      <button type="button" class="btn" id="btn-up">Up</button>
+      <button type="button" class="btn" id="btn-down">Down</button>
+    </div>
+    <div class="editor" id="field-editor" hidden>
+      <label>Label <input id="ed-label" type="text" /></label>
+      <label>Name <input id="ed-name" type="text" /></label>
+      <label>Kind
+        <select id="ed-kind">
+          <option value="text">Text</option>
+          <option value="textarea">Long text</option>
+          <option value="date">Date</option>
+          <option value="select">Dropdown</option>
+          <option value="multiselect">Multi-select</option>
+          <option value="checkbox">Checkbox</option>
+          <option value="rating">Rating</option>
+          <option value="file">File upload</option>
+          <option value="signature">Signature</option>
+        </select>
+      </label>
+      <label>Placeholder <input id="ed-placeholder" type="text" /></label>
+      <label>Options (one per line) <textarea id="ed-options"></textarea></label>
+      <label>Show if field name <input id="ed-show-field" type="text" placeholder="optional" /></label>
+      <label>Show if equals <input id="ed-show-eq" type="text" placeholder="value" /></label>
+      <label><input id="ed-required" type="checkbox" /> Required</label>
+    </div>
+    <h3 style="margin-top:20px">Ship settings</h3>
+    <div class="editor" id="fb-settings">
+      <label>Notify email <input id="set-notify" type="email" placeholder="you@agency.com" /></label>
+      <label>Webhook URL <input id="set-webhook" type="url" placeholder="https://…" /></label>
+      <label>Thank-you message <input id="set-thanks" type="text" /></label>
+      <label>Redirect after submit <input id="set-redirect" type="url" placeholder="https://…" /></label>
+      <label>Submit button label <input id="set-submit-label" type="text" placeholder="Submit" /></label>
+    </div>
+    <h3 style="margin-top:20px">Responses</h3>
+    <p class="hint" id="fb-resp-status">Publish to collect responses. Open Responses to review or export CSV.</p>
+    <div class="row">
+      <button type="button" class="btn" id="btn-responses">Refresh responses</button>
+      <button type="button" class="btn" id="btn-export-csv">Export CSV</button>
+    </div>
+    <div class="resp-list" id="fb-resp-list"></div>
+  </aside>
+  <div class="stage" id="fb-stage" data-load-root>
+    <div class="sv-boot" data-sv-boot role="status" aria-live="polite">
+      <div class="sv-loading"><div class="sv-spinner sv-spinner--lg"></div><span>Opening form…</span></div>
+    </div>
+    <div class="paper" id="paper">
+      <img id="paper-logo" alt="" hidden style="height:40px;width:auto;display:block;margin:0 0 12px" />
+      <h1 id="paper-title">Untitled form</h1>
+      <div id="paper-fields"></div>
+      <p class="empty" id="paper-empty">Add a field to begin.</p>
+    </div>
+  </div>
+</main>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/more-library.js"></script>
+<script src="/js/photolab-handoff.js"></script>
+<script src="/js/more-spine.js"></script>
+<script src="/js/writer/forms.js"></script>
+<script src="/js/formbuilder/export.js"></script>
+<script src="/js/writer/publish.js"></script>
+<script src="/js/deploy.js"></script>
+<script src="/js/formbuilder.js"></script>
+</body>
+</html>

@@ -1,0 +1,5514 @@
+/**
+ * canvas.js — more Design Tool
+ * - Real element rendering from State
+ * - Draw tools: rect, ellipse, text, frame, image, pen, component
+ * - Drag to move (with snapping)
+ * - Resize via handles
+ * - Zoom & pan
+ * - Grid, rulers
+ * - Context menu with real delete/duplicate
+ * - Keyboard: Delete, Escape, arrow nudge, Ctrl+D
+ */
+
+
+const Canvas = (function () {
+  // Lazy getters for sibling modules (to avoid redeclaration errors in concatenated bundle)
+  let State, Panel, UI, Sync, Settings, AutoLayout, Components, BooleanOps;
+  
+  const _initModules = () => {
+    if (!State) {
+      State = globalThis.State;
+      Panel = globalThis.Panel;
+      UI = globalThis.UI;
+      Sync = globalThis.Sync;
+      Settings = globalThis.Settings;
+      AutoLayout = globalThis.AutoLayout;
+      Components = globalThis.Components;
+      BooleanOps = globalThis.BooleanOps;
+    }
+  };
+
+  /** Geometry at the active breakpoint (auto-fit + any manual overrides). */
+  function _layoutEl(el) {
+    if (!el) return el;
+    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
+      return CanvasFeatures.resolveElement(el);
+    }
+    return el;
+  }
+
+  function _contentBottom(elements, fallbackH) {
+    const list = elements ? Object.values(elements) : [];
+    if (!list.length) return fallbackH || 0;
+    let maxY = 0;
+    for (let i = 0; i < list.length; i++) {
+      const r = _layoutEl(list[i]);
+      if (!r) continue;
+      const bottom = (r.y || 0) + (r.height || 0);
+      if (bottom > maxY) maxY = bottom;
+    }
+    return maxY;
+  }
+
+  /** Hit-target + chrome transform — must match CanvasOverlay's center-origin rotate/flip. */
+  function _elBoxTransform(x, y, el) {
+    const parts = ['translate(' + x + 'px,' + y + 'px)'];
+    const rot = el && el.rotation ? Number(el.rotation) : 0;
+    if (rot) parts.push('rotate(' + rot + 'deg)');
+    if (el && (el.flipH || el.flipV)) {
+      parts.push('scale(' + (el.flipH ? -1 : 1) + ',' + (el.flipV ? -1 : 1) + ')');
+    }
+    return parts.join(' ');
+  }
+
+  function _localDelta(dx, dy, rotation) {
+    const deg = Number(rotation) || 0;
+    if (!deg) return { dx, dy };
+    const r = -deg * Math.PI / 180;
+    const c = Math.cos(r), s = Math.sin(r);
+    return { dx: dx * c - dy * s, dy: dx * s + dy * c };
+  }
+
+  // ── DOM ────────────────────────────────────────
+  let viewport, frame, zoomShell, surface, canvasWorkspace, zoomLabel, statusZoom, statusCoords;
+
+  // ── Internal ───────────────────────────────────
+  let currentZoom   = 100;
+  let isPanning     = false;
+  let panStart      = { x: 0, y: 0 };
+  let panOffset     = { x: 0, y: 0 };
+
+  let isDragging    = false;
+  let dragEl        = null;
+  let dragElId      = null;
+  let dragStartX    = 0;
+  let dragStartY    = 0;
+  let dragOrigX     = 0;
+  let dragOrigY     = 0;
+  let dragGroupOrig = {}; // id → {x, y} for multi-drag
+
+  let isResizing    = false;
+  let resizeId      = null;
+  let resizeHandle  = '';
+  let resizeStart   = {};
+  let resizeOrig    = {};
+  let resizeAspect  = null;
+
+  let isRotating    = false;
+  let rotateId      = null;
+  let rotateOrigDeg = 0;
+  let rotateCenterX = 0;
+  let rotateCenterY = 0;
+
+  // Shared selection chrome (8 handles + rotate + label) — one set for the whole canvas.
+  // Avoids ~10 extra DOM nodes per element (Wall 3).
+  let _selChrome = null;
+
+  // ── DOM cache: id → DOM node (O(1) lookups, avoids querySelector loops) ──
+  const _elDomMap = new Map();
+
+  // ── Spatial index for snapping (grid buckets, rebuilt on element move) ────
+  // Bucket size in canvas px — elements are indexed by which bucket(s) they touch.
+  const _BUCKET_SIZE = 400;
+  const _spatialBuckets = new Map(); // "bx,by" → Set of element IDs
+
+  function _spatialKey(bx, by) { return bx + ',' + by; }
+
+  function _spatialRemove(id, el) {
+    if (!el) return;
+    const bx0 = Math.floor(el.x / _BUCKET_SIZE);
+    const bx1 = Math.floor((el.x + el.width)  / _BUCKET_SIZE);
+    const by0 = Math.floor(el.y / _BUCKET_SIZE);
+    const by1 = Math.floor((el.y + el.height) / _BUCKET_SIZE);
+    for (let bx = bx0; bx <= bx1; bx++) {
+      for (let by = by0; by <= by1; by++) {
+        const k = _spatialKey(bx, by);
+        const bucket = _spatialBuckets.get(k);
+        if (bucket) { bucket.delete(id); if (!bucket.size) _spatialBuckets.delete(k); }
+      }
+    }
+  }
+
+  function _spatialAdd(id, el) {
+    if (!el) return;
+    const bx0 = Math.floor(el.x / _BUCKET_SIZE);
+    const bx1 = Math.floor((el.x + el.width)  / _BUCKET_SIZE);
+    const by0 = Math.floor(el.y / _BUCKET_SIZE);
+    const by1 = Math.floor((el.y + el.height) / _BUCKET_SIZE);
+    for (let bx = bx0; bx <= bx1; bx++) {
+      for (let by = by0; by <= by1; by++) {
+        const k = _spatialKey(bx, by);
+        let bucket = _spatialBuckets.get(k);
+        if (!bucket) { bucket = new Set(); _spatialBuckets.set(k, bucket); }
+        bucket.add(id);
+      }
+    }
+  }
+
+  // Return IDs of elements within SNAP_PROXIMITY of (cx, cy)
+  function _spatialQuery(cx, cy, radius) {
+    const bx0 = Math.floor((cx - radius) / _BUCKET_SIZE);
+    const bx1 = Math.floor((cx + radius) / _BUCKET_SIZE);
+    const by0 = Math.floor((cy - radius) / _BUCKET_SIZE);
+    const by1 = Math.floor((cy + radius) / _BUCKET_SIZE);
+    const result = new Set();
+    for (let bx = bx0; bx <= bx1; bx++) {
+      for (let by = by0; by <= by1; by++) {
+        const bucket = _spatialBuckets.get(_spatialKey(bx, by));
+        if (bucket) bucket.forEach(id => result.add(id));
+      }
+    }
+    return result;
+  }
+
+  // Rebuild spatial index from scratch (called on full render or element delete)
+  function _spatialRebuild() {
+    _spatialBuckets.clear();
+    const elements = State.peekElements();
+    Object.keys(elements).forEach(id => _spatialAdd(id, _layoutEl(elements[id])));
+  }
+  // ── Text rendering using TextLayoutEngine ─────────────────────────
+  async function _renderTextWithEngine(inner, el, ctxForMeasurement) {
+    if (!el.text) return;
+    
+    if (TextLayoutEngine) {
+      await TextLayoutEngine.ensureFontsReady();
+      if (el.fontFamily) {
+        await TextLayoutEngine.ensureFontFamilyLoaded(el.fontFamily);
+      }
+    }
+    
+    const box = {
+      x: 0,
+      y: 0,
+      width: el.width,
+      height: el.height,
+    };
+    
+    const resolvedTextAlign = el.textAlign || 'left';
+
+    const vAlign = el.verticalAlign || 'center';
+    const textBaseline = vAlign === 'top' ? 'top' : vAlign === 'bottom' ? 'bottom' : 'middle';
+    const justifyMap  = { top: 'flex-start', center: 'center', bottom: 'flex-end' };
+
+    const options = {
+      fontFamily: el.fontFamily || 'Inter, system-ui',
+      fontSize: el.fontSize || 14,
+      lineHeight: el.lineHeight || 1.5,
+      letterSpacing: el.letterSpacing || 0,
+      fontWeight: el.fontWeight || 400,
+      fontStyle: el.italic ? 'italic' : 'normal',
+      textAlign: resolvedTextAlign,
+      textWrap: el.textWrap === true,
+      maxWidth: el.textWrap === true ? el.width - (el.padding || 0) * 2 : null,
+      padding: {
+        top: el.padding || 0,
+        right: el.padding || 0,
+        bottom: el.padding || 0,
+        left: el.padding || 0,
+      },
+      textColor: el.textColor || '#111827',
+      ctx: ctxForMeasurement,
+    };
+    
+    // Always use calculateLayout for DOM rendering — line y-coords are ignored
+    // in DOM mode; vertical position is controlled by justifyContent instead.
+    const layout = TextLayoutEngine.calculateLayout(el.text, box, options);
+    
+    inner.innerHTML = '';
+    
+    inner.style.display        = 'flex';
+    inner.style.flexDirection  = 'column';
+    inner.style.width          = '100%';
+    inner.style.height         = '100%';
+    inner.style.boxSizing      = 'border-box';
+    inner.style.justifyContent = justifyMap[vAlign] || 'center';
+    inner.style.alignItems     = resolvedTextAlign === 'center' ? 'center'
+                               : resolvedTextAlign === 'right'  ? 'flex-end'
+                               : 'flex-start';
+    
+    layout.lines.forEach((line) => {
+      const lineSpan = document.createElement('div');
+      lineSpan.style.cssText = `
+        font-family: ${options.fontFamily};
+        font-size: ${options.fontSize}px;
+        font-weight: ${options.fontWeight};
+        font-style: ${options.fontStyle};
+        line-height: ${options.lineHeight};
+        letter-spacing: ${options.letterSpacing}px;
+        color: ${options.textColor};
+        text-align: ${options.textAlign};
+        white-space: pre;
+        font-feature-settings: "kern" 0, "liga" 0, "calt" 0;
+        font-variation-settings: ${TextLayoutEngine.buildVariationSettings(el)};
+        ${el.underline ? 'text-decoration: underline;' : ''}
+        ${el.strikethrough ? 'text-decoration: line-through;' : ''}
+        ${el.textTransform && el.textTransform !== 'none' ? `text-transform: ${el.textTransform};` : ''}
+      `;
+      lineSpan.textContent = line.text;
+      inner.appendChild(lineSpan);
+    });
+    
+    el._cachedLayout = layout;
+    return layout;
+  }
+  // ── Smart snap guides ─────────────────────────
+  // Red lines that appear when an element aligns with another
+  let _guideLines   = []; // live DOM nodes
+  let _shiftHeld    = false;
+
+  document.addEventListener('keydown', e => { if (e.key === 'Shift') _shiftHeld = true; });
+  document.addEventListener('keyup',   e => { if (e.key === 'Shift') _shiftHeld = false; });
+
+  let isDrawing     = false;
+  let drawStartX    = 0;
+  let drawStartY    = 0;
+  let drawGhost     = null;
+
+  let contextTargetId = null;
+
+  // ── Performance: dirty-flag rAF scheduler ─────────────────────────────────
+  // Instead of renderAll() re-painting every element on every state change,
+  // we collect dirty element IDs and only re-render those on the next frame.
+  // A null entry means "full re-render needed" (layer order changed, etc).
+  const _dirty       = new Set();   // element IDs that need re-rendering
+  let   _fullRender  = false;       // true = re-render everything next frame
+  let   _rafPending  = false;       // rAF already scheduled?
+  // Snapshot of the last-rendered layerOrder key. If a full-render is triggered
+  // solely because layerOrder changed (not elements), we only need to update
+  // zIndex on existing DOM nodes — not re-run _renderElementNow for every element.
+  let   _lastLayerOrderKey = '';    // layerOrder.join(',') from previous render
+  let   _lastElementCount  = 0;    // element count from previous render
+  // Set to true by the 'elementChanged' subscriber so the following 'elements'
+  // event doesn't also trigger a full renderAll (would undo the dirty optimisation).
+  let   _suppressNextElementsRender = false;
+
+  function _scheduleDirty(id) {
+    if (!_fullRender) _dirty.add(id);
+    _scheduleRaf();
+  }
+  function _scheduleFullRender() {
+    _fullRender = true;
+    _dirty.clear();
+    _scheduleRaf();
+  }
+  function _scheduleRaf() {
+    if (_rafPending) return;
+    _rafPending = true;
+    requestAnimationFrame(() => {
+      _rafPending = false;
+      if (_fullRender) {
+        _fullRender = false;
+        _dirty.clear();
+        _renderAllNow();
+      } else {
+        const ids = [];
+        _dirty.forEach(id => {
+          ids.push(id);
+          const el = State.peekElements()[id];
+          if (el) _renderElementNow(el);
+          _cullElement(id);
+        });
+        _dirty.clear();
+        _syncSelectionHighlight();
+        _paintDirty(ids);
+      }
+    });
+  }
+
+  // ── Performance: viewport culling ─────────────────────────────────────────
+  // Elements outside the visible viewport are kept as lightweight placeholders
+  // (display:none) so the browser doesn't paint them. They are mounted/unmounted
+  // as the user pans or zooms.
+  function _getViewportBounds() {
+    if (!viewport || !surface) return null;
+    const scale = currentZoom / 100;
+    // Viewport scroll position in surface (canvas) coordinates
+    const PAD   = 600; // matches setZoom PAD
+    const left  = (viewport.scrollLeft - PAD) / scale;
+    const top   = (viewport.scrollTop  - PAD) / scale;
+    const right  = left + viewport.clientWidth  / scale;
+    const bottom = top  + viewport.clientHeight / scale;
+    // Add a generous margin so elements are mounted just before they appear
+    const MARGIN = 200;
+    return { left: left - MARGIN, top: top - MARGIN, right: right + MARGIN, bottom: bottom + MARGIN };
+  }
+
+  function _cullElement(id) {
+    if (Date.now() < _cullingSuspendedUntil) return;
+    if (!State.elementCount || State.elementCount() < CULL_MIN_ELEMENTS) return;
+    const dom = _elDomMap.get(id);
+    const el = State.peekElements()[id];
+    if (!dom || !el) return;
+    const vp = _getViewportBounds();
+    const selected = State.getSelectedIds().indexOf(id) !== -1;
+    dom.style.display = (selected || _inViewport(_layoutEl(el), vp)) ? '' : 'none';
+  }
+
+  function _paintDirty(ids) {
+    if (!globalThis.CanvasOverlay) return;
+    if (typeof CanvasOverlay.scheduleDirty === 'function') {
+      ids.forEach(id => { if (id) CanvasOverlay.scheduleDirty(id); });
+      return;
+    }
+    CanvasOverlay.scheduleRender();
+  }
+
+  function _inViewport(el, vp) {
+    if (!vp) return true; // if we can't compute viewport, show everything
+    return el.x < vp.right  && el.x + el.width  > vp.left &&
+           el.y < vp.bottom && el.y + el.height > vp.top;
+  }
+
+  // Sync viewport visibility for all elements (called on pan/zoom)
+  const CULL_MIN_ELEMENTS = 120;
+  let _cullingSuspendedUntil = 0;
+
+  function suspendViewportCulling(ms) {
+    _cullingSuspendedUntil = Date.now() + (ms || 5000);
+    _elDomMap.forEach(dom => { dom.style.display = ''; });
+  }
+
+  function _syncViewportCulling() {
+    if (Date.now() < _cullingSuspendedUntil) {
+      _elDomMap.forEach(dom => { dom.style.display = ''; });
+      return;
+    }
+    const elements = State.peekElements ? State.peekElements() : State.getAllElements();
+    const count = elements ? Object.keys(elements).length : 0;
+    if (count < CULL_MIN_ELEMENTS) {
+      _elDomMap.forEach(dom => { dom.style.display = ''; });
+      return;
+    }
+    if (!surface) return;
+    const vp = _getViewportBounds();
+    if (!vp) return;
+    const selectedIds = State.getSelectedIds();
+    // Use DOM cache instead of querySelectorAll — O(map) vs O(DOM scan)
+    _elDomMap.forEach((dom, id) => {
+      const el = elements[id];
+      if (!el) return;
+      const r = _layoutEl(el);
+      dom.style.display = (selectedIds.includes(id) || _inViewport(r, vp)) ? '' : 'none';
+    });
+  }
+
+  const ZOOM_MIN  = 10;
+  const ZOOM_MAX  = 400;
+  const ZOOM_STEP = 10;
+  const SNAP      = 8;
+
+  const BREAKPOINT_VIEW_ZOOM = { desktop: null, tablet: 768, mobile: 390 };
+  let _zoomBeforeBreakpoint = null;
+
+  function _centerArtboardInViewport() {
+    if (!viewport || !frame) return;
+    viewport.scrollLeft = Math.max(0, (frame.offsetWidth  - viewport.clientWidth)  / 2);
+    viewport.scrollTop  = Math.max(0, (frame.offsetHeight - viewport.clientHeight) / 2);
+  }
+
+  /**
+   * Real breakpoint artboard — frame is sized by setActiveBreakpoint; fit viewport.
+   */
+  function applyBreakpointCanvasView(bpId) {
+    if (canvasWorkspace) {
+      canvasWorkspace.classList.remove('bp-view-tablet', 'bp-view-mobile');
+      if (bpId === 'tablet') canvasWorkspace.classList.add('bp-view-tablet');
+      if (bpId === 'mobile') canvasWorkspace.classList.add('bp-view-mobile');
+    }
+    _zoomBeforeBreakpoint = null;
+    zoomToFit();
+    requestAnimationFrame(_centerArtboardInViewport);
+  }
+
+  // ── Zoom ──────────────────────────────────────
+  function _zoomOrigin() {
+    if (!viewport) return [undefined, undefined];
+    return [viewport.clientWidth / 2, viewport.clientHeight / 2];
+  }
+
+  function setZoom(val, originX, originY) {
+    _initModules();
+    const prevZoom  = currentZoom;
+    currentZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(val)));
+    const scale = currentZoom / 100;
+    const fw    = State.get('frameWidth')  || 1440;
+    const fh    = State.get('frameHeight') || 900;
+
+    // Padding around the artboard — generous like Figma so there's
+    // always comfortable empty canvas space on all sides.
+    const PAD = 600;
+
+    if (surface && frame && viewport) {
+      // Size the surface to the logical artboard dimensions (unscaled).
+      // Freeform pages include sections below frameHeight. Live HTML templates
+      // paint in the iframe at frame size — hidden backup layers must not
+      // inflate the shell or the viewport centers on empty gray.
+      const passthrough = _isPassthroughMode();
+      const _maxY = passthrough ? fh : _contentBottom(State.peekElements ? State.peekElements() : {}, fh);
+      const surfaceH = passthrough ? fh : Math.max(fh, _maxY + 80);
+      surface.style.width  = fw + 'px';
+      surface.style.height = surfaceH + 'px';
+
+      // Scale inside zoom-shell so scroll extents match the visual footprint.
+      surface.style.transform       = `scale(${scale})`;
+      surface.style.transformOrigin = 'top left';
+      surface.style.position        = 'absolute';
+      surface.style.left            = '0';
+      surface.style.top             = '0';
+
+      const scaledW = Math.round(fw * scale);
+      const scaledH = Math.round(surfaceH * scale);
+      frame.style.width  = scaledW + PAD * 2 + 'px';
+      frame.style.height = scaledH + PAD * 2 + 'px';
+
+      if (zoomShell) {
+        zoomShell.style.position = 'absolute';
+        zoomShell.style.left     = PAD + 'px';
+        zoomShell.style.top      = PAD + 'px';
+        zoomShell.style.width    = scaledW + 'px';
+        zoomShell.style.height   = scaledH + 'px';
+        zoomShell.style.overflow = 'hidden';
+      }
+
+      // Zoom toward the provided origin (cursor position in viewport coords).
+      // If no origin given, zoom toward viewport centre.
+      if (originX !== undefined && originY !== undefined) {
+        const prevScale = prevZoom / 100;
+        const shellLeft = PAD;
+        const shellTop  = PAD;
+        const contentX = viewport.scrollLeft + originX;
+        const contentY = viewport.scrollTop  + originY;
+        const docX = (contentX - shellLeft) / prevScale;
+        const docY = (contentY - shellTop) / prevScale;
+        viewport.scrollLeft = Math.max(0, shellLeft + docX * scale - originX);
+        viewport.scrollTop  = Math.max(0, shellTop + docY * scale - originY);
+      } else {
+        // Centre the artboard in the viewport on first load / zoom-reset.
+        const vpW = viewport.clientWidth;
+        const vpH = viewport.clientHeight;
+        viewport.scrollLeft = Math.max(0, (frame.offsetWidth - vpW) / 2);
+        viewport.scrollTop  = Math.max(0, (frame.offsetHeight - vpH) / 2);
+      }
+    }
+
+    const str = currentZoom + '%';
+    if (zoomLabel)  zoomLabel.textContent  = str;
+    if (statusZoom) statusZoom.textContent = str;
+    State.set('zoom', currentZoom);
+
+    // Keep the Canvas 2D overlay in sync with the new zoom level
+    if (globalThis.CanvasOverlay) {
+      CanvasOverlay.syncZoom(currentZoom);
+      CanvasOverlay.scheduleRender();
+    }
+    // Re-evaluate which elements are in the viewport after zoom
+    _syncViewportCulling();
+    _syncRulers();
+    _updateEmptyState();
+    if (_isPassthroughMode()) _syncPassthrough();
+  }
+
+  function zoomIn()    { const o = _zoomOrigin(); setZoom(currentZoom + ZOOM_STEP, o[0], o[1]); }
+  function zoomOut()   { const o = _zoomOrigin(); setZoom(currentZoom - ZOOM_STEP, o[0], o[1]); }
+  function zoomReset() { const o = _zoomOrigin(); setZoom(100, o[0], o[1]); }
+
+  function zoomToFit() {
+    if (!viewport) return;
+    const fw  = State.get('frameWidth')  || 1440;
+    const fh  = State.get('frameHeight') || 900;
+    const PAD = 80;
+    const vpW = viewport.clientWidth  - PAD * 2;
+    const vpH = viewport.clientHeight - PAD * 2;
+    const z   = Math.min(vpW / fw, vpH / fh, 1) * 100;
+    setZoom(Math.max(ZOOM_MIN, Math.round(z)));
+  }
+
+  function zoomToSelection() {
+    const ids = State.getSelectedIds();
+    if (!ids.length || !viewport) return;
+    const els = ids.map(id => State.getElement(id)).filter(Boolean);
+    if (!els.length) return;
+    const minX = Math.min(...els.map(e => e.x));
+    const minY = Math.min(...els.map(e => e.y));
+    const maxX = Math.max(...els.map(e => e.x + e.width));
+    const maxY = Math.max(...els.map(e => e.y + e.height));
+    const selW = maxX - minX;
+    const selH = maxY - minY;
+    if (selW < 1 || selH < 1) return;
+    const PAD  = 80;
+    const vpW  = viewport.clientWidth  - PAD * 2;
+    const vpH  = viewport.clientHeight - PAD * 2;
+    const z    = Math.min(vpW / selW, vpH / selH, ZOOM_MAX) * 100;
+    setZoom(Math.max(ZOOM_MIN, Math.round(z)));
+    // After zoom settles, scroll to centre on selection
+    requestAnimationFrame(() => {
+      const scale = currentZoom / 100;
+      const SURF_PAD = 600; // matches PAD in setZoom
+      const cx = (minX + selW / 2) * scale + SURF_PAD;
+      const cy = (minY + selH / 2) * scale + SURF_PAD;
+      viewport.scrollLeft = cx - viewport.clientWidth  / 2;
+      viewport.scrollTop  = cy - viewport.clientHeight / 2;
+    });
+  }
+
+  // ── Smart snap guides + distance labels ──────
+  const GUIDE_THRESH = 5;
+  let _distanceLabels = [];
+
+  function _clearGuides() {
+    _guideLines.forEach(l => l.remove());
+    _guideLines = [];
+    _distanceLabels.forEach(l => l.remove());
+    _distanceLabels = [];
+  }
+
+  function _drawGuide(axis, pos) {
+    const line = document.createElement('div');
+    line.className = 'snap-guide snap-guide-' + axis;
+    if (axis === 'v') line.style.left = pos + 'px';
+    else line.style.top = pos + 'px';
+    surface.appendChild(line);
+    _guideLines.push(line);
+  }
+
+  function _drawDistanceLabel(x, y, text) {
+    const lbl = document.createElement('div');
+    lbl.className = 'snap-distance-label';
+    lbl.style.left = x + 'px';
+    lbl.style.top = y + 'px';
+    lbl.textContent = Math.round(parseFloat(text)) + 'px';
+    surface.appendChild(lbl);
+    _distanceLabels.push(lbl);
+  }
+
+  // Snap throttling: only check elements within a 600px proximity radius
+  // to avoid iterating the full element list on every mousemove.
+  const SNAP_PROXIMITY = 600;
+
+  function _snapToElements(x, y, w, h, excludeIds) {
+    if (!State.get('snapEnabled')) return { x, y };
+
+    const elements = State.peekElements();
+    // Use spatial index — only checks elements in nearby grid buckets (~O(local))
+    // instead of iterating all 10k+ elements in the layer order
+    const cx = x + w / 2, cy = y + h / 2;
+    const nearbyIds = _spatialQuery(cx, cy, SNAP_PROXIMITY);
+    const excludeSet = new Set(excludeIds);
+    const others = [...nearbyIds].filter(id => {
+      if (excludeSet.has(id)) return false;
+      const el = elements[id];
+      return el && el.visible !== false;
+    });
+
+    let snapX = x, snapY = y;
+    let guideV = null, guideH = null;
+    let bestDX = GUIDE_THRESH + 1, bestDY = GUIDE_THRESH + 1;
+
+    const mLeft   = x,     mRight  = x + w,     mCX = x + w / 2;
+    const mTop    = y,     mBottom = y + h,       mCY = y + h / 2;
+
+    let closestH = null; // {id, dist, side} for distance labels when Alt held
+
+    others.forEach(id => {
+      const o = elements[id];
+      const oLeft = o.x, oRight = o.x + o.width, oCX = o.x + o.width / 2;
+      const oTop  = o.y, oBottom = o.y + o.height, oCY = o.y + o.height / 2;
+
+      const vCandidates = [
+        { my: mLeft,  other: oLeft,   guide: oLeft  },
+        { my: mLeft,  other: oRight,  guide: oRight },
+        { my: mRight, other: oLeft,   guide: oLeft  },
+        { my: mRight, other: oRight,  guide: oRight },
+        { my: mCX,    other: oCX,     guide: oCX    },
+      ];
+      vCandidates.forEach(c => {
+        const d = Math.abs(c.my - c.other);
+        if (d < bestDX) { bestDX = d; snapX = x + (c.other - c.my); guideV = c.guide; }
+      });
+
+      const hCandidates = [
+        { my: mTop,    other: oTop,    guide: oTop    },
+        { my: mTop,    other: oBottom, guide: oBottom },
+        { my: mBottom, other: oTop,    guide: oTop    },
+        { my: mBottom, other: oBottom, guide: oBottom },
+        { my: mCY,     other: oCY,     guide: oCY     },
+      ];
+      hCandidates.forEach(c => {
+        const d = Math.abs(c.my - c.other);
+        if (d < bestDY) { bestDY = d; snapY = y + (c.other - c.my); guideH = c.guide; }
+      });
+
+      // Distance measurement: nearest element when Alt is held
+      if (_shiftHeld) {
+        // Gap to the right
+        if (oLeft > mRight) {
+          const gap = oLeft - mRight;
+          if (!closestH || gap < closestH.gap) closestH = { id, gap, fromX: mRight, toX: oLeft, atY: mCY };
+        }
+        // Gap to the left
+        if (oRight < mLeft) {
+          const gap = mLeft - oRight;
+          if (!closestH || gap < closestH.gap) closestH = { id, gap, fromX: oRight, toX: mLeft, atY: mCY };
+        }
+      }
+    });
+
+    _clearGuides();
+    if (guideV !== null && bestDX <= GUIDE_THRESH) _drawGuide('v', guideV);
+    if (guideH !== null && bestDY <= GUIDE_THRESH) _drawGuide('h', guideH);
+
+    // Distance labels (Alt held = show spacing)
+    if (_shiftHeld && closestH) {
+      // Draw a measurement line
+      const lx = (closestH.fromX + closestH.toX) / 2;
+      _drawDistanceLabel(lx, closestH.atY - 14, closestH.gap);
+
+      // Small bracket lines
+      const bracket = document.createElement('div');
+      bracket.style.cssText = `
+        position:absolute; pointer-events:none; z-index:100000;
+        height:1px; background:#E91E63;
+        left:${closestH.fromX}px; top:${closestH.atY}px;
+        width:${closestH.toX - closestH.fromX}px;
+      `;
+      surface.appendChild(bracket);
+      _distanceLabels.push(bracket);
+    }
+
+    return { x: snapX, y: snapY };
+  }
+
+  // ── Snap ─────────────────────────────────────
+  function snap(val) {
+    if (!State.get('snapEnabled')) return val;
+    return Math.round(val / SNAP) * SNAP;
+  }
+
+  /** Axis-aligned size of a w×h box rotated around its center. */
+  function _rotatedAabbSize(w, h, rotation) {
+    const rad = ((Number(rotation) || 0) * Math.PI) / 180;
+    const c = Math.abs(Math.cos(rad));
+    const s = Math.abs(Math.sin(rad));
+    return {
+      aw: Math.abs(w) * c + Math.abs(h) * s,
+      ah: Math.abs(w) * s + Math.abs(h) * c,
+    };
+  }
+
+  /**
+   * Horizontal bounds = active frame width.
+   * Vertical bounds = full freeform document (content below frameHeight), not just
+   * the first viewport — otherwise long pages can't drag past ~900px and elements
+   * already lower get yanked into the top frame (looks like they vanished).
+   */
+  function _clampArtboardSize(extraBottom) {
+    const fw = State.get('frameWidth')  || 1440;
+    const fh = State.get('frameHeight') || 900;
+    if (_isPassthroughMode()) return { fw, fh };
+    const els = State.peekElements ? State.peekElements() : {};
+    const contentH = _contentBottom(els, fh);
+    const grow = typeof extraBottom === 'number' && isFinite(extraBottom) ? extraBottom : 0;
+    return { fw, fh: Math.max(fh, contentH + 80, grow) };
+  }
+
+  /** Grow the scrollable surface when content moves past the current shell. */
+  function _syncSurfaceHeight() {
+    if (!surface || _isPassthroughMode()) return;
+    const fw = State.get('frameWidth')  || 1440;
+    const fh = State.get('frameHeight') || 900;
+    const maxY = _contentBottom(State.peekElements ? State.peekElements() : {}, fh);
+    const surfaceH = Math.max(fh, maxY + 80);
+    const cur = parseFloat(surface.style.height) || 0;
+    if (surfaceH > cur + 0.5) {
+      surface.style.height = surfaceH + 'px';
+      _fitShellToSurface(fw, surfaceH);
+    }
+  }
+
+  /** Keep the rotated visual inside the document artboard (not the unrotated local box). */
+  function _clampPosition(x, y, width, height, rotation) {
+    const w  = typeof width  === 'number' ? width  : 100;
+    const h  = typeof height === 'number' ? height : 40;
+    const { aw, ah } = _rotatedAabbSize(w, h, rotation);
+    // Include the proposed bottom so dragging downward can extend the page.
+    const { fw, fh } = _clampArtboardSize(y + h + 80);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const ncx = aw >= fw ? fw / 2 : Math.max(aw / 2, Math.min(cx, fw - aw / 2));
+    const ncy = ah >= fh ? fh / 2 : Math.max(ah / 2, Math.min(cy, fh - ah / 2));
+    return {
+      x: ncx - w / 2,
+      y: ncy - h / 2,
+    };
+  }
+
+  function _clampRect(x, y, width, height, rotation) {
+    let w = Math.max(10, width);
+    let h = Math.max(10, typeof height === 'number' ? height : 40);
+    const { fw, fh } = _clampArtboardSize(y + h + 80);
+    const { aw, ah } = _rotatedAabbSize(w, h, rotation);
+    // If the rotated box is larger than the artboard, shrink the local size
+    // so the visual can still sit on the canvas.
+    if (aw > fw && aw > 0) {
+      const k = fw / aw;
+      w = Math.max(10, w * k);
+      h = Math.max(10, h * k);
+    }
+    if (ah > fh && ah > 0) {
+      const { ah: ah2 } = _rotatedAabbSize(w, h, rotation);
+      if (ah2 > fh) {
+        const k = fh / ah2;
+        w = Math.max(10, w * k);
+        h = Math.max(10, h * k);
+      }
+    }
+    const pos = _clampPosition(x, y, w, h, rotation);
+    return { x: pos.x, y: pos.y, width: w, height: h };
+  }
+
+  // ── Surface coords from client ────────────────
+  function clientToSurface(cx, cy) {
+    const rect  = surface.getBoundingClientRect();
+    const scale = currentZoom / 100;
+    return {
+      x: (cx - rect.left)  / scale,
+      y: (cy - rect.top)   / scale,
+    };
+  }
+
+  // ── Shared selection chrome ───────────────────
+  function _ensureSelChrome() {
+    if (_selChrome && _selChrome.root && _selChrome.root.isConnected) return _selChrome;
+    if (!surface) return null;
+
+    const root = document.createElement('div');
+    root.id = 'sv-sel-chrome';
+    root.className = 'sv-sel-chrome';
+    root.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('div');
+    label.className = 'sel-label';
+    root.appendChild(label);
+
+    ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(h => {
+      const handle = document.createElement('div');
+      handle.className = 'sel-handle ' + h;
+      handle.dataset.handle = h;
+      root.appendChild(handle);
+    });
+
+    const rotHandle = document.createElement('div');
+    rotHandle.className = 'rot-handle';
+    rotHandle.dataset.handle = 'rotate';
+    rotHandle.title = 'Drag to rotate (hold Shift for 15° steps)';
+    root.appendChild(rotHandle);
+
+    root.addEventListener('mousedown', function (e) {
+      const handleEl = e.target.closest('[data-handle]');
+      if (!handleEl) return;
+      const id = root.dataset.elementId;
+      if (!id) return;
+      const elCheck = State.getElement(id);
+      if (!elCheck || elCheck.locked) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (handleEl.dataset.handle === 'rotate') startRotate(e, id);
+      else startResize(e, id, handleEl.dataset.handle);
+    });
+
+    surface.appendChild(root);
+    _selChrome = { root, label };
+    return _selChrome;
+  }
+
+  function _syncMultiRings(ids) {
+    if (!surface) return;
+    let box = document.getElementById('sv-multi-sel');
+    if (!ids || ids.length < 2) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'sv-multi-sel';
+      surface.appendChild(box);
+    }
+    const rings = box.children;
+    while (rings.length > ids.length) rings[rings.length - 1].remove();
+    ids.forEach(function (id, i) {
+      const el = State.getElement(id);
+      let ring = rings[i];
+      if (!ring) {
+        ring = document.createElement('div');
+        ring.className = 'sv-multi-ring';
+        box.appendChild(ring);
+      }
+      if (!el || el.visible === false) {
+        ring.style.display = 'none';
+        return;
+      }
+      const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement)
+        ? CanvasFeatures.resolveElement(el) : el;
+      ring.style.display = '';
+      ring.style.transform = _elBoxTransform(resolved.x, resolved.y, resolved);
+      ring.style.width = Math.max(1, resolved.width) + 'px';
+      ring.style.height = Math.max(1, resolved.height) + 'px';
+    });
+  }
+
+  function _selectableLayerIds() {
+    const activeGroup = State.getActiveGroupId && State.getActiveGroupId();
+    return State.getLayerOrder().filter(function (id) {
+      const el = State.getElement(id);
+      if (!el) return false;
+      if (activeGroup) return !!(el._groupChild && el._groupId === activeGroup);
+      return !el._groupChild;
+    });
+  }
+
+  function selectAllElements() {
+    if (_isPassthroughMode()) {
+      const iframe = document.getElementById('canvas-passthrough');
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({ type: 'more:html-select-all' }, '*');
+      }
+      return;
+    }
+    const ids = _selectableLayerIds();
+    if (!ids.length) {
+      if (typeof UI !== 'undefined') UI.showToast('Nothing to select');
+      return;
+    }
+    State.setSelectedIds(ids);
+    _prevSelectedIds = [];
+    _syncSelectionHighlight();
+    if (typeof UI !== 'undefined') {
+      UI.showToast(ids.length + (ids.length === 1 ? ' element selected' : ' elements selected'));
+    }
+  }
+
+  function _hideSelChrome() {
+    if (!_selChrome || !_selChrome.root) return;
+    _selChrome.root.classList.remove('is-visible');
+    _selChrome.root.dataset.elementId = '';
+  }
+
+  function _positionSelChrome(override) {
+    const chrome = _ensureSelChrome();
+    if (!chrome) return;
+
+    const ids = State.getSelectedIds();
+    _syncMultiRings(ids);
+    // Resize/rotate handles only for a single unlocked selection.
+    if (ids.length !== 1) {
+      _hideSelChrome();
+      return;
+    }
+
+    const id = ids[0];
+    let el = State.getElement(id);
+    if (!el || el.visible === false) {
+      _hideSelChrome();
+      return;
+    }
+    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
+      el = CanvasFeatures.resolveElement(el);
+    }
+
+    const x = override && override.x != null ? override.x : el.x;
+    const y = override && override.y != null ? override.y : el.y;
+    const w = override && override.width != null ? override.width : el.width;
+    const h = override && override.height != null ? override.height : el.height;
+
+    chrome.root.dataset.elementId = id;
+    chrome.root.style.transformOrigin = 'center center';
+    chrome.root.style.transform = _elBoxTransform(x, y, el);
+    chrome.root.style.width = Math.max(1, w) + 'px';
+    chrome.root.style.height = Math.max(1, h) + 'px';
+    chrome.root.classList.toggle('is-locked', !!el.locked);
+    chrome.root.classList.add('is-visible');
+
+    if (chrome.label) {
+      const lockNote = (override && override.lockAspect) ? ' 🔒' : '';
+      chrome.label.textContent = (el.label || el.type || 'Element') + ' · ' +
+        Math.round(w) + '×' + Math.round(h) + lockNote;
+      // Clear prior badges then re-add
+      chrome.label.querySelectorAll('span').forEach(s => s.remove());
+      if (el.autoLayout && el.autoLayout.enabled) {
+        const badge = document.createElement('span');
+        badge.className = 'sel-badge sel-badge-auto';
+        badge.textContent = 'AUTO';
+        chrome.label.appendChild(badge);
+      }
+      if (el._isMain) {
+        const badge = document.createElement('span');
+        badge.className = 'sel-badge sel-badge-main';
+        badge.textContent = 'MAIN';
+        chrome.label.appendChild(badge);
+      } else if (el.mainId) {
+        const badge = document.createElement('span');
+        badge.className = 'sel-badge sel-badge-inst';
+        badge.textContent = 'INST';
+        chrome.label.appendChild(badge);
+      }
+    }
+
+    // Keep chrome above element hit-targets
+    if (chrome.root.parentNode === surface) surface.appendChild(chrome.root);
+  }
+
+  function _stripLegacyElementChrome(dom) {
+    if (!dom || (dom.dataset && dom.dataset.svChromeStripped === '1' && !dom.querySelector('.sel-handle, .rot-handle, .sel-label'))) return;
+    const doomed = dom.querySelectorAll('.sel-handle, .rot-handle, .sel-label');
+    if (doomed.length) doomed.forEach(n => n.remove());
+    if (dom.dataset) dom.dataset.svChromeStripped = '1';
+  }
+
+  // ── Render element DOM ────────────────────────
+  function _renderElementNow(el) {
+    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
+      el = CanvasFeatures.resolveElement(el);
+    }
+    let dom = _elDomMap.get(el.id);  // O(1) cache lookup instead of querySelector
+    if (!dom) {
+      dom = document.createElement('div');
+      dom.className = 'canvas-element';
+      dom.dataset.elementId = el.id;
+
+      // Inner visual / hit content only — selection handles live on shared chrome.
+      const inner = document.createElement('div');
+      inner.className = 'el-inner';
+      dom.appendChild(inner);
+
+      surface.appendChild(dom);
+      _elDomMap.set(el.id, dom);  // register in O(1) cache
+      _spatialAdd(el.id, el);     // register in spatial index
+      bindElementEvents(dom);
+    } else {
+      _stripLegacyElementChrome(dom);
+    }
+
+    applyElementStyles(dom, el);
+    _syncElementMotionMarker(dom, el);
+    return dom;
+  }
+
+  function _elementHasMotion(el) {
+    if (!el) return false;
+    if (el.motion && el.motion.tracks && el.motion.tracks.length) return true;
+    if (el.motionPreset) return true;
+    if (typeof MotionPresets !== 'undefined' && MotionPresets.resolveApplied) {
+      return MotionPresets.resolveApplied(el).length > 0;
+    }
+    return false;
+  }
+
+  function _syncElementMotionMarker(dom, el) {
+    if (!dom) return;
+    const has = _elementHasMotion(el);
+    dom.classList.toggle('has-motion', has);
+    let badge = dom.querySelector(':scope > .sv-motion-badge');
+    if (has) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'sv-motion-badge';
+        badge.title = 'Has motion';
+        badge.textContent = 'M';
+        dom.appendChild(badge);
+      }
+    } else if (badge) {
+      badge.remove();
+    }
+  }
+
+  function _syncAllMotionMarkers() {
+    if (typeof State === 'undefined') return;
+    const elements = State.peekElements ? State.peekElements() : {};
+    _elDomMap.forEach(function (dom, id) {
+      _syncElementMotionMarker(dom, elements[id]);
+    });
+  }
+
+  let _motionReplayStyle = null;
+  let _motionReplayLayer = null;
+  let _motionReplayTimer = null;
+
+  function _ensureMotionReplayLayer() {
+    if (_motionReplayLayer && _motionReplayLayer.isConnected) return _motionReplayLayer;
+    _motionReplayLayer = document.createElement('div');
+    _motionReplayLayer.id = 'sv-motion-replay-layer';
+    _motionReplayLayer.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:50;overflow:visible;';
+    surface.appendChild(_motionReplayLayer);
+    return _motionReplayLayer;
+  }
+
+  function _clearMotionReplay() {
+    if (_motionReplayTimer) {
+      clearTimeout(_motionReplayTimer);
+      _motionReplayTimer = null;
+    }
+    if (_motionReplayStyle && _motionReplayStyle.parentNode) _motionReplayStyle.remove();
+    _motionReplayStyle = null;
+    if (_motionReplayLayer) _motionReplayLayer.innerHTML = '';
+    _elDomMap.forEach(function (dom) {
+      dom.classList.remove('sv-motion-replaying');
+    });
+  }
+
+  /**
+   * Replay element motion on the design canvas (ghost layer + CSS), no LCR.
+   * ids: optional array; defaults to selection, or all motion elements if empty selection.
+   */
+  function replayMotion(ids) {
+    if (typeof State === 'undefined') return 0;
+    const elements = State.peekElements ? State.peekElements() : {};
+    let list = Array.isArray(ids) ? ids.slice() : [];
+    if (!list.length && State.getSelectedIds) list = State.getSelectedIds() || [];
+    if (!list.length) {
+      list = Object.keys(elements).filter(function (id) {
+        return _elementHasMotion(elements[id]);
+      });
+    }
+    list = list.filter(function (id) { return _elementHasMotion(elements[id]); });
+    if (!list.length) return 0;
+
+    _clearMotionReplay();
+    const layer = _ensureMotionReplayLayer();
+    const cssChunks = [];
+    let maxMs = 400;
+
+    list.forEach(function (id, i) {
+      const el = elements[id];
+      if (!el) return;
+      const motion = (typeof MotionCompile !== 'undefined' && MotionCompile.resolveMotion)
+        ? MotionCompile.resolveMotion(el)
+        : (typeof MotionTimeline !== 'undefined' ? MotionTimeline.motionFromElement(el) : null);
+      if (!motion) return;
+
+      const ghost = document.createElement('div');
+      const cls = 'sv-mreplay-' + i + '-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+      ghost.className = 'sv-motion-ghost ' + cls;
+      const fill = (el.fill && el.fill !== 'transparent') ? el.fill : 'rgba(124,58,237,0.28)';
+      ghost.style.cssText = [
+        'position:absolute',
+        'left:' + (el.x || 0) + 'px',
+        'top:' + (el.y || 0) + 'px',
+        'width:' + (el.width || 40) + 'px',
+        'height:' + (el.height || 40) + 'px',
+        'box-sizing:border-box',
+        'border-radius:' + (el.borderRadius || 0) + 'px',
+        'background:' + fill,
+        'border:' + ((el.borderWidth || 0) > 0 ? (el.borderWidth + 'px solid ' + (el.borderColor || '#7c3aed')) : '1px solid rgba(124,58,237,0.45)'),
+        'pointer-events:none',
+        'transform-origin:center center',
+      ].join(';');
+      layer.appendChild(ghost);
+
+      const animName = 'sv-canvas-replay-' + i;
+      let block = '';
+      if (typeof MotionCompile !== 'undefined' && MotionCompile.buildKeyframes) {
+        block = MotionCompile.buildKeyframes(motion, animName);
+        const span = MotionCompile.totalSpanMs ? MotionCompile.totalSpanMs(motion) : 500;
+        maxMs = Math.max(maxMs, span + 80);
+        const ease = (typeof MotionTimeline !== 'undefined' && MotionTimeline.resolveEase)
+          ? MotionTimeline.resolveEase(motion.ease) : 'ease';
+        block += '\n.' + cls + '{animation:' + animName + ' ' + span + 'ms ' + ease + ' 1 both;}';
+      } else if (typeof MotionPresets !== 'undefined' && el.motionPreset) {
+        const preset = MotionPresets.get(el.motionPreset);
+        if (preset && preset.keyframes) {
+          block = preset.keyframes + '\n.' + cls + '{' + (preset.rule ? preset.rule(el.motionDuration || preset.duration || 500) : '') + '}';
+          maxMs = Math.max(maxMs, (el.motionDuration || preset.duration || 500) + 80);
+        }
+      }
+      if (block) cssChunks.push(block);
+
+      const liveDom = _elDomMap.get(id);
+      if (liveDom) liveDom.classList.add('sv-motion-replaying');
+    });
+
+    if (!cssChunks.length) {
+      _clearMotionReplay();
+      return 0;
+    }
+
+    _motionReplayStyle = document.createElement('style');
+    _motionReplayStyle.id = 'sv-motion-replay-style';
+    _motionReplayStyle.textContent = cssChunks.join('\n');
+    document.head.appendChild(_motionReplayStyle);
+
+    // Restart: force reflow
+    void layer.offsetWidth;
+
+    _motionReplayTimer = setTimeout(function () {
+      _clearMotionReplay();
+    }, maxMs + 120);
+
+    return list.length;
+  }
+
+  // ── Auto Layout renderer ──────────────────────
+  // Delegates to AutoLayout module when available, falls back to inline stub.
+  function _applyAutoLayout(innerEl, el) {
+    if (window.AutoLayout) {
+      AutoLayout.applyToContainer(innerEl, el);
+      return;
+    }
+    // Inline fallback
+    const al = el.autoLayout;
+    if (!al || !al.enabled) {
+      innerEl.style.display = ''; innerEl.style.flexDirection = '';
+      innerEl.style.gap = ''; innerEl.style.alignItems = '';
+      innerEl.style.justifyContent = ''; innerEl.style.flexWrap = '';
+      innerEl.style.padding = ''; return;
+    }
+    const dir = al.direction || 'row';
+    innerEl.style.display        = 'flex';
+    innerEl.style.flexDirection  = dir === 'column' ? 'column' : 'row';
+    innerEl.style.flexWrap       = dir === 'row-wrap' ? 'wrap' : 'nowrap';
+    innerEl.style.gap            = (al.gap ?? 8) + 'px';
+    innerEl.style.alignItems     = al.align   || 'flex-start';
+    innerEl.style.justifyContent = al.justify || 'flex-start';
+    const pad = al.padding || {};
+    innerEl.style.padding = `${pad.top||0}px ${pad.right||0}px ${pad.bottom||0}px ${pad.left||0}px`;
+    innerEl.style.boxSizing = 'border-box';
+  }
+
+  // ── Shared child visual renderer ──────────────
+  // Applies fill, border, shadow, text, image styles to a child DOM node.
+  // Used by both the group and component child rendering loops.
+  // When CanvasOverlay is active, child DOM nodes are transparent hit-targets
+  // just like top-level elements — no visual styles should be applied.
+  function _applyChildVisuals(childDom, child) {
+    if (globalThis.CanvasOverlay) {
+      // Hit-target only: keep it transparent so canvas shows through.
+      childDom.style.cssText = 'position:absolute;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;opacity:1 !important;';
+      return;
+    }
+    childDom.style.boxSizing    = 'border-box';
+    childDom.style.overflow     = 'hidden';
+    childDom.style.borderRadius = (child.borderRadius || 0) + 'px';
+    childDom.style.border       = child.borderWidth
+      ? `${child.borderWidth}px solid ${child.borderColor}` : 'none';
+    childDom.style.opacity      = (child.opacity ?? 100) / 100;
+
+    // Fill / gradient
+    if (child.fillType === 'linear' && child.gradient && child.gradient.stops) {
+      const stops = child.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      childDom.style.background = `linear-gradient(${child.gradient.angle||90}deg, ${stops})`;
+    } else if (child.fillType === 'radial' && child.gradient && child.gradient.stops) {
+      const stops = child.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      childDom.style.background = `radial-gradient(circle at center, ${stops})`;
+    } else {
+      childDom.style.background = child.fill || 'transparent';
+    }
+
+    // Shadow
+    if (child.shadow && child.shadow.blur) {
+      childDom.style.boxShadow =
+        `${child.shadow.x||0}px ${child.shadow.y||0}px ${child.shadow.blur}px ` +
+        `${child.shadow.spread||0}px ${child.shadow.color||'rgba(0,0,0,0.1)'}`;
+    } else {
+      childDom.style.boxShadow = '';
+    }
+
+    // Shape
+    if (child.type === 'ellipse') childDom.style.borderRadius = '50%';
+
+    // Image
+    if (child.type === 'image' || child.src) {
+      if (child.src) {
+        childDom.style.backgroundImage    = `url(${child.src})`;
+        childDom.style.backgroundSize     = 'cover';
+        childDom.style.backgroundPosition = 'center';
+        childDom.style.backgroundRepeat   = 'no-repeat';
+        childDom.textContent = '';
+      } else {
+        childDom.style.background = '#F3F4F6';
+        childDom.innerHTML = `<svg width="16" height="16" fill="none" stroke="#9CA3AF" stroke-width="1.5"
+          viewBox="0 0 24 24" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="m21 15-5-5L5 21"/>
+        </svg>`;
+      }
+      return; // image: skip text rendering
+    }
+
+    // Text
+    if (child.text) {
+      childDom.style.display        = 'flex';
+      childDom.style.alignItems     = 'center';
+      const ta = child.type === 'text'
+        ? (child.textAlign || 'left')
+        : (child.textAlign && child.textAlign !== 'left' ? child.textAlign : 'center');
+      childDom.style.justifyContent = ta === 'center' ? 'center'
+                                    : ta === 'right'  ? 'flex-end'
+                                    : 'flex-start';
+      childDom.style.fontFamily          = child.fontFamily    || 'Inter, system-ui';
+      childDom.style.fontSize            = (child.fontSize     || 14) + 'px';
+      childDom.style.fontWeight          = child.fontWeight    || 400;
+      childDom.style.lineHeight          = child.lineHeight    || 1.5;
+      childDom.style.letterSpacing       = (child.letterSpacing || 0) + 'px';
+      childDom.style.color               = child.textColor     || '#111827';
+      childDom.style.padding             = (child.padding      || 0) + 'px';
+      childDom.style.fontFeatureSettings = '"kern" 0, "liga" 0, "calt" 0';
+      childDom.style.fontVariationSettings = TextEngine.buildVariationSettings(child);
+      // No wrapping engine — single-line, no overflow wrap
+      childDom.style.wordBreak           = 'normal';
+      childDom.style.overflowWrap        = 'normal';
+      childDom.style.whiteSpace          = child.textWrap === true ? 'pre-wrap' : 'pre';
+      childDom.textContent               = child.text;
+    }
+  }
+
+  /** Render nested children inside frame/group containers (import + auto-layout rows). */
+  function _renderEmbeddedChildren(inner, el) {
+    if (!el.children || !el.children.length) return;
+    const alEnabled = !!(el.autoLayout && el.autoLayout.enabled);
+    inner.style.position = 'relative';
+
+    const childIds = new Set(el.children.map(c => c.id));
+    inner.querySelectorAll('[data-child-id]').forEach(n => {
+      if (!childIds.has(n.dataset.childId)) n.remove();
+    });
+
+    el.children.forEach(child => {
+      let childDom = inner.querySelector(`[data-child-id="${child.id}"]`);
+      if (!childDom) {
+        childDom = document.createElement('div');
+        childDom.dataset.childId = child.id;
+        childDom.style.boxSizing = 'border-box';
+        childDom.style.overflow  = 'hidden';
+        inner.appendChild(childDom);
+      }
+      if (window.AutoLayout) {
+        AutoLayout.applyToChild(childDom, child, el);
+      } else if (alEnabled) {
+        childDom.style.position = 'relative';
+        childDom.style.left = ''; childDom.style.top = '';
+        childDom.style.flexShrink = '0';
+        childDom.style.width  = child.width  + 'px';
+        childDom.style.height = child.height + 'px';
+      } else {
+        childDom.style.position = 'absolute';
+        childDom.style.left   = child.x + 'px';
+        childDom.style.top    = child.y + 'px';
+        childDom.style.width  = child.width  + 'px';
+        childDom.style.height = child.height + 'px';
+      }
+      _applyChildVisuals(childDom, child);
+    });
+  }
+
+  function _syncPenAnchorExport() {
+    globalThis._penSelectedAnchorExport = _penSelectedAnchor;
+  }
+
+  /** Interactive SVG anchors for pen-edit (required when CanvasOverlay paints the path). */
+  function _mountPenEditHandles(inner, el, opts = {}) {
+    const handlesOnly = opts.handlesOnly === true;
+    if (!el.points || el.points.length < 2) return;
+
+    const inPenEdit = State.get('tool') === 'pen-edit' && State.get('selectedElementId') === el.id;
+    const showHandles = handlesOnly ? true : inPenEdit;
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '100%');
+    svg.style.overflow = 'visible';
+    svg.style.pointerEvents = showHandles ? 'auto' : 'none';
+
+    const d = (typeof Geometry !== 'undefined' && Geometry.buildPenPathD)
+      ? Geometry.buildPenPathD(el.points, el.penClosed, el.penEvenOdd)
+      : '';
+
+    if (!handlesOnly && d) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      if (el.penEvenOdd) path.setAttribute('fill-rule', 'evenodd');
+      path.setAttribute('stroke', el.fill || '#111827');
+      const zoomScale = currentZoom / 100;
+      const visualStroke = Math.max(el.borderWidth || 2, 1.5 / zoomScale);
+      path.setAttribute('stroke-width', visualStroke);
+      path.setAttribute('fill', el.penClosed ? (el.penFill || 'none') : 'none');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(path);
+    } else if (handlesOnly && d) {
+      const hitPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      hitPath.setAttribute('d', d);
+      hitPath.setAttribute('fill', 'none');
+      hitPath.setAttribute('stroke', 'transparent');
+      const zoomScale = currentZoom / 100;
+      hitPath.setAttribute('stroke-width', Math.max(14, 10 / zoomScale));
+      hitPath.style.pointerEvents = 'stroke';
+      svg.appendChild(hitPath);
+    }
+
+    if (showHandles) {
+      const ezs  = currentZoom / 100;
+      const edsw = Math.max(1, 1 / ezs);
+      const ear  = Math.max(5, 5 / ezs);
+      const ehr  = Math.max(4, 4 / ezs);
+      const edash = `${Math.max(2, 2 / ezs)},${Math.max(2, 2 / ezs)}`;
+
+      el.points.forEach((p, i) => {
+        const isSelAnchor = _penSelectedAnchor === i;
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', p.x);
+        dot.setAttribute('cy', p.y);
+        dot.setAttribute('r', isSelAnchor ? ear * 1.25 : ear);
+        dot.setAttribute('fill', isSelAnchor ? '#1A56DB' : '#fff');
+        dot.setAttribute('stroke', '#1A56DB');
+        dot.setAttribute('stroke-width', edsw);
+        dot.style.cursor = 'move';
+        dot.style.pointerEvents = 'all';
+        dot.dataset.pointIndex = String(i);
+        dot.dataset.handleType = 'anchor';
+        svg.appendChild(dot);
+
+        if (p.cpOut) {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', p.x);
+          line.setAttribute('y1', p.y);
+          line.setAttribute('x2', p.cpOut.x);
+          line.setAttribute('y2', p.cpOut.y);
+          line.setAttribute('stroke', '#1A56DB');
+          line.setAttribute('stroke-width', edsw);
+          line.setAttribute('stroke-dasharray', edash);
+          line.style.pointerEvents = 'none';
+          svg.appendChild(line);
+          const h = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          h.setAttribute('cx', p.cpOut.x);
+          h.setAttribute('cy', p.cpOut.y);
+          h.setAttribute('r', ehr);
+          h.setAttribute('fill', '#1A56DB');
+          h.style.cursor = 'crosshair';
+          h.style.pointerEvents = 'all';
+          h.dataset.pointIndex = String(i);
+          h.dataset.handleType = 'cpOut';
+          svg.appendChild(h);
+        }
+        if (p.cpIn) {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', p.x);
+          line.setAttribute('y1', p.y);
+          line.setAttribute('x2', p.cpIn.x);
+          line.setAttribute('y2', p.cpIn.y);
+          line.setAttribute('stroke', '#E91E63');
+          line.setAttribute('stroke-width', edsw);
+          line.setAttribute('stroke-dasharray', edash);
+          line.style.pointerEvents = 'none';
+          svg.appendChild(line);
+          const h = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          h.setAttribute('cx', p.cpIn.x);
+          h.setAttribute('cy', p.cpIn.y);
+          h.setAttribute('r', ehr);
+          h.setAttribute('fill', '#E91E63');
+          h.style.cursor = 'crosshair';
+          h.style.pointerEvents = 'all';
+          h.dataset.pointIndex = String(i);
+          h.dataset.handleType = 'cpIn';
+          svg.appendChild(h);
+        }
+      });
+    }
+
+    inner.appendChild(svg);
+  }
+
+  function applyElementStyles(dom, el) {
+    // ── Component instance: resolve through override cascade ──
+    // Instances carry mainId; we merge main → variant → overrides → slots
+    // before doing any rendering. Main components render as-is.
+    if (el.mainId && window.Components) {
+      el = Components.resolve(el);
+    }
+    const scale = currentZoom / 100;
+
+    // Tag the DOM node with the element type so CSS selectors can target it
+    dom.dataset.type = el.type;
+
+    // ── Hit-target geometry (Canvas 2D overlay owns ALL visuals) ──────────
+    // The DOM div is a transparent hit-target only. It must match the
+    // canvas-painted bounding box so clicks/drags/resizes land correctly.
+    //
+    // Hit-target geometry matches the overlay: translate to x/y, then rotate/flip
+    // around the box center. Do NOT set opacity on the div — overlay uses
+    // globalAlpha and a DOM opacity would composite twice.
+    // Rotate/flip the hit-target to match CanvasOverlay so clicks land on the visual.
+    dom.style.setProperty('--el-w',  el.width  + 'px');
+    dom.style.setProperty('--el-h',  el.height + 'px');
+    dom.style.opacity   = '';   // always unset — canvas owns alpha
+    dom.style.transformOrigin = 'center center';
+    dom.style.transform = _elBoxTransform(el.x, el.y, el);
+
+    // Visibility — hidden elements are suppressed in canvas render already;
+    // keep the DOM div present (for layer panel interaction) but mark it so
+    // the canvas skips it. No opacity manipulation here.
+    dom.style.display  = '';
+    if (el.visible === false) {
+      dom.dataset.hidden = 'true';
+    } else {
+      delete dom.dataset.hidden;
+    }
+
+    // Locked — prevent interaction
+    if (el.locked) {
+      dom.dataset.locked = 'true';
+      dom.style.cursor   = 'not-allowed';
+    } else {
+      delete dom.dataset.locked;
+      dom.style.cursor   = '';
+    }
+
+    // Component instance gets a subtle purple selection ring
+    if (el.mainId) {
+      dom.dataset.instance = 'true';
+    } else {
+      delete dom.dataset.instance;
+    }
+    if (el._isMain) {
+      dom.dataset.mainComp = 'true';
+    } else {
+      delete dom.dataset.mainComp;
+    }
+
+    // ── Inner element: canvas overlay path vs. DOM fallback ────────────────
+    const inner = dom.querySelector('.el-inner');
+    if (!inner) return;
+
+    // ── CANVAS OVERLAY PATH ─────────────────────────
+    // CanvasOverlay owns ALL visual rendering. The DOM <div> is a transparent
+    // hit-target only — no fills, no borders, no shadows, no clip-paths.
+    //
+    // The inner must be COMPLETELY EMPTY of visual styles; any CSS left on it
+    // (background, border, box-shadow, clipPath, opacity) will paint a ghost
+    // layer that bleeds through or doubles the canvas-painted result,
+    // causing colour-shift, fringe artefacts, and incorrect opacity at zoom.
+    if (globalThis.CanvasOverlay) {
+      if (el.type === 'video' && el.src) {
+        _mountCanvasVideo(inner, el);
+        return;
+      }
+      const isFormEl = window.Forms && Forms.isFormType(el.type);
+      if (isFormEl) {
+        const interactive = State.get('viewMode') === 'proto';
+        Forms.mountOnCanvas(inner, el, interactive);
+        return;
+      }
+      inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;clip-path:none !important;opacity:1 !important;';
+      inner.innerHTML = '';
+      const inPenEdit = State.get('tool') === 'pen-edit'
+        && State.get('selectedElementId') === el.id
+        && el.type === 'pen';
+      if (inPenEdit) {
+        inner.style.pointerEvents = 'auto';
+        inner.style.overflow = 'visible';
+        inner.style.zIndex = '5001';
+        _mountPenEditHandles(inner, el, { handlesOnly: true });
+      }
+      return;
+    }
+
+    // ── DOM FALLBACK PATH (no CanvasOverlay) ─────────────────────────────
+    // Reached only when CanvasOverlay is unavailable. Applies all CSS visuals
+    // directly to the inner div — the legacy approach.
+    inner.style.cssText = '';
+    inner.style.width        = '100%';
+    inner.style.height       = '100%';
+    inner.style.boxSizing    = 'border-box';
+
+    // ── Fill: solid or gradient ──
+    if (el.fillType === 'linear' && el.gradient) {
+      const stops = (el.gradient.stops || [])
+        .map(s => `${s.color} ${s.position}%`).join(', ');
+      inner.style.background = `linear-gradient(${el.gradient.angle || 90}deg, ${stops})`;
+    } else if (el.fillType === 'radial' && el.gradient) {
+      const stops = (el.gradient.stops || [])
+        .map(s => `${s.color} ${s.position}%`).join(', ');
+      inner.style.background = `radial-gradient(circle at center, ${stops})`;
+    } else {
+      const f = el.fill || 'transparent';
+      inner.style.background = f.startsWith('--') ? `var(${f})` : f;
+    }
+
+    inner.style.borderRadius = (el.borderRadius || 0) + 'px';
+    inner.style.border       = el.borderWidth ? `${el.borderWidth}px solid ${el.borderColor}` : 'none';
+    inner.style.padding      = (el.padding || 0) + 'px';
+    inner.style.overflow     = 'hidden';
+    inner.style.mixBlendMode = el.blendMode || 'normal';
+
+    // ── Clip mask ──
+    if (el.clipMask === 'ellipse') {
+      inner.style.clipPath = 'ellipse(50% 50% at 50% 50%)';
+    } else if (el.clipMask === 'circle') {
+      inner.style.clipPath = 'circle(50% at 50% 50%)';
+    } else if (el.clipMask === 'inset') {
+      const r = el.clipInset || 0;
+      inner.style.clipPath = `inset(${r}px round ${el.borderRadius || 0}px)`;
+    } else if (el.clipMask === 'diamond') {
+      inner.style.clipPath = 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
+    } else if (el.clipMask === 'triangle') {
+      inner.style.clipPath = 'polygon(50% 0%, 100% 100%, 0% 100%)';
+    } else if (el.clipMask === 'hexagon') {
+      inner.style.clipPath = 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)';
+    } else {
+      inner.style.clipPath = '';
+    }
+
+    // ── Shadow: legacy single + new multi-shadow array ──
+    const allShadows = [];
+    if (el.shadow && el.shadow.blur) allShadows.push(el.shadow);
+    if (el.shadows && el.shadows.length) {
+      el.shadows.forEach(s => { if (s.enabled !== false) allShadows.push(s); });
+    }
+    if (allShadows.length) {
+      const dropShadows = allShadows.filter(s => !s.inner);
+      const innerShadows = allShadows.filter(s => s.inner);
+      const parts = [
+        ...dropShadows.map(s => `${s.x}px ${s.y}px ${s.blur}px ${s.spread || 0}px ${s.color}`),
+        ...innerShadows.map(s => `inset ${s.x}px ${s.y}px ${s.blur}px ${s.spread || 0}px ${s.color}`),
+      ];
+      inner.style.boxShadow = parts.join(', ');
+    } else {
+      inner.style.boxShadow = '';
+    }
+
+    // Shared text style helper
+    const textColor = el.textColor || '#111827';
+    const textAlign = el.textAlign || 'left';
+    const alignItems = textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start';
+
+    function _applyTextSpanStyles(span) {
+      span.style.fontFamily            = el.fontFamily;
+      span.style.fontSize              = el.fontSize + 'px';
+      span.style.fontWeight            = el.fontWeight;
+      span.style.lineHeight            = el.lineHeight;
+      span.style.letterSpacing         = el.letterSpacing + 'px';
+      span.style.textAlign             = textAlign;
+      span.style.width                 = '100%';
+      // ── Text Engine: no OpenType features ──────────────────────────
+      span.style.fontFeatureSettings   = '"kern" 0, "liga" 0, "calt" 0';
+      // ── Variable font axes ──────────────────────────────────────────
+      span.style.fontVariationSettings = TextEngine.buildVariationSettings(el);
+      // ── No wrapping engine ──────────────────────────────────────────
+      span.style.wordBreak             = 'normal';
+      span.style.overflowWrap          = 'normal';
+      span.style.whiteSpace            = el.textWrap === true ? 'pre-wrap' : 'pre';
+      if (el.italic)        span.style.fontStyle      = 'italic';
+      if (el.underline)     span.style.textDecoration = 'underline';
+      if (el.strikethrough) span.style.textDecoration = (el.underline ? 'underline ' : '') + 'line-through';
+      if (el.textTransform && el.textTransform !== 'none') span.style.textTransform = el.textTransform;
+    }
+
+    // Render rich inline text: supports textSpans per-character overrides
+    function _renderRichText(container) {
+      const hasSpans = el.textSpans && el.textSpans.length > 0;
+      if (!hasSpans) {
+        const span = document.createElement('div');
+        _applyTextSpanStyles(span);
+        span.style.color = textColor;
+        span.textContent = el.text || 'Text';
+        container.appendChild(span);
+        return;
+      }
+      const segments = (window.TextStyles && TextStyles.buildSegments)
+        ? TextStyles.buildSegments(el)
+        : [{ text: el.text || '', props: {} }];
+
+      const wrapper = document.createElement('div');
+      _applyTextSpanStyles(wrapper);
+      wrapper.style.color = textColor;
+
+      segments.forEach(seg => {
+        const p = seg.props;
+        const tag = p.link ? 'a' : 'span';
+        const node = document.createElement(tag);
+        if (p.link) { node.href = p.link; node.target = '_blank'; node.style.color = 'inherit'; }
+        if (p.bold)          node.style.fontWeight    = '700';
+        if (p.italic)        node.style.fontStyle     = 'italic';
+        if (p.underline && !p.strike) node.style.textDecoration = 'underline';
+        if (p.strike && !p.underline) node.style.textDecoration = 'line-through';
+        if (p.underline && p.strike)  node.style.textDecoration = 'underline line-through';
+        if (p.color)         node.style.color         = p.color;
+        if (p.highlight)     { node.style.background  = p.highlight; node.style.padding = '0 2px'; node.style.borderRadius = '2px'; }
+        if (p.fontSize)      node.style.fontSize      = p.fontSize + 'px';
+        if (p.fontFamily)    node.style.fontFamily     = p.fontFamily;
+        if (p.code)          { node.style.fontFamily  = 'monospace'; node.style.background = 'rgba(0,0,0,0.06)'; node.style.padding = '0 3px'; node.style.borderRadius = '3px'; }
+        if (p.sup)           node.style.verticalAlign = 'super', node.style.fontSize = '0.75em';
+        if (p.sub)           node.style.verticalAlign = 'sub',   node.style.fontSize = '0.75em';
+        node.textContent = seg.text;
+        wrapper.appendChild(node);
+      });
+      container.appendChild(wrapper);
+    }
+
+    inner.innerHTML = '';
+
+    switch (el.type) {
+     case 'text': {
+  inner.style.background   = 'transparent';
+  inner.style.border       = '1px dashed rgba(26,86,219,0.3)';
+  inner.style.borderRadius = '2px';
+  inner.style.cursor       = 'text';
+  inner.style.display      = 'block';
+  
+  if (typeof TextLayoutEngine !== 'undefined' && TextLayoutEngine) {
+    // Use new engine
+    _renderTextWithEngine(inner, el, null);
+    
+    // Auto-height: measure and update state after render
+    if (el.height === 'auto' || el.height === 0) {
+      requestAnimationFrame(() => {
+        const natural = inner.scrollHeight;
+        if (natural > 0 && natural !== el.height) {
+          State.updateElementSilent(el.id, { height: natural });
+          dom.style.setProperty('--el-h', natural + 'px');
+        }
+      });
+    }
+  } else {
+    // Fallback to your existing rich text rendering
+    _renderRichText(inner);
+  }
+  break;
+}
+      case 'ellipse': {
+  inner.style.borderRadius = '50%';
+  if (el.text) {
+    if (typeof TextLayoutEngine !== 'undefined' && TextLayoutEngine) {
+      _renderTextWithEngine(inner, el, null);
+    } else {
+      const span = document.createElement('div');
+      _applyTextSpanStyles(span);
+      span.style.color = textColor;
+      span.style.textAlign = 'center';
+      span.textContent = el.text;
+      inner.appendChild(span);
+    }
+  }
+  break;
+}
+      case 'image': {
+        if (el.src) {
+          const fit    = el.imageFit || 'cover';
+          const posX   = (el.imageOffsetX ?? 50) + '%';
+          const posY   = (el.imageOffsetY ?? 50) + '%';
+          inner.style.backgroundImage    = `url(${el.src})`;
+          inner.style.backgroundRepeat   = 'no-repeat';
+          inner.style.backgroundPosition = `${posX} ${posY}`;
+          if (fit === 'cover') {
+            inner.style.backgroundSize = 'cover';
+          } else if (fit === 'contain') {
+            inner.style.backgroundSize = 'contain';
+          } else if (fit === 'fill') {
+            inner.style.backgroundSize = '100% 100%';
+          } else if (fit === 'none') {
+            inner.style.backgroundSize = 'auto';
+          } else {
+            inner.style.backgroundSize = fit;
+          }
+        } else {
+          inner.style.background = '#F3F4F6';
+          inner.style.border     = '1px dashed #9CA3AF';
+          inner.style.display    = 'flex';
+          inner.style.alignItems = 'center';
+          inner.style.justifyContent = 'center';
+          inner.style.color      = '#9CA3AF';
+          inner.style.fontSize   = '12px';
+          inner.innerHTML = `<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>`;
+        }
+        break;
+      }
+      case 'lottie': {
+        if (inner.dataset.lottieHost && typeof moreLottie !== 'undefined') moreLottie.destroy(inner);
+        inner.style.overflow = 'hidden';
+        inner.dataset.lottieHost = '1';
+        if (typeof moreLottie !== 'undefined') {
+          moreLottie.mount(inner, el);
+        } else {
+          inner.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#eef2ff;color:#5b21b6;font:12px system-ui,sans-serif;">Lottie</div>';
+        }
+        break;
+      }
+      case 'rect': {
+  if (el.text) {
+    if (typeof TextLayoutEngine !== 'undefined' && TextLayoutEngine) {
+      _renderTextWithEngine(inner, el, null);
+    } else {
+      inner.style.display = 'flex';
+      const vAlign = el.verticalAlign || 'center';
+      inner.style.alignItems = vAlign === 'top' ? 'flex-start' : vAlign === 'bottom' ? 'flex-end' : 'center';
+      inner.style.justifyContent = textAlign === 'center' ? 'center'
+                                 : textAlign === 'right'  ? 'flex-end'
+                                 : 'flex-start';
+      const span = document.createElement('div');
+      _applyTextSpanStyles(span);
+      span.style.color = textColor;
+      span.textContent = el.text || 'Text';
+      inner.appendChild(span);
+    }
+  }
+  _applyAutoLayout(inner, el);
+  break;
+}
+      case 'frame': {
+  inner.style.border = el.borderWidth
+    ? `${el.borderWidth}px solid ${el.borderColor}`
+    : '1px solid #1A56DB';
+  inner.style.borderRadius = (el.borderRadius || 0) + 'px';
+  inner.style.overflow = el.clipContent === false ? 'visible' : 'hidden';
+  
+  if (el.text) {
+    if (typeof TextLayoutEngine !== 'undefined' && TextLayoutEngine) {
+      _renderTextWithEngine(inner, el, null);
+    } else {
+      inner.style.display = 'flex';
+      const vAlignF = el.verticalAlign || 'center';
+      inner.style.alignItems = vAlignF === 'top' ? 'flex-start' : vAlignF === 'bottom' ? 'flex-end' : 'center';
+      inner.style.justifyContent = textAlign === 'center' ? 'center'
+                                 : textAlign === 'right'  ? 'flex-end'
+                                 : 'flex-start';
+      const span = document.createElement('div');
+      _applyTextSpanStyles(span);
+      span.style.color = textColor;
+      span.textContent = el.text;
+      inner.appendChild(span);
+    }
+  }
+  _applyAutoLayout(inner, el);
+  _renderEmbeddedChildren(inner, el);
+  break;
+}
+      case 'group': {
+        // While in group-edit mode, hide the wrapper so only promoted children show
+        if (el._editing) {
+          dom.style.display = 'none';
+          return dom;
+        }
+        dom.style.display = '';
+        // Group: dashed outline, transparent background.
+        // When auto layout is ON children flow as flex items (no absolute pos).
+        // When OFF they are absolutely positioned as before.
+        inner.style.background   = 'transparent';
+        inner.style.border       = 'none';
+        inner.style.overflow     = 'visible';
+
+        const alEnabled = !!(el.autoLayout && el.autoLayout.enabled);
+        if (alEnabled) {
+          inner.style.position = 'relative';
+          _applyAutoLayout(inner, el);
+        } else {
+          inner.style.position = 'relative';
+          inner.style.display  = '';
+        }
+
+        _renderEmbeddedChildren(inner, el);
+        break;
+      }
+      case 'line':
+      case 'arrow': {
+        if (window.ToolsExtra) ToolsExtra.renderLine(inner, el);
+        break;
+      }
+      case 'polygon':
+      case 'star': {
+        if (window.ToolsExtra) ToolsExtra.renderPolygon(inner, el);
+        break;
+      }
+      case 'slice': {
+        if (window.ToolsExtra) ToolsExtra.renderSlice(inner, el);
+        break;
+      }
+      case 'pen': {
+        inner.style.background = 'transparent';
+        inner.style.border     = 'none';
+        inner.style.overflow   = 'visible';
+        if (el.points && el.points.length > 1) {
+          _mountPenEditHandles(inner, el, { handlesOnly: false });
+        }
+        break;
+      }
+      case 'svg': {
+        if (el.svgContent) {
+          inner.style.background = 'transparent';
+          inner.style.border     = 'none';
+          // strokeColor / fill / text color resolve currentColor on Lucide paths.
+          const iconColor = (typeof Geometry !== 'undefined' && Geometry.iconPaintColor)
+            ? Geometry.iconPaintColor(el)
+            : (el.strokeColor || el.textColor || '#111827');
+          inner.style.color = iconColor;
+          inner.innerHTML = (typeof Geometry !== 'undefined' && Geometry.prepareIconSvg)
+            ? Geometry.prepareIconSvg(el.svgContent, el)
+            : el.svgContent;
+          const svgEl = inner.querySelector('svg');
+          if (svgEl) {
+            svgEl.style.width  = '100%';
+            svgEl.style.height = '100%';
+            svgEl.style.color  = iconColor;
+            svgEl.removeAttribute('width');
+            svgEl.removeAttribute('height');
+          }
+        }
+        break;
+      }
+      case 'component': {
+        // ── Component (main or resolved instance) ───────────────
+        // Draw the frame background (already applied above via fill logic).
+        // Then render children absolutely positioned inside.
+        inner.style.overflow  = 'hidden';
+        inner.style.position  = 'relative';
+
+        // Apply auto layout if enabled on the component frame itself
+        if (el.autoLayout && el.autoLayout.enabled) {
+          _applyAutoLayout(inner, el);
+        }
+
+        // ── Direct text on the component element itself ──────────
+        // Handles cases like Button preset where text lives on el.text
+        // rather than as a child element. Only rendered when no children.
+        if (el.text && (!el.children || el.children.length === 0)) {
+          if (typeof TextLayoutEngine !== 'undefined' && TextLayoutEngine) {
+            _renderTextWithEngine(inner, el, null);
+          } else {
+            inner.style.display = 'flex';
+            const vAlign = el.verticalAlign || 'center';
+            inner.style.alignItems = vAlign === 'top' ? 'flex-start' : vAlign === 'bottom' ? 'flex-end' : 'center';
+            inner.style.justifyContent = textAlign === 'center' ? 'center'
+                                       : textAlign === 'right'  ? 'flex-end'
+                                       : 'flex-start';
+            const span = document.createElement('div');
+            _applyTextSpanStyles(span);
+            span.style.color = textColor;
+            span.style.width = '100%';
+            span.textContent = el.text;
+            inner.appendChild(span);
+          }
+        }
+
+        // Render children — same logic as 'group' case
+        const compChildIds = new Set((el.children || []).map(c => c.id));
+        inner.querySelectorAll('[data-child-id]').forEach(n => {
+          if (!compChildIds.has(n.dataset.childId)) n.remove();
+        });
+
+        const alEnabled = !!(el.autoLayout && el.autoLayout.enabled);
+        (el.children || []).forEach(child => {
+          if (child.visible === false) return;
+          let childDom = inner.querySelector(`[data-child-id="${child.id}"]`);
+          if (!childDom) {
+            childDom = document.createElement('div');
+            childDom.dataset.childId = child.id;
+            childDom.style.boxSizing = 'border-box';
+            childDom.style.overflow  = 'hidden';
+            inner.appendChild(childDom);
+          }
+          // Position + sizing via AutoLayout module (handles fixed/fill/hug/stretch)
+          if (window.AutoLayout) {
+            AutoLayout.applyToChild(childDom, child, el);
+          } else if (alEnabled) {
+            childDom.style.position   = 'relative';
+            childDom.style.left       = ''; childDom.style.top = '';
+            childDom.style.flexShrink = '0';
+            childDom.style.width  = child.width  + 'px';
+            childDom.style.height = child.height + 'px';
+          } else {
+            childDom.style.position = 'absolute';
+            childDom.style.left     = child.x + 'px';
+            childDom.style.top      = child.y + 'px';
+            childDom.style.width    = child.width  + 'px';
+            childDom.style.height   = child.height + 'px';
+          }
+          _applyChildVisuals(childDom, child);
+          childDom.style.display = child.visible === false ? 'none' : (childDom.style.display || '');
+        });
+        break;
+      }
+      // -- Form Elements --
+      case 'form-container':
+      case 'form-input':
+      case 'form-textarea':
+      case 'form-select':
+      case 'form-checkbox':
+      case 'form-radio':
+      case 'form-button':
+      case 'form-validation':
+      case 'form-db': {
+        inner.style.background = 'transparent';
+        inner.style.border     = 'none';
+        inner.style.overflow   = 'hidden';
+        if (window.Forms) {
+          Forms.renderFormElement(inner, el);
+        }
+        break;
+      }
+      default: {
+        // rect — apply auto layout OR text flex layout
+        if (el.autoLayout && el.autoLayout.enabled) {
+          _applyAutoLayout(inner, el);
+        } else if (el.text) {
+          if (typeof TextLayoutEngine !== 'undefined' && TextLayoutEngine) {
+            _renderTextWithEngine(inner, el, null);
+          } else {
+            inner.style.display = 'flex';
+            inner.style.alignItems = 'center';
+            inner.style.justifyContent = textAlign === 'center' ? 'center'
+                                       : textAlign === 'right'  ? 'flex-end'
+                                       : 'flex-start';
+            const span = document.createElement('div');
+            _applyTextSpanStyles(span);
+            span.style.color = textColor;
+            span.style.width = '100%';
+            span.textContent = el.text;
+            inner.appendChild(span);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // ── Full re-render from State ──────────────────
+  // ── Chunked render ────────────────────────────────────────────────────────
+  // New DOM nodes are expensive to create. When there are many new elements
+  // (e.g. after a batch addElements call), we spread the work across frames
+  // so the browser stays responsive. Existing DOM nodes are always updated
+  // immediately (cheap — just style writes). Only *new* nodes are chunked.
+  // CHUNK_BUDGET_MS: max ms to spend mounting new nodes per frame.
+  // 8ms leaves headroom for the rest of the frame at 60fps (16ms budget total).
+  const CHUNK_BUDGET_MS = 8;
+  let   _chunkQueue   = []; // [{el, idx}] waiting to be mounted
+  let   _chunkRafId   = null;
+
+  function _flushChunk() {
+    _chunkRafId = null;
+    if (!_chunkQueue.length) return;
+    const deadline = performance.now() + CHUNK_BUDGET_MS;
+    while (_chunkQueue.length && performance.now() < deadline) {
+      const { el, idx } = _chunkQueue.shift();
+      const dom = _renderElementNow(el);
+      dom.style.zIndex = _layerZ(el, idx);
+    }
+    _syncSelectionHighlight();
+    // Only sync viewport culling on the final chunk — avoids O(n) map scan
+    // per batch. Newly mounted off-screen nodes start visible and get culled
+    // at the end, which is the same net result with far fewer iterations.
+    if (!_chunkQueue.length) {
+      _syncViewportCulling();
+      if (globalThis.CanvasOverlay) CanvasOverlay.render();
+    }
+    if (_chunkQueue.length) {
+      _chunkRafId = requestAnimationFrame(_flushChunk);
+    }
+  }
+
+  // ── HTML passthrough (imported templates) ─────────────────────────────
+  // Show the real template HTML on-canvas (clean like Preview). Canvas element
+  // conversion alone cannot preserve flex/grid, so we keep the iframe for paint
+  // and edit text/images in-place via an injected bridge. Structural canvas
+  // tools still work after convertPassthroughToLayers().
+  let _passthroughIframe = null;
+  let _passthroughHash   = '';
+  let _passthroughEditWired = false;
+
+  function _isPassthroughMode() {
+    // Live HTML is the only site surface when present (ignore legacy dirty flag).
+    if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml) {
+      return SiteTruth.hasLiveHtml();
+    }
+    return typeof State !== 'undefined' && !!State.get('rawPageHtml');
+  }
+
+  function _passthroughCacheKey(html) {
+    const from = (typeof TemplateNav !== 'undefined' && TemplateNav.getCurrentSlug)
+      ? TemplateNav.getCurrentSlug() : '';
+    const resp = (typeof HtmlResponsive !== 'undefined' && HtmlResponsive.fingerprint)
+      ? HtmlResponsive.fingerprint(HtmlResponsive.getMap())
+      : '';
+    return from + '\0' + html + '\0' + resp;
+  }
+
+  function _hashPassthroughHtml(html) {
+    const key = _passthroughCacheKey(html);
+    let h = 0;
+    for (let i = 0; i < key.length; i++) {
+      h = ((h << 5) - h + key.charCodeAt(i)) | 0;
+    }
+    return String(h);
+  }
+
+  function invalidatePassthrough() {
+    _passthroughHash = '';
+    if (_isPassthroughMode()) _syncPassthrough();
+    else _clearPassthrough();
+  }
+
+  function _clearPassthrough() {
+    if (surface) surface.classList.remove('canvas-passthrough-mode');
+    if (_passthroughIframe) {
+      _passthroughIframe.remove();
+      _passthroughIframe = null;
+    }
+    _passthroughHash = '';
+    const leftover = surface && surface.querySelector('#canvas-passthrough');
+    if (leftover) leftover.remove();
+    const overlay = document.getElementById('canvas-overlay');
+    if (overlay) {
+      // Paint layer must NEVER capture hits — it sits at z-index 4000 above
+      // transparent .canvas-element hit-targets. Clearing pointerEvents to ''
+      // restores the canvas default (auto) and kills select/drag/resize/dbl-click.
+      overlay.style.visibility = '';
+      overlay.style.pointerEvents = 'none';
+    }
+    if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.onPassthroughExit) {
+      HtmlWebEdit.onPassthroughExit();
+    }
+  }
+
+  function _buildCanvasEditBridgeScript() {
+    if (typeof TemplateNav !== 'undefined' && TemplateNav.buildCanvasEditBridgeScript) {
+      return TemplateNav.buildCanvasEditBridgeScript();
+    }
+    return '';
+  }
+
+  function _wirePassthroughEditMessages() {
+    if (_passthroughEditWired) return;
+    _passthroughEditWired = true;
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data !== 'object') return;
+      if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.handleMessage && HtmlWebEdit.handleMessage(e.data)) {
+        return;
+      }
+      if (e.data.type === 'more:html-edit' && typeof e.data.html === 'string') {
+        if (!_isPassthroughMode()) return;
+        var next = e.data.html;
+        if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.prepareTemplateHtml) {
+          next = HtmlWebEdit.prepareTemplateHtml(next);
+        }
+        if (next.indexOf('<!DOCTYPE') !== 0 && next.indexOf('<html') === -1) {
+          next = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"></head><body>' + next + '</body></html>';
+        } else if (next.indexOf('<!DOCTYPE') !== 0) {
+          next = '<!DOCTYPE html>' + next;
+        }
+        State.set('rawPageHtml', next);
+        State.set('rawPageHtmlDirty', false);
+        var pg = State.getActivePage && State.getActivePage();
+        if (pg) {
+          pg.rawPageHtml = next;
+          pg.rawPageHtmlDirty = false;
+          if (pg.slug && typeof TemplateNav !== 'undefined' && TemplateNav.syncBundlePageHtml) {
+            TemplateNav.syncBundlePageHtml(pg.slug, next);
+          }
+        }
+        if (typeof TemplateImages !== 'undefined' && TemplateImages.renderPanel) {
+          TemplateImages.renderPanel();
+        }
+        if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) {
+          CanvasPreview.syncNow();
+        }
+        if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.renderPanel) {
+          HtmlWebEdit.renderPanel();
+        }
+        return;
+      }
+      if (e.data.type === 'more:pick-image' && e.data.slot) {
+        if (typeof TemplateImages !== 'undefined' && TemplateImages.replaceSlotFromFile) {
+          TemplateImages.replaceSlotFromFile(e.data.slot);
+        }
+        return;
+      }
+      if (e.data.type === 'more:canvas-context') {
+        var iframe = document.getElementById('canvas-passthrough');
+        if (!iframe) return;
+        var rect = iframe.getBoundingClientRect();
+        var iw = iframe.clientWidth || rect.width || 1;
+        var ih = iframe.clientHeight || rect.height || 1;
+        var sx = rect.width / iw;
+        var sy = rect.height / ih;
+        showContextMenu({
+          clientX: rect.left + (Number(e.data.x) || 0) * sx,
+          clientY: rect.top + (Number(e.data.y) || 0) * sy,
+          preventDefault: function () {},
+          stopPropagation: function () {}
+        }, null, {
+          page: true,
+          htmlDelete: !!e.data.hasSelection,
+          imageSrc: e.data.imageSrc || '',
+          imageSlot: e.data.imageSlot || '',
+        });
+        return;
+      }
+      if (e.data.type === 'more:html-selected-count') {
+        const n = Number(e.data.count) || 0;
+        if (typeof UI !== 'undefined') {
+          UI.showToast(n ? (n + (n === 1 ? ' element selected' : ' elements selected')) : 'Nothing to select');
+        }
+      }
+    });
+  }
+
+  function convertPassthroughToLayers() {
+    // Never replace live HTML in place — freeform is a separate page.
+    if (typeof SiteTruth !== 'undefined' && SiteTruth.duplicateAsFreeform) {
+      SiteTruth.duplicateAsFreeform();
+      return true;
+    }
+    if (typeof UI !== 'undefined') {
+      UI.showToast('Live HTML is the site — use Duplicate as freeform for a layers copy', true);
+    }
+    return false;
+  }
+
+  /**
+   * Live HTML is never abandoned on the same page; heal legacy dirty flags.
+   */
+  function restorePassthroughHtml() {
+    if (typeof SiteTruth !== 'undefined' && SiteTruth.healDirtyFlags) {
+      SiteTruth.healDirtyFlags();
+    }
+    if (typeof State !== 'undefined') {
+      State.set('rawPageHtmlDirty', false);
+      const pg = State.getActivePage && State.getActivePage();
+      if (pg) pg.rawPageHtmlDirty = false;
+    }
+    invalidatePassthrough();
+    renderAll();
+    if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.onPassthroughEnter) {
+      HtmlWebEdit.onPassthroughEnter();
+    }
+    if (typeof CanvasModeBadge !== 'undefined') {
+      if (CanvasModeBadge.hideFidelityBanner) CanvasModeBadge.hideFidelityBanner();
+      if (CanvasModeBadge.update) CanvasModeBadge.update();
+    }
+    if (typeof UI !== 'undefined') {
+      UI.showToast('Live HTML is already the canvas');
+    }
+    return true;
+  }
+
+  /**
+   * Live HTML occupies the frame only. Shrink a shell that was sized to
+   * hidden layer bounds and bring that page back into the viewport.
+   */
+  function _fitPassthroughShell(fw, fh) {
+    if (!zoomShell || !frame || !viewport) return;
+    const scale = currentZoom / 100;
+    const PAD = 600;
+    const scaledW = Math.round(fw * scale);
+    const scaledH = Math.round(fh * scale);
+    const prevH = parseFloat(zoomShell.style.height) || 0;
+    zoomShell.style.position = 'absolute';
+    zoomShell.style.left = PAD + 'px';
+    zoomShell.style.top = PAD + 'px';
+    zoomShell.style.width = scaledW + 'px';
+    zoomShell.style.height = scaledH + 'px';
+    zoomShell.style.overflow = 'hidden';
+    frame.style.width = (scaledW + PAD * 2) + 'px';
+    frame.style.height = (scaledH + PAD * 2) + 'px';
+    if (prevH > scaledH + 40) {
+      viewport.scrollLeft = Math.max(0, (frame.offsetWidth - viewport.clientWidth) / 2);
+      viewport.scrollTop = Math.max(0, (frame.offsetHeight - viewport.clientHeight) / 2);
+    }
+  }
+
+  function _syncPassthrough() {
+    if (!surface) return;
+    _wirePassthroughEditMessages();
+    const html = State.get('rawPageHtml');
+    const fw = State.get('frameWidth')  || 1440;
+    const fh = State.get('frameHeight') || 900;
+
+    surface.style.width  = fw + 'px';
+    surface.style.height = fh + 'px';
+    surface.classList.add('canvas-passthrough-mode');
+
+    const hash = _hashPassthroughHtml(html);
+    const htmlChanged = hash !== _passthroughHash;
+    if (htmlChanged) _passthroughHash = hash;
+
+    let created = false;
+    if (!_passthroughIframe) {
+      created = true;
+      _passthroughIframe = document.createElement('iframe');
+      _passthroughIframe.id = 'canvas-passthrough';
+      _passthroughIframe.title = 'Imported template — click to select, double-click text to edit';
+      _passthroughIframe.setAttribute('allow', 'autoplay');
+      _passthroughIframe.setAttribute('sandbox', 'allow-scripts allow-popups');
+      _passthroughIframe.setAttribute('referrerpolicy', 'no-referrer');
+      surface.appendChild(_passthroughIframe);
+    }
+
+    _passthroughIframe.style.width  = fw + 'px';
+    _passthroughIframe.style.height = fh + 'px';
+    _fitPassthroughShell(fw, fh);
+
+    // Skip full srcdoc reload when HTML is unchanged (zoom/layout/notify churn).
+    if (htmlChanged || created) {
+      var editBridge = _buildCanvasEditBridgeScript();
+      var guard = (typeof TemplateNav !== 'undefined' && TemplateNav.buildHardNavGuardScript)
+        ? TemplateNav.buildHardNavGuardScript() : '';
+      var doc = html;
+      if (typeof TemplateNav !== 'undefined' && TemplateNav.prepareEditorIframeHtml) {
+        // Edit/select bridge first so it can stopPropagation before nav navigates.
+        doc = TemplateNav.prepareEditorIframeHtml(html, guard, { prepend: editBridge });
+      }
+      if (typeof HtmlResponsive !== 'undefined' && HtmlResponsive.injectIntoHtml) {
+        doc = HtmlResponsive.injectIntoHtml(doc);
+      }
+      doc = _enableCanvasVideos(doc);
+      _passthroughIframe.removeAttribute('src');
+      _passthroughIframe.srcdoc = doc;
+      _passthroughIframe.onload = function () {
+        try {
+          if (typeof HtmlWebEdit === 'undefined' || !HtmlWebEdit.getSelection) return;
+          var sel = HtmlWebEdit.getSelection();
+          if (!sel || !sel.editId || !_passthroughIframe.contentWindow) return;
+          _passthroughIframe.contentWindow.postMessage(
+            { type: 'more:html-reselect', editId: sel.editId },
+            '*'
+          );
+        } catch (_) { /* ignore */ }
+      };
+    }
+
+    const overlay = document.getElementById('canvas-overlay');
+    if (overlay) {
+      overlay.style.visibility = 'hidden';
+      overlay.style.pointerEvents = 'none';
+    }
+
+    if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.onPassthroughEnter) {
+      HtmlWebEdit.onPassthroughEnter();
+    }
+  }
+
+  function _fitShellToSurface(fw, surfaceH) {
+    if (!zoomShell || !frame) return;
+    const scale = currentZoom / 100;
+    const PAD = 600;
+    const scaledW = Math.round(fw * scale);
+    const scaledH = Math.round(surfaceH * scale);
+    zoomShell.style.width = scaledW + 'px';
+    zoomShell.style.height = scaledH + 'px';
+    frame.style.width = (scaledW + PAD * 2) + 'px';
+    frame.style.height = (scaledH + PAD * 2) + 'px';
+  }
+
+  function _renderAllNow() {
+    if (_isPassthroughMode()) {
+      _syncPassthrough();
+      _updateEmptyState();
+      return;
+    }
+    _clearPassthrough();
+
+    const elements   = State.peekElements();
+    const layerOrder = State.getLayerOrder();
+
+    const fw = State.get('frameWidth')  || 1440;
+    const fh = State.get('frameHeight') || 900;
+    // Use the real bottom edge of all elements so sections positioned below
+    // frameHeight are never clipped by an under-sized surface div.
+    const _maxY   = _contentBottom(elements, fh);
+    const surfaceH = Math.max(fh, _maxY + 80);
+    surface.style.width  = fw + 'px';
+    surface.style.height = surfaceH + 'px';
+    _fitShellToSurface(fw, surfaceH);
+
+    _elDomMap.forEach(dom => _stripLegacyElementChrome(dom));
+
+    // Remove DOM nodes for deleted elements — use cache, not querySelectorAll
+    _elDomMap.forEach((dom, id) => {
+      if (!elements[id]) {
+        dom.remove();
+        _elDomMap.delete(id);
+        _spatialRemove(id, null);  // already removed from elements; just clear bucket
+      }
+    });
+    // Also rebuild spatial index cleanly after deletions
+    _spatialRebuild();
+
+    // Cancel any in-progress chunk render — we're doing a full re-render now
+    if (_chunkRafId) { cancelAnimationFrame(_chunkRafId); _chunkRafId = null; }
+    _chunkQueue = [];
+
+    const newItems    = []; // elements that need a new DOM node
+    const updateItems = []; // elements whose DOM node already exists
+
+    // ── Reorder-only fast path ──────────────────────────────────────────────
+    // If the set of elements hasn't changed (same count, no new/deleted ids) and
+    // only the layer order shifted, skip _renderElementNow entirely — just patch zIndex.
+    const currentLayerKey = layerOrder.join(',');
+    const elementCount    = Object.keys(elements).length;
+    const isReorderOnly   = (
+      elementCount === _lastElementCount &&
+      currentLayerKey !== _lastLayerOrderKey &&
+      layerOrder.every(id => _elDomMap.has(id))
+    );
+    _lastLayerOrderKey = currentLayerKey;
+    _lastElementCount  = elementCount;
+
+    if (isReorderOnly) {
+      // Only zIndex writes needed — no layout, no style recalc
+      layerOrder.forEach((id, idx) => {
+        const dom = _elDomMap.get(id);
+        if (dom) dom.style.zIndex = _layerZ(elements[id], idx);
+      });
+      _syncSelectionHighlight();
+      _syncViewportCulling();
+      _updateEmptyState();
+      if (globalThis.CanvasOverlay) CanvasOverlay.render();
+      return;
+    }
+    // ── End reorder-only fast path ──────────────────────────────────────────
+
+    layerOrder.forEach((id, idx) => {
+      const el = elements[id];
+      if (!el) return;
+      if (id === _editingElementId) {
+        const dom = _elDomMap.get(id);  // O(1) cache lookup
+        if (dom) dom.style.zIndex = _layerZ(el, idx);
+        return;
+      }
+      const existing = _elDomMap.get(id);  // O(1) cache lookup
+      if (existing) {
+        updateItems.push({ el, idx });
+      } else {
+        newItems.push({ el, idx });
+      }
+    });
+
+    // Always update existing nodes immediately — they're just style writes, very cheap
+    updateItems.forEach(({ el, idx }) => {
+      const dom = _renderElementNow(el);
+      dom.style.zIndex = _layerZ(el, idx);
+    });
+
+    // For new nodes: render the first chunk immediately (viewport-visible ones first),
+    // then spread the rest across frames
+    const vp = _getViewportBounds();
+    const visible = newItems.filter(({ el }) => _inViewport(_layoutEl(el), vp));
+    const offscreen = newItems.filter(({ el }) => !_inViewport(_layoutEl(el), vp));
+
+    // Render visible new nodes immediately so the user sees content at once
+    visible.forEach(({ el, idx }) => {
+      const dom = _renderElementNow(el);
+      dom.style.zIndex = _layerZ(el, idx);
+    });
+
+    // Chunk off-screen new nodes across subsequent frames
+    _chunkQueue = offscreen;
+    if (_chunkQueue.length) {
+      _chunkRafId = requestAnimationFrame(_flushChunk);
+    }
+
+    _syncSelectionHighlight();
+    _syncAllMotionMarkers();
+    _syncViewportCulling();
+    _updateEmptyState();
+    if (globalThis.CanvasOverlay) CanvasOverlay.render();
+  }
+
+  // ── Public render API (goes through rAF scheduler) ─────────────────────────
+  function renderAll() {
+    _scheduleFullRender();
+  }
+
+  function markDirty(id) {
+    if (!id) _scheduleFullRender();
+    else _scheduleDirty(id);
+  }
+
+  function renderElement(el) {
+    if (el && el.id) {
+      const dom = _renderElementNow(el);
+      _cullElement(el.id);
+      _paintDirty([el.id]);
+      return dom;
+    }
+    _scheduleFullRender();
+    return _renderElementNow(el);
+  }
+
+  // ── Selection ────────────────────────────────
+  function selectElement(id) {
+    _initModules();
+    State.selectElement(id);
+    _syncSelectionHighlight();
+  }
+
+  let _prevSelectedIds = [];
+
+  function _syncSelectionHighlight() {
+    const ids = State.getSelectedIds();
+    const idsSet = new Set(ids);
+    const prevSet = new Set(_prevSelectedIds);
+
+    // Only touch nodes whose selection state actually changed — O(changed) not O(all)
+    const toDeselect = _prevSelectedIds.filter(id => !idsSet.has(id));
+    const toSelect   = ids.filter(id => !prevSet.has(id));
+
+    toDeselect.forEach(id => {
+      const dom = _elDomMap.get(id);
+      if (dom) dom.classList.remove('selected', 'has-motion-applied');
+    });
+    toSelect.forEach(id => {
+      const dom = _elDomMap.get(id);
+      if (dom) dom.classList.add('selected');
+    });
+
+    ids.forEach(id => {
+      const dom = _elDomMap.get(id);
+      if (!dom) return;
+      const el = State.getElement(id);
+      const applied = (typeof MotionPresets !== 'undefined' && MotionPresets.resolveApplied)
+        ? MotionPresets.resolveApplied(el) : [];
+      const hasMotion = applied.length || (el && el.motion && el.motion.tracks && el.motion.tracks.length);
+      if (hasMotion) dom.classList.add('has-motion-applied');
+      else dom.classList.remove('has-motion-applied');
+    });
+
+    _prevSelectedIds = ids;
+    _positionSelChrome();
+  }
+
+  // ── Drag-box (marquee) selection ──────────────
+  let isMarquee   = false;
+  let marqueeEl   = null;
+  let marqueeStart = { x: 0, y: 0 };
+
+  // ── Bind events to an element DOM node ───────
+  function bindElementEvents(dom) {
+    dom.addEventListener('mousedown', function (e) {
+      if (State.get('tool') === 'pen-edit' && e.target.dataset && e.target.dataset.handleType) {
+        e.stopPropagation();
+        startPen(e);
+        return;
+      }
+      if (State.get('tool') === 'pen-edit' && (e.target.tagName === 'path' || e.target.tagName === 'svg')) {
+        e.stopPropagation();
+        startPen(e);
+        return;
+      }
+
+      if (State.get('tool') !== 'select') return;
+      e.stopPropagation();
+
+      if (e.shiftKey) {
+        State.toggleSelectElement(this.dataset.elementId);
+        _syncSelectionHighlight();
+        return;
+      }
+
+      selectElement(this.dataset.elementId);
+      const elCheck = State.getElement(this.dataset.elementId);
+      if (elCheck && elCheck.locked) return; // locked — no drag
+      startDrag(e, this);
+    });
+
+    dom.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      selectElement(this.dataset.elementId);
+      showContextMenu(e, this.dataset.elementId);
+    });
+
+    dom.addEventListener('dblclick', function (e) {
+      const el = State.getElement(this.dataset.elementId);
+      if (!el) return;
+      if (el.locked) return;
+      if (el.type === 'group') {
+        e.stopPropagation();
+        if ((el.children || []).length) {
+          if (State.enterGroupEdit(el.id)) {
+            renderAll();
+            _showGroupEditOverlay(el.id);
+            // Select first child
+            const promoted = State.getLayerOrder().filter(id => {
+              const e2 = State.getElement(id);
+              return e2 && e2._groupId === el.id;
+            });
+            if (promoted.length) selectElement(promoted[0]);
+            UI.showToast('Double-click to edit children · Esc to exit group');
+          }
+        }
+        return;
+      }
+      if (el.type === 'image') {
+        _promptImageFile(el.id);
+      } else if (el.type === 'lottie') {
+        _promptLottieFile(el.id);
+      } else if (el.type === 'pen') {
+        e.stopPropagation();
+        enterPenEditMode(el.id);
+      } else if (el.type === 'component' && el.children && el.children.length > 0) {
+        // Component with children — double-click does nothing at the top level.
+        // To edit a child's text, double-click the child directly (future: child select mode).
+        e.stopPropagation();
+        UI.showToast('Double-click a child element to edit its content');
+      } else {
+        startInlineEdit(this, el);
+      }
+    });
+  }
+
+  // ── Drag ─────────────────────────────────────
+  function startDrag(e, dom) {
+    if (e.button !== 0) return;
+    isDragging = true;
+    dragEl     = dom;
+    dragElId   = dom.dataset.elementId;
+    const el   = State.getElement(dragElId);
+    if (!el) { isDragging = false; return; } // guard: stale DOM node
+    // Snapshot BEFORE silent moves — pushing on mouseup captured the moved state
+    // and made Undo jump past the AI layout (elements looked like they vanished).
+    if (State.pushHistory) State.pushHistory();
+    const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
+      ? CanvasFeatures.getResolvedLayout(el) : el;
+    dragOrigX  = resolved.x;
+    dragOrigY  = resolved.y;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+
+    // Capture origins for every selected element (for group drag)
+    dragGroupOrig = {};
+    State.getSelectedIds().forEach(id => {
+      const sEl = State.getElement(id);
+      if (sEl) {
+        const r = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
+          ? CanvasFeatures.getResolvedLayout(sEl) : sEl;
+        dragGroupOrig[id] = { x: r.x, y: r.y };
+      }
+    });
+    // Ensure dragged element is always in the group
+    dragGroupOrig[dragElId] = { x: dragOrigX, y: dragOrigY };
+
+    dom.style.cursor = 'grabbing';
+    dom.style.willChange = 'transform'; // promote to compositor layer during drag
+    e.preventDefault();
+  }
+
+  // ── Resize ───────────────────────────────────
+  function startResize(e, elementId, handleName) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    isResizing   = true;
+    resizeId     = elementId;
+    resizeHandle = handleName || (e.target && e.target.dataset && e.target.dataset.handle) || 'se';
+    const el     = State.getElement(resizeId);
+    if (!el) { isResizing = false; return; }
+    if (State.pushHistory) State.pushHistory();
+    const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
+      ? CanvasFeatures.getResolvedLayout(el) : el;
+    resizeStart  = { x: e.clientX, y: e.clientY };
+    resizeOrig   = { x: resolved.x, y: resolved.y, width: resolved.width, height: resolved.height };
+    // Capture current aspect ratio — used when Shift is held during drag
+    resizeAspect = el.width / (el.height || 1);
+    const resizeDom = _elDomMap.get(resizeId)  // O(1) cache;
+    if (resizeDom) resizeDom.style.willChange = 'transform';
+    selectElement(resizeId);
+  }
+
+  // ── Rotate ───────────────────────────────────
+  function startRotate(e, elementId) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const id = elementId;
+    let el = State.getElement(id);
+    if (!el) return;
+    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
+      el = CanvasFeatures.resolveElement(el);
+    }
+
+    isRotating    = true;
+    rotateId      = id;
+    rotateOrigDeg = el.rotation || 0;
+
+    // Element center in surface (canvas-space) coords — same origin overlay uses.
+    rotateCenterX = el.x + el.width  / 2;
+    rotateCenterY = el.y + el.height / 2;
+
+    selectElement(id);
+    const rotStartDom = _elDomMap.get(id)  // O(1) cache;
+    if (rotStartDom) rotStartDom.style.willChange = 'transform';
+    document.body.classList.add('is-rotating');
+  }
+
+  // ── Draw ─────────────────────────────────────
+  function startDraw(e) {
+    const tool = State.get('tool');
+    if (tool === 'select' || tool === 'pen' || tool === 'pen-edit' || tool === 'pencil') return;
+    if (typeof SiteTruth !== 'undefined' && SiteTruth.blockFreeformTools()) return;
+    if (e.button !== 0) return;
+    e.preventDefault();
+
+    isDrawing = true;
+    const pos = clientToSurface(e.clientX, e.clientY);
+    drawStartX = snap(pos.x);
+    drawStartY = snap(pos.y);
+
+    // Ghost element
+    drawGhost = document.createElement('div');
+    drawGhost.className = 'draw-ghost';
+    drawGhost.style.cssText = `
+      position: absolute;
+      border: 2px dashed #1A56DB;
+      background: rgba(26,86,219,0.08);
+      pointer-events: none;
+      left: ${drawStartX}px;
+      top:  ${drawStartY}px;
+      width: 0px;
+      height: 0px;
+      border-radius: ${tool === 'ellipse' ? '50%' : '0'};
+      opacity: ${(tool === 'line' || tool === 'arrow') ? '0.5' : '1'};
+      z-index: 9999;
+    `;
+    surface.appendChild(drawGhost);
+  }
+
+  function updateDraw(e) {
+    if (!isDrawing || !drawGhost) return;
+    const pos  = clientToSurface(e.clientX, e.clientY);
+    const curX = snap(pos.x);
+    const curY = snap(pos.y);
+
+    const x = Math.min(drawStartX, curX);
+    const y = Math.min(drawStartY, curY);
+    const w = Math.abs(curX - drawStartX);
+    const h = Math.abs(curY - drawStartY);
+
+    drawGhost.style.left   = x + 'px';
+    drawGhost.style.top    = y + 'px';
+    drawGhost.style.width  = w + 'px';
+    drawGhost.style.height = h + 'px';
+  }
+
+  function finishDraw(e) {
+    if (!isDrawing) return;
+    isDrawing = false;
+
+    if (drawGhost) { drawGhost.remove(); drawGhost = null; }
+
+    const tool = State.get('tool');
+    const pos  = clientToSurface(e.clientX, e.clientY);
+    const endX = snap(pos.x);
+    const endY = snap(pos.y);
+
+    let x = Math.min(drawStartX, endX);
+    let y = Math.min(drawStartY, endY);
+    let w = Math.abs(endX - drawStartX);
+    let h = Math.abs(endY - drawStartY);
+
+    // Minimum size
+    if (w < 10) w = 120;
+    if (h < 10) h = 80;
+
+    const typeMap = {
+      rect:      'rect',
+      ellipse:   'ellipse',
+      text:      'text',
+      frame:     'frame',
+      image:     'image',
+      lottie:    'lottie',
+      component: 'component',
+      line:      'line',
+      arrow:     'arrow',
+      polygon:   'polygon',
+      star:      'star',
+      slice:     'slice',
+    };
+
+    const defaults = {
+      rect:      { fill: '#E5E7EB', borderRadius: 4, borderWidth: 0 },
+      ellipse:   { fill: '#E5E7EB', borderRadius: 0 },
+      text:      { fill: 'transparent', text: 'Double-click to edit', fontSize: 16, borderWidth: 0, height: 40 },
+      frame:     { fill: '#FFFFFF', borderRadius: 0, borderWidth: 1, borderColor: '#1A56DB' },
+      image:     { fill: '#F3F4F6', borderRadius: 4, borderWidth: 0 },
+      lottie:    { fill: '#EEF2FF', borderRadius: 8, borderWidth: 1, borderColor: '#A78BFA', lottieLoop: true, lottieAutoplay: true, lottieSpeed: 1 },
+      component: { fill: '#EEF2FF', borderRadius: 8, borderWidth: 1, borderColor: '#818CF8' },
+      line:      { fill: '#111827', strokeWidth: 2, borderWidth: 0, arrowEnd: false, lineCap: 'round' },
+      arrow:     { fill: '#111827', strokeWidth: 2, borderWidth: 0, arrowEnd: true, arrowStart: false, lineCap: 'round' },
+      polygon:   { fill: '#E5E7EB', borderWidth: 0, sides: 3, polygonType: 'polygon' },
+      star:      { fill: '#FCD34D', borderWidth: 0, polygonType: 'star', starPoints: 5, innerRadius: 40 },
+      slice:     { fill: 'transparent', borderWidth: 0, sliceScale: 1, sliceFormat: 'png' },
+    };
+
+    const extra = defaults[tool] || {};
+    if (tool === 'text'  && h < 40) h = 40;
+    if ((tool === 'line' || tool === 'arrow') && h < 4) h = 4;
+
+    const el = State.addElement({
+      type:   typeMap[tool] || tool,
+      label:  _labelForTool(tool),
+      x, y, w, // note: addElement uses width/height
+      width: w,
+      height: h,
+      ...extra,
+    });
+
+    selectElement(el.id);
+
+    // If user drew an image element, immediately open file picker
+    if (tool === 'image') {
+      _promptImageFile(el.id);
+    } else if (tool === 'lottie') {
+      _promptLottieFile(el.id);
+    }
+
+    // Switch back to select after drawing
+    window.Panel && Panel.setTool('select');
+  }
+
+  function _labelForTool(tool) {
+    const map = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', frame: 'Frame', image: 'Image', lottie: 'Lottie', component: 'Component', pen: 'Path', line: 'Line', arrow: 'Arrow', polygon: 'Polygon', star: 'Star', slice: 'Slice' };
+    return map[tool] || 'Element';
+  }
+
+  // ── Pen tool ─────────────────────────────────
+  let penPoints   = [];
+  let penAbsolute = []; // absolute canvas coords for bbox calculation
+  let penEl       = null;
+  let isPenMode   = false;
+  let _penDragStart = null;   // { abs, pointIndex } for drag-to-curve
+  let _penPreviewLine = null; // live DOM preview SVG while placing
+  let _penHoverClose  = false; // true when cursor is near first point (close indicator)
+
+  // pen-edit mode: drag anchor/handle on existing path
+  let _penEditDrag = null; // { elementId, pointIndex, handleType }
+  let _penSelectedAnchor = null; // index of anchor selected in pen-edit (for delete)
+
+  // ── Pencil (freehand) ──────────────────────────
+  let _pencilActive = false;
+  let _pencilPoints = []; // raw mouse points
+  let _pencilEl     = null;
+
+  function _penBuildPath(absolutePoints) {
+    // absolutePoints: [{x,y,cpIn?,cpOut?}]
+    if (!absolutePoints.length) return { points: [], x: 0, y: 0, width: 1, height: 1 };
+    const xs = absolutePoints.map(p => {
+      const vals = [p.x];
+      if (p.cpIn)  { vals.push(p.cpIn.x);  }
+      if (p.cpOut) { vals.push(p.cpOut.x); }
+      return vals;
+    }).flat();
+    const ys = absolutePoints.map(p => {
+      const vals = [p.y];
+      if (p.cpIn)  { vals.push(p.cpIn.y);  }
+      if (p.cpOut) { vals.push(p.cpOut.y); }
+      return vals;
+    }).flat();
+    const minX = Math.min(...xs), minY = Math.min(...ys);
+    const maxX = Math.max(...xs), maxY = Math.max(...ys);
+    const relPoints = absolutePoints.map(p => ({
+      x: p.x - minX, y: p.y - minY,
+      ...(p.cpIn  ? { cpIn:  { x: p.cpIn.x  - minX, y: p.cpIn.y  - minY } } : {}),
+      ...(p.cpOut ? { cpOut: { x: p.cpOut.x - minX, y: p.cpOut.y - minY } } : {}),
+    }));
+    return { points: relPoints, x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+  }
+
+  function _removePenPreview() {
+    if (_penPreviewLine) { _penPreviewLine.remove(); _penPreviewLine = null; }
+  }
+
+  // Build a live preview SVG overlay showing:
+  //  - the committed path so far
+  //  - a dashed curve from the last anchor to the cursor (using last cpOut if any)
+  //  - a close-circle indicator when near first anchor
+  function _updatePenPreview(cursorX, cursorY) {
+    _removePenPreview();
+    if (!penAbsolute.length) return;
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:99998;';
+
+    const zs = currentZoom / 100; // zoom scale
+    const sw  = Math.max(1.5, 1.5 / zs);  // stroke width — always visually ~1.5px
+    const dsw = Math.max(1,   1   / zs);  // dashed preview line
+    const dotr = Math.max(4,  4   / zs);  // cursor dot radius
+    const ringr = Math.max(8, 8   / zs);  // close-path ring radius
+    const hdotr = Math.max(3, 3   / zs);  // handle dot radius
+    const dashArr = `${Math.max(4, 4/zs)},${Math.max(3, 3/zs)}`;
+
+    // Draw committed segments of the in-progress path
+    if (penAbsolute.length > 1) {
+      let d = '';
+      penAbsolute.forEach((p, i) => {
+        if (i === 0) { d += `M${p.x},${p.y}`; return; }
+        const prev = penAbsolute[i - 1];
+        const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
+        const cp1y = (prev.cpOut && prev.cpOut.y != null) ? prev.cpOut.y : prev.y;
+        const cp2x = (p.cpIn  && p.cpIn.x  != null) ? p.cpIn.x  : p.x;
+        const cp2y = (p.cpIn  && p.cpIn.y  != null) ? p.cpIn.y  : p.y;
+        d += (cp1x === prev.x && cp1y === prev.y && cp2x === p.x && cp2y === p.y)
+          ? ` L${p.x},${p.y}` : ` C${cp1x},${cp1y} ${cp2x},${cp2y} ${p.x},${p.y}`;
+      });
+      const committed = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      committed.setAttribute('d', d);
+      committed.setAttribute('stroke', '#1A56DB');
+      committed.setAttribute('stroke-width', sw);
+      committed.setAttribute('fill', 'none');
+      committed.setAttribute('stroke-linecap', 'round');
+      committed.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(committed);
+    }
+
+    // Dashed preview segment from last point to cursor
+    const last = penAbsolute[penAbsolute.length - 1];
+    const cp1x = (last.cpOut && last.cpOut.x != null) ? last.cpOut.x : last.x;
+    const cp1y = (last.cpOut && last.cpOut.y != null) ? last.cpOut.y : last.y;
+    const preview = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const pD = (cp1x === last.x && cp1y === last.y)
+      ? `M${last.x},${last.y} L${cursorX},${cursorY}`
+      : `M${last.x},${last.y} C${cp1x},${cp1y} ${cursorX},${cursorY} ${cursorX},${cursorY}`;
+    preview.setAttribute('d', pD);
+    preview.setAttribute('stroke', '#1A56DB');
+    preview.setAttribute('stroke-width', dsw);
+    preview.setAttribute('stroke-dasharray', dashArr);
+    preview.setAttribute('fill', 'none');
+    preview.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(preview);
+
+    // Cursor dot
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', cursorX); dot.setAttribute('cy', cursorY); dot.setAttribute('r', dotr);
+    dot.setAttribute('fill', '#1A56DB'); dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', dsw);
+    svg.appendChild(dot);
+
+    // "Close path" circle indicator near first anchor
+    if (penAbsolute.length >= 3) {
+      const first = penAbsolute[0];
+      const dist  = Math.hypot(cursorX - first.x, cursorY - first.y);
+      _penHoverClose = dist < 14 / zs;
+      if (_penHoverClose) {
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('cx', first.x); ring.setAttribute('cy', first.y); ring.setAttribute('r', ringr);
+        ring.setAttribute('fill', 'rgba(26,86,219,0.15)');
+        ring.setAttribute('stroke', '#1A56DB'); ring.setAttribute('stroke-width', dsw);
+        svg.appendChild(ring);
+      }
+    } else {
+      _penHoverClose = false;
+    }
+
+    // Outgoing handle line while drag is active
+    if (_penDragStart && penAbsolute[_penDragStart.pointIndex]) {
+      const anchor = penAbsolute[_penDragStart.pointIndex];
+      if (anchor.cpOut) {
+        const hl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        hl.setAttribute('x1', anchor.x); hl.setAttribute('y1', anchor.y);
+        hl.setAttribute('x2', anchor.cpOut.x); hl.setAttribute('y2', anchor.cpOut.y);
+        hl.setAttribute('stroke', '#1A56DB'); hl.setAttribute('stroke-width', dsw);
+        svg.appendChild(hl);
+        const hd = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        hd.setAttribute('cx', anchor.cpOut.x); hd.setAttribute('cy', anchor.cpOut.y); hd.setAttribute('r', hdotr);
+        hd.setAttribute('fill', '#fff'); hd.setAttribute('stroke', '#1A56DB'); hd.setAttribute('stroke-width', dsw);
+        svg.appendChild(hd);
+      }
+    }
+
+    surface.appendChild(svg);
+    _penPreviewLine = svg;
+  }
+
+  // Ramer–Douglas–Peucker simplification for pencil freehand
+  function _rdp(pts, epsilon) {
+    if (pts.length < 3) return pts.slice();
+    let maxDist = 0, idx = 0;
+    const start = pts[0], end = pts[pts.length - 1];
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const len = Math.hypot(dx, dy);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const dist = len === 0
+        ? Math.hypot(pts[i].x - start.x, pts[i].y - start.y)
+        : Math.abs(dy * pts[i].x - dx * pts[i].y + end.x * start.y - end.y * start.x) / len;
+      if (dist > maxDist) { maxDist = dist; idx = i; }
+    }
+    if (maxDist > epsilon) {
+      const l = _rdp(pts.slice(0, idx + 1), epsilon);
+      const r = _rdp(pts.slice(idx), epsilon);
+      return [...l.slice(0, -1), ...r];
+    }
+    return [start, end];
+  }
+
+  // Convert simplified polyline to smooth bezier points (Catmull-Rom → cubic)
+  function _smoothPath(pts) {
+    if (pts.length < 2) return pts.map(p => ({ x: p.x, y: p.y }));
+    return pts.map((p, i) => {
+      const prev = pts[i - 1] || p;
+      const next = pts[i + 1] || p;
+      const tension = 0.35;
+      return {
+        x: p.x, y: p.y,
+        cpIn:  i > 0              ? { x: p.x - (next.x - prev.x) * tension, y: p.y - (next.y - prev.y) * tension } : undefined,
+        cpOut: i < pts.length - 1 ? { x: p.x + (next.x - prev.x) * tension, y: p.y + (next.y - prev.y) * tension } : undefined,
+      };
+    });
+  }
+
+  function startPen(e) {
+    const tool = State.get('tool');
+
+    // ── pencil freehand ──
+    if (tool === 'pencil') {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const pos = clientToSurface(e.clientX, e.clientY);
+      _pencilActive = true;
+      _pencilPoints = [{ x: pos.x, y: pos.y }];
+      _pencilEl = null; // created only on mouseup once stroke exists
+      return;
+    }
+
+    // ── pen-edit mode: drag existing handles ──
+    if (tool === 'pen-edit') {
+      const svgEl = e.target;
+      const pIdx  = parseInt(svgEl.dataset.pointIndex);
+      const hType = svgEl.dataset.handleType;
+      if (!isNaN(pIdx) && hType) {
+        const elId = State.get('selectedElementId');
+        if (!elId) return;
+        e.preventDefault(); e.stopPropagation();
+        if (hType === 'anchor') {
+          _penSelectedAnchor = pIdx;
+          _syncPenAnchorExport();
+          Canvas.renderAll();
+        }
+        _penEditDrag = { elementId: elId, pointIndex: pIdx, handleType: hType };
+        return;
+      }
+      // Click on path/svg → insert a new point
+      if (svgEl.tagName === 'path' || svgEl.tagName === 'svg') {
+        const elId = State.get('selectedElementId');
+        const el   = elId && State.getElement(elId);
+        if (!el || !el.points || el.points.length < 2) return;
+        e.preventDefault(); e.stopPropagation();
+        const pos = clientToSurface(e.clientX, e.clientY);
+        const newPt = { x: pos.x - el.x, y: pos.y - el.y };
+        const pts = el.points;
+        // Find the segment (i → i+1) whose midpoint is closest to the click,
+        // which correctly handles curved paths regardless of anchor spacing.
+        let bestSeg = 0, bestDist = Infinity;
+        const segCount = el.penClosed ? pts.length : pts.length - 1;
+        for (let i = 0; i < segCount; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          // Sample the cubic bezier segment at t=0.25, 0.5, 0.75
+          const cp1x = (a.cpOut && a.cpOut.x != null) ? a.cpOut.x : a.x;
+          const cp1y = (a.cpOut && a.cpOut.y != null) ? a.cpOut.y : a.y;
+          const cp2x = (b.cpIn  && b.cpIn.x  != null) ? b.cpIn.x  : b.x;
+          const cp2y = (b.cpIn  && b.cpIn.y  != null) ? b.cpIn.y  : b.y;
+          for (const t of [0.25, 0.5, 0.75]) {
+            const mt = 1 - t;
+            const sx = mt*mt*mt*a.x + 3*mt*mt*t*cp1x + 3*mt*t*t*cp2x + t*t*t*b.x;
+            const sy = mt*mt*mt*a.y + 3*mt*mt*t*cp1y + 3*mt*t*t*cp2y + t*t*t*b.y;
+            const d = Math.hypot(sx - newPt.x, sy - newPt.y);
+            if (d < bestDist) { bestDist = d; bestSeg = i; }
+          }
+        }
+        const insertIdx = bestSeg + 1;
+        const newPts = pts.slice();
+        newPts.splice(insertIdx, 0, newPt);
+        State.updateElement(elId, { points: newPts });
+        _penSelectedAnchor = insertIdx;
+        _syncPenAnchorExport();
+        Canvas.renderAll();
+        UI.showToast('Point added');
+        return;
+      }
+      return;
+    }
+
+    if (tool !== 'pen') return;
+    if (typeof SiteTruth !== 'undefined' && SiteTruth.blockFreeformTools()) return;
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const pos = clientToSurface(e.clientX, e.clientY);
+    const sx = snap(pos.x), sy = snap(pos.y);
+
+    // Close path if clicking near first anchor
+    if (isPenMode && penAbsolute.length >= 3 && _penHoverClose) {
+      finishPen(true);
+      return;
+    }
+
+    if (!isPenMode) {
+      // First click — record start, don't create element yet (no bbox, no layer entry)
+      isPenMode     = true;
+      penAbsolute   = [{ x: sx, y: sy }];
+      penEl         = null;
+      _penDragStart = { abs: { x: sx, y: sy }, pointIndex: 0 };
+    } else {
+      // Second+ click — a real segment now exists, create/update element
+      const newPt = { x: sx, y: sy };
+      penAbsolute.push(newPt);
+      _penDragStart = { abs: newPt, pointIndex: penAbsolute.length - 1 };
+
+      if (!penEl) {
+        // First segment: create the element now with 2 points
+        const built = _penBuildPath(penAbsolute);
+        penEl = State.addElement({
+          type: 'pen', label: 'Path',
+          fill: '#111827', borderWidth: 2,
+          ...built,
+        });
+        selectElement(penEl.id);
+      } else {
+        const built = _penBuildPath(penAbsolute);
+        State.updateElementSilent(penEl.id, { ...built });
+        Canvas.renderAll();
+      }
+    }
+  }
+
+  function _onPenMouseMove(e) {
+    const tool = State.get('tool');
+
+    // ── pencil freehand move ──
+    if (tool === 'pencil' && _pencilActive && e.buttons === 1) {
+      const pos = clientToSurface(e.clientX, e.clientY);
+      _pencilPoints.push({ x: pos.x, y: pos.y });
+      // Draw a live freehand preview using smooth Catmull-Rom curves
+      if (_penPreviewLine) { _penPreviewLine.remove(); _penPreviewLine = null; }
+      if (_pencilPoints.length > 1) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:99998;';
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const pts = _pencilPoints;
+        let d = `M${pts[0].x},${pts[0].y}`;
+        if (pts.length === 2) {
+          d += ` L${pts[1].x},${pts[1].y}`;
+        } else {
+          // Catmull-Rom → cubic bezier conversion for smooth live preview
+          const tension = 0.4;
+          for (let i = 1; i < pts.length; i++) {
+            const p0 = pts[Math.max(0, i - 2)];
+            const p1 = pts[i - 1];
+            const p2 = pts[i];
+            const p3 = pts[Math.min(pts.length - 1, i + 1)];
+            const cp1x = p1.x + (p2.x - p0.x) * tension;
+            const cp1y = p1.y + (p2.y - p0.y) * tension;
+            const cp2x = p2.x - (p3.x - p1.x) * tension;
+            const cp2y = p2.y - (p3.y - p1.y) * tension;
+            d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x},${p2.y}`;
+          }
+        }
+        path.setAttribute('d', d);
+        path.setAttribute('stroke', '#111827');
+        path.setAttribute('stroke-width', String(Math.max(2, 1.5 / (currentZoom / 100))));
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(path);
+        surface.appendChild(svg);
+        _penPreviewLine = svg;
+      }
+      return;
+    }
+
+    // pen-edit drag
+    if (_penEditDrag) {
+      const pos   = clientToSurface(e.clientX, e.clientY);
+      const elId  = _penEditDrag.elementId;
+      const el    = State.getElement(elId);
+      if (!el || !el.points) return;
+      const pts   = JSON.parse(JSON.stringify(el.points));
+      const p     = pts[_penEditDrag.pointIndex];
+      if (!p) return;
+      const ax = pos.x - el.x, ay = pos.y - el.y;
+
+      if (_penEditDrag.handleType === 'anchor') {
+        const dx = ax - p.x, dy = ay - p.y;
+        p.x = ax; p.y = ay;
+        if (p.cpIn)  { p.cpIn.x  += dx; p.cpIn.y  += dy; }
+        if (p.cpOut) { p.cpOut.x += dx; p.cpOut.y += dy; }
+      } else if (_penEditDrag.handleType === 'cpOut') {
+        p.cpOut = { x: ax, y: ay };
+        if (!e.altKey) p.cpIn = { x: p.x + (p.x - ax), y: p.y + (p.y - ay) };
+      } else if (_penEditDrag.handleType === 'cpIn') {
+        p.cpIn = { x: ax, y: ay };
+        if (!e.altKey) p.cpOut = { x: p.x + (p.x - ax), y: p.y + (p.y - ay) };
+      }
+      State.updateElementSilent(elId, { points: pts });
+      Canvas.renderAll();
+      return;
+    }
+
+    if (tool !== 'pen' || !isPenMode) return;
+
+    const pos = clientToSurface(e.clientX, e.clientY);
+
+    // Drag-to-curve: set bezier handles on current anchor while button held
+    if (_penDragStart && e.buttons === 1) {
+      const pidx = _penDragStart.pointIndex;
+      const abs  = penAbsolute[pidx];
+      const dx   = pos.x - _penDragStart.abs.x;
+      const dy   = pos.y - _penDragStart.abs.y;
+      abs.cpOut = { x: abs.x + dx, y: abs.y + dy };
+      abs.cpIn  = { x: abs.x - dx, y: abs.y - dy };
+      // Only update state if element exists (not on first point before second click)
+      if (penEl) {
+        const built = _penBuildPath(penAbsolute);
+        State.updateElementSilent(penEl.id, { ...built });
+        Canvas.renderAll();
+      }
+    }
+
+    // Always update the live preview curve
+    _updatePenPreview(pos.x, pos.y);
+  }
+
+  function _onPenMouseUp(e) {
+    const tool = State.get('tool');
+
+    // ── pencil finish ──
+    if (tool === 'pencil' && _pencilActive) {
+      _pencilActive = false;
+      // Remove live preview first
+      if (_penPreviewLine) { _penPreviewLine.remove(); _penPreviewLine = null; }
+      const pts = _pencilPoints.slice();
+      _pencilPoints = [];
+      _pencilEl = null;
+      // Switch tool to select temporarily so renderAll (triggered by addElement) sees 'select',
+      // then restore pencil so the user can keep drawing strokes.
+      window.Panel && Panel.setTool('select');
+      if (pts.length > 1) {
+        const simplified = _rdp(pts, 2);
+        const abs = _smoothPath(simplified);
+        const built = _penBuildPath(abs);
+        State.addElement({
+          type: 'pen', label: 'Path',
+          fill: '#111827', borderWidth: 2,
+          ...built,
+        });
+        // Deselect and restore pencil tool so next mousedown draws a new stroke
+        selectElement(null);
+      }
+      window.Panel && Panel.setTool('pencil');
+      return;
+    }
+
+    if (_penEditDrag) {
+      const el = State.getElement(_penEditDrag.elementId);
+      if (el) State.updateElement(_penEditDrag.elementId, { points: el.points });
+      _penEditDrag = null;
+    }
+    _penDragStart = null;
+  }
+
+  function finishPen(close) {
+    if (!isPenMode) return;
+    _removePenPreview();
+    isPenMode      = false;
+    penPoints      = [];
+    _penDragStart  = null;
+    _penHoverClose = false;
+    // Switch tool first — State.updateElement triggers renderAll, must see 'select'
+    window.Panel && Panel.setTool('select');
+    if (penEl && close && penAbsolute.length > 2) {
+      State.updateElement(penEl.id, { penClosed: true });
+    } else if (penEl) {
+      const built = _penBuildPath(penAbsolute);
+      State.updateElement(penEl.id, { ...built });
+    }
+    penAbsolute = [];
+    penEl       = null;
+  }
+
+  // Enter pen-edit mode on selected path double-click
+  function enterPenEditMode(id) {
+    State.set('tool', 'pen-edit');
+    window.Panel && Panel.setTool('pen-edit');
+    selectElement(id);
+    _syncPenAnchorExport();
+    renderAll();
+    UI.showToast('Path edit — drag anchors · Esc to exit');
+  }
+
+  let _editingElementId = null;
+
+  function startInlineEdit(dom, el) {
+    if (_editingElementId) return;
+    const inner = dom.querySelector('.el-inner');
+    if (!inner) return;
+
+    _editingElementId = el.id;
+    // Expose to CanvasOverlay so it skips painting this element while editing,
+    // letting the DOM contenteditable node show through unobstructed.
+    globalThis._canvasEditingId = el.id;
+    dom.classList.add('editing');
+
+    // While editing: make inner visible as a styled text container.
+    // CanvasOverlay will skip this element, so inner becomes the render surface.
+    if (globalThis.CanvasOverlay) {
+      inner.style.cssText = '';
+      inner.style.position    = 'absolute';
+      inner.style.inset       = '0';
+      inner.style.boxSizing   = 'border-box';
+      inner.style.background  = el.fill && el.fill !== 'transparent' ? el.fill : 'transparent';
+      inner.style.borderRadius = (el.borderRadius || 0) + 'px';
+      inner.style.padding     = (el.padding || 0) + 'px';
+      inner.style.display        = 'block';
+      // Ellipses need clip-path so typed text doesn't bleed outside the oval.
+      if (el.type === 'ellipse') {
+        inner.style.overflow    = 'hidden';
+        inner.style.clipPath    = 'ellipse(50% 50% at 50% 50%)';
+        inner.style.borderRadius = '50%';
+      } else {
+        inner.style.overflow    = 'hidden';
+        inner.style.clipPath    = '';
+      }
+      inner.style.zIndex      = '4001'; // above canvas overlay
+      _paintDirty([el.id]);
+    }
+
+    // Find existing text span or create one.
+    // Important: skip [data-child-id] divs — those are component children,
+    // not text spans. We only want the text span we own.
+    let textSpan = inner.querySelector('div:not([data-child-id]), span, p');
+    if (!textSpan) {
+      textSpan = document.createElement('div');
+      textSpan.style.width     = '100%';
+      textSpan.style.textAlign = el.textAlign || 'center';
+      inner.appendChild(textSpan);
+    }
+
+    // Apply current text styles so editing matches the final render
+    textSpan.style.fontFamily            = el.fontFamily  || 'Inter, system-ui';
+    textSpan.style.fontSize              = (el.fontSize   || 14) + 'px';
+    textSpan.style.fontWeight            = el.fontWeight  || 400;
+    textSpan.style.color                 = el.textColor   || '#111827';
+    textSpan.style.lineHeight            = el.lineHeight  || 1.5;
+    textSpan.style.letterSpacing         = (el.letterSpacing || 0) + 'px';
+    textSpan.style.outline               = 'none';
+    // ── Text Engine: no OpenType features ────────────────────────────
+    textSpan.style.fontFeatureSettings   = '"kern" 0, "liga" 0, "calt" 0';
+    // ── Variable font axes ────────────────────────────────────────────
+    textSpan.style.fontVariationSettings = TextEngine.buildVariationSettings(el);
+    // ── Layout: mirror _drawText in canvas-overlay.js exactly ──────────
+    // Canvas renders text from (x+padding, y+padding) top-left.
+    // textAlign is applied per-line via ctx.textAlign, not via flex centering.
+    // So the edit overlay must also start top-left and use CSS text-align only.
+    textSpan.style.width        = '100%';
+    textSpan.style.minHeight    = '1em';
+    textSpan.style.textAlign    = el.textAlign  || 'left';
+    textSpan.style.wordBreak    = 'break-word';
+    textSpan.style.overflowWrap = 'break-word';
+    textSpan.style.whiteSpace   = el.textWrap === true ? 'pre-wrap' : 'pre-wrap';
+
+    textSpan.contentEditable = 'true';
+    textSpan.focus();
+
+    // Select all existing text
+    const range = document.createRange();
+    range.selectNodeContents(textSpan);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    // Track selection changes so TextStyles Inline Spans panel knows the offset
+    function _onSelectionChange() {
+      if (!window.TextStyles) return;
+      const s = window.getSelection();
+      if (!s || !s.rangeCount) return;
+      const r = s.getRangeAt(0);
+      if (!textSpan.contains(r.startContainer)) return;
+      let start = 0, end = 0, counted = 0;
+      function walk(node) {
+        if (node.nodeType === 3) {
+          const len = node.textContent.length;
+          if (node === r.startContainer) start = counted + r.startOffset;
+          if (node === r.endContainer)   end   = counted + r.endOffset;
+          counted += len;
+        } else { node.childNodes.forEach(walk); }
+      }
+      walk(textSpan);
+      if (end === 0 && textSpan.textContent.length) end = textSpan.textContent.length;
+      TextStyles.notifyTextSelection(el.id, start, end);
+    }
+    document.addEventListener('selectionchange', _onSelectionChange);
+
+    function commit() {
+      document.removeEventListener('selectionchange', _onSelectionChange);
+      textSpan.contentEditable = 'false';
+      dom.classList.remove('editing');
+      const newText = textSpan.textContent;
+      _editingElementId = null;
+      globalThis._canvasEditingId = null;
+      // Restore inner to transparent hit-target and trigger canvas repaint
+      if (globalThis.CanvasOverlay) {
+        inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;clip-path:none !important;opacity:1 !important;';
+        inner.style.zIndex = '';
+      }
+      State.updateElement(el.id, { text: newText });
+    }
+
+    textSpan.addEventListener('blur', commit, { once: true });
+    textSpan.addEventListener('keydown', function onKey(e) {
+      if (e.key === 'Escape') {
+        textSpan.textContent = el.text || '';
+        textSpan.removeEventListener('keydown', onKey);
+        textSpan.blur();
+      }
+      // Enter without Shift = commit (Shift+Enter = newline)
+      if (e.key === 'Enter' && !e.shiftKey && el.type !== 'text') {
+        e.preventDefault();
+        textSpan.removeEventListener('keydown', onKey);
+        textSpan.blur();
+      }
+    });
+  }
+
+  // ── Context menu ─────────────────────────────
+  const ctxMenu = document.getElementById('context-menu');
+
+  let _ctxHtmlDelete = false;
+  let _ctxHtmlImage = null;
+
+  function showContextMenu(e, id, opts) {
+    opts = opts || {};
+    if (e && e.preventDefault) e.preventDefault();
+    if (!opts.page && !id && State.getSelectedIds) {
+      const sel = State.getSelectedIds();
+      if (sel.length) id = sel[0];
+    }
+    if (opts.page) id = null;
+    contextTargetId = id || null;
+    _ctxHtmlDelete = !!opts.htmlDelete;
+    _ctxHtmlImage = (opts.imageSrc) ? { src: opts.imageSrc, slot: opts.imageSlot || '' } : null;
+    const pageMode = !contextTargetId;
+    const el = contextTargetId ? State.getElement(contextTargetId) : null;
+    const pageCount = (State.getPages && State.getPages()) ? State.getPages().length : 1;
+    ctxMenu.querySelectorAll('.context-item, .context-sep').forEach(function (item) {
+      const when = item.getAttribute('data-when') || 'element';
+      let show = when === 'always' || when === (pageMode ? 'page' : 'element');
+      if (when === 'image') {
+        show = !!((el && (el.type === 'image' || el.type === 'video') && el.src) || (_ctxHtmlImage && _ctxHtmlImage.src));
+      }
+      if (item.getAttribute('data-action') === 'delete') show = !!(contextTargetId || _ctxHtmlDelete);
+      if (item.getAttribute('data-action') === 'delete-page') show = pageMode && pageCount > 1;
+      if (item.getAttribute('data-action') === 'select-all') {
+        const layerCount = State.getLayerOrder ? State.getLayerOrder().length : 0;
+        const live = typeof _isPassthroughMode === 'function' && _isPassthroughMode();
+        show = live || layerCount > 1;
+      }
+      item.classList.toggle('hidden', !show);
+    });
+    const makeCompItem     = ctxMenu.querySelector('[data-action="component"]');
+    const createInstItem   = document.getElementById('ctx-create-instance');
+    const detachInstItem   = document.getElementById('ctx-detach-instance');
+    if (el) {
+      if (makeCompItem)   makeCompItem.style.display   = (!el._isMain && !el.mainId) ? '' : 'none';
+      if (createInstItem) createInstItem.style.display = el._isMain ? '' : 'none';
+      if (detachInstItem) detachInstItem.style.display = el.mainId  ? '' : 'none';
+    }
+    let x = e.clientX, y = e.clientY;
+    if (x + 200 > window.innerWidth)  x = window.innerWidth  - 210;
+    if (y + 360 > window.innerHeight) y = window.innerHeight - 370;
+    ctxMenu.style.left = x + 'px';
+    ctxMenu.style.top  = y + 'px';
+    ctxMenu.classList.remove('hidden');
+  }
+
+  async function _clearCurrentCanvas() {
+    if (!await MoreDialog.confirm('Clear this canvas? Everything on this page will be removed. Undo brings it back.')) return;
+    if (State.pushHistory) State.pushHistory();
+    if (State.pauseHistory) State.pauseHistory();
+    try {
+      const ids = State.getLayerOrder().slice();
+      ids.forEach(function (elId) { State.deleteElement(elId); });
+      State.set('rawPageHtml', null);
+      State.set('rawPageHtmlDirty', false);
+      State.set('htmlResponsive', {});
+      const pg = State.getActivePage && State.getActivePage();
+      if (pg) {
+        pg.rawPageHtml = null;
+        pg.rawPageHtmlDirty = false;
+        pg.htmlResponsive = {};
+        pg.elements = {};
+        pg.layerOrder = [];
+        if (pg.templateBundle) delete pg.templateBundle;
+        if (State.get) {
+          const pages = State.getPages ? State.getPages() : [];
+          const idx = pages.findIndex(function (p) { return p && p.id === pg.id; });
+          const bundle = (State.get('templateBundlePages') || []).map(function (b, i) {
+            if (!b) return b;
+            if ((pg.slug && b.slug === pg.slug) || i === idx) {
+              return Object.assign({}, b, { html: '' });
+            }
+            return b;
+          });
+          State.set('templateBundlePages', bundle);
+        }
+      }
+      if (State.setSelectedIds) State.setSelectedIds([]);
+    } finally {
+      if (State.resumeHistory) State.resumeHistory();
+    }
+    invalidatePassthrough();
+    renderAll();
+    if (_dropEmptiedPage()) {
+      if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
+      if (typeof CanvasModeBadge !== 'undefined' && CanvasModeBadge.update) CanvasModeBadge.update();
+      return;
+    }
+    if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
+    if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
+    if (typeof CanvasModeBadge !== 'undefined' && CanvasModeBadge.update) CanvasModeBadge.update();
+    if (typeof UI !== 'undefined') UI.showToast('Canvas cleared');
+  }
+
+  function hideContextMenu() {
+    ctxMenu.classList.add('hidden');
+    contextTargetId = null;
+    _ctxHtmlDelete = false;
+    _ctxHtmlImage = null;
+  }
+
+  function _designFileId() {
+    if (window.ApiBridge && ApiBridge.fileId) return ApiBridge.fileId;
+    if (typeof API !== 'undefined' && API.cloudSave && API.cloudSave._fileId) return API.cloudSave._fileId;
+    const hash = String(location.hash || '').match(/[#&]file=([a-zA-Z0-9-]+)/);
+    if (hash && hash[1]) return hash[1];
+    try {
+      const uid = window.ApiBridge && ApiBridge.user && ApiBridge.user.id;
+      if (uid) {
+        const perUser = localStorage.getItem('more_cloud_file_id:' + uid);
+        if (perUser) return perUser;
+      }
+    } catch (_) {}
+    return localStorage.getItem('more_cloud_file_id') || localStorage.getItem('more_current_file') || '';
+  }
+
+  function _attachDesignFile(id, name) {
+    if (!id) return;
+    if (window.ApiBridge && ApiBridge.attachFile) ApiBridge.attachFile(id, name);
+    else if (typeof API !== 'undefined' && API.cloudSave && API.cloudSave.init) API.cloudSave.init(id);
+  }
+
+  async function _ensureDesignFileForPhotoLab() {
+    const existing = _designFileId();
+    if (existing) {
+      if (!window.ApiBridge || !ApiBridge.fileId) _attachDesignFile(existing);
+      return existing;
+    }
+    if (typeof API === 'undefined' || !API.files || !API.files.create) return '';
+    const name = (typeof State !== 'undefined' && State.get && State.get('fileName')) || 'Untitled';
+    const data = typeof API.serializeDocument === 'function' ? API.serializeDocument() : null;
+    const created = await API.files.create(name, data, 'design');
+    const file = created && created.file;
+    if (!file || !file.id) return '';
+    _attachDesignFile(file.id, file.name);
+    return file.id;
+  }
+
+  async function handleContextAction(action) {
+    const id = contextTargetId;
+    const htmlDelete = _ctxHtmlDelete;
+    const htmlImage = _ctxHtmlImage;
+    hideContextMenu();
+
+    if (action === 'edit-photolab') {
+      const el = id ? State.getElement(id) : null;
+      const src = (el && (el.type === 'image' || el.type === 'video') && el.src) ? el.src : (htmlImage && htmlImage.src);
+      if (!src || !window.PhotoLabHandoff) {
+        if (typeof UI !== 'undefined') UI.showToast('This picture cannot be opened in PhotoLab');
+        return;
+      }
+      try {
+        const fileId = await _ensureDesignFileForPhotoLab();
+        if (!fileId) {
+          if (typeof UI !== 'undefined') UI.showToast('Could not save this design');
+          return;
+        }
+        if (typeof API !== 'undefined' && API.cloudSave && API.cloudSave.push) {
+          await API.cloudSave.push();
+        }
+        const isSlot = !(el && el.type === 'image') && htmlImage;
+        await PhotoLabHandoff.open({
+          src: src,
+          fileId: (el && el.photolabFile) || '',
+          name: (el && el.label) || 'Photo',
+          returnTo: 'design',
+          returnFile: fileId,
+          returnTarget: isSlot ? (htmlImage.slot || src) : el.id,
+          returnKind: isSlot ? (htmlImage.slot ? 'html-slot' : 'html-src') : 'element',
+          returnHref: 'app.html#file=' + encodeURIComponent(fileId),
+        });
+      } catch (err) {
+        if (typeof UI !== 'undefined') UI.showToast((err && err.message) || 'Could not open PhotoLab');
+      }
+      return;
+    }
+    if (action === 'clear-canvas') {
+      _clearCurrentCanvas();
+      return;
+    }
+    if (action === 'select-all') {
+      selectAllElements();
+      return;
+    }
+    if (action === 'delete-page') {
+      const pages = State.getPages ? State.getPages() : [];
+      const active = State.getActivePage && State.getActivePage();
+      if (!active || pages.length <= 1) {
+        if (typeof UI !== 'undefined') UI.showToast('Cannot delete the only page');
+        return;
+      }
+      if (!await MoreDialog.confirm('Delete this page?')) return;
+      if (typeof Pages !== 'undefined' && Pages.deletePage) Pages.deletePage(active.id);
+      else if (State.deletePage) State.deletePage(active.id);
+      return;
+    }
+    if (action === 'paste' && !id) {
+      if (_clipboard && _clipboard.length) {
+        State.pushHistory();
+        State.pauseHistory();
+        _clipboard.forEach(src => {
+          const props = Object.assign({}, src, {
+            id: undefined,
+            x: (src.x || 0) + 20,
+            y: (src.y || 0) + 20
+          });
+          State.addElement(props);
+        });
+        State.resumeHistory();
+        renderAll();
+        if (typeof UI !== 'undefined') UI.showToast('Pasted');
+      } else if (typeof UI !== 'undefined') {
+        UI.showToast('Nothing to paste');
+      }
+      return;
+    }
+    if (action === 'delete' && !id && htmlDelete) {
+      const iframe = document.getElementById('canvas-passthrough');
+      if (iframe && iframe.contentWindow) {
+        if (State.pushHistory) State.pushHistory();
+        iframe.contentWindow.postMessage({ type: 'more:html-delete-selected' }, '*');
+        if (typeof UI !== 'undefined') UI.showToast('Deleted');
+      }
+      return;
+    }
+    if (!id) return;
+
+    switch (action) {
+      case 'delete':
+        State.deleteElement(id);
+        UI.showToast('Element deleted');
+        break;
+      case 'duplicate':
+        const copy = State.duplicateElement(id);
+        if (copy) { selectElement(copy.id); UI.showToast('Element duplicated'); }
+        break;
+      case 'copy': {
+        // Respect multi-selection — copy all selected elements, fall back to right-clicked one
+        const copyIds = State.getSelectedIds();
+        const toCopy = copyIds.length > 0 ? copyIds : [id];
+        _clipboard = toCopy.map(cid => JSON.parse(JSON.stringify(State.getElement(cid)))).filter(Boolean);
+        // Also write labels to system clipboard for cross-tab awareness
+        try { navigator.clipboard?.writeText(_clipboard.map(e => e.label).join(', ')); } catch(_) {}
+        UI.showToast(_clipboard.length > 1 ? `Copied ${_clipboard.length} elements` : 'Copied');
+        break;
+      }
+      case 'paste':
+        if (_clipboard && _clipboard.length) {
+          const newIds = [];
+          _clipboard.forEach(src => {
+            const p = State.addElement({ ...src, id: undefined, x: src.x + 20, y: src.y + 20 });
+            if (p) newIds.push(p.id);
+          });
+          if (newIds.length === 1) {
+            selectElement(newIds[0]);
+          } else if (newIds.length > 1) {
+            State.setSelectedIds(newIds);
+            _syncSelectionHighlight();
+          }
+          renderAll();
+          UI.showToast(newIds.length > 1 ? `Pasted ${newIds.length} elements` : 'Pasted');
+        }
+        break;
+      case 'bring-front': {
+        State.moveToFront(id);
+        UI.showToast('Brought to front');
+        break;
+      }
+      case 'send-back': {
+        State.moveToBack(id);
+        UI.showToast('Sent to back');
+        break;
+      }
+      case 'bring-forward': {
+        const order = State.getLayerOrder();
+        const idx   = order.indexOf(id);
+        if (idx < order.length - 1) State.reorderLayer(id, 'up');
+        UI.showToast('Brought forward');
+        break;
+      }
+      case 'send-backward': {
+        const order = State.getLayerOrder();
+        const idx   = order.indexOf(id);
+        if (idx > 0) State.reorderLayer(id, 'down');
+        UI.showToast('Sent backward');
+        break;
+      }
+      case 'flip-h': {
+        const el = State.getElement(id);
+        if (el) State.updateElement(id, { flipH: !el.flipH });
+        UI.showToast('Flipped horizontal');
+        break;
+      }
+      case 'flip-v': {
+        const el = State.getElement(id);
+        if (el) State.updateElement(id, { flipV: !el.flipV });
+        UI.showToast('Flipped vertical');
+        break;
+      }
+      case 'component':
+        if (window.Components) {
+          Components.makeComponent(id);
+          Components.renderComponentsSidebar();
+          Components.renderComponentPanel(State.getElement(id));
+        } else {
+          State.makeComponent(id);
+          renderAll();
+        }
+        UI.showToast('Main component created');
+        break;
+      case 'create-instance': {
+        const inst = window.Components
+          ? Components.createInstance(id)
+          : State.createInstance(id);
+        if (inst) {
+          renderAll();
+          selectElement(inst.id);
+          if (window.Components) Components.renderComponentsSidebar();
+          UI.showToast('Instance created');
+        }
+        break;
+      }
+      case 'detach-instance':
+        if (window.Components) Components.detachInstance(id);
+        else { State.detachInstance(id); renderAll(); }
+        UI.showToast('Instance detached');
+        break;
+      case 'group': {
+        const selIds = State.getSelectedIds();
+        const toGroup = selIds.length >= 2 ? selIds : [id];
+        if (toGroup.length < 2) { UI.showToast('Select 2+ elements to group'); break; }
+        const grp = State.groupElements(toGroup);
+        if (grp) { renderAll(); UI.showToast(`Grouped ${toGroup.length} elements`); }
+        break;
+      }
+      case 'ungroup': {
+        const el = State.getElement(id);
+        if (!el || el.type !== 'group') { UI.showToast('Select a group to ungroup'); break; }
+        const restored = State.ungroupElements(id);
+        if (restored.length) { renderAll(); _syncSelectionHighlight(); UI.showToast(`Ungrouped into ${restored.length} elements`); }
+        break;
+      }
+      case 'bool-union':
+        if (window.BooleanOps) BooleanOps.union();
+        break;
+      case 'bool-subtract':
+        if (window.BooleanOps) BooleanOps.subtract();
+        break;
+      case 'bool-intersect':
+        if (window.BooleanOps) BooleanOps.intersect();
+        break;
+      case 'bool-exclude':
+        if (window.BooleanOps) BooleanOps.exclude();
+        break;
+      default: break;
+    }
+  }
+
+  let _clipboard = [];
+
+  function _pasteFromClipboard() {
+    if (!_clipboard || !_clipboard.length) return;
+    const newIds = [];
+    _clipboard.forEach(src => {
+      const p = State.addElement({ ...src, id: undefined, x: src.x + 20, y: src.y + 20 });
+      if (p) newIds.push(p.id);
+    });
+    if (newIds.length === 1) {
+      selectElement(newIds[0]);
+    } else if (newIds.length > 1) {
+      State.setSelectedIds(newIds);
+      _syncSelectionHighlight();
+    }
+    if (newIds.length) renderAll();
+  }
+
+  // ── Marquee (drag-box) select ──────────────────
+  function _startMarquee(e) {
+    if (State.get('tool') !== 'select') return;
+    if (e.button !== 0) return;
+    isMarquee = true;
+    const pos = clientToSurface(e.clientX, e.clientY);
+    marqueeStart = { x: pos.x, y: pos.y };
+
+    marqueeEl = document.createElement('div');
+    marqueeEl.style.cssText = `
+      position: absolute;
+      border: 1.5px solid #1A56DB;
+      background: rgba(26,86,219,0.06);
+      pointer-events: none;
+      z-index: 99999;
+      left: ${pos.x}px; top: ${pos.y}px;
+      width: 0; height: 0;
+    `;
+    surface.appendChild(marqueeEl);
+  }
+
+  function _updateMarquee(e) {
+    if (!isMarquee || !marqueeEl) return;
+    const pos = clientToSurface(e.clientX, e.clientY);
+    const x = Math.min(marqueeStart.x, pos.x);
+    const y = Math.min(marqueeStart.y, pos.y);
+    const w = Math.abs(pos.x - marqueeStart.x);
+    const h = Math.abs(pos.y - marqueeStart.y);
+    marqueeEl.style.left   = x + 'px';
+    marqueeEl.style.top    = y + 'px';
+    marqueeEl.style.width  = w + 'px';
+    marqueeEl.style.height = h + 'px';
+  }
+
+  function _finishMarquee(e) {
+    if (!isMarquee) return;
+    isMarquee = false;
+    if (marqueeEl) { marqueeEl.remove(); marqueeEl = null; }
+
+    const pos = clientToSurface(e.clientX, e.clientY);
+    const rx1 = Math.min(marqueeStart.x, pos.x);
+    const ry1 = Math.min(marqueeStart.y, pos.y);
+    const rx2 = Math.max(marqueeStart.x, pos.x);
+    const ry2 = Math.max(marqueeStart.y, pos.y);
+
+    // Only activate if the box is meaningful
+    if (rx2 - rx1 < 4 && ry2 - ry1 < 4) return;
+
+    // Find all elements whose bounding box intersects the marquee rect
+    const elements   = State.peekElements();
+    const layerOrder = State.getLayerOrder();
+    const activeGroup = State.getActiveGroupId();
+    const hit = layerOrder.filter(id => {
+      const el = elements[id];
+      if (!el) return false;
+      // During group edit: only select promoted children of the active group
+      if (activeGroup) {
+        if (!el._groupChild || el._groupId !== activeGroup) return false;
+      } else {
+        // Normal mode: skip hidden group wrappers and promoted children
+        if (el._groupChild) return false;
+        if (el._editing) return false;
+      }
+      return el.x < rx2 && el.x + el.width > rx1 &&
+             el.y < ry2 && el.y + el.height > ry1;
+    });
+
+    if (hit.length > 0) {
+      State.setSelectedIds(hit);
+      _syncSelectionHighlight();
+    }
+  }
+
+  // ── Image file picker ─────────────────────────
+  function _promptImageFile(elementId) {
+    const input    = document.createElement('input');
+    input.type     = 'file';
+    input.accept   = 'image/*';
+    input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
+    document.body.appendChild(input);
+
+    input.addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file) { document.body.removeChild(input); return; }
+      document.body.removeChild(input);
+
+      const applySrc = function (src, label, note) {
+        const props = { src: src, label: label };
+        // Fit frame to optimized pixel size when we know it
+        State.updateElement(elementId, props);
+        UI.showToast(note || 'Image loaded');
+      };
+
+      if (typeof ImageOptimize !== 'undefined' && ImageOptimize.optimizeImageFile) {
+        ImageOptimize.optimizeImageFile(file).then(function (opt) {
+          const el = State.getElement(elementId);
+          const props = {
+            src: opt.dataUrl,
+            label: file.name.replace(/\.[^.]+$/, ''),
+          };
+          if (opt.width && opt.height && el) {
+            // Keep existing box unless it's still the default placeholder size
+            if (!el.width || el.width === 200 || el.width === 320) {
+              const maxW = 640;
+              const scale = Math.min(1, maxW / opt.width);
+              props.width = Math.round(opt.width * scale);
+              props.height = Math.round(opt.height * scale);
+            }
+          }
+          State.updateElement(elementId, props);
+          const savings = ImageOptimize.formatSavings(opt);
+          UI.showToast(savings ? ('Image optimized (' + savings + ')') : 'Image loaded');
+        }).catch(function () {
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            applySrc(e.target.result, file.name.replace(/\.[^.]+$/, ''));
+          };
+          reader.readAsDataURL(file);
+        });
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        applySrc(e.target.result, file.name.replace(/\.[^.]+$/, ''));
+      };
+      reader.readAsDataURL(file);
+    });
+
+    input.addEventListener('cancel', () => {
+      if (input.parentNode) document.body.removeChild(input);
+    });
+    input.click();
+  }
+
+  function _promptLottieFile(elementId) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
+    document.body.appendChild(input);
+
+    input.addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file) { document.body.removeChild(input); return; }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          JSON.parse(e.target.result);
+          State.updateElement(elementId, {
+            lottieSrc: e.target.result,
+            label: file.name.replace(/\.[^.]+$/, ''),
+          });
+          UI.showToast('Lottie loaded');
+        } catch (_) {
+          UI.showToast('Invalid Lottie JSON', true);
+        }
+      };
+      reader.readAsText(file);
+      document.body.removeChild(input);
+    });
+
+    input.addEventListener('cancel', () => document.body.removeChild(input));
+    input.click();
+  }
+
+  // ── Delete selected ───────────────────────────
+  function deleteSelected() {
+    const ids = State.getSelectedIds();
+    if (ids.length === 0) return;
+    const toDelete = ids.filter(id => {
+      const el = State.getElement(id);
+      return el && !el.locked;
+    });
+    if (toDelete.length === 0) { UI.showToast('Element is locked'); return; }
+    toDelete.forEach(id => State.deleteElement(id));
+    if (_dropEmptiedPage()) return;
+    UI.showToast(toDelete.length > 1 ? `${toDelete.length} elements deleted` : 'Element deleted');
+  }
+
+  // An emptied page leaves the Pages panel. An assistant site leaves together,
+  // so deleting the design does not keep Home, About, and the rest behind.
+  function _dropEmptiedPage() {
+    if (!State.getActivePage || !State.get) return false;
+    const active = State.getActivePage();
+    if (!active) return false;
+    const order = State.getLayerOrder ? State.getLayerOrder() : [];
+    if (order.length) return false;
+    if (State.get('rawPageHtml')) return false;
+    const pages = State.get('pages') || [];
+    if (pages.length <= 1) {
+      if (active.assistantSiteId) active.assistantSiteId = null;
+      return false;
+    }
+    const siteId = active.assistantSiteId;
+    const dropIds = [];
+    pages.forEach(function (pg) {
+      if (!pg) return;
+      const empty = !pg.rawPageHtml && !(pg.layerOrder && pg.layerOrder.length) && pg.assistantSiteId;
+      if (pg.id === active.id || (siteId && pg.assistantSiteId === siteId) || empty) dropIds.push(pg.id);
+    });
+    const keep = pages.filter(function (pg) { return pg && dropIds.indexOf(pg.id) < 0; });
+    if (!keep.length) {
+      dropIds.forEach(function (id) { if (id !== active.id) State.deletePage(id); });
+      active.assistantSiteId = null;
+      if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
+      UI.showToast('Generated pages removed');
+      return true;
+    }
+    dropIds.filter(function (id) { return id !== active.id; }).forEach(function (id) { State.deletePage(id); });
+    if (dropIds.indexOf(active.id) >= 0 && (State.get('pages') || []).length > 1) State.deletePage(active.id);
+    if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
+    renderAll();
+    UI.showToast(siteId ? 'Generated pages removed' : 'Page removed');
+    return true;
+  }
+
+  // ── Alignment ─────────────────────────────────
+  // Aligns or distributes the currently selected elements.
+  // With 1 element selected: aligns relative to the canvas frame.
+  // With 2+ elements selected: aligns relative to the group bounding box.
+
+  function _getBounds(ids) {
+    const els = ids.map(id => State.getElement(id)).filter(Boolean);
+    if (!els.length) return null;
+    const x1 = Math.min(...els.map(e => e.x));
+    const y1 = Math.min(...els.map(e => e.y));
+    const x2 = Math.max(...els.map(e => e.x + e.width));
+    const y2 = Math.max(...els.map(e => e.y + e.height));
+    return { x1, y1, x2, y2, w: x2 - x1, h: y2 - y1 };
+  }
+
+  function align(direction) {
+    const ids = State.getSelectedIds().filter(id => {
+      const el = State.getElement(id);
+      return el && !el.locked;
+    });
+    if (!ids.length) return;
+
+    const fw = State.get('frameWidth')  || 1440;
+    const fh = State.get('frameHeight') || 900;
+
+    // Container = frame when 1 element; bounding box of group when multiple
+    const useFrame = ids.length === 1;
+    const box      = useFrame ? { x1: 0, y1: 0, x2: fw, y2: fh, w: fw, h: fh } : _getBounds(ids);
+    if (!box) return;
+
+    State.pushHistory();
+
+    ids.forEach(id => {
+      const el = State.getElement(id);
+      if (!el) return;
+      const { aw, ah } = _rotatedAabbSize(el.width, el.height, el.rotation);
+      let cx = el.x + el.width / 2;
+      let cy = el.y + el.height / 2;
+
+      switch (direction) {
+        case 'left':          cx = box.x1 + aw / 2;           break;
+        case 'center-h':      cx = box.x1 + box.w / 2;        break;
+        case 'right':         cx = box.x2 - aw / 2;           break;
+        case 'top':           cy = box.y1 + ah / 2;           break;
+        case 'center-v':      cy = box.y1 + box.h / 2;        break;
+        case 'bottom':        cy = box.y2 - ah / 2;           break;
+      }
+
+      State.updateElementSilent(id, {
+        x: Math.round(cx - el.width / 2),
+        y: Math.round(cy - el.height / 2),
+      });
+    });
+
+    // Commit: force a full re-render. State.set() would be a no-op here because
+    // selectedElementId hasn't changed, so we call renderAll() directly.
+    renderAll();
+    UI.showToast('Aligned');
+  }
+
+  function distribute(axis) {
+    const ids = State.getSelectedIds().filter(id => {
+      const el = State.getElement(id);
+      return el && !el.locked;
+    });
+    if (ids.length < 3) { UI.showToast('Select 3+ elements to distribute'); return; }
+
+    State.pushHistory();
+
+    if (axis === 'h') {
+      // Sort by x, distribute horizontal gaps equally
+      const sorted = [...ids].sort((a, b) => {
+        const ea = State.getElement(a), eb = State.getElement(b);
+        return ea.x - eb.x;
+      });
+      const first   = State.getElement(sorted[0]);
+      const last    = State.getElement(sorted[sorted.length - 1]);
+      const totalW  = sorted.reduce((s, id) => s + (State.getElement(id)?.width || 0), 0);
+      const span    = (last.x + last.width) - first.x;
+      const gap     = (span - totalW) / (sorted.length - 1);
+      let cursor    = first.x;
+      sorted.forEach(id => {
+        const el = State.getElement(id);
+        State.updateElementSilent(id, { x: Math.round(cursor) });
+        cursor += el.width + gap;
+      });
+    } else {
+      // Sort by y, distribute vertical gaps equally
+      const sorted = [...ids].sort((a, b) => {
+        const ea = State.getElement(a), eb = State.getElement(b);
+        return ea.y - eb.y;
+      });
+      const first   = State.getElement(sorted[0]);
+      const last    = State.getElement(sorted[sorted.length - 1]);
+      const totalH  = sorted.reduce((s, id) => s + (State.getElement(id)?.height || 0), 0);
+      const span    = (last.y + last.height) - first.y;
+      const gap     = (span - totalH) / (sorted.length - 1);
+      let cursor    = first.y;
+      sorted.forEach(id => {
+        const el = State.getElement(id);
+        State.updateElementSilent(id, { y: Math.round(cursor) });
+        cursor += el.height + gap;
+      });
+    }
+
+    renderAll();
+    UI.showToast('Distributed');
+  }
+
+  // ── Grid ──────────────────────────────────────
+  function _applyGridVisual(show) {
+    if (frame) frame.classList.toggle('show-grid', show);
+    if (surface) surface.classList.toggle('show-artboard-grid', show);
+    if (canvasWorkspace) canvasWorkspace.classList.toggle('grid-on', show);
+  }
+
+  function toggleGrid() {
+    _initModules();
+    if (!State) return;
+    const show = !State.get('showGrid');
+    State.set('showGrid', show);
+    _applyGridVisual(show);
+    const btn = document.getElementById('btn-grid');
+    const tbGrid = document.getElementById('tb-grid');
+    if (btn) btn.classList.toggle('active', show);
+    if (tbGrid) {
+      tbGrid.classList.toggle('active', show);
+      tbGrid.setAttribute('aria-pressed', show ? 'true' : 'false');
+    }
+  }
+
+  // ── Rulers ───────────────────────────────────
+  const RULER_INNER = { h: 'ruler-h-inner', v: 'ruler-v-inner' };
+
+  function _drawRuler(el, orientation) {
+    if (!el) return;
+    const innerId = orientation === 'h' ? RULER_INNER.h : RULER_INNER.v;
+    let inner = document.getElementById(innerId);
+    if (!inner) {
+      inner = document.createElement('div');
+      inner.className = 'ruler-inner';
+      inner.id = innerId;
+      el.appendChild(inner);
+    }
+    inner.innerHTML = '';
+    const isH = orientation === 'h';
+    const length = isH ? (State.get('frameWidth') || 1440) : (State.get('frameHeight') || 900);
+    const fragment = document.createDocumentFragment();
+    for (let px = 0; px <= length; px += 10) {
+      const major = px % 100 === 0;
+      const minor = px % 50 === 0;
+      const tick = document.createElement('div');
+      tick.className = 'ruler-tick' + (major ? ' major' : minor ? ' minor' : '');
+      if (isH) tick.style.left = px + 'px';
+      else tick.style.top = px + 'px';
+      if (major) {
+        const lbl = document.createElement('span');
+        lbl.className = 'ruler-label';
+        lbl.textContent = px;
+        tick.appendChild(lbl);
+      }
+      fragment.appendChild(tick);
+    }
+    inner.appendChild(fragment);
+  }
+
+  function _syncRulers() {
+    if (!State.get('showRulers') || !viewport) return;
+    const shell = zoomShell || document.getElementById('canvas-zoom-shell');
+    const rh = document.getElementById('ruler-h');
+    const rv = document.getElementById('ruler-v');
+    const hInner = document.getElementById(RULER_INNER.h);
+    const vInner = document.getElementById(RULER_INNER.v);
+    if (!shell || !rh || !rv || !hInner || !vInner) return;
+    const scale = currentZoom / 100;
+    const rulerHRect = rh.getBoundingClientRect();
+    const rulerVRect = rv.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
+    hInner.style.transform = 'translateX(' + (shellRect.left - rulerHRect.left) + 'px) scaleX(' + scale + ')';
+    vInner.style.transform = 'translateY(' + (shellRect.top - rulerVRect.top) + 'px) scaleY(' + scale + ')';
+  }
+
+  function setRulers(show) {
+    _initModules();
+    if (!State) return;
+    const on = !!show;
+    if (State.get('showRulers') !== on) State.set('showRulers', on);
+    if (canvasWorkspace) canvasWorkspace.classList.toggle('rulers-on', on);
+    const rh = document.getElementById('ruler-h');
+    const rv = document.getElementById('ruler-v');
+    if (on && rh && rv) {
+      _drawRuler(rh, 'h');
+      _drawRuler(rv, 'v');
+      if (viewport) _syncRulers();
+    }
+    const btn = document.getElementById('btn-rulers');
+    const stbRulers = document.getElementById('stb-rulers');
+    if (btn) btn.classList.toggle('active', on);
+    if (stbRulers) stbRulers.classList.toggle('active', on);
+  }
+
+  function toggleRulers() {
+    _initModules();
+    if (!State) return;
+    setRulers(!State.get('showRulers'));
+  }
+
+  function _updateEmptyState() {
+    const empty = document.getElementById('canvas-empty');
+    if (!empty) return;
+    const raw = State.get && State.get('rawPageHtml');
+    const hasHtml = !!(raw && String(raw).replace(/<[^>]+>/g, '').replace(/\s+/g, '').length > 0);
+    const hasElements = State.getLayerOrder().length > 0;
+    const hasContent = hasElements || hasHtml;
+    empty.classList.toggle('hidden', hasContent);
+    empty.hidden = hasContent;
+    if (!hasContent && typeof window.resetDocumentTitleIfEmpty === 'function') {
+      window.resetDocumentTitleIfEmpty();
+    }
+  }
+
+  // ── Snapping ──────────────────────────────────
+  function toggleSnap() {
+    const enabled = !State.get('snapEnabled');
+    State.set('snapEnabled', enabled);
+    const btn = document.getElementById('btn-snap');
+    if (btn) btn.setAttribute('aria-pressed', String(enabled));
+    UI.showToast('Snapping ' + (enabled ? 'on' : 'off'));
+  }
+
+  // ── Frame preset ──────────────────────────────
+  function _syncFramePresetSelects(value) {
+    ['frame-preset', 'stb-frame-preset'].forEach(function (id) {
+      const sel = document.getElementById(id);
+      if (!sel || value == null) return;
+      if (value && !Array.from(sel.options).some(function (o) { return o.value === value; })) {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = 'Custom — ' + String(value).replace('x', '×');
+        const customOpt = sel.querySelector('option[value="custom"]');
+        if (customOpt) sel.insertBefore(opt, customOpt);
+        else sel.appendChild(opt);
+      }
+      sel.value = value;
+    });
+  }
+
+  async function _promptCustomFrameSize() {
+    const curW = State.get('frameWidth') || 1440;
+    const curH = State.get('frameHeight') || 900;
+    const prev = State.get('framePreset') || (curW + 'x' + curH);
+    const raw = await MoreDialog.prompt('Custom canvas size (width × height)', curW + 'x' + curH);
+    if (raw == null) {
+      _syncFramePresetSelects(prev);
+      return null;
+    }
+    const m = String(raw).trim().match(/^(\d+)\s*[x×,\s]\s*(\d+)$/i);
+    if (!m) {
+      if (typeof UI !== 'undefined' && UI.showToast) {
+        UI.showToast('Use a size like 1200x800', true);
+      }
+      _syncFramePresetSelects(prev);
+      return null;
+    }
+    const w = Math.max(320, Math.min(10000, parseInt(m[1], 10)));
+    const h = Math.max(240, Math.min(20000, parseInt(m[2], 10)));
+    return w + 'x' + h;
+  }
+
+  async function applyFramePreset(preset) {
+    if (preset === 'custom') {
+      preset = await _promptCustomFrameSize();
+      if (!preset) return;
+    }
+    const parts = String(preset).split(/[x×]/i);
+    const w = parseInt(parts[0], 10);
+    const h = parseInt(parts[1], 10);
+    if (!w || !h) return;
+    const oldW = State.get('frameWidth')  || 1440;
+    const oldH = State.get('frameHeight') || 900;
+    if (frame) {
+      frame.dataset.width  = w;
+      frame.dataset.height = h;
+    }
+    State.set('framePreset', preset);
+    State.set('frameWidth',  w);
+    State.set('frameHeight', h);
+    _syncFramePresetSelects(preset);
+
+    // Keep the active breakpoint entry in sync when editing a named BP size.
+    if (typeof State.get === 'function') {
+      const bpId = State.get('activeBreakpointId') || 'desktop';
+      const bps = (State.get('breakpoints') || []).slice();
+      const idx = bps.findIndex(function (b) { return b && b.id === bpId; });
+      if (idx >= 0) {
+        bps[idx] = Object.assign({}, bps[idx], { width: w, height: h });
+        State.set('breakpoints', bps);
+      }
+      const chip = document.querySelector('#breakpoint-bar .bp-chip[data-bp="' + bpId + '"]');
+      if (chip) {
+        chip.title = w + '×' + h;
+        const sizeEl = chip.querySelector('.bp-size');
+        if (sizeEl) sizeEl.textContent = String(w);
+      }
+    }
+    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.updateCanvasBreakpointBadge) {
+      CanvasFeatures.updateCanvasBreakpointBadge();
+    }
+
+    // Apply constraints — move/resize elements according to their constraint settings
+    State.applyConstraints(oldW, oldH, w, h);
+    renderAll();
+    // Re-apply zoom to resize the frame container for the new canvas dimensions
+    setZoom(currentZoom);
+    if (State.get('showRulers')) {
+      _drawRuler(document.getElementById('ruler-h'), 'h');
+      _drawRuler(document.getElementById('ruler-v'), 'v');
+      _syncRulers();
+    }
+    UI.showToast(`Canvas: ${w}×${h}`);
+  }
+
+  // ── Mouse move ───────────────────────────────
+  function onMouseMove(e) {
+    // Drag to move
+    if (isDragging && dragEl && dragElId) {
+      const scale = currentZoom / 100;
+      const dx = (e.clientX - dragStartX) / scale;
+      const dy = (e.clientY - dragStartY) / scale;
+
+      // Compute raw snapped position for the primary element
+      const primaryOrig = dragGroupOrig[dragElId];
+      const primaryEl   = State.getElement(dragElId);
+      let rawX = snap(primaryOrig.x + dx);
+      let rawY = snap(primaryOrig.y + dy);
+
+      // Smart element-to-element snapping (only for primary element)
+      const excludeIds  = Object.keys(dragGroupOrig);
+      const snapped     = _snapToElements(
+        rawX, rawY,
+        primaryEl ? primaryEl.width  : 0,
+        primaryEl ? primaryEl.height : 0,
+        excludeIds
+      );
+      const snapOffsetX = snapped.x - rawX;
+      const snapOffsetY = snapped.y - rawY;
+
+      // Move every element in the drag group, applying the same snap offset
+      Object.keys(dragGroupOrig).forEach(id => {
+        const orig = dragGroupOrig[id];
+        const el   = State.getElement(id);
+        let x      = snap(orig.x + dx) + snapOffsetX;
+        let y      = snap(orig.y + dy) + snapOffsetY;
+        if (el) {
+          const clamped = _clampPosition(x, y, el.width, el.height, el.rotation);
+          x = clamped.x;
+          y = clamped.y;
+        }
+        State.updateElementSilent(id, { x, y });
+        const dom  = _elDomMap.get(id)  // O(1) cache;
+        if (dom) {
+          // Compositor-only update during drag — no layout pass triggered
+          const el2 = State.getElement(id);
+          const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement)
+            ? CanvasFeatures.resolveElement(el2) : el2;
+          if (resolved) {
+            resolved.x = x;
+            resolved.y = y;
+            dom.style.transform = _elBoxTransform(x, y, resolved);
+          }
+        }
+      });
+
+      // Update status bar from primary dragged element
+      const primary = State.getElement(dragElId);
+      if (statusCoords && primary) {
+        statusCoords.textContent = `X: ${Math.round(primary.x)} · Y: ${Math.round(primary.y)}`;
+      }
+
+      // Keep the shell tall enough so overflow:hidden doesn't clip mid-drag
+      _syncSurfaceHeight();
+
+      // Repaint canvas overlay so the visual follows the DOM hit-target in sync
+      _paintDirty(Object.keys(dragGroupOrig));
+      _positionSelChrome();
+    }
+
+    // Resize
+    if (isResizing && resizeId) {
+      const scale = currentZoom / 100;
+      const dx    = (e.clientX - resizeStart.x) / scale;
+      const dy    = (e.clientY - resizeStart.y) / scale;
+      applyResize(dx, dy);
+      // Update status bar with new dimensions
+      const rel = State.getElement(resizeId);
+      if (statusCoords && rel) {
+        statusCoords.textContent = `W: ${Math.round(rel.width)} · H: ${Math.round(rel.height)}`;
+      }
+
+      _paintDirty([resizeId]);
+      _positionSelChrome({
+        x: rel && rel.x,
+        y: rel && rel.y,
+        width: rel && rel.width,
+        height: rel && rel.height,
+        lockAspect: _shiftHeld,
+      });
+    }
+
+    // Rotate
+    if (isRotating && rotateId) {
+      // Convert mouse position to surface space
+      const pos  = clientToSurface(e.clientX, e.clientY);
+      // Angle from element center to mouse, in degrees
+      const angleRad = Math.atan2(pos.y - rotateCenterY, pos.x - rotateCenterX);
+      let   deg      = angleRad * (180 / Math.PI) + 90; // +90 so handle starts at top
+
+      // Shift = snap to 15° increments
+      if (_shiftHeld) deg = Math.round(deg / 15) * 15;
+
+      // Normalise to [0, 360)
+      deg = ((deg % 360) + 360) % 360;
+
+      State.updateElementSilent(rotateId, { rotation: Math.round(deg) });
+
+      const rotEl = State.getElement(rotateId);
+      const rotDom = _elDomMap.get(rotateId);
+      if (rotDom && rotEl) {
+        rotDom.style.transform = _elBoxTransform(rotEl.x, rotEl.y, rotEl);
+      }
+
+      if (statusCoords) statusCoords.textContent = `Rotation: ${Math.round(deg)}°`;
+
+      _paintDirty([rotateId]);
+      _positionSelChrome();
+    }
+
+    // Drawing ghost
+    if (isDrawing) updateDraw(e);
+
+    // Pen tool (bezier preview + handle drag)
+    _onPenMouseMove(e);
+
+    // Marquee selection
+    if (isMarquee) _updateMarquee(e);
+
+    // Pan (middle mouse or space+drag)
+    if (isPanning) {
+      const dx = e.clientX - panStart.x;
+      const dy = e.clientY - panStart.y;
+      viewport.scrollLeft = panOffset.x - dx;
+      viewport.scrollTop  = panOffset.y - dy;
+    }
+  }
+
+  function onMouseUp(e) {
+    if (isDragging && dragElId) {
+      _clearGuides();
+      // History was pushed at drag start; only persist final coords here.
+      Object.keys(dragGroupOrig).forEach(id => {
+        const el = State.getElement(id);
+        if (el) {
+          _spatialRemove(id, dragGroupOrig[id]); // remove old position
+          State.updateElementSilent(id, { x: el.x, y: el.y });
+          _spatialAdd(id, el);                   // add new position
+        }
+      });
+      if (State.scheduleDirty) State.scheduleDirty();
+      else if (State.markDirty) State.markDirty();
+      // Trigger panel refresh via selectedElementId notification
+      State.set('selectedElementId', State.get('selectedElementId'));
+      if (dragEl) dragEl.style.cursor = '';
+      if (dragEl) dragEl.style.willChange = 'auto'; // release compositor layer
+      isDragging = false; dragEl = null; dragElId = null; dragGroupOrig = {};
+    }
+
+    if (isResizing && resizeId) {
+      _clearGuides();
+      const el = State.getElement(resizeId);
+      if (el) {
+        State.updateElementSilent(resizeId, { x: el.x, y: el.y, width: el.width, height: el.height });
+        if (State.scheduleDirty) State.scheduleDirty();
+        else if (State.markDirty) State.markDirty();
+        State.set('selectedElementId', State.get('selectedElementId'));
+      }
+      if (AutoLayout && AutoLayout.hugContainer) {
+        State.getLayerOrder().forEach(function (id) {
+          const fe = State.getElement(id);
+          if (fe && fe.alSizing === 'hug' && fe.autoLayout && fe.autoLayout.enabled) {
+            AutoLayout.hugContainer(id);
+          }
+        });
+      }
+      const resEndDom = resizeId && _elDomMap.get(resizeId);  // O(1) cache
+      if (resEndDom) resEndDom.style.willChange = 'auto';
+      isResizing = false; resizeId = null;
+    }
+
+    if (isRotating && rotateId) {
+      const el = State.getElement(rotateId);
+      if (el) {
+        State.updateElement(rotateId, { rotation: el.rotation }); // commits to history
+      }
+      const rotEndDom = rotateId && _elDomMap.get(rotateId);
+      if (rotEndDom) rotEndDom.style.willChange = 'auto';
+      isRotating = false; rotateId = null;
+      document.body.classList.remove('is-rotating');
+      if (surface) surface.style.cursor = '';
+      _positionSelChrome();
+    }
+
+    if (isDrawing) finishDraw(e);
+    if (isMarquee) _finishMarquee(e);
+    _onPenMouseUp(e);
+    isPanning = false;
+  }
+
+  function applyResize(dx, dy) {
+    const el = State.getElement(resizeId);
+    if (!el) return;
+    const local = _localDelta(dx, dy, el.rotation);
+    dx = local.dx;
+    dy = local.dy;
+    let { x, y, width, height } = resizeOrig;
+
+    switch (resizeHandle) {
+      case 'se': width  = Math.max(10, snap(width  + dx)); height = Math.max(10, snap(height + dy)); break;
+      case 'sw': x = snap(x + dx); width  = Math.max(10, snap(width  - dx)); height = Math.max(10, snap(height + dy)); break;
+      case 'ne': width  = Math.max(10, snap(width  + dx)); y = snap(y + dy); height = Math.max(10, snap(height - dy)); break;
+      case 'nw': x = snap(x + dx); y = snap(y + dy); width = Math.max(10, snap(width - dx)); height = Math.max(10, snap(height - dy)); break;
+      case 'e':  width  = Math.max(10, snap(width  + dx)); break;
+      case 'w':  x = snap(x + dx); width  = Math.max(10, snap(width  - dx)); break;
+      case 's':  height = Math.max(10, snap(height + dy)); break;
+      case 'n':  y = snap(y + dy); height = Math.max(10, snap(height - dy)); break;
+    }
+
+    // ── Aspect ratio lock (Shift held) ──────────
+    // Only for corner handles (ne/nw/se/sw) — side handles stay free.
+    const isCorner = ['ne','nw','se','sw'].includes(resizeHandle);
+    if (_shiftHeld && isCorner && resizeAspect) {
+      // Determine which dimension changed more proportionally and lock the other.
+      const origW = resizeOrig.width, origH = resizeOrig.height;
+      const dw = width  - origW;
+      const dh = height - origH;
+      // Use whichever delta is larger in absolute terms as the driver.
+      if (Math.abs(dw) >= Math.abs(dh)) {
+        height = Math.max(10, Math.round(width / resizeAspect));
+        // For north handles, reposition y so the top edge moves
+        if (resizeHandle === 'ne' || resizeHandle === 'nw') {
+          y = resizeOrig.y + resizeOrig.height - height;
+        }
+      } else {
+        width = Math.max(10, Math.round(height * resizeAspect));
+        // For west handles, reposition x so the left edge moves
+        if (resizeHandle === 'nw' || resizeHandle === 'sw') {
+          x = resizeOrig.x + resizeOrig.width - width;
+        }
+      }
+    }
+
+    const clamped = _clampRect(x, y, width, height, el.rotation);
+    x = clamped.x; y = clamped.y; width = clamped.width; height = clamped.height;
+
+    const dom = _elDomMap.get(resizeId)  // O(1) cache;
+    if (dom) {
+      const live = Object.assign({}, el, { x, y, width, height });
+      dom.style.transform = _elBoxTransform(x, y, live);
+      dom.style.setProperty('--el-w', width  + 'px');
+      dom.style.setProperty('--el-h', height + 'px');
+    }
+
+    // Silent mutate during drag (history pushed on mouseup via updateElement)
+    State.updateElementSilent(resizeId, { x, y, width, height });
+  }
+
+
+  // ── Group edit mode ──────────────────────────
+  let _groupOverlay = null;
+
+  function _showGroupEditOverlay(groupId) {
+    _removeGroupEditOverlay();
+    const group = State.getElement(groupId);
+    if (!group) return;
+
+    // Dim overlay covering everything except the group bounds
+    _groupOverlay = document.createElement('div');
+    _groupOverlay.id = 'group-edit-overlay';
+    _groupOverlay.style.cssText = `
+      position: absolute;
+      inset: 0;
+      z-index: 5000;
+      pointer-events: none;
+    `;
+
+    // Four dim panels around the group
+    const fw = State.get('frameWidth')  || 1440;
+    const fh = State.get('frameHeight') || 900;
+    const { x, y, width, height } = group;
+    const panels = [
+      // top
+      { left:0, top:0, width:fw, height:y },
+      // bottom
+      { left:0, top:y+height, width:fw, height:fh-(y+height) },
+      // left
+      { left:0, top:y, width:x, height:height },
+      // right
+      { left:x+width, top:y, width:fw-(x+width), height:height },
+    ];
+    panels.forEach(p => {
+      const d = document.createElement('div');
+      d.style.cssText = `position:absolute;background:rgba(0,0,0,0.22);pointer-events:auto;
+        left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;`;
+      d.addEventListener('mousedown', e => {
+        e.stopPropagation();
+        _exitGroupEditMode();
+      });
+      _groupOverlay.appendChild(d);
+    });
+
+    // Label badge
+    const badge = document.createElement('div');
+    badge.style.cssText = `
+      position:absolute;
+      left:${x}px; top:${Math.max(0, y-26)}px;
+      background:#7C3AED; color:#fff;
+      font-size:11px; font-weight:500; padding:3px 8px;
+      border-radius:4px; pointer-events:none; white-space:nowrap;
+    `;
+    badge.textContent = (group.label || 'Group') + ' — Esc to exit';
+    _groupOverlay.appendChild(badge);
+
+    surface.appendChild(_groupOverlay);
+  }
+
+  function _removeGroupEditOverlay() {
+    if (_groupOverlay) { _groupOverlay.remove(); _groupOverlay = null; }
+  }
+
+  function _exitGroupEditMode() {
+    _removeGroupEditOverlay();
+    State.exitGroupEdit();
+    renderAll();
+    UI.showToast('Exited group');
+  }
+
+  // ── Init ─────────────────────────────────────
+  function init() {
+    _initModules();
+    viewport   = document.getElementById('canvas-viewport');
+    canvasWorkspace = document.getElementById('canvas-workspace');
+    frame      = document.getElementById('canvas-frame');
+    zoomShell  = document.getElementById('canvas-zoom-shell');
+    surface    = document.getElementById('canvas-surface');
+    zoomLabel  = document.getElementById('zoom-label');
+    statusZoom = document.getElementById('status-zoom');
+    statusCoords = document.getElementById('status-coords');
+
+    if (!viewport || !frame || !surface) {
+      console.error('[Canvas] Missing DOM elements');
+      return;
+    }
+
+    // Initialise the Canvas 2D overlay for GPU-quality pen/ellipse/svg rendering
+    if (globalThis.CanvasOverlay) CanvasOverlay.init(surface);
+
+    // Inject ruler tick styles once
+    if (!document.getElementById('ruler-tick-styles')) {
+      const s = document.createElement('style');
+      s.id = 'ruler-tick-styles';
+      s.textContent = `
+        .ruler-tick { position: absolute; background: #9CA3AF; pointer-events: none; }
+        .ruler-h .ruler-tick { width: 1px; height: 4px; bottom: 0; }
+        .ruler-h .ruler-tick.minor { height: 6px; }
+        .ruler-h .ruler-tick.major { height: 10px; background: #6B7280; }
+        .ruler-v .ruler-tick { height: 1px; width: 4px; right: 0; }
+        .ruler-v .ruler-tick.minor { width: 6px; }
+        .ruler-v .ruler-tick.major { width: 10px; background: #6B7280; }
+        .ruler-label {
+          position: absolute; font-size: 9px; color: #6B7280;
+          line-height: 1; white-space: nowrap; pointer-events: none;
+        }
+        .ruler-h .ruler-label { bottom: 12px; left: 3px; }
+        .ruler-v .ruler-label { right: 12px; top: 3px;
+          writing-mode: vertical-rl; transform: rotate(180deg); }
+      `;
+      document.head.appendChild(s);
+    }
+
+    // Inject rotation handle styles once
+    if (!document.getElementById('rot-handle-styles')) {
+      const s = document.createElement('style');
+      s.id = 'rot-handle-styles';
+      s.textContent = `
+        /* Rotation handle — only visible on shared selection chrome */
+        .rot-handle {
+          display: none;
+          position: absolute;
+          width: 14px; height: 14px;
+          border-radius: 50%;
+          background: #ffffff;
+          border: 2px solid #1A56DB;
+          box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+          cursor: grab;
+          z-index: 4103;
+          /* Centre horizontally at the top, offset up by 28px */
+          left: 50%;
+          top: -28px;
+          transform: translateX(-50%);
+          transition: background 0.12s, border-color 0.12s;
+        }
+        .rot-handle::after {
+          /* Stem connecting handle to element top edge */
+          content: '';
+          position: absolute;
+          left: 50%; top: 100%;
+          transform: translateX(-50%);
+          width: 1px; height: 14px;
+          background: #1A56DB;
+          opacity: 0.5;
+        }
+        .rot-handle:hover {
+          background: #1A56DB;
+          border-color: #1A56DB;
+          cursor: grab;
+        }
+        .rot-handle:active { cursor: grabbing; }
+        .sv-sel-chrome.is-visible .rot-handle { display: block; }
+        /* Rotation cursor override while actively rotating */
+        body.is-rotating * { cursor: grabbing !important; }
+
+        /* Group element outline */
+        .canvas-element[data-type="group"] .el-inner {
+          outline: none;
+        }
+
+        /* Context menu shortcut hint */
+        .ctx-shortcut {
+          margin-left: auto;
+          padding-left: 16px;
+          font-size: 10px;
+          color: #9CA3AF;
+          font-family: 'SF Mono', 'Fira Code', monospace;
+          pointer-events: none;
+        }
+      `;
+      document.head.appendChild(s);
+    }
+
+    // Rulers + grid from state (on by default)
+    _applyGridVisual(!!State.get('showGrid'));
+    setRulers(!!State.get('showRulers'));
+    document.getElementById('btn-grid')?.classList.toggle('active', !!State.get('showGrid'));
+    document.getElementById('btn-rulers')?.classList.toggle('active', !!State.get('showRulers'));
+
+    viewport.addEventListener('scroll', function () {
+      _syncRulers();
+    }, { passive: true });
+
+    // Zoom controls
+    document.getElementById('btn-zoom-in') .addEventListener('click', zoomIn);
+    document.getElementById('btn-zoom-out').addEventListener('click', zoomOut);
+    document.getElementById('zoom-display').addEventListener('click', zoomReset);
+    viewport.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const ox   = e.clientX - rect.left;
+      const oy   = e.clientY - rect.top;
+      setZoom(currentZoom + (e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP), ox, oy);
+    }, { passive: false });
+
+    // Canvas toolbar
+    document.getElementById('btn-grid')   .addEventListener('click', toggleGrid);
+    document.getElementById('btn-rulers') .addEventListener('click', toggleRulers);
+    document.getElementById('btn-snap')   .addEventListener('click', toggleSnap);
+    document.getElementById('btn-undo')   .addEventListener('click', () => { if (State.undo()) UI.showToast('Undo'); });
+    document.getElementById('btn-redo')   .addEventListener('click', () => { if (State.redo()) UI.showToast('Redo'); });
+
+    document.getElementById('frame-preset').addEventListener('change', function () {
+      applyFramePreset(this.value);
+    });
+
+    // Surface mouse events
+    surface.addEventListener('mousedown', function (e) {
+      const tool = State.get('tool');
+
+      if (tool === 'pen')      { startPen(e); return; }
+      if (tool === 'pen-edit') { startPen(e); return; }
+      if (tool === 'pencil')   { startPen(e); return; }
+
+      const el = e.target.closest('.canvas-element');
+      if (e.target.closest('#sv-sel-chrome')) return;
+      if (el && !e.target.classList.contains('sel-handle')) {
+        if (tool === 'select') {
+          // drag handled inside bindElementEvents
+          return;
+        }
+      }
+
+      if (tool !== 'select') {
+        startDraw(e);
+        return;
+      }
+
+      // Click on background = deselect + start marquee
+      if (e.target === surface || e.target === frame || e.target === zoomShell) {
+        if (!e.shiftKey) selectElement(null);
+        _startMarquee(e);
+      }
+    });
+
+    // Viewport culling on scroll (pan via scrollbars or inertia)
+    viewport.addEventListener('scroll', () => {
+      _syncViewportCulling();
+      if (globalThis.CanvasOverlay) CanvasOverlay.scheduleRender();
+    }, { passive: true });
+
+    // Middle mouse pan
+    viewport.addEventListener('mousedown', function (e) {
+      if (e.button === 1) {
+        isPanning = true;
+        panStart  = { x: e.clientX, y: e.clientY };
+        panOffset = { x: viewport.scrollLeft, y: viewport.scrollTop };
+        e.preventDefault();
+      }
+    });
+
+    // Pen double-click to finish / close path
+    surface.addEventListener('dblclick', function (e) {
+      if (isPenMode) {
+        // Double-click = finish path. If hovering first point, close it.
+        _removePenPreview();
+        finishPen(_penHoverClose || e.altKey);
+        return;
+      }
+    });
+
+    // Global mouse
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup',   onMouseUp);
+
+    // Context menu
+    ctxMenu.addEventListener('click', function (e) {
+      const item = e.target.closest('.context-item');
+      if (item && item.dataset.action) handleContextAction(item.dataset.action);
+    });
+    document.addEventListener('click', function (e) {
+      if (!ctxMenu.contains(e.target)) hideContextMenu();
+    });
+    function _onCanvasBackgroundContext(ev) {
+      if (ev.target.closest && ev.target.closest('.canvas-element')) return;
+      if (ctxMenu.contains(ev.target)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      showContextMenu(ev, null);
+    }
+    if (surface) surface.addEventListener('contextmenu', _onCanvasBackgroundContext);
+    if (frame) frame.addEventListener('contextmenu', _onCanvasBackgroundContext);
+    if (viewport) viewport.addEventListener('contextmenu', _onCanvasBackgroundContext);
+    document.addEventListener('contextmenu', function (e) {
+      if (ctxMenu.contains(e.target)) return;
+      const onCanvas = e.target.closest && e.target.closest('#canvas-viewport, #canvas-frame, #canvas-surface, .canvas-element');
+      if (onCanvas) return;
+      hideContextMenu();
+    });
+
+
+    // ── Template drag-and-drop onto canvas (from sidebar Templates panel) ──
+    surface.addEventListener('dragover', e => {
+      if (e.dataTransfer.types.includes('application/x-more-template')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        surface.style.outline = '3px dashed #4f46e5';
+      }
+    });
+    surface.addEventListener('drop', e => {
+      if (!e.dataTransfer.types.includes('application/x-more-template')) return;
+      e.preventDefault();
+      surface.style.outline = '';
+      let tpl;
+      try {
+        tpl = JSON.parse(e.dataTransfer.getData('application/x-more-template'));
+      } catch (err) {
+        console.error('[Canvas] Invalid template drop payload:', err);
+        return;
+      }
+      if (!tpl) return;
+      if (typeof window.TemplateChoicePopover !== 'undefined') {
+        window.TemplateChoicePopover.show({
+          tpl,
+          x: e.clientX,
+          y: e.clientY,
+          onEdit: function (t) {
+            if (typeof window.Templates !== 'undefined' && window.Templates.use) {
+              window.Templates.use(t);
+            }
+          },
+        });
+      } else if (typeof window.Templates !== 'undefined' && window.Templates.use) {
+        window.Templates.use(tpl);
+      }
+    });
+
+    // ── SVG file drag-and-drop onto canvas ──────
+    surface.addEventListener('dragover', e => {
+      const types = e.dataTransfer.types;
+      const library = types && (types.includes('application/more-library') || types.includes('application/more-asset'));
+      if (library || (types && types.includes('Files'))) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        surface.style.outline = '3px dashed #6366f1';
+      }
+    });
+    surface.addEventListener('dragleave', () => { surface.style.outline = ''; });
+    surface.addEventListener('drop', e => {
+      e.preventDefault();
+      surface.style.outline = '';
+      const raw = e.dataTransfer.getData('application/more-library') || e.dataTransfer.getData('application/more-asset');
+      if (raw) {
+        let payload = null;
+        try { payload = JSON.parse(raw); } catch (_) { payload = null; }
+        if (payload && payload.src) {
+          const scale = currentZoom / 100;
+          const sr = surface.getBoundingClientRect();
+          placeImage({
+            src: payload.type === 'video' && payload.poster ? payload.poster : payload.src,
+            poster: payload.poster || '',
+            videoSrc: payload.type === 'video' ? payload.src : '',
+            kind: payload.type === 'video' ? 'video' : '',
+            name: payload.name || payload.label || 'Image',
+            width: payload.width,
+            height: payload.height,
+            category: payload.category,
+            x: (e.clientX - sr.left) / scale,
+            y: (e.clientY - sr.top) / scale,
+          });
+          return;
+        }
+      }
+      const file = Array.from(e.dataTransfer.files || []).find(f => f.name.endsWith('.svg'));
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const svgText = ev.target.result;
+        // Determine drop position in canvas coords
+        const scale  = currentZoom / 100;
+        const sr     = surface.getBoundingClientRect();
+        const vp     = document.getElementById('canvas-viewport');
+        const vpR    = vp ? vp.getBoundingClientRect() : sr;
+        const mx     = (e.clientX - sr.left) / scale;
+        const my     = (e.clientY - sr.top)  / scale;
+        // Parse natural width/height from SVG
+        const parser = new DOMParser();
+        const doc    = parser.parseFromString(svgText, 'image/svg+xml');
+        const root   = doc.documentElement;
+        let sw = parseInt(root.getAttribute('width'))  || 200;
+        let sh = parseInt(root.getAttribute('height')) || 200;
+        const vb = root.getAttribute('viewBox');
+        if (vb) { const p = vb.split(' '); sw = parseFloat(p[2]) || sw; sh = parseFloat(p[3]) || sh; }
+        const el = State.addElement({
+          type: 'svg', label: file.name.replace('.svg',''),
+          x: Math.round(mx - sw/2), y: Math.round(my - sh/2),
+          width: sw, height: sh, fill: 'transparent',
+          svgContent: svgText,
+        });
+        if (el) { renderAll(); selectElement(el.id); UI.showToast('SVG imported'); }
+      };
+      reader.readAsText(file);
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function (e) {
+      const tag = document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.activeElement.contentEditable === 'true') return;
+      if (_editingElementId) return; // suppress all shortcuts during text edit
+
+      const ctrl = e.ctrlKey || e.metaKey;
+
+      // Delete / Backspace — delete selected
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        // In pen-edit mode, delete the selected anchor point
+        if (State.get('tool') === 'pen-edit' && _penSelectedAnchor !== null) {
+          const elId = State.get('selectedElementId');
+          const el   = elId && State.getElement(elId);
+          if (el && el.points && el.points.length > 2) {
+            const pts = el.points.filter((_, i) => i !== _penSelectedAnchor);
+            State.updateElement(elId, { points: pts });
+            _penSelectedAnchor = null;
+            Canvas.renderAll();
+            UI.showToast('Point deleted');
+          } else if (el && el.points && el.points.length <= 2) {
+            UI.showToast('Path needs at least 2 points');
+          }
+          return;
+        }
+        deleteSelected();
+        return;
+      }
+
+      // Escape
+      if (e.key === 'Escape') {
+        hideContextMenu();
+        if (isPenMode) finishPen();
+        if (_pencilActive) { _pencilActive = false; _pencilPoints = []; _pencilEl = null; window.Panel && Panel.setTool('select'); }
+        if (State.get('tool') === 'pen-edit') {
+          _penSelectedAnchor = null;
+          window.Panel && Panel.setTool('select');
+          State.set('tool', 'select');
+          Canvas.renderAll();
+          return;
+        }
+        if (State.getActiveGroupId()) {
+          _exitGroupEditMode();
+          return;
+        }
+        selectElement(null);
+        window.Panel && Panel.setTool('select');
+        return;
+      }
+
+      // Undo / Redo
+      if (ctrl && e.key === 'z' && !e.shiftKey) { e.preventDefault(); if (State.undo()) UI.showToast('Undo'); return; }
+      if ((ctrl && e.shiftKey && e.key === 'Z') || (ctrl && e.key === 'y')) { e.preventDefault(); if (State.redo()) UI.showToast('Redo'); return; }
+
+      // Preview
+      if (ctrl && e.shiftKey && e.key === 'P') { e.preventDefault(); UI.handlePreview(); return; }
+
+      // Zoom
+      if (ctrl && (e.key === '=' || e.key === '+')) { e.preventDefault(); zoomIn();             return; }
+      if (ctrl && e.key === '-')                    { e.preventDefault(); zoomOut();            return; }
+      if (ctrl && e.key === '0')                    { e.preventDefault(); zoomReset();          return; }
+      if (ctrl && e.shiftKey && e.key === 'H')      { e.preventDefault(); zoomToSelection();   return; }
+
+      // Select all
+      if (ctrl && e.key === 'a') {
+        e.preventDefault();
+        selectAllElements();
+        return;
+      }
+
+      // Duplicate
+      if (ctrl && e.key === 'd') {
+        e.preventDefault();
+        const ids = State.getSelectedIds();
+        if (ids.length === 0) return;
+        const copies = ids.map(id => State.duplicateElement(id)).filter(Boolean);
+        if (copies.length === 1) {
+          selectElement(copies[0].id);
+        } else if (copies.length > 1) {
+          State.setSelectedIds(copies.map(c => c.id));
+          _syncSelectionHighlight();
+        }
+        return;
+      }
+
+      // Group (Ctrl+G) / Ungroup (Ctrl+Shift+G)
+      if (ctrl && e.key === 'g' && !e.shiftKey) {
+        e.preventDefault();
+        if (State.getActiveGroupId()) { UI.showToast('Exit group first to re-group'); return; }
+        const ids = State.getSelectedIds();
+        if (ids.length < 2) { UI.showToast('Select 2+ elements to group'); return; }
+        const group = State.groupElements(ids);
+        if (group) {
+          renderAll();
+          UI.showToast(`Grouped ${ids.length} elements`);
+        }
+        return;
+      }
+      if (ctrl && e.shiftKey && e.key === 'G') {
+        e.preventDefault();
+        const id = State.get('selectedElementId');
+        const el = id && State.getElement(id);
+        if (!el || el.type !== 'group') { UI.showToast('Select a group to ungroup'); return; }
+        const restored = State.ungroupElements(id);
+        if (restored.length) {
+          renderAll();
+          _syncSelectionHighlight();
+          UI.showToast(`Ungrouped into ${restored.length} elements`);
+        }
+        return;
+      }
+
+      // Copy / Paste
+      if (ctrl && e.key === 'c') {
+        const ids = State.getSelectedIds();
+        if (ids.length === 0) return;
+        _clipboard = ids.map(id => JSON.parse(JSON.stringify(State.getElement(id)))).filter(Boolean);
+        // Mirror to system clipboard as JSON so cross-tab paste works
+        try { navigator.clipboard?.writeText(JSON.stringify({ _moreClip: true, items: _clipboard })); } catch(_) {}
+        UI.showToast(_clipboard.length > 1 ? `Copied ${_clipboard.length} elements` : 'Copied');
+        return;
+      }
+      if (ctrl && e.key === 'v') {
+        // Try system clipboard first (handles cross-tab + image paste)
+        if (navigator.clipboard?.read) {
+          navigator.clipboard.read().then(async items => {
+            for (const item of items) {
+              // Image paste from system clipboard
+              if (item.types.includes('image/png') || item.types.includes('image/jpeg')) {
+                const mimeType = item.types.find(t => t.startsWith('image/'));
+                const blob = await item.getType(mimeType);
+                const place = async function (src, w, h) {
+                  const maxW = 640;
+                  const scale = (w && h) ? Math.min(1, maxW / w) : 1;
+                  const el = State.addElement({
+                    type: 'image', label: 'Pasted Image',
+                    x: 100, y: 100,
+                    width: w ? Math.round(w * scale) : 320,
+                    height: h ? Math.round(h * scale) : 200,
+                    src: src, opacity: 100, rotation: 0,
+                    borderRadius: 0, borderWidth: 0, borderColor: 'transparent',
+                  });
+                  if (el) { renderAll(); selectElement(el.id); UI.showToast('Image pasted'); }
+                };
+                if (typeof ImageOptimize !== 'undefined' && ImageOptimize.optimizeImageSource) {
+                  try {
+                    const opt = await ImageOptimize.optimizeImageSource(blob);
+                    await place(opt.dataUrl, opt.width, opt.height);
+                    return;
+                  } catch (_) { /* fall through */ }
+                }
+                const reader = new FileReader();
+                reader.onload = ev => { place(ev.target.result); };
+                reader.readAsDataURL(blob);
+                return;
+              }
+              // Text — try to parse as more JSON
+              if (item.types.includes('text/plain')) {
+                const blob = await item.getType('text/plain');
+                const text = await blob.text();
+                try {
+                  const parsed = JSON.parse(text);
+                  if (parsed._moreClip && Array.isArray(parsed.items)) {
+                    _clipboard = parsed.items;
+                  }
+                } catch(_) {}
+              }
+            }
+            // Fall through to internal clipboard paste
+            _pasteFromClipboard();
+          }).catch(() => _pasteFromClipboard());
+        } else {
+          _pasteFromClipboard();
+        }
+        return;
+      }
+
+      // Grid
+      if (e.key === "'") { e.preventDefault(); toggleGrid(); return; }
+
+      // Arrow nudge
+      const selIds = State.getSelectedIds();
+      if (selIds.length > 0 && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey
+          ? (typeof Settings !== 'undefined' ? Settings.get('nudgeLarge') || 10 : 10)
+          : (typeof Settings !== 'undefined' ? Settings.get('nudgeSmall') || 1  : 1);
+        const dx   = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy   = e.key === 'ArrowUp'   ? -step : e.key === 'ArrowDown'  ? step : 0;
+        selIds.forEach(id => {
+          const el = State.getElement(id);
+          if (!el) return;
+          const clamped = _clampPosition(el.x + dx, el.y + dy, el.width, el.height, el.rotation);
+          if (el._groupChild) {
+            State.updateGroupChild(id, { x: clamped.x, y: clamped.y });
+          } else {
+            State.updateElement(id, { x: clamped.x, y: clamped.y });
+          }
+        });
+        return;
+      }
+
+      // Tool shortcuts
+      if (!ctrl) {
+        const toolMap = { v: 'select', f: 'frame', r: 'rect', o: 'ellipse', t: 'text', p: 'pen', i: 'image', m: 'lottie', k: 'component', l: 'line', a: 'arrow', s: 'slice' };
+        if (e.shiftKey && e.key === 'P') { e.preventDefault(); window.Panel && Panel.setTool('pencil'); return; }
+        if (toolMap[e.key]) window.Panel && Panel.setTool(toolMap[e.key]);
+      }
+    });
+
+    // State listeners — re-render on change
+    // 'elementChanged' fires from updateElement(id, ...) and carries the element id.
+    // We schedule a targeted dirty render instead of a full renderAll so that editing
+    // a single element's properties doesn't re-style every element on the canvas.
+    State.on('elementChanged', id => {
+      _scheduleDirty(id);
+      // Suppress the 'elements' event that follows — it would schedule a full render
+      // and undo the targeted optimisation. We use a one-shot flag read by the
+      // 'elements' handler below.
+      _suppressNextElementsRender = true;
+    });
+
+    // 'elements' fires for ALL mutations (structural: add/delete/reorder AND single updates).
+    // For single updates we already queued a dirty render above, so skip the full render.
+    State.on('elements', () => {
+      if (_suppressNextElementsRender) {
+        _suppressNextElementsRender = false;
+        return;
+      }
+      renderAll();
+    });
+    State.on('layerOrder', renderAll);
+    State.on('rawPageHtml', renderAll);
+    State.on('rawPageHtmlDirty', renderAll);
+    State.on('htmlResponsive', renderAll);
+    State.on('selectedElementId', () => {
+      _syncSelectionHighlight();
+    });
+
+    // Initial render
+    renderAll();
+    setZoom(100);
+
+    let _bpResizeTimer = null;
+    window.addEventListener('resize', () => {
+      const bpId = State.get('activeBreakpointId') || 'desktop';
+      if (bpId === 'desktop') return;
+      clearTimeout(_bpResizeTimer);
+      _bpResizeTimer = setTimeout(() => applyBreakpointCanvasView(bpId), 120);
+    });
+  }
+
+  // ── Group / Ungroup public helpers ───────────────
+  function doGroup() {
+    const ids = State.getSelectedIds();
+    if (ids.length < 2) { UI.showToast('Select 2+ elements to group'); return; }
+    const group = State.groupElements(ids);
+    if (group) { renderAll(); selectElement(group.id); UI.showToast('Grouped ' + ids.length + ' elements — Ctrl+Shift+G to ungroup'); }
+  }
+  function doUngroup() {
+    const id = State.get('selectedElementId');
+    const el = id && State.getElement(id);
+    if (!el || el.type !== 'group') { UI.showToast('Select a group first'); return; }
+    const restored = State.ungroupElements(id);
+    if (restored.length) { renderAll(); _syncSelectionHighlight(); UI.showToast('Ungrouped into ' + restored.length + ' elements'); }
+  }
+
+  function isBusy() {
+    return !!(isDragging || isResizing || isPanning);
+  }
+
+  function _escAttr(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+
+  function _commitLiveHtml(next) {
+    State.set('rawPageHtml', next);
+    State.set('rawPageHtmlDirty', false);
+    const pg = State.getActivePage && State.getActivePage();
+    if (pg) {
+      pg.rawPageHtml = next;
+      pg.rawPageHtmlDirty = false;
+      if (pg.slug && typeof TemplateNav !== 'undefined' && TemplateNav.syncBundlePageHtml) {
+        TemplateNav.syncBundlePageHtml(pg.slug, next);
+      }
+    }
+    invalidatePassthrough();
+    if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
+  }
+
+  function _enableCanvasVideos(html) {
+    const source = String(html || '');
+    if (!/<video\b/i.test(source)) return source;
+    const withAttrs = source.replace(/<video\b([^>]*)>/gi, function (_tag, attrs) {
+      let next = attrs || '';
+      if (!/\bautoplay\b/i.test(next)) next += ' autoplay';
+      if (!/\bmuted\b/i.test(next)) next += ' muted';
+      if (!/\bloop\b/i.test(next)) next += ' loop';
+      if (!/\bplaysinline\b/i.test(next)) next += ' playsinline';
+      if (!/\bcontrols\b/i.test(next)) next += ' controls';
+      return '<video' + next + '>';
+    });
+    const boot = '<script>(function(){function start(){document.querySelectorAll("video").forEach(function(v){v.muted=true;v.loop=true;if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();})();<\/script>';
+    if (/<\/body>/i.test(withAttrs)) return withAttrs.replace(/<\/body>/i, boot + '</body>');
+    return withAttrs + boot;
+  }
+
+  function _paintVideoToggle(btn, video) {
+    const paused = !video || video.paused;
+    btn.textContent = paused ? 'Play' : 'Pause';
+    btn.setAttribute('aria-label', paused ? 'Play video' : 'Pause video');
+  }
+
+  function _videoFillBackground(el) {
+    if (!el) return '';
+    if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
+      const stops = el.gradient.stops.map(function (s) { return s.color + ' ' + s.position + '%'; }).join(', ');
+      return 'linear-gradient(' + (el.gradient.angle ?? 90) + 'deg, ' + stops + ')';
+    }
+    if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
+      const stops = el.gradient.stops.map(function (s) { return s.color + ' ' + s.position + '%'; }).join(', ');
+      return 'radial-gradient(circle at center, ' + stops + ')';
+    }
+    const fill = el.fill || '';
+    if (!fill || fill === 'transparent' || fill === 'none') return '';
+    return String(fill).indexOf('--') === 0 ? 'var(' + fill + ')' : fill;
+  }
+
+  function _applyCanvasVideoChrome(inner, video, el) {
+    const fill = _videoFillBackground(el);
+    inner.style.background = fill || '#111';
+    inner.style.borderRadius = (el.borderRadius || 0) + 'px';
+    inner.style.opacity = (el.opacity != null && el.opacity !== 100) ? String(el.opacity / 100) : '';
+    if (el.borderWidth) {
+      inner.style.border = el.borderWidth + 'px solid ' + (el.borderColor || '#111827');
+    } else {
+      inner.style.border = 'none';
+    }
+    const shadows = [];
+    if (el.shadow && el.shadow.blur) shadows.push(el.shadow);
+    if (el.shadows && el.shadows.length) {
+      el.shadows.forEach(function (s) { if (s.enabled !== false) shadows.push(s); });
+    }
+    inner.style.boxShadow = shadows.map(function (s) {
+      return (s.inner ? 'inset ' : '') + s.x + 'px ' + s.y + 'px ' + s.blur + 'px ' + (s.spread || 0) + 'px ' + s.color;
+    }).join(', ');
+    if (el.clipMask === 'ellipse') inner.style.clipPath = 'ellipse(50% 50% at 50% 50%)';
+    else if (el.clipMask === 'circle') inner.style.clipPath = 'circle(50% at 50% 50%)';
+    else if (el.clipMask === 'diamond') inner.style.clipPath = 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
+    else inner.style.clipPath = '';
+
+    video.style.objectFit = el.imageFit || 'cover';
+    video.style.objectPosition = (el.imageOffsetX ?? 50) + '% ' + (el.imageOffsetY ?? 50) + '%';
+    video.loop = el.videoLoop !== false;
+    const muted = el.videoMuted !== false;
+    video.muted = muted;
+    video.defaultMuted = muted;
+    if (muted) video.setAttribute('muted', '');
+    else video.removeAttribute('muted');
+
+    let tint = inner.querySelector('.canvas-video-tint');
+    if (fill) {
+      if (!tint) {
+        tint = document.createElement('div');
+        tint.className = 'canvas-video-tint';
+        inner.appendChild(tint);
+      }
+      tint.style.background = fill;
+    } else if (tint) {
+      tint.remove();
+    }
+
+    let cap = inner.querySelector('.canvas-video-caption');
+    const text = el.text ? String(el.text) : '';
+    if (!text.trim()) {
+      if (cap) cap.remove();
+    } else {
+      if (!cap) {
+        cap = document.createElement('div');
+        cap.className = 'canvas-video-caption';
+        inner.appendChild(cap);
+      }
+      cap.textContent = text;
+      cap.style.fontFamily = el.fontFamily || 'Inter, system-ui, sans-serif';
+      cap.style.fontSize = (el.fontSize || 16) + 'px';
+      cap.style.fontWeight = el.fontWeight || 600;
+      cap.style.fontStyle = el.fontStyle || 'normal';
+      cap.style.lineHeight = el.lineHeight || 1.3;
+      cap.style.letterSpacing = (el.letterSpacing || 0) + 'px';
+      cap.style.color = el.textColor || '#fafaf9';
+      cap.style.textAlign = el.textAlign || 'center';
+      const vAlign = el.verticalAlign || 'center';
+      cap.style.top = vAlign === 'top' ? '8px' : 'auto';
+      cap.style.bottom = vAlign === 'bottom' ? '40px' : 'auto';
+      if (vAlign === 'center') {
+        cap.style.top = '50%';
+        cap.style.transform = 'translateY(-50%)';
+      } else {
+        cap.style.transform = '';
+      }
+    }
+  }
+
+  // The paint overlay (z-index 4000) never leaves holes, so live DOM controls and
+  // videos must stack above it or they vanish behind any painted frame.
+  function _layerZ(el, idx) {
+    const live = !!el && (el.type === 'video' || (window.Forms && Forms.isFormType(el.type)));
+    return idx + 1 + (live ? 4001 : 0);
+  }
+
+  function _mountCanvasVideo(inner, el) {
+    let video = inner.querySelector('video.canvas-video');
+    if (!video || video.dataset.src !== el.src) {
+      inner.innerHTML = '';
+      inner.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#111;';
+      video = document.createElement('video');
+      video.className = 'canvas-video';
+      video.dataset.src = el.src;
+      video.src = el.src;
+      if (el.poster) video.poster = el.poster;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.autoplay = true;
+      video.setAttribute('muted', '');
+      video.setAttribute('playsinline', '');
+      video.style.objectFit = el.imageFit || 'cover';
+      inner.appendChild(video);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'canvas-video-toggle';
+      btn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (video.paused) {
+          const pending = video.play();
+          if (pending && pending.then) {
+            pending.then(function () {
+              State.updateElement(el.id, { videoPaused: false });
+            }).catch(function () { _paintVideoToggle(btn, video); });
+          }
+        } else {
+          video.pause();
+          State.updateElement(el.id, { videoPaused: true });
+        }
+        _paintVideoToggle(btn, video);
+      });
+      inner.appendChild(btn);
+    }
+    video.style.objectFit = el.imageFit || 'cover';
+    const btn = inner.querySelector('.canvas-video-toggle');
+    video.onplay = function () { if (btn) _paintVideoToggle(btn, video); };
+    video.onpause = function () { if (btn) _paintVideoToggle(btn, video); };
+    if (el.videoPaused) video.pause();
+    else {
+      const pending = video.play();
+      if (pending && pending.catch) {
+        pending.catch(function () { if (btn) _paintVideoToggle(btn, video); });
+      }
+    }
+    if (btn && !el.videoPaused && !video.paused) _paintVideoToggle(btn, video);
+    else if (btn && el.videoPaused) _paintVideoToggle(btn, video);
+    else if (btn && !el.videoPaused) {
+      btn.textContent = 'Pause';
+      btn.setAttribute('aria-label', 'Pause video');
+    }
+    _applyCanvasVideoChrome(inner, video, el);
+  }
+
+  /**
+   * Put a library image on the canvas immediately.
+   * Live HTML pages get a real img in the page. Freeform pages get a sized layer.
+   * x/y, when set, are the drop point (the image is centered on it).
+   */
+  function placeImage(opts) {
+    opts = opts || {};
+    const src = opts.src;
+    if (!src || typeof State === 'undefined') return null;
+    let abs = src;
+    try { abs = new URL(src, location.origin).href; } catch (_) { abs = src; }
+    const fw = State.get('frameWidth') || 1440;
+    const fh = State.get('frameHeight') || 900;
+    let iw = Number(opts.width) || 0;
+    let ih = Number(opts.height) || 0;
+    if (iw < 8 || ih < 8) { iw = 256; ih = 256; }
+    else if (iw < 48 || ih < 48) {
+      const up = 160 / Math.max(iw, ih);
+      iw = Math.round(iw * up);
+      ih = Math.round(ih * up);
+    }
+    const maxW = Math.min(iw, fw * 0.5, 480);
+    const scale = maxW / iw;
+    const w = Math.max(24, Math.round(iw * scale));
+    const h = Math.max(24, Math.round(ih * scale));
+    const x = opts.x == null ? Math.round((fw - w) / 2) : Math.round(opts.x - w / 2);
+    const y = opts.y == null ? Math.round((fh - h) / 2) : Math.round(opts.y - h / 2);
+    const fit = opts.fit
+      || ((opts.category === 'logos' || opts.category === 'icons') ? 'contain' : (iw <= 320 ? 'contain' : 'cover'));
+    const name = String(opts.name || 'Image');
+
+    if (_isPassthroughMode()) {
+      const video = opts.kind === 'video' && opts.videoSrc;
+      let videoAbs = '';
+      if (video) {
+        try { videoAbs = new URL(opts.videoSrc, location.origin).href; } catch (_) { videoAbs = opts.videoSrc; }
+      }
+      const tag = video
+        ? '<video src="' + _escAttr(videoAbs) + '" poster="' + _escAttr(abs) + '" autoplay muted loop playsinline controls style="position:absolute;left:' +
+          Math.max(0, x) + 'px;top:' + Math.max(0, y) + 'px;width:' + w + 'px;height:' + h +
+          'px;object-fit:' + fit + ';z-index:20"></video>'
+        : '<img src="' + _escAttr(abs) + '" alt="' + _escAttr(name) + '" style="position:absolute;left:' +
+          Math.max(0, x) + 'px;top:' + Math.max(0, y) + 'px;width:' + w + 'px;height:' + h +
+          'px;object-fit:' + fit + ';z-index:20">';
+      const html = State.get('rawPageHtml') || '';
+      const next = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, tag + '</body>') : (html + tag);
+      _commitLiveHtml(next);
+      if (typeof UI !== 'undefined') UI.showToast(name + ' added');
+      return { html: true };
+    }
+
+    const isVideo = opts.kind === 'video' && opts.videoSrc;
+    let mediaSrc = abs;
+    if (isVideo) {
+      try { mediaSrc = new URL(opts.videoSrc, location.origin).href; } catch (_) { mediaSrc = opts.videoSrc; }
+    }
+    const el = State.addElement({
+      type: isVideo ? 'video' : 'image',
+      label: name.slice(0, 20),
+      x: x, y: y, width: w, height: h,
+      src: mediaSrc,
+      poster: isVideo ? abs : '',
+      imageFit: fit,
+      fill: 'transparent',
+      videoPaused: false,
+    });
+    if (el) {
+      renderAll();
+      selectElement(el.id);
+      if (globalThis.CanvasOverlay && CanvasOverlay.render) CanvasOverlay.render();
+      if (typeof UI !== 'undefined') UI.showToast(name + ' added');
+    }
+    return el;
+  }
+
+  return {
+    init, setZoom, zoomIn, zoomOut, zoomReset, zoomToFit, zoomToSelection,
+    applyBreakpointCanvasView, suspendViewportCulling,
+    getZoom: () => currentZoom,   // exposed for sync.js cursor coordinate transform
+    getViewportBounds: _getViewportBounds, // exposed for canvas-overlay culling
+    selectElement, selectAllElements, toggleGrid, toggleRulers, setRulers,
+    renderAll, renderElement, markDirty, invalidatePassthrough, convertPassthroughToLayers,
+    restorePassthroughHtml, placeImage,
+    isPassthroughMode: _isPassthroughMode,
+    isBusy,
+    align, distribute,
+    doGroup, doUngroup,
+    enterPenEditMode,
+    exitGroupEdit:   _exitGroupEditMode,
+    isEditing:       () => !!_editingElementId,
+    _syncHighlight:  () => _syncSelectionHighlight(),
+    replayMotion,
+    _promptImageFile,
+    _promptLottieFile,
+  };
+
+})()
+
+// Expose to globalThis for cross-module access in Vite bundle
+globalThis.Canvas = Canvas;

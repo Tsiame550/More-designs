@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reading — Readly</title>
+<link rel="stylesheet" href="/readly/css/readly.css">
+</head>
+<body class="press-shell">
+<div class="press-read-bar" id="readBar" style="display:none">
+  <a id="readBack" href="/readly">← Publication</a>
+  <span style="color:var(--muted)">Readly</span>
+</div>
+<main class="press-main">
+  <div class="press-state" id="readLoading">Loading edition…</div>
+  <div class="press-access-panel" id="readAccess" style="display:none">
+    <h2>Subscriber access</h2>
+    <p id="accessMsg">Enter your access code.</p>
+    <input class="press-input" id="accessInput" type="text" placeholder="Access code" />
+    <button type="button" class="press-btn press-btn-primary" id="accessBtn" style="margin-top:14px;width:100%">Continue</button>
+  </div>
+  <div class="press-state error" id="readError" style="display:none"><h2>Unavailable</h2><p></p><a href="/readly" class="press-btn press-btn-ghost">Back</a></div>
+  <iframe id="readFrame" class="press-read-frame" title="Reader" style="display:none"></iframe>
+</main>
+<script src="/readly/js/readly-core.js"></script>
+<script src="/readly/js/read.js"></script>
+</body>
+</html>

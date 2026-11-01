@@ -1,0 +1,118 @@
+[
+  {
+    "id": "form-flow-kit",
+    "name": "Form Flow Kit",
+    "version": "1.0.0",
+    "description": "Drop complete login, signup, or contact forms with wired Form refs, submit/reset buttons, and semantic form-container — ready for proto & export.",
+    "category": "forms",
+    "author": "more",
+    "permissions": ["read", "write"],
+    "menu": [
+      { "name": "Login form", "command": "login" },
+      { "name": "Signup form", "command": "signup" },
+      { "name": "Contact form", "command": "contact" }
+    ],
+    "url": "/plugins/form-flow-kit.js"
+  },
+  {
+    "id": "export-qa",
+    "name": "Export QA",
+    "version": "1.0.0",
+    "description": "Pre-ship checklist: form refs, button semantics, missing labels, and visual-only CTAs. Pass/fail report before you export or deploy.",
+    "category": "export",
+    "author": "more",
+    "permissions": ["read", "ui"],
+    "url": "/plugins/export-qa.js"
+  },
+  {
+    "id": "screenshot-to-design",
+    "name": "Screenshot → Editable Design",
+    "version": "1.0.0",
+    "description": "Upload any screenshot and convert it into native, editable more elements using AI vision. Detects layout sections, text, shapes, buttons, and colours — then recreates them as live canvas layers.",
+    "category": "ai",
+    "author": "more",
+    "permissions": ["read", "write", "ui", "network"],
+    "allowedDomains": ["api.anthropic.com"],
+    "url": "/plugins/screenshot-to-design.js"
+  },
+  {
+    "id": "design-linter",
+    "name": "Design Linter",
+    "version": "1.0.0",
+    "description": "Audits your canvas for design issues: inconsistent typography, missing labels, low-contrast text, overlapping elements, empty frames, and more. Shows a filterable report panel.",
+    "category": "quality",
+    "author": "more",
+    "permissions": ["read", "ui"],
+    "url": "/plugins/design-linter.js"
+  },
+  {
+    "id": "color-tokens",
+    "name": "Color Tokens",
+    "version": "1.0.0",
+    "description": "Extract unique fills and text colors from the canvas and promote them to design variables — build a token palette in one click.",
+    "category": "design-system",
+    "author": "more",
+    "permissions": ["read", "write", "ui"],
+    "url": "/plugins/color-tokens.js"
+  },
+  {
+    "id": "content-replacer",
+    "name": "Content Replacer",
+    "version": "1.0.0",
+    "description": "Find and replace text across text layers, form labels, placeholders, and button labels — swap lorem ipsum for real copy in one pass.",
+    "category": "content",
+    "author": "more",
+    "permissions": ["read", "write", "ui"],
+    "url": "/plugins/content-replacer.js"
+  },
+  {
+    "id": "layout-tidy",
+    "name": "Layout Tidy",
+    "version": "1.0.0",
+    "description": "Align and evenly distribute selected elements — left/center/right, top/middle/bottom, plus horizontal & vertical spacing.",
+    "category": "layout",
+    "author": "more",
+    "permissions": ["read", "write", "ui"],
+    "menu": [
+      { "name": "Align left", "command": "align-left" },
+      { "name": "Align center H", "command": "align-center-h" },
+      { "name": "Align right", "command": "align-right" },
+      { "name": "Align top", "command": "align-top" },
+      { "name": "Align middle V", "command": "align-middle-v" },
+      { "name": "Align bottom", "command": "align-bottom" },
+      { "name": "Distribute H", "command": "distribute-h" },
+      { "name": "Distribute V", "command": "distribute-v" }
+    ],
+    "url": "/plugins/layout-tidy.js"
+  },
+  {
+    "id": "responsive-frames",
+    "name": "Responsive Frames",
+    "version": "1.0.0",
+    "description": "Spawn mobile (375), tablet (768), and desktop (1440) frames side by side — start responsive layouts without guessing breakpoints.",
+    "category": "layout",
+    "author": "more",
+    "permissions": ["read", "write"],
+    "url": "/plugins/responsive-frames.js"
+  },
+  {
+    "id": "contrast-guard",
+    "name": "Contrast Guard",
+    "version": "1.0.0",
+    "description": "WCAG contrast audit for text on fills — flags AA failures with fix suggestions. Click an issue to jump to the element.",
+    "category": "accessibility",
+    "author": "more",
+    "permissions": ["read", "ui"],
+    "url": "/plugins/contrast-guard.js"
+  },
+  {
+    "id": "layer-organizer",
+    "name": "Layer Organizer",
+    "version": "1.0.0",
+    "description": "Batch-fix generic layer names (Rectangle, Text, Frame) using content, type, and form metadata — makes the layers panel usable.",
+    "category": "utilities",
+    "author": "more",
+    "permissions": ["read", "write"],
+    "url": "/plugins/layer-organizer.js"
+  }
+]

@@ -1,0 +1,236 @@
+/**
+ * cloudflareAi.js — Workers AI proxy for the free daily neuron allowance.
+ * The account token stays on the server. Clients keep calling /ai/messages.
+ */
+'use strict';
+
+const TEXT_MODEL = process.env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.1-8b-instruct';
+const VISION_MODEL = process.env.CLOUDFLARE_AI_VISION_MODEL || '@cf/meta/llama-3.2-11b-vision-instruct';
+const IMAGE_MODEL = process.env.CLOUDFLARE_AI_IMAGE_MODEL || '@cf/black-forest-labs/flux-1-schnell';
+
+function configured() {
+  return !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
+}
+
+function activeProvider() {
+  return configured() ? 'cloudflare' : '';
+}
+
+function missingConfigError() {
+  return 'AI is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN for the free Workers AI plan.';
+}
+
+/** Client messages → Workers AI chat messages. Image parts stay base64 data URLs. */
+function mapMessages(system, messages) {
+  const out = [];
+  let sawImage = false;
+  if (system) out.push({ role: 'system', content: String(system) });
+  (messages || []).forEach(function (message) {
+    if (!message) return;
+    const role = message.role === 'assistant' ? 'assistant' : 'user';
+    if (typeof message.content === 'string') {
+      out.push({ role: role, content: message.content });
+      return;
+    }
+    if (!Array.isArray(message.content)) return;
+    const parts = [];
+    message.content.forEach(function (part) {
+      if (!part) return;
+      if (part.type === 'text' || typeof part.text === 'string') {
+        parts.push({ type: 'text', text: String(part.text || '') });
+      }
+      const data = part.source && part.source.data;
+      if (part.type === 'image' && data) {
+        sawImage = true;
+        const mime = (part.source && part.source.media_type) || 'image/png';
+        parts.push({
+          type: 'image_url',
+          image_url: { url: 'data:' + mime + ';base64,' + data },
+        });
+      }
+    });
+    if (parts.length) out.push({ role: role, content: parts });
+  });
+  return { messages: out, sawImage: sawImage };
+}
+
+function textFromContent(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.map(function (part) {
+    if (!part) return '';
+    if (typeof part === 'string') return part;
+    if (typeof part.text === 'string') return part.text;
+    if (typeof part.content === 'string') return part.content;
+    return '';
+  }).filter(Boolean).join('\n');
+}
+
+function textFromResult(result) {
+  if (!result) return '';
+  if (typeof result === 'string') return result;
+  if (typeof result.response === 'string') return result.response;
+  if (typeof result.description === 'string') return result.description;
+  const nested = textFromContent(result.content);
+  if (nested) return nested;
+  const choice = result.choices && result.choices[0] && result.choices[0].message;
+  if (choice) {
+    const fromChoice = textFromContent(choice.content);
+    if (fromChoice) return fromChoice;
+  }
+  return '';
+}
+
+function clamp(n, min, max, fallback) {
+  const v = Number(n);
+  if (!isFinite(v)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(v)));
+}
+
+function needsModelAgreement(message) {
+  return /model agreement|submit the prompt ['"]agree['"]/i.test(String(message || ''));
+}
+
+const agreementSent = Object.create(null);
+
+function resetAgreement() {
+  Object.keys(agreementSent).forEach(function (key) { delete agreementSent[key]; });
+}
+
+function errorMessage(data, status) {
+  const first = data && data.errors && data.errors[0] && data.errors[0].message;
+  return first || ('Cloudflare AI error ' + status);
+}
+
+async function postModel(model, input) {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(account) + '/ai/run/' + model;
+  const upstream = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  });
+  const data = await upstream.json().catch(function () { return {}; });
+  return { ok: upstream.ok && data.success !== false, status: upstream.status, data: data, message: errorMessage(data, upstream.status) };
+}
+
+function throwFrom(posted) {
+  if (/timeout/i.test(posted.message || '')) {
+    const timed = new Error('The vision model timed out. Try the screenshot again.');
+    timed.status = 504;
+    timed.timeout = true;
+    throw timed;
+  }
+  if (/daily free allocation|neurons/i.test(posted.message || '')) {
+    const quota = new Error('Cloudflare’s free daily AI allowance is used up. It resets at 00:00 UTC, or upgrade to Workers Paid.');
+    quota.status = 429;
+    quota.code = 'AI_QUOTA';
+    throw quota;
+  }
+  const err = new Error(needsModelAgreement(posted.message)
+    ? 'The vision model license could not be accepted. Try the screenshot again.'
+    : posted.message);
+  err.status = posted.status >= 400 && posted.status < 500 ? posted.status : 502;
+  err.agreement = needsModelAgreement(posted.message);
+  throw err;
+}
+
+/** Llama vision requires one { prompt: "agree" } call before it will read images. */
+async function acceptModelAgreement(model) {
+  if (agreementSent[model]) return agreementSent[model];
+  agreementSent[model] = postModel(model, { prompt: 'agree' }).then(function (posted) {
+    if (!posted.ok) {
+      delete agreementSent[model];
+      throwFrom(posted);
+    }
+  }).catch(function (err) {
+    delete agreementSent[model];
+    throw err;
+  });
+  return agreementSent[model];
+}
+
+async function run(model, input) {
+  let posted = await postModel(model, input);
+  if (!posted.ok && needsModelAgreement(posted.message) && !(input && input.prompt === 'agree')) {
+    delete agreementSent[model];
+    await acceptModelAgreement(model);
+    posted = await postModel(model, input);
+  }
+  if (!posted.ok) throwFrom(posted);
+  return (posted.data && posted.data.result) || {};
+}
+
+async function complete(opts) {
+  opts = opts || {};
+  const mapped = mapMessages(opts.system, opts.messages);
+  if (!mapped.messages.length) {
+    const err = new Error('messages array is required');
+    err.status = 400;
+    throw err;
+  }
+  const model = mapped.sawImage ? VISION_MODEL : TEXT_MODEL;
+  if (mapped.sawImage) await acceptModelAgreement(model);
+  const input = {
+    messages: mapped.messages,
+    max_tokens: Math.min(Number(opts.max_tokens) || 2048, mapped.sawImage ? 8192 : 4096),
+  };
+  let result = await run(model, input);
+  let text = textFromResult(result).trim();
+  if (mapped.sawImage && needsModelAgreement(text)) {
+    delete agreementSent[model];
+    await acceptModelAgreement(model);
+    result = await run(model, input);
+    text = textFromResult(result).trim();
+  }
+  return { text: text, model: model, provider: 'cloudflare' };
+}
+
+async function generateImage(opts) {
+  opts = opts || {};
+  const prompt = String(opts.prompt || '').trim();
+  if (!prompt) {
+    const err = new Error('prompt is required');
+    err.status = 400;
+    throw err;
+  }
+  // flux-1-schnell accepts only prompt + steps; extra keys are rejected.
+  const input = { prompt: prompt.slice(0, 2000), steps: clamp(opts.steps, 1, 8, 4) };
+  let result;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      result = await run(IMAGE_MODEL, input);
+      break;
+    } catch (err) {
+      const transient = !err.status || err.status === 502 || /fetch failed|timeout|ECONNRESET|socket/i.test(err.message || '');
+      if (!transient || attempt >= 2) throw err;
+      await new Promise(function (r) { setTimeout(r, 800 * (attempt + 1)); });
+    }
+  }
+  const image = typeof result.image === 'string' ? result.image : '';
+  if (image.length < 32) {
+    const err = new Error('Cloudflare did not return an image');
+    err.status = 502;
+    throw err;
+  }
+  return { image: image, mime: 'image/jpeg', model: IMAGE_MODEL, provider: 'cloudflare' };
+}
+
+module.exports = {
+  TEXT_MODEL: TEXT_MODEL,
+  VISION_MODEL: VISION_MODEL,
+  IMAGE_MODEL: IMAGE_MODEL,
+  configured: configured,
+  activeProvider: activeProvider,
+  missingConfigError: missingConfigError,
+  mapMessages: mapMessages,
+  textFromResult: textFromResult,
+  needsModelAgreement: needsModelAgreement,
+  resetAgreement: resetAgreement,
+  complete: complete,
+  generateImage: generateImage,
+};

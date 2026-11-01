@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Welcome to more — Get started</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#F7F6F2;
+  --surface:#FFFFFF;
+  --surface-2:#F0EEE9;
+  --surface-3:#E8E5DE;
+  --border:rgba(0,0,0,0.07);
+  --border-md:rgba(0,0,0,0.11);
+  --border-strong:rgba(0,0,0,0.18);
+  --text-primary:#141410;
+  --text-secondary:#56544C;
+  --text-tertiary:#9A9890;
+  --accent:#000000;
+  --accent-hover:#262626;
+  --accent-dim:#F5F5F5;
+  --accent-text:#000000;
+  --success:#166534;
+  --success-bg:#DCFCE7;
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-serif:'Instrument Serif',Georgia,serif;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 2px 8px rgba(0,0,0,0.07);
+  --shadow-lg:0 4px 20px rgba(0,0,0,0.09);
+  --shadow-xl:0 8px 40px rgba(0,0,0,0.13);
+  --r-sm:4px;--r-md:8px;--r-lg:10px;--r-xl:14px;--r-2xl:20px;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+}
+
+html,body{height:100%;font-family:var(--font-ui);background:var(--bg);color:var(--text-primary);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:var(--font-ui)}
+
+/* ── PAGE SHELL ── */
+.page{min-height:100vh;display:flex;flex-direction:column}
+
+/* ── TOP BAR ── */
+.topbar{height:54px;display:flex;align-items:center;padding:0 28px;border-bottom:1px solid var(--border);background:rgba(247,246,242,0.95);backdrop-filter:blur(10px);position:sticky;top:0;z-index:50;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-0.2px;color:var(--text-primary)}
+.brand svg{flex-shrink:0}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.step-indicator{display:flex;align-items:center;gap:6px}
+.step-dot{width:6px;height:6px;border-radius:50%;background:var(--surface-3);transition:background 300ms var(--ease),transform 300ms var(--ease)}
+.step-dot.active{background:var(--accent);transform:scale(1.3)}
+.step-dot.done{background:var(--accent);opacity:0.35}
+.skip-link{font-size:13px;color:var(--text-tertiary);padding:5px 10px;border-radius:var(--r-sm);transition:background 120ms,color 120ms}
+.skip-link:hover{background:var(--surface-2);color:var(--text-secondary)}
+
+/* ── MAIN CONTENT ── */
+.main{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 24px}
+
+/* ── STEP PANELS ── */
+.step-panel{display:none;flex-direction:column;align-items:center;width:100%;max-width:520px;animation:stepIn 0.38s var(--ease) both}
+.step-panel.active{display:flex}
+@keyframes stepIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes stepOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-10px)}}
+.step-panel.leaving{animation:stepOut 0.22s var(--ease) both}
+
+/* ── STEP ICON ── */
+.step-icon{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;margin-bottom:22px;flex-shrink:0}
+.step-icon.blue{background:var(--accent-dim)}
+.step-icon.green{background:var(--success-bg)}
+.step-icon.warm{background:#FFF7ED}
+.step-icon.slate{background:var(--surface-2)}
+
+/* ── STEP HEADINGS ── */
+.step-eyebrow{font-size:11.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px}
+.step-title{font-family:var(--font-serif);font-size:34px;line-height:1.18;letter-spacing:-0.4px;color:var(--text-primary);margin-bottom:10px;text-align:center}
+.step-title em{font-style:italic;color:var(--accent)}
+.step-sub{font-size:15px;color:var(--text-secondary);line-height:1.65;text-align:center;max-width:400px;margin-bottom:32px}
+
+/* ── FORM CARD ── */
+.form-card{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--r-2xl);padding:28px 32px;width:100%;box-shadow:var(--shadow-md)}
+
+/* ── FIELD ── */
+.field{margin-bottom:18px}
+.field-label{font-size:13px;font-weight:500;color:var(--text-secondary);margin-bottom:7px;display:block}
+.field-label span{color:var(--text-tertiary);font-weight:400}
+.field-input{width:100%;height:42px;border:1px solid var(--border-md);border-radius:var(--r-md);padding:0 14px;font-family:var(--font-ui);font-size:14px;color:var(--text-primary);background:var(--surface-2);outline:none;transition:border-color 140ms,box-shadow 140ms;-webkit-appearance:none}
+.field-input:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px rgba(27,79,216,0.1)}
+.field-input::placeholder{color:var(--text-tertiary)}
+.field-hint{font-size:12px;color:var(--text-tertiary);margin-top:6px}
+
+/* ── AVATAR PICKER ── */
+.avatar-row{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.avatar-preview{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;flex-shrink:0;position:relative;cursor:pointer;transition:opacity 120ms}
+.avatar-preview:hover{opacity:0.85}
+.avatar-preview img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.avatar-upload-hint{font-size:13px;color:var(--text-secondary);line-height:1.55}
+.avatar-upload-hint strong{display:block;font-weight:500;color:var(--text-primary);margin-bottom:2px}
+.avatar-upload-hint a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+#avatar-file-input{display:none}
+
+/* ── WORKSPACE TYPE CARDS ── */
+.type-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
+.type-card{border:1.5px solid var(--border-md);border-radius:var(--r-lg);padding:16px;cursor:pointer;transition:border-color 140ms,background 140ms;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:8px}
+.type-card:hover{border-color:var(--accent);background:var(--accent-dim)}
+.type-card.selected{border-color:var(--accent);background:var(--accent-dim)}
+.type-card-icon{width:36px;height:36px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;background:var(--surface-2);margin-bottom:2px;flex-shrink:0}
+.type-card.selected .type-card-icon{background:rgba(27,79,216,0.12)}
+.type-card-label{font-size:13.5px;font-weight:600;color:var(--text-primary)}
+.type-card-desc{font-size:12px;color:var(--text-secondary);line-height:1.5}
+
+/* ── INVITE ROWS ── */
+.invite-list{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.invite-row{display:flex;gap:8px;align-items:center}
+.invite-row .field-input{flex:1;margin:0}
+.invite-remove{width:32px;height:32px;border-radius:var(--r-sm);border:none;background:none;color:var(--text-tertiary);display:flex;align-items:center;justify-content:center;transition:background 120ms,color 120ms;flex-shrink:0}
+.invite-remove:hover{background:var(--surface-2);color:var(--text-primary)}
+.add-invite-btn{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500;color:var(--accent);padding:7px 0;background:none;border:none;transition:opacity 140ms}
+.add-invite-btn:hover{opacity:0.75}
+.invite-limit{font-size:12px;color:var(--text-tertiary);margin-top:4px}
+
+/* ── ACTIONS ── */
+.step-actions{display:flex;gap:10px;margin-top:24px;align-items:center}
+.btn-primary{height:42px;padding:0 22px;border-radius:var(--r-md);border:none;background:var(--accent);color:#fff;font-family:var(--font-ui);font-size:14px;font-weight:500;transition:background 120ms,transform 80ms,opacity 120ms;display:inline-flex;align-items:center;gap:8px}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-primary:active{transform:scale(0.98)}
+.btn-primary:disabled{opacity:0.45;cursor:not-allowed}
+.btn-secondary{height:42px;padding:0 20px;border-radius:var(--r-md);border:1px solid var(--border-md);background:var(--surface);color:var(--text-secondary);font-family:var(--font-ui);font-size:14px;font-weight:500;transition:background 120ms,border-color 120ms}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.btn-text{background:none;border:none;font-size:13px;color:var(--text-tertiary);padding:0 4px;height:42px;transition:color 120ms}
+.btn-text:hover{color:var(--text-secondary)}
+
+/* ── STEP 3 — WELCOME SCREEN ── */
+.welcome-screen{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 0}
+.welcome-check{width:72px;height:72px;border-radius:50%;background:var(--success-bg);border:2px solid #86EFAC;display:flex;align-items:center;justify-content:center;margin-bottom:24px;animation:checkPop 0.5s var(--ease) 0.1s both}
+@keyframes checkPop{from{opacity:0;transform:scale(0.5)}to{opacity:1;transform:scale(1)}}
+.welcome-title{font-family:var(--font-serif);font-size:38px;line-height:1.15;letter-spacing:-0.5px;margin-bottom:12px}
+.welcome-title em{font-style:italic}
+.welcome-sub{font-size:15px;color:var(--text-secondary);line-height:1.7;max-width:380px;margin-bottom:36px}
+.quick-links{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-bottom:32px}
+.quick-link-card{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--r-lg);padding:18px 18px 14px;text-align:left;transition:box-shadow 140ms,border-color 140ms,transform 120ms;cursor:pointer;display:block}
+.quick-link-card:hover{box-shadow:var(--shadow-md);border-color:var(--border-strong);transform:translateY(-1px)}
+.qlc-icon{width:34px;height:34px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.qlc-label{font-size:13.5px;font-weight:600;color:var(--text-primary);margin-bottom:3px}
+.qlc-desc{font-size:12px;color:var(--text-tertiary);line-height:1.5}
+
+/* ── PROGRESS BAR ── */
+.progress-track{height:3px;background:var(--surface-3);border-radius:99px;overflow:hidden;margin-bottom:36px;width:100%;max-width:520px}
+.progress-fill{height:100%;background:var(--accent);border-radius:99px;transition:width 400ms var(--ease)}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text-primary);color:#fff;padding:10px 18px;border-radius:var(--r-md);font-size:13px;font-weight:500;z-index:200;opacity:0;transition:opacity 0.2s ease,transform 0.2s ease;pointer-events:none;white-space:nowrap;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── SPINNER ── */
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;border-radius:50%;animation:spin 0.6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── BACKGROUND DECORATION ── */
+.bg-deco{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.bg-deco::before{content:'';position:absolute;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(27,79,216,0.05) 0%,transparent 70%);top:-200px;right:-200px}
+.bg-deco::after{content:'';position:absolute;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(27,79,216,0.04) 0%,transparent 70%);bottom:-100px;left:-100px}
+.main{position:relative;z-index:1}
+
+@media(max-width:520px){
+  .type-grid{grid-template-columns:1fr}
+  .quick-links{grid-template-columns:1fr}
+  .step-title{font-size:28px}
+  .form-card{padding:22px 20px}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+<script>(function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
+<script src="/js/brand-logo.js"></script>
+</head>
+<body>
+<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Preparing More">
+  <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+</div>
+<div class="bg-deco"></div>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="brand">
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  </div>
+  <div class="topbar-right">
+    <div class="step-indicator" id="step-indicator">
+      <div class="step-dot active" data-step="1"></div>
+      <div class="step-dot" data-step="2"></div>
+      <div class="step-dot" data-step="3"></div>
+    </div>
+    <a href="#" class="skip-link" id="skip-link" onclick="skipOnboardingEntirely(event)">Skip setup</a>
+  </div>
+</header>
+
+<!-- PROGRESS BAR -->
+<div style="display:flex;justify-content:center;padding:0 24px;position:relative;z-index:1">
+  <div class="progress-track">
+    <div class="progress-fill" id="progress-fill" style="width:33%"></div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- ── STEP 1: Your profile ── -->
+  <div class="step-panel active" id="step-1">
+    <div class="step-icon blue">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+      </svg>
+    </div>
+    <div class="step-eyebrow">Step 1 of 3</div>
+    <h1 class="step-title">Let's set up your<br><em>profile</em></h1>
+    <p class="step-sub">Start with your name — it's how teammates and collaborators will recognise you.</p>
+
+    <div class="form-card">
+      <!-- Avatar -->
+      <div class="avatar-row">
+        <div class="avatar-preview" id="avatar-preview" onclick="document.getElementById('avatar-file-input').click()" title="Upload photo">
+          <span id="avatar-initials">?</span>
+          <img id="avatar-img" src="" alt="" style="display:none;position:absolute;inset:0">
+        </div>
+        <div class="avatar-upload-hint">
+          <strong>Profile photo</strong>
+          <span id="avatar-hint-text">
+            <a onclick="document.getElementById('avatar-file-input').click()">Upload a photo</a> or we'll use your initials.
+          </span>
+        </div>
+        <input type="file" id="avatar-file-input" accept="image/*">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="full-name">Full name</label>
+        <input type="text" id="full-name" class="field-input" placeholder="e.g. Jordan Lee" autocomplete="name" oninput="onNameInput()">
+        <div class="field-hint">This is how you'll appear to collaborators.</div>
+      </div>
+
+      <div class="step-actions">
+        <button class="btn-primary" id="step1-next" onclick="goToStep(2)" disabled>
+          Continue
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </button>
+        <button class="btn-text" onclick="skipToStep(3)">Skip for now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: Workspace setup ── -->
+  <div class="step-panel" id="step-2">
+    <div class="step-icon warm">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/>
+      </svg>
+    </div>
+    <div class="step-eyebrow">Step 2 of 3</div>
+    <h1 class="step-title">How are you<br>planning to <em>use more?</em></h1>
+    <p class="step-sub">This helps us tailor defaults and suggest the right features for your workflow.</p>
+
+    <div class="form-card">
+      <label class="field-label">I'm working…</label>
+      <div class="type-grid" id="type-grid">
+        <button class="type-card" data-type="solo" onclick="selectType(this)">
+          <div class="type-card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#56544C" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          </div>
+          <div class="type-card-label">Solo / freelance</div>
+          <div class="type-card-desc">Just me, working on my own projects or client work.</div>
+        </button>
+        <button class="type-card" data-type="team" onclick="selectType(this)">
+          <div class="type-card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#56544C" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="8" r="3.5"/><path d="M2 20c0-3.3 3-6 7-6M22 20c0-3.3-3-6-7-6M12 14c2.8 0 5 1.8 5 4"/></svg>
+          </div>
+          <div class="type-card-label">With a team</div>
+          <div class="type-card-desc">Collaborating with colleagues, partners, or a design team.</div>
+        </button>
+        <button class="type-card" data-type="agency" onclick="selectType(this)">
+          <div class="type-card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#56544C" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+          </div>
+          <div class="type-card-label">Agency / studio</div>
+          <div class="type-card-desc">Running multiple client projects and managing a broader team.</div>
+        </button>
+        <button class="type-card" data-type="education" onclick="selectType(this)">
+          <div class="type-card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#56544C" stroke-width="1.8" stroke-linecap="round"><path d="M12 3L2 8l10 5 10-5-10-5z"/><path d="M2 8v8M22 8v8M6 10.5v5a6 6 0 0012 0v-5"/></svg>
+          </div>
+          <div class="type-card-label">Education / student</div>
+          <div class="type-card-desc">Learning, teaching, or using more for coursework.</div>
+        </button>
+      </div>
+
+      <!-- Team name (conditional) -->
+      <div id="team-name-field" class="field" style="display:none">
+        <label class="field-label" for="team-name">Workspace name <span>(optional)</span></label>
+        <input type="text" id="team-name" class="field-input" placeholder="e.g. Acme Design Team">
+        <div class="field-hint">You can rename this later in Settings.</div>
+      </div>
+
+      <!-- Invite teammates (conditional) -->
+      <div id="invite-section" style="display:none">
+        <label class="field-label">Invite teammates <span>(optional)</span></label>
+        <div class="invite-list" id="invite-list">
+          <div class="invite-row">
+            <input type="email" class="field-input invite-email" placeholder="colleague@company.com">
+            <button class="invite-remove" onclick="removeInviteRow(this)" title="Remove" style="display:none">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg>
+            </button>
+          </div>
+        </div>
+        <button class="add-invite-btn" onclick="addInviteRow()" id="add-invite-btn">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg>
+          Add another
+        </button>
+        <div class="invite-limit" id="invite-limit-msg"></div>
+      </div>
+
+      <div class="step-actions">
+        <button class="btn-secondary" onclick="goToStep(1)">Back</button>
+        <button class="btn-primary" id="step2-next" onclick="handleStep2Next()" disabled>
+          Continue
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </button>
+        <button class="btn-text" onclick="skipToStep(3)">Skip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STEP 3: All set! ── -->
+  <div class="step-panel" id="step-3">
+    <div class="welcome-screen">
+      <div class="welcome-check">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <div class="step-eyebrow">You're all set</div>
+      <h1 class="welcome-title">Welcome to <em>more</em></h1>
+      <p class="welcome-sub" id="welcome-sub">Your workspace is ready. We've set up a sample project so you can explore the canvas straight away — your dashboard is waiting whenever you need it.</p>
+
+      <div class="quick-links">
+        <a href="#" class="quick-link-card" onclick="finishOnboardingRedirect(event)">
+          <div class="qlc-icon" style="background:#F5F5F5">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="8" height="8" rx="1.2"/><rect x="13" y="3" width="8" height="8" rx="1.2"/><rect x="3" y="13" width="8" height="8" rx="1.2"/><rect x="13" y="13" width="8" height="8" rx="1.2"/></svg>
+          </div>
+          <div class="qlc-label">Go to Dashboard</div>
+          <div class="qlc-desc">View your files and recent work</div>
+        </a>
+        <a href="app.html" class="quick-link-card">
+          <div class="qlc-icon" style="background:#FFF7ED">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          </div>
+          <div class="qlc-label">New Design File</div>
+          <div class="qlc-desc">Jump straight into the canvas</div>
+        </a>
+        <a href="team.html" class="quick-link-card" id="ql-team" style="display:none">
+          <div class="qlc-icon" style="background:#DCFCE7">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="8" r="3.5"/><path d="M2 20c0-3.3 3-6 7-6M22 20c0-3.3-3-6-7-6"/></svg>
+          </div>
+          <div class="qlc-label">Your Team</div>
+          <div class="qlc-desc">Manage members and invites</div>
+        </a>
+        <a href="dashboard.html#templates" class="quick-link-card">
+          <div class="qlc-icon" style="background:var(--surface-2)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#56544C" stroke-width="1.8" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          </div>
+          <div class="qlc-label">Browse Templates</div>
+          <div class="qlc-desc">Start from a pre-built layout</div>
+        </a>
+      </div>
+
+      <button class="btn-primary" id="go-dashboard-btn" onclick="openSampleProject(this)" style="height:46px;padding:0 32px;font-size:15px">
+        Open Sample Project
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const API_BASE = (() => {
+  const stored = localStorage.getItem('more_api_base');
+  if (stored) return stored;
+  const h = window.location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+  const meta = document.querySelector('meta[name="more-api"]');
+  return (meta && meta.content) ? meta.content : 'http://localhost:3001';
+})();
+
+const token = () => localStorage.getItem('more_api_token');
+sessionStorage.removeItem('more_new_user');
+
+// ── SAMPLE PROJECT ───────────────────────────────────────────────────────────
+
+function _buildTodoFlowCanvas() {
+  // ── Design tokens ──────────────────────────────────────────────────────────
+  // Brand: teal #0D9488  Surface: #F9FAFB / #FFFFFF
+  // Text primary: #111827  Text secondary: #6B7280
+  // Status success: #16A34A  warning: #D97706  error: #DC2626
+  // Spacing: 4 8 16 24 32px
+
+  const PAGE_W = 1440;
+  const PAGE_H = 900;
+
+  // ── IDs ────────────────────────────────────────────────────────────────────
+  const ids = {
+    // Page background / frame
+    bg:              'tf-bg',
+    // Sidebar
+    sidebar:         'tf-sidebar',
+    sidebarLogo:     'tf-sidebar-logo',
+    navHome:         'tf-nav-home',
+    navToday:        'tf-nav-today',
+    navProjects:     'tf-nav-projects',
+    navLabels:       'tf-nav-labels',
+    navDivider:      'tf-nav-divider',
+    navSettings:     'tf-nav-settings',
+    // Top bar
+    topbar:          'tf-topbar',
+    topbarTitle:     'tf-topbar-title',
+    topbarSearch:    'tf-topbar-search',
+    topbarSearchIco: 'tf-topbar-search-ico',
+    topbarBell:      'tf-topbar-bell',
+    topbarAvatar:    'tf-topbar-avatar',
+    // Main content
+    contentBg:       'tf-content-bg',
+    pageTitle:       'tf-page-title',
+    addTaskBar:      'tf-add-task-bar',
+    addTaskText:     'tf-add-task-text',
+    addTaskBtn:      'tf-add-task-btn',
+    // Task card 1 – default
+    card1:           'tf-card1',
+    card1Check:      'tf-card1-check',
+    card1Title:      'tf-card1-title',
+    card1Tag:        'tf-card1-tag',
+    card1TagText:    'tf-card1-tag-text',
+    card1Due:        'tf-card1-due',
+    // Task card 2 – in progress
+    card2:           'tf-card2',
+    card2Bar:        'tf-card2-bar',
+    card2BarFill:    'tf-card2-bar-fill',
+    card2Check:      'tf-card2-check',
+    card2Title:      'tf-card2-title',
+    card2Badge:      'tf-card2-badge',
+    card2BadgeText:  'tf-card2-badge-text',
+    card2Due:        'tf-card2-due',
+    // Task card 3 – completed
+    card3:           'tf-card3',
+    card3Check:      'tf-card3-check',
+    card3CheckMark:  'tf-card3-check-mark',
+    card3Title:      'tf-card3-title',
+    card3Due:        'tf-card3-due',
+    // Code panel hint
+    codePanel:       'tf-code-panel',
+    codePanelTitle:  'tf-code-panel-title',
+    codeLine1:       'tf-code-l1',
+    codeLine2:       'tf-code-l2',
+    codeLine3:       'tf-code-l3',
+    codeLine4:       'tf-code-l4',
+    codeLine5:       'tf-code-l5',
+    codeLine6:       'tf-code-l6',
+  };
+
+  // ── Shadow presets ─────────────────────────────────────────────────────────
+  const cardShadow  = { x:0, y:2, blur:8,  spread:0, color:'rgba(0,0,0,0.07)' };
+  const panelShadow = { x:0, y:4, blur:24, spread:0, color:'rgba(0,0,0,0.10)' };
+
+  // ── Sidebar metrics ────────────────────────────────────────────────────────
+  const SB_X = 0, SB_W = 220, SB_H = PAGE_H;
+  // Top bar
+  const TB_Y = 0, TB_H = 56;
+  // Content area
+  const CONT_X = SB_W, CONT_Y = TB_H;
+  // Code panel
+  const CP_W = 300, CP_X = PAGE_W - CP_W;
+
+  const elements = {};
+  const layerOrder = [];
+
+  function add(el) {
+    const defaults = {
+      type:'rect', label:'Element',
+      x:0, y:0, width:200, height:120,
+      borderRadius:0, padding:0, opacity:100, rotation:0,
+      fill:'#FFFFFF', fillType:'solid',
+      gradient:{ angle:90, stops:[{color:'#000000',position:0},{color:'#000000',position:100}] },
+      borderColor:'transparent', borderWidth:0,
+      shadow:{ x:0,y:0,blur:0,spread:0,color:'rgba(0,0,0,0)' }, shadows:[],
+      imageFit:'cover', imageOffsetX:50, imageOffsetY:50,
+      clipMask:null, clipInset:0, blendMode:'normal', clipContent:true,
+      fontFamily:'Inter, system-ui', fontSize:14, fontWeight:400,
+      lineHeight:1.5, letterSpacing:0,
+      text:'', textColor:'#111827', textAlign:'left',
+      italic:false, underline:false, strikethrough:false, textTransform:'none',
+      textStyleId:null, textSpans:[],
+      src:null, visible:true, locked:false,
+      codeOptions:{ responsive:true, semantic:true, darkMode:false, cssTokens:true, a11y:true },
+      rx:null, ry:null, autoLayout:null,
+      constraints:{ horizontal:'left', vertical:'top' },
+      mainId:null, _isMain:false, overrides:{},
+    };
+    const full = { ...defaults, ...el, id: el.id };
+    elements[el.id] = full;
+    layerOrder.push(el.id);
+  }
+
+  // ── Page background ────────────────────────────────────────────────────────
+  add({ id:ids.bg, label:'Canvas', type:'rect',
+    x:0, y:0, width:PAGE_W, height:PAGE_H, fill:'#F3F4F6', locked:true });
+
+  // ── Sidebar ────────────────────────────────────────────────────────────────
+  add({ id:ids.sidebar, label:'Sidebar', type:'rect',
+    x:SB_X, y:0, width:SB_W, height:SB_H,
+    fill:'#111827', shadow:panelShadow });
+
+  // Logo mark
+  add({ id:ids.sidebarLogo, label:'Logo', type:'rect',
+    x:SB_X+20, y:16, width:32, height:32,
+    borderRadius:8, fill:'#0D9488' });
+
+  // Nav items
+  const navItems = [
+    { id:ids.navHome,     label:'Nav — Home',     y:72,  text:'Home',     active:false },
+    { id:ids.navToday,    label:'Nav — Today',    y:108, text:'Today',    active:true  },
+    { id:ids.navProjects, label:'Nav — Projects', y:144, text:'Projects', active:false },
+    { id:ids.navLabels,   label:'Nav — Labels',   y:180, text:'Labels',   active:false },
+  ];
+  navItems.forEach(n => {
+    add({ id:n.id, label:n.label, type:'rect',
+      x:SB_X+8, y:n.y, width:SB_W-16, height:32,
+      borderRadius:6,
+      fill: n.active ? '#1F2937' : 'transparent',
+      text:n.text, textColor: n.active ? '#FFFFFF' : '#9CA3AF',
+      fontFamily:'Inter, system-ui', fontSize:13, fontWeight: n.active ? 600 : 400,
+      padding:8 });
+  });
+
+  add({ id:ids.navDivider, label:'Nav Divider', type:'rect',
+    x:SB_X+16, y:220, width:SB_W-32, height:1, fill:'#1F2937' });
+
+  add({ id:ids.navSettings, label:'Nav — Settings', type:'rect',
+    x:SB_X+8, y:PAGE_H-48, width:SB_W-16, height:32,
+    borderRadius:6, fill:'transparent',
+    text:'Settings', textColor:'#9CA3AF',
+    fontFamily:'Inter, system-ui', fontSize:13, fontWeight:400, padding:8 });
+
+  // ── Top bar ────────────────────────────────────────────────────────────────
+  add({ id:ids.topbar, label:'Top Bar', type:'rect',
+    x:SB_W, y:TB_Y, width:PAGE_W-SB_W, height:TB_H,
+    fill:'#FFFFFF', borderColor:'#E5E7EB', borderWidth:1,
+    shadow:{ x:0,y:1,blur:3,spread:0,color:'rgba(0,0,0,0.04)' } });
+
+  add({ id:ids.topbarTitle, label:'Page Title', type:'text',
+    x:SB_W+24, y:TB_Y+16, width:220, height:24,
+    text:'Today', textColor:'#111827',
+    fontFamily:'Inter, system-ui', fontSize:18, fontWeight:700,
+    fill:'transparent' });
+
+  // Search field
+  add({ id:ids.topbarSearch, label:'Search Field', type:'rect',
+    x:PAGE_W-CP_W-260, y:TB_Y+12, width:220, height:32,
+    borderRadius:8, fill:'#F9FAFB', borderColor:'#E5E7EB', borderWidth:1,
+    text:'  Search tasks…', textColor:'#9CA3AF',
+    fontFamily:'Inter, system-ui', fontSize:13, padding:8 });
+
+  // Notification bell
+  add({ id:ids.topbarBell, label:'Notif Bell', type:'rect',
+    x:CP_X-80, y:TB_Y+12, width:32, height:32,
+    borderRadius:8, fill:'#F9FAFB', borderColor:'#E5E7EB', borderWidth:1 });
+
+  // Avatar
+  add({ id:ids.topbarAvatar, label:'Avatar', type:'rect',
+    x:CP_X-40, y:TB_Y+10, width:34, height:34,
+    borderRadius:17, fill:'#0D9488',
+    text:'J', textColor:'#FFFFFF',
+    fontFamily:'Inter, system-ui', fontSize:14, fontWeight:600, textAlign:'center' });
+
+  // ── Content area ───────────────────────────────────────────────────────────
+  add({ id:ids.contentBg, label:'Content Area', type:'rect',
+    x:CONT_X, y:CONT_Y, width:CP_X-CONT_X, height:PAGE_H-CONT_Y,
+    fill:'#F9FAFB' });
+
+  add({ id:ids.pageTitle, label:'Section Label', type:'text',
+    x:CONT_X+32, y:CONT_Y+32, width:400, height:28,
+    text:'My Tasks — Tuesday, 3 Jun', textColor:'#374151',
+    fontFamily:'Inter, system-ui', fontSize:13, fontWeight:500,
+    fill:'transparent' });
+
+  // Add task bar
+  add({ id:ids.addTaskBar, label:'Add Task Input', type:'rect',
+    x:CONT_X+32, y:CONT_Y+72, width:CP_X-CONT_X-64, height:44,
+    borderRadius:10, fill:'#FFFFFF',
+    borderColor:'#E5E7EB', borderWidth:1,
+    shadow:{ x:0,y:1,blur:4,spread:0,color:'rgba(0,0,0,0.04)' } });
+
+  add({ id:ids.addTaskText, label:'Add Task Placeholder', type:'text',
+    x:CONT_X+52, y:CONT_Y+84, width:300, height:20,
+    text:'+ Add a task…', textColor:'#9CA3AF',
+    fontFamily:'Inter, system-ui', fontSize:14,
+    fill:'transparent' });
+
+  add({ id:ids.addTaskBtn, label:'Add Task Button', type:'rect',
+    x:CP_X-CONT_X+CONT_X-108, y:CONT_Y+80, width:76, height:32,
+    borderRadius:8, fill:'#0D9488',
+    text:'Add task', textColor:'#FFFFFF',
+    fontFamily:'Inter, system-ui', fontSize:13, fontWeight:600, textAlign:'center' });
+
+  // ── Task Card 1 — Default ──────────────────────────────────────────────────
+  const C1_X = CONT_X+32, C1_Y = CONT_Y+132, C1_W = CP_X-CONT_X-64, C1_H = 72;
+  add({ id:ids.card1, label:'TaskCard — Default', type:'rect',
+    x:C1_X, y:C1_Y, width:C1_W, height:C1_H,
+    borderRadius:10, fill:'#FFFFFF',
+    borderColor:'#E5E7EB', borderWidth:1, shadow:cardShadow });
+
+  add({ id:ids.card1Check, label:'Checkbox', type:'rect',
+    x:C1_X+16, y:C1_Y+24, width:20, height:20,
+    borderRadius:6, fill:'#FFFFFF', borderColor:'#D1D5DB', borderWidth:1.5 });
+
+  add({ id:ids.card1Title, label:'Task Title', type:'text',
+    x:C1_X+48, y:C1_Y+14, width:C1_W-200, height:20,
+    text:'Review updated design specs', textColor:'#111827',
+    fontFamily:'Inter, system-ui', fontSize:14, fontWeight:500,
+    fill:'transparent' });
+
+  add({ id:ids.card1Tag, label:'Tag — Design', type:'rect',
+    x:C1_X+48, y:C1_Y+40, width:64, height:20,
+    borderRadius:4, fill:'#EEF2FF' });
+
+  add({ id:ids.card1TagText, label:'Tag Text', type:'text',
+    x:C1_X+54, y:C1_Y+42, width:52, height:16,
+    text:'Design', textColor:'#3730A3',
+    fontFamily:'Inter, system-ui', fontSize:11, fontWeight:600,
+    fill:'transparent' });
+
+  add({ id:ids.card1Due, label:'Due Date', type:'text',
+    x:C1_X+C1_W-120, y:C1_Y+26, width:100, height:16,
+    text:'Due today', textColor:'#9CA3AF',
+    fontFamily:'Inter, system-ui', fontSize:12, textAlign:'right',
+    fill:'transparent' });
+
+  // ── Task Card 2 — In Progress ──────────────────────────────────────────────
+  const C2_X = CONT_X+32, C2_Y = C1_Y+C1_H+12, C2_W = C1_W, C2_H = 84;
+  add({ id:ids.card2, label:'TaskCard — In Progress', type:'rect',
+    x:C2_X, y:C2_Y, width:C2_W, height:C2_H,
+    borderRadius:10, fill:'#FFFFFF',
+    borderColor:'#0D9488', borderWidth:1.5, shadow:cardShadow });
+
+  add({ id:ids.card2Check, label:'Checkbox', type:'rect',
+    x:C2_X+16, y:C2_Y+20, width:20, height:20,
+    borderRadius:6, fill:'#CCFBF1', borderColor:'#0D9488', borderWidth:1.5 });
+
+  add({ id:ids.card2Title, label:'Task Title', type:'text',
+    x:C2_X+48, y:C2_Y+12, width:C2_W-200, height:20,
+    text:'Build TaskCard component in React', textColor:'#111827',
+    fontFamily:'Inter, system-ui', fontSize:14, fontWeight:500,
+    fill:'transparent' });
+
+  add({ id:ids.card2Badge, label:'Badge — In Progress', type:'rect',
+    x:C2_X+48, y:C2_Y+36, width:80, height:20,
+    borderRadius:4, fill:'#FEF3C7' });
+
+  add({ id:ids.card2BadgeText, label:'Badge Text', type:'text',
+    x:C2_X+54, y:C2_Y+38, width:68, height:16,
+    text:'In progress', textColor:'#B45309',
+    fontFamily:'Inter, system-ui', fontSize:11, fontWeight:600,
+    fill:'transparent' });
+
+  // Progress bar
+  add({ id:ids.card2Bar, label:'Progress Track', type:'rect',
+    x:C2_X+48, y:C2_Y+62, width:C2_W-180, height:6,
+    borderRadius:3, fill:'#F3F4F6' });
+
+  add({ id:ids.card2BarFill, label:'Progress Fill', type:'rect',
+    x:C2_X+48, y:C2_Y+62, width:Math.round((C2_W-180)*0.6), height:6,
+    borderRadius:3, fill:'#0D9488' });
+
+  add({ id:ids.card2Due, label:'Due Date', type:'text',
+    x:C2_X+C2_W-120, y:C2_Y+22, width:100, height:16,
+    text:'Due tomorrow', textColor:'#D97706',
+    fontFamily:'Inter, system-ui', fontSize:12, textAlign:'right',
+    fill:'transparent' });
+
+  // ── Task Card 3 — Completed ────────────────────────────────────────────────
+  const C3_X = CONT_X+32, C3_Y = C2_Y+C2_H+12, C3_W = C1_W, C3_H = 72;
+  add({ id:ids.card3, label:'TaskCard — Completed', type:'rect',
+    x:C3_X, y:C3_Y, width:C3_W, height:C3_H,
+    borderRadius:10, fill:'#FFFFFF',
+    borderColor:'#E5E7EB', borderWidth:1, opacity:60 });
+
+  add({ id:ids.card3Check, label:'Checkbox Filled', type:'rect',
+    x:C3_X+16, y:C3_Y+24, width:20, height:20,
+    borderRadius:6, fill:'#16A34A', borderColor:'#16A34A', borderWidth:1.5 });
+
+  add({ id:ids.card3CheckMark, label:'Checkmark', type:'text',
+    x:C3_X+19, y:C3_Y+26, width:14, height:16,
+    text:'✓', textColor:'#FFFFFF',
+    fontFamily:'Inter, system-ui', fontSize:11, fontWeight:700,
+    fill:'transparent' });
+
+  add({ id:ids.card3Title, label:'Task Title (Done)', type:'text',
+    x:C3_X+48, y:C3_Y+14, width:C3_W-200, height:20,
+    text:'Set up design token variables', textColor:'#9CA3AF',
+    fontFamily:'Inter, system-ui', fontSize:14, fontWeight:400,
+    strikethrough:true,
+    fill:'transparent' });
+
+  add({ id:ids.card3Due, label:'Completed', type:'text',
+    x:C3_X+C3_W-120, y:C3_Y+26, width:100, height:16,
+    text:'Completed', textColor:'#16A34A',
+    fontFamily:'Inter, system-ui', fontSize:12, textAlign:'right',
+    fill:'transparent' });
+
+  // ── Code export panel ──────────────────────────────────────────────────────
+  add({ id:ids.codePanel, label:'Code Export Panel', type:'rect',
+    x:CP_X, y:TB_H, width:CP_W, height:PAGE_H-TB_H,
+    fill:'#1E1E2E', shadow:panelShadow });
+
+  add({ id:ids.codePanelTitle, label:'Panel Header', type:'text',
+    x:CP_X+16, y:TB_H+16, width:CP_W-32, height:18,
+    text:'React Export — TaskCard', textColor:'#A0AEC0',
+    fontFamily:'Inter, system-ui', fontSize:11, fontWeight:600,
+    textTransform:'uppercase', letterSpacing:1,
+    fill:'transparent' });
+
+  const codeLines = [
+    { id:ids.codeLine1, y:0,   text:"export function TaskCard({ title, status, due }) {", color:'#7DD3FC' },
+    { id:ids.codeLine2, y:22,  text:"  return (", color:'#E2E8F0' },
+    { id:ids.codeLine3, y:44,  text:"    <div className=\"task-card\">", color:'#86EFAC' },
+    { id:ids.codeLine4, y:66,  text:"      <Checkbox checked={status==='done'} />", color:'#FCA5A5' },
+    { id:ids.codeLine5, y:88,  text:"      <span>{title}</span>", color:'#86EFAC' },
+    { id:ids.codeLine6, y:110, text:"    </div>", color:'#86EFAC' },
+  ];
+  const CODE_START_Y = TB_H + 52;
+  codeLines.forEach(l => {
+    add({ id:l.id, label:'Code Line', type:'text',
+      x:CP_X+16, y:CODE_START_Y+l.y, width:CP_W-32, height:18,
+      text:l.text, textColor:l.color,
+      fontFamily:'\"Fira Code\", \"Courier New\", monospace', fontSize:11, fontWeight:400,
+      fill:'transparent' });
+  });
+
+  // ── Assemble page ──────────────────────────────────────────────────────────
+  const pageId = 'tf-page-main';
+  const page = {
+    id:          pageId,
+    name:        'Main',
+    elements:    JSON.parse(JSON.stringify(elements)),
+    layerOrder:  [...layerOrder],
+    frameWidth:  PAGE_W,
+    frameHeight: PAGE_H,
+    framePreset: '1440x900',
+  };
+
+  return {
+    version:      3,
+    elements,
+    layerOrder,
+    fileName:     'TodoFlow — Sample Project',
+    frameWidth:   PAGE_W,
+    frameHeight:  PAGE_H,
+    framePreset:  '1440x900',
+    pages:        [page],
+    activePageId: pageId,
+    textStyles: [
+      { id:'ts-heading', name:'Heading', fontFamily:'Inter, system-ui', fontSize:16, fontWeight:700, lineHeight:1.3, letterSpacing:0 },
+      { id:'ts-body',    name:'Body',    fontFamily:'Inter, system-ui', fontSize:14, fontWeight:400, lineHeight:1.5, letterSpacing:0 },
+    ],
+    variables: [
+      { id:'v-brand',   name:'brand',   value:'#0D9488', type:'color' },
+      { id:'v-surface', name:'surface', value:'#F9FAFB', type:'color' },
+      { id:'v-text',    name:'text',    value:'#111827', type:'color' },
+      { id:'v-success', name:'success', value:'#16A34A', type:'color' },
+      { id:'v-warning', name:'warning', value:'#D97706', type:'color' },
+      { id:'v-sp-4',    name:'sp-4',    value:4,         type:'number' },
+      { id:'v-sp-8',    name:'sp-8',    value:8,         type:'number' },
+      { id:'v-sp-16',   name:'sp-16',   value:16,        type:'number' },
+      { id:'v-sp-24',   name:'sp-24',   value:24,        type:'number' },
+      { id:'v-sp-32',   name:'sp-32',   value:32,        type:'number' },
+    ],
+    savedAt: new Date().toISOString(),
+  };
+}
+
+async function openSampleProject(btn) {
+  btn.disabled = true;
+  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="animation:spin 0.8s linear infinite"><path d="M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2"/></svg> Setting up…';
+  try {
+    const content = _buildTodoFlowCanvas();
+    const r = await apiFetch('/files', 'POST', { name: 'TodoFlow — Sample Project', data: content });
+    if (r && r.file && r.file.id) {
+      window.location.href = 'app.html#file=' + r.file.id;
+    } else {
+      window.location.href = 'app.html';
+    }
+  } catch (e) {
+    window.location.href = 'app.html';
+  }
+}
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let currentStep = 1;
+let totalSteps  = 3;
+let selectedType = null;
+let avatarDataUrl = null;
+let saving = false;
+const MAX_INVITES = 5;
+
+// ── PROGRESS ─────────────────────────────────────────────────────────────────
+function updateProgress(step) {
+  const pct = (step / totalSteps) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  // dots
+  document.querySelectorAll('.step-dot').forEach(d => {
+    const s = parseInt(d.dataset.step);
+    d.className = 'step-dot' + (s < step ? ' done' : s === step ? ' active' : '');
+  });
+  // skip link hidden on step 3
+  document.getElementById('skip-link').style.display = step === 3 ? 'none' : '';
+}
+
+// ── STEP NAVIGATION ──────────────────────────────────────────────────────────
+function goToStep(n) {
+  if (n === currentStep) return;
+  const cur = document.getElementById('step-' + currentStep);
+  const next = document.getElementById('step-' + n);
+  cur.classList.add('leaving');
+  setTimeout(() => {
+    cur.classList.remove('active','leaving');
+    next.classList.add('active');
+    currentStep = n;
+    updateProgress(n);
+    window.scrollTo({top:0,behavior:'smooth'});
+  }, 200);
+}
+
+function skipToStep(n) {
+  if (n === 3 && currentStep < 3) {
+    markOnboardingComplete({ minimal: true });
+  }
+  goToStep(n);
+}
+
+function skipOnboardingEntirely(e) {
+  if (e) e.preventDefault();
+  markOnboardingComplete({ minimal: true });
+  finishOnboardingRedirect(e);
+}
+
+function finishOnboardingRedirect(e) {
+  if (e) e.preventDefault();
+  markOnboardingComplete({ minimal: true });
+  const dest = sessionStorage.getItem('more_post_onboard_redirect') || 'dashboard.html';
+  sessionStorage.removeItem('more_post_onboard_redirect');
+  window.location.href = dest;
+}
+
+async function markOnboardingComplete(opts) {
+  localStorage.setItem('more_onboarded', '1');
+  if (selectedType) localStorage.setItem('more_workspace_type', selectedType);
+  const name = document.getElementById('full-name')?.value?.trim();
+  if (name && token()) {
+    try {
+      await apiFetch('/auth/me', 'PATCH', { name });
+      const cached = JSON.parse(localStorage.getItem('more_user') || '{}');
+      cached.name = name;
+      localStorage.setItem('more_user', JSON.stringify(cached));
+    } catch (_) {}
+  }
+}
+
+// ── STEP 1: PROFILE ───────────────────────────────────────────────────────────
+function onNameInput() {
+  const val = document.getElementById('full-name').value.trim();
+  document.getElementById('step1-next').disabled = val.length < 2;
+  // update avatar initials
+  const initials = val.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase() || '?';
+  document.getElementById('avatar-initials').textContent = initials;
+}
+
+// Avatar upload
+document.getElementById('avatar-file-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  // Reject files over 1 MB before reading — base64 encoding adds ~37% overhead
+  if (file.size > 1 * 1024 * 1024) {
+    showToast('Photo must be under 1 MB. Try a smaller image.');
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    avatarDataUrl = ev.target.result;
+    const img = document.getElementById('avatar-img');
+    img.src = avatarDataUrl;
+    img.style.display = 'block';
+    document.getElementById('avatar-initials').style.display = 'none';
+    document.getElementById('avatar-hint-msg') && (document.getElementById('avatar-hint-msg').textContent = '');
+    document.getElementById('avatar-hint-text').innerHTML = '<a onclick="removeAvatar()">Remove photo</a>';
+  };
+  reader.readAsDataURL(file);
+});
+
+function removeAvatar() {
+  avatarDataUrl = null;
+  document.getElementById('avatar-img').style.display = 'none';
+  document.getElementById('avatar-img').src = '';
+  document.getElementById('avatar-initials').style.display = '';
+  document.getElementById('avatar-file-input').value = '';
+  document.getElementById('avatar-hint-text').innerHTML = '<a onclick="document.getElementById(\'avatar-file-input\').click()">Upload a photo</a> or we\'ll use your initials.';
+}
+
+// ── STEP 2: WORKSPACE ────────────────────────────────────────────────────────
+function selectType(card) {
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  selectedType = card.dataset.type;
+  document.getElementById('step2-next').disabled = false;
+
+  const isTeamType = ['team','agency'].includes(selectedType);
+  const teamField  = document.getElementById('team-name-field');
+  const inviteSection = document.getElementById('invite-section');
+  teamField.style.display     = isTeamType ? '' : 'none';
+  inviteSection.style.display = isTeamType ? '' : 'none';
+}
+
+// Invite rows
+function addInviteRow() {
+  const list = document.getElementById('invite-list');
+  const rows = list.querySelectorAll('.invite-row');
+  if (rows.length >= MAX_INVITES) return;
+
+  const row = document.createElement('div');
+  row.className = 'invite-row';
+  row.innerHTML = `
+    <input type="email" class="field-input invite-email" placeholder="colleague@company.com">
+    <button class="invite-remove" onclick="removeInviteRow(this)" title="Remove">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg>
+    </button>
+  `;
+  list.appendChild(row);
+  updateInviteUI();
+  row.querySelector('input').focus();
+}
+
+function removeInviteRow(btn) {
+  btn.closest('.invite-row').remove();
+  updateInviteUI();
+}
+
+function updateInviteUI() {
+  const list = document.getElementById('invite-list');
+  const rows = list.querySelectorAll('.invite-row');
+  const addBtn = document.getElementById('add-invite-btn');
+  const limitMsg = document.getElementById('invite-limit-msg');
+
+  // Show remove buttons only when there's more than 1 row
+  rows.forEach((r, i) => {
+    const rmBtn = r.querySelector('.invite-remove');
+    if (rmBtn) rmBtn.style.display = rows.length > 1 ? '' : 'none';
+  });
+
+  addBtn.style.display = rows.length >= MAX_INVITES ? 'none' : '';
+  limitMsg.textContent = rows.length >= MAX_INVITES ? `Max ${MAX_INVITES} invites at once.` : '';
+}
+
+// ── STEP 2 → SAVE + PROCEED ──────────────────────────────────────────────────
+async function handleStep2Next() {
+  if (saving) return;
+  const btn = document.getElementById('step2-next');
+
+  // Gather invites
+  const inviteEmails = [...document.querySelectorAll('.invite-email')]
+    .map(i => i.value.trim())
+    .filter(Boolean);
+
+  // Validate emails
+  for (const em of inviteEmails) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      showToast('Please enter a valid email for each invite.');
+      return;
+    }
+  }
+
+  saving = true;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving…';
+
+  try {
+    // 1. Save profile (name + avatar) via PATCH /auth/me — non-fatal
+    const name = document.getElementById('full-name').value.trim();
+    if ((name || avatarDataUrl) && token()) {
+      try {
+        const body = {};
+        if (name) body.name = name;
+        if (avatarDataUrl) body.avatar_url = avatarDataUrl;
+        const updated = await apiFetch('/auth/me', 'PATCH', body);
+        // Sync localStorage with name only — never store base64 avatar_url
+        // (it blows the 5 MB quota). Dashboard fetches fresh from /auth/me anyway.
+        try {
+          const cached = JSON.parse(localStorage.getItem('more_user') || '{}');
+          if (name) cached.name = name;
+          // Store avatar_url only if it's a real URL (not a base64 data URL)
+          const savedUrl = updated?.user?.avatar_url;
+          if (savedUrl && !savedUrl.startsWith('data:')) cached.avatar_url = savedUrl;
+          localStorage.setItem('more_user', JSON.stringify(cached));
+        } catch(_) {}
+      } catch(e) {
+        // Server save failed — persist name locally at minimum
+        try {
+          const cached = JSON.parse(localStorage.getItem('more_user') || '{}');
+          if (name) cached.name = name;
+          localStorage.setItem('more_user', JSON.stringify(cached));
+        } catch(_) {}
+      }
+    }
+
+    // 2. Create team if team type
+    let teamId = null;
+    const isTeamType = ['team','agency'].includes(selectedType);
+    if (isTeamType && token()) {
+      const teamName = document.getElementById('team-name').value.trim() || (name ? name + "'s Team" : 'My Team');
+      try {
+        const res = await apiFetch('/teams', 'POST', { name: teamName });
+        if (res && res.id) {
+          teamId = res.id;
+          localStorage.setItem('more_team_id', teamId);
+        }
+      } catch(e) { /* non-fatal */ }
+
+      // 3. Send invites
+      if (teamId && inviteEmails.length) {
+        for (const email of inviteEmails) {
+          try {
+            await apiFetch('/teams/' + teamId + '/invites', 'POST', { email, role: 'editor' });
+          } catch(e) { /* non-fatal */ }
+        }
+      }
+    }
+
+    // Mark onboarding done
+    localStorage.setItem('more_onboarded', '1');
+    if (selectedType) localStorage.setItem('more_workspace_type', selectedType);
+
+    // Show team quick-link on welcome screen if applicable
+    if (isTeamType) document.getElementById('ql-team').style.display = '';
+
+    // Update welcome message
+    const fname = name.split(' ')[0] || 'there';
+    document.getElementById('welcome-sub').textContent =
+      isTeamType
+        ? `Your workspace is ready${inviteEmails.length ? ' and invites are on their way' : ''}. We've opened a sample project to get you started, ${fname}.`
+        : `Your workspace is ready. Jump into the sample project to see the canvas in action, ${fname}.`;
+
+    goToStep(3);
+  } catch (err) {
+    showToast('Something went wrong — please try again.');
+    console.error(err);
+  } finally {
+    saving = false;
+    btn.disabled = false;
+    btn.innerHTML = 'Continue <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
+  }
+}
+
+// ── API HELPER ───────────────────────────────────────────────────────────────
+async function apiFetch(path, method = 'GET', body) {
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json' }
+  };
+  if (token()) opts.headers['Authorization'] = 'Bearer ' + token();
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API_BASE + path, opts);
+  if (!res.ok) throw new Error('API error ' + res.status);
+  return res.json().catch(() => null);
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, duration = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+(async function init() {
+  if (!token()) {
+    window.location.replace('login.html?redirect=' + encodeURIComponent('onboarding.html'));
+    return;
+  }
+  try {
+    const r = await fetch(API_BASE + '/auth/me', {
+      headers: { Authorization: 'Bearer ' + token() },
+      signal: (typeof AbortController !== 'undefined' ? (function () {
+        const c = new AbortController();
+        setTimeout(function () { try { c.abort(); } catch (_) {} }, 5000);
+        return c.signal;
+      })() : undefined),
+    });
+    if (!r.ok) {
+      localStorage.removeItem('more_api_token');
+      window.location.replace('login.html?redirect=' + encodeURIComponent('onboarding.html'));
+      return;
+    }
+    const data = await r.json();
+    if (data.user?.name) {
+      document.getElementById('full-name').value = data.user.name;
+      onNameInput();
+    }
+  } catch (_) {}
+  finally {
+    try { sessionStorage.removeItem('more_preparing'); } catch (e) {}
+    if (window.moreBoot) moreBoot.hide();
+  }
+
+  updateProgress(1);
+  if (localStorage.getItem('more_onboarded') === '1') {
+    // Still show the page — user may have navigated here intentionally
+  }
+})();
+</script>
+<script src="/js/error-handler.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+/* marketing.css — cookie consent + marketing chrome */
+
+#cookie-consent {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  background: #18180f;
+  color: #fff;
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-family: system-ui, -apple-system, sans-serif;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.15);
+}
+
+#cookie-consent a {
+  color: #fbbf24;
+}
+
+#cookie-consent button {
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 8px 16px;
+}
+
+#cc-accept {
+  border: none;
+  background: #000000;
+  color: #fff;
+  font-weight: 600;
+}
+
+#cc-essential {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: #fff;
+}

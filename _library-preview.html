@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Library preview (design QA)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+  <link rel="stylesheet" href="/css/library.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="#">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+  <div class="topbar-center">Workspace / <strong>Library</strong></div>
+  <div class="topbar-right">
+    <a class="btn btn-sm" href="#">Components</a>
+    <a class="btn btn-sm btn-primary" href="#">Open Design</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="account-sidebar"></aside>
+  <main class="main">
+    <div class="community-inner">
+      <div id="view-feed" class="community-feed">
+
+        <div class="community-masthead">
+          <div>
+            <h1 class="page-title">Library</h1>
+            <p class="page-sub">Work made in more by the people who ship it — open a piece, then use or remix it in your own editor.</p>
+          </div>
+          <a class="btn btn-primary" href="#">Publish your work</a>
+        </div>
+
+        <div class="community-toolbar">
+          <input class="community-search" type="search" placeholder="Search creations, creators…" />
+          <select class="community-search" style="flex:0;min-width:130px">
+            <option>Recent</option><option>Trending</option>
+          </select>
+        </div>
+
+        <div class="community-tabs">
+          <button type="button" class="docs-pill active">All</button>
+          <button type="button" class="docs-pill">Following</button>
+          <button type="button" class="docs-pill">Saved</button>
+          <button type="button" class="docs-pill">My Library</button>
+        </div>
+
+        <div class="community-creators">
+          <div class="community-creators-label">Creators to follow</div>
+          <div class="community-creators-row" id="creators"></div>
+        </div>
+
+        <div class="docs-nav" id="cats"></div>
+        <div class="community-grid" id="grid"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+const CATS = ['All','Magazine','Poster','Presentation','Logo','Social','Photo','UI','Website','Brand'];
+document.getElementById('cats').innerHTML = CATS.map((c,i) =>
+  '<button type="button" class="docs-pill'+(i===0?' active':'')+'">'+c+'</button>').join('');
+
+const CREATORS = [
+  ['Amara Okonkwo','amara','12 pieces'],
+  ['Theo Lindqvist','theo','8 pieces'],
+  ['Reva Shah','reva','21 pieces'],
+  ['Jonas Meyer','jonasm','5 pieces'],
+  ['Lin Wei','linwei','17 pieces'],
+];
+document.getElementById('creators').innerHTML = CREATORS.map(([n,u,c],i) =>
+  '<div class="community-creator-chip">' +
+    '<div class="community-creator-ph">'+n[0]+'</div>' +
+    '<div class="community-creator-meta"><strong>'+n+'</strong><span>@'+u+' · '+c+'</span></div>' +
+    '<button class="community-creator-follow'+(i===2?' is-on':'')+'">'+(i===2?'Following':'Follow')+'</button>' +
+  '</div>').join('');
+
+const ITEMS = [
+  ['Meridian — agency site','Website','Template · Remixable','meridian-agency','Amara Okonkwo','amara',248,31,true,false],
+  ['Field Notes, Issue 04','Magazine','Showcase','field-notes','Reva Shah','reva',412,88,false,true],
+  ['Clay — commerce kit','Website','Template','clay-ecommerce','Theo Lindqvist','theo',96,12,false,false],
+  ['Northline SaaS','UI','Template · Remixable','northline-saas','Lin Wei','linwei',187,44,true,true],
+  ['Vantage portfolio','Website','Showcase','vantage-portfolio','Jonas Meyer','jonasm',73,9,false,false],
+  ['Harbor — restaurant','Website','Template','harbor-restaurant','Amara Okonkwo','amara',134,20,false,false],
+  ['Summit business deck','Presentation','Template','summit-business','Reva Shah','reva',58,6,false,false],
+  ['Relay API docs','UI','Remixable','relay-api','Lin Wei','linwei',201,37,true,false],
+  ['Studio identity','Brand','Showcase',null,'Theo Lindqvist','theo',44,3,false,false],
+];
+
+document.getElementById('grid').innerHTML = ITEMS.map(([t,cat,badge,img,author,handle,views,likes,liked,saved]) =>
+  '<div class="community-card" role="button" tabindex="0">' +
+    '<div class="community-cover">' +
+      (img ? '<img src="/template-previews/'+img+'.png" alt="">'
+           : '<div class="community-cover-ph">'+cat+'</div>') +
+    '</div>' +
+    '<div class="community-body">' +
+      '<div class="community-meta"><span>'+cat+'</span><span>'+badge+'</span></div>' +
+      '<div class="community-title">'+t+'</div>' +
+      '<div class="community-author">'+author+' · @'+handle+'</div>' +
+      '<div class="community-stats">'+views+' views · '+likes+' likes</div>' +
+      '<div class="community-card-actions">' +
+        '<button class="community-chip'+(liked?' on':'')+'">'+(liked?'♥':'♡')+' '+likes+'</button>' +
+        '<button class="community-chip'+(saved?' on':'')+'">'+(saved?'Saved':'Save')+'</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>').join('');
+
+if (window.AccountPages) AccountPages.renderSidebar('library');
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trash — More</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+  <div class="topbar-center">Workspace / <strong>Trash</strong></div>
+  <div class="topbar-right"><a class="btn btn-sm" href="dashboard.html">Dashboard</a></div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="account-sidebar"></aside>
+  <main class="main">
+    <div class="main-inner">
+      <h1 class="page-title">Trash</h1>
+      <p class="page-sub">Deleted files are kept for 30 days, then permanently removed.</p>
+
+      <div class="card">
+        <div class="card-head" style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div class="card-title">Deleted files</div>
+            <div class="card-desc" id="trash-count">…</div>
+          </div>
+          <button class="btn btn-danger btn-sm" id="btn-empty" style="display:none" onclick="emptyTrash()">Empty trash</button>
+        </div>
+        <div class="card-body" id="trash-list"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+const AP = AccountPages;
+const L = LoadingUI;
+if (!AP.requireAuth()) throw new Error('auth');
+AP.renderSidebar('trash');
+L.show(document.getElementById('trash-list'), L.listRows(5, true));
+document.getElementById('trash-count').innerHTML = '<span class="sv-loading--inline" style="display:inline-flex;align-items:center;gap:6px;padding:0">' + L.spinner('sm') + ' Loading…</span>';
+
+let FILES = [];
+
+function render() {
+  const list = document.getElementById('trash-list');
+  const count = document.getElementById('trash-count');
+  const emptyBtn = document.getElementById('btn-empty');
+  count.textContent = FILES.length ? FILES.length + ' item' + (FILES.length === 1 ? '' : 's') : 'Nothing in trash';
+  emptyBtn.style.display = FILES.length ? 'inline-flex' : 'none';
+
+  if (!FILES.length) {
+    list.innerHTML = '<div class="empty-state"><h3>Trash is empty</h3><p>Files you delete from the dashboard or editor appear here.</p></div>';
+    return;
+  }
+
+  list.innerHTML = FILES.map(f => `
+    <div class="trash-row" data-id="${AP.esc(f.id)}">
+      <div class="trash-icon">📄</div>
+      <div class="trash-meta">
+        <div class="trash-name">${AP.esc(f.name)}</div>
+        <div class="trash-date">Deleted ${AP.formatDate(f.deleted_at)}</div>
+      </div>
+      <div class="trash-actions">
+        <button class="btn btn-sm" onclick="restoreFile('${f.id}')">Restore</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteForever('${f.id}')">Delete forever</button>
+      </div>
+    </div>`).join('');
+}
+
+async function load() {
+  try {
+    const r = await AP.api('/files/trash');
+    FILES = r.files || [];
+    render();
+  } catch (e) {
+    document.getElementById('trash-list').innerHTML = '<div class="empty-state">' + AP.esc(e.message) + '</div>';
+  }
+}
+
+async function restoreFile(id) {
+  try {
+    await AP.api('/files/' + id + '/restore', 'POST', {});
+    FILES = FILES.filter(f => f.id !== id);
+    render();
+    AP.toast('File restored');
+  } catch (e) { AP.toast(e.message); }
+}
+
+async function deleteForever(id) {
+  if (!await MoreDialog.confirm('Permanently delete this file? This cannot be undone.')) return;
+  try {
+    await AP.api('/files/' + id + '/permanent', 'DELETE');
+    FILES = FILES.filter(f => f.id !== id);
+    render();
+    AP.toast('File permanently deleted');
+  } catch (e) { AP.toast(e.message); }
+}
+
+async function emptyTrash() {
+  if (!FILES.length) return;
+  if (!await MoreDialog.confirm('Permanently delete all ' + FILES.length + ' files? This cannot be undone.')) return;
+  for (const f of [...FILES]) {
+    try { await AP.api('/files/' + f.id + '/permanent', 'DELETE'); } catch (_) {}
+  }
+  FILES = [];
+  render();
+  AP.toast('Trash emptied');
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More — Pricing & Plans</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F7F6F2;
+  --surface:#FFFFFF;
+  --surface-2:#F0EEE9;
+  --surface-3:#E8E5DE;
+  --border:rgba(0,0,0,0.07);
+  --border-md:rgba(0,0,0,0.11);
+  --border-strong:rgba(0,0,0,0.18);
+  --text-primary:#141410;
+  --text-secondary:#56544C;
+  --text-tertiary:#9A9890;
+  --accent:#000000;
+  --accent-hover:#262626;
+  --accent-dim:#F5F5F5;
+  --accent-text:#000000;
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-serif:'Instrument Serif',Georgia,serif;
+  --r-sm:4px;--r-md:8px;--r-lg:12px;--r-xl:16px;--r-2xl:22px;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 2px 10px rgba(0,0,0,0.07);
+  --shadow-lg:0 4px 28px rgba(0,0,0,0.1);
+  --ease:cubic-bezier(0.16,1,0.3,1);
+}
+html,body{min-height:100%;font-family:var(--font-ui);background:var(--bg);color:var(--text-primary);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:var(--font-ui)}
+
+/* ── NAV ── */
+.nav{height:54px;display:flex;align-items:center;padding:0 28px;border-bottom:1px solid var(--border);background:rgba(247,246,242,0.96);backdrop-filter:blur(10px);position:sticky;top:0;z-index:50}
+.nav-brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:-0.2px}
+.nav-links{display:flex;align-items:center;gap:4px;margin-left:28px}
+.nav-link{font-size:13px;color:var(--text-secondary);padding:5px 12px;border-radius:var(--r-sm);transition:background 120ms,color 120ms;cursor:pointer}
+.nav-link:hover{background:var(--surface-2);color:var(--text-primary)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.nav-btn-ghost{font-size:13px;font-weight:500;color:var(--text-secondary);padding:6px 14px;border-radius:var(--r-sm);border:none;background:none;transition:background 120ms,color 120ms}
+.nav-btn-ghost:hover{background:var(--surface-2);color:var(--text-primary)}
+.nav-btn-primary{font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:6px 16px;border-radius:var(--r-sm);border:none;transition:background 120ms}
+.nav-btn-primary:hover{background:var(--accent-hover)}
+
+/* ── HERO ── */
+.hero{text-align:center;padding:72px 24px 56px;max-width:680px;margin:0 auto}
+.hero-eyebrow{font-size:11.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:16px}
+.hero-title{font-family:var(--font-serif);font-size:52px;line-height:1.1;letter-spacing:-0.8px;margin-bottom:16px}
+.hero-title em{font-style:italic;color:var(--accent)}
+.hero-sub{font-size:17px;color:var(--text-secondary);line-height:1.65;max-width:480px;margin:0 auto 28px}
+
+/* ── BILLING TOGGLE ── */
+.billing-toggle{display:inline-flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border-md);border-radius:99px;padding:4px;margin-bottom:56px}
+.billing-opt{font-size:13px;font-weight:500;color:var(--text-tertiary);padding:6px 18px;border-radius:99px;cursor:pointer;transition:background 180ms,color 180ms;user-select:none;border:none;background:none}
+.billing-opt.active{background:var(--text-primary);color:#fff}
+.billing-save{font-size:11px;font-weight:600;background:#DCFCE7;color:#166534;padding:2px 8px;border-radius:99px;margin-left:-4px}
+
+/* ── PLANS GRID ── */
+.plans-wrap{max-width:1020px;margin:0 auto;padding:0 24px 80px}
+.plans-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+
+/* ── PLAN CARD ── */
+.plan-card{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--r-2xl);padding:28px;position:relative;transition:box-shadow 200ms,border-color 200ms}
+.plan-card:hover{box-shadow:var(--shadow-md)}
+.plan-card.featured{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow-md)}
+.plan-card.featured:hover{box-shadow:0 0 0 1px var(--accent),var(--shadow-lg)}
+.plan-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;background:var(--accent);color:#fff;padding:3px 14px;border-radius:99px;white-space:nowrap}
+.plan-tier{font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:18px}
+.plan-card.featured .plan-tier{color:var(--accent)}
+.plan-price{font-family:var(--font-serif);font-size:52px;line-height:1;letter-spacing:-1.5px;margin-bottom:4px;display:flex;align-items:flex-start;gap:2px}
+.plan-price sup{font-family:var(--font-ui);font-size:22px;font-weight:300;margin-top:9px}
+.plan-price-monthly{display:none}
+.plan-cadence{font-size:12px;color:var(--text-tertiary);margin-bottom:18px;min-height:18px}
+.plan-desc{font-size:13.5px;color:var(--text-secondary);line-height:1.6;margin-bottom:22px;min-height:52px}
+.plan-cta{width:100%;padding:10px 0;border-radius:var(--r-md);font-family:var(--font-ui);font-size:13.5px;font-weight:500;border:1.5px solid var(--border-strong);background:transparent;color:var(--text-primary);cursor:pointer;margin-bottom:24px;transition:background 120ms,color 120ms,border-color 120ms;display:flex;align-items:center;justify-content:center;gap:7px}
+.plan-cta:hover{background:var(--surface-2)}
+.plan-cta.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.plan-cta.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.plan-divider{height:1px;background:var(--border);margin-bottom:22px}
+.plan-features{display:flex;flex-direction:column;gap:10px}
+.plan-feature{display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--text-secondary)}
+.plan-feature-check{flex-shrink:0;margin-top:1px;color:var(--accent)}
+.plan-feature.muted{color:var(--text-tertiary)}
+.plan-feature.muted .plan-feature-check{color:var(--surface-3)}
+
+/* ── CURRENT PLAN INDICATOR ── */
+.current-plan-wrap{text-align:center;margin-bottom:8px}
+.current-plan-tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--accent-text);background:var(--accent-dim);padding:4px 12px;border-radius:99px}
+
+/* ── COMPARE TABLE ── */
+.compare-section{max-width:900px;margin:0 auto;padding:0 24px 80px}
+.compare-header{text-align:center;margin-bottom:36px}
+.compare-label{font-size:11.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px}
+.compare-title{font-family:var(--font-serif);font-size:34px;letter-spacing:-0.4px}
+.compare-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--r-xl);overflow:hidden;box-shadow:var(--shadow-sm)}
+.compare-table th{padding:14px 20px;text-align:center;font-size:12px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-tertiary);border-bottom:1px solid var(--border);background:var(--surface-2)}
+.compare-table th:first-child{text-align:left;color:var(--text-secondary)}
+.compare-table th.featured-col{color:var(--accent);background:var(--accent-dim)}
+.compare-table td{padding:12px 20px;font-size:13px;color:var(--text-secondary);border-bottom:1px solid var(--border);text-align:center;vertical-align:middle}
+.compare-table tr:last-child td{border-bottom:none}
+.compare-table td:first-child{text-align:left;color:var(--text-primary);font-weight:500}
+.compare-table td.featured-col{background:rgba(27,79,216,0.03)}
+.compare-table .cat-row td{background:var(--surface-2);font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-tertiary);padding:8px 20px}
+.compare-table .cat-row td.featured-col{background:rgba(27,79,216,0.05)}
+.check-yes{color:var(--accent)}
+.check-no{color:var(--surface-3)}
+
+/* ── FAQ ── */
+.faq-section{max-width:640px;margin:0 auto;padding:0 24px 96px}
+.faq-header{text-align:center;margin-bottom:36px}
+.faq-title{font-family:var(--font-serif);font-size:34px;letter-spacing:-0.4px;margin-bottom:8px}
+.faq-sub{font-size:14px;color:var(--text-tertiary)}
+.faq-item{border-bottom:1px solid var(--border)}
+.faq-q{width:100%;text-align:left;background:none;border:none;padding:18px 0;font-size:14px;font-weight:500;color:var(--text-primary);cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:var(--font-ui);transition:color 120ms}
+.faq-q:hover{color:var(--accent)}
+.faq-icon{flex-shrink:0;transition:transform 240ms var(--ease)}
+.faq-item.open .faq-icon{transform:rotate(45deg)}
+.faq-a{font-size:13.5px;color:var(--text-secondary);line-height:1.7;max-height:0;overflow:hidden;transition:max-height 360ms var(--ease),padding 240ms}
+.faq-item.open .faq-a{max-height:400px;padding-bottom:18px}
+
+/* ── CTA STRIP ── */
+.cta-strip{background:var(--text-primary);color:#fff;text-align:center;padding:72px 24px;margin-bottom:0}
+.cta-strip-title{font-family:var(--font-serif);font-size:40px;letter-spacing:-0.5px;margin-bottom:12px}
+.cta-strip-title em{font-style:italic;opacity:.7}
+.cta-strip-sub{font-size:15px;opacity:.6;margin-bottom:32px}
+.cta-strip-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.btn-cta-light{background:#fff;color:var(--text-primary);font-size:14px;font-weight:600;padding:12px 28px;border-radius:var(--r-md);border:none;cursor:pointer;transition:opacity 120ms}
+.btn-cta-light:hover{opacity:.9}
+.btn-cta-outline{background:transparent;color:#fff;font-size:14px;font-weight:500;padding:12px 28px;border-radius:var(--r-md);border:1.5px solid rgba(255,255,255,0.25);cursor:pointer;transition:border-color 120ms,background 120ms}
+.btn-cta-outline:hover{border-color:rgba(255,255,255,0.5);background:rgba(255,255,255,0.07)}
+
+/* ── FOOTER ── */
+.footer{display:flex;align-items:center;justify-content:space-between;padding:20px 28px;border-top:1px solid var(--border);font-size:12px;color:var(--text-tertiary);flex-wrap:wrap;gap:10px}
+.footer-links{display:flex;gap:20px}
+.footer-links a{color:var(--text-tertiary);transition:color 120ms}
+.footer-links a:hover{color:var(--text-primary)}
+
+/* ── LOGGED-IN BANNER ── */
+.logged-in-banner{background:var(--accent-dim);border-bottom:1px solid rgba(27,79,216,0.12);padding:10px 28px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--accent-text);display:none}
+.logged-in-banner a{font-weight:600;text-decoration:underline;text-underline-offset:2px}
+
+@media(max-width:720px){
+  .plans-grid{grid-template-columns:1fr;max-width:400px;margin:0 auto}
+  .hero-title{font-size:38px}
+  .compare-section{overflow-x:auto}
+  .compare-table{min-width:560px}
+  .nav-links{display:none}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<!-- LOGGED-IN BANNER -->
+<div class="logged-in-banner" id="logged-in-banner">
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="5" r="2.5"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5"/></svg>
+  <span>Signed in as <strong id="banner-email">…</strong> · <span id="banner-plan">Free plan</span></span>
+  <a href="dashboard.html" style="margin-left:auto">Back to dashboard →</a>
+</div>
+
+<!-- NAV -->
+<nav class="nav">
+  <a href="index.html" class="nav-brand">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#141410"/></svg>
+    more
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html#features">Features</a>
+    <a class="nav-link" href="pricing.html" style="color:var(--text-primary);font-weight:500">Pricing</a>
+    <a class="nav-link" href="mailto:hello@more.app">Contact</a>
+  </div>
+  <div class="nav-right" id="nav-right">
+    <button class="nav-btn-ghost" onclick="window.location.href='index.html?mode=signin'">Sign in</button>
+    <button class="nav-btn-primary" onclick="window.location.href='index.html?mode=signup'">Get started free</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">Pricing</div>
+  <h1 class="hero-title">Simple, honest<br><em>pricing.</em></h1>
+  <p class="hero-sub">Start free. Scale when you're ready. No per-seat surprises, no feature walls hiding the good stuff.</p>
+
+  <!-- Billing toggle -->
+  <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+    <div class="billing-toggle">
+      <button class="billing-opt" id="toggle-monthly" onclick="setBilling('monthly')">Monthly</button>
+      <button class="billing-opt active" id="toggle-annual" onclick="setBilling('annual')">
+        Annual <span class="billing-save">Save 20%</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- PLANS -->
+<div class="plans-wrap">
+  <div class="plans-grid">
+
+    <!-- FREE -->
+    <div class="plan-card" id="card-free">
+      <div class="plan-tier">Free</div>
+      <div class="plan-price"><sup>$</sup><span class="plan-price-annual">0</span><span class="plan-price-monthly" style="display:none">0</span></div>
+      <div class="plan-cadence">forever, no credit card</div>
+      <div class="plan-desc">For individuals learning, prototyping, and side projects.</div>
+      <button class="plan-cta" id="cta-free" onclick="handleCta('free')">Get started free</button>
+      <div class="plan-divider"></div>
+      <div class="plan-features">
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> 3 design projects</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Canvas, layers &amp; components</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> HTML &amp; CSS export</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Cloud autosave</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> 100 MB storage</div>
+        <div class="plan-feature muted"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></span> No React export</div>
+        <div class="plan-feature muted"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></span> No AI assistant</div>
+      </div>
+    </div>
+
+    <!-- PRO (featured) -->
+    <div class="plan-card featured" id="card-pro">
+      <div class="plan-badge">Most popular</div>
+      <div class="plan-tier">Pro</div>
+      <div class="plan-price"><sup>$</sup><span class="plan-price-annual">12</span><span class="plan-price-monthly" style="display:none">15</span></div>
+      <div class="plan-cadence" id="cadence-pro">per month, billed annually</div>
+      <div class="plan-desc">For professionals who design and ship production interfaces every day.</div>
+      <button class="plan-cta primary" id="cta-pro" onclick="handleCta('pro')">Start 14-day free trial</button>
+      <div class="plan-divider"></div>
+      <div class="plan-features">
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Unlimited projects</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> HTML, CSS &amp; React export</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> AI design assistant</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Version history &amp; snapshots</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Shareable links with permissions</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Inspect mode for developers</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> 10 GB storage</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Email support</div>
+      </div>
+    </div>
+
+    <!-- TEAM -->
+    <div class="plan-card" id="card-team">
+      <div class="plan-tier">Team</div>
+      <div class="plan-price"><sup>$</sup><span class="plan-price-annual">29</span><span class="plan-price-monthly" style="display:none">36</span></div>
+      <div class="plan-cadence" id="cadence-team">per month, billed annually</div>
+      <div class="plan-desc">For design teams that collaborate, share components, and move fast together.</div>
+      <button class="plan-cta" id="cta-team" onclick="handleCta('team')">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1 12a4 4 0 014-4h4a4 4 0 014 4"/><circle cx="7" cy="4" r="2.5"/></svg>
+        Contact sales
+      </button>
+      <div class="plan-divider"></div>
+      <div class="plan-features">
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Everything in Pro</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Up to 10 members</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Shared component libraries</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Priority support</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> SSO &amp; Google Workspace</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Team analytics</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> 100 GB storage</div>
+        <div class="plan-feature"><span class="plan-feature-check"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7l3.5 3.5L12 3"/></svg></span> Dedicated account manager</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- COMPARE TABLE -->
+<div class="compare-section">
+  <div class="compare-header">
+    <div class="compare-label">Compare plans</div>
+    <h2 class="compare-title">Everything, side by side.</h2>
+  </div>
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th style="width:42%">Feature</th>
+        <th>Free</th>
+        <th class="featured-col">Pro</th>
+        <th>Team</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="cat-row"><td colspan="4">Projects &amp; Files</td></tr>
+      <tr><td>Projects</td><td>3</td><td class="featured-col">Unlimited</td><td>Unlimited</td></tr>
+      <tr><td>Storage</td><td>100 MB</td><td class="featured-col">10 GB</td><td>100 GB</td></tr>
+      <tr><td>Cloud autosave</td><td><span class="check-yes">✓</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Version history</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+
+      <tr class="cat-row"><td colspan="4">Export</td></tr>
+      <tr><td>HTML &amp; CSS export</td><td><span class="check-yes">✓</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>React export</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Inspect mode for developers</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+
+      <tr class="cat-row"><td colspan="4">Collaboration</td></tr>
+      <tr><td>Shareable links</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Comments &amp; mentions</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Team members</td><td>1</td><td class="featured-col">1</td><td>Up to 10</td></tr>
+      <tr><td>Shared component libraries</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-no">—</span></td><td><span class="check-yes">✓</span></td></tr>
+
+      <tr class="cat-row"><td colspan="4">AI &amp; Power Features</td></tr>
+      <tr><td>AI design assistant</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Team analytics</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-no">—</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>SSO / Google Workspace</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-no">—</span></td><td><span class="check-yes">✓</span></td></tr>
+
+      <tr class="cat-row"><td colspan="4">Support</td></tr>
+      <tr><td>Community support</td><td><span class="check-yes">✓</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Email support</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-yes">✓</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Priority support</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-no">—</span></td><td><span class="check-yes">✓</span></td></tr>
+      <tr><td>Dedicated account manager</td><td><span class="check-no">—</span></td><td class="featured-col"><span class="check-no">—</span></td><td><span class="check-yes">✓</span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- FAQ -->
+<div class="faq-section">
+  <div class="faq-header">
+    <h2 class="faq-title">Common questions</h2>
+    <p class="faq-sub">Anything else? <a href="mailto:hello@more.app" style="color:var(--accent)">Email us.</a></p>
+  </div>
+
+  <div class="faq-item">
+    <button class="faq-q" onclick="toggleFaq(this)">
+      Can I switch plans later?
+      <svg class="faq-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+    <div class="faq-a">Yes — upgrade or downgrade at any time. When upgrading, you're billed the prorated difference immediately. When downgrading, the change takes effect at the end of your current billing period.</div>
+  </div>
+  <div class="faq-item">
+    <button class="faq-q" onclick="toggleFaq(this)">
+      What happens when my free trial ends?
+      <svg class="faq-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+    <div class="faq-a">After 14 days your account moves to the Free plan automatically — no charge, no card required. Your projects are preserved, but only the first 3 remain accessible. You can upgrade any time to get them all back.</div>
+  </div>
+  <div class="faq-item">
+    <button class="faq-q" onclick="toggleFaq(this)">
+      Do you offer refunds?
+      <svg class="faq-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+    <div class="faq-a">We offer a full refund within 7 days of any charge if you're not satisfied, no questions asked. Just email hello@more.app.</div>
+  </div>
+  <div class="faq-item">
+    <button class="faq-q" onclick="toggleFaq(this)">
+      Is there a student or non-profit discount?
+      <svg class="faq-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+    <div class="faq-a">Yes. Students and registered non-profits get 50% off Pro. Email us at hello@more.app with proof and we'll set it up within one business day.</div>
+  </div>
+  <div class="faq-item">
+    <button class="faq-q" onclick="toggleFaq(this)">
+      What payment methods do you accept?
+      <svg class="faq-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+    <div class="faq-a">All major credit and debit cards (Visa, Mastercard, Amex) via Stripe. Team plans can also be invoiced annually — contact sales for details.</div>
+  </div>
+  <div class="faq-item">
+    <button class="faq-q" onclick="toggleFaq(this)">
+      Can I use more offline?
+      <svg class="faq-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+    <div class="faq-a">more is a browser-based tool and requires an internet connection to save and sync. Local draft caching is on the roadmap for a future update.</div>
+  </div>
+</div>
+
+<!-- CTA STRIP -->
+<div class="cta-strip">
+  <h2 class="cta-strip-title">Start designing <em>today.</em></h2>
+  <p class="cta-strip-sub">No installation. No credit card. Just open your browser and build.</p>
+  <div class="cta-strip-actions">
+    <button class="btn-cta-light" onclick="window.location.href='index.html?mode=signup'">Create free account</button>
+    <button class="btn-cta-outline" onclick="window.location.href='mailto:hello@more.app?subject=Team Plan Enquiry'">Talk to sales</button>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--text-primary)">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#141410"/></svg>
+    more
+  </div>
+  <div class="footer-links">
+    <a href="mailto:hello@more.app?subject=Privacy">Privacy</a>
+    <a href="mailto:hello@more.app?subject=Terms">Terms</a>
+    <a href="mailto:hello@more.app">Contact</a>
+  </div>
+  <div>© 2026 More. All rights reserved.</div>
+</footer>
+
+<style>
+/* ── UPGRADE MODAL ── */
+.upgrade-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;pointer-events:none;transition:opacity 200ms}
+.upgrade-modal-overlay.open{opacity:1;pointer-events:auto}
+.upgrade-modal{background:var(--surface);border-radius:var(--r-2xl);padding:32px;max-width:440px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,0.18);transform:translateY(12px);transition:transform 200ms var(--ease)}
+.upgrade-modal-overlay.open .upgrade-modal{transform:none}
+.upgrade-modal-icon{width:52px;height:52px;border-radius:14px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;margin-bottom:20px}
+.upgrade-modal-title{font-family:var(--font-serif);font-size:24px;letter-spacing:-0.3px;margin-bottom:10px}
+.upgrade-modal-body{font-size:14px;color:var(--text-secondary);line-height:1.65;margin-bottom:24px}
+.upgrade-modal-body strong{color:var(--text-primary)}
+.upgrade-modal-form{display:flex;gap:8px;margin-bottom:16px}
+.upgrade-modal-form input{flex:1;height:42px;border:1px solid var(--border-md);border-radius:var(--r-md);padding:0 14px;font-family:var(--font-ui);font-size:14px;color:var(--text-primary);background:var(--surface-2);outline:none;transition:border-color 140ms,box-shadow 140ms}
+.upgrade-modal-form input:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px rgba(27,79,216,0.1)}
+.upgrade-modal-form button{height:42px;padding:0 20px;border-radius:var(--r-md);border:none;background:var(--accent);color:#fff;font-family:var(--font-ui);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background 120ms}
+.upgrade-modal-form button:hover{background:var(--accent-hover)}
+.upgrade-modal-form button:disabled{opacity:0.5;cursor:not-allowed}
+.upgrade-modal-note{font-size:12px;color:var(--text-tertiary);line-height:1.5;margin-bottom:20px}
+.upgrade-modal-close{display:flex;align-items:center;justify-content:center;width:100%;height:38px;border:1px solid var(--border-md);border-radius:var(--r-md);background:none;font-family:var(--font-ui);font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;transition:background 120ms,border-color 120ms}
+.upgrade-modal-close:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.upgrade-modal-success{display:none;text-align:center;padding:8px 0}
+.upgrade-modal-success-icon{width:52px;height:52px;border-radius:50%;background:#DCFCE7;border:2px solid #86EFAC;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.upgrade-modal-success-title{font-family:var(--font-serif);font-size:20px;margin-bottom:8px}
+.upgrade-modal-success-sub{font-size:13.5px;color:var(--text-secondary);line-height:1.6}
+</style>
+
+<!-- UPGRADE MODAL -->
+<div class="upgrade-modal-overlay" id="upgrade-modal-overlay" onclick="if(event.target===this)closeUpgradeModal()">
+  <div class="upgrade-modal" role="dialog" aria-modal="true" aria-labelledby="upgrade-modal-title">
+    <div id="upgrade-modal-content">
+      <div class="upgrade-modal-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      </div>
+      <h2 class="upgrade-modal-title" id="upgrade-modal-title">Join the upgrade waitlist</h2>
+      <p class="upgrade-modal-body">
+        <strong>Stripe checkout isn't available on this server yet.</strong> If live billing is enabled, the Upgrade button opens checkout directly.<br><br>
+        Drop your email and we'll notify you when paid plans go live, with an early-adopter discount for everyone on this list.
+      </p>
+      <div class="upgrade-modal-form">
+        <input type="email" id="upgrade-email-input" placeholder="your@email.com" autocomplete="email">
+        <button onclick="submitUpgradeNotify()" id="upgrade-notify-btn">Notify me</button>
+      </div>
+      <p class="upgrade-modal-note">No spam. One email when it's ready. Unsubscribe any time.</p>
+      <button class="upgrade-modal-close" onclick="closeUpgradeModal()">Maybe later</button>
+    </div>
+    <div class="upgrade-modal-success" id="upgrade-modal-success">
+      <div class="upgrade-modal-success-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <h2 class="upgrade-modal-success-title">You're on the list</h2>
+      <p class="upgrade-modal-success-sub">We'll email you at <strong id="upgrade-confirmed-email"></strong> when paid plans launch — with an early-adopter discount.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const API_BASE = (() => {
+  const stored = localStorage.getItem('more_api_base');
+  if (stored) return stored;
+  const h = window.location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+  const meta = document.querySelector('meta[name="more-api"]');
+  return (meta && meta.content) ? meta.content : 'http://localhost:3001';
+})();
+
+const _token = () => localStorage.getItem('more_api_token');
+
+// ── AUTH STATE — fetch fresh from server, not stale localStorage ──────────────
+async function initAuthState() {
+  const token = _token();
+  if (!token) return; // not logged in — nav already shows sign-in buttons
+
+  try {
+    const res = await fetch(API_BASE + '/auth/me', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (!res.ok) {
+      // Token expired or invalid — treat as logged out
+      localStorage.removeItem('more_api_token');
+      return;
+    }
+    const data = await res.json();
+    const user = data.user || data;
+    if (!user || !user.email) return;
+
+    // Sync fresh data back to localStorage
+    try {
+      const cached = JSON.parse(localStorage.getItem('more_user') || '{}');
+      Object.assign(cached, { email: user.email, name: user.name, role: user.role });
+      localStorage.setItem('more_user', JSON.stringify(cached));
+    } catch(_) {}
+
+    // Show logged-in banner
+    document.getElementById('logged-in-banner').style.display = 'flex';
+    document.getElementById('banner-email').textContent = user.email;
+
+    // plan field doesn't exist in DB yet — everyone is Free
+    const plan = user.plan || 'free';
+    document.getElementById('banner-plan').textContent =
+      plan === 'pro' ? 'Pro plan' : plan === 'team' ? 'Team plan' : 'Free plan';
+
+    // Update nav
+    document.getElementById('nav-right').innerHTML = `
+      <a href="dashboard.html" style="font-size:13px;font-weight:500;color:var(--text-secondary);padding:6px 14px;border-radius:var(--r-sm);transition:background 120ms" onmouseover="this.style.background='var(--surface-2)'" onmouseout="this.style.background=''">Dashboard</a>
+      <a href="profile.html" style="font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:6px 16px;border-radius:var(--r-sm);transition:background 120ms" onmouseover="this.style.background='var(--accent-hover)'" onmouseout="this.style.background='var(--accent)'">Account</a>
+    `;
+
+    markCurrentPlan(plan);
+  } catch(e) {
+    // Network failure — fall back to localStorage silently
+    const cached = (() => { try { return JSON.parse(localStorage.getItem('more_user') || '{}'); } catch(_) { return {}; } })();
+    if (cached.email) {
+      document.getElementById('logged-in-banner').style.display = 'flex';
+      document.getElementById('banner-email').textContent = cached.email;
+      document.getElementById('nav-right').innerHTML = `
+        <a href="dashboard.html" style="font-size:13px;font-weight:500;color:var(--text-secondary);padding:6px 14px;border-radius:var(--r-sm)">Dashboard</a>
+        <a href="profile.html" style="font-size:13px;font-weight:500;color:#fff;background:var(--accent);padding:6px 16px;border-radius:var(--r-sm)">Account</a>
+      `;
+      markCurrentPlan('free');
+    }
+  }
+}
+
+function markCurrentPlan(planId) {
+  planId = planId || 'free';
+  const card = document.getElementById('card-' + planId);
+  if (!card) return;
+
+  // Don't add the badge twice
+  if (card.querySelector('.current-plan-wrap')) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'current-plan-wrap';
+  wrap.innerHTML = `<span class="current-plan-tag"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6l2.5 2.5L10 3"/></svg> Your current plan</span>`;
+  card.insertBefore(wrap, card.firstChild);
+
+  if (planId === 'free') {
+    const cta = document.getElementById('cta-free');
+    cta.textContent = 'Continue on Free';
+    cta.disabled = true;
+    cta.style.opacity = '0.5';
+    cta.style.cursor = 'default';
+  } else if (planId === 'pro') {
+    const cta = document.getElementById('cta-pro');
+    cta.textContent = 'Current plan';
+    cta.disabled = true;
+    cta.style.opacity = '0.5';
+    cta.style.cursor = 'default';
+  } else if (planId === 'team') {
+    const cta = document.getElementById('cta-team');
+    cta.innerHTML = 'Current plan';
+    cta.disabled = true;
+    cta.style.opacity = '0.5';
+    cta.style.cursor = 'default';
+  }
+}
+
+// ── BILLING TOGGLE ────────────────────────────────────────────────────────────
+let billing = 'annual';
+
+function setBilling(mode) {
+  billing = mode;
+  document.getElementById('toggle-monthly').classList.toggle('active', mode === 'monthly');
+  document.getElementById('toggle-annual').classList.toggle('active', mode === 'annual');
+
+  document.querySelectorAll('.plan-price-annual').forEach(el => {
+    el.style.display = mode === 'annual' ? '' : 'none';
+  });
+  document.querySelectorAll('.plan-price-monthly').forEach(el => {
+    el.style.display = mode === 'monthly' ? '' : 'none';
+  });
+
+  document.getElementById('cadence-pro').textContent  = mode === 'annual' ? 'per month, billed annually' : 'per month';
+  document.getElementById('cadence-team').textContent = mode === 'annual' ? 'per month, billed annually' : 'per month';
+}
+
+// ── CTAs ──────────────────────────────────────────────────────────────────────
+async function handleCta(plan) {
+  if (plan === 'free') {
+    window.location.href = _token() ? 'dashboard.html' : 'index.html?mode=signup';
+    return;
+  }
+  if (plan !== 'pro' && plan !== 'team') return;
+
+  if (!_token()) {
+    window.location.href = 'login.html?redirect=' + encodeURIComponent('pricing.html');
+    return;
+  }
+
+  try {
+    const res = await fetch(API_BASE + '/billing/checkout', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + _token(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ plan, billing }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.url) {
+      window.location.href = data.url;
+      return;
+    }
+    if (data.mode === 'preview' && data.url) {
+      window.location.href = data.url;
+      return;
+    }
+  } catch (_) {}
+
+  openUpgradeModal(plan);
+}
+
+// ── UPGRADE MODAL ─────────────────────────────────────────────────────────────
+let _upgradePlan = 'pro';
+
+function openUpgradeModal(plan) {
+  _upgradePlan = plan || 'pro';
+  // Pre-fill email if known
+  const cached = (() => { try { return JSON.parse(localStorage.getItem('more_user') || '{}'); } catch(_) { return {}; } })();
+  const emailInput = document.getElementById('upgrade-email-input');
+  if (cached.email && emailInput) emailInput.value = cached.email;
+
+  // Reset to form state in case success was shown previously
+  document.getElementById('upgrade-modal-content').style.display = '';
+  document.getElementById('upgrade-modal-success').style.display = 'none';
+
+  document.getElementById('upgrade-modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => emailInput && emailInput.focus(), 220);
+}
+
+function closeUpgradeModal() {
+  document.getElementById('upgrade-modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeUpgradeModal();
+});
+
+async function submitUpgradeNotify() {
+  const input = document.getElementById('upgrade-email-input');
+  const btn   = document.getElementById('upgrade-notify-btn');
+  const email = input.value.trim();
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    input.focus();
+    input.style.borderColor = '#DC2626';
+    setTimeout(() => input.style.borderColor = '', 1200);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+
+  try {
+    const res = await fetch(API_BASE + '/notify-interest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, plan: _upgradePlan, billing })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Request failed');
+    }
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Notify me';
+    input.style.borderColor = '#DC2626';
+    setTimeout(() => input.style.borderColor = '', 1200);
+    return;
+  }
+
+  // Store locally so we don't re-prompt on next visit
+  try { localStorage.setItem('more_upgrade_interest', JSON.stringify({ email, plan: _upgradePlan, ts: Date.now() })); } catch(_) {}
+
+  if (window.moreMarketing) {
+    moreMarketing.track('waitlist_submit', { page: 'pricing', plan: _upgradePlan, billing });
+  }
+
+  // Show success state
+  document.getElementById('upgrade-confirmed-email').textContent = email;
+  document.getElementById('upgrade-modal-content').style.display = 'none';
+  document.getElementById('upgrade-modal-success').style.display = '';
+}
+
+// ── FAQ ───────────────────────────────────────────────────────────────────────
+function toggleFaq(btn) {
+  const item = btn.closest('.faq-item');
+  const isOpen = item.classList.contains('open');
+  document.querySelectorAll('.faq-item.open').forEach(i => i.classList.remove('open'));
+  if (!isOpen) item.classList.add('open');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+initAuthState();
+</script>
+</body>
+</html>

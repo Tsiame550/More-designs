@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — More</title>
+  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/reset.css" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/settings.css" />
+  <link rel="stylesheet" href="/css/loading.css" />
+  <style>
+    /* ── Light-mode token overrides for the standalone settings page ── */
+    :root {
+      --bg:           #FFFFFF;
+      --surface:      #FFFFFF;
+      --surface-2:    #F5F5F5;
+      --surface-3:    #EEEEEE;
+      --surface-hover:#EBEBEB;
+      --border:       rgba(0,0,0,0.08);
+      --border-md:    rgba(0,0,0,0.22);
+      --border-strong:rgba(0,0,0,0.40);
+      --text-primary: #000000;
+      --text-secondary:#333333;
+      --text-tertiary:#666666;
+      --accent:       #000000;
+      --accent-hover: #262626;
+      --accent-dim:   #F5F5F5;
+      --accent-text:  #000000;
+      --danger:       #DC2626;
+      --radius-sm:    5px;
+      --radius-md:    8px;
+      --radius-lg:    12px;
+      --shadow-sm:    0 1px 3px rgba(0,0,0,0.06);
+      --shadow-md:    0 2px 10px rgba(0,0,0,0.08);
+      --shadow-xl:    0 8px 40px rgba(0,0,0,0.12);
+      --transition-base: 140ms;
+      --font-sans:    'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+      --font-mono:    'DM Mono', monospace;
+    }
+
+    /* ── Page base ── */
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Topbar ── */
+    .sp-topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 200;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0;
+    }
+    .sp-brand {
+      display: flex; align-items: center; gap: 9px; padding: 0 20px; height: 100%;
+      border-right: 1px solid var(--border);
+      text-decoration: none; color: var(--text-primary); flex-shrink: 0;
+    }
+    .sp-brand-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+    .sp-topbar-center { flex: 1; display: flex; align-items: center; justify-content: center; }
+    .sp-topbar-title { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+    .sp-topbar-right { display: flex; align-items: center; gap: 8px; padding: 0 16px; flex-shrink: 0; }
+    .sp-back-btn {
+      display: flex; align-items: center; gap: 6px; padding: 0 13px; height: 31px;
+      border: 1px solid var(--border-md);
+      border-radius: var(--radius-md); background: var(--surface-2);
+      color: var(--text-secondary);
+      font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: none;
+      font-family: var(--font-sans); transition: background 0.14s, color 0.14s;
+    }
+    .sp-back-btn:hover { background: var(--surface-3); color: var(--text-primary); }
+    .sp-back-btn svg { flex-shrink: 0; }
+
+    /* ── Main layout ── */
+    .sp-layout {
+      display: flex;
+      height: 100vh;
+      padding-top: 52px;
+      background: var(--bg);
+    }
+
+    /* Override settings-dialog → full-page (not a floating modal) */
+    .sp-layout .settings-dialog {
+      display: flex !important;
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      background: transparent;
+      max-width: none;
+      max-height: none;
+      position: static;
+      animation: none;
+    }
+
+    /* Nav: matches dashboard sidebar feel */
+    .sp-layout .settings-nav {
+      width: 220px;
+      min-width: 220px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      overflow-y: auto;
+      flex-shrink: 0;
+      height: 100%;
+    }
+    .sp-layout .settings-nav-header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+    .sp-layout .settings-nav-header span {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .sp-layout #btn-close-settings { display: none !important; }
+
+    /* Content area */
+    .sp-layout .settings-content {
+      flex: 1;
+      overflow-y: auto;
+      height: 100%;
+      background: var(--bg);
+    }
+    .sp-layout .settings-panel {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 32px 40px;
+    }
+
+    /* Scrollbar */
+    .sp-layout .settings-nav::-webkit-scrollbar,
+    .sp-layout .settings-content::-webkit-scrollbar { width: 5px; }
+    .sp-layout .settings-nav::-webkit-scrollbar-thumb,
+    .sp-layout .settings-content::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 4px; }
+  </style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="sp-topbar">
+  <a class="sp-brand" href="dashboard.html">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="currentColor"/></svg>
+    <span class="sp-brand-name">More</span>
+  </a>
+  <div class="sp-topbar-center">
+    <span class="sp-topbar-title">Settings</span>
+  </div>
+  <div class="sp-topbar-right">
+    <a class="sp-back-btn" href="dashboard.html" id="btn-back-dashboard">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2L4 6.5 8 11"/></svg>
+      Dashboard
+    </a>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="sp-layout">
+  <!-- Re-uses .settings-dialog which contains .settings-nav + .settings-content -->
+  <div class="settings-dialog" id="settings-modal">
+
+    <!-- Sidebar nav (same structure as app.html modal) -->
+    <nav class="settings-nav" id="settings-nav">
+      <div class="settings-nav-header">
+        <span>Settings</span>
+        <button class="icon-action-btn" id="btn-close-settings" style="display:none"><i data-lucide="x"></i></button>
+      </div>
+
+      <div class="settings-nav-section">ACCOUNT</div>
+      <button class="settings-nav-item active" data-panel="profile"><i data-lucide="user"></i>Profile</button>
+      <button class="settings-nav-item" type="button" onclick="window.location.href='billing.html'"><i data-lucide="credit-card"></i>Billing</button>
+      <button class="settings-nav-item" data-panel="login"><i data-lucide="log-in"></i>Login &amp; Security</button>
+      <button class="settings-nav-item" data-panel="awards"><i data-lucide="trophy"></i>Awards</button>
+
+      <div class="settings-nav-section">WORKSPACE</div>
+      <button class="settings-nav-item" data-panel="backgrounds"><i data-lucide="image"></i>Backgrounds</button>
+      <button class="settings-nav-item" data-panel="library"><i data-lucide="book-open"></i>Library</button>
+      <button class="settings-nav-item" data-panel="snapgrid"><i data-lucide="grid-3x3"></i>Snap &amp; Grid</button>
+      <button class="settings-nav-item" data-panel="autosave"><i data-lucide="save"></i>Auto-save</button>
+      <button class="settings-nav-item" data-panel="units"><i data-lucide="ruler"></i>Units &amp; Scale</button>
+
+      <div class="settings-nav-section">EDITOR</div>
+      <button class="settings-nav-item" data-panel="appearance"><i data-lucide="sun"></i>Appearance</button>
+      <button class="settings-nav-item" data-panel="fonts"><i data-lucide="type"></i>Fonts</button>
+      <button class="settings-nav-item" data-panel="cursors"><i data-lucide="mouse-pointer-2"></i>Cursors</button>
+      <button class="settings-nav-item" data-panel="shortcuts"><i data-lucide="keyboard"></i>Shortcuts</button>
+      <button class="settings-nav-item" data-panel="nudge"><i data-lucide="move"></i>Nudge Amount</button>
+      <button class="settings-nav-item" data-panel="canvas"><i data-lucide="layout-dashboard"></i>Canvas</button>
+      <button class="settings-nav-item" data-panel="zoom"><i data-lucide="zoom-in"></i>Zoom</button>
+      <button class="settings-nav-item" data-panel="panels"><i data-lucide="panel-left"></i>Panels</button>
+      <button class="settings-nav-item" data-panel="tooltips"><i data-lucide="info"></i>Tooltips</button>
+
+      <div class="settings-nav-section">CODE</div>
+      <button class="settings-nav-item" data-panel="codegen"><i data-lucide="code-2"></i>Code Generation</button>
+      <button class="settings-nav-item" data-panel="codeformat"><i data-lucide="file-code"></i>Code Formatting</button>
+      <button class="settings-nav-item" data-panel="export"><i data-lucide="download"></i>Export Defaults</button>
+      <button class="settings-nav-item" data-panel="plugins"><i data-lucide="plug"></i>Plugins</button>
+
+      <div class="settings-nav-section">COLLABORATION</div>
+      <button class="settings-nav-item" data-panel="sharing"><i data-lucide="share-2"></i>Sharing</button>
+      <button class="settings-nav-item" data-panel="notifications"><i data-lucide="bell"></i>Notifications</button>
+      <button class="settings-nav-item" data-panel="presence"><i data-lucide="users"></i>Presence</button>
+      <button class="settings-nav-item" data-panel="comments"><i data-lucide="message-circle"></i>Comments</button>
+
+      <div class="settings-nav-section">SYSTEM</div>
+      <button class="settings-nav-item" data-panel="performance"><i data-lucide="cpu"></i>Performance</button>
+      <button class="settings-nav-item" data-panel="accessibility"><i data-lucide="accessibility"></i>Accessibility</button>
+      <button class="settings-nav-item" data-panel="language"><i data-lucide="globe"></i>Language</button>
+      <button class="settings-nav-item" data-panel="updates"><i data-lucide="refresh-cw"></i>Updates</button>
+      <button class="settings-nav-item" data-panel="storage"><i data-lucide="hard-drive"></i>Storage</button>
+      <button class="settings-nav-item" data-panel="privacy"><i data-lucide="shield"></i>Privacy</button>
+      <button class="settings-nav-item" data-panel="about"><i data-lucide="info"></i>About</button>
+
+      <div class="settings-nav-section">DEPLOY</div>
+      <button class="settings-nav-item" data-panel="deploy-overview"><i data-lucide="rocket"></i>Overview</button>
+      <button class="settings-nav-item" data-panel="deploy-vercel"><i data-lucide="triangle"></i>Vercel</button>
+      <button class="settings-nav-item" data-panel="deploy-netlify"><i data-lucide="cloud"></i>Netlify</button>
+      <button class="settings-nav-item" data-panel="deploy-github"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.418 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.009-.868-.013-1.703-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836a9.59 9.59 0 0 1 2.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.578.688.48C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>GitHub Pages</button>
+      <button class="settings-nav-item" data-panel="deploy-cloudflare"><i data-lucide="shield-check"></i>Cloudflare</button>
+      <button class="settings-nav-item" data-panel="deploy-custom"><i data-lucide="server"></i>Custom / FTP</button>
+      <button class="settings-nav-item" data-panel="deploy-history"><i data-lucide="history"></i>Deploy History</button>
+      <div class="settings-nav-section" id="admin-nav-section" style="display:none">ADMIN</div>
+      <button class="settings-nav-item" data-panel="announcements" id="admin-nav-announcements" style="display:none"><i data-lucide="megaphone"></i>Announcements</button>
+
+      <div style="padding:12px 8px 8px;">
+        <button id="btn-signout" style="width:100%;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:6px;border:none;background:none;color:var(--danger,#ef4444);font-size:13px;cursor:pointer;text-align:left;" onmouseenter="this.style.background='var(--surface-2)'" onmouseleave="this.style.background='none'">
+          <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+          Sign out
+        </button>
+      </div>
+    </nav>
+
+    <!-- Panel content — identical IDs/classes to app.html so settings.js works -->
+    <div class="settings-content" id="settings-content">
+        <!-- ═══════════ PROFILE ═══════════ -->
+        <div class="settings-panel active" id="panel-profile">
+          <h2 class="settings-panel-title">Profile</h2>
+          <div class="settings-avatar-row">
+            <div class="settings-avatar" id="settings-avatar-preview">?</div>
+            <div>
+              <div class="settings-avatar-hint">Your initials are shown until you connect Google</div>
+              <div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap;">
+                <button class="btn-secondary" id="btn-google-signin" style="display:flex;align-items:center;gap:6px;">
+                  <svg width="14" height="14" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 2.9l5.7-5.7C34.1 6.7 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 2.9l5.7-5.7C34.1 6.7 29.3 4 24 4c-7.7 0-14.4 4.4-17.7 10.7z"/><path fill="#FBBC05" d="M24 44c5.2 0 9.9-1.8 13.5-4.7l-6.2-5.2C29.4 35.7 26.8 36 24 36c-5.2 0-9.6-3.2-11.3-7.8l-6.5 5c3.2 6.5 9.9 11 17.8 11z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.3 5.8l6.2 5.2C41 36.2 44 30.6 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+                  Sign in with Google
+                </button>
+                <button class="btn-secondary" id="btn-google-disconnect" style="display:none;color:var(--danger);">Disconnect Google</button>
+                <span class="settings-badge" id="s-google-badge" style="display:none;"></span>
+              </div>
+              <div id="google-config-notice" style="display:none;margin-top:8px;padding:8px 10px;background:var(--surface-2);border-radius:6px;font-size:11px;color:var(--text-tertiary);">
+                Google sign-in requires an OAuth 2.0 Client ID configured in settings.js. See <code>CLIENT_ID</code>.
+              </div>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-row"><label class="settings-label">Display name</label><input class="settings-input" id="s-display-name" type="text" placeholder="Your name" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Username</label><input class="settings-input" id="s-username" type="text" placeholder="@username" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Email</label><input class="settings-input" id="s-email" type="email" placeholder="you@example.com" style="flex:1;" /></div>
+            <div class="settings-row" style="align-items:flex-start;"><label class="settings-label" style="padding-top:4px;">Bio</label><textarea class="settings-input settings-textarea" id="s-bio" placeholder="A short bio…" style="flex:1;"></textarea></div>
+            <div class="settings-row"><label class="settings-label">Website</label><input class="settings-input" id="s-website" type="url" placeholder="https://" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Location</label><input class="settings-input" id="s-location" type="text" placeholder="City, Country" style="flex:1;" /></div>
+          </div>
+          <div class="settings-actions"><button class="btn-primary settings-save-btn" id="btn-save-profile">Save changes</button></div>
+        </div>
+
+        <!-- ═══════════ LOGIN & SECURITY ═══════════ -->
+        <div class="settings-panel" id="panel-login">
+          <h2 class="settings-panel-title">Login &amp; Security</h2>
+          <div class="settings-group">
+            <div class="settings-group-label">Password</div>
+            <div class="settings-row"><label class="settings-label">Current password</label><input class="settings-input" id="s-cur-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">New password</label><input class="settings-input" id="s-new-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Confirm password</label><input class="settings-input" id="s-confirm-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
+            <button class="btn-primary" id="btn-change-password" style="margin-top:8px;">Update password</button>
+            <div id="password-msg" style="margin-top:6px;font-size:12px;display:none;"></div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-label">Two-factor authentication</div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Enable 2FA</div><div class="settings-toggle-hint">Adds an extra layer of security to your account</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-2fa" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-label">Active sessions</div>
+            <div class="settings-session-item">
+              <div><div class="settings-toggle-label" id="s-session-info">Current session</div><div class="settings-toggle-hint" id="s-session-detail">Loading…</div></div>
+              <span class="settings-badge green">Active</span>
+            </div>
+            <button class="btn-secondary" style="margin-top:8px;color:var(--danger);" id="btn-signout-all">Sign out all other sessions</button>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-label danger-zone">Danger zone</div>
+            <button class="btn-secondary" style="color:var(--danger);" id="btn-delete-account">Delete account…</button>
+          </div>
+        </div>
+
+        <!-- ═══════════ AWARDS ═══════════ -->
+        <div class="settings-panel" id="panel-awards">
+          <h2 class="settings-panel-title">Awards</h2>
+          <p class="settings-hint">Awards are earned automatically as you use more.</p>
+          <div id="awards-list"><p class="awards-empty">No awards yet. Keep designing!</p></div>
+        </div>
+
+        <!-- ═══════════ BACKGROUNDS ═══════════ -->
+        <div class="settings-panel" id="panel-backgrounds">
+          <h2 class="settings-panel-title">Canvas Background</h2>
+          <p class="settings-hint">Choose the background colour of the infinite canvas. Changes apply instantly when you return to the canvas.</p>
+          <!-- Live preview -->
+          <div id="settings-bg-preview" style="width:100%;height:64px;border-radius:8px;border:1px solid var(--border-md);margin-bottom:16px;background:#2C2C2C;transition:background 0.15s;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">
+            <span style="font-size:11px;color:rgba(255,255,255,0.35);font-family:var(--font-code,monospace);letter-spacing:0.05em;pointer-events:none;">canvas preview</span>
+            <!-- mini artboard mockup -->
+            <div style="position:absolute;width:80px;height:48px;background:rgba(255,255,255,0.08);border-radius:4px;border:1px solid rgba(255,255,255,0.12);"></div>
+          </div>
+          <div class="settings-bg-grid" id="settings-bg-grid">
+            <div class="settings-bg-swatch" data-color="#2C2C2C" style="background:#2C2C2C;" title="Default Dark"></div>
+            <div class="settings-bg-swatch" data-color="#1E1E1E" style="background:#1E1E1E;" title="Deep Dark"></div>
+            <div class="settings-bg-swatch" data-color="#18181B" style="background:#18181B;" title="Zinc"></div>
+            <div class="settings-bg-swatch" data-color="#111827" style="background:#111827;" title="Slate Night"></div>
+            <div class="settings-bg-swatch" data-color="#0F172A" style="background:#0F172A;" title="Midnight"></div>
+            <div class="settings-bg-swatch" data-color="#3B3B3B" style="background:#3B3B3B;" title="Graphite"></div>
+            <div class="settings-bg-swatch" data-color="#FFFFFF" style="background:#FFFFFF;border:1px solid #ddd;" title="Warm White"></div>
+            <div class="settings-bg-swatch" data-color="#F0EEE9" style="background:#F0EEE9;border:1px solid #ddd;" title="Paper"></div>
+            <div class="settings-bg-swatch" data-color="#DDDBD4" style="background:#DDDBD4;border:1px solid #ccc;" title="Canvas Grey"></div>
+            <div class="settings-bg-swatch" data-color="#E8F4FD" style="background:#E8F4FD;border:1px solid #c5d9ea;" title="Blueprint"></div>
+          </div>
+          <div class="settings-row" style="margin-top:16px;">
+            <label class="settings-label">Custom colour</label>
+            <input type="color" id="s-bg-custom" value="#2C2C2C" style="width:40px;height:32px;border:1px solid var(--border-md);border-radius:6px;cursor:pointer;padding:2px;" />
+            <input class="settings-input" id="s-bg-custom-hex" type="text" placeholder="#2C2C2C" style="width:110px;" />
+            <button class="btn-secondary" id="btn-apply-custom-bg">Apply</button>
+          </div>
+        </div>
+
+        <!-- ═══════════ LIBRARY ═══════════ -->
+        <div class="settings-panel" id="panel-library">
+          <h2 class="settings-panel-title">Library</h2>
+          <p class="settings-hint">Manage shared component libraries available in this workspace.</p>
+          <div class="settings-group">
+            <div class="settings-group-label">Enabled libraries</div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">more UI Kit</div><div class="settings-toggle-hint">Core components and primitives</div></div>
+              <label class="settings-toggle"><input type="checkbox" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Icon Set — Lucide</div><div class="settings-toggle-hint">1400+ open source icons</div></div>
+              <label class="settings-toggle"><input type="checkbox" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Material Design 3</div><div class="settings-toggle-hint">Google's design system</div></div>
+              <label class="settings-toggle"><input type="checkbox" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-label">Add library</div>
+            <div style="display:flex;gap:8px;">
+              <input class="settings-input" type="text" id="s-library-url" placeholder="Library URL or ID" style="flex:1;" />
+              <button class="btn-primary" id="btn-add-library">Add</button>
+            </div>
+            <div id="library-msg" style="margin-top:6px;font-size:12px;display:none;"></div>
+          </div>
+        </div>
+
+        <!-- ═══════════ SNAP & GRID ═══════════ -->
+        <div class="settings-panel" id="panel-snapgrid">
+          <h2 class="settings-panel-title">Snap &amp; Grid</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Snap to grid</div><div class="settings-toggle-hint">Elements snap to the grid while dragging</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-snap-enabled" /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show grid</div><div class="settings-toggle-hint">Display grid lines on the canvas</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-show-grid" /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show rulers</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-show-rulers" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Grid size</label>
+              <input class="settings-input" id="s-grid-size" type="number" value="8" min="1" max="256" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Snap threshold</label>
+              <input class="settings-input" id="s-snap-threshold" type="number" value="5" min="1" max="50" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ AUTO-SAVE ═══════════ -->
+        <div class="settings-panel" id="panel-autosave">
+          <h2 class="settings-panel-title">Auto-save</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Enable auto-save</div><div class="settings-toggle-hint">Automatically save your work to the browser</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-autosave" /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Save interval</label>
+              <select class="settings-input" id="s-autosave-interval" style="width:160px;">
+                <option value="30000">Every 30 seconds</option>
+                <option value="60000">Every 1 minute</option>
+                <option value="300000">Every 5 minutes</option>
+                <option value="600000">Every 10 minutes</option>
+              </select>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Save on tab switch</div><div class="settings-toggle-hint">Save immediately when you switch browser tabs</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-save-on-switch" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ UNITS & SCALE ═══════════ -->
+        <div class="settings-panel" id="panel-units">
+          <h2 class="settings-panel-title">Units &amp; Scale</h2>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Default unit</label>
+              <select class="settings-input" id="s-default-unit" style="width:120px;">
+                <option value="px">px</option>
+                <option value="rem">rem</option>
+                <option value="em">em</option>
+                <option value="%">%</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Base font size</label>
+              <input class="settings-input" id="s-base-font-size" type="number" value="16" min="8" max="32" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Device pixel ratio</label>
+              <select class="settings-input" id="s-device-pixel-ratio" style="width:120px;">
+                <option value="1">1×</option>
+                <option value="2">2×</option>
+                <option value="3">3×</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ APPEARANCE ═══════════ -->
+        <div class="settings-panel" id="panel-appearance">
+          <h2 class="settings-panel-title">Appearance</h2>
+          <div class="settings-group">
+            <div class="settings-group-label">UI Density</div>
+            <div class="settings-theme-grid">
+              <button class="settings-density-btn" data-density="compact"><span>Compact</span><span class="settings-density-hint">Tighter spacing</span></button>
+              <button class="settings-density-btn active" data-density="default"><span>Default</span><span class="settings-density-hint">Balanced</span></button>
+              <button class="settings-density-btn" data-density="comfortable"><span>Comfortable</span><span class="settings-density-hint">More breathing room</span></button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Reduce motion</div><div class="settings-toggle-hint">Disables all CSS transitions and animations</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-reduce-motion" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ FONTS ═══════════ -->
+        <div class="settings-panel" id="panel-fonts">
+          <h2 class="settings-panel-title">UI Font</h2>
+          <p class="settings-hint">Changes the font used across the entire more interface.</p>
+          <div class="settings-group">
+            <div class="settings-font-grid">
+              <button class="settings-font-btn active" data-font="system">
+                <span class="settings-font-name" style="font-family:system-ui;">System UI</span>
+                <span class="settings-font-sample" style="font-family:system-ui;">Aa Bb 123</span>
+              </button>
+              <button class="settings-font-btn" data-font="inter">
+                <span class="settings-font-name" style="font-family:'Inter',system-ui;">Inter</span>
+                <span class="settings-font-sample" style="font-family:'Inter',system-ui;">Aa Bb 123</span>
+              </button>
+              <button class="settings-font-btn" data-font="geist">
+                <span class="settings-font-name" style="font-family:'Geist',system-ui;">Geist</span>
+                <span class="settings-font-sample" style="font-family:'Geist',system-ui;">Aa Bb 123</span>
+              </button>
+              <button class="settings-font-btn" data-font="roboto">
+                <span class="settings-font-name" style="font-family:'Roboto',system-ui;">Roboto</span>
+                <span class="settings-font-sample" style="font-family:'Roboto',system-ui;">Aa Bb 123</span>
+              </button>
+              <button class="settings-font-btn" data-font="mono">
+                <span class="settings-font-name" style="font-family:'DM Mono',monospace;">Mono</span>
+                <span class="settings-font-sample" style="font-family:'DM Mono',monospace;">Aa Bb 123</span>
+              </button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Load Google Fonts</div><div class="settings-toggle-hint">Fetches Inter and Roboto from Google Fonts CDN</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-google-fonts" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ CURSORS ═══════════ -->
+        <div class="settings-panel" id="panel-cursors">
+          <h2 class="settings-panel-title">Cursors</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show cursor label</div><div class="settings-toggle-hint">Show your name next to your cursor during collaboration</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-cursor-label" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show collaborator cursors</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-collab-cursors" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ SHORTCUTS ═══════════ -->
+        <div class="settings-panel" id="panel-shortcuts">
+          <h2 class="settings-panel-title">Keyboard Shortcuts</h2>
+          <p class="settings-hint">All shortcuts are fixed in this version.</p>
+          <div class="settings-shortcut-list">
+            <div class="settings-shortcut-row"><span>Select tool</span><kbd>V</kbd></div>
+            <div class="settings-shortcut-row"><span>Frame tool</span><kbd>F</kbd></div>
+            <div class="settings-shortcut-row"><span>Rectangle</span><kbd>R</kbd></div>
+            <div class="settings-shortcut-row"><span>Ellipse</span><kbd>O</kbd></div>
+            <div class="settings-shortcut-row"><span>Text</span><kbd>T</kbd></div>
+            <div class="settings-shortcut-row"><span>Pen</span><kbd>P</kbd></div>
+            <div class="settings-shortcut-row"><span>Image</span><kbd>I</kbd></div>
+            <div class="settings-shortcut-row"><span>Component</span><kbd>K</kbd></div>
+            <div class="settings-shortcut-row"><span>Undo</span><kbd>Ctrl Z</kbd></div>
+            <div class="settings-shortcut-row"><span>Redo</span><kbd>Ctrl Shift Z</kbd></div>
+            <div class="settings-shortcut-row"><span>Copy</span><kbd>Ctrl C</kbd></div>
+            <div class="settings-shortcut-row"><span>Paste</span><kbd>Ctrl V</kbd></div>
+            <div class="settings-shortcut-row"><span>Duplicate</span><kbd>Ctrl D</kbd></div>
+            <div class="settings-shortcut-row"><span>Group</span><kbd>Ctrl G</kbd></div>
+            <div class="settings-shortcut-row"><span>Delete</span><kbd>Del</kbd></div>
+            <div class="settings-shortcut-row"><span>Zoom in</span><kbd>+</kbd></div>
+            <div class="settings-shortcut-row"><span>Zoom out</span><kbd>−</kbd></div>
+            <div class="settings-shortcut-row"><span>Zoom to fit</span><kbd>Shift 1</kbd></div>
+            <div class="settings-shortcut-row"><span>100% zoom</span><kbd>Shift 0</kbd></div>
+            <div class="settings-shortcut-row"><span>Export</span><kbd>Ctrl E</kbd></div>
+            <div class="settings-shortcut-row"><span>Toggle sidebar</span><kbd>Ctrl \</kbd></div>
+            <div class="settings-shortcut-row"><span>Select all</span><kbd>Ctrl A</kbd></div>
+            <div class="settings-shortcut-row"><span>Escape / deselect</span><kbd>Esc</kbd></div>
+          </div>
+        </div>
+
+        <!-- ═══════════ NUDGE ═══════════ -->
+        <div class="settings-panel" id="panel-nudge">
+          <h2 class="settings-panel-title">Nudge Amount</h2>
+          <p class="settings-hint">Controls how far elements move when using the arrow keys.</p>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Small nudge <span style="color:var(--text-tertiary);font-size:11px;">(arrow keys)</span></label>
+              <input class="settings-input" id="s-nudge-small" type="number" value="1" min="0.5" step="0.5" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Large nudge <span style="color:var(--text-tertiary);font-size:11px;">(Shift + arrow)</span></label>
+              <input class="settings-input" id="s-nudge-large" type="number" value="10" min="1" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ CANVAS ═══════════ -->
+        <div class="settings-panel" id="panel-canvas">
+          <h2 class="settings-panel-title">Canvas</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show element labels</div><div class="settings-toggle-hint">Display layer name above each element when hovered</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-show-labels" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ ZOOM ═══════════ -->
+        <div class="settings-panel" id="panel-zoom">
+          <h2 class="settings-panel-title">Zoom</h2>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Default zoom</label>
+              <input class="settings-input" id="s-default-zoom" type="number" value="100" min="10" max="400" style="width:80px;" />
+              <span class="settings-unit">%</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Zoom step</label>
+              <input class="settings-input" id="s-zoom-step" type="number" value="10" min="1" max="50" style="width:80px;" />
+              <span class="settings-unit">%</span>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Zoom toward cursor</div><div class="settings-toggle-hint">Scroll-to-zoom centres on your mouse position</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-zoom-cursor" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ PANELS ═══════════ -->
+        <div class="settings-panel" id="panel-panels">
+          <h2 class="settings-panel-title">Panel Widths</h2>
+          <p class="settings-hint">Changes apply immediately to the left and right panels.</p>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Left sidebar width</label>
+              <input class="settings-input" id="s-sidebar-width" type="number" value="230" min="160" max="500" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Right panel width</label>
+              <input class="settings-input" id="s-panel-width" type="number" value="292" min="200" max="600" style="width:80px;" />
+              <span class="settings-unit">px</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ TOOLTIPS ═══════════ -->
+        <div class="settings-panel" id="panel-tooltips">
+          <h2 class="settings-panel-title">Tooltips</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show tooltips</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-tooltips" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Delay</label>
+              <select class="settings-input" id="s-tooltip-delay" style="width:160px;">
+                <option value="0">Instant</option>
+                <option value="300">Short (300 ms)</option>
+                <option value="600">Medium (600 ms)</option>
+                <option value="1000">Long (1 s)</option>
+              </select>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show shortcuts in tooltips</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-tooltip-shortcuts" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ CODE GENERATION ═══════════ -->
+        <div class="settings-panel" id="panel-codegen">
+          <h2 class="settings-panel-title">Code Generation</h2>
+          <p class="settings-hint">These settings control what the Code panel and Export produce.</p>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Default language</label>
+              <select class="settings-input" id="s-code-language" style="width:180px;">
+                <option value="html">HTML / CSS</option>
+                <option value="react">React (JSX)</option>
+                <option value="tailwind">Tailwind</option>
+                <option value="css">CSS only</option>
+              </select>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Semantic HTML tags</div><div class="settings-toggle-hint">Use section, article, p, button instead of div</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-semantic-html" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Add ARIA attributes</div><div class="settings-toggle-hint">Adds role, aria-label to elements</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-aria-attrs" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Include CSS custom properties</div><div class="settings-toggle-hint">Outputs design tokens as CSS variables</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-css-tokens" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Responsive breakpoints</div><div class="settings-toggle-hint">Adds @media queries for mobile and tablet</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-responsive" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Dark mode media query</div><div class="settings-toggle-hint">Adds prefers-color-scheme: dark overrides</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-dark-mode" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ CODE FORMATTING ═══════════ -->
+        <div class="settings-panel" id="panel-codeformat">
+          <h2 class="settings-panel-title">Code Formatting</h2>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Indentation</label>
+              <select class="settings-input" id="s-indent-style" style="width:160px;">
+                <option value="2">2 spaces</option>
+                <option value="4">4 spaces</option>
+                <option value="tab">Tabs</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Quote style</label>
+              <select class="settings-input" id="s-quote-style" style="width:130px;">
+                <option value="double">Double "…"</option>
+                <option value="single">Single '…'</option>
+              </select>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Trailing commas</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-trailing-commas" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Semicolons</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-semicolons" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ EXPORT DEFAULTS ═══════════ -->
+        <div class="settings-panel" id="panel-export">
+          <h2 class="settings-panel-title">Export Defaults</h2>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Image scale</label>
+              <select class="settings-input" id="s-export-scale" style="width:100px;">
+                <option value="1">1×</option>
+                <option value="2" selected>2×</option>
+                <option value="3">3×</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Image format</label>
+              <select class="settings-input" id="s-export-format" style="width:120px;">
+                <option value="png">PNG</option>
+                <option value="svg">SVG</option>
+                <option value="jpeg">JPEG</option>
+                <option value="webp">WebP</option>
+              </select>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Include hidden layers</div><div class="settings-toggle-hint">Export elements marked as hidden</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-export-hidden" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ PLUGINS ═══════════ -->
+        <div class="settings-panel" id="panel-plugins">
+          <h2 class="settings-panel-title">Plugins</h2>
+          <p class="settings-hint">Extend more with custom plugins. Plugins run in a sandboxed iframe and communicate via the more Plugin API.</p>
+
+          <!-- Installed plugins list -->
+          <div class="settings-group">
+            <div class="settings-group-label">Installed plugins</div>
+            <div id="plugin-list" style="display:flex;flex-direction:column;gap:6px;min-height:40px;">
+              <!-- populated by Plugins.render() -->
+              <p style="color:var(--text-tertiary);font-size:12px;padding:8px 0;">No plugins installed yet.</p>
+            </div>
+          </div>
+
+          <!-- Install from URL -->
+          <div class="settings-group">
+            <div class="settings-group-label">Install plugin</div>
+            <div style="display:flex;gap:8px;align-items:flex-start;flex-direction:column;">
+              <input class="settings-input" type="text" id="plugin-url-input"
+                placeholder="Plugin URL — https://example.com/more-plugin.js"
+                style="width:100%;" />
+              <div style="display:flex;gap:8px;width:100%;">
+                <button class="btn-primary" id="btn-install-plugin" style="flex:1;">
+                  <i data-lucide="download" style="width:13px;height:13px;"></i> Install from URL
+                </button>
+                <button class="btn-secondary" id="btn-install-plugin-file" style="flex:1;">
+                  <i data-lucide="upload" style="width:13px;height:13px;"></i> Load .js file
+                </button>
+                <input type="file" id="plugin-file-input" accept=".js" style="display:none;" />
+              </div>
+              <div id="plugin-install-msg" style="font-size:12px;display:none;margin-top:2px;"></div>
+            </div>
+          </div>
+
+          <!-- Dev sandbox -->
+          <div class="settings-group">
+            <div class="settings-group-label">Plugin developer sandbox</div>
+            <p class="settings-hint" style="margin-bottom:8px;">Write a plugin inline. The more Plugin API is available as <code style="font-family:var(--font-code);background:var(--surface-2);padding:1px 4px;border-radius:3px;">more.*</code></p>
+            <textarea id="plugin-sandbox-code" rows="7"
+              style="width:100%;font-family:var(--font-code);font-size:12px;padding:8px 10px;border:1px solid var(--border-md);border-radius:6px;background:var(--surface-2);color:var(--text-primary);resize:vertical;outline:none;line-height:1.55;"
+              spellcheck="false"
+              placeholder="// Type plugin code here, then press Run
+// Example:
+const rect = more.createRect({ x: 100, y: 100, width: 200, height: 80, fill: '#000000', label: 'My rect' });
+more.notify('Created: ' + rect.id);"></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button class="btn-primary" id="btn-run-plugin-sandbox">
+                <i data-lucide="play" style="width:13px;height:13px;"></i> Run
+              </button>
+              <button class="btn-secondary" id="btn-clear-plugin-sandbox">Clear</button>
+              <div id="plugin-sandbox-output" style="flex:1;font-size:11.5px;color:var(--text-secondary);display:flex;align-items:center;padding:0 4px;font-family:var(--font-code);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+            </div>
+          </div>
+
+          <!-- API reference — populated dynamically by Plugins.init() -->
+          <div class="settings-group">
+            <div class="settings-group-label">Plugin API reference</div>
+            <div id="plugin-api-reference" style="display:flex;flex-direction:column;font-size:12px;font-family:var(--font-code);color:var(--text-secondary);background:var(--surface-2);border-radius:6px;padding:10px 12px;border:1px solid var(--border);max-height:320px;overflow-y:auto;">
+              <div style="color:var(--text-tertiary);font-size:11px;">Loading…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ SHARING ═══════════ -->
+        <div class="settings-panel" id="panel-sharing">
+          <h2 class="settings-panel-title">Sharing</h2>
+          <div class="settings-group">
+            <div class="settings-row"><label class="settings-label">Current room link</label></div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input class="settings-input" id="s-room-link" type="text" readonly style="flex:1;background:var(--surface-2);cursor:default;" />
+              <button class="btn-secondary" id="btn-copy-room-link">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ NOTIFICATIONS ═══════════ -->
+        <div class="settings-panel" id="panel-notifications">
+          <h2 class="settings-panel-title">Notifications</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Comment mentions</div><div class="settings-toggle-hint">Notify when someone @mentions you</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-notify-mentions" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">File shared with you</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-notify-shared" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ PRESENCE ═══════════ -->
+        <div class="settings-panel" id="panel-presence">
+          <h2 class="settings-panel-title">Presence</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show cursor label</div><div class="settings-toggle-hint">Other collaborators see your name on your cursor</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-cursor-label-2" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show collaborator cursors</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-collab-cursors-2" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ COMMENTS ═══════════ -->
+        <div class="settings-panel" id="panel-comments">
+          <h2 class="settings-panel-title">Comments</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show comment pins on canvas</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-comment-pins" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Show resolved comments</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-show-resolved" /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ PERFORMANCE ═══════════ -->
+        <div class="settings-panel" id="panel-performance">
+          <h2 class="settings-panel-title">Performance</h2>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Max undo steps</label>
+              <input class="settings-input" id="s-max-undo" type="number" value="100" min="10" max="500" style="width:80px;" />
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ ACCESSIBILITY ═══════════ -->
+        <div class="settings-panel" id="panel-accessibility">
+          <h2 class="settings-panel-title">Accessibility</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Reduce motion</div><div class="settings-toggle-hint">Same as Appearance → Reduce motion</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-a11y-motion" /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Focus indicators</div><div class="settings-toggle-hint">Visible focus rings on all interactive elements</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-focus-rings" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ LANGUAGE ═══════════ -->
+        <div class="settings-panel" id="panel-language">
+          <h2 class="settings-panel-title">Language &amp; Region</h2>
+          <p class="settings-hint">Sets the <code>lang</code> attribute on the page. UI translations are English-only for now.</p>
+          <div class="settings-group">
+            <div class="settings-row">
+              <label class="settings-label">Language</label>
+              <select class="settings-input" id="s-language" style="width:200px;">
+                <option value="en-US">English (US)</option>
+                <option value="en-GB">English (UK)</option>
+                <option value="fr">French — Français</option>
+                <option value="de">German — Deutsch</option>
+                <option value="es">Spanish — Español</option>
+                <option value="pt">Portuguese — Português</option>
+                <option value="it">Italian — Italiano</option>
+                <option value="ja">Japanese — 日本語</option>
+                <option value="zh-CN">Chinese Simplified — 简体中文</option>
+                <option value="zh-TW">Chinese Traditional — 繁體中文</option>
+                <option value="ko">Korean — 한국어</option>
+                <option value="ar">Arabic — العربية</option>
+                <option value="ru">Russian — Русский</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ UPDATES ═══════════ -->
+        <div class="settings-panel" id="panel-updates">
+          <h2 class="settings-panel-title">Updates</h2>
+          <div class="settings-group">
+            <div class="settings-session-item">
+              <div><div class="settings-toggle-label">more Design</div><div class="settings-toggle-hint">Version 1.0.0</div></div>
+              <span class="settings-badge green">Up to date</span>
+            </div>
+            <button class="btn-secondary" style="margin-top:10px;" id="btn-check-updates">Check for updates</button>
+          </div>
+        </div>
+
+        <!-- ═══════════ STORAGE ═══════════ -->
+        <div class="settings-panel" id="panel-storage">
+          <h2 class="settings-panel-title">Storage</h2>
+          <div class="settings-group">
+            <div class="settings-storage-bar-wrap">
+              <div class="settings-storage-bar"><div class="settings-storage-fill" id="s-storage-fill" style="width:0%;"></div></div>
+              <div class="settings-storage-label" id="s-storage-label">Calculating…</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+              <button class="btn-secondary" id="btn-clear-cache">Clear canvas cache</button>
+              <button class="btn-secondary" style="color:var(--danger);" id="btn-clear-all">Clear all local data…</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ PRIVACY ═══════════ -->
+        <div class="settings-panel" id="panel-privacy">
+          <h2 class="settings-panel-title">Privacy</h2>
+          <div class="settings-group">
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Anonymous usage analytics</div><div class="settings-toggle-hint">Help improve more by sharing anonymous data</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-analytics" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+            <div class="settings-toggle-row">
+              <div><div class="settings-toggle-label">Share crash reports</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-crash-reports" checked /><span class="settings-toggle-track"></span></label>
+            </div>
+          </div>
+          <div class="settings-group">
+            <button class="btn-secondary" id="btn-download-data">Download my data</button>
+          </div>
+        </div>
+
+        <!-- ═══════════ ABOUT ═══════════ -->
+        <div class="settings-panel" id="panel-about">
+          <h2 class="settings-panel-title">About more</h2>
+          <div class="settings-about-block">
+            <svg width="48" height="48" viewBox="128 38 205 270" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ab-lp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9b95ff"/><stop offset="40%" stop-color="#6C63FF"/><stop offset="100%" stop-color="#3d36c4"/></linearGradient><linearGradient id="ab-lt" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4dffd9"/><stop offset="40%" stop-color="#00C9A7"/><stop offset="100%" stop-color="#007a65"/></linearGradient></defs><path d="M150,130 L160,140 Q160,190 200,190 Q240,190 250,140 L260,130 Q260,180 250,190 Q230,200 200,200 Q170,200 150,190 Q140,180 150,130 Z" fill="url(#ab-lp)"/><path d="M190,230 L200,240 Q200,290 240,290 Q280,290 290,240 L300,230 Q300,280 290,290 Q270,300 240,300 Q210,300 200,290 Q190,280 190,230 Z" fill="url(#ab-lt)"/></svg>
+            <div class="settings-about-name">more Design</div>
+            <div class="settings-about-version">Version 1.0.0</div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-shortcut-row"><span>License</span><span style="color:var(--text-tertiary);">MIT</span></div>
+            <div class="settings-shortcut-row"><span>Built with</span><span style="color:var(--text-tertiary);">Vanilla JS · CSS · HTML</span></div>
+            <div class="settings-shortcut-row"><span>Icons</span><span style="color:var(--text-tertiary);">Lucide</span></div>
+            <div class="settings-shortcut-row"><span>Session ID</span><span id="s-session-id" style="color:var(--text-tertiary);font-family:monospace;font-size:11px;"></span></div>
+          </div>
+        </div>
+
+
+        <!-- ═══════════ DEPLOY: OVERVIEW ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-overview">
+          <h2 class="settings-panel-title">Deploy</h2>
+          <p class="settings-hint">Export your design as a live website. Choose a platform below to get started. All deployments are generated from your current canvas state.</p>
+
+          <div class="deploy-platform-grid">
+
+            <button class="deploy-platform-card" data-panel="deploy-vercel">
+              <div class="deploy-platform-logo">
+                <svg viewBox="0 0 76 65" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z" fill="currentColor"/></svg>
+              </div>
+              <div class="deploy-platform-name">Vercel</div>
+              <div class="deploy-platform-desc">Zero-config, instant global CDN</div>
+              <div class="deploy-platform-badge deploy-platform-badge--popular">Popular</div>
+            </button>
+
+            <button class="deploy-platform-card" data-panel="deploy-netlify">
+              <div class="deploy-platform-logo deploy-platform-logo--netlify">
+                <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.793 12.516l-.88-.88-6.386 6.386.88.88 6.386-6.386z" fill="#05BDBA"/><path d="M14.41 17.93l-.88.88 6.386 6.386.88-.88-6.386-6.386z" fill="#05BDBA"/><path d="M18 0C8.059 0 0 8.059 0 18s8.059 18 18 18 18-8.059 18-18S27.941 0 18 0zm0 33.75C9.305 33.75 2.25 26.695 2.25 18S9.305 2.25 18 2.25 33.75 9.305 33.75 18 26.695 33.75 18 33.75z" fill="#05BDBA"/><path d="M23.625 17.156h-2.48l-1.69-1.69v-2.48l1.69 1.69h2.48v2.48zm-9.75 0h2.48l1.69-1.69v-2.48l-1.69 1.69h-2.48v2.48zm9.75 1.688h-2.48l-1.69 1.69v2.48l1.69-1.69h2.48v-2.48zm-9.75 0h2.48l1.69 1.69v2.48l-1.69-1.69h-2.48v-2.48z" fill="#05BDBA"/></svg>
+              </div>
+              <div class="deploy-platform-name">Netlify</div>
+              <div class="deploy-platform-desc">Drag-and-drop or CLI deploy</div>
+            </button>
+
+            <button class="deploy-platform-card" data-panel="deploy-github">
+              <div class="deploy-platform-logo">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+              </div>
+              <div class="deploy-platform-name">GitHub Pages</div>
+              <div class="deploy-platform-desc">Free hosting from your repo</div>
+            </button>
+
+            <button class="deploy-platform-card" data-panel="deploy-cloudflare">
+              <div class="deploy-platform-logo deploy-platform-logo--cloudflare">
+                <svg viewBox="0 0 100 39" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M68.5 31.5c.4-1.3.2-2.5-.5-3.4-.7-.8-1.7-1.3-2.9-1.3l-31.8-.4c-.2 0-.4-.1-.5-.3-.1-.2-.1-.4 0-.6l1.2-3.6c.4-1.3.2-2.5-.5-3.4-.7-.8-1.7-1.3-2.9-1.3H16.8c-1.9 0-3.7 1.4-4.3 3.4L9.4 31.5H68.5z" fill="#F6821F"/><path d="M75.5 17.5c-.2 0-.4 0-.6.1l-.5.1-.2-.5C73.1 14 70 12 66.5 12c-1.6 0-3.1.4-4.5 1.2-.9-3.3-3.9-5.7-7.5-5.7-1.2 0-2.4.3-3.4.8C49.5 5.5 46.2 3.5 42.5 3.5c-5.5 0-10 4.3-10.3 9.7h-.2c-4.4 0-8 3.4-8 7.6 0 .2 0 .5.1.7h51.4c-.2 0-.4 0-.6 0h.6z" fill="#FBAD41"/></svg>
+              </div>
+              <div class="deploy-platform-name">Cloudflare Pages</div>
+              <div class="deploy-platform-desc">Edge network, blazing fast</div>
+            </button>
+
+            <button class="deploy-platform-card" data-panel="deploy-custom">
+              <div class="deploy-platform-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+              </div>
+              <div class="deploy-platform-name">Custom / FTP</div>
+              <div class="deploy-platform-desc">Any host, your own server</div>
+            </button>
+
+          </div>
+
+          <div class="settings-group" style="margin-top:20px;">
+            <div class="settings-group-label">Deploy scope</div>
+            <div class="format-options" style="display:flex;flex-direction:column;gap:8px;">
+              <label class="format-option" style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                <input type="radio" name="deploy-scope" value="full" checked /> Full site (all pages)
+              </label>
+              <label class="format-option" style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                <input type="radio" name="deploy-scope" value="current" /> Current page only
+              </label>
+            </div>
+            <p class="settings-hint" style="margin-top:8px;">Open the design in the editor so Deploy can build the live HTML site ZIP. Template multi-page sites ship all pages with working nav.</p>
+          </div>
+
+          <div class="settings-group" style="margin-top:20px;">
+            <div class="settings-group-label">Last deployment</div>
+            <div id="deploy-last-summary" class="deploy-last-summary">
+              <span style="color:var(--text-tertiary);font-size:13px;">No deployments yet</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════ DEPLOY: VERCEL ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-vercel">
+          <div class="deploy-panel-header">
+            <div class="deploy-provider-title">
+              <div class="deploy-provider-icon deploy-provider-icon--dark">
+                <svg viewBox="0 0 76 65" fill="none"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z" fill="currentColor"/></svg>
+              </div>
+              <div>
+                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Vercel</h2>
+                <div class="deploy-provider-sub">Deploy to Vercel's global edge network</div>
+              </div>
+            </div>
+            <span class="deploy-status-pill" id="vercel-status-pill">Not connected</span>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Authentication</div>
+            <div class="settings-row">
+              <label class="settings-label">Access Token</label>
+              <input class="settings-input" id="vercel-token" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
+            </div>
+            <div class="deploy-hint-link">
+              Get your token at <a href="https://vercel.com/account/tokens" target="_blank" rel="noopener">vercel.com/account/tokens</a>
+            </div>
+            <div class="settings-row" style="margin-top:10px;">
+              <label class="settings-label">Project Name</label>
+              <input class="settings-input" id="vercel-project" type="text" placeholder="my-more-design" style="flex:1;" />
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Build options</div>
+            <div class="settings-row">
+              <label class="settings-label">Export format</label>
+              <select class="settings-input" id="vercel-format" style="width:160px;">
+                <option value="html">HTML / CSS</option>
+                <option value="react">React (JSX)</option>
+                <option value="tailwind">Tailwind</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="deploy-action-row">
+            <button class="btn-primary deploy-btn" id="btn-deploy-vercel">
+              <svg width="13" height="13" viewBox="0 0 76 65" fill="currentColor"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z"/></svg>
+              Deploy to Vercel
+            </button>
+            <button class="btn-secondary" id="btn-vercel-open" style="display:none;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open live site
+            </button>
+          </div>
+
+          <div class="deploy-log hidden" id="vercel-log"></div>
+        </div>
+
+        <!-- ═══════════ DEPLOY: NETLIFY ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-netlify">
+          <div class="deploy-panel-header">
+            <div class="deploy-provider-title">
+              <div class="deploy-provider-icon deploy-provider-icon--netlify">
+                <svg viewBox="0 0 36 36" fill="none"><path d="M18 0C8.059 0 0 8.059 0 18s8.059 18 18 18 18-8.059 18-18S27.941 0 18 0zm0 33.75C9.305 33.75 2.25 26.695 2.25 18S9.305 2.25 18 2.25 33.75 9.305 33.75 18 26.695 33.75 18 33.75z" fill="#05BDBA"/><path d="M23.625 17.156h-2.48l-1.69-1.69v-2.48l1.69 1.69h2.48v2.48zm-9.75 0h2.48l1.69-1.69v-2.48l-1.69 1.69h-2.48v2.48zm9.75 1.688h-2.48l-1.69 1.69v2.48l1.69-1.69h2.48v-2.48zm-9.75 0h2.48l1.69 1.69v2.48l-1.69-1.69h-2.48v-2.48z" fill="#05BDBA"/></svg>
+              </div>
+              <div>
+                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Netlify</h2>
+                <div class="deploy-provider-sub">Deploy with drag-and-drop ease</div>
+              </div>
+            </div>
+            <span class="deploy-status-pill" id="netlify-status-pill">Not connected</span>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Authentication</div>
+            <div class="settings-row">
+              <label class="settings-label">Personal Access Token</label>
+              <input class="settings-input" id="netlify-token" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
+            </div>
+            <div class="deploy-hint-link">
+              Get your token at <a href="https://app.netlify.com/user/applications" target="_blank" rel="noopener">app.netlify.com/user/applications</a>
+            </div>
+            <div class="settings-row" style="margin-top:10px;">
+              <label class="settings-label">Site name</label>
+              <input class="settings-input" id="netlify-site" type="text" placeholder="my-more-design" style="flex:1;" />
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Build options</div>
+            <div class="settings-row">
+              <label class="settings-label">Export format</label>
+              <select class="settings-input" id="netlify-format" style="width:160px;">
+                <option value="html">HTML / CSS</option>
+                <option value="react">React (JSX)</option>
+                <option value="tailwind">Tailwind</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="deploy-action-row">
+            <button class="btn-primary deploy-btn" id="btn-deploy-netlify">
+              <svg width="13" height="13" viewBox="0 0 36 36" fill="none"><path d="M18 0C8.059 0 0 8.059 0 18s8.059 18 18 18 18-8.059 18-18S27.941 0 18 0zm0 33.75C9.305 33.75 2.25 26.695 2.25 18S9.305 2.25 18 2.25 33.75 9.305 33.75 18 26.695 33.75 18 33.75z" fill="#05BDBA"/></svg>
+              Deploy to Netlify
+            </button>
+            <button class="btn-secondary" id="btn-netlify-open" style="display:none;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open live site
+            </button>
+          </div>
+
+          <div class="deploy-log hidden" id="netlify-log"></div>
+        </div>
+
+        <!-- ═══════════ DEPLOY: GITHUB PAGES ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-github">
+          <div class="deploy-panel-header">
+            <div class="deploy-provider-title">
+              <div class="deploy-provider-icon deploy-provider-icon--dark">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+              </div>
+              <div>
+                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">GitHub Pages</h2>
+                <div class="deploy-provider-sub">Free hosting direct from your repository</div>
+              </div>
+            </div>
+            <span class="deploy-status-pill" id="github-status-pill">Not connected</span>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Authentication</div>
+            <div class="settings-row">
+              <label class="settings-label">Personal Access Token</label>
+              <input class="settings-input" id="github-token" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
+            </div>
+            <div class="deploy-hint-link">
+              Create at <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">github.com/settings/tokens</a> — needs <code>repo</code> scope
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Repository</div>
+            <div class="settings-row">
+              <label class="settings-label">GitHub username</label>
+              <input class="settings-input" id="github-user" type="text" placeholder="yourusername" style="flex:1;" />
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Repository name</label>
+              <input class="settings-input" id="github-repo" type="text" placeholder="my-design" style="flex:1;" />
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Branch</label>
+              <input class="settings-input" id="github-branch" type="text" placeholder="gh-pages" value="gh-pages" style="width:120px;" />
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Export format</label>
+              <select class="settings-input" id="github-format" style="width:160px;">
+                <option value="html">HTML / CSS</option>
+                <option value="tailwind">Tailwind</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="deploy-action-row">
+            <button class="btn-primary deploy-btn" id="btn-deploy-github">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+              Push to GitHub Pages
+            </button>
+            <button class="btn-secondary" id="btn-github-open" style="display:none;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open live site
+            </button>
+          </div>
+
+          <div class="deploy-log hidden" id="github-log"></div>
+        </div>
+
+        <!-- ═══════════ DEPLOY: CLOUDFLARE ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-cloudflare">
+          <div class="deploy-panel-header">
+            <div class="deploy-provider-title">
+              <div class="deploy-provider-icon deploy-provider-icon--cloudflare">
+                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M42.3 37.8c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9l-21.9-.3c-.1 0-.3-.1-.4-.2-.1-.1-.1-.3 0-.4l.8-2.5c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9H9.7c-1.3 0-2.5 1-3 2.4l-2 6.6h37.6z" fill="#F6821F"/><path d="M47.2 29c-.1 0-.3 0-.4.1l-.3.1-.1-.4c-1-2.9-3.7-4.8-6.8-4.8-1.1 0-2.2.3-3.1.8-.6-2.3-2.7-3.9-5.2-3.9-.9 0-1.7.2-2.4.6-1.2-3.3-4.3-5.6-7.9-5.6-5.5 0-9.9 4.5-9.9 10h-.1c-3 0-5.4 2.4-5.4 5.3 0 .2 0 .3.1.5h41.5c-.1 0-.3 0-.4 0h.4z" fill="#FBAD41"/></svg>
+              </div>
+              <div>
+                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Cloudflare Pages</h2>
+                <div class="deploy-provider-sub">Deploy to Cloudflare's global edge network</div>
+              </div>
+            </div>
+            <span class="deploy-status-pill" id="cloudflare-status-pill">Not connected</span>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Authentication</div>
+            <div class="settings-row">
+              <label class="settings-label">API Token</label>
+              <input class="settings-input" id="cloudflare-token" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Account ID</label>
+              <input class="settings-input" id="cloudflare-account" type="text" placeholder="abc123def456..." style="flex:1;" />
+            </div>
+            <div class="deploy-hint-link">
+              Get tokens at <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">dash.cloudflare.com/profile/api-tokens</a>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Project</div>
+            <div class="settings-row">
+              <label class="settings-label">Project name</label>
+              <input class="settings-input" id="cloudflare-project" type="text" placeholder="my-more-design" style="flex:1;" />
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Export format</label>
+              <select class="settings-input" id="cloudflare-format" style="width:160px;">
+                <option value="html">HTML / CSS</option>
+                <option value="tailwind">Tailwind</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="deploy-action-row">
+            <button class="btn-primary deploy-btn" id="btn-deploy-cloudflare">
+              <svg width="13" height="13" viewBox="0 0 64 64" fill="none"><path d="M42.3 37.8c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9l-21.9-.3c-.1 0-.3-.1-.4-.2-.1-.1-.1-.3 0-.4l.8-2.5c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9H9.7c-1.3 0-2.5 1-3 2.4l-2 6.6h37.6z" fill="#F6821F"/></svg>
+              Deploy to Cloudflare
+            </button>
+            <button class="btn-secondary" id="btn-cloudflare-open" style="display:none;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open live site
+            </button>
+          </div>
+
+          <div class="deploy-log hidden" id="cloudflare-log"></div>
+        </div>
+
+        <!-- ═══════════ DEPLOY: CUSTOM / FTP ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-custom">
+          <div class="deploy-panel-header">
+            <div class="deploy-provider-title">
+              <div class="deploy-provider-icon deploy-provider-icon--neutral">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+              </div>
+              <div>
+                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Custom / FTP</h2>
+                <div class="deploy-provider-sub">Upload to any server via FTP or download ZIP</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">Download package</div>
+            <p class="settings-hint" style="margin-bottom:10px;">Export your full multi-page site as a ZIP ready to upload to any web host.</p>
+            <div class="settings-row">
+              <label class="settings-label">Format</label>
+              <select class="settings-input" id="custom-format" style="width:160px;">
+                <option value="html">HTML / CSS</option>
+                <option value="react">React (JSX)</option>
+                <option value="tailwind">Tailwind</option>
+              </select>
+            </div>
+            <div style="margin-top:10px;">
+              <button class="btn-primary deploy-btn" id="btn-deploy-custom-zip">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download ZIP
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-label">FTP upload</div>
+            <div class="settings-row"><label class="settings-label">Host</label><input class="settings-input" id="ftp-host" type="text" placeholder="ftp.example.com" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Username</label><input class="settings-input" id="ftp-user" type="text" placeholder="ftpuser" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Password</label><input class="settings-input" id="ftp-pass" type="password" placeholder="••••••••" style="flex:1;" /></div>
+            <div class="settings-row"><label class="settings-label">Remote path</label><input class="settings-input" id="ftp-path" type="text" placeholder="/public_html" style="flex:1;" /></div>
+            <div class="settings-row">
+              <label class="settings-label">Format</label>
+              <select class="settings-input" id="ftp-format" style="width:160px;">
+                <option value="html">HTML / CSS</option>
+                <option value="react">React (JSX)</option>
+                <option value="tailwind">Tailwind</option>
+              </select>
+            </div>
+            <p class="settings-hint" style="margin:6px 0 10px;">Credentials are saved locally. Uploads are proxied through a secure SFTP bridge — your password is never stored in plaintext.</p>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn-primary deploy-btn" id="btn-deploy-ftp">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload via FTP
+              </button>
+              <span class="deploy-status-pill" id="ftp-status-pill" style="display:none;"></span>
+            </div>
+          </div>
+
+          <div class="deploy-log hidden" id="custom-log"></div>
+        </div>
+
+        <!-- ═══════════ DEPLOY: HISTORY ═══════════ -->
+        <div class="settings-panel" id="panel-deploy-history">
+          <h2 class="settings-panel-title">Deploy History</h2>
+          <div id="deploy-history-list">
+            <p style="color:var(--text-tertiary);font-size:13px;padding:20px 0;text-align:center;">No deployments yet.</p>
+          </div>
+          <div style="margin-top:8px;">
+            <button class="btn-secondary" id="btn-clear-deploy-history" style="font-size:12px;">Clear history</button>
+          </div>
+        </div>
+
+      </div><!-- /settings-content -->
+        <div class="settings-panel" id="panel-announcements">
+          <h2 class="settings-panel-title">Announcements</h2>
+          <p class="settings-hint">Create banners shown to all users inside the tool.</p>
+
+          <div class="settings-group" id="ann-form">
+            <div class="settings-row">
+              <label class="settings-label">Title</label>
+              <input class="settings-input" id="ann-title" placeholder="e.g. Variables are live 🎉" style="width:100%">
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Body (optional)</label>
+              <input class="settings-input" id="ann-body" placeholder="Short supporting text" style="width:100%">
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Placement</label>
+              <select class="settings-select" id="ann-placement">
+                <option value="topbar">Topbar</option>
+                <option value="modal">Modal</option>
+                <option value="panel">Panel</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">CTA Label</label>
+              <input class="settings-input" id="ann-cta-label" placeholder="Learn more" style="width:100%">
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">CTA URL</label>
+              <input class="settings-input" id="ann-cta-url" placeholder="https://..." style="width:100%">
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Background</label>
+              <input type="color" id="ann-bg" value="#6366f1" style="width:48px;height:32px;border:none;cursor:pointer;border-radius:6px">
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Text color</label>
+              <input type="color" id="ann-text-color" value="#ffffff" style="width:48px;height:32px;border:none;cursor:pointer;border-radius:6px">
+            </div>
+            <div class="settings-row">
+              <label class="settings-label">Dismissible</label>
+              <input type="checkbox" id="ann-dismissible" checked>
+            </div>
+            <button class="settings-btn-primary" id="ann-save-btn" style="margin-top:8px">Create announcement</button>
+            <div id="ann-msg" style="font-size:12px;margin-top:6px;color:var(--text-secondary)"></div>
+          </div>
+
+          <div class="settings-group" style="margin-top:16px">
+            <div class="settings-label" style="margin-bottom:8px">Active announcements</div>
+            <div id="ann-list" style="display:flex;flex-direction:column;gap:8px">
+              <div style="color:var(--text-tertiary);font-size:12px">Loading...</div>
+            </div>
+          </div>
+        </div><!-- /panel-announcements -->
+    </div><!-- /settings-content -->
+  </div><!-- /settings-dialog -->
+</div><!-- /sp-layout -->
+
+<!-- Lucide icons -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+<!-- Settings module (same file as app.html uses) -->
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/auth-bypass.js"></script>
+<script src="/js/account-pages.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/js/settings.js"></script>
+<script src="/js/deploy.js"></script>
+
+<!-- Plugin system: needs State as a minimal stub, then the real plugins.js -->
+<script>
+// Minimal State stub so plugins.js works on this page without the canvas.
+// Uses an in-memory element store so sandbox create/get/findAll all work.
+window.State = window.State || (function() {
+  const _els = {}, _order = [], _vars = [];
+  function _genId() { return 'stub-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,5); }
+  return {
+    getAllElements()        { return JSON.parse(JSON.stringify(_els)); },
+    getElement(id)         { return _els[id] ? JSON.parse(JSON.stringify(_els[id])) : null; },
+    getSelectedIds()       { return []; },
+    getLayerOrder()        { return [..._order]; },
+    getVariables()         { return JSON.parse(JSON.stringify(_vars)); },
+    getVariableCollections(){ return ['Default Collection']; },
+    get()                  { return null; },
+    on()                   { return function(){}; },
+    addElement(props) {
+      const id = props.id || _genId();
+      const el = { ...props, id };
+      _els[id] = el;
+      if (!_order.includes(id)) _order.push(id);
+      return el;
+    },
+    updateElement(id, p)   { if (_els[id]) Object.assign(_els[id], p); },
+    deleteElement(id)      { delete _els[id]; const i = _order.indexOf(id); if (i > -1) _order.splice(i,1); },
+    duplicateElement(id)   { if (!_els[id]) return null; const c = {..._els[id], id: _genId()}; _els[c.id] = c; _order.push(c.id); return c; },
+    groupElements()        { return null; },
+    reorderLayer()         {},
+    setSelectedIds()       {},
+    selectElement()        {},
+    addVariable(v)         { const vr = {...v, id:'var-'+Date.now()}; _vars.push(vr); return vr; },
+    updateVariable(id, p)  { const v = _vars.find(v=>v.id===id); if(v) Object.assign(v,p); },
+    deleteVariable(id)     { const i = _vars.findIndex(v=>v.id===id); if(i>-1) _vars.splice(i,1); },
+    createInstance()       { return null; },
+    undo()                 {},
+    redo()                 {},
+  };
+})();
+window.Canvas = window.Canvas || { renderAll(){}, selectElement(){}, getZoom(){ return 100; }, setZoom(){}, zoomToSelection(){} };
+window.Panel  = window.Panel  || { refresh(){} };
+window.UI     = window.UI     || { showToast(m, d){ const t = document.createElement('div'); t.textContent = m; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99999;pointer-events:none;'; document.body.appendChild(t); setTimeout(()=>t.remove(), d||2600); } };
+window.CodeGen = window.CodeGen || null;
+window.ToolsExtra = window.ToolsExtra || null;
+</script>
+<script src="/js/plugin-sandbox.js"></script><!-- Worker lifecycle, permissions, call-proxy bridge (fetches plugin-worker.js via fetch() at runtime) -->
+<script src="/js/plugins.js"></script>
+<script src="/js/plugin-marketplace.js"></script>
+
+<script>
+// ── Standalone settings page bootstrap ──────────────────────────────────────
+(function () {
+  const TOKEN_KEY = 'more_api_token';
+  const API = (function () {
+    const h = window.location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+    const m = document.querySelector('meta[name="more-api"]');
+    return m ? m.content : 'http://localhost:3001';
+  })();
+
+  // Auth guard
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) { window.location.href = 'login.html'; return; }
+
+  // Watch for sign-out from other tabs
+  window.addEventListener('storage', function (e) {
+    if (e.key === TOKEN_KEY && !e.newValue) window.location.href = 'login.html';
+  });
+
+  // Expose API base so settings.js backend calls work
+  window._more_API_BASE = API;
+  window.API_BASE = API; // alias for plugin-marketplace.js REGISTRY_URL
+
+  // Open to a specific panel if URL has ?panel=xxx
+  function getTargetPanel() {
+    const p = new URLSearchParams(location.search);
+    return p.get('panel') || 'profile';
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    // settings.js Settings.init() grabs #settings-modal, #settings-nav, #settings-content
+    // which all exist on this page. Call init to wire up everything.
+    if (typeof Settings !== 'undefined') {
+      Settings.init();
+      // In standalone mode, open() shows the modal overlay — we need to
+      // skip that and just switch the panel directly via the internal nav.
+      // We do this by clicking the right nav item.
+      const target = getTargetPanel();
+      const navItem = document.querySelector(`.settings-nav-item[data-panel="${target}"]`);
+      if (navItem) navItem.click();
+      else {
+        // Fallback: click the first item
+        const first = document.querySelector('.settings-nav-item');
+        if (first) first.click();
+      }
+    }
+
+    // Initialise plugin UI (list, sandbox, API reference)
+    if (typeof Plugins !== 'undefined') Plugins.init();
+    if (typeof Deploy !== 'undefined') Deploy.init();
+    // Initialise marketplace tab
+    if (typeof PluginMarketplace !== 'undefined') PluginMarketplace.init();
+
+    // Lucide icons
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    // Hash-based navigation: settings.html#panel=appearance
+    window.addEventListener('hashchange', function () {
+      const hash = location.hash.replace('#', '');
+      if (hash) {
+        const navItem = document.querySelector(`.settings-nav-item[data-panel="${hash}"]`);
+        if (navItem) navItem.click();
+      }
+    });
+    // Initial hash
+    if (location.hash) {
+      const hash = location.hash.replace('#', '');
+      const navItem = document.querySelector(`.settings-nav-item[data-panel="${hash}"]`);
+      if (navItem) setTimeout(() => navItem.click(), 50);
+    }
+  });
+})();
+</script>
+<script src="/js/error-handler.js"></script>
+</body>
+</html>

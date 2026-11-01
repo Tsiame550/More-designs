@@ -1,0 +1,281 @@
+/**
+ * canvas-elements.css — more Design Tool
+ * Positions canvas elements using CSS custom properties.
+ * Handles, selection ring, draw ghost, labels.
+ */
+
+/* ── Canvas surface ─────────────────────────── */
+#canvas-surface {
+  position: absolute;
+}
+
+/* ── Canvas element ─────────────────────────── */
+/* All visual rendering is done by the Canvas 2D overlay (canvas-overlay.js).
+   These DOM nodes are transparent hit-targets only — no background, no border.
+   Position is driven by transform:translate() (compositor-only, no layout pass).
+   Width/height still use CSS vars so hit-target matches the rendered shape. */
+.canvas-element {
+  position:  absolute;
+  left:      0;
+  top:       0;
+  z-index:   3;
+  width:     var(--el-w, 200px);
+  height:    var(--el-h, 120px);
+  min-width: 4px;
+  min-height: 4px;
+  box-sizing: border-box;
+  cursor:    move;
+  user-select: none;
+  -webkit-user-select: none;
+  background: transparent !important;
+  border: none !important;
+  transform-origin: center center;
+}
+
+/* Inner visual fills the element */
+.canvas-element .el-inner {
+  position:  absolute;
+  inset:     0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* ── Shared selection chrome (Wall 3) ───────── */
+.sv-sel-chrome {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5000;
+  display: none;
+  box-sizing: border-box;
+  transform-origin: center center;
+}
+.sv-sel-chrome.is-visible {
+  display: block;
+  outline: 2px solid #000000;
+  outline-offset: -1px;
+}
+#sv-multi-sel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5000;
+}
+.sv-multi-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  outline: 2px solid #000000;
+  outline-offset: -1px;
+  pointer-events: none;
+}
+.sv-sel-chrome .sel-handle,
+.sv-sel-chrome .rot-handle {
+  pointer-events: auto;
+}
+.sv-sel-chrome.is-visible .sel-handle {
+  display: block;
+}
+.sv-sel-chrome.is-visible .rot-handle {
+  display: block;
+}
+.sv-sel-chrome.is-visible .sel-label {
+  opacity: 1;
+  transform: translateY(0);
+}
+.sv-sel-chrome.is-locked .sel-handle,
+.sv-sel-chrome.is-locked .rot-handle {
+  display: none !important;
+}
+.sel-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.sel-badge-auto { background: #6366F1; color: #fff; }
+.sel-badge-main { background: #7C3AED; color: #fff; }
+.sel-badge-inst {
+  background: transparent;
+  color: #7C3AED;
+  border: 1px solid #7C3AED;
+}
+
+/* ── Selection ring ─────────────────────────── */
+/* Shared chrome owns the ring — a second ::before ring ghosts when the box is rotated. */
+.canvas-element.selected::before {
+  display: none;
+}
+
+.canvas-element.selected.has-motion-applied::before {
+  display: none;
+}
+
+/* Persistent motion marker (not only when selected) */
+.canvas-element.has-motion {
+  outline: none;
+}
+
+.canvas-element.has-motion > .sv-motion-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: rgba(124, 58, 237, 0.92);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 6;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  font-family: 'Geist', system-ui, sans-serif;
+}
+
+.canvas-element.sv-motion-replaying {
+  will-change: transform, opacity, filter;
+}
+
+/* ── Label visibility controlled by Settings.showLabels ─────────── */
+[data-labels="off"] .sel-label {
+  display: none !important;
+}
+
+/* ── Selection label ────────────────────────── */
+.sel-label {
+  position:    absolute;
+  top:         calc(-20px);
+  left:        0;
+  background:  #000000;
+  color:       #fff;
+  font-size:   10px;
+  font-weight: 500;
+  padding:     2px 6px;
+  border-radius: 3px 3px 0 0;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity:     0;
+  transform:   translateY(4px);
+  transition:  opacity 0.1s, transform 0.1s;
+  z-index:     4101;
+  font-family: 'Geist', system-ui, sans-serif;
+}
+
+.canvas-element.selected .sel-label {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── Resize handles ─────────────────────────── */
+.sel-handle {
+  display:    none;
+  position:   absolute;
+  width:      8px;
+  height:     8px;
+  background: #ffffff;
+  border:     1.5px solid #000000;
+  border-radius: 50%;
+  z-index:    4102;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.1);
+}
+
+.sv-sel-chrome.is-visible .sel-handle {
+  display: block;
+}
+
+/* Handle positions */
+.sel-handle.nw { top: -4px;  left: -4px;  cursor: nw-resize; }
+.sel-handle.n  { top: -4px;  left: calc(50% - 4px); cursor: n-resize;  }
+.sel-handle.ne { top: -4px;  right: -4px; cursor: ne-resize; }
+.sel-handle.e  { top: calc(50% - 4px); right: -4px; cursor: e-resize;  }
+.sel-handle.se { bottom: -4px; right: -4px; cursor: se-resize; }
+.sel-handle.s  { bottom: -4px; left: calc(50% - 4px); cursor: s-resize; }
+.sel-handle.sw { bottom: -4px; left: -4px;  cursor: sw-resize; }
+.sel-handle.w  { top: calc(50% - 4px); left: -4px;  cursor: w-resize;  }
+
+/* ── Draw ghost ─────────────────────────────── */
+.draw-ghost {
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── Ellipse: clip text to the oval shape boundary ──────────────── */
+/* The ellipse visual is canvas-painted, so border-radius won't help.
+   clip-path: ellipse() cuts the DOM content to the exact same oval. */
+.canvas-element[data-type="ellipse"] .el-inner {
+  clip-path: ellipse(50% 50% at 50% 50%);
+  overflow: hidden;
+}
+
+/* ── Frame: clip children and allow text interaction ────────────── */
+/* pointer-events: none (inherited from .el-inner) blocks text in frames.
+   overflow: hidden ensures children don't escape the frame boundary. */
+.canvas-element[data-type="frame"] .el-inner {
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+/* ── Text element double-click edit ─────────── */
+.canvas-element .el-inner[contenteditable="true"] {
+  outline: none;
+  cursor: text;
+  caret-color: #000000;
+}
+
+/* ── Hover (non-selected) ───────────────────── */
+/* z-index must be above canvas overlay (4000) */
+.canvas-element:not(.selected):hover::before {
+  content:    '';
+  position:   absolute;
+  inset:      -1px;
+  border:     1px dashed rgba(26,86,219,0.4);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index:    4100;
+}
+
+/* ── Code-generated pulse ────────────────────
+   Fired by panel.js _fireDopamine() when code
+   streams in — reinforces the design→code link.
+─────────────────────────────────────────────── */
+.canvas-element.code-generated::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(26, 86, 219, 0.7);
+  box-shadow:
+    0 0 0 4px rgba(26, 86, 219, 0.08),
+    0 0 16px 2px rgba(26, 86, 219, 0.18);
+  animation: code-gen-pulse 700ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  pointer-events: none;
+  z-index: 4103;
+}
+
+@keyframes code-gen-pulse {
+  0%   { opacity: 0; transform: scale(0.96); }
+  25%  { opacity: 1; transform: scale(1.01); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+/* ── Layer delete button ────────────────────── */
+.layer-action.danger {
+  color: #EF4444;
+  opacity: 0;
+}
+.layer-item:hover .layer-action.danger {
+  opacity: 1;
+}

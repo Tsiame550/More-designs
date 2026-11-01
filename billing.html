@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billing — More</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+  <div class="topbar-center">Account / <strong>Billing</strong></div>
+  <div class="topbar-right">
+    <a class="btn btn-sm" href="dashboard.html">Dashboard</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="account-sidebar"></aside>
+  <main class="main">
+    <div class="main-inner">
+      <h1 class="page-title">Billing &amp; plan</h1>
+      <p class="page-sub">Manage your subscription, usage, and payment details.</p>
+
+      <div class="card" id="current-plan-card">
+        <div class="card-head">
+          <div class="card-title">Current plan</div>
+          <div class="card-desc" id="plan-email">Loading…</div>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap">
+            <span class="badge badge-free" id="plan-badge">Free</span>
+            <div style="flex:1;min-width:160px">
+              <div style="font-size:15px;font-weight:600" id="plan-label">Free plan</div>
+              <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px" id="plan-cycle"></div>
+            </div>
+            <button class="btn btn-primary" id="btn-manage-portal" style="display:none" onclick="openPortal()">Manage subscription</button>
+          </div>
+
+          <div class="usage-row">
+            <div class="usage-label-row">
+              <span>Projects</span>
+              <span id="usage-files">—</span>
+            </div>
+            <div class="usage-track"><div class="usage-fill" id="usage-files-bar" style="width:0%"></div></div>
+          </div>
+          <div class="usage-row">
+            <div class="usage-label-row">
+              <span>Storage</span>
+              <span id="usage-storage">—</span>
+            </div>
+            <div class="usage-track"><div class="usage-fill" id="usage-storage-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="upgrade-card">
+        <div class="card-head">
+          <div class="card-title">Upgrade</div>
+          <div class="card-desc">Unlock unlimited projects, AI, and team features</div>
+        </div>
+        <div class="card-body">
+          <div id="payments-notice" class="notice notice-warn" style="display:none">
+            Paid plans are in preview — checkout simulates the flow until Stripe is configured on the server.
+          </div>
+          <div class="grid-3" id="plan-options">
+            <div class="plan-card" data-plan="free">
+              <span class="badge badge-free">Free</span>
+              <div class="plan-price">$0</div>
+              <ul class="plan-features">
+                <li>3 projects</li>
+                <li>100 MB storage</li>
+                <li>HTML/CSS export</li>
+              </ul>
+              <button class="btn btn-sm" disabled>Current</button>
+            </div>
+            <div class="plan-card featured" data-plan="pro">
+              <span class="badge badge-pro">Pro</span>
+              <div class="plan-price">$12<span style="font-size:14px;font-family:var(--font);font-weight:400;color:var(--text-tertiary)">/mo</span></div>
+              <ul class="plan-features">
+                <li>Unlimited projects</li>
+                <li>AI assistant</li>
+                <li>Version history</li>
+              </ul>
+              <button class="btn btn-primary btn-sm" onclick="startCheckout('pro')">Upgrade to Pro</button>
+            </div>
+            <div class="plan-card" data-plan="team">
+              <span class="badge badge-team">Team</span>
+              <div class="plan-price">$29<span style="font-size:14px;font-family:var(--font);font-weight:400;color:var(--text-tertiary)">/mo</span></div>
+              <ul class="plan-features">
+                <li>Everything in Pro</li>
+                <li>Shared libraries</li>
+                <li>Team seats</li>
+              </ul>
+              <button class="btn btn-sm" onclick="startCheckout('team')">Contact / upgrade</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Invoices</div>
+          <div class="card-desc">Download past receipts when billing is live</div>
+        </div>
+        <div class="card-body">
+          <div class="empty-state" id="invoices-empty">
+            <h3>No invoices yet</h3>
+            <p>Invoices appear here after your first payment.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+const AP = AccountPages;
+const L = LoadingUI;
+if (!AP.requireAuth()) throw new Error('auth');
+AP.renderSidebar('billing');
+document.getElementById('plan-email').innerHTML = L.spinner('sm') + ' Loading plan…';
+
+let SUMMARY = null;
+
+async function loadBilling() {
+  try {
+    SUMMARY = await AP.api('/billing/summary');
+    const u = SUMMARY.usage;
+    const plan = SUMMARY.plan || 'free';
+
+    document.getElementById('plan-email').textContent = SUMMARY.email || '';
+    document.getElementById('plan-label').textContent = SUMMARY.plan_label + ' plan';
+    document.getElementById('plan-badge').textContent = SUMMARY.plan_label;
+    document.getElementById('plan-badge').className = 'badge badge-' + plan;
+
+    if (SUMMARY.billing_cycle) {
+      document.getElementById('plan-cycle').textContent = 'Billed ' + SUMMARY.billing_cycle;
+    }
+
+    const filesLabel = u.files_unlimited
+      ? u.files + ' projects (unlimited)'
+      : u.files + ' / ' + u.files_limit + ' projects';
+    document.getElementById('usage-files').textContent = filesLabel;
+    const filesPct = u.files_unlimited ? 15 : Math.min(100, Math.round((u.files / u.files_limit) * 100));
+    const filesBar = document.getElementById('usage-files-bar');
+    filesBar.style.width = filesPct + '%';
+    filesBar.className = 'usage-fill' + (filesPct >= 100 ? ' full' : filesPct >= 70 ? ' warn' : '');
+
+    document.getElementById('usage-storage').textContent = u.storage_label + ' / ' + u.storage_quota_label;
+    const storBar = document.getElementById('usage-storage-bar');
+    storBar.style.width = (u.storage_percent || 0) + '%';
+    storBar.className = 'usage-fill' + (u.storage_percent >= 100 ? ' full' : u.storage_percent >= 70 ? ' warn' : '');
+
+    if (!SUMMARY.payments_live) {
+      document.getElementById('payments-notice').style.display = 'block';
+    }
+    if (SUMMARY.has_stripe_customer && SUMMARY.payments_live) {
+      document.getElementById('btn-manage-portal').style.display = 'inline-flex';
+    }
+
+    document.querySelectorAll('.plan-card').forEach(card => {
+      const p = card.dataset.plan;
+      const btn = card.querySelector('button');
+      if (p === plan) {
+        btn.textContent = 'Current plan';
+        btn.disabled = true;
+        btn.classList.remove('btn-primary');
+      }
+    });
+
+    if (plan !== 'free') {
+      document.getElementById('upgrade-card').querySelector('.card-title').textContent = 'Change plan';
+    }
+    loadInvoices();
+  } catch (e) {
+    AP.toast(e.message || 'Failed to load billing');
+  }
+}
+
+async function startCheckout(plan) {
+  if (plan === 'team') {
+    window.location.href = 'checkout.html?plan=team';
+    return;
+  }
+  try {
+    const r = await AP.api('/billing/checkout', 'POST', { plan, billing: 'annual' });
+    window.location.href = r.url;
+  } catch (e) {
+    AP.toast(e.message || 'Checkout failed');
+  }
+}
+
+async function openPortal() {
+  try {
+    const r = await AP.api('/billing/portal', 'POST', {});
+    window.location.href = r.url;
+  } catch (e) {
+    AP.toast(e.message || 'Portal unavailable');
+  }
+}
+
+loadBilling();
+
+async function loadInvoices() {
+  try {
+    const r = await AP.api('/billing/invoices');
+    const list = r.invoices || [];
+    const empty = document.getElementById('invoices-empty');
+    if (!list.length) return;
+    empty.outerHTML = '<div id="invoice-list">' + list.map(inv => {
+      const amt = (inv.amount_due / 100).toFixed(2);
+      const date = new Date(inv.created * 1000).toLocaleDateString();
+      const link = inv.hosted_invoice_url ? '<a href="' + inv.hosted_invoice_url + '" target="_blank" class="btn btn-sm">View</a>' : '';
+      return '<div class="checkout-line"><span>' + date + ' · ' + inv.status + '</span><span>$' + amt + ' ' + link + '</span></div>';
+    }).join('') + '</div>';
+  } catch (_) {}
+}
+</script>
+</body>
+</html>

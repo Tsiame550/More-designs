@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Codebridge — More</title>
+<link rel="stylesheet" href="/css/codebridge.css">
+<link rel="stylesheet" href="/css/loading.css">
+<link rel="stylesheet" href="/css/mobile-shell.css">
+<script src="/js/more-api-base.js"></script>
+<script src="/js/mobile-shell.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <button type="button" id="btn-back" class="back" title="Back to dashboard">← Dashboard</button>
+  <input id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
+  <span id="save-status" class="status">Saved</span>
+
+  <div class="top-actions">
+    <button type="button" class="btn" id="btn-template" title="Start from a working template">Templates</button>
+    <button type="button" class="btn" id="btn-library" title="Insert from More Library">Library</button>
+    <button type="button" class="btn" id="btn-tidy" title="Re-indent the current file">Tidy</button>
+    <button type="button" class="btn" id="btn-find" title="Find and replace (Ctrl+F)">Find</button>
+    <label class="toggle" title="Re-run the preview as you type">
+      <input type="checkbox" id="opt-autorun" checked><span>Auto-run</span>
+    </label>
+    <button type="button" class="btn" id="btn-run" title="Run now (Ctrl+Enter)">Run</button>
+    <div class="menu-wrap">
+      <button type="button" class="btn primary" id="btn-export">Export ▾</button>
+      <div class="menu" id="export-menu" hidden>
+        <button type="button" data-export="html">Single HTML file</button>
+        <button type="button" data-export="zip">Project folder (.zip)</button>
+        <button type="button" data-export="copy">Copy HTML to clipboard</button>
+        <button type="button" data-export="tab">Open preview in new tab</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="main" id="main" data-load-root>
+  <section class="editor-col" id="editor-col">
+    <div class="filetabs" role="tablist">
+      <button type="button" class="filetab is-active" data-lang="html" role="tab"><span>index.html</span><i class="tab-badge" hidden></i></button>
+      <button type="button" class="filetab" data-lang="css" role="tab"><span>style.css</span><i class="tab-badge" hidden></i></button>
+      <button type="button" class="filetab" data-lang="js" role="tab"><span>script.js</span><i class="tab-badge" hidden></i></button>
+      <button type="button" class="filetab" data-lang="head" role="tab"><span>&lt;head&gt;</span></button>
+      <button type="button" class="filetab" data-pane="libs" role="tab"><span>Libraries</span><i class="tab-count" id="libs-count" hidden></i></button>
+    </div>
+
+    <div class="findbar" id="findbar" hidden>
+      <input type="text" id="find-input" placeholder="Find" spellcheck="false">
+      <input type="text" id="replace-input" placeholder="Replace with" spellcheck="false">
+      <button type="button" class="btn tiny" id="find-next">Next</button>
+      <button type="button" class="btn tiny" id="find-replace">Replace</button>
+      <button type="button" class="btn tiny" id="find-replace-all">All</button>
+      <label class="toggle tiny"><input type="checkbox" id="find-case"><span>Aa</span></label>
+      <span class="find-count" id="find-count"></span>
+      <button type="button" class="icon-btn" id="find-close" title="Close">✕</button>
+    </div>
+
+    <div id="spine-cb-bar" class="spine-bar"></div>
+
+    <div class="editor-stack" id="editor-stack"></div>
+
+    <div class="libs-pane" id="libs-pane" hidden>
+      <div class="libs-section">
+        <h3>Runtime</h3>
+        <label class="field">
+          <span>JavaScript mode</span>
+          <select id="js-mode">
+            <option value="classic">Classic script</option>
+            <option value="module">ES module (import / export)</option>
+            <option value="jsx">JSX + React (Babel)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Base styles</span>
+          <select id="css-reset">
+            <option value="none">None</option>
+            <option value="normalize">Modern reset</option>
+          </select>
+        </label>
+      </div>
+      <div class="libs-section">
+        <h3>Add a library</h3>
+        <div class="chip-row" id="lib-presets"></div>
+        <div class="lib-add">
+          <input type="text" id="lib-url" placeholder="https://cdn… .js or .css" spellcheck="false">
+          <button type="button" class="btn" id="lib-add-btn">Add</button>
+        </div>
+      </div>
+      <div class="libs-section">
+        <h3>Loaded in the preview</h3>
+        <ul class="lib-list" id="lib-list"></ul>
+      </div>
+    </div>
+
+    <div class="statusline">
+      <span id="status-lang">HTML</span>
+      <span id="status-pos">Ln 1, Col 1</span>
+      <span id="status-lines"></span>
+      <span class="spacer"></span>
+      <span class="pill pill-error" id="status-errors">0 errors</span>
+      <span class="pill pill-warn" id="status-warnings">0 warnings</span>
+    </div>
+
+    <div class="dock" id="dock">
+      <div class="dock-tabs">
+        <button type="button" class="dock-tab is-active" id="tab-problems">Problems <i class="dock-count" id="problems-count">0</i></button>
+        <button type="button" class="dock-tab" id="tab-console">Console <i class="dock-count" id="console-count">0</i></button>
+        <span class="spacer"></span>
+        <button type="button" class="icon-btn" id="btn-clear-console" title="Clear console">Clear</button>
+        <button type="button" class="icon-btn" id="btn-dock-toggle" title="Collapse panel">▾</button>
+      </div>
+      <div class="dock-body">
+        <ul class="problems" id="problems-list"></ul>
+        <ul class="console" id="console-list" hidden></ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="splitter" id="splitter" title="Drag to resize"></div>
+
+  <section class="preview-col">
+    <div class="preview-bar">
+      <span class="preview-label">Preview</span>
+      <div class="device-row">
+        <button type="button" class="device is-active" data-width="0" title="Fill the panel">Full</button>
+        <button type="button" class="device" data-width="390" title="Phone">390</button>
+        <button type="button" class="device" data-width="768" title="Tablet">768</button>
+        <button type="button" class="device" data-width="1280" title="Desktop">1280</button>
+      </div>
+      <span class="spacer"></span>
+      <span class="preview-size" id="preview-size"></span>
+      <button type="button" class="icon-btn" id="btn-reload" title="Reload preview">⟳</button>
+      <button type="button" class="icon-btn" id="btn-popout" title="Open in a new tab">↗</button>
+    </div>
+    <div class="preview-stage" id="preview-stage">
+      <iframe id="preview-frame" title="Preview" sandbox="allow-scripts allow-modals allow-forms allow-popups allow-downloads"></iframe>
+    </div>
+  </section>
+  <div class="sv-boot" data-sv-boot role="status" aria-live="polite">
+    <div class="sv-loading"><div class="sv-spinner sv-spinner--lg"></div><span>Opening snippet…</span></div>
+  </div>
+</main>
+
+<div class="modal" id="template-modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Start from a template</h2>
+      <button type="button" class="icon-btn" id="template-close" title="Close">✕</button>
+    </div>
+    <p class="modal-sub">Every template is complete, working code — edit it, ship it, own it.</p>
+    <div class="template-grid" id="template-grid"></div>
+  </div>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/more-library.js"></script>
+<script src="/js/more-spine.js"></script>
+<script src="/js/code-lint.js"></script>
+<script src="/js/code-editor.js"></script>
+<script src="/js/codebridge-templates.js"></script>
+<script src="/js/codebridge.js"></script>
+</body>
+</html>

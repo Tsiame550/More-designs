@@ -1,0 +1,413 @@
+/* ═══════════════════════════════════════════
+   UI CLEAN — calmer canvas chrome
+═══════════════════════════════════════════ */
+
+body.ui-clean {
+  --sidebar-width: 220px;
+  --page-strip-h: 34px;
+  --statusbar-height: 26px;
+}
+
+/* ── Icon rail: icons only, narrower ── */
+body.ui-clean #sidebar-rail {
+  width: 48px;
+  padding: 4px 0;
+  border-right-color: transparent;
+}
+
+body.ui-clean .rail-btn {
+  width: 36px;
+  padding: 8px 0;
+  gap: 0;
+  border-radius: 10px;
+}
+
+body.ui-clean .rail-btn span {
+  display: none;
+}
+
+body.ui-clean .rail-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+}
+
+/* ── Left panel starts collapsed (more canvas) ── */
+body.ui-clean #sidebar-panels {
+  border-right-color: var(--border);
+}
+
+body.ui-clean #sidebar-panels.is-hidden {
+  width: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+body.ui-clean .panel-toggle-left {
+  left: 48px;
+  width: 18px;
+  height: 36px;
+  opacity: 0.55;
+}
+
+body.ui-clean .panel-toggle-left:hover {
+  opacity: 1;
+}
+
+body.ui-clean:not(.sidebar-panels-open) .panel-toggle-left {
+  left: 48px;
+}
+
+body.ui-clean.sidebar-panels-open .panel-toggle-left {
+  left: calc(48px + var(--sidebar-width, 220px));
+}
+
+/* ── Topbar: fewer menu labels, icon-only view modes ── */
+body.ui-clean .tb-text-btn[data-menu="insert"],
+body.ui-clean .tb-text-btn[data-menu="arrange"],
+body.ui-clean .tb-text-btn[data-menu="help"] {
+  display: none;
+}
+
+body.ui-clean .view-mode-group .tb-icon-label-btn span {
+  display: none;
+}
+
+body.ui-clean .view-mode-group .tb-icon-label-btn {
+  min-width: 28px;
+  padding: 0 6px;
+}
+
+body.ui-clean #view-proto,
+body.ui-clean #view-split {
+  display: none;
+}
+
+body.ui-clean .btn-invite span {
+  display: none;
+}
+
+body.ui-clean .btn-invite {
+  padding: 0 8px;
+  min-width: 28px;
+}
+
+body.ui-clean .logo-wordmark {
+  font-size: 14px;
+}
+
+/* Deferred topbar controls — More menu + context reveal */
+body.ui-clean .tb-defer:not(.is-context-visible) {
+  display: none !important;
+}
+
+body.ui-clean .tb-defer.is-context-visible {
+  display: inline-flex !important;
+}
+
+body.ui-clean .tb-breakpoint-btn.tb-defer.is-context-visible {
+  display: inline-flex !important;
+  min-width: 52px;
+  padding: 0 5px !important;
+}
+
+body.ui-clean .tb-more-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+body.ui-clean #tb-more.active {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+body.ui-clean .tb-more-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 210px;
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  z-index: 10050;
+  padding: 4px;
+}
+
+body.ui-clean .tb-more-menu.open {
+  display: block;
+}
+
+body.ui-clean .tb-more-menu[hidden] {
+  display: none !important;
+}
+
+body.ui-clean .tb-more-heading {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  padding: 6px 10px 3px;
+}
+
+body.ui-clean .tb-more-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+body.ui-clean .tb-more-item:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+body.ui-clean .tb-more-item svg,
+body.ui-clean .tb-more-item i {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+}
+
+body.ui-clean .tb-more-item kbd {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  font-family: system-ui, sans-serif;
+  font-weight: 400;
+}
+
+body.ui-clean .tb-more-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+/* Mid topbar title fills space; search/More live with draw tools */
+body.ui-clean .tb-center {
+  padding: 0 10px;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent !important;
+  border: none;
+  justify-content: flex-start;
+}
+
+body.ui-clean .tb-doc-title {
+  max-width: min(420px, 48vw);
+}
+
+body.ui-clean .tb-center-sep {
+  margin: 0 2px;
+  opacity: 0.6;
+}
+
+body.ui-clean .tb-center .tb-btn {
+  width: 28px;
+  min-width: 28px;
+  height: 26px;
+}
+
+body.ui-clean .tb-breakpoint-btn {
+  min-width: 52px;
+  padding: 0 5px !important;
+}
+
+body.ui-clean .tb-left #tb-cmd-palette,
+body.ui-clean .tb-left #tb-more {
+  width: 28px;
+  min-width: 28px;
+  height: 26px;
+}
+
+/* ── Secondary toolbar: compact, hide extras ── */
+body.ui-clean #secondary-toolbar {
+  padding: 0 6px;
+  background: var(--surface);
+}
+
+body.ui-clean .stb-optional:not(.is-context-visible),
+body.ui-clean .stb-btn-label span,
+body.ui-clean #stb-live-sync {
+  display: none !important;
+}
+
+body.ui-clean .stb-group.stb-optional.is-context-visible {
+  display: flex !important;
+  align-items: center;
+  gap: 2px;
+}
+
+body.ui-clean .stb-sep.stb-optional.is-context-visible {
+  display: block !important;
+}
+
+body.ui-clean .stb-optional.is-context-visible .stb-btn-label span {
+  display: none !important;
+}
+
+body.ui-clean .stb-select {
+  max-width: 118px;
+  font-size: 11px;
+  padding: 2px 6px;
+}
+
+body.ui-clean .stb-zoom-chip {
+  min-width: 44px;
+  font-size: 11px;
+}
+
+/* ── Right panel: Properties + Code + More ── */
+body.ui-clean .panel-tab.panel-tab-secondary {
+  display: none;
+}
+
+body.ui-clean .panel-tabs {
+  gap: 0;
+  padding-right: 2px;
+}
+
+body.ui-clean .panel-tab {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  height: 34px;
+}
+
+body.ui-clean .panel-tab span {
+  font-size: 11px;
+}
+
+body.ui-clean .panel-tab-more-wrap {
+  position: relative;
+  margin-left: auto;
+}
+
+body.ui-clean .panel-tab-more {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+}
+
+body.ui-clean .panel-more-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 140px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  z-index: 100;
+  padding: 4px;
+}
+
+body.ui-clean .panel-more-menu.open {
+  display: block;
+}
+
+body.ui-clean .panel-more-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+body.ui-clean .panel-more-item:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+body.ui-clean .panel-more-item.active {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+body.ui-clean .panel-more-item svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+}
+
+body.ui-clean .panel-toggle-right {
+  width: 18px;
+  height: 36px;
+  opacity: 0.55;
+}
+
+body.ui-clean .panel-toggle-right:hover {
+  opacity: 1;
+}
+
+/* ── Status bar: essentials only ── */
+body.ui-clean #statusbar {
+  padding: 0 10px;
+  gap: 8px;
+}
+
+body.ui-clean .status-optional {
+  display: none !important;
+}
+
+body.ui-clean #status-element-info {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Canvas: softer surround ── */
+body.ui-clean #topbar,
+body.ui-clean #secondary-toolbar,
+body.ui-clean #sidebar-rail,
+body.ui-clean #sidebar-panels {
+  background: #ffffff !important;
+}
+
+body.ui-clean #topbar {
+  border-bottom-color: var(--border);
+}
+
+body.ui-clean #secondary-toolbar {
+  border-bottom: 1px solid var(--border);
+}
+
+body.ui-clean #canvas-wrapper {
+  background: #ececef;
+}
+
+body.ui-clean #canvas-viewport,
+body.ui-clean .canvas-viewport {
+  background: transparent;
+}
+
+/* ── Empty state in properties ── */
+body.ui-clean .panel-empty-state {
+  padding: 32px 20px;
+}

@@ -1,0 +1,942 @@
+/**
+ * routes/auth.js — more Backend
+ *
+ * POST  /auth/magic/request   — request magic link email
+ * GET   /auth/magic/verify    — consume token, issue JWT
+ * POST  /auth/verify          — validate an existing JWT (used by verify.html)
+ * GET   /auth/me              — get current user
+ * DELETE /auth/me             — permanently delete current account
+ * POST  /auth/logout          — revoke session
+ * GET   /auth/google          — redirect to Google OAuth
+ * GET   /auth/google/callback — handle Google OAuth callback
+ */
+
+const express = require('express');
+const crypto  = require('crypto');
+const { v4: uuidv4 } = require('uuid');
+
+const db              = require('../lib/db');
+const { detectCountry } = require('../lib/analytics');
+const { sign }        = require('../lib/jwt');
+const { sendMagicLink, sendVerificationEmail, sendShareLinkEmail } = require('../lib/mailer');
+const { requireAuth } = require('../middleware/auth');
+const { isAuthDisabled, issueDevSession } = require('../lib/authBypass');
+const { deleteCanvas } = require('../lib/canvas');
+const { adminLoginSecurityChain, getClientIp, resetRateLimits } = require('../middleware/adminSecurity');
+const {
+  recordLoginFailure,
+  clearLoginFailures,
+  createAdminSession,
+  needs2faStep,
+  create2faChallenge,
+  verify2faChallenge,
+  verify2faCode,
+} = require('../lib/adminAuth');
+const { validateSignupEmail, validateInviteForSignup, consumeInviteCode } = require('../lib/registrationPolicy');
+
+const router = express.Router();
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function hashToken(raw) {
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
+function now() {
+  return new Date().toISOString().replace('T', ' ').replace('Z', '');
+}
+
+async function upsertUser({ email, name, avatarUrl, country = null }) {
+  let user = await db.get(`SELECT * FROM users WHERE email = ?`, [email]);
+  let isNew = false;
+  if (!user) {
+    isNew = true;
+    const id = uuidv4();
+    const ts = now();
+    await db.run(
+      `INSERT INTO users (id, email, name, avatar_url, email_verified, signup_country, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, ?, ?, ?)`,
+      [id, email, name || null, avatarUrl || null, country, ts, ts]
+    );
+    user = await db.get(`SELECT * FROM users WHERE id = ?`, [id]);
+    if (!user) throw new Error(`upsertUser: failed to create user for ${email}`);
+  } else if (name || avatarUrl) {
+    await db.run(
+      `UPDATE users SET name = COALESCE(?, name), avatar_url = COALESCE(?, avatar_url), updated_at = ? WHERE id = ?`,
+      [name || null, avatarUrl || null, now(), user.id]
+    );
+    user = await db.get(`SELECT * FROM users WHERE id = ?`, [user.id]);
+  }
+  return { user, isNew };
+}
+async function createSession(userId) {
+  if (!userId) throw new Error('createSession called with empty userId');
+  const userExists = await db.get(`SELECT id FROM users WHERE id = ?`, [userId]);
+  if (!userExists) throw new Error(`createSession: user ${userId} not found in DB`);
+  const { token, jti, expiresAt } = sign(userId);
+  const ts = now();
+  await db.run(
+  `INSERT INTO sessions (id, user_id, jwt_jti, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
+  [uuidv4(), userId, jti, expiresAt, ts]
+  );
+  await db.run(`UPDATE users SET last_active_at = ? WHERE id = ?`, [ts, userId]);
+  return token;
+}
+
+function safeUser(user) {
+  return {
+    id:         user.id,
+    email:      user.email,
+    name:       user.name,
+    avatar_url: user.avatar_url,
+    username:   user.username   || '',
+    bio:        user.bio        || '',
+    website:    user.website    || '',
+    location:   user.location   || '',
+    created_at: user.created_at,
+    role:       user.role || 'member',
+    plan:       user.plan || 'free',
+  };
+}
+
+// ── Password auth ─────────────────────────────────────────────────────────────
+
+const bcrypt = require('bcryptjs');
+
+// POST /auth/register
+// Body: { email, password, invite_code? }
+router.post('/register', async (req, res) => {
+  const { email, password, invite_code } = req.body || {};
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+  if (!password || password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+
+  const normalised = email.toLowerCase().trim();
+
+  const domainCheck = await validateSignupEmail(normalised);
+  if (!domainCheck.ok) return res.status(403).json({ error: domainCheck.error });
+
+  const inviteCheck = await validateInviteForSignup(invite_code);
+  if (!inviteCheck.ok) return res.status(403).json({ error: inviteCheck.error });
+
+  const existing = await db.get(`SELECT id, email_verified FROM users WHERE email = ?`, [normalised]);
+  if (existing) {
+    if (!existing.email_verified) {
+      // Resend verification rather than silently failing
+      return res.status(409).json({
+        error: 'An account with this email already exists but is not verified. Check your inbox or request a new verification email.',
+        code: 'UNVERIFIED',
+      });
+    }
+    return res.status(409).json({ error: 'An account with this email already exists' });
+  }
+
+  const hash = await bcrypt.hash(password, 12);
+  const id = uuidv4();
+  const ts = now();
+  const country = detectCountry(req);
+  await db.run(
+    `INSERT INTO users (id, email, password_hash, email_verified, signup_country, created_at, updated_at)
+     VALUES (?, ?, ?, 0, ?, ?, ?)`,
+    [id, normalised, hash, country, ts, ts]
+  );
+
+  if (invite_code) await consumeInviteCode(invite_code);
+
+  // Create a verification token (reuse magic_tokens table, 24h TTL)
+  const raw     = crypto.randomBytes(32).toString('hex');
+  const hash2   = hashToken(raw);
+  const tokenId = uuidv4();
+  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
+  await db.run(
+    `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
+    [tokenId, id, hash2, expires, now()]
+  );
+
+  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const link = `${base}/auth/verify-email?token=${raw}&id=${tokenId}`;
+
+  try {
+    await sendVerificationEmail(normalised, link);
+  } catch (err) {
+    console.error('[Auth] Failed to send verification email:', err.message);
+    // In dev (no SMTP), the link prints to console — don't block registration
+  }
+
+  res.status(201).json({
+    pending_verification: true,
+    message: 'Account created. Please check your email to verify your address before signing in.',
+  });
+});
+
+// GET /auth/verify-email?token=<raw>&id=<tokenId>
+// Verifies the user's email, marks email_verified=1, issues a session, redirects to verify.html
+router.get('/verify-email', async (req, res) => {
+  const { token: raw, id: tokenId } = req.query;
+  if (!raw || !tokenId) return res.status(400).json({ error: 'Missing token or id' });
+
+  const hash   = hashToken(raw);
+  const record = await db.get(
+    `SELECT * FROM magic_tokens WHERE id = ? AND token_hash = ? AND used = 0 AND (expires_at || 'Z')::timestamptz > NOW()`,
+    [tokenId, hash]
+  );
+
+  if (!record) {
+    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    return res.redirect(`${base}/error.html?code=401`);
+  }
+
+  await db.run(`UPDATE magic_tokens SET used = 1 WHERE id = ?`, [tokenId]);
+  await db.run(`UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?`, [now(), record.user_id]);
+
+  const user  = await db.get(`SELECT * FROM users WHERE id = ?`, [record.user_id]);
+  const token = await createSession(user.id);
+
+  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  return res.redirect(`${base}/verify.html?auth_token=${token}&new_user=1`);
+});
+
+// POST /auth/resend-verification
+// Body: { email } — resends the verification email for an unverified account
+router.post('/resend-verification', magicRateLimit, async (req, res) => {
+  const { email } = req.body || {};
+  if (!email) return res.status(400).json({ error: 'Email required' });
+
+  const normalised = email.toLowerCase().trim();
+  const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
+
+  // Always OK to prevent enumeration
+  if (!user || user.email_verified) {
+    return res.json({ ok: true, message: 'If that email has a pending account, a new link has been sent.' });
+  }
+
+  await db.run(`DELETE FROM magic_tokens WHERE user_id = ? AND used = 0`, [user.id]);
+  const raw     = crypto.randomBytes(32).toString('hex');
+  const hash    = hashToken(raw);
+  const tokenId = uuidv4();
+  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
+  await db.run(
+    `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
+    [tokenId, user.id, hash, expires, now()]
+  );
+
+  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const link = `${base}/auth/verify-email?token=${raw}&id=${tokenId}`;
+  await sendVerificationEmail(normalised, link);
+
+  res.json({ ok: true, message: 'Verification email resent.' });
+});
+
+// POST /auth/login
+// Body: { email, password }
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password required' });
+  }
+
+  const normalised = email.toLowerCase().trim();
+  const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
+  if (!user || !user.password_hash) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  if (!user.email_verified) {
+    return res.status(403).json({
+      error: 'Please verify your email address before signing in. Check your inbox for the verification link.',
+      code: 'EMAIL_UNVERIFIED',
+    });
+  }
+
+  if (user.suspended) {
+    return res.status(403).json({ error: 'This account has been suspended.', code: 'SUSPENDED' });
+  }
+
+  const match = await bcrypt.compare(password, user.password_hash);
+  if (!match) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  const token = await createSession(user.id);
+  res.json({ token, user: safeUser(user) });
+});
+
+// POST /auth/password/reset-request
+// Body: { email }
+// Sends a password-reset magic link to the user's email.
+router.post('/password/reset-request', magicRateLimit, async (req, res) => {
+  const { email } = req.body || {};
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+
+  const normalised = email.toLowerCase().trim();
+  const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
+
+  // Always respond OK to prevent email enumeration
+  if (!user) {
+    return res.json({ ok: true, message: 'If that email is registered, a reset link has been sent.' });
+  }
+
+  const raw     = crypto.randomBytes(32).toString('hex');
+  const hash    = hashToken(raw);
+  const tokenId = uuidv4();
+  const expires = new Date(Date.now() + 15 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
+
+  await db.run(`DELETE FROM magic_tokens WHERE user_id = ? AND used = 0`, [user.id]);
+  await db.run(
+    `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
+    [tokenId, user.id, hash, expires, now()]
+  );
+
+  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const link = `${base}/reset-password.html?token=${raw}&id=${tokenId}`;
+
+  await sendMagicLink(normalised, link);
+  res.json({ ok: true, message: 'If that email is registered, a reset link has been sent.' });
+});
+
+// PATCH /auth/me — also accept `password` field for password updates
+// (overrides the existing handler below to add password support)
+
+// ── Magic link ────────────────────────────────────────────────────────────────
+
+
+// ── Rate limiting for magic link (Phase C: shared DB store) ───────────────────
+const rateLimitStore = require('../lib/rateLimitStore');
+const MAGIC_RATE_MAX = parseInt(process.env.MAGIC_RATE_LIMIT_MAX || '5', 10);
+const MAGIC_RATE_WINDOW_MS = parseInt(process.env.MAGIC_RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000), 10);
+
+async function magicRateLimit(req, res, next) {
+  try {
+    const ip = req.ip || req.connection.remoteAddress || 'unknown';
+    const result = await rateLimitStore.consume(`magic:${ip}`, MAGIC_RATE_MAX, MAGIC_RATE_WINDOW_MS);
+    if (!result.ok) {
+      if (result.retryAfterSeconds) res.set('Retry-After', String(result.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    }
+    return next();
+  } catch (err) {
+    console.error('[auth] magicRateLimit:', err.message);
+    return res.status(503).json({ error: 'Rate limit unavailable' });
+  }
+}
+
+// POST /auth/magic/request
+router.post('/magic/request', magicRateLimit, async (req, res) => {
+  const { email } = req.body;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+
+  const normalised = email.toLowerCase().trim();
+
+  const existingUser = await db.get(`SELECT id FROM users WHERE email = ?`, [normalised]);
+  if (!existingUser) {
+    const domainCheck = await validateSignupEmail(normalised);
+    if (!domainCheck.ok) return res.status(400).json({ error: domainCheck.error });
+    const inviteCheck = await validateInviteForSignup(req.body?.invite_code);
+    if (!inviteCheck.ok) return res.status(400).json({ error: inviteCheck.error });
+  }
+
+  // Upsert user
+  const { user } = await upsertUser({ email: normalised, country: detectCountry(req) });
+
+  // Create raw token + store hash (15 min TTL)
+  const raw     = crypto.randomBytes(32).toString('hex');
+  const hash    = hashToken(raw);
+  const tokenId = uuidv4();
+  const expires = new Date(Date.now() + 15 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
+
+  // Purge any old unused tokens for this user
+  await db.run(`DELETE FROM magic_tokens WHERE user_id = ? AND used = 0`, [user.id]);
+
+  await db.run(
+  `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
+  [tokenId, user.id, hash, expires, now()]
+  );
+
+  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const link = `${base}/auth/magic/verify?token=${raw}&id=${tokenId}`;
+
+  await sendMagicLink(normalised, link);
+
+  res.json({ ok: true, message: 'Magic link sent' });
+});
+
+// GET /auth/magic/verify?token=<raw>&id=<tokenId>
+router.get('/magic/verify', async (req, res) => {
+  const { token: raw, id: tokenId } = req.query;
+  if (!raw || !tokenId) return res.status(400).json({ error: 'Missing token or id' });
+
+  const hash   = hashToken(raw);
+  const record = await db.get(
+    `SELECT * FROM magic_tokens WHERE id = ? AND token_hash = ? AND used = 0 AND (expires_at || 'Z')::timestamptz > NOW()`,
+    [tokenId, hash]
+  );
+
+  if (!record) return res.status(401).json({ error: 'Invalid or expired magic link' });
+
+  // Mark used
+  await db.run(`UPDATE magic_tokens SET used = 1 WHERE id = ?`, [tokenId]);
+
+  const user     = await db.get(`SELECT * FROM users WHERE id = ?`, [record.user_id]);
+  if (user.suspended) return res.status(403).json({ error: 'Account suspended' });
+  // New user = account created within the last 2 minutes
+  const accountAgeMs = Date.now() - new Date(user.created_at.replace(' ', 'T') + 'Z').getTime();
+  const isNewUser = accountAgeMs < 2 * 60 * 1000;
+  const token    = await createSession(user.id);
+
+  // Redirect to frontend with token, or return JSON
+  const accept = req.headers['accept'] || '';
+  if (accept.includes('text/html')) {
+    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    return res.redirect(`${base}/?auth_token=${token}${isNewUser ? '&new_user=1' : ''}`);
+  }
+
+  res.json({ token, user: safeUser(user) });
+});
+
+// ── Token verify (used by verify.html frontend) ───────────────────────────────
+
+// POST /auth/verify
+// Body: { token: "<jwt>" }
+// Validates the JWT and returns { token, user } so the frontend can confirm
+// the session is live after a magic-link or OAuth redirect.
+const { verify: jwtVerify } = require('../lib/jwt');
+
+router.post('/verify', async (req, res) => {
+  const { token } = req.body || {};
+  if (!token) {
+    return res.status(400).json({ error: 'Missing token', code: 'TOKEN_INVALID' });
+  }
+
+  let decoded;
+  try {
+    decoded = jwtVerify(token);
+  } catch (err) {
+    if (err.name === 'TokenExpiredError') {
+      return res.status(401).json({ error: 'Token expired', code: 'TOKEN_EXPIRED' });
+    }
+    return res.status(401).json({ error: 'Invalid token', code: 'TOKEN_INVALID' });
+  }
+
+  // Check session is still active (not revoked via logout)
+  const session = await db.get(`SELECT * FROM sessions WHERE jwt_jti = ?`, [decoded.jti]);
+  if (!session) {
+    return res.status(401).json({ error: 'Session not found or revoked', code: 'TOKEN_EXPIRED' });
+  }
+
+  const user = await db.get(`SELECT * FROM users WHERE id = ?`, [decoded.sub]);
+  if (!user) return res.status(401).json({ error: 'User not found', code: 'TOKEN_INVALID' });
+  if (user.suspended) {
+    return res.status(403).json({ error: 'Account suspended', code: 'SUSPENDED' });
+  }
+  if (!user.email_verified) {
+    return res.status(403).json({
+      error: 'Email not verified. Check your inbox for the verification link.',
+      code: 'EMAIL_UNVERIFIED',
+    });
+  }
+
+  // new_user: true if the user's account was created in the last 2 minutes.
+  // Recency is the only signal that works for both magic-link (no name yet)
+  // and Google OAuth (name set immediately from profile).
+  const accountAgeMs = Date.now() - new Date(user.created_at.replace(' ', 'T') + 'Z').getTime();
+  const new_user = accountAgeMs < 2 * 60 * 1000;
+  res.json({ token, user: safeUser(user), new_user });
+});
+
+// ── Current user ──────────────────────────────────────────────────────────────
+
+// POST /auth/recovery-request — public account recovery queue
+router.post('/recovery-request', async (req, res) => {
+  const { email, reason } = req.body || {};
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+  const normalised = email.toLowerCase().trim();
+  const user = await db.get(`SELECT id FROM users WHERE email = ?`, [normalised]);
+
+  const pending = await db.get(
+    `SELECT id FROM account_recovery_requests WHERE LOWER(email) = ? AND status = 'pending'`,
+    [normalised]
+  );
+  if (pending) {
+    return res.json({ ok: true, message: 'A recovery request is already pending for this email.' });
+  }
+
+  await db.run(
+    `INSERT INTO account_recovery_requests (id, user_id, email, reason, status, created_at)
+     VALUES (?, ?, ?, ?, 'pending', ?)`,
+    [uuidv4(), user?.id || null, normalised, String(reason || '').slice(0, 2000), now()]
+  );
+
+  res.json({ ok: true, message: 'Recovery request submitted. Our team will review it shortly.' });
+});
+
+// GET /auth/config — public; used by the client to detect temporary auth bypass
+router.get('/config', (_req, res) => {
+  res.json({ authDisabled: isAuthDisabled() });
+});
+
+// POST /auth/dev-session — only when more_AUTH_DISABLED=1; issues a real JWT for local work
+router.post('/dev-session', async (req, res) => {
+  if (!isAuthDisabled()) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  try {
+    const { token, user } = await issueDevSession();
+    res.json({ token, user: safeUser(user), authDisabled: true });
+  } catch (err) {
+    console.error('[auth] dev-session failed:', err.message);
+    res.status(500).json({ error: 'Could not create local session' });
+  }
+});
+
+// GET /auth/me
+router.get('/me', requireAuth, async (req, res) => {
+  res.json({ user: safeUser(req.user), authDisabled: !!req.authBypass || isAuthDisabled() });
+});
+
+// DELETE /auth/me — self-serve permanent account deletion
+router.delete('/me', requireAuth, async (req, res) => {
+  try {
+    if (req.authBypass || isAuthDisabled()) {
+      return res.status(400).json({ error: 'Cannot delete account while local auth bypass is on' });
+    }
+
+    const userId = req.user.id;
+    const user = await db.get(`SELECT id, email, role FROM users WHERE id = ?`, [userId]);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (user.role === 'owner') {
+      return res.status(403).json({ error: 'Owner accounts cannot be self-deleted. Contact support.' });
+    }
+
+    const files = await db.all(`SELECT id FROM files WHERE owner_id = ?`, [userId]);
+    for (const f of files) {
+      try { deleteCanvas(f.id); } catch (_) {}
+    }
+
+    // Remove owned teams first (owner_id has no ON DELETE CASCADE)
+    const ownedTeams = await db.all(`SELECT id FROM teams WHERE owner_id = ?`, [userId]);
+    for (const t of ownedTeams) {
+      await db.run(`DELETE FROM teams WHERE id = ?`, [t.id]);
+    }
+
+    // Clear non-cascading FKs that would block user delete
+    await db.run(`DELETE FROM team_invites WHERE invited_by = ?`, [userId]);
+    await db.run(`DELETE FROM comments WHERE author_id = ?`, [userId]);
+    await db.run(`DELETE FROM versions WHERE created_by = ?`, [userId]);
+    await db.run(`DELETE FROM team_files WHERE added_by = ?`, [userId]);
+    await db.run(`DELETE FROM sessions WHERE user_id = ?`, [userId]);
+    await db.run(`DELETE FROM magic_tokens WHERE user_id = ?`, [userId]);
+
+    await db.run(`DELETE FROM users WHERE id = ?`, [userId]);
+    res.json({ ok: true, deleted: userId });
+  } catch (err) {
+    console.error('[auth] DELETE /me failed:', err.message);
+    res.status(500).json({ error: err.message || 'Could not delete account' });
+  }
+});
+
+// ── Logout ────────────────────────────────────────────────────────────────────
+
+// POST /auth/logout
+router.post('/logout', requireAuth, async (req, res) => {
+  if (req.jwtJti && req.jwtJti !== 'auth-bypass') {
+    await db.run(`DELETE FROM sessions WHERE jwt_jti = ?`, [req.jwtJti]);
+  }
+  res.json({ ok: true });
+});
+
+// ── Google OAuth ──────────────────────────────────────────────────────────────
+
+function isDevOAuthHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  if (h === 'localhost' || h === '127.0.0.1') return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  return false;
+}
+
+function oauthAllowedOrigins() {
+  const raw = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:3001')
+    .split(',').map(s => s.trim()).filter(Boolean);
+  if (process.env.READLY_ORIGIN) raw.push(process.env.READLY_ORIGIN.trim());
+  const out = new Set();
+  for (const item of raw) {
+    const o = String(item).replace(/\/$/, '');
+    if (!o) continue;
+    out.add(o);
+    try {
+      const u = new URL(o);
+      if (u.hostname === 'localhost') {
+        out.add(`${u.protocol}//127.0.0.1${u.port ? ':' + u.port : ''}`);
+      }
+      if (u.hostname === '127.0.0.1') {
+        out.add(`${u.protocol}//localhost${u.port ? ':' + u.port : ''}`);
+      }
+    } catch (_) {}
+  }
+  return out;
+}
+
+function allowedOAuthReturnTo(url) {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const u = new URL(url);
+    if (oauthAllowedOrigins().has(u.origin)) return true;
+    // Local phone / LAN testing: allow private-network return URLs
+    return isDevOAuthHost(u.hostname) && (u.protocol === 'http:' || u.protocol === 'https:');
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Prefer the Host the browser used (LAN IP on phone) so Google returns to the PC, not phone-localhost. */
+function resolveGoogleRedirectUri(req) {
+  const fallback = process.env.GOOGLE_REDIRECT_URI || 'http://localhost:3001/auth/google/callback';
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  if (!host) return fallback;
+  const hostname = host.split(':')[0];
+  if (!isDevOAuthHost(hostname)) return fallback;
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim() || 'http';
+  return `${proto}://${host}/auth/google/callback`;
+}
+
+function buildReadlyOAuthReturn(redirectPath) {
+  const base = (process.env.READLY_ORIGIN || 'http://localhost:5174').replace(/\/$/, '');
+  const path = redirectPath && String(redirectPath).startsWith('/') ? String(redirectPath) : '/browse';
+  return `${base}/verify?redirect=${encodeURIComponent(path)}`;
+}
+
+function resolveOAuthReturnTo(req) {
+  if (req.query.app === 'readly' || req.query.from === 'readly') {
+    const built = buildReadlyOAuthReturn(req.query.redirect || '/browse');
+    if (allowedOAuthReturnTo(built)) return built;
+  }
+  if (allowedOAuthReturnTo(req.query.return_to)) return String(req.query.return_to);
+  return null;
+}
+
+// GET /auth/google
+router.get('/google', async (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) return res.status(501).json({ error: 'Google OAuth not configured' });
+
+  const redirectUri = resolveGoogleRedirectUri(req);
+  const redirect = encodeURIComponent(redirectUri);
+  const scope    = encodeURIComponent('openid email profile');
+  const state    = crypto.randomBytes(16).toString('hex');
+  let returnTo = resolveOAuthReturnTo(req);
+  // login.html historically sent redirect_uri=…/verify.html — treat as return_to when safe
+  if (!returnTo && allowedOAuthReturnTo(req.query.redirect_uri)) {
+    returnTo = String(req.query.redirect_uri);
+  }
+
+  // Store state in DB so it survives restarts and works across multiple instances
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
+  await db.run(
+    `INSERT INTO oauth_states (id, state, expires_at, created_at, return_to, redirect_uri)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (state) DO UPDATE SET expires_at = EXCLUDED.expires_at, return_to = EXCLUDED.return_to, redirect_uri = EXCLUDED.redirect_uri`,
+    [uuidv4(), state, expiresAt, now(), returnTo, redirectUri]
+  );
+
+  res.redirect(
+    `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirect}&response_type=code&scope=${scope}&state=${state}&access_type=offline&prompt=select_account`
+  );
+});
+
+// GET /auth/google/callback
+router.get('/google/callback', async (req, res) => {
+  const { code, state, error } = req.query;
+
+  if (error) return res.status(400).json({ error });
+  if (!code)  return res.status(400).json({ error: 'No code' });
+
+  // Validate state from DB (survives restarts, works multi-instance)
+  const stateRow = await db.get(
+    `SELECT * FROM oauth_states WHERE state = ? AND (expires_at || 'Z')::timestamptz > NOW()`,
+    [state]
+  );
+  if (!stateRow) {
+    return res.status(400).json({ error: 'Invalid or expired state' });
+  }
+  await db.run(`DELETE FROM oauth_states WHERE state = ?`, [state]);
+
+  try {
+    // Exchange code for tokens
+    const redirectUri = stateRow.redirect_uri
+      || process.env.GOOGLE_REDIRECT_URI
+      || 'http://localhost:3001/auth/google/callback';
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id:     process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri:  redirectUri,
+        grant_type:    'authorization_code',
+      }),
+    });
+
+    const tokenData = await tokenRes.json();
+    if (tokenData.error) return res.status(400).json({ error: tokenData.error_description });
+
+    // Get user info
+    const userRes  = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const profile = await userRes.json();
+    const email = (profile.email || '').toLowerCase().trim();
+
+    const existingUser = await db.get(`SELECT id FROM users WHERE email = ?`, [email]);
+    if (!existingUser) {
+      const domainCheck = await validateSignupEmail(email);
+      if (!domainCheck.ok) {
+        const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+        return res.redirect(`${base}/error.html?code=403&message=${encodeURIComponent(domainCheck.error)}`);
+      }
+      const inviteCheck = await validateInviteForSignup(null);
+      if (!inviteCheck.ok) {
+        const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+        return res.redirect(`${base}/error.html?code=403&message=${encodeURIComponent(inviteCheck.error)}`);
+      }
+    }
+
+    const { user, isNew } = await upsertUser({
+      email: profile.email,
+      name: profile.name,
+      avatarUrl: profile.picture,
+      country: detectCountry(req),
+    });
+    if (user.suspended) {
+      const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+      return res.redirect(`${base}/error.html?code=403&message=Account+suspended`);
+    }
+    const token = await createSession(user.id);
+
+    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    let dest = `${base}/?auth_token=${token}${isNew ? '&new_user=1' : ''}`;
+    if (stateRow.return_to && allowedOAuthReturnTo(stateRow.return_to)) {
+      const ret = new URL(stateRow.return_to);
+      ret.searchParams.set('auth_token', token);
+      if (isNew) ret.searchParams.set('new_user', '1');
+      dest = ret.toString();
+    }
+    res.redirect(dest);
+  } catch (err) {
+    console.error('[Auth] Google callback error:', err);
+    res.status(500).json({ error: 'OAuth failed' });
+  }
+});
+
+// ── Admin login ───────────────────────────────────────────────────────────────
+
+// POST /auth/admin/login
+// Uses ADMIN_SECRET_TOKEN from .env as the password.
+router.post('/admin/login', ...adminLoginSecurityChain, async (req, res) => {
+  const { email, password } = req.body;
+  const ip = getClientIp(req);
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password required' });
+  }
+
+  const adminToken = process.env.ADMIN_SECRET_TOKEN;
+  if (!adminToken || password !== adminToken) {
+    recordLoginFailure(ip, email, req);
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+
+  const user = await db.get(
+    `SELECT * FROM users WHERE email = ? AND role IN ('owner', 'admin')`,
+    [email.toLowerCase().trim()]
+  );
+  if (!user || user.suspended) {
+    recordLoginFailure(ip, email, req);
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+
+  if (await needs2faStep(user)) {
+    const challenge = await create2faChallenge(user, req);
+    return res.json({
+      requires2fa: true,
+      challengeId: challenge.challengeId,
+      method: challenge.method,
+      user: safeUser(user),
+    });
+  }
+
+  clearLoginFailures(ip);
+  resetRateLimits(ip);
+  const token = await createAdminSession(user.id, req);
+  res.json({ token, user: safeUser(user) });
+});
+
+// POST /auth/admin/login/verify-2fa
+router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, async (req, res) => {
+  const { challengeId, code } = req.body || {};
+  const ip = getClientIp(req);
+
+  if (!challengeId || !code) {
+    return res.status(400).json({ error: 'challengeId and code required' });
+  }
+
+  const challenge = await verify2faChallenge(challengeId, code, req);
+  if (!challenge.ok) {
+    recordLoginFailure(ip, null, req);
+    return res.status(401).json({ error: challenge.error || 'Invalid code' });
+  }
+
+  const user = await db.get(`SELECT * FROM users WHERE id = ?`, [challenge.userId]);
+  if (!user || user.role !== 'owner') {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+
+  const valid = await verify2faCode(user, challenge, code);
+  if (!valid) {
+    recordLoginFailure(ip, user.email, req);
+    return res.status(401).json({ error: 'Invalid verification code' });
+  }
+
+  clearLoginFailures(ip);
+  resetRateLimits(ip);
+  const token = await createAdminSession(user.id, req);
+  res.json({ token, user: safeUser(user) });
+});
+
+
+// ── Update profile ─────────────────────────────────────────────────────────────
+
+// PATCH /auth/me
+// Body: { name?, avatar_url?, username?, bio?, website?, location?, password? }
+router.patch('/me', requireAuth, async (req, res) => {
+  const { name, avatar_url, password, username, bio, website, location } = req.body || {};
+  if (!name && !avatar_url && !password && username === undefined && bio === undefined && website === undefined && location === undefined) {
+    return res.status(400).json({ error: 'Nothing to update' });
+  }
+  // Reject oversized avatars (base64 of a 1 MB image is ~1.37 MB; cap at 2 MB)
+  if (avatar_url && avatar_url.length > 2 * 1024 * 1024) {
+    return res.status(413).json({ error: 'Avatar image too large. Please use an image under 1 MB.' });
+  }
+
+  if (password) {
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    const hash = await bcrypt.hash(password, 12);
+    await db.run(
+      `UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
+      [hash, now(), req.user.id]
+    );
+  }
+
+  let nextUsername = username !== undefined ? (username || null) : null;
+  if (username !== undefined && username) {
+    const slug = String(username).trim();
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(slug)) {
+      return res.status(400).json({
+        error: 'Username must be 3–24 letters, numbers, or underscores',
+        code: 'USERNAME_INVALID',
+      });
+    }
+    const taken = await db.get(
+      `SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?`,
+      [slug, req.user.id]
+    );
+    if (taken) {
+      return res.status(409).json({ error: 'Username is taken', code: 'USERNAME_TAKEN' });
+    }
+    nextUsername = slug;
+  }
+
+  // Update all profile fields that were provided
+  await db.run(
+    `UPDATE users SET
+      name       = COALESCE(?, name),
+      avatar_url = COALESCE(?, avatar_url),
+      username   = COALESCE(?, username),
+      bio        = COALESCE(?, bio),
+      website    = COALESCE(?, website),
+      location   = COALESCE(?, location),
+      updated_at = ?
+     WHERE id = ?`,
+    [
+      name       || null,
+      avatar_url || null,
+      username   !== undefined ? nextUsername : null,
+      bio        !== undefined ? (bio        || null) : null,
+      website    !== undefined ? (website    || null) : null,
+      location   !== undefined ? (location   || null) : null,
+      now(),
+      req.user.id
+    ]
+  );
+
+  const updated = await db.get(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
+  res.json({ user: safeUser(updated) });
+});
+
+// ── GET /auth/export — GDPR data export (self-serve) ─────────────────────────
+
+router.get('/export', requireAuth, async (req, res) => {
+  try {
+    const user = await db.get(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const [files, teams, comments, deploys, assets] = await Promise.all([
+      db.all(`SELECT id, name, created_at, updated_at, deleted_at FROM files WHERE owner_id = ?`, [user.id]),
+      db.all(
+        `SELECT t.name, tm.role, tm.joined_at FROM team_members tm JOIN teams t ON t.id = tm.team_id WHERE tm.user_id = ?`,
+        [user.id]
+      ),
+      db.all(`SELECT id, file_id, content, created_at FROM comments WHERE author_id = ?`, [user.id]),
+      db.all(`SELECT id, provider, status, created_at FROM deploy_history WHERE user_id = ?`, [user.id]),
+      db.all(`SELECT id, name, filename, mime_type, size, created_at FROM assets WHERE owner_id = ?`, [user.id]),
+    ]);
+
+    const pkg = {
+      exported_at: new Date().toISOString(),
+      user: {
+        id: user.id, email: user.email, name: user.name,
+        plan: user.plan, created_at: user.created_at,
+      },
+      files: files || [],
+      teams: teams || [],
+      comments: comments || [],
+      deploys: deploys || [],
+      assets: assets || [],
+    };
+
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="more-export-${user.id}.json"`);
+    res.send(JSON.stringify(pkg, null, 2));
+  } catch (err) {
+    console.error('[auth] export', err.message);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+// ── GET /auth/test-email?to=you@example.com ──────────────────────────────────
+// Dev helper — sends a test email to verify SMTP is working.
+router.get('/test-email', async (req, res) => {
+  const { to } = req.query;
+  if (!to || !to.includes('@')) return res.status(400).json({ error: 'Provide ?to=email@example.com' });
+  try {
+    const { sendShareLinkEmail } = require('../lib/mailer');
+    await sendShareLinkEmail(to, 'more Test', 'Test File', 'http://localhost:3001');
+    res.json({ ok: true, message: `Test email dispatched to ${to} — check inbox and spam` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

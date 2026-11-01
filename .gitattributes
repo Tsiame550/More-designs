@@ -1,0 +1,11 @@
+# Normalize all text files to LF on commit (cross-platform safe)
+* text=auto eol=lf
+
+# Explicitly mark binary files so git never touches their line endings
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.woff binary
+*.woff2 binary

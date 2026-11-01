@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More — Profile & Settings</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F5F5F5;--surface-3:#EEEEEE;
+  --surface-hover:#ECEAE4;--border:rgba(0,0,0,0.07);--border-md:rgba(0,0,0,0.11);
+  --border-strong:rgba(0,0,0,0.18);
+  --text-primary:#18180F;--text-secondary:#5C5A52;--text-tertiary:#9C9A91;
+  --accent:#000000;--accent-hover:#262626;--accent-dim:#F5F5F5;--accent-text:#000000;
+  --danger:#DC2626;--danger-dim:#FEF2F2;--danger-text:#991B1B;
+  --success:#166534;--success-bg:#DCFCE7;
+  --sidebar-w:220px;--topbar-h:54px;
+  --font:'Geist','Helvetica Neue',Arial,sans-serif;
+  --serif:'Fraunces',Georgia,serif;
+  --radius-sm:5px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.06);--shadow-md:0 2px 10px rgba(0,0,0,0.08);
+  --shadow-lg:0 4px 24px rgba(0,0,0,0.12);--transition:140ms ease;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:var(--font)}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:var(--topbar-h);z-index:100;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center}
+.topbar-brand{display:flex;align-items:center;gap:9px;padding:0 20px;height:100%;border-right:1px solid var(--border);flex-shrink:0;text-decoration:none;color:var(--text-primary)}
+.topbar-brand-name{font-size:14px;font-weight:600;letter-spacing:-0.01em}
+.topbar-center{flex:1;display:flex;align-items:center;padding:0 20px;gap:6px;font-size:13px;color:var(--text-tertiary)}
+.topbar-center svg{opacity:.5}
+.topbar-center span{color:var(--text-primary);font-weight:500}
+.topbar-right{display:flex;align-items:center;gap:8px;padding:0 16px;flex-shrink:0}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;user-select:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.icon-btn{width:32px;height:32px;border-radius:var(--radius-md);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:background var(--transition),color var(--transition)}
+.icon-btn:hover{background:var(--surface-2);color:var(--text-primary)}
+
+/* ── LAYOUT ── */
+.layout{display:flex;height:100vh;padding-top:var(--topbar-h)}
+
+/* ── SIDEBAR ── */
+.sidebar{width:var(--sidebar-w);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
+.sidebar-user{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.sidebar-avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;overflow:hidden}
+.sidebar-avatar img{width:100%;height:100%;object-fit:cover}
+.sidebar-user-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-plan-badge{font-size:10px;font-weight:600;background:var(--accent-dim);color:var(--accent-text);padding:2px 7px;border-radius:20px}
+.sb-section{padding:16px 16px 4px;font-size:10px;font-weight:600;letter-spacing:0.08em;color:var(--text-tertiary);text-transform:uppercase}
+.sb-item{display:flex;align-items:center;gap:9px;padding:7px 16px;font-size:13px;color:var(--text-secondary);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-family:var(--font);transition:background var(--transition),color var(--transition);text-decoration:none}
+.sb-item:hover{background:var(--surface-2);color:var(--text-primary)}
+.sb-item.active{background:var(--surface-2);color:var(--text-primary);font-weight:500}
+.sb-item svg{flex-shrink:0;opacity:0.55}
+.sb-item.active svg{opacity:1}
+.sb-divider{height:1px;background:var(--border);margin:6px 0}
+
+/* ── MAIN ── */
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.main::-webkit-scrollbar{width:6px}
+.main::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
+.main-inner{max-width:720px;margin:0 auto;padding:32px 32px 64px}
+
+/* ── PAGE HEADER ── */
+.page-header{margin-bottom:32px}
+.page-title{font-family:var(--serif);font-size:26px;font-weight:300;letter-spacing:-0.3px;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--text-tertiary)}
+
+/* ── SECTION ── */
+.settings-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:20px;overflow:hidden}
+.section-head{padding:18px 22px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.section-title{font-size:13px;font-weight:600;color:var(--text-primary)}
+.section-desc{font-size:12px;color:var(--text-tertiary);margin-top:2px}
+.section-body{padding:22px}
+
+/* ── FIELDS ── */
+.field{margin-bottom:16px}
+.field:last-child{margin-bottom:0}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field-label{font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:6px;display:block}
+.field-input{width:100%;height:36px;border:1px solid var(--border-md);border-radius:var(--radius-md);padding:0 11px;font-family:var(--font);font-size:13px;color:var(--text-primary);background:var(--surface-2);outline:none;transition:border-color var(--transition),background var(--transition),box-shadow var(--transition)}
+.field-input:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 2.5px rgba(193,68,14,0.12)}
+.field-input::placeholder{color:var(--text-tertiary)}
+.field-input:disabled{opacity:0.55;cursor:not-allowed}
+.field-hint{font-size:11.5px;color:var(--text-tertiary);margin-top:5px}
+.field-hint.error{color:var(--danger)}
+
+/* ── AVATAR SECTION ── */
+.avatar-edit-row{display:flex;align-items:center;gap:18px}
+.avatar-large{width:68px;height:68px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;flex-shrink:0;position:relative;overflow:hidden;cursor:pointer}
+.avatar-large img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.avatar-large-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.42);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--transition);border-radius:50%}
+.avatar-large:hover .avatar-large-overlay{opacity:1}
+.avatar-edit-info{flex:1}
+.avatar-edit-name{font-size:15px;font-weight:600;margin-bottom:2px}
+.avatar-edit-email{font-size:12px;color:var(--text-tertiary);margin-bottom:10px}
+.avatar-actions{display:flex;gap:8px;flex-wrap:wrap}
+#avatar-file-input{display:none}
+
+/* ── TOGGLE ── */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.toggle-row:last-child{border-bottom:none;padding-bottom:0}
+.toggle-row:first-child{padding-top:0}
+.toggle-label{font-size:13px;color:var(--text-primary);font-weight:500}
+.toggle-desc{font-size:12px;color:var(--text-tertiary);margin-top:2px}
+.toggle{position:relative;width:36px;height:20px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-track{position:absolute;inset:0;background:var(--surface-3);border-radius:20px;transition:background 200ms;cursor:pointer;border:1px solid var(--border-md)}
+.toggle input:checked + .toggle-track{background:var(--accent);border-color:var(--accent)}
+.toggle-thumb{position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform 200ms;box-shadow:0 1px 3px rgba(0,0,0,0.2);pointer-events:none}
+.toggle input:checked ~ .toggle-thumb{transform:translateX(16px)}
+
+/* ── PLAN CARD ── */
+.plan-card{border:1px solid var(--border-md);border-radius:var(--radius-md);padding:16px 18px;display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.plan-badge{font-size:10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;padding:3px 9px;border-radius:20px;flex-shrink:0}
+.plan-badge.free{background:var(--surface-3);color:var(--text-tertiary)}
+.plan-badge.pro{background:var(--accent-dim);color:var(--accent-text)}
+.plan-name{font-size:14px;font-weight:600}
+.plan-desc{font-size:12px;color:var(--text-tertiary);margin-top:2px}
+.plan-cta{margin-left:auto;flex-shrink:0}
+
+/* ── USAGE BAR ── */
+.usage-row{margin-bottom:14px}
+.usage-label-row{display:flex;justify-content:space-between;margin-bottom:6px}
+.usage-label{font-size:12px;color:var(--text-secondary);font-weight:500}
+.usage-value{font-size:12px;color:var(--text-tertiary)}
+.usage-track{height:5px;background:var(--surface-3);border-radius:99px;overflow:hidden}
+.usage-fill{height:100%;background:var(--accent);border-radius:99px;transition:width 600ms var(--ease)}
+.usage-fill.warn{background:#D97706}
+.usage-fill.full{background:var(--danger)}
+
+/* ── DANGER ZONE ── */
+.danger-section .section-head{border-color:rgba(220,38,38,0.12)}
+.danger-action{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border)}
+.danger-action:last-child{border-bottom:none;padding-bottom:0}
+.danger-action:first-child{padding-top:0}
+.danger-action-label{font-size:13px;font-weight:500}
+.danger-action-desc{font-size:12px;color:var(--text-tertiary);margin-top:2px}
+
+/* ── BUTTONS ── */
+.btn{height:32px;padding:0 14px;border-radius:var(--radius-md);font-family:var(--font);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;transition:background var(--transition),border-color var(--transition),opacity var(--transition),transform 80ms}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--text-primary);color:#fff;border:none}
+.btn-primary:hover{opacity:0.85}
+.btn-primary:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+.btn-secondary{background:var(--surface);color:var(--text-secondary);border:1px solid var(--border-md)}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong);color:var(--text-primary)}
+.btn-accent{background:var(--accent);color:#fff;border:none}
+.btn-accent:hover{background:var(--accent-hover)}
+.btn-danger{background:var(--danger-dim);color:var(--danger-text);border:1px solid rgba(220,38,38,0.15)}
+.btn-danger:hover{background:#FEE2E2;border-color:rgba(220,38,38,0.3)}
+.btn-danger:disabled{opacity:0.4;cursor:not-allowed;transform:none;pointer-events:none}
+.btn-sm{height:28px;padding:0 11px;font-size:12px}
+
+/* ── SAVE BAR ── */
+.save-bar{position:fixed;bottom:0;left:var(--sidebar-w);right:0;height:52px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;padding:0 32px;gap:10px;z-index:50;transform:translateY(100%);transition:transform 260ms var(--ease)}
+.save-bar.visible{transform:none}
+.save-bar-msg{font-size:13px;color:var(--text-tertiary);flex:1}
+
+/* ── SPINNER ── */
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:68px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text-primary);color:#fff;padding:9px 16px;border-radius:var(--radius-md);font-size:13px;font-weight:500;z-index:300;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── MODAL ── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-backdrop.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-xl);padding:28px;width:100%;max-width:400px;box-shadow:var(--shadow-lg);animation:modalIn .2s ease both}
+@keyframes modalIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+.modal-title{font-size:16px;font-weight:600;margin-bottom:8px}
+.modal-desc{font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:20px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end}
+
+/* ── SESSIONS LIST ── */
+.session-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.session-row:last-child{border-bottom:none;padding-bottom:0}
+.session-row:first-child{padding-top:0}
+.session-icon{width:34px;height:34px;border-radius:var(--radius-md);background:var(--surface-2);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--text-tertiary)}
+.session-info{flex:1;min-width:0}
+.session-device{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.session-meta{font-size:11.5px;color:var(--text-tertiary);margin-top:1px}
+.session-current{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;background:var(--success-bg);color:var(--success);padding:2px 7px;border-radius:20px;flex-shrink:0}
+
+@media(max-width:640px){
+  .sidebar{display:none}
+  .save-bar{left:0}
+  .field-row{grid-template-columns:1fr}
+  .main-inner{padding:20px 16px 80px}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a href="dashboard.html" class="topbar-brand">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+      <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
+    </svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+  <div class="topbar-center">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 2l4 5-4 5"/></svg>
+    <span>Profile &amp; Settings</span>
+  </div>
+  <div class="topbar-right">
+    <a href="dashboard.html" class="icon-btn" title="Back to dashboard">
+      <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="2" width="4.5" height="4.5" rx="1"/><rect x="8.5" y="2" width="4.5" height="4.5" rx="1"/><rect x="2" y="8.5" width="4.5" height="4.5" rx="1"/><rect x="8.5" y="8.5" width="4.5" height="4.5" rx="1"/></svg>
+    </a>
+    <div class="avatar" id="topbar-avatar">?</div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">?</div>
+      <div style="flex:1;min-width:0">
+        <div class="sidebar-user-name" id="sidebar-name">Loading…</div>
+        <div style="margin-top:3px"><span class="sidebar-plan-badge" id="sidebar-plan">Free</span></div>
+      </div>
+    </div>
+
+    <div class="sb-section">Settings</div>
+    <a class="sb-item active" href="#profile" onclick="scrollTo('profile',this)">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="5" r="2.5"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5"/></svg>
+      Profile
+    </a>
+    <a class="sb-item" href="#notifications" onclick="scrollTo('notifications',this)">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 1a4 4 0 014 4v2l1 2H2l1-2V5a4 4 0 014-4zM5.5 11a1.5 1.5 0 003 0"/></svg>
+      Notifications
+    </a>
+    <a class="sb-item" href="billing.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="3" width="12" height="9" rx="1.5"/><path d="M1 6h12M4 9h2M8 9h2"/></svg>
+      Billing
+    </a>
+    <a class="sb-item" href="#plan" onclick="scrollTo('plan',this)">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="3" width="12" height="9" rx="1.5"/><path d="M1 6h12M4 9h2M8 9h2"/></svg>
+      Plan &amp; Billing
+    </a>
+    <a class="sb-item" href="#security" onclick="scrollTo('security',this)">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 1L2 3v4c0 3 2.2 5.4 5 6 2.8-.6 5-3 5-6V3L7 1z"/></svg>
+      Security
+    </a>
+    <div class="sb-divider"></div>
+    <a class="sb-item" href="community.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 1.5v2M7 10.5v2M1.5 7h2M10.5 7h2M3.2 3.2l1.4 1.4M9.4 9.4l1.4 1.4M3.2 10.8l1.4-1.4M9.4 4.6l1.4-1.4"/><circle cx="7" cy="7" r="2"/></svg>
+      Community Library
+    </a>
+    <a class="sb-item" href="dashboard.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9 2H5L2 5v4l3 3h4l3-3V5L9 2z"/><path d="M7 5v3M7 9.5v.5"/></svg>
+      Back to Dashboard
+    </a>
+    <div class="sb-divider"></div>
+    <div class="sb-section">Danger zone</div>
+    <a class="sb-item" href="#danger" onclick="scrollTo('danger',this)" style="color:var(--danger-text)">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="opacity:1"><path d="M7 1L1 12h12L7 1zM7 5v3M7 10v.5"/></svg>
+      Danger Zone
+    </a>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main-scroll">
+    <div class="main-inner">
+
+      <div class="page-header">
+        <h1 class="page-title">Profile &amp; Settings</h1>
+        <p class="page-sub">Manage your account, preferences, and billing.</p>
+      </div>
+
+      <!-- ── PROFILE ── -->
+      <div class="settings-section" id="profile">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Profile</div>
+            <div class="section-desc">Your public identity across more</div>
+          </div>
+        </div>
+        <div class="section-body">
+          <!-- Avatar -->
+          <div class="avatar-edit-row" style="margin-bottom:22px">
+            <div class="avatar-large" id="avatar-large-preview" onclick="document.getElementById('avatar-file-input').click()" title="Change photo">
+              <span id="avatar-large-initials">?</span>
+              <img id="avatar-large-img" src="" alt="" style="display:none">
+              <div class="avatar-large-overlay">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M14 3l1 1-9 9-2 1 1-2 9-9z"/><path d="M12.5 4.5l1 1"/></svg>
+              </div>
+            </div>
+            <div class="avatar-edit-info">
+              <div class="avatar-edit-name" id="avatar-display-name">…</div>
+              <div class="avatar-edit-email" id="avatar-display-email">…</div>
+              <div class="avatar-actions">
+                <button class="btn btn-secondary btn-sm" onclick="document.getElementById('avatar-file-input').click()">Upload photo</button>
+                <button class="btn btn-secondary btn-sm" id="remove-avatar-btn" onclick="removeAvatar()" style="display:none">Remove</button>
+              </div>
+            </div>
+            <input type="file" id="avatar-file-input" accept="image/*">
+          </div>
+
+          <!-- Name + Email -->
+          <div class="field-row" style="margin-bottom:16px">
+            <div class="field">
+              <label class="field-label" for="field-name">Full name</label>
+              <input type="text" id="field-name" class="field-input" placeholder="Your name" oninput="markDirty()">
+            </div>
+            <div class="field">
+              <label class="field-label" for="field-email">Email address</label>
+              <input type="email" id="field-email" class="field-input" placeholder="you@example.com" disabled>
+              <div class="field-hint">Email cannot be changed. <a href="mailto:hello@more.app" style="color:var(--accent)">Contact support</a></div>
+            </div>
+          </div>
+
+          <div class="field-row" style="margin-bottom:16px">
+            <div class="field">
+              <label class="field-label" for="field-username">Library username</label>
+              <input type="text" id="field-username" class="field-input" placeholder="yourname" maxlength="24" autocomplete="username" oninput="markDirty()">
+              <div class="field-hint">Public @handle for Library (3–24 letters, numbers, underscores). Required to publish.</div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="field-bio">Bio</label>
+              <input type="text" id="field-bio" class="field-input" placeholder="Short bio for your Library profile" maxlength="280" oninput="markDirty()">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── NOTIFICATIONS ── -->
+      <div class="settings-section" id="notifications">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Notifications</div>
+            <div class="section-desc">Choose what more notifies you about</div>
+          </div>
+        </div>
+        <div class="section-body" style="padding-top:8px;padding-bottom:8px">
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Comments &amp; mentions</div>
+              <div class="toggle-desc">When someone comments or @mentions you in a file</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="notif-comments" checked onchange="markDirty()">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Share &amp; collaboration</div>
+              <div class="toggle-desc">When a file is shared with you or access is changed</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="notif-shares" checked onchange="markDirty()">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Team activity</div>
+              <div class="toggle-desc">New members joining your team or invites accepted</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="notif-team" checked onchange="markDirty()">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Product updates</div>
+              <div class="toggle-desc">New features, improvements, and release notes</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="notif-product" onchange="markDirty()">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Marketing &amp; tips</div>
+              <div class="toggle-desc">Workflow tips, tutorials, and occasional promotions</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="notif-marketing" onchange="markDirty()">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PLAN & BILLING ── -->
+      <div class="settings-section" id="plan">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Plan &amp; Billing</div>
+            <div class="section-desc">Your current plan and usage</div>
+          </div>
+        </div>
+        <div class="section-body">
+          <div class="plan-card">
+            <span class="plan-badge free" id="plan-badge-el">Free</span>
+            <div>
+              <div class="plan-name" id="plan-name-el">Free Plan</div>
+              <div class="plan-desc" id="plan-desc-el">3 files, 1 workspace, community support</div>
+            </div>
+            <div class="plan-cta">
+              <button class="btn btn-accent" onclick="window.location.href='billing.html'">
+                Upgrade
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v7M3 4l3-3 3 3M2 10h8"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Usage -->
+          <div class="usage-row">
+            <div class="usage-label-row">
+              <span class="usage-label">Files</span>
+              <span class="usage-value" id="usage-files-label">0 / 3</span>
+            </div>
+            <div class="usage-track"><div class="usage-fill" id="usage-files-bar" style="width:0%"></div></div>
+          </div>
+          <div class="usage-row" style="margin-bottom:0">
+            <div class="usage-label-row">
+              <span class="usage-label">Storage</span>
+              <span class="usage-value" id="usage-storage-label">0 MB / 100 MB</span>
+            </div>
+            <div class="usage-track"><div class="usage-fill" id="usage-storage-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SECURITY ── -->
+      <div class="settings-section" id="security">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Security</div>
+            <div class="section-desc">Active sessions and sign-in methods</div>
+          </div>
+        </div>
+        <div class="section-body">
+          <div style="margin-bottom:18px">
+            <div class="field-label" style="margin-bottom:12px">Active sessions</div>
+            <div id="sessions-list">
+              <!-- current session (static) -->
+              <div class="session-row">
+                <div class="session-icon">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="3" width="12" height="9" rx="1.5"/><path d="M5 14h6M8 12v2"/></svg>
+                </div>
+                <div class="session-info">
+                  <div class="session-device" id="session-device">This browser</div>
+                  <div class="session-meta" id="session-meta">Current session</div>
+                </div>
+                <span class="session-current">Current</span>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="openRevokeAllModal()">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 2l8 8M10 2L2 10"/></svg>
+            Sign out all other sessions
+          </button>
+        </div>
+      </div>
+
+      <!-- ── DANGER ZONE ── -->
+      <div class="settings-section danger-section" id="danger">
+        <div class="section-head">
+          <div>
+            <div class="section-title" style="color:var(--danger-text)">Danger Zone</div>
+            <div class="section-desc">Irreversible actions — proceed carefully</div>
+          </div>
+        </div>
+        <div class="section-body" style="padding-top:8px;padding-bottom:8px">
+          <div class="danger-action">
+            <div>
+              <div class="danger-action-label">Export your data</div>
+              <div class="danger-action-desc">Download a copy of all your files and account data</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="exportData()">Export</button>
+          </div>
+          <div class="danger-action">
+            <div>
+              <div class="danger-action-label">Delete account</div>
+              <div class="danger-action-desc">Permanently delete your account, files, and all data</div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="openDeleteModal()">Delete account</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main-inner -->
+  </main>
+</div>
+
+<!-- SAVE BAR -->
+<div class="save-bar" id="save-bar">
+  <span class="save-bar-msg" id="save-bar-msg">You have unsaved changes</span>
+  <button class="btn btn-secondary" onclick="discardChanges()">Discard</button>
+  <button class="btn btn-primary" id="save-btn" onclick="saveChanges()">Save changes</button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MODAL: Revoke sessions -->
+<div class="modal-backdrop" id="revoke-modal">
+  <div class="modal">
+    <div class="modal-title">Sign out all other sessions?</div>
+    <div class="modal-desc">This will immediately revoke access from all devices except the one you're using right now.</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('revoke-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="revokeAllSessions()">Sign out others</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Delete account -->
+<div class="modal-backdrop" id="delete-modal">
+  <div class="modal">
+    <div class="modal-title" style="color:var(--danger)">Delete your account?</div>
+    <div class="modal-desc">This will permanently delete your account, all your files, and any teams you own. This cannot be undone.</div>
+    <div class="field" style="margin-bottom:20px">
+      <label class="field-label" for="delete-confirm-input">Type <strong>delete my account</strong> to confirm</label>
+      <input type="text" id="delete-confirm-input" class="field-input" placeholder="delete my account" oninput="checkDeleteConfirm()">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('delete-modal')">Cancel</button>
+      <button class="btn btn-danger" id="delete-confirm-btn" disabled onclick="deleteAccount()">Delete permanently</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const API = (() => {
+  const s = localStorage.getItem('more_api_base');
+  if (s) return s;
+  const h = window.location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+  return 'http://localhost:3001';
+})();
+const TOKEN = localStorage.getItem('more_api_token');
+if (!TOKEN) window.location.href = 'index.html';
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let USER = {};
+let dirty = false;
+let pendingAvatarDataUrl = null; // base64 selected but not yet saved
+let avatarRemoved = false;
+let saving = false;
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+(async function init() {
+  try {
+    const r = await api('/auth/me');
+    USER = r.user;
+    populateUI();
+    loadUsage();
+    detectBrowser();
+  } catch(e) {
+    if (e.message !== 'Auth error') showToast('Failed to load profile. Please refresh.');
+  }
+})();
+
+function populateUI() {
+  // Topbar avatar
+  renderAvatar('topbar-avatar', USER);
+  renderAvatar('sidebar-avatar', USER);
+  // Sidebar name
+  setEl('sidebar-name', USER.name || USER.email || '—');
+  // Big avatar
+  renderAvatarLarge();
+  // Display name / email under avatar
+  setEl('avatar-display-name', USER.name || '—');
+  setEl('avatar-display-email', USER.email || '—');
+  // Fields
+  document.getElementById('field-name').value = USER.name || '';
+  document.getElementById('field-email').value = USER.email || '';
+  document.getElementById('field-username').value = USER.username || '';
+  document.getElementById('field-bio').value = USER.bio || '';
+  // Notification prefs (stored locally — no backend prefs table yet)
+  const prefs = getNotifPrefs();
+  document.getElementById('notif-comments').checked  = prefs.comments;
+  document.getElementById('notif-shares').checked    = prefs.shares;
+  document.getElementById('notif-team').checked      = prefs.team;
+  document.getElementById('notif-product').checked   = prefs.product;
+  document.getElementById('notif-marketing').checked = prefs.marketing;
+}
+
+function renderAvatarLarge() {
+  const el  = document.getElementById('avatar-large-preview');
+  const img = document.getElementById('avatar-large-img');
+  const ini = document.getElementById('avatar-large-initials');
+  const url = pendingAvatarDataUrl || USER.avatar_url;
+  if (url) {
+    img.src = url; img.style.display = 'block'; ini.style.display = 'none';
+    document.getElementById('remove-avatar-btn').style.display = '';
+  } else {
+    img.style.display = 'none'; ini.style.display = '';
+    ini.textContent = initials(USER.name || USER.email || '?');
+    document.getElementById('remove-avatar-btn').style.display = 'none';
+  }
+}
+
+function renderAvatar(id, user) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (user.avatar_url) {
+    el.innerHTML = `<img src="${user.avatar_url}" alt="">`;
+  } else {
+    el.textContent = initials(user.name || user.email || '?');
+  }
+}
+
+function initials(str) {
+  return str.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+}
+
+function setEl(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+// ── AVATAR UPLOAD ─────────────────────────────────────────────────────────────
+document.getElementById('avatar-file-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 1 * 1024 * 1024) {
+    showToast('Photo must be under 1 MB.');
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    pendingAvatarDataUrl = ev.target.result;
+    avatarRemoved = false;
+    renderAvatarLarge();
+    markDirty();
+  };
+  reader.readAsDataURL(file);
+});
+
+function removeAvatar() {
+  pendingAvatarDataUrl = null;
+  avatarRemoved = true;
+  USER.avatar_url = null;
+  renderAvatarLarge();
+  markDirty();
+}
+
+// ── USAGE ─────────────────────────────────────────────────────────────────────
+async function loadUsage() {
+  try {
+    const r = await api('/files');
+    const count = (r.files || []).length;
+    const limit = 3;
+    const pct = Math.min((count / limit) * 100, 100);
+    setEl('usage-files-label', `${count} / ${limit}`);
+    const bar = document.getElementById('usage-files-bar');
+    bar.style.width = pct + '%';
+    if (pct >= 100) bar.classList.add('full');
+    else if (pct >= 70) bar.classList.add('warn');
+  } catch(_) {}
+}
+
+// ── NOTIFICATION PREFS (localStorage) ────────────────────────────────────────
+function getNotifPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem('more_notif_prefs') || '{}');
+    return {
+      comments:  p.comments  !== false,
+      shares:    p.shares    !== false,
+      team:      p.team      !== false,
+      product:   p.product   || false,
+      marketing: p.marketing || false,
+    };
+  } catch(e) { return { comments:true, shares:true, team:true, product:false, marketing:false }; }
+}
+
+function saveNotifPrefs() {
+  localStorage.setItem('more_notif_prefs', JSON.stringify({
+    comments:  document.getElementById('notif-comments').checked,
+    shares:    document.getElementById('notif-shares').checked,
+    team:      document.getElementById('notif-team').checked,
+    product:   document.getElementById('notif-product').checked,
+    marketing: document.getElementById('notif-marketing').checked,
+  }));
+}
+
+// ── DIRTY / SAVE BAR ──────────────────────────────────────────────────────────
+function markDirty() {
+  dirty = true;
+  document.getElementById('save-bar').classList.add('visible');
+}
+
+function discardChanges() {
+  pendingAvatarDataUrl = null;
+  avatarRemoved = false;
+  populateUI();
+  dirty = false;
+  document.getElementById('save-bar').classList.remove('visible');
+}
+
+async function saveChanges() {
+  if (saving) return;
+  const btn = document.getElementById('save-btn');
+  const name = document.getElementById('field-name').value.trim();
+  const username = document.getElementById('field-username').value.trim();
+  const bio = document.getElementById('field-bio').value.trim();
+
+  if (username && !/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
+    showToast('Username must be 3–24 letters, numbers, or underscores');
+    return;
+  }
+
+  saving = true;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving…';
+
+  try {
+    const body = {};
+    if (name) body.name = name;
+    if (username) body.username = username;
+    if (bio !== undefined) body.bio = bio;
+    if (pendingAvatarDataUrl) body.avatar_url = pendingAvatarDataUrl;
+    if (avatarRemoved) body.avatar_url = null;
+
+    if (Object.keys(body).length) {
+      const updated = await api('/auth/me', 'PATCH', body);
+      if (updated && updated.user) {
+        USER = updated.user;
+        // Never persist base64 to localStorage
+        const cached = JSON.parse(localStorage.getItem('more_user') || '{}');
+        cached.name = USER.name;
+        cached.username = USER.username || '';
+        cached.bio = USER.bio || '';
+        if (USER.avatar_url && !USER.avatar_url.startsWith('data:')) cached.avatar_url = USER.avatar_url;
+        else if (avatarRemoved) delete cached.avatar_url;
+        localStorage.setItem('more_user', JSON.stringify(cached));
+      }
+    }
+
+    saveNotifPrefs();
+    pendingAvatarDataUrl = null;
+    avatarRemoved = false;
+    populateUI();
+    dirty = false;
+    document.getElementById('save-bar').classList.remove('visible');
+    showToast('Changes saved');
+  } catch(e) {
+    showToast((e && e.message) || 'Failed to save — please try again.');
+  } finally {
+    saving = false;
+    btn.disabled = false;
+    btn.innerHTML = 'Save changes';
+  }
+}
+
+// ── BROWSER DETECTION ─────────────────────────────────────────────────────────
+function detectBrowser() {
+  const ua = navigator.userAgent;
+  let browser = 'Unknown browser';
+  if (ua.includes('Edg')) browser = 'Microsoft Edge';
+  else if (ua.includes('Chrome')) browser = 'Google Chrome';
+  else if (ua.includes('Firefox')) browser = 'Firefox';
+  else if (ua.includes('Safari')) browser = 'Safari';
+  const os = ua.includes('Windows') ? 'Windows' : ua.includes('Mac') ? 'macOS' : ua.includes('Linux') ? 'Linux' : 'Unknown OS';
+  setEl('session-device', `${browser} on ${os}`);
+  setEl('session-meta', 'Signed in · ' + new Date().toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }));
+}
+
+// ── SESSIONS ──────────────────────────────────────────────────────────────────
+function openRevokeAllModal() {
+  document.getElementById('revoke-modal').classList.add('open');
+}
+
+async function revokeAllSessions() {
+  try {
+    await api('/auth/logout', 'POST'); // logs out current session
+    showToast('All other sessions revoked.');
+    closeModal('revoke-modal');
+  } catch(e) { showToast('Could not revoke sessions.'); }
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportData() {
+  const apiBase = window._more_API_BASE || (window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin);
+  const token = localStorage.getItem('more_api_token');
+  if (!token) { showToast('Sign in required'); return; }
+  fetch(apiBase + '/auth/export', { headers: { Authorization: 'Bearer ' + token } })
+    .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
+    .then(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'more-export-' + (USER.email || 'account') + '.json';
+      a.click();
+      showToast('Full data export downloaded.');
+    })
+    .catch(() => showToast('Export failed.'));
+}
+
+// ── DELETE ACCOUNT ────────────────────────────────────────────────────────────
+function openDeleteModal() {
+  document.getElementById('delete-confirm-input').value = '';
+  document.getElementById('delete-confirm-btn').disabled = true;
+  document.getElementById('delete-confirm-btn').setAttribute('disabled', 'disabled');
+  document.getElementById('delete-modal').classList.add('open');
+  setTimeout(() => document.getElementById('delete-confirm-input').focus(), 50);
+}
+
+function checkDeleteConfirm() {
+  const raw = document.getElementById('delete-confirm-input').value || '';
+  const ok = raw.trim().toLowerCase() === 'delete my account';
+  const btn = document.getElementById('delete-confirm-btn');
+  btn.disabled = !ok;
+  if (ok) btn.removeAttribute('disabled');
+  else btn.setAttribute('disabled', 'disabled');
+}
+
+document.getElementById('delete-confirm-input')?.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    checkDeleteConfirm();
+    const btn = document.getElementById('delete-confirm-btn');
+    if (btn && !btn.disabled) deleteAccount();
+  }
+});
+
+async function deleteAccount() {
+  const btn = document.getElementById('delete-confirm-btn');
+  const input = document.getElementById('delete-confirm-input');
+  const phrase = ((input && input.value) || '').trim().toLowerCase();
+  if (phrase !== 'delete my account') {
+    showToast('Type “delete my account” to confirm.');
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute('disabled', 'disabled');
+    btn.textContent = 'Deleting…';
+  }
+  dirty = false;
+  try {
+    const res = await fetch(API + '/auth/me', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data && data.error) || ('Delete failed (' + res.status + ')'));
+    }
+    localStorage.clear();
+    sessionStorage.clear();
+    window.location.href = 'index.html';
+  } catch (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute('disabled');
+      btn.textContent = 'Delete permanently';
+    }
+    showToast((err && err.message) || 'Could not delete account');
+  }
+}
+
+// ── MODAL HELPERS ─────────────────────────────────────────────────────────────
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+document.querySelectorAll('.modal-backdrop').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ── SCROLL SPY ────────────────────────────────────────────────────────────────
+function scrollTo(id, clickedEl) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const main = document.getElementById('main-scroll');
+  main.scrollTo({ top: el.offsetTop - 80, behavior: 'smooth' });
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  if (clickedEl) clickedEl.classList.add('active');
+}
+
+// ── API HELPER ────────────────────────────────────────────────────────────────
+async function api(path, method = 'GET', body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const status = res.status;
+    if (status === 401 || status === 403) {
+      localStorage.removeItem('more_api_token');
+      window.location.href = status === 403 ? 'error.html?code=403' : 'login.html';
+      throw new Error('Auth error');
+    }
+    if (status === 429) { window.location.href = 'error.html?code=429'; throw new Error('Rate limited'); }
+    if (status === 500 || status === 502) { window.location.href = 'error.html?code=500'; throw new Error('Server error'); }
+    if (status === 503) { window.location.href = 'error.html?code=503'; throw new Error('Unavailable'); }
+    throw new Error((data && data.error) || ('API ' + status));
+  }
+  return data;
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+let _toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── UNSAVED CHANGES GUARD ─────────────────────────────────────────────────────
+window.addEventListener('beforeunload', e => {
+  if (dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+<script src="/js/error-handler.js"></script>
+</body>
+</html>

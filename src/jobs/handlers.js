@@ -1,0 +1,151 @@
+/**
+ * Job handlers registry (Phase D).
+ */
+
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const db = require('../lib/db');
+const { readCanvas } = require('../lib/canvas');
+const { unwrapMegstudioDoc } = require('../lib/megstudioCanvas');
+const {
+  buildDocumentHtml,
+  buildPrintDocumentHtml,
+} = require('../lib/megstudioExport');
+const { renderPdf } = require('../lib/megstudioPdfRender');
+const objectStorage = require('../lib/objectStorage');
+const { executeDeploy } = require('../lib/deployEngine');
+const { publishZip } = require('../lib/moreHost');
+
+function publicBase() {
+  return (process.env.MAGIC_LINK_BASE_URL || process.env.ASSET_BASE_URL || 'http://localhost:3001')
+    .replace(/\/$/, '');
+}
+
+async function handleMegstudioPdf(job) {
+  const payload = job.payload || {};
+  const fileId = job.file_id || payload.fileId;
+  if (!fileId) throw new Error('file_id required');
+
+  const file = await db.get(`SELECT * FROM files WHERE id = ?`, [fileId]);
+  if (!file) throw new Error('File not found');
+
+  const raw = await readCanvas(file.id);
+  const doc = unwrapMegstudioDoc(raw);
+  if (!doc) throw new Error('Not a Megstudio document');
+
+  const marks = !!payload.marks;
+  const impose = payload.impose === '2up' || payload.impose === 'booklet' ? payload.impose : '';
+  const preset = payload.preset || (doc.printExport && doc.printExport.preset) || '';
+  const subset = payload.subset !== false && payload.subset !== '0';
+  const bleed = doc.bleedSize != null ? doc.bleedSize : 9;
+  const creep = Math.max(0, Number(payload.creep) || (doc.pressPackage && doc.pressPackage.creep) || 0);
+  const pdfx = payload.pdfx === '1a' || payload.pdfx === '4' ? payload.pdfx : '';
+  const base = publicBase();
+  const exportOpts = { bleed, preset, subset, impose, creep };
+  const html = marks || impose || preset
+    ? buildPrintDocumentHtml(doc, file.name, base, Object.assign({ marks }, exportOpts))
+    : buildDocumentHtml(doc, file.name, base);
+
+  const pdf = await renderPdf(html, doc, {
+    marks: marks || !!impose,
+    bleed,
+    impose,
+    pdfx: pdfx || undefined,
+    forcePdfx: !!pdfx,
+    title: file.name,
+  });
+  if (!pdf) throw new Error('PDF engine unavailable (install Playwright chromium)');
+
+  const suffix = pdfx ? '-pdfx' + pdfx : (impose ? '-' + impose : (marks ? '-print' : ''));
+  const filename = (file.name || 'magazine').replace(/[^\w\-]+/g, '-').toLowerCase() + suffix + '.pdf';
+  const key = `jobs/${job.id}/${filename}`;
+  const stored = await objectStorage.putBuffer(pdf, key, 'application/pdf');
+
+  return {
+    url: stored.url,
+    key: stored.key,
+    filename,
+    content_type: 'application/pdf',
+  };
+}
+
+async function handleDeployProvider(job) {
+  const payload = job.payload || {};
+  const provider = payload.provider;
+  const zipKey = payload.zipKey;
+  const format = payload.format || 'html';
+  if (!provider) throw new Error('provider required');
+  if (!zipKey) throw new Error('zipKey required');
+  if (!job.user_id) throw new Error('user_id required');
+
+  const tmp = path.join(os.tmpdir(), `more-job-${job.id}.zip`);
+  try {
+    await objectStorage.getToFile(zipKey, tmp);
+    const result = await executeDeploy(job.user_id, provider, tmp, format);
+    return {
+      url: result.url,
+      deploy_id: result.id,
+      message: result.message,
+      provider,
+    };
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
+    try { await objectStorage.remove(zipKey); } catch (_) { /* ignore */ }
+  }
+}
+
+async function handleDeploymore(job) {
+  const payload = job.payload || {};
+  const zipKey = payload.zipKey;
+  if (!zipKey) throw new Error('zipKey required');
+  if (!job.user_id) throw new Error('user_id required');
+
+  const tmp = path.join(os.tmpdir(), `more-job-${job.id}.zip`);
+  try {
+    await objectStorage.getToFile(zipKey, tmp);
+    let title = payload.title || 'design';
+    if (payload.fileId) {
+      const file = await db.get(
+        `SELECT name FROM files WHERE id = ? AND owner_id = ?`,
+        [payload.fileId, job.user_id]
+      );
+      if (file?.name) title = file.name;
+    }
+    const result = await publishZip(job.user_id, tmp, {
+      fileId: payload.fileId || null,
+      title,
+    });
+    return {
+      url: result.url,
+      deploy_id: result.id,
+      slug: result.slug,
+      provider: 'more',
+    };
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
+    try { await objectStorage.remove(zipKey); } catch (_) { /* ignore */ }
+  }
+}
+
+const HANDLERS = {
+  'megstudio.pdf': handleMegstudioPdf,
+  'deploy.provider': handleDeployProvider,
+  'deploy.more': handleDeploymore,
+};
+
+async function runHandler(job) {
+  const fn = HANDLERS[job.type];
+  if (!fn) throw new Error(`Unknown job type: ${job.type}`);
+  return fn(job);
+}
+
+module.exports = {
+  HANDLERS,
+  runHandler,
+  handleMegstudioPdf,
+  handleDeployProvider,
+  handleDeploymore,
+};

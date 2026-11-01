@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentation — More</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&family=DM+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="index.html">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+  <div class="topbar-center"><strong>Documentation</strong></div>
+  <div class="topbar-right">
+    <a class="btn btn-sm" href="app.html">Open editor</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="account-sidebar"></aside>
+  <main class="main">
+    <div class="main-inner">
+      <h1 class="page-title">more docs</h1>
+      <p class="page-sub">Guides for designing, collaborating, and shipping from more.</p>
+
+    <div class="docs-nav" style="margin-bottom:12px">
+      <input type="search" id="docs-search" placeholder="Search docs…" class="btn" style="width:100%;max-width:320px;height:36px;text-align:left;padding:0 12px" oninput="filterDocs(this.value)" />
+    </div>
+    <nav class="docs-nav">
+        <a class="docs-pill active" href="#start">Getting started</a>
+        <a class="docs-pill" href="#canvas">Canvas</a>
+        <a class="docs-pill" href="#export">Export</a>
+        <a class="docs-pill" href="#collab">Collaboration</a>
+        <a class="docs-pill" href="#deploy">Deploy</a>
+        <a class="docs-pill" href="#billing">Billing</a>
+        <a class="docs-pill" href="/release-notes.html">Release notes</a>
+      </nav>
+
+      <section class="docs-section card card-body" id="start">
+        <h2>Getting started</h2>
+        <p>Create a free account, open the <a href="dashboard.html">dashboard</a>, and click <strong>New file</strong>. The editor opens at <code>app.html</code> with your artboard, layers panel, and property inspector.</p>
+        <ul>
+          <li><a href="onboarding.html">Workspace setup</a> — profile and workspace after signup</li>
+          <li><a href="templates.html">Templates</a> — start from a published layout</li>
+          <li>Press <code>?</code> in the editor for keyboard shortcuts</li>
+        </ul>
+      </section>
+
+      <section class="docs-section card card-body" id="canvas">
+        <h2>Canvas &amp; design</h2>
+        <p>more is a vector design surface with frames, components, variants, and responsive breakpoints.</p>
+        <ul>
+          <li><strong>Layers</strong> — left panel; drag to reorder, double-click to rename</li>
+          <li><strong>Inspect</strong> — topbar or <code>Ctrl+Shift+I</code> for CSS measurements</li>
+          <li><strong>Breakpoints</strong> — topbar toggle; export responsive CSS</li>
+          <li><strong>Version history</strong> — Help → Version history or <code>Ctrl+Alt+S</code> for snapshots</li>
+          <li><strong>AI assistant</strong> — Help → AI assistant (Pro); cleans exported code automatically</li>
+        </ul>
+      </section>
+
+      <section class="docs-section card card-body" id="export">
+        <h2>Export &amp; code</h2>
+        <p>The right panel <strong>Code</strong> tab generates HTML, CSS, React, or Tailwind. Use <strong>Export</strong> in the topbar for packaged ZIP output.</p>
+        <ul>
+          <li>Configure defaults in <a href="settings.html?panel=export">Settings → Export</a></li>
+          <li>Deploy directly via <a href="settings.html?panel=deploy-overview">Settings → Deploy</a> (Vercel, Netlify, GitHub Pages, Cloudflare)</li>
+        </ul>
+      </section>
+
+      <section class="docs-section card card-body" id="collab">
+        <h2>Sharing &amp; collaboration</h2>
+        <ul>
+          <li><strong>Share links</strong> — editor Share menu; viewers open <code>shared.html</code></li>
+          <li><strong>Comments</strong> — pin comments on canvas; team members get notifications</li>
+          <li><strong>Live sync</strong> — same room hash in URL; P2P when available</li>
+          <li><a href="team.html">Teams</a> — invite members and share team files</li>
+        </ul>
+      </section>
+
+      <section class="docs-section card card-body" id="deploy">
+        <h2>Deploy</h2>
+        <p>Connect a provider token in Settings, then deploy from the editor or settings deploy history. Admin deploy tools are available at <code>admin.html</code> for platform operators.</p>
+      </section>
+
+      <section class="docs-section card card-body" id="billing">
+        <h2>Plans &amp; billing</h2>
+        <p>Free includes 3 projects and 100 MB storage. Pro and Team add unlimited projects, AI, and collaboration features.</p>
+        <ul>
+          <li><a href="pricing.html">Pricing</a> — compare plans</li>
+          <li><a href="billing.html">Billing</a> — usage meters and subscription management</li>
+          <li><a href="profile.html#plan">Profile</a> — account overview</li>
+        </ul>
+      </section>
+
+      <section class="docs-section card card-body">
+        <h2>Support</h2>
+        <p>Report bugs via Help → Report a bug in the editor, or email <a href="mailto:support@more.design">support@more.design</a>.</p>
+        <p style="margin-top:10px"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+AccountPages.renderSidebar('docs');
+function filterDocs(q) {
+  const qq = (q || '').toLowerCase();
+  document.querySelectorAll('.docs-section').forEach(sec => {
+    const text = sec.textContent.toLowerCase();
+    sec.style.display = !qq || text.includes(qq) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

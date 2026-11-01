@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — More</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+  <style>
+    body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+    .checkout-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;max-width:440px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,0.08)}
+  </style>
+</head>
+<body>
+  <div class="checkout-box checkout-summary">
+    <h1 class="page-title" style="margin-bottom:8px">Checkout</h1>
+    <p class="page-sub" style="margin-bottom:20px" id="checkout-sub">Review your order</p>
+
+    <div id="preview-notice" class="notice notice-warn">Preview mode — no charge until Stripe is connected.</div>
+
+    <div class="docs-nav" style="margin-bottom:16px" id="billing-toggle">
+      <button type="button" class="docs-pill" data-b="monthly" onclick="setBilling('monthly')">Monthly</button>
+      <button type="button" class="docs-pill active" data-b="annual" onclick="setBilling('annual')">Annual (save 20%)</button>
+    </div>
+
+    <div class="checkout-line"><span>Plan</span><strong id="line-plan">Pro</strong></div>
+    <div class="checkout-line"><span>Billing</span><span id="line-billing">Annual</span></div>
+    <div class="checkout-line"><span>Subtotal</span><span id="line-price">$144/yr</span></div>
+    <div class="checkout-total"><span>Due today</span><span id="line-total">$0.00</span></div>
+
+    <button class="btn btn-primary" style="width:100%;margin-top:16px" id="btn-pay" onclick="confirmCheckout()">Continue to payment</button>
+    <button class="btn" style="width:100%;margin-top:8px" onclick="window.location.href='billing.html'">Cancel</button>
+  </div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+const AP = AccountPages;
+if (!AP.requireAuth()) throw new Error('auth');
+
+const params = new URLSearchParams(window.location.search);
+let plan = params.get('plan') || 'pro';
+let billing = params.get('billing') || 'annual';
+
+const PRICES = {
+  pro: { monthly: 15, annual: 144, label: 'Pro' },
+  team: { monthly: 35, annual: 348, label: 'Team' },
+};
+
+function setBilling(b) {
+  billing = b;
+  document.querySelectorAll('#billing-toggle .docs-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.b === b);
+  });
+  renderLines();
+}
+
+function renderLines() {
+  const meta = PRICES[plan] || PRICES.pro;
+  document.getElementById('line-plan').textContent = meta.label;
+  document.getElementById('line-billing').textContent = billing === 'monthly' ? 'Monthly' : 'Annual (save 20%)';
+  document.getElementById('line-price').textContent = billing === 'monthly' ? '$' + meta.monthly + '/mo' : '$' + meta.annual + '/yr';
+}
+renderLines();
+document.getElementById('line-total').textContent = '$0.00';
+
+async function confirmCheckout() {
+  const btn = document.getElementById('btn-pay');
+  btn.disabled = true;
+  btn.textContent = 'Processing…';
+  try {
+    const r = await AP.api('/billing/checkout', 'POST', { plan, billing });
+    if (r.mode === 'stripe' && r.url) {
+      window.location.href = r.url;
+      return;
+    }
+    window.location.href = 'checkout-success.html?plan=' + plan + '&preview=1';
+  } catch (e) {
+    AP.toast(e.message || 'Checkout failed');
+    btn.disabled = false;
+    btn.textContent = 'Continue to payment';
+  }
+}
+</script>
+</body>
+</html>

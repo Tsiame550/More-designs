@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Photolab — More</title>
+<link rel="stylesheet" href="/css/brand-logo.css">
+<link rel="stylesheet" href="/css/photolab.css?v=menu">
+<link rel="stylesheet" href="/css/loading.css">
+<link rel="stylesheet" href="/css/mobile-shell.css">
+<script src="/js/more-api-base.js"></script>
+<script src="/js/mobile-shell.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="dashboard.html#photolab" aria-label="More">
+    <span class="more-logo"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  </a>
+  <nav class="app-nav" aria-label="Tools">
+    <button type="button" class="nav-item" id="btn-back">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7.2 8 3l5 4.2V13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7.2z"/><path d="M6.5 14V9.5h3V14"/></svg>
+      Home
+    </button>
+    <a class="nav-item" href="app.html">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12.5 6.2 4.8l2.6 4.2L11 6.2 13.5 12.5"/></svg>
+      Design
+    </a>
+    <span class="nav-item is-on" id="nav-current">
+      <svg id="nav-icon-photo" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><circle cx="8" cy="8" r="2"/><path d="M6 3.5 6.6 2.4h2.8L10 3.5"/></svg>
+      <svg id="nav-icon-video" viewBox="0 0 16 16" aria-hidden="true" hidden><rect x="2" y="4" width="8.5" height="8" rx="1.4"/><path d="M10.5 7.2 14 5.4v5.2l-3.5-1.8z"/></svg>
+      <span id="nav-current-label">Photo</span>
+    </span>
+  </nav>
+  <label class="search">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.4 10.4 14 14"/></svg>
+    <input id="tool-search" type="search" placeholder="Search tools" autocomplete="off" />
+  </label>
+  <div class="top-actions">
+    <span id="save-status" class="status">Saved</span>
+    <button type="button" class="btn" id="btn-export-cancel" hidden>Cancel</button>
+    <button type="button" class="btn primary" id="btn-return-writer" hidden>Done / Return to Writer</button>
+    <div class="menu-wrap">
+      <button type="button" class="export-btn" id="btn-file-menu" aria-expanded="false" aria-controls="file-menu">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7"/><path d="M5.2 6.8 8 9.6l2.8-2.8"/><path d="M3 12.5h10"/></svg>
+        Export
+      </button>
+      <div class="menu" id="file-menu" hidden>
+        <button type="button" id="btn-upload">Open</button>
+        <button type="button" id="btn-library">Library</button>
+        <button type="button" id="btn-save-library">Save to Library</button>
+        <button type="button" id="btn-download">Download</button>
+        <button type="button" id="btn-download-flat">Download flat</button>
+        <button type="button" id="btn-ship-web">Web · long edge 1600</button>
+        <button type="button" id="btn-ship-social">Social · 4:5</button>
+        <button type="button" id="btn-ship-print">Print · 2:3</button>
+        <button type="button" id="btn-ship-pair">Social and print</button>
+        <button type="button" id="btn-frame-check">Check preview frame</button>
+        <button type="button" id="btn-delete" class="danger" disabled>Delete</button>
+      </div>
+    </div>
+  </div>
+</header>
+<input type="file" id="file-upload" class="visually-hidden" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v" />
+<div id="video-tools" hidden class="visually-hidden"></div>
+<main class="studio">
+  <nav class="rail" aria-label="Photo tools">
+    <button type="button" class="rail-btn is-on" data-pane="media" data-label="Media">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.4"/><path d="M4 16l4.5-3.5L12 16l2.5-2 5.5 4"/></svg>
+      Media
+    </button>
+    <button type="button" class="rail-btn" data-pane="looks" data-label="Looks">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l1.4 4.2L18 9.5l-3.4 2.6L15.8 16 12 13.6 8.2 16l1.2-3.9L6 9.5l4.6-1.3L12 4z"/></svg>
+      Looks
+    </button>
+    <button type="button" class="rail-btn" data-pane="frame" data-label="Frame">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v3M16 4h3v3M8 20H5v-3M16 20h3v-3"/></svg>
+      Frame
+    </button>
+    <button type="button" class="rail-btn" data-pane="local" data-label="Local">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 5v14"/></svg>
+      Local
+    </button>
+    <button type="button" class="rail-btn" data-pane="type" data-label="Type">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12M12 6v12"/></svg>
+      Type
+    </button>
+    <button type="button" class="rail-btn" data-pane="motion" data-label="Motion">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 7l5 5-5 5"/></svg>
+      Motion
+    </button>
+  </nav>
+  <aside class="browser">
+    <header class="browser-head">
+      <h2 id="browser-title">Media</h2>
+    </header>
+    <div class="browser-body">
+      <section class="pane" data-pane="media">
+        <div class="row">
+          <button type="button" class="btn" id="btn-open-proxy">Open</button>
+          <button type="button" class="btn" id="btn-library-proxy">Library</button>
+        </div>
+        <p class="pane-note">Open a photo or clip, or pick one you already saved.</p>
+        <div id="spine-recent-assets"></div>
+      </section>
+      <section class="pane" data-pane="looks" hidden>
+        <input id="look-name" class="look-name" placeholder="Name this look" maxlength="40" />
+        <div class="row">
+          <button type="button" class="btn" id="btn-save-look">Save look</button>
+        </div>
+        <select id="look-pick">
+          <option value="">Apply a saved look</option>
+        </select>
+        <div class="row">
+          <button type="button" class="btn" id="btn-rotate">Rotate 90°</button>
+          <button type="button" class="btn" id="btn-flip-h">Flip H</button>
+          <button type="button" class="btn" id="btn-flip-v">Flip V</button>
+        </div>
+        <p class="pane-note">A saved look stores the grade. Rotate and flip stay with the file.</p>
+        <div class="row" id="built-looks">
+          <button type="button" class="btn" data-built-look="editorial">Editorial</button>
+          <button type="button" class="btn" data-built-look="print">Print</button>
+          <button type="button" class="btn" data-built-look="night">Night</button>
+          <button type="button" class="btn" data-built-look="warm">Warm</button>
+          <button type="button" class="btn" data-built-look="cool">Cool</button>
+          <button type="button" class="btn" data-built-look="mono">Mono</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="btn-copy-grade">Copy grade</button>
+          <button type="button" class="btn" id="btn-paste-grade">Paste grade</button>
+        </div>
+        <input id="version-name" class="look-name" placeholder="Name this version" maxlength="40" />
+        <div class="row">
+          <button type="button" class="btn" id="btn-save-version">Save version</button>
+        </div>
+        <div id="version-list" hidden></div>
+      </section>
+      <section class="pane" data-pane="frame" hidden>
+        <div class="row">
+          <button type="button" class="btn" id="btn-crop">Crop</button>
+        </div>
+        <div class="row" id="ship-guides">
+          <button type="button" class="btn is-on" data-guide="">Guide off</button>
+          <button type="button" class="btn" data-guide="social">4:5 guide</button>
+          <button type="button" class="btn" data-guide="print">2:3 guide</button>
+        </div>
+        <p class="pane-note">The guide shows the social or print crop before you export.</p>
+        <div id="frame-tools" hidden>
+          <div class="row" id="frame-ratios">
+            <button type="button" class="btn frame-ratio is-on" data-ratio="0">Free</button>
+            <button type="button" class="btn frame-ratio" data-ratio="1">1:1</button>
+            <button type="button" class="btn frame-ratio" data-ratio="0.8">4:5</button>
+            <button type="button" class="btn frame-ratio" data-ratio="1.7778">16:9</button>
+            <button type="button" class="btn frame-ratio" data-ratio="0.5625">9:16</button>
+            <button type="button" class="btn frame-ratio" data-ratio="0.6667">Print</button>
+          </div>
+          <label>Straighten <span id="val-straighten">0</span><input type="range" id="sl-straighten" min="-45" max="45" step="0.1" value="0"/></label>
+          <p class="pane-note">Drag the box on the picture. Drag the dashed line to straighten.</p>
+          <div class="row">
+            <button type="button" class="btn primary" id="btn-frame-done">Done</button>
+            <button type="button" class="btn" id="btn-frame-cancel">Cancel</button>
+          </div>
+        </div>
+      </section>
+      <section class="pane" data-pane="local" hidden>
+        <div class="row" id="mask-kinds">
+          <button type="button" class="btn mask-kind is-on" data-kind="none">Off</button>
+          <button type="button" class="btn mask-kind" data-kind="linear">Linear</button>
+          <button type="button" class="btn mask-kind" data-kind="radial">Radial</button>
+        </div>
+        <div id="mask-tools" hidden>
+          <label>Place <span id="val-mask-place">34</span><input type="range" id="sl-mask-place" min="5" max="95" value="34"/></label>
+          <label>Size <span id="val-mask-size">46</span><input type="range" id="sl-mask-size" min="8" max="100" value="46"/></label>
+          <label>Feather <span id="val-mask-feather">28</span><input type="range" id="sl-mask-feather" min="0" max="80" value="28"/></label>
+          <label>Local exposure <span id="val-mask-exposure">0</span><input type="range" id="sl-mask-exposure" min="-100" max="100" value="0"/></label>
+          <label>Local temperature <span id="val-mask-temperature">0</span><input type="range" id="sl-mask-temperature" min="-100" max="100" value="0"/></label>
+          <p class="pane-note">The tint stays inside the mask while the clip plays. Drag the handle on the picture.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="btn-spot">Spot repair</button>
+          <button type="button" class="btn" id="btn-bg-remove">Remove background</button>
+        </div>
+        <div id="spot-tools" hidden>
+          <p class="pane-note">Click a mark on the photo. The repair stays a preview until you apply it.</p>
+          <div class="row">
+            <button type="button" class="btn primary" id="btn-spot-done">Done</button>
+            <button type="button" class="btn" id="btn-spot-cancel">Cancel</button>
+          </div>
+        </div>
+        <div id="cutout-tools" hidden>
+          <label>Edge <span id="val-edge">42</span><input type="range" id="sl-edge" min="8" max="90" value="42"/></label>
+          <p class="pane-note">Tighten the edge before you apply. On a clip this is the frame under the playhead.</p>
+        </div>
+      </section>
+      <section class="pane" data-pane="type" hidden>
+        <div class="row">
+          <button type="button" class="btn" id="btn-add-caption">Add caption</button>
+          <button type="button" class="btn" id="btn-add-logo">Add logo</button>
+        </div>
+        <input type="file" id="logo-upload" class="visually-hidden" accept="image/*" />
+        <div id="mark-tools" hidden>
+          <input id="mark-text" class="look-name" maxlength="160" placeholder="Caption" />
+          <label>Size <span id="val-mark-size">28</span><input type="range" id="sl-mark-size" min="12" max="96" value="28"/></label>
+          <label class="field">Color <input type="color" id="mark-color" value="#ffffff"/></label>
+          <div class="row">
+            <button type="button" class="btn" id="btn-mark-weight">Bold</button>
+            <button type="button" class="btn" id="btn-mark-align" data-align="left">Left</button>
+          </div>
+          <button type="button" class="btn" id="btn-mark-delete">Remove</button>
+          <p class="pane-note">The caption stays on the playing clip. Download flat burns it in. Return to Design keeps it as text.</p>
+        </div>
+      </section>
+      <section class="pane" data-pane="motion" id="motion-tools" hidden>
+        <div class="row">
+          <button type="button" class="btn" id="mot-off" data-mot="off">Off</button>
+          <button type="button" class="btn" id="mot-push" data-mot="push">Push in</button>
+          <button type="button" class="btn" id="mot-pan" data-mot="pan">Pan</button>
+        </div>
+        <div class="row" id="mot-dirs" hidden>
+          <button type="button" class="btn" data-dir="left">Left</button>
+          <button type="button" class="btn" data-dir="right">Right</button>
+          <button type="button" class="btn" data-dir="up">Up</button>
+          <button type="button" class="btn" data-dir="down">Down</button>
+        </div>
+        <label>Amount <span id="val-motion">18</span><input type="range" id="sl-motion" min="0" max="40" value="18"/></label>
+        <button type="button" class="btn" id="btn-motion-play">Play move</button>
+        <div id="motion-clip" hidden>
+          <label>Speed from <span id="val-span-from">0:00</span><input type="range" id="sl-span-from" min="0" max="1" step="0.01" value="0"/></label>
+          <label>Speed to <span id="val-span-to">off</span><input type="range" id="sl-span-to" min="0" max="1" step="0.01" value="0"/></label>
+          <label class="field">Span speed
+            <select id="sl-span-rate">
+              <option value="0.5">0.5×</option>
+              <option value="1">1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2" selected>2×</option>
+            </select>
+          </label>
+          <div class="row">
+            <button type="button" class="btn" id="btn-hold">Hold this frame</button>
+          </div>
+          <label>Hold <span id="val-hold">0s</span><input type="range" id="sl-hold" min="0" max="2" step="0.1" value="0"/></label>
+          <label>Reverse from <span id="val-rev-from">off</span><input type="range" id="sl-rev-from" min="0" max="1" step="0.01" value="0"/></label>
+          <label>Reverse to <span id="val-rev-to">off</span><input type="range" id="sl-rev-to" min="0" max="1" step="0.01" value="0"/></label>
+        </div>
+        <p class="pane-note">The push plays on the stage. Download and Return bake the same move into the clip.</p>
+      </section>
+    </div>
+  </aside>
+  <section class="stage-col">
+    <div class="stage-head">
+      <input id="doc-title" class="doc-title" value="Untitled photo" maxlength="120" />
+      <span id="stage-size" class="size-chip" hidden></span>
+    </div>
+    <div class="pending-bar">
+      <button type="button" class="btn primary" id="btn-apply-pending" hidden>Apply to picture</button>
+      <p class="pane-note" id="pending-label" hidden>This is a preview on the original. Apply writes a new picture. Undo steps back.</p>
+    </div>
+    <div class="stage-card" id="canvas-wrap" data-load-root>
+      <div id="stage-frame">
+        <img id="photo-canvas" alt="Photo preview" />
+        <video id="photo-video" playsinline preload="auto"></video>
+        <canvas id="video-view" aria-hidden="true"></canvas>
+        <img id="cutout-still" alt="" hidden />
+        <div id="stage-mask"></div>
+        <div id="mask-handle" hidden></div>
+        <div id="stage-vignette"></div>
+        <div id="mark-layer"></div>
+        <div id="ship-guide" hidden></div>
+        <div id="crop-layer" hidden>
+          <div id="crop-box">
+            <div id="crop-horizon" data-h="horizon"></div>
+            <i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i>
+            <i data-h="w"></i><i data-h="e"></i>
+            <i data-h="sw"></i><i data-h="s"></i><i data-h="se"></i>
+          </div>
+        </div>
+      </div>
+      <div class="empty" id="empty-hint">Open a photo or video to start editing</div>
+      <div class="sv-boot" data-sv-boot role="status" aria-live="polite">
+        <div class="sv-loading"><div class="sv-spinner sv-spinner--lg"></div><span>Opening photo…</span></div>
+      </div>
+    </div>
+    <div class="transport">
+      <div class="transport-side">
+        <button type="button" class="ghost-icon" id="btn-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button type="button" class="ghost-icon" id="btn-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
+      </div>
+      <button type="button" class="play-btn clip-only" id="btn-play">Play</button>
+      <div class="transport-time clip-only"><span id="val-time">0:00</span><span id="transport-dur"></span></div>
+    </div>
+    <div class="tl-card clip-only">
+      <div class="tl-head">
+        <span class="tl-tab">Timeline</span>
+        <p class="trim-label" id="trim-label">In 0:00 — Out end</p>
+      </div>
+      <label class="scrub"><input type="range" id="sl-time" min="0" max="0" step="0.01" value="0" aria-label="Time"/></label>
+      <div id="timeline" hidden>
+        <div id="filmstrip"></div>
+        <canvas id="tl-wave"></canvas>
+        <div id="tl-fade-in"></div>
+        <div id="tl-fade-out"></div>
+        <div id="tl-mute" hidden></div>
+        <div id="tl-dim-left"></div>
+        <div id="tl-dim-right"></div>
+        <div id="tl-split" hidden></div>
+        <button type="button" id="tl-in" aria-label="Trim in"></button>
+        <button type="button" id="tl-out" aria-label="Trim out"></button>
+        <div id="tl-playhead"></div>
+      </div>
+      <div class="row tl-actions">
+        <button type="button" class="btn" id="btn-trim-in">Set in</button>
+        <button type="button" class="btn" id="btn-trim-out">Set out</button>
+        <button type="button" class="btn" id="btn-split">Split</button>
+        <button type="button" class="btn" id="btn-lift">Lift frame</button>
+      </div>
+    </div>
+  </section>
+  <aside class="inspector">
+    <div class="insp-tabs" role="tablist">
+      <button type="button" class="insp-tab is-on" data-insp="adjust">Adjust</button>
+      <button type="button" class="insp-tab" data-insp="tone">Tone</button>
+      <button type="button" class="insp-tab clip-only" data-insp="sound">Sound</button>
+    </div>
+    <div class="insp-body">
+      <section class="insp-pane" data-insp="adjust">
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M3.2 12.8l1.4-1.4M11.4 4.6l1.4-1.4"/></svg>
+          <span class="dial-name">Brightness</span>
+          <span id="val-brightness">100</span>
+          <input type="range" id="sl-brightness" min="0" max="200" value="100"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.2"/><path d="M8 2.8v10.4a5.2 5.2 0 0 0 0-10.4z"/></svg>
+          <span class="dial-name">Contrast</span>
+          <span id="val-contrast">100</span>
+          <input type="range" id="sl-contrast" min="0" max="200" value="100"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2c2.2 2 3.4 3.8 3.4 5.8A3.4 3.4 0 1 1 4.6 8c0-2 1.2-3.8 3.4-5.8z"/></svg>
+          <span class="dial-name">Saturation</span>
+          <span id="val-saturation">100</span>
+          <input type="range" id="sl-saturation" min="0" max="200" value="100"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><circle cx="8" cy="8" r="5" opacity=".45"/></svg>
+          <span class="dial-name">Blur</span>
+          <span id="val-blur">0</span>
+          <input type="range" id="sl-blur" min="0" max="20" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="M8 3v10"/></svg>
+          <span class="dial-name">Grayscale</span>
+          <span id="val-grayscale">0</span>
+          <input type="range" id="sl-grayscale" min="0" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 0 11 4 4 0 0 1 0-11z"/></svg>
+          <span class="dial-name">Temperature</span>
+          <span id="val-temperature">0</span>
+          <input type="range" id="sl-temperature" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="8" r="3"/><circle cx="10" cy="8" r="3"/></svg>
+          <span class="dial-name">Tint</span>
+          <span id="val-tint">0</span>
+          <input type="range" id="sl-tint" min="-100" max="100" value="0"/>
+        </label>
+      </section>
+      <section class="insp-pane" data-insp="tone" hidden>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v2.2M8 12v2.2M1.8 8h2.2M12 8h2.2"/></svg>
+          <span class="dial-name">Exposure</span>
+          <span id="val-exposure">0</span>
+          <input type="range" id="sl-exposure" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5 8 4l5 7.5H3z"/></svg>
+          <span class="dial-name">Highlights</span>
+          <span id="val-highlights">0</span>
+          <input type="range" id="sl-highlights" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10L8 12 3 4.5z"/></svg>
+          <span class="dial-name">Shadows</span>
+          <span id="val-shadows">0</span>
+          <input type="range" id="sl-shadows" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M8 3.5v9"/></svg>
+          <span class="dial-name">Whites</span>
+          <span id="val-whites">0</span>
+          <input type="range" id="sl-whites" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5" fill="currentColor" stroke="none"/></svg>
+          <span class="dial-name">Blacks</span>
+          <span id="val-blacks">0</span>
+          <input type="range" id="sl-blacks" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12c2-4 3.2-6 5-6s3 2 5 6"/></svg>
+          <span class="dial-name">Vibrance</span>
+          <span id="val-vibrance">0</span>
+          <input type="range" id="sl-vibrance" min="-100" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 8 3l5 10M5.2 9h5.6"/></svg>
+          <span class="dial-name">Sharpen</span>
+          <span id="val-sharpen">0</span>
+          <input type="range" id="sl-sharpen" min="0" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="5.2"/></svg>
+          <span class="dial-name">Vignette</span>
+          <span id="val-vignette">0</span>
+          <input type="range" id="sl-vignette" min="0" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12c2-6 8-6 10 0"/></svg>
+          <span class="dial-name">Shadow tone</span>
+          <span id="val-splitShadow">0</span>
+          <input type="range" id="sl-splitShadow" min="0" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4"/></svg>
+          <span class="dial-name">Shadow hue</span>
+          <span id="val-splitShadowHue">200</span>
+          <input type="range" id="sl-splitShadowHue" min="0" max="360" value="200"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5c2 6 8 6 10 0"/></svg>
+          <span class="dial-name">Highlight tone</span>
+          <span id="val-splitHighlight">0</span>
+          <input type="range" id="sl-splitHighlight" min="0" max="100" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4"/></svg>
+          <span class="dial-name">Highlight hue</span>
+          <span id="val-splitHighlightHue">38</span>
+          <input type="range" id="sl-splitHighlightHue" min="0" max="360" value="38"/>
+        </label>
+      </section>
+      <section class="insp-pane clip-only" data-insp="sound" hidden>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6.5h2.2L9 4v8L5.7 9.5H3.5v-3zM11 6.2a3 3 0 0 1 0 3.6"/></svg>
+          <span class="dial-name">Volume</span>
+          <span id="val-volume">100</span>
+          <input type="range" id="sl-volume" min="0" max="100" value="100"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12c3-7 4-7 5-7s2 0 5 7"/></svg>
+          <span class="dial-name">Fade in</span>
+          <span id="val-fade-in">0s</span>
+          <input type="range" id="sl-fade-in" min="0" max="5" step="0.1" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5c3 7 4 7 5 7s2 0 5-7"/></svg>
+          <span class="dial-name">Fade out</span>
+          <span id="val-fade-out">0s</span>
+          <input type="range" id="sl-fade-out" min="0" max="5" step="0.1" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6.5h2.2L9 4v8L5.7 9.5H3.5v-3zM11 5.5l3.2 5M14.2 5.5 11 10.5"/></svg>
+          <span class="dial-name">Mute from</span>
+          <span id="val-mute-in">off</span>
+          <input type="range" id="sl-mute-in" min="0" max="1" step="0.01" value="0"/>
+        </label>
+        <label>
+          <svg class="dial-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8"/></svg>
+          <span class="dial-name">Mute to</span>
+          <span id="val-mute-out">off</span>
+          <input type="range" id="sl-mute-out" min="0" max="1" step="0.01" value="0"/>
+        </label>
+        <label class="field">Speed
+          <select id="sl-speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+        <p class="pane-note">Drag the ends of the strip. Play stops on the out frame. Fades and a mute span are heard while you play, and they stay in the downloaded clip.</p>
+      </section>
+    </div>
+    <footer class="insp-foot">
+      <button type="button" class="btn reset-btn" id="btn-reset">Reset adjustments</button>
+      <button type="button" class="btn" id="btn-compare">Hold to compare</button>
+    </footer>
+  </aside>
+</main>
+<div id="stage-menu" class="stage-menu" hidden role="menu"></div>
+<svg id="pl-grade-svg" aria-hidden="true">
+  <filter id="pl-grade" color-interpolation-filters="sRGB" x="-20%" y="-20%" width="140%" height="140%">
+    <feColorMatrix id="pl-grade-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+    <feComponentTransfer>
+      <feFuncR id="pl-grade-r" type="table" tableValues="0 1" />
+      <feFuncG id="pl-grade-g" type="table" tableValues="0 1" />
+      <feFuncB id="pl-grade-b" type="table" tableValues="0 1" />
+      <feFuncA type="identity" />
+    </feComponentTransfer>
+    <feColorMatrix id="pl-grade-vib" type="saturate" values="1" />
+    <feConvolveMatrix id="pl-grade-sharp" order="3" kernelMatrix="0 0 0 0 1 0 0 0 0" edgeMode="duplicate" preserveAlpha="true" />
+  </filter>
+</svg>
+<script src="/js/dialogs.js"></script>
+<script src="/js/photolab-handoff.js"></script>
+<script src="/js/more-library.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/more-spine.js"></script>
+<script src="/js/image-ops.js"></script>
+<script src="/js/photolab.js?v=handoff"></script>
+</body>
+</html>

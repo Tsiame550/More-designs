@@ -1,0 +1,324 @@
+/* ═══════════════════════════════════════════
+   SECONDARY TOOLBAR — replaces page-strip
+   Undo/redo, zoom, frame, grid, group tools
+═══════════════════════════════════════════ */
+
+#secondary-toolbar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--page-strip-h);
+  min-height: var(--page-strip-h);
+  max-height: var(--page-strip-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 8px;
+  gap: 0;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+  z-index: 9;
+  user-select: none;
+}
+
+/* ── Group of related buttons ── */
+.stb-group {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  height: 100%;
+}
+
+/* ── Separator ── */
+.stb-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+
+/* ── Base button ── */
+.stb-btn {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  font-family: var(--font-ui);
+  transition: background var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.stb-btn svg {
+  flex-shrink: 0;
+  stroke: currentColor;
+}
+
+.stb-btn:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.stb-btn.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ── Button with label ── */
+.stb-btn-label {
+  padding: 0 7px;
+  gap: 5px;
+}
+
+/* ── Zoom chip (percentage display) ── */
+.stb-zoom-chip {
+  height: 22px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  font-family: var(--font-code);
+  color: var(--text-primary);
+  min-width: 44px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.stb-zoom-chip:hover {
+  background: var(--surface-2);
+}
+
+/* ── Frame/size select ── */
+.stb-select {
+  height: 22px;
+  border: none;
+  background: transparent;
+  font-size: 11px;
+  font-family: var(--font-ui);
+  color: var(--text-secondary);
+  cursor: pointer;
+  outline: none;
+  padding: 0 2px;
+  border-radius: 4px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.stb-select:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+/* ── Live sync indicator ── */
+.stb-live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  color: var(--text-tertiary);
+  padding: 0 6px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.stb-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success, #22c55e);
+  flex-shrink: 0;
+}
+
+
+/* ═══════════════════════════════════════════
+   PAGES PANEL — in the left sidebar
+═══════════════════════════════════════════ */
+
+.pages-panel-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.pages-panel-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-family: var(--font-ui);
+  border: 1px solid transparent;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.pages-panel-item svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  opacity: 0.55;
+  transition: opacity var(--transition-fast);
+}
+
+.pages-panel-item:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.pages-panel-item:hover svg {
+  opacity: 0.8;
+}
+
+.pages-panel-item.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  border-color: transparent;
+}
+
+.pages-panel-item.active svg {
+  opacity: 1;
+}
+
+.pages-panel-item-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  outline: none;
+}
+
+.pages-panel-item-slug {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  margin-right: 4px;
+}
+
+.pages-panel-item-name[contenteditable="true"] {
+  background: var(--surface);
+  border-radius: 3px;
+  padding: 1px 4px;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.pages-panel-item-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
+}
+
+.pages-panel-item:hover .pages-panel-item-menu,
+.pages-panel-item.active .pages-panel-item-menu {
+  opacity: 1;
+}
+
+.pages-panel-item-menu:hover {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+
+.pages-panel-item-menu svg {
+  width: 11px;
+  height: 11px;
+  opacity: 1;
+}
+
+/* Page options dropdown (⋯) — fixed overlay on document.body */
+.page-ctx-menu {
+  position: fixed;
+  z-index: 10050;
+  min-width: 148px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: 12px;
+  color: var(--text-primary, #111);
+}
+
+.page-ctx-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--text-primary, #111);
+  line-height: 1.3;
+  user-select: none;
+}
+
+.page-ctx-item:hover {
+  background: var(--surface-2, #f3f4f6);
+}
+
+.page-ctx-item.danger {
+  color: var(--danger, #dc2626);
+}
+
+.page-ctx-item.danger:hover {
+  background: color-mix(in srgb, var(--danger, #dc2626) 10%, transparent);
+}
+
+.page-ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border, #e5e7eb);
+  list-style: none;
+  padding: 0;
+}
+
+/* Empty state */
+.pages-panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.pages-panel-empty svg {
+  stroke: var(--border-strong);
+  opacity: 0.6;
+}

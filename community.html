@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Library — More</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+  <link rel="stylesheet" href="/css/library.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+  <div class="topbar-center">Workspace / <strong>Library</strong></div>
+  <div class="topbar-right">
+    <a class="btn btn-sm" href="library.html">Components</a>
+    <a class="btn btn-sm btn-primary" href="app.html">Open Design</a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="account-sidebar"></aside>
+  <main class="main">
+    <div class="community-inner">
+
+      <div id="view-feed" class="community-feed">
+        <div class="community-masthead">
+          <div>
+            <h1 class="page-title">Library</h1>
+            <p class="page-sub">Work made in more by the people who ship it — open a piece, then use or remix it in your own editor.</p>
+          </div>
+          <a class="btn btn-primary" href="app.html" id="c-publish-cta">Publish your work</a>
+        </div>
+
+        <div class="community-toolbar">
+          <input class="community-search" id="c-search" type="search" placeholder="Search creations, creators…" />
+          <select class="community-search" id="c-sort" style="flex:0;min-width:130px">
+            <option value="recent">Recent</option>
+            <option value="trending">Trending</option>
+          </select>
+        </div>
+
+        <div class="community-tabs" id="c-tabs">
+          <button type="button" class="docs-pill active" data-tab="all">All</button>
+          <button type="button" class="docs-pill" data-tab="following">Following</button>
+          <button type="button" class="docs-pill" data-tab="saved">Saved</button>
+          <button type="button" class="docs-pill" data-tab="me">My Library</button>
+        </div>
+
+        <div id="c-creators" class="community-creators" hidden>
+          <div class="community-creators-label">Creators to follow</div>
+          <div class="community-creators-row" id="c-creators-row"></div>
+        </div>
+
+        <div class="docs-nav" id="c-cats"></div>
+        <div id="c-loading"></div>
+        <div class="community-grid" id="c-grid" style="display:none"></div>
+        <div id="c-empty" class="empty-state" style="display:none">
+          <h3 id="c-empty-title">Nothing here yet</h3>
+          <p id="c-empty-copy">Publish from Design with File → Add to Library. Templates and remixable work show Use / Remix on the detail page.</p>
+          <a class="btn btn-primary btn-sm" href="app.html" style="margin-top:12px" id="c-empty-cta">Open Design</a>
+        </div>
+      </div>
+
+      <div id="view-detail" class="community-detail">
+        <button type="button" class="btn btn-sm community-back" id="btn-back">← Back to Library</button>
+        <div class="community-detail-layout">
+          <div>
+            <div class="community-detail-cover" id="d-cover"></div>
+            <div class="community-live-preview" id="d-live-preview" hidden>
+              <div class="community-live-preview-label">Live preview</div>
+              <iframe id="d-preview-frame" class="community-preview-frame" title="Creation preview" sandbox="allow-same-origin allow-popups" loading="lazy"></iframe>
+            </div>
+          </div>
+          <div class="community-detail-side">
+            <div class="community-meta" id="d-cat"></div>
+            <h1 class="page-title" id="d-title">—</h1>
+            <p class="page-sub" id="d-desc"></p>
+            <div class="community-author" id="d-author"></div>
+            <div class="community-stats community-detail-stats" id="d-stats"></div>
+            <div class="community-actions" id="d-actions"></div>
+            <div class="community-comments">
+              <h2>Comments</h2>
+              <div id="d-comments"></div>
+              <div class="community-comment-compose">
+                <input class="community-search" id="d-comment-input" placeholder="Write a comment…" maxlength="2000" />
+                <button type="button" class="btn btn-primary btn-sm" id="d-comment-btn">Post</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-profile" class="community-detail">
+        <button type="button" class="btn btn-sm community-back" id="btn-back-profile">← Back to Library</button>
+        <div id="p-head" class="community-profile-wrap"></div>
+        <div class="community-grid" id="p-grid"></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<div class="community-modal-backdrop hidden" id="edit-creation-modal" aria-hidden="true">
+  <div class="community-modal" role="dialog" aria-labelledby="edit-creation-title">
+    <div class="community-modal-head">
+      <h2 id="edit-creation-title">Edit creation</h2>
+      <button type="button" class="btn btn-sm" id="btn-close-edit">Close</button>
+    </div>
+    <label class="community-field-label" for="edit-title">Title</label>
+    <input class="community-search" id="edit-title" maxlength="120" />
+    <label class="community-field-label" for="edit-desc">Description</label>
+    <textarea class="community-search" id="edit-desc" rows="3" maxlength="2000" style="height:auto;padding:10px 12px;resize:vertical"></textarea>
+    <label class="community-field-label" for="edit-category">Category</label>
+    <select class="community-search" id="edit-category"></select>
+    <label class="community-field-label" for="edit-vis">Visibility</label>
+    <select class="community-search" id="edit-vis">
+      <option value="public">Public</option>
+      <option value="unlisted">Unlisted</option>
+    </select>
+    <div class="community-edit-flags">
+      <label><input type="checkbox" id="edit-template" /> Template</label>
+      <label><input type="checkbox" id="edit-remix" /> Remixable</label>
+      <label><input type="checkbox" id="edit-portfolio" /> Portfolio</label>
+    </div>
+    <p class="community-modal-error" id="edit-error"></p>
+    <div class="community-modal-actions">
+      <button type="button" class="btn btn-sm" id="btn-cancel-edit">Cancel</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btn-save-edit">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/auth-bypass.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+(function () {
+  const AP = AccountPages;
+  const L = LoadingUI;
+  if (!AP.requireAuth()) return;
+  AP.renderSidebar('community');
+
+  const state = {
+    tab: 'all',
+    category: '',
+    sort: 'recent',
+    q: '',
+    meta: null,
+    detailId: null,
+    me: null,
+    editing: null,
+    profilePortfolio: false,
+  };
+
+  const CATEGORIES_FALLBACK = [
+    'Magazine','Poster','Presentation','Logo','Social','Photo',
+    'Illustration','UI','Website','Template','Brand','Other',
+  ];
+
+  function qs(sel) { return document.querySelector(sel); }
+
+  function isMe(userOrId) {
+    if (!state.me) return false;
+    if (!userOrId) return false;
+    if (typeof userOrId === 'string') return userOrId === state.me.id;
+    return userOrId.id === state.me.id;
+  }
+
+  function setTab(tab, syncHash) {
+    state.tab = tab || 'all';
+    qs('#c-tabs').querySelectorAll('.docs-pill').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === state.tab);
+    });
+    if (syncHash && state.tab === 'me' && location.hash.replace(/^#/, '') !== 'me') {
+      history.replaceState(null, '', '#me');
+    } else if (syncHash && state.tab !== 'me' && location.hash.replace(/^#/, '') === 'me') {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  }
+
+  function route() {
+    const h = location.hash.replace(/^#/, '');
+    if (h.indexOf('c/') === 0) {
+      showDetail(h.slice(2));
+    } else if (h.indexOf('u/') === 0) {
+      state.profilePortfolio = false;
+      showProfile(decodeURIComponent(h.slice(2)));
+    } else if (h === 'me') {
+      setTab('me', false);
+      showFeed();
+      loadFeed();
+    } else {
+      if (state.tab === 'me') setTab('all', false);
+      showFeed();
+      loadFeed();
+    }
+  }
+
+  function showFeed() {
+    qs('#view-feed').classList.remove('hidden');
+    qs('#view-detail').classList.remove('open');
+    qs('#view-profile').classList.remove('open');
+  }
+  function showDetailView() {
+    qs('#view-feed').classList.add('hidden');
+    qs('#view-detail').classList.add('open');
+    qs('#view-profile').classList.remove('open');
+  }
+  function showProfileView() {
+    qs('#view-feed').classList.add('hidden');
+    qs('#view-detail').classList.remove('open');
+    qs('#view-profile').classList.add('open');
+  }
+
+  function coverPlaceholder(c, extraClass) {
+    const title = (c && c.title) || (c && c.category) || 'Creation';
+    const meta = (c && c.category) || 'more Library';
+    return '<div class="community-cover-ph' + (extraClass ? ' ' + extraClass : '') + '">' +
+      '<div class="community-cover-ph-inner">' +
+      '<div class="community-cover-ph-title">' + AP.esc(title) + '</div>' +
+      '<div class="community-cover-ph-meta">' + AP.esc(meta) + '</div>' +
+      '</div></div>';
+  }
+
+  function coverHtml(c, cls) {
+    if (c.cover_url) {
+      return '<div class="' + cls + '"><img src="' + AP.esc(c.cover_url) + '" alt="" loading="lazy"></div>';
+    }
+    return '<div class="' + cls + '">' + coverPlaceholder(c) + '</div>';
+  }
+
+  function setDetailCover(c) {
+    const el = qs('#d-cover');
+    if (!el) return;
+    if (c.cover_url) {
+      el.innerHTML = '<img src="' + AP.esc(c.cover_url) + '?v=' + encodeURIComponent(c.updated_at || '') + '" alt="">';
+      const img = el.querySelector('img');
+      if (img) {
+        img.onerror = function () {
+          el.innerHTML = coverPlaceholder(c, 'community-cover-ph--tall');
+        };
+      }
+      return;
+    }
+    el.innerHTML = coverPlaceholder(c, 'community-cover-ph--tall');
+  }
+
+  async function setLivePreview(c) {
+    const wrap = qs('#d-live-preview');
+    const frame = qs('#d-preview-frame');
+    const cover = qs('#d-cover');
+    if (!wrap || !frame || !c || !c.id) return;
+    wrap.hidden = true;
+    frame.removeAttribute('srcdoc');
+    if (cover) cover.classList.remove('is-muted');
+
+    // Always try HTML preview — don't rely only on has_html_preview
+    // (flag may be missing if the API process hasn't restarted yet).
+    try {
+      const r = await AP.api('/community/creations/' + encodeURIComponent(c.id) + '/preview');
+      if (r && r.html) {
+        frame.srcdoc = r.html;
+        wrap.hidden = false;
+        if (cover) cover.classList.add('is-muted');
+        return;
+      }
+    } catch (_) {
+      /* no HTML preview available — keep cover */
+    }
+  }
+
+  function authorLabel(a) {
+    if (!a) return 'Creator';
+    if (a.username) return '@' + a.username;
+    return a.name || 'Creator';
+  }
+
+  function typeBadges(c) {
+    const bits = [];
+    if (c.is_template) bits.push('Template');
+    if (c.is_remixable) bits.push('Remix');
+    if (c.is_asset) bits.push('Asset');
+    if (c.is_portfolio) bits.push('Portfolio');
+    if (!bits.length && c.is_showcase) bits.push('Showcase');
+    return bits.join(' · ');
+  }
+
+  function renderCats() {
+    const cats = (state.meta && state.meta.categories) || CATEGORIES_FALLBACK;
+    const el = qs('#c-cats');
+    el.innerHTML = '<button type="button" class="docs-pill' + (!state.category ? ' active' : '') + '" data-cat="">All</button>' +
+      cats.map(function (c) {
+        return '<button type="button" class="docs-pill' + (state.category === c ? ' active' : '') + '" data-cat="' + AP.esc(c) + '">' + AP.esc(c) + '</button>';
+      }).join('');
+    el.querySelectorAll('[data-cat]').forEach(function (btn) {
+      btn.onclick = function () {
+        state.category = btn.getAttribute('data-cat') || '';
+        renderCats();
+        loadFeed();
+      };
+    });
+  }
+
+  function fillEditCategories() {
+    const sel = qs('#edit-category');
+    const cats = (state.meta && state.meta.categories) || CATEGORIES_FALLBACK;
+    sel.innerHTML = cats.map(function (c) {
+      return '<option value="' + AP.esc(c) + '">' + AP.esc(c) + '</option>';
+    }).join('');
+  }
+
+  function cardHtml(c, opts) {
+    opts = opts || {};
+    const mine = opts.mine || isMe(c.author_id) || isMe(c.author);
+    let actions = '<div class="community-card-actions" data-stop="1">' +
+      '<button type="button" class="community-chip' + (c.liked ? ' on' : '') + '" data-act="like" title="Like">' +
+      (c.liked ? 'Liked' : 'Like') + ' · ' + (c.likes_count || 0) + '</button>' +
+      '<button type="button" class="community-chip' + (c.saved ? ' on' : '') + '" data-act="save" title="Save">' +
+      (c.saved ? 'Saved' : 'Save') + '</button>' +
+      '</div>';
+    if (mine && opts.manage) {
+      actions += '<div class="community-card-manage" data-stop="1">' +
+        '<button type="button" class="btn btn-sm" data-act="edit">Edit</button>' +
+        '<button type="button" class="btn btn-sm" data-act="update">Update published</button>' +
+        '<button type="button" class="btn btn-sm" data-act="unpublish">Unpublish</button>' +
+        '</div>';
+    }
+    return '<div class="community-card" data-id="' + AP.esc(c.id) + '" role="button" tabindex="0">' +
+      coverHtml(c, 'community-cover') +
+      '<div class="community-body">' +
+      '<div class="community-meta"><span>' + AP.esc(c.category || '') + '</span><span>' + AP.esc(typeBadges(c)) + '</span></div>' +
+      '<div class="community-title">' + AP.esc(c.title) + '</div>' +
+      '<div class="community-author">' + AP.esc(authorLabel(c.author)) + '</div>' +
+      '<div class="community-stats">' + (c.likes_count || 0) + ' likes · ' + (c.saves_count || 0) + ' saves · ' + (c.views_count || 0) + ' views</div>' +
+      actions +
+      '</div></div>';
+  }
+
+  function emptyCopy() {
+    if (state.tab === 'following') {
+      return {
+        title: 'No posts from people you follow',
+        copy: 'Follow creators from a profile or creation detail, then check back here.',
+        cta: false,
+      };
+    }
+    if (state.tab === 'saved') {
+      return {
+        title: 'No saved creations',
+        copy: 'Save creations from the feed or detail page to find them here.',
+        cta: false,
+      };
+    }
+    if (state.tab === 'me') {
+      return {
+        title: 'Your Library is empty',
+        copy: 'Publish from Design with File → Add to Library. Then manage posts here.',
+        cta: true,
+      };
+    }
+    return {
+      title: 'Nothing published yet',
+      copy: 'Publish from Design with File → Add to Library. Work appears here for others to discover, use, and remix.',
+      cta: true,
+    };
+  }
+
+  async function loadCreators() {
+    const wrap = qs('#c-creators');
+    const row = qs('#c-creators-row');
+    if (!wrap || !row) return;
+    if (state.tab !== 'all') {
+      wrap.hidden = true;
+      return;
+    }
+    try {
+      const r = await AP.api('/community/creators?limit=12');
+      const list = r.creators || [];
+      if (!list.length) {
+        wrap.hidden = true;
+        return;
+      }
+      wrap.hidden = false;
+      row.innerHTML = list.map(function (u) {
+        const av = u.avatar_url
+          ? '<img src="' + AP.esc(u.avatar_url) + '" alt="">'
+          : '<div class="community-creator-ph">' + AP.esc((u.name || u.username || '?').slice(0, 1).toUpperCase()) + '</div>';
+        return '<div class="community-creator-chip" data-user="' + AP.esc(u.username) + '">' +
+          av +
+          '<a class="community-creator-meta" href="#u/' + encodeURIComponent(u.username) + '">' +
+          '<strong>@' + AP.esc(u.username) + '</strong>' +
+          '<span>' + (u.followers_count || 0) + ' followers · ' + (u.posts_window || 0) + ' new</span></a>' +
+          '<button type="button" class="community-creator-follow' + (u.is_following ? ' is-on' : '') + '" data-follow="' + AP.esc(u.username) + '">' +
+          (u.is_following ? 'Following' : 'Follow') + '</button></div>';
+      }).join('');
+      row.querySelectorAll('[data-follow]').forEach(function (btn) {
+        btn.onclick = async function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const uname = btn.getAttribute('data-follow');
+          try {
+            const x = await AP.api('/community/users/' + encodeURIComponent(uname) + '/follow', 'POST', {});
+            AP.toast(x.following ? 'Following' : 'Unfollowed');
+            loadCreators();
+          } catch (e) { AP.toast(e.message || 'Failed'); }
+        };
+      });
+    } catch (_) {
+      wrap.hidden = true;
+    }
+  }
+
+  async function loadFeed() {
+    const loading = qs('#c-loading');
+    const grid = qs('#c-grid');
+    const empty = qs('#c-empty');
+    loading.innerHTML = L.templateGrid ? L.templateGrid(6) : 'Loading…';
+    loading.style.display = 'block';
+    grid.style.display = 'none';
+    empty.style.display = 'none';
+
+    try {
+      if (state.tab === 'me') {
+        const r = await AP.api('/community/me');
+        renderList(r.creations || [], { manage: true, mine: true });
+        loadCreators();
+        return;
+      }
+      const params = new URLSearchParams();
+      params.set('sort', state.sort);
+      if (state.q) params.set('q', state.q);
+      if (state.category) params.set('category', state.category);
+      if (state.tab === 'following') params.set('following', '1');
+      if (state.tab === 'saved') params.set('saved', '1');
+      const r = await AP.api('/community/feed?' + params.toString());
+      renderList(r.creations || [], { manage: false });
+      loadCreators();
+    } catch (e) {
+      loading.innerHTML = '<div class="empty-state">' + AP.esc(e.message || 'Failed to load') + '</div>';
+    }
+  }
+
+  function bindCard(el, c, opts) {
+    el.onclick = function (ev) {
+      if (ev.target.closest('[data-stop]')) return;
+      location.hash = 'c/' + el.getAttribute('data-id');
+    };
+    el.onkeydown = function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        location.hash = 'c/' + el.getAttribute('data-id');
+      }
+    };
+    el.querySelectorAll('[data-act]').forEach(function (btn) {
+      btn.onclick = async function (ev) {
+        ev.stopPropagation();
+        const act = btn.getAttribute('data-act');
+        const id = el.getAttribute('data-id');
+        try {
+          if (act === 'like') {
+            const x = await AP.api('/community/creations/' + id + '/like', 'POST', {});
+            AP.toast(x.liked ? 'Liked' : 'Unliked');
+            loadFeed();
+          } else if (act === 'save') {
+            const x = await AP.api('/community/creations/' + id + '/save', 'POST', {});
+            AP.toast(x.saved ? 'Saved' : 'Removed from saved');
+            loadFeed();
+          } else if (act === 'edit') {
+            openEdit(c);
+          } else if (act === 'update') {
+            await updateSnapshot(id);
+          } else if (act === 'unpublish') {
+            await unpublish(id);
+          }
+        } catch (e) {
+          AP.toast(e.message || 'Failed');
+        }
+      };
+    });
+  }
+
+  function renderList(list, opts) {
+    opts = opts || {};
+    const loading = qs('#c-loading');
+    const grid = qs('#c-grid');
+    const empty = qs('#c-empty');
+    loading.style.display = 'none';
+    if (!list.length) {
+      grid.style.display = 'none';
+      const copy = emptyCopy();
+      qs('#c-empty-title').textContent = copy.title;
+      qs('#c-empty-copy').textContent = copy.copy;
+      qs('#c-empty-cta').style.display = copy.cta ? 'inline-flex' : 'none';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    grid.style.display = 'grid';
+    grid.innerHTML = list.map(function (c) { return cardHtml(c, opts); }).join('');
+    grid.querySelectorAll('.community-card').forEach(function (el, i) {
+      bindCard(el, list[i], opts);
+    });
+  }
+
+  async function showDetail(id) {
+    state.detailId = id;
+    showDetailView();
+    qs('#d-title').textContent = 'Loading…';
+    qs('#d-cover').innerHTML = '';
+    qs('#d-comments').innerHTML = '';
+    qs('#d-actions').innerHTML = '';
+    try {
+      const r = await AP.api('/community/creations/' + encodeURIComponent(id));
+      const c = r.creation;
+      qs('#d-title').textContent = c.title;
+      qs('#d-desc').textContent = c.description || '';
+      qs('#d-cat').textContent = (c.category || '') + (typeBadges(c) ? ' · ' + typeBadges(c) : '');
+      setDetailCover(c);
+      setLivePreview(c);
+      const a = c.author || {};
+      const mine = isMe(c.author_id) || isMe(a);
+      const av = a.avatar_url
+        ? '<img class="community-author-avatar" src="' + AP.esc(a.avatar_url) + '" alt="">'
+        : '<div class="community-author-avatar community-author-avatar-ph">' +
+          AP.esc((a.name || a.username || '?').slice(0, 1).toUpperCase()) + '</div>';
+      const authorLink = a.username
+        ? '<a href="#u/' + encodeURIComponent(a.username) + '">' + AP.esc(authorLabel(a)) + '</a>'
+        : AP.esc(authorLabel(a));
+      qs('#d-author').innerHTML =
+        '<div class="community-author-row">' + av +
+        '<div class="community-author">' + authorLink + '</div></div>';
+      qs('#d-stats').textContent =
+        (c.likes_count || 0) + ' likes · ' + (c.saves_count || 0) + ' saves · ' +
+        (c.comments_count || 0) + ' comments · ' + (c.views_count || 0) + ' views · ' +
+        (c.uses_count || 0) + ' uses';
+
+      let actions = '';
+      actions += '<button type="button" class="btn btn-sm" id="btn-like">' + (c.liked ? 'Liked' : 'Like') + '</button>';
+      actions += '<button type="button" class="btn btn-sm" id="btn-save">' + (c.saved ? 'Saved' : 'Save') + '</button>';
+      if (c.is_template) actions += '<button type="button" class="btn btn-sm btn-primary" id="btn-use">Use template</button>';
+      if (c.is_remixable) actions += '<button type="button" class="btn btn-sm btn-primary" id="btn-remix">Remix</button>';
+      if (a.username && !mine) {
+        actions += '<button type="button" class="btn btn-sm" id="btn-follow">' +
+          (c.following_author ? 'Following' : 'Follow') + '</button>';
+      }
+      if (mine) {
+        actions += '<button type="button" class="btn btn-sm" id="btn-edit">Edit</button>';
+        actions += '<button type="button" class="btn btn-sm" id="btn-update">Update published</button>';
+        actions += '<button type="button" class="btn btn-sm" id="btn-unpublish">Unpublish</button>';
+      }
+      actions += '<button type="button" class="btn btn-sm" id="btn-share">Copy link</button>';
+      qs('#d-actions').innerHTML = actions;
+
+      qs('#btn-like').onclick = async function () {
+        const x = await AP.api('/community/creations/' + id + '/like', 'POST', {});
+        AP.toast(x.liked ? 'Liked' : 'Unliked');
+        showDetail(id);
+      };
+      qs('#btn-save').onclick = async function () {
+        const x = await AP.api('/community/creations/' + id + '/save', 'POST', {});
+        AP.toast(x.saved ? 'Saved' : 'Removed from saved');
+        showDetail(id);
+      };
+      const useBtn = qs('#btn-use');
+      if (useBtn) useBtn.onclick = function () { materialize(id, 'use'); };
+      const remixBtn = qs('#btn-remix');
+      if (remixBtn) remixBtn.onclick = function () { materialize(id, 'remix'); };
+      const followBtn = qs('#btn-follow');
+      if (followBtn && a.username) {
+        followBtn.onclick = async function () {
+          const x = await AP.api('/community/users/' + encodeURIComponent(a.username) + '/follow', 'POST', {});
+          AP.toast(x.following ? 'Following' : 'Unfollowed');
+          showDetail(id);
+        };
+      }
+      const editBtn = qs('#btn-edit');
+      if (editBtn) editBtn.onclick = function () { openEdit(c); };
+      const updateBtn = qs('#btn-update');
+      if (updateBtn) updateBtn.onclick = function () { updateSnapshot(id).then(function () { showDetail(id); }); };
+      const unpubBtn = qs('#btn-unpublish');
+      if (unpubBtn) unpubBtn.onclick = function () { unpublish(id); };
+      qs('#btn-share').onclick = async function () {
+        const url = location.origin + location.pathname + '#c/' + id;
+        try { await navigator.clipboard.writeText(url); AP.toast('Link copied'); }
+        catch (_) { AP.toast(url); }
+      };
+
+      const cr = await AP.api('/community/creations/' + id + '/comments');
+      const comments = cr.comments || [];
+      qs('#d-comments').innerHTML = comments.length
+        ? comments.map(function (cm) {
+            return '<div class="community-comment"><strong>' + AP.esc(authorLabel(cm.author)) +
+              '</strong><p>' + AP.esc(cm.body) + '</p></div>';
+          }).join('')
+        : '<div class="community-comments-empty">No comments yet.</div>';
+    } catch (e) {
+      qs('#d-title').textContent = 'Not found';
+      qs('#d-desc').textContent = e.message || '';
+      AP.toast(e.message || 'Failed to load');
+    }
+  }
+
+  async function materialize(id, action) {
+    try {
+      AP.toast(action === 'use' ? 'Creating file…' : 'Remixing…');
+      const r = await AP.api('/community/creations/' + id + '/' + action, 'POST', {});
+      if (r.open) {
+        window.location.href = r.open;
+        return;
+      }
+      if (r.file && r.file.id) {
+        const kind = r.file.kind || 'design';
+        window.location.href = (kind === 'megstudio' ? 'megstudio.html' : 'app.html') + '#file=' + r.file.id;
+        return;
+      }
+      AP.toast('Created, but open URL missing');
+    } catch (e) {
+      AP.toast((e && e.message) || 'Failed');
+    }
+  }
+
+  function openEdit(c) {
+    state.editing = c;
+    fillEditCategories();
+    qs('#edit-title').value = c.title || '';
+    qs('#edit-desc').value = c.description || '';
+    qs('#edit-category').value = c.category || 'Other';
+    qs('#edit-vis').value = c.visibility === 'unlisted' ? 'unlisted' : 'public';
+    qs('#edit-template').checked = !!c.is_template;
+    qs('#edit-remix').checked = !!c.is_remixable;
+    qs('#edit-portfolio').checked = !!c.is_portfolio;
+    qs('#edit-error').textContent = '';
+    const modal = qs('#edit-creation-modal');
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeEdit() {
+    state.editing = null;
+    const modal = qs('#edit-creation-modal');
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  async function saveEdit() {
+    if (!state.editing) return;
+    const id = state.editing.id;
+    const err = qs('#edit-error');
+    err.textContent = '';
+    const title = qs('#edit-title').value.trim();
+    if (!title) {
+      err.textContent = 'Title is required.';
+      return;
+    }
+    try {
+      await AP.api('/community/creations/' + id, 'PATCH', {
+        title: title,
+        description: qs('#edit-desc').value.trim(),
+        category: qs('#edit-category').value,
+        visibility: qs('#edit-vis').value,
+        is_showcase: true,
+        is_template: qs('#edit-template').checked,
+        is_remixable: qs('#edit-remix').checked,
+        is_portfolio: qs('#edit-portfolio').checked,
+      });
+      AP.toast('Saved');
+      closeEdit();
+      if (location.hash.indexOf('c/') === 1 || location.hash.indexOf('#c/') === 0) showDetail(id);
+      else loadFeed();
+    } catch (e) {
+      err.textContent = e.message || 'Failed to save';
+    }
+  }
+
+  async function updateSnapshot(id) {
+    try {
+      AP.toast('Updating published snapshot…');
+      await AP.api('/community/creations/' + id, 'PATCH', { update_snapshot: true });
+      AP.toast('Published snapshot updated');
+    } catch (e) {
+      AP.toast(e.message || 'Could not update snapshot — is the source file still available?');
+      throw e;
+    }
+  }
+
+  async function unpublish(id) {
+    if (!await MoreDialog.confirm('Unpublish this creation? It will leave the Library feed.')) return;
+    try {
+      await AP.api('/community/creations/' + id, 'DELETE');
+      AP.toast('Unpublished');
+      location.hash = 'me';
+      setTab('me', false);
+      showFeed();
+      loadFeed();
+    } catch (e) {
+      AP.toast(e.message || 'Failed to unpublish');
+    }
+  }
+
+  async function showProfile(username) {
+    showProfileView();
+    qs('#p-head').innerHTML = 'Loading…';
+    qs('#p-grid').innerHTML = '';
+    try {
+      const path = '/community/users/' + encodeURIComponent(username) +
+        (state.profilePortfolio ? '?portfolio=1' : '');
+      const r = await AP.api(path);
+      const u = r.user;
+      const mine = isMe(u);
+      const avatar = u.avatar_url
+        ? '<img class="community-avatar" src="' + AP.esc(u.avatar_url) + '" alt="">'
+        : '<div class="community-avatar community-avatar-ph">' + AP.esc((u.name || u.username || '?').slice(0, 1).toUpperCase()) + '</div>';
+      let actions = '';
+      if (mine) {
+        actions = '<a class="btn btn-sm" href="profile.html">Edit profile</a>' +
+          (u.username ? '<a class="btn btn-sm" href="#me">My Library</a>' : '');
+      } else {
+        actions = '<button type="button" class="btn btn-sm" id="p-follow">' +
+          (u.is_following ? 'Following' : 'Follow') + '</button>';
+      }
+      qs('#p-head').innerHTML =
+        '<div class="community-profile-head">' + avatar +
+        '<div class="community-profile-meta"><h1 class="page-title">' + AP.esc(u.name || u.username) + '</h1>' +
+        '<div class="page-sub">@' + AP.esc(u.username) +
+        ' · ' + (u.followers_count || 0) + ' followers · ' + (u.following_count || 0) + ' following</div>' +
+        (u.bio ? '<p class="community-bio">' + AP.esc(u.bio) + '</p>' : '') +
+        '<div class="community-actions community-actions--flush">' + actions + '</div>' +
+        '<div class="community-profile-filters">' +
+        '<button type="button" class="docs-pill' + (!state.profilePortfolio ? ' active' : '') + '" id="p-filter-all">All</button>' +
+        '<button type="button" class="docs-pill' + (state.profilePortfolio ? ' active' : '') + '" id="p-filter-portfolio">Portfolio</button>' +
+        '</div></div></div>';
+      const followBtn = qs('#p-follow');
+      if (followBtn) {
+        followBtn.onclick = async function () {
+          const x = await AP.api('/community/users/' + encodeURIComponent(username) + '/follow', 'POST', {});
+          AP.toast(x.following ? 'Following' : 'Unfollowed');
+          showProfile(username);
+        };
+      }
+      qs('#p-filter-all').onclick = function () {
+        state.profilePortfolio = false;
+        showProfile(username);
+      };
+      qs('#p-filter-portfolio').onclick = function () {
+        state.profilePortfolio = true;
+        showProfile(username);
+      };
+      const list = r.creations || [];
+      qs('#p-grid').innerHTML = list.length ? list.map(function (c) { return cardHtml(c); }).join('') :
+        '<div class="empty-state">' + (state.profilePortfolio ? 'No portfolio pieces yet.' : 'No public creations yet.') + '</div>';
+      qs('#p-grid').querySelectorAll('.community-card').forEach(function (el, i) {
+        bindCard(el, list[i], {});
+      });
+    } catch (e) {
+      qs('#p-head').innerHTML = '<div class="empty-state">' + AP.esc(e.message) + '</div>';
+    }
+  }
+
+  qs('#btn-back').onclick = function () { location.hash = state.tab === 'me' ? 'me' : ''; };
+  qs('#btn-back-profile').onclick = function () { location.hash = ''; };
+  qs('#btn-close-edit').onclick = closeEdit;
+  qs('#btn-cancel-edit').onclick = closeEdit;
+  qs('#btn-save-edit').onclick = saveEdit;
+  qs('#edit-creation-modal').onclick = function (e) {
+    if (e.target === qs('#edit-creation-modal')) closeEdit();
+  };
+
+  qs('#c-tabs').querySelectorAll('[data-tab]').forEach(function (btn) {
+    btn.onclick = function () {
+      const tab = btn.getAttribute('data-tab');
+      setTab(tab, true);
+      if (tab === 'me') location.hash = 'me';
+      else if (location.hash.replace(/^#/, '') === 'me') location.hash = '';
+      else {
+        showFeed();
+        loadFeed();
+      }
+    };
+  });
+
+  qs('#c-sort').onchange = function () {
+    state.sort = qs('#c-sort').value;
+    loadFeed();
+  };
+
+  let searchT;
+  qs('#c-search').oninput = function () {
+    clearTimeout(searchT);
+    searchT = setTimeout(function () {
+      state.q = qs('#c-search').value.trim();
+      loadFeed();
+    }, 280);
+  };
+
+  qs('#d-comment-btn').onclick = async function () {
+    if (!state.detailId) return;
+    const body = qs('#d-comment-input').value.trim();
+    if (!body) return;
+    try {
+      await AP.api('/community/creations/' + state.detailId + '/comments', 'POST', { body: body });
+      qs('#d-comment-input').value = '';
+      showDetail(state.detailId);
+    } catch (e) { AP.toast(e.message); }
+  };
+
+  window.addEventListener('hashchange', route);
+
+  (async function boot() {
+    try {
+      const me = await AP.api('/auth/me');
+      state.me = me.user || null;
+    } catch (_) {
+      state.me = null;
+    }
+    try {
+      state.meta = await AP.api('/community/meta');
+    } catch (_) {
+      state.meta = { categories: CATEGORIES_FALLBACK };
+    }
+    renderCats();
+    route();
+  })();
+})();
+</script>
+</body>
+</html>

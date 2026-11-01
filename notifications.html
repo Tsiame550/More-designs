@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More — Notifications</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F5F5F5;--surface-3:#EEEEEE;
+  --surface-hover:#ECEAE4;--border:rgba(0,0,0,0.07);--border-md:rgba(0,0,0,0.11);
+  --border-strong:rgba(0,0,0,0.18);
+  --text-primary:#18180F;--text-secondary:#5C5A52;--text-tertiary:#9C9A91;
+  --accent:#000000;--accent-hover:#262626;--accent-dim:#F5F5F5;--accent-text:#000000;
+  --danger:#DC2626;--danger-dim:#FEF2F2;--danger-text:#991B1B;
+  --success:#166534;--success-bg:#DCFCE7;
+  --sidebar-w:220px;--topbar-h:54px;
+  --font:'Geist','Helvetica Neue',Arial,sans-serif;
+  --serif:'Fraunces',Georgia,serif;
+  --radius-sm:5px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.06);--shadow-md:0 2px 10px rgba(0,0,0,0.08);
+  --shadow-lg:0 4px 24px rgba(0,0,0,0.12);--transition:140ms ease;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:var(--font)}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:var(--topbar-h);z-index:100;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center}
+.topbar-brand{display:flex;align-items:center;gap:9px;padding:0 20px;height:100%;border-right:1px solid var(--border);flex-shrink:0;text-decoration:none;color:var(--text-primary)}
+.topbar-brand-name{font-size:14px;font-weight:600;letter-spacing:-0.01em}
+.topbar-center{flex:1;display:flex;align-items:center;padding:0 20px;gap:6px;font-size:13px;color:var(--text-tertiary)}
+.topbar-center svg{opacity:.5}
+.topbar-center span{color:var(--text-primary);font-weight:500}
+.topbar-right{display:flex;align-items:center;gap:8px;padding:0 16px;flex-shrink:0}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;user-select:none;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.icon-btn{width:32px;height:32px;border-radius:var(--radius-md);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:background var(--transition),color var(--transition)}
+.icon-btn:hover{background:var(--surface-2);color:var(--text-primary)}
+
+/* ── LAYOUT ── */
+.layout{display:flex;height:100vh;padding-top:var(--topbar-h)}
+
+/* ── SIDEBAR ── */
+.sidebar{width:var(--sidebar-w);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar::-webkit-scrollbar{width:4px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
+.sidebar-user{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.sidebar-avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0;overflow:hidden}
+.sidebar-avatar img{width:100%;height:100%;object-fit:cover}
+.sidebar-user-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-plan-badge{font-size:10px;font-weight:600;background:var(--accent-dim);color:var(--accent-text);padding:2px 7px;border-radius:20px}
+.sb-section{padding:16px 16px 4px;font-size:10px;font-weight:600;letter-spacing:0.08em;color:var(--text-tertiary);text-transform:uppercase}
+.sb-item{display:flex;align-items:center;gap:9px;padding:7px 16px;font-size:13px;color:var(--text-secondary);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-family:var(--font);transition:background var(--transition),color var(--transition);text-decoration:none}
+.sb-item:hover{background:var(--surface-2);color:var(--text-primary)}
+.sb-item.active{background:var(--surface-2);color:var(--text-primary);font-weight:500}
+.sb-item svg{flex-shrink:0;opacity:0.55}
+.sb-item.active svg{opacity:1}
+.sb-count{margin-left:auto;font-size:11px;color:var(--text-tertiary);background:var(--surface-3);padding:1px 6px;border-radius:20px}
+.sb-count.unread{background:var(--accent-dim);color:var(--accent-text)}
+.sb-divider{height:1px;background:var(--border);margin:6px 0}
+
+/* ── MAIN ── */
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.main::-webkit-scrollbar{width:6px}
+.main::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
+.main-inner{max-width:680px;margin:0 auto;padding:32px 32px 64px}
+
+/* ── PAGE HEADER ── */
+.page-header{margin-bottom:24px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.page-header-left{}
+.page-title{font-family:var(--serif);font-size:26px;font-weight:300;letter-spacing:-0.3px;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--text-tertiary)}
+.page-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-top:4px}
+
+/* ── FILTER TABS ── */
+.filter-row{display:flex;align-items:center;gap:2px;background:var(--surface-2);padding:3px;border-radius:var(--radius-md);width:fit-content;margin-bottom:20px}
+.filter-tab{padding:5px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;color:var(--text-secondary);cursor:pointer;border:none;background:none;font-family:var(--font);transition:background var(--transition),color var(--transition)}
+.filter-tab.active{background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow-sm)}
+
+/* ── NOTIFICATION LIST ── */
+.notif-list{display:flex;flex-direction:column;gap:1px}
+
+.notif-item{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);cursor:pointer;transition:background var(--transition),border-color var(--transition);position:relative}
+.notif-item:hover{background:var(--surface-2);border-color:var(--border-md)}
+.notif-item.unread{background:var(--surface)}
+.notif-item.unread::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:60%;background:var(--accent);border-radius:0 2px 2px 0}
+
+.notif-icon{width:34px;height:34px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.notif-icon.comment{background:rgba(99,102,241,0.1);color:#4F46E5}
+.notif-icon.share{background:rgba(16,185,129,0.1);color:#059669}
+.notif-icon.team{background:rgba(245,158,11,0.1);color:#D97706}
+.notif-icon.mention{background:rgba(193,68,14,0.1);color:var(--accent)}
+.notif-icon.version{background:rgba(100,116,139,0.1);color:#475569}
+.notif-icon.system{background:var(--surface-3);color:var(--text-tertiary)}
+
+.notif-body{flex:1;min-width:0}
+.notif-title{font-size:13px;font-weight:500;color:var(--text-primary);margin-bottom:2px;line-height:1.4}
+.notif-title b{font-weight:600}
+.notif-desc{font-size:12px;color:var(--text-secondary);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notif-time{font-size:11px;color:var(--text-tertiary);margin-top:4px}
+
+.notif-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;opacity:0;transition:opacity var(--transition)}
+.notif-item:hover .notif-actions{opacity:1}
+.notif-action-btn{width:26px;height:26px;border-radius:var(--radius-sm);border:none;background:var(--surface-2);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);transition:background var(--transition),color var(--transition)}
+.notif-action-btn:hover{background:var(--surface-3);color:var(--text-primary)}
+.notif-action-btn.danger:hover{background:var(--danger-dim);color:var(--danger)}
+
+/* ── LOAD MORE ── */
+.load-more-wrap{display:flex;justify-content:center;margin-top:20px}
+.btn-load-more{padding:8px 20px;border-radius:var(--radius-md);border:1px solid var(--border-md);background:var(--surface);font-family:var(--font);font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;transition:background var(--transition),border-color var(--transition)}
+.btn-load-more:hover{background:var(--surface-2);border-color:var(--border-strong)}
+.btn-load-more:disabled{opacity:0.4;cursor:not-allowed}
+
+/* ── SKELETON ── */
+.skel-notif{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);animation:pulse 1.4s ease infinite}
+.skel-icon{width:34px;height:34px;border-radius:var(--radius-md);background:var(--surface-3);flex-shrink:0}
+.skel-body{flex:1}
+.skel-line{height:12px;background:var(--surface-3);border-radius:4px;margin-bottom:6px}
+.skel-line.w80{width:80%}
+.skel-line.w55{width:55%}
+.skel-line.w35{width:35%}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.55}}
+
+/* ── EMPTY ── */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:60px 20px;text-align:center}
+.empty-icon{width:52px;height:52px;border-radius:var(--radius-xl);background:var(--surface-3);display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);margin-bottom:4px}
+.empty-title{font-size:15px;font-weight:500;color:var(--text-secondary)}
+.empty-sub{font-size:13px;color:var(--text-tertiary);max-width:280px;line-height:1.6}
+
+/* ── ACTION BUTTONS ── */
+.btn-ghost{display:flex;align-items:center;gap:6px;padding:0 12px;height:30px;border-radius:var(--radius-md);border:1px solid var(--border-md);background:var(--surface);font-family:var(--font);font-size:12px;font-weight:500;color:var(--text-secondary);cursor:pointer;transition:background var(--transition),border-color var(--transition),color var(--transition)}
+.btn-ghost:hover{background:var(--surface-2);border-color:var(--border-strong);color:var(--text-primary)}
+.btn-ghost:disabled{opacity:0.4;cursor:not-allowed}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text-primary);color:#fff;padding:10px 18px;border-radius:var(--radius-md);font-size:13px;font-weight:500;z-index:600;opacity:0;transition:opacity 0.2s ease,transform 0.2s ease;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:768px){
+  .sidebar{display:none}
+  .main-inner{padding:20px 16px 48px}
+  .page-header{flex-direction:column;gap:12px}
+  .page-actions{align-self:flex-start}
+  .topbar-brand-name{display:none}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a class="topbar-brand" href="dashboard.html">
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  </a>
+
+  <div class="topbar-center">
+    <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 2H3a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V3a1 1 0 00-1-1H8M5 1h3v2H5V1z"/></svg>
+    <a href="dashboard.html" style="color:var(--text-tertiary);text-decoration:none">Dashboard</a>
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 2l4 4-4 4"/></svg>
+    <span>Notifications</span>
+  </div>
+
+  <div class="topbar-right">
+    <div style="position:relative">
+      <div class="avatar" id="topbar-avatar" onclick="toggleAvatarMenu(event)" title="Account" style="cursor:pointer">?</div>
+      <div id="avatar-menu" style="display:none;position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:4px;min-width:180px;z-index:300">
+        <div style="padding:10px 12px 8px;border-bottom:1px solid var(--border);margin-bottom:4px">
+          <div style="font-size:13px;font-weight:500" id="avatar-menu-name">…</div>
+          <div style="font-size:11px;color:var(--text-tertiary)" id="avatar-menu-email">…</div>
+        </div>
+        <a href="profile.html" style="display:flex;align-items:center;gap:9px;padding:8px 12px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);text-decoration:none;transition:background var(--transition),color var(--transition)" onmouseover="this.style.background='var(--surface-2)';this.style.color='var(--text-primary)'" onmouseout="this.style.background='';this.style.color='var(--text-secondary)'">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="6.5" cy="4.5" r="2.5"/><path d="M1 12c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/></svg>
+          Profile &amp; Settings
+        </a>
+        <a href="team.html" style="display:flex;align-items:center;gap:9px;padding:8px 12px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);text-decoration:none;transition:background var(--transition),color var(--transition)" onmouseover="this.style.background='var(--surface-2)';this.style.color='var(--text-primary)'" onmouseout="this.style.background='';this.style.color='var(--text-secondary)'">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="4" r="2.5"/><circle cx="9.5" cy="4" r="1.8"/><path d="M1 12c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M9.5 7c1.5.3 2.5 1.4 2.5 3"/></svg>
+          Team
+        </a>
+        <div style="height:1px;background:var(--border);margin:4px 0"></div>
+        <button onclick="handleLogout()" style="display:flex;align-items:center;gap:9px;padding:8px 12px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);width:100%;border:none;background:none;cursor:pointer;font-family:var(--font);text-align:left;transition:background var(--transition)" onmouseover="this.style.background='var(--surface-2)';this.style.color='var(--text-primary)'" onmouseout="this.style.background='';this.style.color='var(--text-secondary)'">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 2H3a1 1 0 00-1 1v7a1 1 0 001 1h2M8 9l3-3-3-3M11 6H5"/></svg>
+          Sign out
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">?</div>
+      <div style="flex:1;min-width:0">
+        <div class="sidebar-user-name" id="sidebar-name">Loading…</div>
+        <div style="margin-top:3px"><span class="sidebar-plan-badge" id="sidebar-plan">Free</span></div>
+      </div>
+    </div>
+
+    <div class="sb-section">Navigation</div>
+    <a class="sb-item" href="dashboard.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg>
+      Dashboard
+    </a>
+    <a class="sb-item active" href="notifications.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 1a4 4 0 014 4v2l1 2H2l1-2V5a4 4 0 014-4zM5.5 11a1.5 1.5 0 003 0"/></svg>
+      Notifications
+      <span class="sb-count unread" id="sidebar-unread-count" style="display:none"></span>
+    </a>
+    <div class="sb-divider"></div>
+    <a class="sb-item" href="team.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="4.5" r="2.5"/><circle cx="10" cy="4.5" r="1.8"/><path d="M1 13c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M10 7.5c1.7.4 3 1.7 3 3.5"/></svg>
+      Team
+    </a>
+    <a class="sb-item" href="profile.html">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="5" r="2.5"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5"/></svg>
+      Profile &amp; Settings
+    </a>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="main-inner">
+
+      <div class="page-header">
+        <div class="page-header-left">
+          <h1 class="page-title">Notifications</h1>
+          <p class="page-sub" id="page-sub-text">Loading your notifications…</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn-ghost" id="btn-mark-all" onclick="markAllRead()" disabled title="Mark all as read">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3.5 3.5L11 2"/></svg>
+            Mark all read
+          </button>
+        </div>
+      </div>
+
+      <!-- FILTER TABS -->
+      <div class="filter-row" id="filter-row" style="display:none">
+        <button class="filter-tab active" onclick="setFilter('all', this)">All</button>
+        <button class="filter-tab" onclick="setFilter('unread', this)">Unread</button>
+        <button class="filter-tab" onclick="setFilter('comments', this)">Comments</button>
+        <button class="filter-tab" onclick="setFilter('team', this)">Team</button>
+        <button class="filter-tab" onclick="setFilter('shares', this)">Shares</button>
+      </div>
+
+      <!-- NOTIFICATION LIST -->
+      <div id="notif-skeleton">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="skel-notif"><div class="skel-icon"></div><div class="skel-body"><div class="skel-line w80"></div><div class="skel-line w55"></div><div class="skel-line w35"></div></div></div>
+          <div class="skel-notif"><div class="skel-icon"></div><div class="skel-body"><div class="skel-line w80"></div><div class="skel-line w55"></div><div class="skel-line w35"></div></div></div>
+          <div class="skel-notif"><div class="skel-icon"></div><div class="skel-body"><div class="skel-line w80"></div><div class="skel-line w55"></div><div class="skel-line w35"></div></div></div>
+        </div>
+      </div>
+
+      <div id="notif-list" class="notif-list" style="display:none"></div>
+
+      <div id="notif-empty" class="empty" style="display:none">
+        <div class="empty-icon">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M11 2a7 7 0 017 7v3l1.5 2.5h-17L4 12V9a7 7 0 017-7z"/><path d="M9 18a2 2 0 004 0"/></svg>
+        </div>
+        <div class="empty-title" id="empty-title">You're all caught up</div>
+        <div class="empty-sub" id="empty-sub">No notifications yet. Activity from your files, team, and collaborators will show here.</div>
+      </div>
+
+      <div class="load-more-wrap" id="load-more-wrap" style="display:none">
+        <button class="btn-load-more" id="btn-load-more" onclick="loadMore()">Load more</button>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/auth-bypass.js"></script>
+<script src="/js/account-pages.js"></script>
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const API = (() => {
+  const h = window.location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+  const m = document.querySelector('meta[name="more-api"]');
+  return m ? m.content : 'http://localhost:3001';
+})();
+
+let TOKEN = localStorage.getItem('more_api_token') || '';
+
+function redirectError(code) { window.location.href = 'error.html?code=' + code; }
+function handleFetchError(e, fallback) {
+  if (e && (e.name === 'TypeError' || e.name === 'NetworkError' || e.name === 'AbortError')) {
+    redirectError('503'); return;
+  }
+  if (typeof fallback === 'function') fallback(); else redirectError('500');
+}
+
+// ── AUTH GUARD ───────────────────────────────────────────────────────────────
+if (!TOKEN) { window.location.href = 'login.html'; }
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let USER = null;
+let ALL_NOTIFS = [];
+let FILTER = 'all';
+let CURSOR = null;  // next_before cursor for pagination
+let HAS_MORE = false;
+let LOADING = false;
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    const r = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    if (!r.ok) { redirectError(r.status === 401 || r.status === 403 ? String(r.status) : '500'); return; }
+    USER = (await r.json()).user;
+
+    renderUserUI();
+    await loadNotifications();
+  } catch (e) {
+    handleFetchError(e, () => {
+      showEmpty('Connection error', 'Could not reach server. Make sure the server is running.');
+    });
+  }
+}
+
+function renderUserUI() {
+  const ini = ((USER.name || USER.email) || '?')[0].toUpperCase();
+  renderAvatar('topbar-avatar', ini, USER.avatar_url);
+  renderAvatar('sidebar-avatar', ini, USER.avatar_url);
+  const sn = document.getElementById('sidebar-name');
+  if (sn) sn.textContent = USER.name || USER.email;
+  const mn = document.getElementById('avatar-menu-name');
+  const me = document.getElementById('avatar-menu-email');
+  if (mn) mn.textContent = USER.name || USER.email;
+  if (me) me.textContent = USER.email || '';
+  // Plan badge
+  const planBadge = document.getElementById('sidebar-plan');
+  if (planBadge && USER.plan) planBadge.textContent = USER.plan.charAt(0).toUpperCase() + USER.plan.slice(1);
+}
+
+function renderAvatar(id, ini, avatarUrl) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (avatarUrl) {
+    el.textContent = '';
+    el.style.background = 'none';
+    el.style.padding = '0';
+    const img = document.createElement('img');
+    img.src = avatarUrl;
+    img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
+    img.onerror = () => { el.removeChild(img); el.textContent = ini; el.style.background = ''; };
+    el.appendChild(img);
+  } else {
+    el.textContent = ini;
+  }
+}
+
+// ── LOAD NOTIFICATIONS ───────────────────────────────────────────────────────
+async function loadNotifications(cursor = null, append = false) {
+  if (LOADING) return;
+  LOADING = true;
+
+  const btnLoadMore = document.getElementById('btn-load-more');
+  if (btnLoadMore) btnLoadMore.disabled = true;
+
+  try {
+    let url = `${API}/notifications?limit=20`;
+    if (FILTER === 'unread') url += '&unread_only=true';
+    if (cursor) url += `&before=${encodeURIComponent(cursor)}`;
+
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+
+    if (!append) {
+      ALL_NOTIFS = data.notifications || [];
+    } else {
+      ALL_NOTIFS = [...ALL_NOTIFS, ...(data.notifications || [])];
+    }
+
+    CURSOR = data.next_before;
+    HAS_MORE = data.has_more;
+
+    updateUnreadBadge(data.unread_count);
+    renderNotifications();
+    updatePageSub(data.unread_count);
+
+    const markAllBtn = document.getElementById('btn-mark-all');
+    if (markAllBtn) markAllBtn.disabled = data.unread_count === 0;
+
+  } catch (e) {
+    handleFetchError(e, () => {
+      showEmpty('Could not load notifications', e.message || 'An unexpected error occurred.');
+    });
+  } finally {
+    LOADING = false;
+    if (btnLoadMore) btnLoadMore.disabled = false;
+  }
+}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function renderNotifications() {
+  const skeleton = document.getElementById('notif-skeleton');
+  const list = document.getElementById('notif-list');
+  const empty = document.getElementById('notif-empty');
+  const filterRow = document.getElementById('filter-row');
+  const loadMoreWrap = document.getElementById('load-more-wrap');
+
+  skeleton.style.display = 'none';
+  filterRow.style.display = 'flex';
+
+  // Filter client-side for type filters (server handles unread_only)
+  const filtered = filterNotifs(ALL_NOTIFS);
+
+  if (!filtered.length) {
+    list.style.display = 'none';
+    empty.style.display = 'flex';
+    loadMoreWrap.style.display = 'none';
+
+    const emptyTitle = document.getElementById('empty-title');
+    const emptySub = document.getElementById('empty-sub');
+    if (FILTER === 'unread') {
+      emptyTitle.textContent = "You're all caught up";
+      emptySub.textContent = 'No unread notifications. Great job staying on top of things!';
+    } else if (FILTER !== 'all') {
+      emptyTitle.textContent = 'No notifications here';
+      emptySub.textContent = `No ${FILTER} notifications yet.`;
+    } else {
+      emptyTitle.textContent = "You're all caught up";
+      emptySub.textContent = 'No notifications yet. Activity from your files, team, and collaborators will show here.';
+    }
+    return;
+  }
+
+  empty.style.display = 'none';
+  list.style.display = 'flex';
+  list.innerHTML = filtered.map(n => notifHTML(n)).join('');
+
+  // Load more
+  loadMoreWrap.style.display = HAS_MORE ? 'flex' : 'none';
+}
+
+function filterNotifs(notifs) {
+  if (FILTER === 'all' || FILTER === 'unread') return notifs;
+  if (FILTER === 'comments') return notifs.filter(n => ['comment', 'mention', 'comment_reply'].includes(n.type));
+  if (FILTER === 'team') return notifs.filter(n => ['team_invite', 'team_join', 'team_role_changed', 'invite_accepted'].includes(n.type));
+  if (FILTER === 'shares') return notifs.filter(n => ['file_shared', 'share_revoked'].includes(n.type));
+  return notifs;
+}
+
+function notifHTML(n) {
+  const { iconClass, iconSVG } = getIconMeta(n.type);
+  const { title, desc, link } = getNotifContent(n);
+  const timeStr = relativeTime(n.created_at);
+
+  return `
+    <div class="notif-item ${n.read ? '' : 'unread'}" id="notif-${n.id}" onclick="handleNotifClick('${n.id}', '${link || ''}')">
+      <div class="notif-icon ${iconClass}">${iconSVG}</div>
+      <div class="notif-body">
+        <div class="notif-title">${title}</div>
+        ${desc ? `<div class="notif-desc">${escHtml(desc)}</div>` : ''}
+        <div class="notif-time">${timeStr}</div>
+      </div>
+      <div class="notif-actions" onclick="event.stopPropagation()">
+        ${!n.read ? `
+        <button class="notif-action-btn" title="Mark as read" onclick="markOneRead('${n.id}')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3.5 3.5L11 2"/></svg>
+        </button>` : ''}
+        <button class="notif-action-btn danger" title="Delete" onclick="deleteNotif('${n.id}')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 3h10M4 3V2h4v1M5 6v3M7 6v3M2 3l.7 7.3A1 1 0 003.7 11h4.6a1 1 0 001-.7L10 3"/></svg>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function getIconMeta(type) {
+  const icons = {
+    comment: {
+      cls: 'comment',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h10a1 1 0 011 1v6a1 1 0 01-1 1H5l-3 2V3a1 1 0 011-1z"/></svg>'
+    },
+    comment_reply: {
+      cls: 'comment',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h10a1 1 0 011 1v6a1 1 0 01-1 1H5l-3 2V3a1 1 0 011-1z"/></svg>'
+    },
+    mention: {
+      cls: 'mention',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="2.5"/><path d="M9.5 7a2.5 2.5 0 001.5 2.3V7a4 4 0 10-1.2 2.9"/></svg>'
+    },
+    file_shared: {
+      cls: 'share',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9 4.5L12 7l-3 2.5M5 4.5L2 7l3 2.5M7 2v10"/></svg>'
+    },
+    share_revoked: {
+      cls: 'share',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9 4.5L12 7l-3 2.5M5 4.5L2 7l3 2.5M7 2v10"/></svg>'
+    },
+    team_invite: {
+      cls: 'team',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="4.5" r="2.5"/><circle cx="10" cy="4.5" r="1.8"/><path d="M1 13c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M10 7.5c1.7.4 3 1.7 3 3.5"/></svg>'
+    },
+    team_join: {
+      cls: 'team',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="4.5" r="2.5"/><circle cx="10" cy="4.5" r="1.8"/><path d="M1 13c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M10 7.5c1.7.4 3 1.7 3 3.5"/></svg>'
+    },
+    invite_accepted: {
+      cls: 'team',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="4.5" r="2.5"/><path d="M1 13c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M9 8l2 2 3-3"/></svg>'
+    },
+    team_role_changed: {
+      cls: 'team',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="4.5" r="2.5"/><path d="M2 13c0-2.8 2.2-5 5-5s5 2.2 5 5"/></svg>'
+    },
+    version_restore: {
+      cls: 'version',
+      svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 7a5 5 0 105-5H4M4 2L2 4l2 2"/></svg>'
+    },
+  };
+  const meta = icons[type] || {
+    cls: 'system',
+    svg: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="5.5"/><path d="M7 5v2.5L8.5 9"/></svg>'
+  };
+  return { iconClass: meta.cls, iconSVG: meta.svg };
+}
+
+function getNotifContent(n) {
+  const p = n.payload || {};
+  const actor = p.actor_name || p.actor_email || 'Someone';
+  const fileName = p.file_name || 'a file';
+  const teamName = p.team_name || 'your team';
+
+  switch (n.type) {
+    case 'comment':
+      return {
+        title: `<b>${escHtml(actor)}</b> commented on <b>${escHtml(fileName)}</b>`,
+        desc: p.comment_text || '',
+        link: p.file_id ? `app.html?file=${p.file_id}` : ''
+      };
+    case 'comment_reply':
+      return {
+        title: `<b>${escHtml(actor)}</b> replied to your comment on <b>${escHtml(fileName)}</b>`,
+        desc: p.comment_text || '',
+        link: p.file_id ? `app.html?file=${p.file_id}` : ''
+      };
+    case 'mention':
+      return {
+        title: `<b>${escHtml(actor)}</b> mentioned you in <b>${escHtml(fileName)}</b>`,
+        desc: p.comment_text || '',
+        link: p.file_id ? `app.html?file=${p.file_id}` : ''
+      };
+    case 'file_shared':
+      return {
+        title: `<b>${escHtml(actor)}</b> shared <b>${escHtml(fileName)}</b> with you`,
+        desc: p.access ? `Access level: ${p.access}` : '',
+        link: p.file_id ? `app.html?file=${p.file_id}` : ''
+      };
+    case 'share_revoked':
+      return {
+        title: `Access to <b>${escHtml(fileName)}</b> was revoked`,
+        desc: p.actor_name ? `By ${p.actor_name}` : '',
+        link: ''
+      };
+    case 'team_invite':
+      return {
+        title: `<b>${escHtml(actor)}</b> invited you to join <b>${escHtml(teamName)}</b>`,
+        desc: p.role ? `Role: ${p.role}` : '',
+        link: 'team.html'
+      };
+    case 'team_join':
+      return {
+        title: `<b>${escHtml(actor)}</b> joined <b>${escHtml(teamName)}</b>`,
+        desc: '',
+        link: 'team.html'
+      };
+    case 'invite_accepted':
+      return {
+        title: `<b>${escHtml(actor)}</b> accepted your invite to <b>${escHtml(teamName)}</b>`,
+        desc: '',
+        link: 'team.html'
+      };
+    case 'team_role_changed':
+      return {
+        title: `Your role in <b>${escHtml(teamName)}</b> was changed`,
+        desc: p.role ? `New role: ${p.role}` : '',
+        link: 'team.html'
+      };
+    case 'version_restore':
+      return {
+        title: `<b>${escHtml(fileName)}</b> was restored to an earlier version`,
+        desc: p.label ? `Version: ${p.label}` : '',
+        link: p.file_id ? `app.html?file=${p.file_id}` : ''
+      };
+    default:
+      return {
+        title: p.message || p.title || 'New notification',
+        desc: p.body || '',
+        link: p.link || ''
+      };
+  }
+}
+
+// ── ACTIONS ──────────────────────────────────────────────────────────────────
+async function handleNotifClick(id, link) {
+  const n = ALL_NOTIFS.find(x => x.id === id);
+  if (n && !n.read) await markOneRead(id);
+  if (link) window.location.href = link;
+}
+
+async function markOneRead(id) {
+  try {
+    const r = await fetch(`${API}/notifications/${id}/read`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${TOKEN}` }
+    });
+    if (!r.ok) throw new Error();
+
+    const n = ALL_NOTIFS.find(x => x.id === id);
+    if (n) n.read = true;
+
+    // Update item UI without full re-render
+    const el = document.getElementById(`notif-${id}`);
+    if (el) {
+      el.classList.remove('unread');
+      const markBtn = el.querySelector('.notif-action-btn:not(.danger)');
+      if (markBtn) markBtn.remove();
+    }
+
+    // Recount
+    const unreadCount = ALL_NOTIFS.filter(x => !x.read).length;
+    updateUnreadBadge(unreadCount);
+    updatePageSub(unreadCount);
+    const markAllBtn = document.getElementById('btn-mark-all');
+    if (markAllBtn) markAllBtn.disabled = unreadCount === 0;
+
+  } catch (e) {
+    toast('Could not mark notification as read');
+  }
+}
+
+async function markAllRead() {
+  const btn = document.getElementById('btn-mark-all');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch(`${API}/notifications/read`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}` }
+    });
+    if (!r.ok) throw new Error();
+    ALL_NOTIFS.forEach(n => n.read = true);
+    updateUnreadBadge(0);
+    updatePageSub(0);
+    renderNotifications();
+    toast('All notifications marked as read');
+  } catch (e) {
+    toast('Could not mark all as read');
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteNotif(id) {
+  try {
+    const r = await fetch(`${API}/notifications/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${TOKEN}` }
+    });
+    if (!r.ok) throw new Error();
+
+    ALL_NOTIFS = ALL_NOTIFS.filter(x => x.id !== id);
+    const unreadCount = ALL_NOTIFS.filter(x => !x.read).length;
+    updateUnreadBadge(unreadCount);
+    updatePageSub(unreadCount);
+    renderNotifications();
+    toast('Notification deleted');
+  } catch (e) {
+    toast('Could not delete notification');
+  }
+}
+
+async function loadMore() {
+  if (!HAS_MORE || LOADING) return;
+  await loadNotifications(CURSOR, true);
+}
+
+// ── FILTER ───────────────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  FILTER = f;
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+
+  if (f === 'unread') {
+    // Re-fetch from server for accurate unread-only list
+    ALL_NOTIFS = [];
+    CURSOR = null;
+    HAS_MORE = false;
+    document.getElementById('notif-list').style.display = 'none';
+    document.getElementById('notif-skeleton').style.display = 'block';
+    loadNotifications();
+  } else if (FILTER !== 'unread' || f === 'all') {
+    // Client-side filter from existing data
+    renderNotifications();
+  } else {
+    // Switching away from unread — reload all
+    ALL_NOTIFS = [];
+    CURSOR = null;
+    HAS_MORE = false;
+    document.getElementById('notif-list').style.display = 'none';
+    document.getElementById('notif-skeleton').style.display = 'block';
+    loadNotifications();
+  }
+}
+
+// ── UI HELPERS ───────────────────────────────────────────────────────────────
+function updateUnreadBadge(count) {
+  const badge = document.getElementById('sidebar-unread-count');
+  if (!badge) return;
+  if (count > 0) {
+    badge.textContent = count > 99 ? '99+' : count;
+    badge.style.display = '';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function updatePageSub(unreadCount) {
+  const sub = document.getElementById('page-sub-text');
+  if (!sub) return;
+  const total = ALL_NOTIFS.length;
+  if (unreadCount > 0) {
+    sub.textContent = `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`;
+  } else if (total > 0) {
+    sub.textContent = 'All caught up — no unread notifications.';
+  } else {
+    sub.textContent = 'No notifications yet.';
+  }
+}
+
+function showEmpty(title, sub) {
+  document.getElementById('notif-skeleton').style.display = 'none';
+  document.getElementById('notif-list').style.display = 'none';
+  document.getElementById('notif-empty').style.display = 'flex';
+  document.getElementById('empty-title').textContent = title;
+  document.getElementById('empty-sub').textContent = sub;
+}
+
+function relativeTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts.replace(' ', 'T') + 'Z');
+  const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────────
+let _toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ── AVATAR MENU ──────────────────────────────────────────────────────────────
+function toggleAvatarMenu(e) {
+  e.stopPropagation();
+  const m = document.getElementById('avatar-menu');
+  m.style.display = m.style.display === 'none' ? 'block' : 'none';
+}
+document.addEventListener('click', () => {
+  const m = document.getElementById('avatar-menu');
+  if (m) m.style.display = 'none';
+});
+
+// ── LOGOUT ───────────────────────────────────────────────────────────────────
+async function handleLogout() {
+  if (window.AccountPages && typeof AccountPages.signOut === 'function') {
+    AccountPages.signOut();
+    return;
+  }
+  window.location.href = 'login.html';
+}
+
+// ── KICK OFF ─────────────────────────────────────────────────────────────────
+init();
+</script>
+<script src="/js/error-handler.js"></script>
+</body>
+</html>

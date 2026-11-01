@@ -1,0 +1,781 @@
+/**
+ * autolayout.js — more Design Tool
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * CONCEPTS
+ * ─────────────────────────────────────────────────────────────────
+ *
+ * CONTAINER SIZING MODES (stored on the parent element)
+ *   el.alSizing = 'fixed'  — width/height are explicit px values (default)
+ *   el.alSizing = 'hug'    — container shrinks to tightly wrap its children
+ *
+ * CHILD SIZING MODES (stored per-child as child.alSizing)
+ *   child.alSizing = 'fixed'  — child keeps its own width/height (default)
+ *   child.alSizing = 'fill'   — child grows to fill remaining space (flex: 1)
+ *   child.alSizing = 'hug'    — child shrinks to fit its own content
+ *
+ * SPACING MODE (stored on parent as al.spacingMode)
+ *   'packed'        — children packed together, gap controls spacing
+ *   'space-between' — children spread to fill available space
+ *
+ * COUNTER-AXIS CHILD SIZING
+ *   child.alCounterSizing = 'fixed'   — keeps own size on cross-axis
+ *   child.alCounterSizing = 'stretch' — stretches to fill cross-axis
+ *
+ * ─────────────────────────────────────────────────────────────────
+ * HUG CONTENTS ALGORITHM
+ * ─────────────────────────────────────────────────────────────────
+ *  1. For each child: use child.width / child.height as its contribution
+ *  2. Sum along main axis + gaps + padding
+ *  3. Max along cross axis + padding
+ *  4. Write result back to el.width / el.height and update DOM
+ *
+ * ─────────────────────────────────────────────────────────────────
+ */
+
+const AutoLayout = (function () {
+
+  // ─── Apply flex styles to a container's inner element ───────────
+  /**
+   * Core CSS application. Called from canvas.js _applyAutoLayout.
+   * Returns true if auto layout is active.
+   */
+  function applyToContainer(innerEl, el) {
+    const al = el.autoLayout;
+    if (!al || !al.enabled) {
+      _clearContainerStyles(innerEl);
+      return false;
+    }
+
+    const dir          = al.direction    || 'row';
+    const gap          = al.gap          ?? 8;
+    const align        = al.align        || 'flex-start';
+    const spacingMode  = al.spacingMode  || 'packed';
+    const pad          = al.padding      || { top:0, right:0, bottom:0, left:0 };
+
+    // Justify: spacingMode overrides the justify select
+    const justify = spacingMode === 'space-between'
+      ? 'space-between'
+      : (al.justify || 'flex-start');
+
+    innerEl.style.display        = 'flex';
+    innerEl.style.flexDirection  = dir === 'column' ? 'column' : 'row';
+    innerEl.style.flexWrap       = dir === 'row-wrap' ? 'wrap' : 'nowrap';
+    innerEl.style.gap            = gap + 'px';
+    innerEl.style.alignItems     = align;
+    innerEl.style.justifyContent = justify;
+    innerEl.style.padding        = `${pad.top||0}px ${pad.right||0}px ${pad.bottom||0}px ${pad.left||0}px`;
+    innerEl.style.boxSizing      = 'border-box';
+    innerEl.style.overflow       = el.clipContent === false ? 'visible' : 'hidden';
+    innerEl.style.position       = 'relative';
+
+    return true;
+  }
+
+  function _clearContainerStyles(innerEl) {
+    innerEl.style.display        = '';
+    innerEl.style.flexDirection  = '';
+    innerEl.style.flexWrap       = '';
+    innerEl.style.gap            = '';
+    innerEl.style.alignItems     = '';
+    innerEl.style.justifyContent = '';
+    innerEl.style.padding        = '';
+    innerEl.style.boxSizing      = '';
+  }
+
+  // ─── Apply flex-item styles to a child element ──────────────────
+  /**
+   * Called when rendering each child inside an auto layout container.
+   * Applies flexGrow/flexShrink/flexBasis and cross-axis stretch.
+   */
+  function applyToChild(childDom, child, parentEl) {
+    const al = parentEl.autoLayout;
+    if (!al || !al.enabled) {
+      // Not in auto layout — keep absolute positioning
+      childDom.style.flexGrow    = '';
+      childDom.style.flexShrink  = '';
+      childDom.style.flexBasis   = '';
+      childDom.style.alignSelf   = '';
+      childDom.style.width       = child.width  + 'px';
+      childDom.style.height      = child.height + 'px';
+      childDom.style.position    = 'absolute';
+      childDom.style.left        = child.x + 'px';
+      childDom.style.top         = child.y + 'px';
+      return;
+    }
+
+    const dir        = al.direction || 'row';
+    const isRow      = dir !== 'column';
+    const sizing     = child.alSizing        || 'fixed';
+    const counterSz  = child.alCounterSizing || 'fixed';
+
+    // In auto layout, children are flex items — no absolute positioning
+    childDom.style.position = 'relative';
+    childDom.style.left     = '';
+    childDom.style.top      = '';
+    childDom.style.flexShrink = '0';
+
+    // Main-axis sizing
+    if (sizing === 'fill') {
+      childDom.style.flexGrow  = '1';
+      childDom.style.flexBasis = '0';
+      if (isRow) {
+        childDom.style.width  = '0'; // flexBasis overrides
+        childDom.style.height = child.height + 'px';
+      } else {
+        childDom.style.height = '0';
+        childDom.style.width  = child.width + 'px';
+      }
+    } else if (sizing === 'hug') {
+      childDom.style.flexGrow  = '0';
+      childDom.style.flexBasis = 'auto';
+      if (isRow) {
+        childDom.style.width  = 'fit-content';
+        childDom.style.height = child.height + 'px';
+      } else {
+        childDom.style.height = 'fit-content';
+        childDom.style.width  = child.width + 'px';
+      }
+    } else {
+      // fixed
+      childDom.style.flexGrow  = '0';
+      childDom.style.flexBasis = 'auto';
+      childDom.style.width     = child.width  + 'px';
+      childDom.style.height    = child.height + 'px';
+    }
+
+    // Cross-axis sizing
+    if (counterSz === 'stretch') {
+      childDom.style.alignSelf = 'stretch';
+      if (isRow) childDom.style.height = '';
+      else        childDom.style.width  = '';
+    } else {
+      childDom.style.alignSelf = '';
+    }
+  }
+
+  // ─── Hug contents: compute and write back el.width/height ───────
+  /**
+   * For a container with alSizing='hug', measure its children and
+   * update the element's width/height in State. Called after any
+   * child change or on toggle.
+   */
+  function hugContainer(elId) {
+    const el = State.getElement(elId);
+    if (!el || !el.autoLayout || !el.autoLayout.enabled) return;
+    if (el.alSizing !== 'hug') return;
+
+    const al       = el.autoLayout;
+    const dir      = al.direction || 'row';
+    const isRow    = dir !== 'column';
+    const gap      = al.gap ?? 8;
+    const pad      = al.padding || { top:0, right:0, bottom:0, left:0 };
+    const padH     = (pad.left||0) + (pad.right||0);
+    const padV     = (pad.top||0)  + (pad.bottom||0);
+    const children = el.children || [];
+
+    if (children.length === 0) {
+      State.updateElementSilent(elId, { width: padH || 40, height: padV || 40 });
+      return;
+    }
+
+    let mainSize = 0, crossSize = 0;
+    const gapTotal = Math.max(0, children.length - 1) * gap;
+
+    children.forEach(child => {
+      const cw = child.width  || 0;
+      const ch = child.height || 0;
+      if (isRow) {
+        mainSize  += cw;
+        crossSize  = Math.max(crossSize, ch);
+      } else {
+        mainSize  += ch;
+        crossSize  = Math.max(crossSize, cw);
+      }
+    });
+
+    mainSize += gapTotal;
+
+    const newWidth  = isRow  ? mainSize + padH : crossSize + padH;
+    const newHeight = isRow  ? crossSize + padV : mainSize + padV;
+
+    State.updateElement(elId, { width: newWidth, height: newHeight });
+  }
+
+  // ─── Enable auto layout on an element ───────────────────────────
+  /**
+   * Called when user toggles auto layout ON.
+   * Intelligently sets defaults based on existing children layout.
+   */
+  function enable(elId) {
+    const el = State.getElement(elId);
+    if (!el) return;
+
+    State.pushHistory();
+
+    // Detect direction from children position distribution
+    const children = el.children || [];
+    let direction = 'row';
+    if (children.length >= 2) {
+      const c0 = children[0], c1 = children[1];
+      const dx = Math.abs((c1.x + c1.width/2) - (c0.x + c0.width/2));
+      const dy = Math.abs((c1.y + c1.height/2) - (c0.y + c0.height/2));
+      direction = dy > dx ? 'column' : 'row';
+    }
+
+    // Detect gap from children
+    let gap = 8;
+    if (children.length >= 2) {
+      const sorted = [...children].sort((a, b) =>
+        direction === 'column' ? a.y - b.y : a.x - b.x);
+      if (direction === 'row') {
+        gap = Math.round(Math.max(0, sorted[1].x - (sorted[0].x + sorted[0].width)));
+      } else {
+        gap = Math.round(Math.max(0, sorted[1].y - (sorted[0].y + sorted[0].height)));
+      }
+    }
+
+    // Detect padding from first child position
+    let padding = { top:0, right:0, bottom:0, left:0 };
+    if (children.length > 0) {
+      const xs = children.map(c => c.x);
+      const ys = children.map(c => c.y);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      const maxXR = Math.max(...children.map(c => c.x + c.width));
+      const maxYB = Math.max(...children.map(c => c.y + c.height));
+      padding = {
+        top:    Math.max(0, Math.round(minY)),
+        left:   Math.max(0, Math.round(minX)),
+        bottom: Math.max(0, Math.round(el.height - maxYB)),
+        right:  Math.max(0, Math.round(el.width  - maxXR)),
+      };
+    }
+
+    State.updateElement(elId, {
+      autoLayout: {
+        enabled:     true,
+        direction,
+        gap,
+        align:       'flex-start',
+        justify:     'flex-start',
+        spacingMode: 'packed',
+        padding,
+      },
+      alSizing: el.alSizing || 'fixed',
+    });
+
+    if (typeof Canvas !== 'undefined') Canvas.renderAll();
+    if (typeof Panel  !== 'undefined') Panel.refresh(elId);
+  }
+
+  // ─── Disable auto layout ────────────────────────────────────────
+  function disable(elId) {
+    const el = State.getElement(elId);
+    if (!el) return;
+    State.pushHistory();
+    State.updateElement(elId, { autoLayout: null, alSizing: 'fixed' });
+    if (typeof Canvas !== 'undefined') Canvas.renderAll();
+    if (typeof Panel  !== 'undefined') Panel.refresh(elId);
+  }
+
+  // ─── Update a single AL property ────────────────────────────────
+  function patch(elId, props) {
+    const el = State.getElement(elId);
+    if (!el) return;
+    const base = el.autoLayout || {
+      enabled: true, direction: 'row', gap: 8,
+      align: 'flex-start', justify: 'flex-start',
+      spacingMode: 'packed',
+      padding: { top:0, right:0, bottom:0, left:0 },
+    };
+    State.updateElement(elId, { autoLayout: { ...base, ...props } });
+    if (el.alSizing === 'hug') hugContainer(elId);
+    if (typeof Canvas !== 'undefined') Canvas.renderAll();
+    if (typeof Panel  !== 'undefined' && Panel.refreshCode) Panel.refreshCode();
+  }
+
+  // ─── Set container sizing mode ───────────────────────────────────
+  function setContainerSizing(elId, mode) {
+    // mode: 'fixed' | 'hug'
+    State.pushHistory();
+    State.updateElement(elId, { alSizing: mode });
+    if (mode === 'hug') hugContainer(elId);
+    if (typeof Canvas !== 'undefined') Canvas.renderAll();
+    if (typeof Panel  !== 'undefined') Panel.refresh(elId);
+  }
+
+  // ─── Set child sizing mode ───────────────────────────────────────
+  /**
+   * childId is the id within parent.children[].
+   * mode: 'fixed' | 'fill' | 'hug'
+   * axis: 'main' | 'counter'
+   */
+  function setChildSizing(parentId, childId, mode, axis) {
+    const parent = State.getElement(parentId);
+    if (!parent || !parent.children) return;
+
+    State.pushHistory();
+    const child = parent.children.find(c => c.id === childId);
+    if (!child) return;
+
+    if (axis === 'counter') {
+      child.alCounterSizing = mode;
+    } else {
+      child.alSizing = mode;
+    }
+
+    State.set('elements', State.get('elements'));
+    State.markDirty();
+
+    if (parent.alSizing === 'hug') hugContainer(parentId);
+    if (typeof Canvas !== 'undefined') Canvas.renderAll();
+    if (typeof Panel  !== 'undefined') Panel.refresh(parentId);
+  }
+
+  // ─── Reorder children ───────────────────────────────────────────
+  function reorderChild(parentId, childId, direction) {
+    // direction: 'up' | 'down' (up = earlier in array = visually left/top)
+    const parent = State.getElement(parentId);
+    if (!parent || !parent.children) return;
+
+    State.pushHistory();
+    const idx = parent.children.findIndex(c => c.id === childId);
+    if (idx < 0) return;
+
+    const newIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (newIdx < 0 || newIdx >= parent.children.length) return;
+
+    const arr = [...parent.children];
+    [arr[idx], arr[newIdx]] = [arr[newIdx], arr[idx]];
+    parent.children = arr;
+
+    State.set('elements', State.get('elements'));
+    State.markDirty();
+    if (typeof Canvas !== 'undefined') Canvas.renderAll();
+    if (typeof Panel  !== 'undefined') Panel.refresh(parentId);
+  }
+
+  // ─── Panel UI renderer ───────────────────────────────────────────
+  /**
+   * Renders the full auto layout section in the right panel.
+   * Replaces the static HTML-bound approach with a fully dynamic one
+   * so sizing modes and child controls are always in sync.
+   */
+  function renderPanel(el) {
+    if (!el) return;
+    const section = document.getElementById('prop-section-autolayout');
+    if (!section) return;
+
+    const al    = el.autoLayout || null;
+    const isOn  = !!(al && al.enabled);
+    const elId  = el.id;
+
+    // Build the label row with toggle
+    let html = `
+      <div class="prop-section-label-row">
+        <span class="prop-section-label">Auto layout</span>
+        <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+          <span style="font-size:11px;color:var(--color-text-secondary);"
+            id="al-toggle-label">${isOn ? 'On' : 'Off'}</span>
+          <div id="al-toggle-track" role="switch" aria-checked="${isOn}"
+            style="width:28px;height:16px;border-radius:9px;
+                   background:${isOn ? '#1A56DB' : '#D1D5DB'};
+                   position:relative;cursor:pointer;transition:background .15s;flex-shrink:0;">
+            <div id="al-toggle-thumb"
+              style="width:12px;height:12px;border-radius:50%;background:#fff;
+                     position:absolute;top:2px;
+                     left:${isOn ? '14px' : '2px'};
+                     transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div>
+          </div>
+        </div>
+      </div>`;
+
+    if (isOn) {
+      const dir         = al.direction    || 'row';
+      const gap         = al.gap          ?? 8;
+      const align       = al.align        || 'flex-start';
+      const justify     = al.justify      || 'flex-start';
+      const spacingMode = al.spacingMode  || 'packed';
+      const pad         = al.padding      || { top:0, right:0, bottom:0, left:0 };
+      const containerSz = el.alSizing     || 'fixed';
+
+      const dirBtn = (d, icon, title) => {
+        const active = dir === d;
+        return `<button class="al-dir-btn" data-al-dir="${d}" title="${title}"
+          style="width:26px;height:26px;border:1px solid ${active ? '#6366F1' : 'var(--color-border)'};
+                 border-radius:5px;background:${active ? '#EEF2FF' : 'var(--color-surface)'};
+                 color:${active ? '#4F46E5' : 'inherit'};
+                 cursor:pointer;display:flex;align-items:center;justify-content:center;">
+          ${icon}
+        </button>`;
+      };
+
+      html += `<div id="al-controls" style="padding-top:6px;">
+
+        <!-- Direction row -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span class="prop-label" style="font-size:11px;">Direction</span>
+          <div style="display:flex;gap:3px;" id="al-direction-group">
+            ${dirBtn('row',     '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M15 7l5 5-5 5"/></svg>', 'Horizontal')}
+            ${dirBtn('column',  '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M7 15l5 5 5-5"/></svg>', 'Vertical')}
+            ${dirBtn('row-wrap','<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>', 'Wrap')}
+          </div>
+        </div>
+
+        <!-- Spacing mode -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span class="prop-label" style="font-size:11px;">Spacing</span>
+          <div style="display:flex;gap:3px;" id="al-spacing-group">
+            ${_spacingBtn('packed',        spacingMode, '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="8" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="8" rx="1"/><rect x="17" y="8" width="4" height="8" rx="1"/></svg>', 'Packed')}
+            ${_spacingBtn('space-between', spacingMode, '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="8" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="8" rx="1"/><rect x="18" y="8" width="4" height="8" rx="1"/></svg>', 'Space between')}
+          </div>
+        </div>
+
+        <!-- Gap + Align -->
+        <div class="prop-grid-2" style="margin-bottom:6px;">
+          <div class="prop-field">
+            <label class="prop-label">Gap</label>
+            <input class="prop-input" type="number" id="al-gap" min="0" value="${gap}" />
+          </div>
+          <div class="prop-field">
+            <label class="prop-label">Align</label>
+            <select class="prop-select" id="al-align">
+              <option value="flex-start" ${align==='flex-start'?'selected':''}>Start</option>
+              <option value="center"     ${align==='center'?'selected':''}>Center</option>
+              <option value="flex-end"   ${align==='flex-end'?'selected':''}>End</option>
+              <option value="stretch"    ${align==='stretch'?'selected':''}>Stretch</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Justify (only shown in packed mode) -->
+        <div class="prop-field prop-field-full" id="al-justify-row"
+          style="margin-bottom:6px;${spacingMode === 'space-between' ? 'display:none;' : ''}">
+          <label class="prop-label">Justify</label>
+          <select class="prop-select" id="al-justify">
+            <option value="flex-start"   ${justify==='flex-start'?'selected':''}>Start</option>
+            <option value="center"       ${justify==='center'?'selected':''}>Center</option>
+            <option value="flex-end"     ${justify==='flex-end'?'selected':''}>End</option>
+            <option value="space-between"${justify==='space-between'?'selected':''}>Space between</option>
+            <option value="space-around" ${justify==='space-around'?'selected':''}>Space around</option>
+            <option value="space-evenly" ${justify==='space-evenly'?'selected':''}>Space evenly</option>
+          </select>
+        </div>
+
+        <!-- Container sizing -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span class="prop-label" style="font-size:11px;">Container</span>
+          <div style="display:flex;gap:3px;" id="al-container-sizing">
+            ${_sizingBtn('fixed', containerSz, 'Fixed')}
+            ${_sizingBtn('hug',   containerSz, 'Hug')}
+          </div>
+        </div>
+
+        <!-- Inner padding -->
+        <div style="margin-bottom:4px;">
+          <span class="prop-label" style="font-size:11px;">Inner padding</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;margin-bottom:8px;">
+          <div class="prop-field"><label class="prop-label">T</label><input class="prop-input" type="number" id="al-pad-top"    min="0" value="${pad.top||0}" /></div>
+          <div class="prop-field"><label class="prop-label">R</label><input class="prop-input" type="number" id="al-pad-right"  min="0" value="${pad.right||0}" /></div>
+          <div class="prop-field"><label class="prop-label">B</label><input class="prop-input" type="number" id="al-pad-bottom" min="0" value="${pad.bottom||0}" /></div>
+          <div class="prop-field"><label class="prop-label">L</label><input class="prop-input" type="number" id="al-pad-left"   min="0" value="${pad.left||0}" /></div>
+        </div>
+
+        <!-- Children sizing list -->
+        ${_buildChildrenSizingHTML(el)}
+      </div>`;
+    }
+
+    // Replace section contents
+    section.innerHTML = html;
+    _bindPanelEvents(el);
+  }
+
+  function _spacingBtn(mode, current, icon, title) {
+    const active = mode === current;
+    return `<button class="al-spacing-btn" data-spacing="${mode}" title="${title}"
+      style="width:26px;height:26px;border:1px solid ${active ? '#6366F1' : 'var(--color-border)'};
+             border-radius:5px;background:${active ? '#EEF2FF' : 'var(--color-surface)'};
+             color:${active ? '#4F46E5' : 'inherit'};
+             cursor:pointer;display:flex;align-items:center;justify-content:center;">
+      ${icon}
+    </button>`;
+  }
+
+  function _sizingBtn(mode, current, label) {
+    const active = mode === current;
+    return `<button class="al-container-sz-btn" data-sz="${mode}"
+      style="padding:2px 8px;font-size:11px;
+             border:1px solid ${active ? '#6366F1' : 'var(--color-border)'};
+             border-radius:4px;
+             background:${active ? '#EEF2FF' : 'var(--color-surface)'};
+             color:${active ? '#4F46E5' : 'var(--color-text-secondary)'};
+             cursor:pointer;font-weight:${active ? '500' : '400'};">
+      ${label}
+    </button>`;
+  }
+
+  function _buildChildrenSizingHTML(el) {
+    const children = el.children || [];
+    if (!children.length) return '';
+    const al     = el.autoLayout;
+    const dir    = al ? (al.direction || 'row') : 'row';
+    const isRow  = dir !== 'column';
+    const mainAxisLabel  = isRow ? 'W' : 'H';
+    const crossAxisLabel = isRow ? 'H' : 'W';
+
+    const rows = children.map(child => {
+      const sizing    = child.alSizing        || 'fixed';
+      const counterSz = child.alCounterSizing || 'fixed';
+
+      const mainOptions = ['fixed','fill','hug'].map(m =>
+        `<option value="${m}" ${sizing===m?'selected':''}>${_cap(m)}</option>`
+      ).join('');
+      const crossOptions = ['fixed','stretch'].map(m =>
+        `<option value="${m}" ${counterSz===m?'selected':''}>${_cap(m)}</option>`
+      ).join('');
+
+      return `<div style="display:flex;align-items:center;gap:4px;padding:3px 0;
+                           border-bottom:1px solid var(--color-border-subtle,#f3f4f6);">
+        <span style="flex:1;font-size:11px;color:var(--color-text-secondary);
+                     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">
+          ${_esc(child.label || child.type || 'Child')}
+        </span>
+        <label style="font-size:9px;color:var(--color-text-tertiary);margin-right:1px;">${mainAxisLabel}</label>
+        <select class="al-child-main-sz" data-child-id="${child.id}"
+          style="font-size:10px;padding:1px 3px;border:1px solid var(--color-border);
+                 border-radius:3px;background:var(--color-surface);
+                 color:var(--color-text-primary);cursor:pointer;width:52px;">
+          ${mainOptions}
+        </select>
+        <label style="font-size:9px;color:var(--color-text-tertiary);margin-right:1px;">${crossAxisLabel}</label>
+        <select class="al-child-cross-sz" data-child-id="${child.id}"
+          style="font-size:10px;padding:1px 3px;border:1px solid var(--color-border);
+                 border-radius:3px;background:var(--color-surface);
+                 color:var(--color-text-primary);cursor:pointer;width:56px;">
+          ${crossOptions}
+        </select>
+        <button class="al-child-up-btn" data-child-id="${child.id}" title="Move up"
+          style="width:18px;height:18px;border:none;background:none;cursor:pointer;
+                 color:var(--color-text-tertiary);border-radius:3px;padding:0;
+                 display:flex;align-items:center;justify-content:center;">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="18 15 12 9 6 15"/>
+          </svg>
+        </button>
+        <button class="al-child-down-btn" data-child-id="${child.id}" title="Move down"
+          style="width:18px;height:18px;border:none;background:none;cursor:pointer;
+                 color:var(--color-text-tertiary);border-radius:3px;padding:0;
+                 display:flex;align-items:center;justify-content:center;">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+      </div>`;
+    }).join('');
+
+    return `
+      <div style="margin-top:4px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <span class="prop-label" style="font-size:11px;">Children</span>
+        </div>
+        <div id="al-children-list">${rows}</div>
+      </div>`;
+  }
+
+  // ─── Bind panel events ───────────────────────────────────────────
+  function _bindPanelEvents(el) {
+    const section = document.getElementById('prop-section-autolayout');
+    if (!section) return;
+    const elId = el.id;
+
+    // Toggle
+    const track = section.querySelector('#al-toggle-track');
+    if (track) {
+      track.addEventListener('click', () => {
+        const fresh = State.getElement(elId);
+        if (!fresh) return;
+        const isOn = !!(fresh.autoLayout && fresh.autoLayout.enabled);
+        if (isOn) disable(elId);
+        else      enable(elId);
+      });
+    }
+
+    // Direction
+    const dirGroup = section.querySelector('#al-direction-group');
+    if (dirGroup) {
+      dirGroup.addEventListener('click', e => {
+        const btn = e.target.closest('.al-dir-btn');
+        if (!btn) return;
+        patch(elId, { direction: btn.dataset.alDir });
+        renderPanel(State.getElement(elId));
+      });
+    }
+
+    // Spacing mode
+    const spacingGroup = section.querySelector('#al-spacing-group');
+    if (spacingGroup) {
+      spacingGroup.addEventListener('click', e => {
+        const btn = e.target.closest('.al-spacing-btn');
+        if (!btn) return;
+        patch(elId, { spacingMode: btn.dataset.spacing });
+        renderPanel(State.getElement(elId));
+      });
+    }
+
+    // Container sizing
+    const containerSzGroup = section.querySelector('#al-container-sizing');
+    if (containerSzGroup) {
+      containerSzGroup.addEventListener('click', e => {
+        const btn = e.target.closest('.al-container-sz-btn');
+        if (!btn) return;
+        setContainerSizing(elId, btn.dataset.sz);
+        renderPanel(State.getElement(elId));
+      });
+    }
+
+    // Gap
+    const gapInput = section.querySelector('#al-gap');
+    if (gapInput) {
+      gapInput.addEventListener('input', () => {
+        patch(elId, { gap: parseFloat(gapInput.value) || 0 });
+      });
+    }
+
+    // Align
+    const alnSelect = section.querySelector('#al-align');
+    if (alnSelect) {
+      alnSelect.addEventListener('change', () => {
+        patch(elId, { align: alnSelect.value });
+      });
+    }
+
+    // Justify
+    const jusSelect = section.querySelector('#al-justify');
+    if (jusSelect) {
+      jusSelect.addEventListener('change', () => {
+        patch(elId, { justify: jusSelect.value });
+      });
+    }
+
+    // Padding
+    const padIds = ['al-pad-top','al-pad-right','al-pad-bottom','al-pad-left'];
+    padIds.forEach(pid => {
+      const inp = section.querySelector('#' + pid);
+      if (inp) {
+        inp.addEventListener('input', () => {
+          const t = parseFloat(section.querySelector('#al-pad-top')?.value)    || 0;
+          const r = parseFloat(section.querySelector('#al-pad-right')?.value)  || 0;
+          const b = parseFloat(section.querySelector('#al-pad-bottom')?.value) || 0;
+          const l = parseFloat(section.querySelector('#al-pad-left')?.value)   || 0;
+          patch(elId, { padding: { top:t, right:r, bottom:b, left:l } });
+        });
+      }
+    });
+
+    // Child main-axis sizing
+    section.querySelectorAll('.al-child-main-sz').forEach(sel => {
+      sel.addEventListener('change', () => {
+        setChildSizing(elId, sel.dataset.childId, sel.value, 'main');
+        renderPanel(State.getElement(elId));
+      });
+    });
+
+    // Child cross-axis sizing
+    section.querySelectorAll('.al-child-cross-sz').forEach(sel => {
+      sel.addEventListener('change', () => {
+        setChildSizing(elId, sel.dataset.childId, sel.value, 'counter');
+        renderPanel(State.getElement(elId));
+      });
+    });
+
+    // Child reorder up
+    section.querySelectorAll('.al-child-up-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        reorderChild(elId, btn.dataset.childId, 'up');
+        renderPanel(State.getElement(elId));
+      });
+    });
+
+    // Child reorder down
+    section.querySelectorAll('.al-child-down-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        reorderChild(elId, btn.dataset.childId, 'down');
+        renderPanel(State.getElement(elId));
+      });
+    });
+  }
+
+  // ─── Hook into canvas _applyAutoLayout ──────────────────────────
+  /**
+   * Monkey-patches the canvas _applyAutoLayout function to use our
+   * full implementation instead of the stub.
+   * Called from init() after canvas.js has loaded.
+   */
+  function _patchCanvas() {
+    if (typeof Canvas === 'undefined') return;
+    // Expose applyToContainer and applyToChild on the AutoLayout object
+    // so canvas.js can call them from _applyAutoLayout and child loops.
+    // Canvas.js is patched separately (see patch in canvas.js integration notes).
+  }
+
+  // ─── Hook into panel ─────────────────────────────────────────────
+  function _patchPanel() {
+    if (typeof Panel === 'undefined') return;
+    // Override _populateAutoLayout and _bindAutoLayout in panel.js
+    // by registering an observer on selectedElementId changes.
+    State.on('selectedElementId', () => {
+      const id = State.get('selectedElementId');
+      if (!id) return;
+      const el = State.getElement(id);
+      if (!el) return;
+      const type = el.type;
+      const showAL = (type === 'frame' || type === 'rect' || type === 'group' || type === 'component');
+      if (showAL) {
+        // Small delay to let panel.js show the section first
+        setTimeout(() => renderPanel(State.getElement(id)), 0);
+      }
+    });
+
+    // Also re-render when elements change (e.g. hug recalculates)
+    State.on('elements', () => {
+      const id = State.get('selectedElementId');
+      if (!id) return;
+      const el = State.getElement(id);
+      if (!el || !el.autoLayout) return;
+      clearTimeout(_panelTimer);
+      _panelTimer = setTimeout(() => renderPanel(State.getElement(id)), 80);
+    });
+  }
+  let _panelTimer = null;
+
+  // ─── Helpers ────────────────────────────────────────────────────
+  function _cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function _esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  // ─── init ────────────────────────────────────────────────────────
+  function init() {
+    _patchCanvas();
+    _patchPanel();
+  }
+
+  // ─── Public API ─────────────────────────────────────────────────
+  return {
+    init,
+    applyToContainer,
+    applyToChild,
+    hugContainer,
+    enable,
+    disable,
+    patch,
+    setContainerSizing,
+    setChildSizing,
+    reorderChild,
+    renderPanel,
+  };
+
+})();
+
+globalThis.AutoLayout = AutoLayout;

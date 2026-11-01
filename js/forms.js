@@ -1,0 +1,723 @@
+/* ═══════════════════════════════════════════════════════════════════
+   forms.js  —  Form elements: canvas render, export, property panel
+═══════════════════════════════════════════════════════════════════ */
+(function (global) {
+  'use strict';
+
+  const FORM_TYPES = new Set([
+    'form-container', 'form-input', 'form-textarea', 'form-select',
+    'form-checkbox', 'form-radio', 'form-button', 'form-validation', 'form-db',
+  ]);
+
+  function isFormType(type) {
+    return FORM_TYPES.has(type);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function fieldName(el) {
+    return el.name || el.field || (el.label || 'field').toLowerCase().replace(/\s+/g, '_');
+  }
+
+  function needsFormRef(type) {
+    return type !== 'form-container' && type !== 'form-validation';
+  }
+
+  /** Pick form id for a new field: sole form on page, or nearest / containing form-container. */
+  function inferFormRef(el, elements) {
+    const forms = Object.values(elements || {}).filter(function (f) {
+      return f && f.type === 'form-container' && f.formName;
+    });
+    if (!forms.length) return '';
+    if (forms.length === 1) return forms[0].formName;
+    const cx = (el.x || 0) + (el.width || 0) / 2;
+    const cy = (el.y || 0) + (el.height || 0) / 2;
+    let best = null;
+    let bestScore = Infinity;
+    forms.forEach(function (form) {
+      const inside = cx >= form.x && cx <= form.x + (form.width || 0) &&
+        cy >= form.y && cy <= form.y + (form.height || 0);
+      const fx = form.x + (form.width || 0) / 2;
+      const fy = form.y + (form.height || 0) / 2;
+      const score = inside ? 0 : (cx - fx) * (cx - fx) + (cy - fy) * (cy - fy);
+      if (score < bestScore) {
+        bestScore = score;
+        best = form;
+      }
+    });
+    return best ? best.formName : '';
+  }
+
+  function uniqueFormName(elements) {
+    const used = new Set(Object.values(elements || {})
+      .filter(function (f) { return f && f.type === 'form-container' && f.formName; })
+      .map(function (f) { return f.formName; }));
+    let base = 'my-form';
+    if (!used.has(base)) return base;
+    let n = 2;
+    while (used.has(base + '-' + n)) n++;
+    return base + '-' + n;
+  }
+
+  function applyBaseStyles(node, el) {
+    node.style.width = '100%';
+    node.style.height = '100%';
+    node.style.boxSizing = 'border-box';
+    node.style.fontFamily = el.fontFamily || 'Geist, system-ui, sans-serif';
+    node.style.fontSize = (el.fontSize || 14) + 'px';
+    node.style.color = el.color || '#111827';
+    node.style.background = el.fill || '#ffffff';
+    node.style.border = '1px solid ' + (el.borderColor || '#D1D5DB');
+    node.style.borderRadius = (el.cornerRadius != null ? el.cornerRadius : (el.borderRadius || 6)) + 'px';
+    node.style.outline = 'none';
+    node.style.transition = 'border-color 0.15s, box-shadow 0.15s';
+  }
+
+  function stampControl(node, el) {
+    node.setAttribute('data-more-field', fieldName(el));
+    if (el.required) node.required = true;
+    if (el.minLength != null) node.minLength = el.minLength;
+    if (el.maxLength != null) node.maxLength = el.maxLength;
+    if (el.pattern) node.pattern = el.pattern;
+    if (el.formRef) node.setAttribute('form', el.formRef);
+    if (el.variableName || el.field) {
+      node.setAttribute('data-sv-variable', el.variableName || el.field);
+    }
+  }
+
+  function placeholder(el) {
+    return el.placeholder || (el.text && el.type !== 'form-checkbox' ? el.text : '') || '';
+  }
+
+  function loadVariableValue(el) {
+    var key = el.variableName || el.field;
+    if (!key || typeof moreFormRuntime === 'undefined') return el.defaultValue || '';
+    return moreFormRuntime.getVar(key);
+  }
+
+  /* ── Canvas renderers ─────────────────────────────────────────── */
+  const renderers = {
+
+    'form-container': function (container, el) {
+      const form = document.createElement('form');
+      form.noValidate = !el.nativeValidation;
+      form.style.width = '100%';
+      form.style.height = '100%';
+      form.style.boxSizing = 'border-box';
+      form.style.border = '1px dashed #93C5FD';
+      form.style.borderRadius = (el.borderRadius || 8) + 'px';
+      form.style.background = el.fill || 'rgba(239,246,255,0.35)';
+      form.style.padding = (el.padding || 12) + 'px';
+      form.style.display = 'flex';
+      form.style.flexDirection = 'column';
+      form.style.gap = '8px';
+      form.style.alignItems = 'stretch';
+      form.style.justifyContent = 'flex-start';
+      const title = document.createElement('div');
+      title.textContent = el.label || 'Form';
+      title.style.fontSize = '11px';
+      title.style.fontWeight = '600';
+      title.style.color = '#1D4ED8';
+      title.style.opacity = '0.85';
+      form.appendChild(title);
+      const hint = document.createElement('div');
+      hint.textContent = el.formName ? ('name="' + el.formName + '"') : 'Drop fields inside or link via Form ref';
+      hint.style.fontSize = '10px';
+      hint.style.color = '#64748B';
+      form.appendChild(hint);
+      if (el.formName) form.id = el.formName;
+      container.appendChild(form);
+    },
+
+    'form-input': function (container, el) {
+      const input = document.createElement('input');
+      input.type = el.inputType || 'text';
+      input.placeholder = placeholder(el);
+      input.disabled = !!el.disabled;
+      input.readOnly = !!el.readOnly;
+      applyBaseStyles(input, el);
+      input.style.padding = '0 10px';
+      stampControl(input, el);
+      const val = loadVariableValue(el);
+      if (val !== '') input.value = val;
+      container.appendChild(input);
+    },
+
+    'form-textarea': function (container, el) {
+      const ta = document.createElement('textarea');
+      ta.placeholder = placeholder(el);
+      ta.disabled = !!el.disabled;
+      ta.readOnly = !!el.readOnly;
+      ta.rows = el.rows || 3;
+      applyBaseStyles(ta, el);
+      ta.style.padding = '8px 10px';
+      ta.style.resize = el.resize || 'vertical';
+      ta.style.height = '100%';
+      stampControl(ta, el);
+      const val = loadVariableValue(el);
+      if (val !== '') ta.value = val;
+      container.appendChild(ta);
+    },
+
+    'form-select': function (container, el) {
+      const sel = document.createElement('select');
+      sel.disabled = !!el.disabled;
+      applyBaseStyles(sel, el);
+      sel.style.padding = '0 10px';
+      sel.style.cursor = 'pointer';
+      stampControl(sel, el);
+      (el.options || [{ label: 'Option 1', value: '1' }]).forEach(function (o) {
+        const opt = document.createElement('option');
+        opt.value = o.value != null ? o.value : o.label;
+        opt.textContent = o.label || o.value || '';
+        if (o.selected) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      container.appendChild(sel);
+    },
+
+    'form-checkbox': function (container, el) {
+      const label = document.createElement('label');
+      label.style.display = 'flex';
+      label.style.alignItems = 'center';
+      label.style.gap = '8px';
+      label.style.width = '100%';
+      label.style.height = '100%';
+      label.style.cursor = 'pointer';
+      label.style.fontFamily = el.fontFamily || 'Geist, system-ui, sans-serif';
+      label.style.fontSize = (el.fontSize || 14) + 'px';
+      label.style.color = el.color || '#111827';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!el.checked;
+      cb.disabled = !!el.disabled;
+      cb.style.width = '16px';
+      cb.style.height = '16px';
+      cb.style.flexShrink = '0';
+      cb.style.accentColor = el.accentColor || '#4f46e5';
+      stampControl(cb, el);
+      const span = document.createElement('span');
+      span.textContent = el.label || el.text || 'Checkbox';
+      label.appendChild(cb);
+      label.appendChild(span);
+      container.appendChild(label);
+    },
+
+    'form-radio': function (container, el) {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.flexDirection = el.direction === 'horizontal' ? 'row' : 'column';
+      wrap.style.gap = '8px';
+      wrap.style.width = '100%';
+      wrap.style.height = '100%';
+      wrap.style.fontFamily = el.fontFamily || 'Geist, system-ui, sans-serif';
+      wrap.style.fontSize = (el.fontSize || 14) + 'px';
+      wrap.style.color = el.color || '#111827';
+      const groupName = el.name || fieldName(el);
+      (el.options || [{ label: 'Option 1', value: '1' }]).forEach(function (o) {
+        const lbl = document.createElement('label');
+        lbl.style.display = 'flex';
+        lbl.style.alignItems = 'center';
+        lbl.style.gap = '6px';
+        lbl.style.cursor = 'pointer';
+        const r = document.createElement('input');
+        r.type = 'radio';
+        r.name = groupName;
+        r.value = o.value != null ? o.value : o.label;
+        r.checked = !!o.selected;
+        r.disabled = !!el.disabled;
+        r.style.accentColor = el.accentColor || '#4f46e5';
+        stampControl(r, el);
+        const span = document.createElement('span');
+        span.textContent = o.label || o.value || '';
+        lbl.appendChild(r);
+        lbl.appendChild(span);
+        wrap.appendChild(lbl);
+      });
+      container.appendChild(wrap);
+    },
+
+    'form-button': function (container, el) {
+      const btn = document.createElement('button');
+      btn.textContent = el.label || el.text || 'Button';
+      btn.disabled = !!el.disabled;
+      btn.type = el.buttonType || 'button';
+      const variant = el.variant || 'primary';
+      const bg = el.fill || (variant === 'primary' ? '#4f46e5' : variant === 'secondary' ? '#f3f4f6' : 'transparent');
+      const fg = el.color || (variant === 'primary' ? '#ffffff' : '#111827');
+      const border = el.borderColor || (variant === 'outline' ? '#D1D5DB' : 'transparent');
+      btn.style.width = '100%';
+      btn.style.height = '100%';
+      btn.style.boxSizing = 'border-box';
+      btn.style.background = bg;
+      btn.style.color = fg;
+      btn.style.border = '1px solid ' + border;
+      btn.style.borderRadius = (el.cornerRadius != null ? el.cornerRadius : (el.borderRadius || 6)) + 'px';
+      btn.style.fontFamily = el.fontFamily || 'Geist, system-ui, sans-serif';
+      btn.style.fontSize = (el.fontSize || 14) + 'px';
+      btn.style.fontWeight = el.fontWeight || '500';
+      btn.style.cursor = el.disabled ? 'not-allowed' : 'pointer';
+      btn.style.outline = 'none';
+      if (el.formRef) btn.setAttribute('form', el.formRef);
+      if (el.linkUrl) {
+        btn.setAttribute('data-sv-link-url', el.linkUrl);
+        btn.setAttribute('data-sv-link-target', el.linkTarget || (el.openInNewTab === false ? '_self' : '_blank'));
+      }
+      container.appendChild(btn);
+    },
+
+    'form-validation': function (container, el) {
+      const msg = document.createElement('div');
+      const type = el.validationType || 'error';
+      const colors = {
+        error: { bg: '#FEF2F2', border: '#FCA5A5', text: '#B91C1C' },
+        success: { bg: '#F0FDF4', border: '#86EFAC', text: '#15803D' },
+        warning: { bg: '#FFFBEB', border: '#FCD34D', text: '#B45309' },
+        info: { bg: '#EFF6FF', border: '#93C5FD', text: '#1D4ED8' },
+      };
+      const c = colors[type] || colors.error;
+      msg.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      msg.style.width = '100%';
+      msg.style.height = '100%';
+      msg.style.boxSizing = 'border-box';
+      msg.style.background = c.bg;
+      msg.style.border = '1px solid ' + c.border;
+      msg.style.borderRadius = (el.cornerRadius || 6) + 'px';
+      msg.style.color = c.text;
+      msg.style.fontFamily = el.fontFamily || 'Geist, system-ui, sans-serif';
+      msg.style.fontSize = (el.fontSize || 13) + 'px';
+      msg.style.padding = '6px 10px';
+      msg.style.display = el.validationVisible ? 'flex' : 'none';
+      msg.style.alignItems = 'center';
+      msg.textContent = el.message || el.text || 'Validation message';
+      container.appendChild(msg);
+    },
+
+    'form-db': function (container, el) {
+      const wrap = document.createElement('div');
+      wrap.style.position = 'relative';
+      wrap.style.width = '100%';
+      wrap.style.height = '100%';
+      const input = document.createElement('input');
+      input.type = el.inputType || 'text';
+      input.placeholder = placeholder(el) || el.field || 'Bound field';
+      input.disabled = !!el.disabled;
+      applyBaseStyles(input, el);
+      input.style.padding = '0 32px 0 10px';
+      input.style.background = el.fill || '#F9FAFB';
+      stampControl(input, el);
+      const val = loadVariableValue(el);
+      if (val !== '') input.value = val;
+      else if (el.defaultValue) input.value = el.defaultValue;
+      const badge = document.createElement('span');
+      badge.textContent = '⛁';
+      badge.title = (el.variableName || el.field) ? ('Variable: ' + (el.variableName || el.field)) : 'DB linked';
+      badge.style.position = 'absolute';
+      badge.style.right = '8px';
+      badge.style.top = '50%';
+      badge.style.transform = 'translateY(-50%)';
+      badge.style.fontSize = '14px';
+      badge.style.pointerEvents = 'none';
+      badge.style.opacity = '0.55';
+      wrap.appendChild(input);
+      wrap.appendChild(badge);
+      container.appendChild(wrap);
+    },
+  };
+
+  /* ── HTML export (codegen / zip) ──────────────────────────────── */
+  function exportInnerHTML(el) {
+    const name = fieldName(el);
+    const req = el.required ? ' required' : '';
+    const ro = el.readOnly ? ' readonly' : '';
+    const dis = el.disabled ? ' disabled' : '';
+    const ph = placeholder(el);
+    const formAttr = el.formRef ? ' form="' + esc(el.formRef) + '"' : '';
+    const varAttr = (el.variableName || el.field)
+      ? ' data-sv-variable="' + esc(el.variableName || el.field) + '"' : '';
+    const minL = el.minLength != null ? ' minlength="' + el.minLength + '"' : '';
+    const maxL = el.maxLength != null ? ' maxlength="' + el.maxLength + '"' : '';
+    const pat = el.pattern ? ' pattern="' + esc(el.pattern) + '"' : '';
+
+    switch (el.type) {
+      case 'form-container':
+        return '';
+      case 'form-input':
+        return '<input type="' + esc(el.inputType || 'text') + '" name="' + esc(name) + '"' +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + formAttr + varAttr + req + ro + dis + minL + maxL + pat +
+          (el.defaultValue ? ' value="' + esc(el.defaultValue) + '"' : '') + ' />';
+      case 'form-textarea':
+        return '<textarea name="' + esc(name) + '"' +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + formAttr + varAttr + req + ro + dis + minL + maxL + pat +
+          ' rows="' + (el.rows || 3) + '">' + esc(el.defaultValue || '') + '</textarea>';
+      case 'form-select': {
+        let opts = (el.options || [{ label: 'Option 1', value: '1' }]).map(function (o) {
+          const sel = o.selected ? ' selected' : '';
+          return '<option value="' + esc(o.value != null ? o.value : o.label) + '"' + sel + '>' +
+            esc(o.label || o.value || '') + '</option>';
+        }).join('\n  ');
+        return '<select name="' + esc(name) + '"' + formAttr + varAttr + dis + '>\n  ' + opts + '\n</select>';
+      }
+      case 'form-checkbox':
+        return '<label style="display:flex;align-items:center;gap:8px;height:100%;cursor:pointer;">' +
+          '<input type="checkbox" name="' + esc(name) + '"' + (el.checked ? ' checked' : '') + formAttr + varAttr + dis + ' />' +
+          '<span>' + esc(el.label || el.text || 'Checkbox') + '</span></label>';
+      case 'form-radio': {
+        const gname = esc(el.name || name);
+        return (el.options || [{ label: 'Option 1', value: '1' }]).map(function (o) {
+          return '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:4px;">' +
+            '<input type="radio" name="' + gname + '" value="' + esc(o.value != null ? o.value : o.label) + '"' +
+            (o.selected ? ' checked' : '') + formAttr + dis + ' />' +
+            '<span>' + esc(o.label || o.value || '') + '</span></label>';
+        }).join('\n');
+      }
+      case 'form-button': {
+        var linkAttr = el.linkUrl
+          ? ' data-sv-link-url="' + esc(el.linkUrl) + '" data-sv-link-target="' +
+            esc(el.linkTarget || (el.openInNewTab === false ? '_self' : '_blank')) + '"'
+          : '';
+        return '<button type="' + esc(el.buttonType || 'button') + '"' + formAttr + dis + linkAttr + '>' +
+          esc(el.label || el.text || 'Button') + '</button>';
+      }
+      case 'form-validation':
+        return '<div role="' + (el.validationType === 'error' ? 'alert' : 'status') + '" class="sv-validation"' +
+          ' style="display:' + (el.validationVisible ? 'flex' : 'none') + ';align-items:center;height:100%;padding:6px 10px;">' +
+          esc(el.message || el.text || 'Validation message') + '</div>';
+      case 'form-db':
+        return '<input type="' + esc(el.inputType || 'text') + '" name="' + esc(name) + '"' + varAttr + formAttr +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + dis +
+          (el.defaultValue ? ' value="' + esc(el.defaultValue) + '"' : '') + ' data-sv-db="1" />';
+      default:
+        return '<!-- unknown form type -->';
+    }
+  }
+
+  function exportFieldCSS(className, el) {
+    const r = el.cornerRadius != null ? el.cornerRadius : (el.borderRadius || 6);
+    const lines = [
+      '.' + className + ' input, .' + className + ' textarea, .' + className + ' select, .' + className + ' button {',
+      '  width: 100%; height: 100%; box-sizing: border-box;',
+      '  font-family: ' + (el.fontFamily || 'Geist, system-ui, sans-serif') + ';',
+      '  font-size: ' + (el.fontSize || 14) + 'px;',
+      '  color: ' + (el.color || '#111827') + ';',
+      '  background: ' + (el.fill || '#ffffff') + ';',
+      '  border: 1px solid ' + (el.borderColor || '#D1D5DB') + ';',
+      '  border-radius: ' + r + 'px;',
+      '  padding: 0 10px;',
+      '}',
+      '.' + className + ' textarea { padding: 8px 10px; resize: vertical; }',
+      '.' + className + ' button { cursor: pointer; font-weight: 500; }',
+    ];
+    if (el.type === 'form-button') {
+      const variant = el.variant || 'primary';
+      const bg = el.fill || (variant === 'primary' ? '#4f46e5' : '#f3f4f6');
+      const fg = el.color || (variant === 'primary' ? '#ffffff' : '#111827');
+      const border = variant === 'outline' ? '1px solid ' + (el.borderColor || '#D1D5DB') : 'none';
+      lines.push('.' + className + ' button { background: ' + bg + '; color: ' + fg + '; border: ' + border + '; font-weight: ' + (el.fontWeight || 500) + '; }');
+    }
+    if (el.type === 'form-container') {
+      lines.push('.' + className + ' form { width: 100%; height: 100%; border: 1px solid #E5E7EB; border-radius: ' + r + 'px; padding: ' + (el.padding || 12) + 'px; }');
+    }
+    return lines.join('\n');
+  }
+
+  function semanticExportTag(type) {
+    if (type === 'form-container') return 'form';
+    return 'div';
+  }
+
+  /* ── Presets for components sidebar ───────────────────────────── */
+  const PRESETS = [
+    { comp: 'Form', icon: '▣', w: 360, h: 280, def: { type: 'form-container', label: 'Form', formName: 'my-form', fill: 'rgba(239,246,255,0.35)', borderRadius: 8, padding: 12 } },
+    { comp: 'Input', icon: '▭', w: 280, h: 44, def: { type: 'form-input', label: 'Email', inputType: 'email', placeholder: 'you@example.com', fill: '#F9FAFB', borderColor: '#D1D5DB', cornerRadius: 8 } },
+    { comp: 'Textarea', icon: '▤', w: 320, h: 96, def: { type: 'form-textarea', label: 'Message', placeholder: 'Your message…', rows: 4, fill: '#F9FAFB', borderColor: '#D1D5DB', cornerRadius: 8 } },
+    { comp: 'Select', icon: '▾', w: 240, h: 44, def: { type: 'form-select', label: 'Country', options: [{ label: 'United States', value: 'us' }, { label: 'Canada', value: 'ca' }, { label: 'United Kingdom', value: 'uk' }], fill: '#fff', borderColor: '#D1D5DB', cornerRadius: 8 } },
+    { comp: 'Checkbox', icon: '☑', w: 200, h: 32, def: { type: 'form-checkbox', label: 'I agree to terms', checked: false } },
+    { comp: 'Radio', icon: '◎', w: 220, h: 72, def: { type: 'form-radio', label: 'Plan', name: 'plan', options: [{ label: 'Free', value: 'free', selected: true }, { label: 'Pro', value: 'pro' }] } },
+    { comp: 'Submit', icon: '■', w: 160, h: 44, def: { type: 'form-button', label: 'Submit', buttonType: 'submit', variant: 'primary', fill: '#4f46e5', color: '#fff', cornerRadius: 8 } },
+    { comp: 'Reset', icon: '↺', w: 120, h: 44, def: { type: 'form-button', label: 'Reset', buttonType: 'reset', variant: 'secondary', fill: '#f3f4f6', color: '#111827', cornerRadius: 8 } },
+    { comp: 'Link', icon: '↗', w: 160, h: 44, def: { type: 'form-button', label: 'Learn more', buttonType: 'button', variant: 'outline', fill: 'transparent', color: '#4f46e5', borderColor: '#4f46e5', cornerRadius: 8, linkUrl: 'https://example.com', openInNewTab: true } },
+    { comp: 'Validation', icon: '!', w: 280, h: 36, def: { type: 'form-validation', label: 'Error', message: 'Please check this field.', validationType: 'error', validationVisible: false } },
+    { comp: 'DB field', icon: '⛁', w: 280, h: 44, def: { type: 'form-db', label: 'User name', field: 'user_name', variableName: 'user_name', placeholder: 'Loaded from variable…', fill: '#F9FAFB', borderColor: '#D1D5DB', cornerRadius: 8 } },
+  ];
+
+  function createPreset(compName) {
+    const p = PRESETS.find(x => x.comp === compName);
+    return p ? JSON.parse(JSON.stringify(p)) : null;
+  }
+
+  /* ── Property panel ───────────────────────────────────────────── */
+  function populatePanel(el) {
+    const section = document.getElementById('prop-section-form');
+    const body = document.getElementById('prop-section-form-body');
+    if (!section || !body || !el || !isFormType(el.type)) return;
+
+    const id = el.id;
+    const patch = function (props, silent) {
+      if (typeof State === 'undefined') return;
+      if (silent && State.updateElementSilent) State.updateElementSilent(id, props);
+      else if (State.updateElement) State.updateElement(id, props);
+      if (typeof Canvas !== 'undefined') {
+        if (Canvas.renderElement) Canvas.renderElement(id);
+        else if (Canvas.renderAll) Canvas.renderAll();
+      }
+    };
+
+    const row = function (label, control) {
+      return '<div class="prop-field prop-field-full" style="margin-bottom:6px;"><label class="prop-label">' + label + '</label>' + control + '</div>';
+    };
+
+    let html = '';
+
+    if (el.type === 'form-container') {
+      html += row('Form name (id)', '<input class="prop-input" id="form-prop-name" type="text" value="' + esc(el.formName || '') + '" placeholder="login-form" />');
+      html += row('Native validation', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-native-val"' + (el.nativeValidation ? ' checked' : '') + ' /> Use browser validation</label>');
+    }
+
+    if (el.type === 'form-input' || el.type === 'form-db') {
+      const types = ['text', 'email', 'password', 'number', 'tel', 'url', 'search', 'date'];
+      html += row('Input type', '<select class="prop-select" id="form-prop-input-type">' +
+        types.map(function (t) { return '<option value="' + t + '"' + ((el.inputType || 'text') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>');
+    }
+
+    if (el.type !== 'form-container' && el.type !== 'form-validation' && el.type !== 'form-radio' && el.type !== 'form-button') {
+      html += row('Placeholder', '<input class="prop-input" id="form-prop-placeholder" type="text" value="' + esc(el.placeholder || '') + '" />');
+      html += row('Field name', '<input class="prop-input" id="form-prop-field-name" type="text" value="' + esc(el.name || el.field || '') + '" />');
+    }
+
+    if (needsFormRef(el.type)) {
+      html += row('Form ref (id)', '<input class="prop-input" id="form-prop-form-ref" type="text" value="' + esc(el.formRef || '') + '" placeholder="my-form" title="Links this control to a Form container id" />');
+    }
+
+    if (el.type === 'form-db' || el.type === 'form-input' || el.type === 'form-textarea') {
+      html += row('Variable binding', '<input class="prop-input" id="form-prop-variable" type="text" value="' + esc(el.variableName || el.field || '') + '" placeholder="variable_name" />');
+      html += row('Default value', '<input class="prop-input" id="form-prop-default" type="text" value="' + esc(el.defaultValue || '') + '" />');
+    }
+
+    if (el.type === 'form-input' || el.type === 'form-textarea' || el.type === 'form-db') {
+      html += row('Required', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-required"' + (el.required ? ' checked' : '') + ' /> Required field</label>');
+      html += row('Pattern (regex)', '<input class="prop-input" id="form-prop-pattern" type="text" value="' + esc(el.pattern || '') + '" placeholder="[A-Za-z]+" />');
+    }
+
+    if (el.type === 'form-textarea') {
+      html += row('Rows', '<input class="prop-input" id="form-prop-rows" type="number" min="2" max="20" value="' + (el.rows || 3) + '" />');
+    }
+
+    if (el.type === 'form-select' || el.type === 'form-radio') {
+      const optsText = (el.options || []).map(function (o) { return (o.label || '') + '|' + (o.value != null ? o.value : o.label); }).join('\n');
+      html += row('Options (label|value per line)', '<textarea class="prop-textarea" id="form-prop-options" rows="4" style="width:100%;font-size:11px;">' + esc(optsText) + '</textarea>');
+    }
+
+    if (el.type === 'form-checkbox') {
+      html += row('Label', '<input class="prop-input" id="form-prop-checkbox-label" type="text" value="' + esc(el.label || el.text || '') + '" />');
+      html += row('Checked', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-checked"' + (el.checked ? ' checked' : '') + ' /> Checked by default</label>');
+    }
+
+    if (el.type === 'form-button') {
+      html += row('Label', '<input class="prop-input" id="form-prop-btn-label" type="text" value="' + esc(el.label || el.text || '') + '" />');
+      html += row('Button type', '<select class="prop-select" id="form-prop-btn-type"><option value="button"' + ((el.buttonType || 'button') === 'button' ? ' selected' : '') + '>button (generic / link)</option><option value="submit"' + (el.buttonType === 'submit' ? ' selected' : '') + '>submit</option><option value="reset"' + (el.buttonType === 'reset' ? ' selected' : '') + '>reset</option></select>');
+      if ((el.buttonType || 'button') === 'button') {
+        html += row('Link URL', '<input class="prop-input" id="form-prop-link-url" type="url" value="' + esc(el.linkUrl || '') + '" placeholder="https://example.com" />');
+        html += row('Open in new tab', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-link-new-tab"' + (el.openInNewTab !== false ? ' checked' : '') + ' /> Open link in new tab</label>');
+      }
+    }
+
+    if (el.type === 'form-validation') {
+      const vtypes = ['error', 'success', 'warning', 'info'];
+      html += row('Message', '<input class="prop-input" id="form-prop-message" type="text" value="' + esc(el.message || el.text || '') + '" />');
+      html += row('Type', '<select class="prop-select" id="form-prop-val-type">' +
+        vtypes.map(function (t) { return '<option value="' + t + '"' + ((el.validationType || 'error') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>');
+      html += row('Visible', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-val-visible"' + (el.validationVisible ? ' checked' : '') + ' /> Show on canvas</label>');
+    }
+
+    html += row('Disabled', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-disabled"' + (el.disabled ? ' checked' : '') + ' /> Disabled</label>');
+
+    body.innerHTML = html;
+
+    const bind = function (sel, fn) {
+      const node = body.querySelector(sel);
+      if (!node) return;
+      const evt = node.tagName === 'SELECT' || node.type === 'checkbox' ? 'change' : 'blur';
+      node.addEventListener(evt, fn);
+    };
+
+    bind('#form-prop-name', function () {
+      patch({ formName: body.querySelector('#form-prop-name').value.trim() });
+    });
+    bind('#form-prop-native-val', function () {
+      patch({ nativeValidation: body.querySelector('#form-prop-native-val').checked });
+    });
+    bind('#form-prop-input-type', function () {
+      patch({ inputType: body.querySelector('#form-prop-input-type').value });
+    });
+    bind('#form-prop-placeholder', function () {
+      patch({ placeholder: body.querySelector('#form-prop-placeholder').value });
+    });
+    bind('#form-prop-field-name', function () {
+      const v = body.querySelector('#form-prop-field-name').value.trim();
+      patch({ name: v, field: v });
+    });
+    bind('#form-prop-form-ref', function () {
+      patch({ formRef: body.querySelector('#form-prop-form-ref').value.trim() });
+    });
+    bind('#form-prop-variable', function () {
+      const v = body.querySelector('#form-prop-variable').value.trim();
+      patch({ variableName: v, field: v });
+    });
+    bind('#form-prop-default', function () {
+      patch({ defaultValue: body.querySelector('#form-prop-default').value });
+    });
+    bind('#form-prop-required', function () {
+      patch({ required: body.querySelector('#form-prop-required').checked });
+    });
+    bind('#form-prop-pattern', function () {
+      patch({ pattern: body.querySelector('#form-prop-pattern').value.trim() });
+    });
+    bind('#form-prop-rows', function () {
+      patch({ rows: parseInt(body.querySelector('#form-prop-rows').value, 10) || 3 });
+    });
+    bind('#form-prop-options', function () {
+      const lines = body.querySelector('#form-prop-options').value.split('\n').filter(Boolean);
+      const options = lines.map(function (line) {
+        const parts = line.split('|');
+        return { label: (parts[0] || '').trim(), value: (parts[1] != null ? parts[1] : parts[0] || '').trim() };
+      });
+      patch({ options: options.length ? options : [{ label: 'Option 1', value: '1' }] });
+    });
+    bind('#form-prop-checkbox-label', function () {
+      const v = body.querySelector('#form-prop-checkbox-label').value;
+      patch({ label: v, text: v });
+    });
+    bind('#form-prop-checked', function () {
+      patch({ checked: body.querySelector('#form-prop-checked').checked });
+    });
+    bind('#form-prop-btn-label', function () {
+      const v = body.querySelector('#form-prop-btn-label').value;
+      patch({ label: v, text: v });
+    });
+    bind('#form-prop-btn-type', function () {
+      patch({ buttonType: body.querySelector('#form-prop-btn-type').value });
+      if (typeof Panel !== 'undefined' && Panel.refresh && State.getElement) {
+        setTimeout(function () { Panel.refresh(id); }, 0);
+      }
+    });
+    bind('#form-prop-link-url', function () {
+      patch({ linkUrl: body.querySelector('#form-prop-link-url').value.trim() });
+    });
+    bind('#form-prop-link-new-tab', function () {
+      patch({ openInNewTab: body.querySelector('#form-prop-link-new-tab').checked });
+    });
+    bind('#form-prop-message', function () {
+      const v = body.querySelector('#form-prop-message').value;
+      patch({ message: v, text: v });
+    });
+    bind('#form-prop-val-type', function () {
+      patch({ validationType: body.querySelector('#form-prop-val-type').value });
+    });
+    bind('#form-prop-val-visible', function () {
+      patch({ validationVisible: body.querySelector('#form-prop-val-visible').checked });
+    });
+    bind('#form-prop-disabled', function () {
+      patch({ disabled: body.querySelector('#form-prop-disabled').checked });
+    });
+  }
+
+  function pageHasForms(elements) {
+    return Object.values(elements || {}).some(function (el) { return el && isFormType(el.type); });
+  }
+
+  function variableDefaults() {
+    if (typeof State === 'undefined' || !State.getVariables) return {};
+    const out = {};
+    State.getVariables().forEach(function (v) {
+      const val = v.modes && (v.modes.Default != null ? v.modes.Default : Object.values(v.modes)[0]);
+      if (v.name) out[v.name] = val;
+    });
+    return out;
+  }
+
+  function buildPageInitScript(protoLinks, elements) {
+    const elementById = {};
+    Object.values(elements || {}).forEach(function (el) { if (el && el.id) elementById[el.id] = el; });
+    const slugById = {};
+    if (typeof State !== 'undefined' && State.getPages) {
+      State.getPages().forEach(function (p) { slugById[p.id] = p.slug || p.name || p.id; });
+    }
+    const links = (protoLinks || []).map(function (l) {
+      return Object.assign({}, l, {
+        targetPageSlug: l.targetPageId ? (slugById[l.targetPageId] || l.targetPageId) : null,
+      });
+    });
+    const cfg = {
+      variables: variableDefaults(),
+      protoLinks: links,
+      elementById: elementById,
+    };
+    return '(function(){if(window.moreFormRuntime){moreFormRuntime.init(' +
+      JSON.stringify(cfg) + ');}})();';
+  }
+
+  function mountOnCanvas(inner, el, interactive) {
+    inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;overflow:hidden;pointer-events:' +
+      (interactive ? 'auto' : 'none') + ';background:transparent !important;border:none !important;';
+    const renderer = renderers[el.type];
+    if (renderer) {
+      inner.innerHTML = '';
+      renderer(inner, el);
+    }
+    inner.querySelectorAll('input,textarea,select,button').forEach(function (node) {
+      if (!interactive) {
+        if (node.type !== 'checkbox' && node.type !== 'radio') node.readOnly = true;
+        node.tabIndex = -1;
+      } else {
+        node.removeAttribute('readonly');
+        node.tabIndex = 0;
+      }
+    });
+    if (interactive && typeof moreFormRuntime !== 'undefined') {
+      moreFormRuntime.bindFields();
+      if (moreFormRuntime.wireButtonLinks) moreFormRuntime.wireButtonLinks();
+    }
+  }
+
+  const Forms = {
+    isFormType: isFormType,
+    needsFormRef: needsFormRef,
+    inferFormRef: inferFormRef,
+    uniqueFormName: uniqueFormName,
+    FORM_TYPES: FORM_TYPES,
+    PRESETS: PRESETS,
+    createPreset: createPreset,
+    renderFormElement: function (container, el) {
+      const type = el.type || '';
+      const renderer = renderers[type];
+      if (typeof renderer !== 'function') {
+        console.warn('[Forms] Unknown form element type:', type);
+        return;
+      }
+      try {
+        container.innerHTML = '';
+        renderer(container, el);
+      } catch (err) {
+        console.warn('[Forms] renderFormElement error:', err);
+        container.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;color:#9CA3AF;">' + esc(type) + '</div>';
+      }
+    },
+    registerRenderer: function (type, renderer) {
+      if (typeof type === 'string' && typeof renderer === 'function') renderers[type] = renderer;
+    },
+    exportInnerHTML: exportInnerHTML,
+    exportFieldCSS: exportFieldCSS,
+    semanticExportTag: semanticExportTag,
+    populatePanel: populatePanel,
+    pageHasForms: pageHasForms,
+    variableDefaults: variableDefaults,
+    buildPageInitScript: buildPageInitScript,
+    mountOnCanvas: mountOnCanvas,
+  };
+
+  global.Forms = Forms;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,1847 @@
+/**
+ * state.js — more Design Tool
+ * Single source of truth. Pub/sub reactive state.
+ * Every module reads and writes through this.
+ */
+
+const State = (function () {
+  // Pull sibling modules from globalThis on demand (Vite bundle compatibility)
+  const _getModules = () => ({
+    UI: globalThis.UI,
+    Sync: globalThis.Sync,
+    Pages: globalThis.Pages,
+    Proto: globalThis.Proto,
+    Components: globalThis.Components,
+  });
+
+  const _state = {
+    tool: 'select',
+    viewMode: 'design',
+    panelTab: 'properties',
+    sidebarTab: 'layers',
+    codeLang: 'html',
+    zoom: 100,
+    showGrid: true,
+    showRulers: true,
+    snapEnabled: true,
+    framePreset: '1440x900',
+    frameWidth: 1440,
+    frameHeight: 900,
+    selectedElementId: null,
+    selectedElementIds: [],
+    fileName: 'untitled.sv',
+    isDirty: false,
+    lastSaved: null,
+    elements: {},
+    layerOrder: [],
+    // ── Pages ──────────────────────────────────
+    // Each page stores its own elements, layerOrder, frameWidth/Height, framePreset.
+    // _state.elements / layerOrder are the LIVE canvas for the active page.
+    // Switching pages saves the current live canvas into pages[activePageId] then
+    // loads the target page into the live canvas.
+    pages: [],        // [{ id, name, elements, layerOrder, frameWidth, frameHeight, framePreset }]
+    activePageId: null,
+    brandKitId: null,
+    brandKitLabel: '',
+    assetIds: [],
+    tokens: {
+      colors: {
+        '--color-surface':        '#FFFFFF',
+        '--color-text-primary':   '#111827',
+        '--color-text-secondary': '#6B7280',
+        '--color-accent':         '#1A56DB',
+        '--color-success':        '#15803D',
+        '--color-border':         '#E5E7EB',
+      },
+      spacing: {
+        '--space-1': '4px',
+        '--space-2': '8px',
+        '--space-4': '16px',
+        '--space-6': '24px',
+        '--space-8': '32px',
+      },
+      typography: {
+        '--font-size-xs':    '10px',
+        '--font-size-sm':    '12px',
+        '--font-size-base':  '14px',
+        '--font-size-lg':    '16px',
+        '--font-size-xl':    '20px',
+        '--font-size-2xl':   '24px',
+        '--font-size-3xl':   '32px',
+        '--font-weight-regular': '400',
+        '--font-weight-medium':  '500',
+        '--font-weight-semibold':'600',
+        '--font-weight-bold':    '700',
+        '--line-height-tight':   '1.2',
+        '--line-height-normal':  '1.5',
+        '--line-height-relaxed': '1.6',
+        '--letter-spacing-tight':'-0.01em',
+        '--letter-spacing-normal':'0em',
+        '--letter-spacing-wide': '0.02em',
+      },
+      radius: {
+        '--radius-none': '0px',
+        '--radius-sm':   '4px',
+        '--radius-md':   '8px',
+        '--radius-lg':   '12px',
+        '--radius-xl':   '16px',
+        '--radius-full': '9999px',
+      },
+      shadow: {
+        '--shadow-none': 'none',
+        '--shadow-sm':   '0 1px 2px rgba(0,0,0,0.06)',
+        '--shadow-md':   '0 2px 8px rgba(0,0,0,0.10)',
+        '--shadow-lg':   '0 4px 20px rgba(0,0,0,0.12)',
+        '--shadow-xl':   '0 8px 40px rgba(0,0,0,0.16)',
+      },
+      opacity: {
+        '--opacity-disabled': '0.4',
+        '--opacity-hover':    '0.8',
+        '--opacity-ghost':    '0.6',
+      },
+      duration: {
+        '--duration-fast':   '80ms',
+        '--duration-base':   '140ms',
+        '--duration-slow':   '280ms',
+      },
+    },
+    // Text styles — named typography presets
+    textStyles:   [],        // [{id, name, fontSize, fontWeight, fontFamily, lineHeight, letterSpacing, textColor, textAlign, italic, underline, strikethrough, textTransform, tags:[]}]
+    textStylesTs: 0,         // bump to trigger re-render
+    // Variables: typed design variables with collections + modes
+    variables: [],           // [{id, name, type, collection, modes: {Default: value}}]
+    variableCollections: ['Default Collection'],
+    // Prototype links
+    protoLinks: [],
+    // Responsive breakpoints (design-time frame switching + per-element overrides)
+    breakpoints: [
+      { id: 'desktop', name: 'Desktop', width: 1440, height: 900 },
+      { id: 'tablet',  name: 'Tablet',  width: 768,  height: 1024 },
+      { id: 'mobile',  name: 'Mobile',  width: 390,  height: 844 },
+    ],
+    activeBreakpointId: 'desktop',
+    // Auto-fit: derive tablet/mobile layout from the desktop artboard (see auto-responsive.js)
+    autoResponsive: true,
+    // Live-HTML responsive overrides: { tablet: { "12": { hide: true, fontSize: 14 } }, mobile: {…} }
+    htmlResponsive: {},
+    history: { past: [], future: [] },
+    _nextId: 1,
+  };
+
+  const _subscribers = {};
+
+  function _notify(key, payload) {
+    const arg = (payload !== undefined) ? payload : _state[key];
+    (_subscribers[key] || []).forEach(fn => { try { fn(arg); } catch(e) { console.error('[State]', e); } });
+    (_subscribers['*'] || []).forEach(fn => { try { fn(key, arg); } catch(e) {} });
+  }
+
+  // History stores active-page canvas only (not every other page / template bundle).
+  // Full-document clones made long sessions progressively slower (~100× doc size in RAM).
+  const HISTORY_MAX_ENTRIES = 100;
+  const HISTORY_MAX_BYTES = 8 * 1024 * 1024;
+  const HISTORY_COALESCE_MS = 450;
+
+  // Form-control and video props that the batch insert must keep as given.
+  const CONTROL_KEYS = [
+    'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
+    'checked', 'accentColor', 'rows', 'options', 'formRef', 'formName', 'autocomplete',
+    'poster', 'videoMuted', 'videoLoop', 'videoPaused',
+  ];
+
+  function _cloneJson(v) {
+    if (v === undefined) return undefined;
+    if (v === null) return null;
+    if (typeof structuredClone === 'function') {
+      try { return structuredClone(v); } catch (_) {}
+    }
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  // Undo snapshots: shallow-copy each element (share src/svg/text strings).
+  // Never JSON.parse(JSON.stringify) the tree — that freezes on base64 images.
+  function _cloneElementForHistory(el) {
+    if (!el || typeof el !== 'object') return el;
+    const out = Object.assign({}, el);
+    if (el.gradient && typeof el.gradient === 'object') {
+      out.gradient = Object.assign({}, el.gradient);
+      if (Array.isArray(el.gradient.stops)) {
+        out.gradient.stops = el.gradient.stops.map(function (s) {
+          return s && typeof s === 'object' ? Object.assign({}, s) : s;
+        });
+      }
+    }
+    if (el.shadow && typeof el.shadow === 'object') out.shadow = Object.assign({}, el.shadow);
+    if (Array.isArray(el.shadows)) {
+      out.shadows = el.shadows.map(function (s) {
+        return s && typeof s === 'object' ? Object.assign({}, s) : s;
+      });
+    }
+    if (el.responsive && typeof el.responsive === 'object') {
+      out.responsive = {};
+      for (const bp in el.responsive) {
+        if (!Object.prototype.hasOwnProperty.call(el.responsive, bp)) continue;
+        const r = el.responsive[bp];
+        out.responsive[bp] = r && typeof r === 'object' ? Object.assign({}, r) : r;
+      }
+    }
+    if (Array.isArray(el.points)) {
+      out.points = el.points.map(function (p) {
+        return p && typeof p === 'object' ? Object.assign({}, p) : p;
+      });
+    }
+    if (Array.isArray(el.children)) out.children = el.children.map(_cloneElementForHistory);
+    if (el.constraints && typeof el.constraints === 'object') out.constraints = Object.assign({}, el.constraints);
+    if (el.codeOptions && typeof el.codeOptions === 'object') out.codeOptions = Object.assign({}, el.codeOptions);
+    if (el.motion && typeof el.motion === 'object') out.motion = Object.assign({}, el.motion);
+    if (Array.isArray(el.motionPresets)) out.motionPresets = el.motionPresets.slice();
+    if (Array.isArray(el.motionClasses)) out.motionClasses = el.motionClasses.slice();
+    if (Array.isArray(el.textSpans)) {
+      out.textSpans = el.textSpans.map(function (s) {
+        return s && typeof s === 'object' ? Object.assign({}, s) : s;
+      });
+    }
+    return out;
+  }
+
+  function _cloneForHistory(v) {
+    if (v === null || typeof v !== 'object') return v;
+    // Element maps are keyed by id — use the shallow element clone path.
+    if (!Array.isArray(v)) {
+      let looksLikeElements = false;
+      for (const k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        const el = v[k];
+        if (el && typeof el === 'object' && (el.type || el.id)) { looksLikeElements = true; break; }
+        break;
+      }
+      if (looksLikeElements) {
+        const out = {};
+        for (const id in v) {
+          if (Object.prototype.hasOwnProperty.call(v, id)) out[id] = _cloneElementForHistory(v[id]);
+        }
+        return out;
+      }
+    }
+    if (Array.isArray(v)) {
+      const out = new Array(v.length);
+      for (let i = 0; i < v.length; i++) out[i] = _cloneForHistory(v[i]);
+      return out;
+    }
+    const out = {};
+    for (const k in v) {
+      if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+      const val = v[k];
+      if (typeof val === 'string') out[k] = val;
+      else if (val && typeof val === 'object') out[k] = _cloneForHistory(val);
+      else out[k] = val;
+    }
+    return out;
+  }
+
+  function _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml) {
+    let bytes = 128 + (layerOrder ? layerOrder.length : 0) * 24;
+    if (rawPageHtml) bytes += Math.min(rawPageHtml.length, 4096);
+    if (htmlResponsive) bytes += 256;
+    if (!elements) return bytes;
+    for (const id in elements) {
+      const el = elements[id];
+      bytes += 240;
+      if (!el) continue;
+      if (el.text) bytes += Math.min(el.text.length, 256);
+      if (el.src) bytes += 64;
+      if (el.svgContent) bytes += 64;
+    }
+    return bytes;
+  }
+
+  function _snapshotCanvas() {
+    const elements = _cloneForHistory(_state.elements) || {};
+    const layerOrder = _state.layerOrder.slice();
+    const htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
+    const rawPageHtml = _state.rawPageHtml ?? null;
+    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml);
+    return {
+      kind: 'canvas',
+      elements,
+      layerOrder,
+      pageId: _state.activePageId,
+      rawPageHtml,
+      rawPageHtmlDirty: !!_state.rawPageHtmlDirty,
+      htmlResponsive,
+      frameWidth: _state.frameWidth,
+      frameHeight: _state.frameHeight,
+      framePreset: _state.framePreset,
+      _bytes: bytes,
+    };
+  }
+
+  let _dirtyTimer = null;
+  function _scheduleDirty() {
+    if (_state.isDirty) return;
+    if (_dirtyTimer) return;
+    _dirtyTimer = setTimeout(function () {
+      _dirtyTimer = null;
+      if (!_state.isDirty) {
+        _state.isDirty = true;
+        _notify('isDirty');
+      }
+    }, 400);
+  }
+
+  function _trimHistoryStack(stack) {
+    while (stack.length > HISTORY_MAX_ENTRIES) stack.shift();
+    let total = 0;
+    for (let i = 0; i < stack.length; i++) total += stack[i]._bytes || 0;
+    while (stack.length > 1 && total > HISTORY_MAX_BYTES) {
+      const dropped = stack.shift();
+      total -= dropped._bytes || 0;
+    }
+  }
+
+  let _historyPaused = 0;
+
+  function _applySnapshotFields(snap) {
+    if (!snap) return;
+    // Clone so live edits never mutate a history entry (drag was wiping AI layouts).
+    _state.elements   = _cloneForHistory(snap.elements) || {};
+    _state.layerOrder = (snap.layerOrder || []).slice();
+    if ('rawPageHtml' in snap) {
+      _state.rawPageHtml = snap.rawPageHtml ?? null;
+      _notify('rawPageHtml');
+    }
+    if ('rawPageHtmlDirty' in snap) {
+      _state.rawPageHtmlDirty = !!snap.rawPageHtmlDirty;
+      _notify('rawPageHtmlDirty');
+    }
+    if (snap.htmlResponsive) {
+      _state.htmlResponsive = _cloneForHistory(snap.htmlResponsive) || {};
+      _notify('htmlResponsive');
+    }
+    // Legacy full snapshots (pre-slim history) may still carry these.
+    if (Array.isArray(snap.pages)) {
+      _state.pages = _cloneJson(snap.pages) || [];
+      _notify('pages');
+    }
+    if (Array.isArray(snap.templateBundlePages)) {
+      _state.templateBundlePages = _cloneJson(snap.templateBundlePages) || [];
+      _notify('templateBundlePages');
+    }
+    if (Array.isArray(snap.templateNavigation)) {
+      _state.templateNavigation = _cloneJson(snap.templateNavigation) || [];
+    }
+    if (snap.frameWidth)  _state.frameWidth  = snap.frameWidth;
+    if (snap.frameHeight) _state.frameHeight = snap.frameHeight;
+    if (snap.framePreset) _state.framePreset = snap.framePreset;
+  }
+
+  function _genId() {
+    return 'el-' + (Date.now().toString(36)) + '-' + (_state._nextId++);
+  }
+
+  /** Convert flat import props (with parentId) into nested frame/group children trees. */
+  function _nestImportedElements(propsArray) {
+    if (!propsArray.some(p => p.parentId)) return propsArray;
+
+    const map = {};
+    const isChild = {};
+
+    propsArray.forEach(p => {
+      const el = { ...p };
+      delete el.parentId;
+      el.children = el.children || [];
+      map[p.id] = el;
+    });
+
+    propsArray.forEach(p => {
+      if (p.parentId && map[p.parentId]) {
+        isChild[p.id] = true;
+        map[p.parentId].children.push(map[p.id]);
+      }
+    });
+
+    function relativize(parent) {
+      (parent.children || []).forEach(child => {
+        child.x = (child.x || 0) - (parent.x || 0);
+        child.y = (child.y || 0) - (parent.y || 0);
+        relativize(child);
+      });
+    }
+
+    const roots = propsArray.filter(p => !isChild[p.id]).map(p => map[p.id]);
+    roots.forEach(relativize);
+    return roots;
+  }
+
+  return {
+
+    get(key)        { return _state[key]; },
+    getAll()        { return JSON.parse(JSON.stringify(_state)); },
+
+    set(key, value) {
+      if (_state[key] === value) return;
+      _state[key] = value;
+      _notify(key);
+    },
+
+    on(key, fn) {
+      if (!_subscribers[key]) _subscribers[key] = [];
+      _subscribers[key].push(fn);
+      return () => { _subscribers[key] = _subscribers[key].filter(f => f !== fn); };
+    },
+
+    // Alias used by canvas-features / polish subscribers.
+    subscribe(key, fn) { return this.on(key, fn); },
+
+    // ── Elements ──────────────────────────────────
+    getElement(id)    { return id ? (_state.elements[id] || null) : null; },
+    // Returns a deep copy so callers can't accidentally mutate nested State objects
+    // (shadow, gradient, codeOptions are objects — a shallow copy shares those references).
+    getAllElements()   { return JSON.parse(JSON.stringify(_state.elements)); },
+    // Read-only live reference — O(1), no cloning. Use this for rendering / iteration
+    // when you only need to READ element data and will not mutate the returned objects.
+    // Never delete from or add to the returned map; call State methods for mutations.
+    peekElements()     { return _state.elements; },
+    /** Element count without cloning the document. */
+    elementCount()     { return Object.keys(_state.elements).length; },
+    getLayerOrder()   { return [..._state.layerOrder]; },
+
+    getSelectedElement() {
+      return _state.selectedElementId ? (_state.elements[_state.selectedElementId] || null) : null;
+    },
+
+    selectElement(id) {
+      _state.selectedElementId = id || null;
+      _state.selectedElementIds = id ? [id] : [];
+      _notify('selectedElementId');
+    },
+
+    // Multi-select: toggle an element in/out of the selection set
+    toggleSelectElement(id) {
+      if (!id || !_state.elements[id]) return;
+      const idx = _state.selectedElementIds.indexOf(id);
+      if (idx === -1) {
+        _state.selectedElementIds.push(id);
+      } else {
+        _state.selectedElementIds.splice(idx, 1);
+      }
+      // Primary selectedElementId = last one toggled in, or null
+      _state.selectedElementId = _state.selectedElementIds.length
+        ? _state.selectedElementIds[_state.selectedElementIds.length - 1]
+        : null;
+      _notify('selectedElementId');
+    },
+
+    setSelectedIds(ids) {
+      _state.selectedElementIds = ids.filter(id => !!_state.elements[id]);
+      _state.selectedElementId  = _state.selectedElementIds.length
+        ? _state.selectedElementIds[_state.selectedElementIds.length - 1]
+        : null;
+      _notify('selectedElementId');
+    },
+
+    getSelectedIds() { return [...(_state.selectedElementIds || [])]; },
+
+    addElement(props) {
+      this.pushHistory();
+      const id = props.id || _genId();
+      const el = {
+        id,
+        type:         props.type         || 'rect',
+        label:        props.label        || _capitalize(props.type || 'Rectangle'),
+        x:            props.x            ?? 100,
+        y:            props.y            ?? 100,
+        width:        props.width        ?? 200,
+        height:       props.height       ?? 120,
+        borderRadius: props.borderRadius ?? 0,
+        padding:      props.padding      ?? 0,
+        opacity:      props.opacity      ?? 100,
+        rotation:     props.rotation     ?? 0,
+        fill:         props.fill         || '#E5E7EB',
+        fillType:     props.fillType     || 'solid',   // 'solid' | 'linear' | 'radial'
+        gradient:     props.gradient     || {
+          // Two-stop gradient, angle in degrees
+          angle:  90,
+          stops:  [
+            { color: '#000000', position: 0   },
+            { color: '#1A56DB', position: 100 },
+          ],
+        },
+        borderColor:  props.borderColor  || 'transparent',
+        borderWidth:  props.borderWidth  ?? 0,
+        shadow:       props.shadow       || { x:0, y:0, blur:0, spread:0, color:'rgba(0,0,0,0)' },
+        shadows:      props.shadows      || [],   // array of {x,y,blur,spread,color,inner,enabled}
+        imageFit:     props.imageFit     || 'cover',  // 'cover'|'contain'|'fill'|'none'
+        imageOffsetX: props.imageOffsetX ?? 50,   // background-position percent X
+        imageOffsetY: props.imageOffsetY ?? 50,   // background-position percent Y
+        clipMask:     props.clipMask     || null,  // null | 'ellipse' | 'circle' | 'inset'
+        clipInset:    props.clipInset    ?? 0,     // inset clip px
+        blendMode:    props.blendMode    || 'normal',
+        clipContent:  props.clipContent  ?? true,  // frame overflow clip toggle
+        fontFamily:   props.fontFamily   || 'Inter, system-ui',
+        fontSize:     props.fontSize     ?? 14,
+        fontWeight:   props.fontWeight   ?? 400,
+        lineHeight:   props.lineHeight   ?? 1.5,
+        letterSpacing:props.letterSpacing?? 0,
+        text:         props.text         || '',
+        textColor:    props.textColor    || '#111827',
+        textAlign:    props.textAlign    || 'left',
+        italic:        props.italic        ?? false,
+        underline:     props.underline     ?? false,
+        strikethrough: props.strikethrough ?? false,
+        textTransform: props.textTransform || 'none',
+        textStyleId:   props.textStyleId   || null,
+        textSpans:     props.textSpans     || [],
+        src:          props.src          || null,
+        // Template HTML fidelity (kept after convert / import)
+        templateImageSlot: props.templateImageSlot || props.imageSlot || null,
+        templateNav:       props.templateNav || null,
+        templateEditId:    props.templateEditId || null,
+        visible:      props.visible      ?? true,
+        locked:       props.locked       ?? false,
+        codeOptions:  props.codeOptions  || {
+          responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true,
+        },
+        // Shape-specific
+        rx:           props.rx           ?? null,
+        ry:           props.ry           ?? null,
+        // Pen/pencil path
+        points:       props.points       || null,
+        penClosed:    props.penClosed    ?? false,
+        penEvenOdd:   props.penEvenOdd   ?? false,
+        penFill:      props.penFill      || 'none',
+        
+        autoLayout:   props.autoLayout   || null,
+        alSizing:     props.alSizing     || 'fixed',
+        // Constraints — how element responds when parent frame is resized
+        // horizontal: 'left'|'right'|'left-right'|'center'|'scale'
+        // vertical:   'top' |'bottom'|'top-bottom'|'center'|'scale'
+        constraints:  props.constraints  || { horizontal: 'left', vertical: 'top' },
+        // Component system
+        // mainId: id of the main component this is an instance of (null = not an instance)
+        // _isMain: true on the master component element
+        mainId:       props.mainId       || null,
+        _isMain:      props._isMain      || false,
+        // Instance overrides: map of prop name → overridden value
+        overrides:    props.overrides    || {},
+        // SVG / icon elements
+        svgContent:   props.svgContent   || null,
+        strokeColor:  props.strokeColor  || null,
+        // AI / prototype: page slug target (wired to navigate_page)
+        link:         props.link         || null,
+        motion:       props.motion       || null,
+        motionPreset: props.motionPreset || null,
+        motionPresets: props.motionPresets || null,
+        motionDuration: props.motionDuration ?? null,
+        motionTrigger: props.motionTrigger || null,
+        motionClasses: props.motionClasses || null,
+      };
+
+      _state.elements[id] = el;
+      if (!_state.layerOrder.includes(id)) {
+        _state.layerOrder.push(id);
+      }
+      _notify('elements');
+      _notify('layerOrder');
+      this.markDirty();
+      return el;
+    },
+
+    // ── Batch add: inserts many elements with a single notification ──────────
+    // Use this instead of looping addElement() — avoids O(n) renders.
+    // props: array of element prop objects (same shape as addElement).
+    // Returns array of created elements.
+    addElements(propsArray) {
+      if (!propsArray || !propsArray.length) return [];
+      this.pushHistory();
+      const created = [];
+      const roots = _nestImportedElements(propsArray);
+      roots.forEach(props => {
+        const id = props.id || _genId();
+        const el = {
+          id,
+          type:         props.type         || 'rect',
+          label:        props.label        || _capitalize(props.type || 'Rectangle'),
+          x:            props.x            ?? 100,
+          y:            props.y            ?? 100,
+          width:        props.width        ?? 200,
+          height:       props.height       ?? 120,
+          borderRadius: props.borderRadius ?? 0,
+          padding:      props.padding      ?? 0,
+          opacity:      props.opacity      ?? 100,
+          rotation:     props.rotation     ?? 0,
+          fill:         props.fill         || (props.type === 'text' ? 'transparent' : '#E5E7EB'),
+          fillType:     props.fillType     || 'solid',
+          gradient:     props.gradient     || { angle: 90, stops: [{ color: '#000000', position: 0 }, { color: '#1A56DB', position: 100 }] },
+          borderColor:  props.borderColor  || 'transparent',
+          borderWidth:  props.borderWidth  ?? 0,
+          shadow:       props.shadow       || { x:0, y:0, blur:0, spread:0, color:'rgba(0,0,0,0)' },
+          shadows:      props.shadows      || [],
+          imageFit:     props.imageFit     || 'cover',
+          imageOffsetX: props.imageOffsetX ?? 50,
+          imageOffsetY: props.imageOffsetY ?? 50,
+          clipMask:     props.clipMask     || null,
+          clipInset:    props.clipInset    ?? 0,
+          blendMode:    props.blendMode    || 'normal',
+          clipContent:  props.clipContent  ?? true,
+          fontFamily:   props.fontFamily   || 'Inter, system-ui',
+          fontSize:     props.fontSize     ?? 14,
+          fontWeight:   props.fontWeight   ?? 400,
+          lineHeight:   props.lineHeight   ?? 1.5,
+          letterSpacing:props.letterSpacing?? 0,
+          text:         props.text         || '',
+          textColor:    props.textColor    || '#111827',
+          textAlign:    props.textAlign    || 'left',
+          textWrap:     props.textWrap     === true,
+          verticalAlign: props.verticalAlign || 'center',
+          italic:        props.italic        ?? false,
+          underline:     props.underline     ?? false,
+          strikethrough: props.strikethrough ?? false,
+          textTransform: props.textTransform || 'none',
+          textStyleId:   props.textStyleId   || null,
+          textSpans:     props.textSpans     || [],
+          src:          props.src          || null,
+          templateImageSlot: props.templateImageSlot || props.imageSlot || null,
+          templateNav:       props.templateNav || null,
+          templateEditId:    props.templateEditId || null,
+          visible:      props.visible      ?? true,
+          locked:       props.locked       ?? false,
+          codeOptions:  props.codeOptions  || { responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true },
+          rx:           props.rx           ?? null,
+          ry:           props.ry           ?? null,
+          points:       props.points       || null,
+          penClosed:    props.penClosed    ?? false,
+        penEvenOdd:   props.penEvenOdd   ?? false,
+          penFill:      props.penFill      || 'none',
+          autoLayout:   props.autoLayout   || null,
+          alSizing:     props.alSizing     || 'fixed',
+          constraints:  props.constraints  || { horizontal: 'left', vertical: 'top' },
+          children:     props.children     || [],
+          mainId:       props.mainId       || null,
+          _isMain:      props._isMain      || false,
+          overrides:    props.overrides    || {},
+          link:         props.link         || null,
+          motion:       props.motion       || null,
+          motionPreset: props.motionPreset || null,
+          motionPresets: props.motionPresets || null,
+          motionDuration: props.motionDuration ?? null,
+          motionTrigger: props.motionTrigger || null,
+          motionClasses: props.motionClasses || null,
+        };
+        if (props.responsive && typeof props.responsive === 'object') {
+          el.responsive = JSON.parse(JSON.stringify(props.responsive));
+        }
+        CONTROL_KEYS.forEach(k => { if (props[k] !== undefined) el[k] = _cloneJson(props[k]); });
+        _state.elements[id] = el;
+        if (!_state.layerOrder.includes(id)) _state.layerOrder.push(id);
+        created.push(el);
+      });
+      // Single notification for the entire batch — one render, not N renders
+      _notify('elements');
+      _notify('layerOrder');
+      this.markDirty();
+      return created;
+    },
+
+    /** Update element props without pushing to history. Used during drag/resize frames. */
+    updateElementSilent(id, props) {
+      if (!_state.elements[id]) return;
+      Object.assign(_state.elements[id], props);
+    },
+
+    updateElement(id, props) {
+      if (!_state.elements[id]) return;
+      const keys = Object.keys(props || {}).sort().join(',');
+      this.pushHistory({ coalesceKey: keys ? ('el:' + id + ':' + keys) : ('el:' + id) });
+      Object.assign(_state.elements[id], props);
+      // 'elementChanged' carries the id so canvas.js can do a targeted dirty
+      // render instead of a full renderAll. Fired before 'elements' so the
+      // canvas dirty flag is set before any other subscriber sees 'elements'.
+      _notify('elementChanged', id);
+      _notify('elements');
+      // Debounced dirty — immediate markDirty was freezing the UI via full-doc autosave.
+      _scheduleDirty();
+    },
+
+    // ── Group editing ─────────────────────────────
+    getActiveGroupId() { return _state._activeGroupId || null; },
+
+    enterGroupEdit(groupId) {
+      const group = _state.elements[groupId];
+      if (!group || group.type !== 'group') return false;
+      if (_state._activeGroupId) this.exitGroupEdit();
+
+      _state._activeGroupId = groupId;
+
+      (group.children || []).forEach(child => {
+        const tid = groupId + '__' + child.id;
+        _state.elements[tid] = {
+          ...JSON.parse(JSON.stringify(child)),
+          id: tid,
+          _groupChild: true,
+          _groupId: groupId,
+          _origChildId: child.id,
+          x: group.x + child.x,
+          y: group.y + child.y,
+        };
+        if (!_state.layerOrder.includes(tid)) _state.layerOrder.push(tid);
+      });
+
+      _state.elements[groupId]._editing = true;
+      _notify('elements');
+      _notify('layerOrder');
+      return true;
+    },
+
+    exitGroupEdit() {
+      const groupId = _state._activeGroupId;
+      if (!groupId) return;
+      const group = _state.elements[groupId];
+
+      const newChildren = [];
+      const toRemove = [];
+      _state.layerOrder.forEach(id => {
+        const el = _state.elements[id];
+        if (el && el._groupId === groupId) {
+          newChildren.push({
+            ...JSON.parse(JSON.stringify(el)),
+            id: el._origChildId,
+            x: el.x - (group ? group.x : 0),
+            y: el.y - (group ? group.y : 0),
+            _groupChild: undefined,
+            _groupId: undefined,
+            _origChildId: undefined,
+          });
+          toRemove.push(id);
+        }
+      });
+
+      toRemove.forEach(id => {
+        delete _state.elements[id];
+        _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+      });
+
+      if (group) {
+        // Clean internal props from children before storing
+        const cleanChildren = newChildren.map(c => {
+          const clean = { ...c };
+          delete clean._groupChild;
+          delete clean._groupId;
+          delete clean._origChildId;
+          return clean;
+        });
+        group.children = cleanChildren;
+        delete group._editing;
+        if (cleanChildren.length) {
+          const x1 = Math.min(...cleanChildren.map(c => c.x));
+          const y1 = Math.min(...cleanChildren.map(c => c.y));
+          const x2 = Math.max(...cleanChildren.map(c => c.x + (c.width || 0)));
+          const y2 = Math.max(...cleanChildren.map(c => c.y + (c.height || 0)));
+          const dx = x1, dy = y1;
+          group.x += dx;
+          group.y += dy;
+          group.width  = Math.max(1, x2 - x1);
+          group.height = Math.max(1, y2 - y1);
+          group.children = cleanChildren.map(c => ({ ...c, x: c.x - dx, y: c.y - dy }));
+        }
+      }
+
+      _state._activeGroupId = null;
+      _state.selectedElementId  = groupId;
+      _state.selectedElementIds = groupId ? [groupId] : [];
+
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+    },
+
+    updateGroupChild(tempId, props) {
+      if (!_state.elements[tempId]) return;
+      const keys = Object.keys(props || {}).sort().join(',');
+      this.pushHistory({ coalesceKey: keys ? ('el:' + tempId + ':' + keys) : ('el:' + tempId) });
+      Object.assign(_state.elements[tempId], props);
+      _notify('elementChanged', tempId);
+      _notify('elements');
+      if (_state.selectedElementId === tempId) _notify('selectedElementId');
+    },
+
+    updateGroupChildSilent(tempId, props) {
+      if (!_state.elements[tempId]) return;
+      Object.assign(_state.elements[tempId], props);
+    },
+
+    deleteElement(id) {
+      if (!_state.elements[id]) return;
+      this.pushHistory();
+      const el = _state.elements[id];
+      delete _state.elements[id];
+      _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+      // If this was a promoted group child, also remove from the parent group's children array
+      // so it doesn't reappear on exitGroupEdit
+      if (el && el._groupChild && el._groupId && _state.elements[el._groupId]) {
+        const group = _state.elements[el._groupId];
+        if (group.children) {
+          group.children = group.children.filter(c => c.id !== el._origChildId);
+        }
+      }
+      if (_state.selectedElementId === id) {
+        _state.selectedElementId = null;
+        _notify('selectedElementId');
+      }
+      _notify('elements');
+      _notify('layerOrder');
+      this.markDirty();
+    },
+
+    duplicateElement(id) {
+      const src = _state.elements[id];
+      if (!src) return null;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = _genId();
+      copy.label = src.label + ' Copy';
+      copy.x = src.x + 20;
+      copy.y = src.y + 20;
+      return this.addElement(copy);
+    },
+
+    // ── Group / Ungroup ───────────────────────────
+    groupElements(ids) {
+      if (!ids || ids.length < 2) return null;
+      // Filter out promoted group children — cannot group them
+      const els = ids.map(id => _state.elements[id]).filter(el => el && !el._groupChild);
+      if (els.length < 2) return null;
+      ids = els.map(e => e.id);
+
+      this.pushHistory();
+
+      const x1 = Math.min(...els.map(e => e.x));
+      const y1 = Math.min(...els.map(e => e.y));
+      const x2 = Math.max(...els.map(e => e.x + e.width));
+      const y2 = Math.max(...els.map(e => e.y + e.height));
+
+      const children = els.map(e => ({
+        ...JSON.parse(JSON.stringify(e)),
+        x: e.x - x1,
+        y: e.y - y1,
+      }));
+
+      ids.forEach(id => {
+        delete _state.elements[id];
+        _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+      });
+
+      const groupId = _genId();
+      const group = {
+        id: groupId, type: 'group', label: 'Group',
+        x: x1, y: y1, width: x2 - x1, height: y2 - y1,
+        borderRadius: 0, padding: 0, opacity: 100, rotation: 0,
+        fill: 'transparent', borderColor: 'transparent', borderWidth: 0,
+        shadow: { x:0, y:0, blur:0, spread:0, color:'rgba(0,0,0,0)' },
+        fontFamily: 'Inter, system-ui', fontSize: 14, fontWeight: 400,
+        lineHeight: 1.5, letterSpacing: 0, text: '', textColor: '#111827',
+        textAlign: 'left', src: null, visible: true, locked: false,
+        children,
+        codeOptions: { responsive:true, semantic:true, darkMode:false, cssTokens:true, a11y:true },
+        rx: null, ry: null,
+      };
+
+      _state.elements[groupId] = group;
+      _state.layerOrder.push(groupId);
+      _state.selectedElementId  = groupId;
+      _state.selectedElementIds = [groupId];
+
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      this.markDirty();
+      return group;
+    },
+
+    ungroupElements(id) {
+      const group = _state.elements[id];
+      if (!group || group.type !== 'group') return [];
+
+      this.pushHistory();
+
+      const restoredIds = [];
+      const insertIdx   = _state.layerOrder.indexOf(id);
+
+      (group.children || []).forEach((child, i) => {
+        const restoredId = _genId();
+        const restored   = {
+          ...JSON.parse(JSON.stringify(child)),
+          id: restoredId,
+          x:  child.x + group.x,
+          y:  child.y + group.y,
+        };
+        _state.elements[restoredId] = restored;
+        _state.layerOrder.splice(insertIdx + i, 0, restoredId);
+        restoredIds.push(restoredId);
+      });
+
+      delete _state.elements[id];
+      _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+
+      _state.selectedElementIds = restoredIds;
+      _state.selectedElementId  = restoredIds[restoredIds.length - 1] || null;
+
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      this.markDirty();
+      return restoredIds;
+    },
+
+    reorderLayer(id, direction) {
+      const idx = _state.layerOrder.indexOf(id);
+      if (idx === -1) return;
+      const newIdx = direction === 'up' ? idx + 1 : idx - 1;
+      if (newIdx < 0 || newIdx >= _state.layerOrder.length) return;
+      this.pushHistory();
+      [_state.layerOrder[idx], _state.layerOrder[newIdx]] =
+        [_state.layerOrder[newIdx], _state.layerOrder[idx]];
+      _notify('layerOrder');
+    },
+
+    moveToFront(id) {
+      const idx = _state.layerOrder.indexOf(id);
+      if (idx === -1 || idx === _state.layerOrder.length - 1) return;
+      this.pushHistory();
+      _state.layerOrder.splice(idx, 1);
+      _state.layerOrder.push(id);
+      _notify('layerOrder');
+    },
+
+    moveToBack(id) {
+      const idx = _state.layerOrder.indexOf(id);
+      if (idx === -1 || idx === 0) return;
+      this.pushHistory();
+      _state.layerOrder.splice(idx, 1);
+      _state.layerOrder.unshift(id);
+      _notify('layerOrder');
+    },
+
+    // ── Variables ─────────────────────────────────
+    getVariables()  { return JSON.parse(JSON.stringify(_state.variables || [])); },
+    addVariable(v) {
+      const id = 'var-' + Date.now().toString(36);
+      const vr = { id, name: v.name || 'Variable', type: v.type || 'color',
+                   collection: v.collection || 'Default Collection',
+                   modes: v.modes || { Default: v.value ?? '' } };
+      _state.variables.push(vr);
+      _notify('variables');
+      return vr;
+    },
+    updateVariable(id, patch) {
+      const v = _state.variables.find(v => v.id === id);
+      if (!v) return;
+      Object.assign(v, patch);
+      _notify('variables');
+    },
+    deleteVariable(id) {
+      _state.variables = _state.variables.filter(v => v.id !== id);
+      _notify('variables');
+    },
+    getVariableCollections() { return [...(_state.variableCollections || ['Default Collection'])]; },
+    addVariableCollection(name) {
+      if (!_state.variableCollections.includes(name)) {
+        _state.variableCollections.push(name);
+        _notify('variables');
+      }
+    },
+
+    // ── Proto Links ───────────────────────────────
+    _resolveProtoSourceId(sourceId) {
+      const el = _state.elements[sourceId];
+      return (el && el._groupChild && el._origChildId) ? el._origChildId : sourceId;
+    },
+    getProtoLinks()  { return JSON.parse(JSON.stringify(_state.protoLinks || [])); },
+    setProtoLinks(links) {
+      _state.protoLinks = JSON.parse(JSON.stringify(links || []));
+      _notify('protoLinks');
+    },
+    getProtoLinksFrom(sourceId) {
+      const realId = this._resolveProtoSourceId(sourceId);
+      return (_state.protoLinks || []).filter(l => l.sourceId === realId);
+    },
+    addProtoLink(link) {
+      const id = 'link-' + Date.now().toString(36) + '-' + (_state._nextId++);
+      const sourceId = this._resolveProtoSourceId(link.sourceId);
+      const l  = {
+        id,
+        sourceId:       sourceId,
+        targetFrameId:  link.targetFrameId  || null,
+        targetPageId:   link.targetPageId   || null,
+        trigger:        link.trigger        || 'click',
+        action:         link.action         || 'navigate',
+        // URL / external
+        url:            link.url            || '',
+        externalTarget: link.externalTarget || '_blank',
+        // In-page anchor
+        anchor:         link.anchor         || '',
+        // Transition animation
+        animation:      link.animation      || 'none',
+        // Scroll-to behaviour
+        scrollBehavior: link.scrollBehavior || 'smooth',
+      };
+      // Multiple interactions per element are allowed — just push
+      _state.protoLinks = _state.protoLinks || [];
+      _state.protoLinks.push(l);
+      _notify('protoLinks');
+      return l;
+    },
+    updateProtoLink(linkId, patch) {
+      // linkId may be a link.id (preferred) or a sourceId (legacy fallback)
+      const links = _state.protoLinks || [];
+      let idx = links.findIndex(l => l.id === linkId);
+      if (idx === -1) {
+        // Legacy: resolve by sourceId
+        const realId = this._resolveProtoSourceId(linkId);
+        idx = links.findIndex(l => l.sourceId === realId);
+      }
+      if (idx === -1) return;
+      _state.protoLinks[idx] = { ..._state.protoLinks[idx], ...patch };
+      _notify('protoLinks');
+    },
+    removeProtoLink(sourceId) {
+      const realId = this._resolveProtoSourceId(sourceId);
+      _state.protoLinks = (_state.protoLinks || []).filter(l => l.sourceId !== realId);
+      _notify('protoLinks');
+    },
+    removeProtoLinkById(linkId) {
+      _state.protoLinks = (_state.protoLinks || []).filter(l => l.id !== linkId);
+      _notify('protoLinks');
+    },
+
+    markDirty() {
+      if (_dirtyTimer) { clearTimeout(_dirtyTimer); _dirtyTimer = null; }
+      if (!_state.isDirty) { _state.isDirty = true; _notify('isDirty'); }
+    },
+
+    /** Soft dirty for hot paths (prop edits) — coalesces autosave kicks. */
+    scheduleDirty() { _scheduleDirty(); },
+
+    // Fire the 'elements' event without cloning — use after updateElementSilent()
+    // when you need subscribers (canvas, layers panel) to refresh, but don't want
+    // the overhead of State.set('elements', State.getAllElements()).
+    notifyElements() { _notify('elements'); },
+
+    markSaved() {
+      _state.isDirty = false;
+      _state.lastSaved = new Date();
+      _notify('isDirty');
+    },
+
+    /**
+     * Push active-page canvas onto the undo stack.
+     * @param {{ coalesceKey?: string }} [opts] — same key within ~450ms skips a new entry
+     *   (keeps the first pre-edit snapshot for typing / nudges).
+     */
+    pushHistory(opts) {
+      if (_historyPaused > 0) return;
+      opts = opts || {};
+      const coalesceKey = opts.coalesceKey || null;
+      const now = (typeof performance !== 'undefined' && performance.now)
+        ? performance.now()
+        : Date.now();
+      if (coalesceKey && _state.history.past.length) {
+        const last = _state.history.past[_state.history.past.length - 1];
+        if (last && last._coalesceKey === coalesceKey && (now - (last._t || 0)) < HISTORY_COALESCE_MS) {
+          last._t = now;
+          _state.history.future.length = 0;
+          return;
+        }
+      }
+      const snap = _snapshotCanvas();
+      snap._coalesceKey = coalesceKey;
+      snap._t = now;
+      _state.history.past.push(snap);
+      _state.history.future.length = 0;
+      _trimHistoryStack(_state.history.past);
+    },
+
+    pauseHistory() { _historyPaused += 1; },
+    resumeHistory() { _historyPaused = Math.max(0, _historyPaused - 1); },
+
+    runWithoutHistory(fn) {
+      this.pauseHistory();
+      try { return fn(); }
+      finally { this.resumeHistory(); }
+    },
+
+    async runWithoutHistoryAsync(fn) {
+      this.pauseHistory();
+      try { return await fn(); }
+      finally { this.resumeHistory(); }
+    },
+
+    /** Wipe canvas layers without pushing history (import / convert). */
+    clearCanvasSilent() {
+      _state.elements = {};
+      _state.layerOrder = [];
+      _state.selectedElementId = null;
+      _state.selectedElementIds = [];
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+    },
+
+    undo() {
+      if (_state.history.past.length === 0) return false;
+      // Exit group edit before undoing — promoted children would be orphaned
+      if (_state._activeGroupId) {
+        const toRemove = _state.layerOrder.filter(id => _state.elements[id] && _state.elements[id]._groupChild);
+        toRemove.forEach(id => { delete _state.elements[id]; });
+        _state.layerOrder = _state.layerOrder.filter(id => !toRemove.includes(id));
+        if (_state.elements[_state._activeGroupId]) delete _state.elements[_state._activeGroupId]._editing;
+        _state._activeGroupId = null;
+      }
+      const current = _snapshotCanvas();
+      _state.history.future.push(current);
+      _trimHistoryStack(_state.history.future);
+      const snap = _state.history.past.pop();
+
+      // If this snapshot belongs to a different page, switch to it first.
+      // We do NOT flush the current live canvas — the snapshot is the source of truth.
+      if (snap.pageId && snap.pageId !== _state.activePageId) {
+        const pg = _state.pages.find(p => p.id === snap.pageId);
+        if (pg) {
+          // Save current page's canvas without touching history
+          const cur = _state.pages.find(p => p.id === _state.activePageId);
+          if (cur) {
+            cur.elements   = _cloneForHistory(_state.elements);
+            cur.layerOrder = [..._state.layerOrder];
+          }
+          _state.activePageId = snap.pageId;
+          _state.frameWidth   = pg.frameWidth  || 1440;
+          _state.frameHeight  = pg.frameHeight || 900;
+          _state.framePreset  = pg.framePreset || '1440x900';
+          _notify('pages');
+          _notify('frameWidth');
+        }
+      }
+
+      _applySnapshotFields(snap);
+      _state.selectedElementIds = (_state.selectedElementIds || []).filter(id => !!_state.elements[id]);
+      if (!_state.elements[_state.selectedElementId]) {
+        _state.selectedElementId = _state.selectedElementIds[0] || null;
+      }
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      _notify('frameWidth');
+      if (typeof Canvas !== 'undefined') {
+        if (Canvas.invalidatePassthrough) Canvas.invalidatePassthrough();
+        else if (Canvas.renderAll) Canvas.renderAll();
+      }
+      if (typeof TemplateImages !== 'undefined' && TemplateImages.renderPanel) {
+        TemplateImages.renderPanel();
+      }
+      if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
+      this.markDirty();
+      return true;
+    },
+
+    redo() {
+      if (_state.history.future.length === 0) return false;
+      const current = _snapshotCanvas();
+      _state.history.past.push(current);
+      _trimHistoryStack(_state.history.past);
+      const snap = _state.history.future.pop();
+
+      if (snap.pageId && snap.pageId !== _state.activePageId) {
+        const pg = _state.pages.find(p => p.id === snap.pageId);
+        if (pg) {
+          const cur = _state.pages.find(p => p.id === _state.activePageId);
+          if (cur) {
+            cur.elements   = _cloneForHistory(_state.elements);
+            cur.layerOrder = [..._state.layerOrder];
+          }
+          _state.activePageId = snap.pageId;
+          _state.frameWidth   = pg.frameWidth  || 1440;
+          _state.frameHeight  = pg.frameHeight || 900;
+          _state.framePreset  = pg.framePreset || '1440x900';
+          _notify('pages');
+          _notify('frameWidth');
+        }
+      }
+
+      _applySnapshotFields(snap);
+      _state.selectedElementIds = (_state.selectedElementIds || []).filter(id => !!_state.elements[id]);
+      if (!_state.elements[_state.selectedElementId]) {
+        _state.selectedElementId = _state.selectedElementIds[0] || null;
+      }
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      _notify('frameWidth');
+      if (typeof Canvas !== 'undefined') {
+        if (Canvas.invalidatePassthrough) Canvas.invalidatePassthrough();
+        else if (Canvas.renderAll) Canvas.renderAll();
+      }
+      if (typeof TemplateImages !== 'undefined' && TemplateImages.renderPanel) {
+        TemplateImages.renderPanel();
+      }
+      if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
+      this.markDirty();
+      return true;
+    },
+
+    debug() { return JSON.parse(JSON.stringify(_state)); },
+
+    // ── Component system ──────────────────────────
+    // A "main component" is any element with _isMain:true.
+    // An "instance" is any element with mainId pointing to a main component.
+    // Instances inherit all properties from their main EXCEPT those listed in overrides.
+    // Overridable props: fill, fillType, gradient, text, textColor, src, opacity,
+    //                    borderColor, borderWidth, borderRadius, shadow, shadows.
+
+    /** Promote the selected element to a main component. Returns the main element. */
+    makeComponent(id) {
+      const el = _state.elements[id];
+      if (!el) return null;
+      // Delegate to Components module if available (it handles propagation + UI)
+      if (window.Components && typeof Components.makeComponent === 'function') {
+        return Components.makeComponent(id);
+      }
+      this.pushHistory();
+      el._isMain   = true;
+      el.mainId    = null;
+      el.type      = 'component';
+      el.overrides = {};
+      el.children  = el.children  || [];
+      el.slots     = el.slots     || {};
+      el.variants  = el.variants  || [];
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+      return el;
+    },
+
+    /** Create an instance of a main component, placed offset from the original. */
+    createInstance(mainId, opts) {
+      // Delegate to Components module if available
+      if (window.Components && typeof Components.createInstance === 'function') {
+        return Components.createInstance(mainId, opts || {});
+      }
+      const main = _state.elements[mainId];
+      if (!main || !main._isMain) return null;
+      this.pushHistory();
+      const id = _genId();
+      const inst = {
+        ...JSON.parse(JSON.stringify(main)),
+        id,
+        label:      main.label,
+        x:          (opts && opts.x != null) ? opts.x : main.x + 24,
+        y:          (opts && opts.y != null) ? opts.y : main.y + 24,
+        _isMain:    false,
+        mainId,
+        overrides:  {},
+        slotValues: {},
+        _activeVariant: null,
+        type:       'component',
+      };
+      _state.elements[id] = inst;
+      _state.layerOrder.push(id);
+      _state.selectedElementId  = id;
+      _state.selectedElementIds = [id];
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      this.markDirty();
+      return inst;
+    },
+
+    /**
+     * Update a property on a main component, propagating to all instances
+     * unless the instance has that property in its overrides.
+     */
+    updateMainComponent(mainId, props) {
+      const main = _state.elements[mainId];
+      if (!main || !main._isMain) return;
+      this.pushHistory();
+      Object.assign(main, props);
+      // Propagate to instances
+      const OVERRIDABLE = new Set(['fill','fillType','gradient','text','textColor','src',
+        'opacity','borderColor','borderWidth','borderRadius','shadow','shadows',
+        'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign']);
+      Object.values(_state.elements).forEach(el => {
+        if (el.mainId !== mainId) return;
+        const toApply = {};
+        Object.keys(props).forEach(k => {
+          // Only propagate if NOT overridden on this instance
+          if (!el.overrides || !(k in el.overrides)) {
+            toApply[k] = props[k];
+          }
+        });
+        if (Object.keys(toApply).length) Object.assign(el, toApply);
+      });
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    /**
+     * Set an override on an instance. Detaches that prop from the main component.
+     * Calling with value === undefined removes the override (re-syncs to main).
+     */
+    setInstanceOverride(instanceId, propKey, value) {
+      const inst = _state.elements[instanceId];
+      if (!inst || !inst.mainId) return;
+      this.pushHistory();
+      if (value === undefined) {
+        // Remove override — sync back from main
+        delete inst.overrides[propKey];
+        const main = _state.elements[inst.mainId];
+        if (main) inst[propKey] = JSON.parse(JSON.stringify(main[propKey]));
+      } else {
+        inst.overrides[propKey] = true;
+        inst[propKey] = value;
+      }
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    /** Detach an instance from its main — makes it a standalone element. */
+    detachInstance(id) {
+      if (window.Components && typeof Components.detachInstance === 'function') {
+        return Components.detachInstance(id);
+      }
+      const el = _state.elements[id];
+      if (!el || !el.mainId) return;
+      this.pushHistory();
+      el.mainId      = null;
+      el.overrides   = {};
+      el.slotValues  = {};
+      el._isMain     = false;
+      el.type        = 'rect';
+      el.label       = el.label + ' (detached)';
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    getMainComponents() {
+      return Object.values(_state.elements).filter(el => el._isMain);
+    },
+
+    getInstances(mainId) {
+      return Object.values(_state.elements).filter(el => el.mainId === mainId);
+    },
+
+    // ── Variants ──────────────────────────────────
+    /**
+     * Add a variant to a main component.
+     * Each variant is a named set of property overrides (e.g. { name:'Hover', fill:'#1A56DB' }).
+     * Returns the new variant object.
+     */
+    addVariant(mainId, name) {
+      const main = _state.elements[mainId];
+      if (!main || !main._isMain) return null;
+      this.pushHistory();
+      if (!main.variants) main.variants = [];
+      const variant = { id: _genId(), name: name || `Variant ${main.variants.length + 1}`, props: {} };
+      main.variants.push(variant);
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+      return variant;
+    },
+
+    /**
+     * Update properties of a specific variant on a main component.
+     */
+    updateVariant(mainId, variantId, props) {
+      const main = _state.elements[mainId];
+      if (!main || !main._isMain || !main.variants) return;
+      const variant = main.variants.find(v => v.id === variantId);
+      if (!variant) return;
+      this.pushHistory();
+      Object.assign(variant.props, props);
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    /**
+     * Rename a variant.
+     */
+    renameVariant(mainId, variantId, name) {
+      const main = _state.elements[mainId];
+      if (!main || !main._isMain || !main.variants) return;
+      const variant = main.variants.find(v => v.id === variantId);
+      if (!variant) return;
+      this.pushHistory();
+      variant.name = name;
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    /**
+     * Delete a variant from a main component.
+     */
+    deleteVariant(mainId, variantId) {
+      const main = _state.elements[mainId];
+      if (!main || !main._isMain || !main.variants) return;
+      this.pushHistory();
+      main.variants = main.variants.filter(v => v.id !== variantId);
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    /**
+     * Apply a variant's props onto an instance (previewing the variant state).
+     * Stores the active variant id on the instance.
+     */
+    applyVariantToInstance(instanceId, variantId) {
+      const inst = _state.elements[instanceId];
+      if (!inst || !inst.mainId) return;
+      const main = _state.elements[inst.mainId];
+      if (!main || !main.variants) return;
+      this.pushHistory();
+      if (variantId === null) {
+        // Revert to base — remove all variant-applied props
+        inst._activeVariant = null;
+        const OVERRIDABLE = ['fill','fillType','gradient','text','textColor','src',
+          'opacity','borderColor','borderWidth','borderRadius','shadow','shadows',
+          'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign'];
+        OVERRIDABLE.forEach(k => {
+          if (!(inst.overrides && inst.overrides[k])) {
+            inst[k] = JSON.parse(JSON.stringify(main[k]));
+          }
+        });
+      } else {
+        const variant = main.variants.find(v => v.id === variantId);
+        if (!variant) return;
+        inst._activeVariant = variantId;
+        Object.entries(variant.props).forEach(([k, v]) => {
+          if (!(inst.overrides && inst.overrides[k])) {
+            inst[k] = JSON.parse(JSON.stringify(v));
+          }
+        });
+      }
+      _notify('elements');
+      _notify('selectedElementId');
+      this.markDirty();
+    },
+
+    // ── Constraints ───────────────────────────────
+    /**
+     * Apply constraints to all elements when the frame is resized.
+     * Call this after updating frameWidth/frameHeight with the old and new dimensions.
+     *
+     * Constraint values:
+     *   horizontal: 'left'         — fixed distance from left edge (default, keeps x)
+     *               'right'        — fixed distance from right edge
+     *               'left-right'   — fixed distance from both edges (scales width)
+     *               'center'       — fixed distance from horizontal center
+     *               'scale'        — scale x+width proportionally
+     *   vertical:   same semantics, top/bottom/top-bottom/center/scale
+     */
+    applyConstraints(oldW, oldH, newW, newH) {
+      if (oldW === newW && oldH === newH) return;
+      let changed = false;
+      Object.values(_state.elements).forEach(el => {
+        if (el._groupChild || el._isMain === undefined) return;
+        const c = el.constraints || { horizontal: 'left', vertical: 'top' };
+        let { x, y, width, height } = el;
+
+        // Horizontal
+        const dW = newW - oldW;
+        switch (c.horizontal) {
+          case 'right':
+            x = x + dW;
+            break;
+          case 'left-right':
+            width = Math.max(10, width + dW);
+            break;
+          case 'center':
+            x = x + dW / 2;
+            break;
+          case 'scale':
+            x     = (x / oldW) * newW;
+            width = (width / oldW) * newW;
+            break;
+          // 'left': x stays fixed — no change
+        }
+
+        // Vertical
+        const dH = newH - oldH;
+        switch (c.vertical) {
+          case 'bottom':
+            y = y + dH;
+            break;
+          case 'top-bottom':
+            height = Math.max(10, height + dH);
+            break;
+          case 'center':
+            y = y + dH / 2;
+            break;
+          case 'scale':
+            y      = (y / oldH) * newH;
+            height = (height / oldH) * newH;
+            break;
+          // 'top': y stays fixed — no change
+        }
+
+        x = Math.round(x); y = Math.round(y);
+        width = Math.round(width); height = Math.round(height);
+
+        if (el.x !== x || el.y !== y || el.width !== width || el.height !== height) {
+          el.x = x; el.y = y; el.width = width; el.height = height;
+          changed = true;
+        }
+      });
+      if (changed) {
+        _notify('elements');
+        this.markDirty();
+      }
+    },
+
+    // ── Pages ─────────────────────────────────────
+
+    /** Save live canvas back into the active page record. */
+    _flushActivePage() {
+      const pid = _state.activePageId;
+      if (!pid) return;
+      const pg = _state.pages.find(p => p.id === pid);
+      if (!pg) return;
+      // Share media string refs — full JSON clone of base64 images stalls the UI.
+      pg.elements    = _cloneForHistory(_state.elements);
+      pg.layerOrder  = [..._state.layerOrder];
+      pg.frameWidth  = _state.frameWidth;
+      pg.frameHeight = _state.frameHeight;
+      pg.framePreset = _state.framePreset;
+      pg.rawPageHtml = _state.rawPageHtml ?? pg.rawPageHtml ?? null;
+      pg.rawPageHtmlDirty = !!_state.rawPageHtmlDirty;
+      pg.htmlResponsive = _cloneForHistory(_state.htmlResponsive || {});
+    },
+
+    /**
+     * One copy of the open page, then the page list as already stored.
+     * Callers stringify this once. Do not clone it again.
+     */
+    captureDocument() {
+      this._flushActivePage();
+      const pages = _state.pages || [];
+      const active = pages.find(p => p.id === _state.activePageId);
+      return {
+        version: 3,
+        elements: active && active.elements ? active.elements : _state.elements,
+        layerOrder: active && active.layerOrder ? active.layerOrder.slice() : _state.layerOrder.slice(),
+        fileName: _state.fileName,
+        frameWidth: _state.frameWidth,
+        frameHeight: _state.frameHeight,
+        framePreset: _state.framePreset,
+        tokens: _state.tokens,
+        brandKitId: _state.brandKitId || null,
+        brandKitLabel: _state.brandKitLabel || '',
+        assetIds: Array.isArray(_state.assetIds) ? _state.assetIds : [],
+        variables: _state.variables,
+        variableCollections: _state.variableCollections,
+        textStyles: _state.textStyles,
+        pages: pages,
+        activePageId: _state.activePageId,
+        protoLinks: _state.protoLinks || [],
+        breakpoints: _state.breakpoints,
+        activeBreakpointId: _state.activeBreakpointId,
+        autoResponsive: _state.autoResponsive !== false,
+        rawPageHtml: _state.rawPageHtml ?? null,
+        rawPageHtmlDirty: !!_state.rawPageHtmlDirty,
+        templateNavigation: _state.templateNavigation,
+        templateBundlePages: _state.templateBundlePages,
+      };
+    },
+
+    getPages()        { return _state.pages.map(p => ({ id: p.id, name: p.name })); },
+    getActivePageId() { return _state.activePageId; },
+    getActivePage()   { return _state.pages.find(p => p.id === _state.activePageId) || null; },
+
+    addPage(name) {
+      const id = 'pg-' + Date.now().toString(36) + '-' + (_state._nextId++);
+      const pg = {
+        id,
+        name: name || 'Page ' + (_state.pages.length + 1),
+        elements:    {},
+        layerOrder:  [],
+        frameWidth:  _state.frameWidth  || 1440,
+        frameHeight: _state.frameHeight || 900,
+        framePreset: _state.framePreset || '1440x900',
+        rawPageHtml: null,
+        rawPageHtmlDirty: false,
+        htmlResponsive: {},
+      };
+      _state.pages.push(pg);
+      _notify('pages');
+      this.markDirty();
+      return pg;
+    },
+
+    renamePage(id, name) {
+      const pg = _state.pages.find(p => p.id === id);
+      if (!pg) return;
+      pg.name = name || pg.name;
+      _notify('pages');
+      this.markDirty();
+    },
+
+    deletePage(id) {
+      if (_state.pages.length <= 1) return false; // keep at least one page
+      const idx = _state.pages.findIndex(p => p.id === id);
+      if (idx === -1) return false;
+      _state.pages.splice(idx, 1);
+      // If we deleted the active page, switch to a neighbour
+      if (_state.activePageId === id) {
+        const next = _state.pages[Math.min(idx, _state.pages.length - 1)];
+        if (next) this.switchPage(next.id);
+      }
+      _notify('pages');
+      this.markDirty();
+      return true;
+    },
+
+    duplicatePage(id) {
+      const src = _state.pages.find(p => p.id === id);
+      if (!src) return null;
+      // Flush live canvas first in case src is active
+      this._flushActivePage();
+      const newId = 'pg-' + Date.now().toString(36) + '-' + (_state._nextId++);
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id   = newId;
+      copy.name = src.name + ' Copy';
+      // Re-key all element IDs to avoid collisions
+      const idMap = {};
+      const newEls = {};
+      const newOrder = [];
+      copy.layerOrder.forEach(oldId => {
+        const newElId = 'el-' + Date.now().toString(36) + '-' + (_state._nextId++);
+        idMap[oldId] = newElId;
+        newOrder.push(newElId);
+        newEls[newElId] = { ...copy.elements[oldId], id: newElId };
+      });
+      copy.elements   = newEls;
+      copy.layerOrder = newOrder;
+      const insertIdx = _state.pages.findIndex(p => p.id === id) + 1;
+      _state.pages.splice(insertIdx, 0, copy);
+      _notify('pages');
+      this.markDirty();
+      return copy;
+    },
+
+    /**
+     * Switch to a different page.
+     * Saves current live canvas → active page, loads target page → live canvas.
+     * Notifies 'elements', 'layerOrder', 'selectedElementId', 'pages'.
+     */
+    switchPage(id) {
+      if (id === _state.activePageId) return;
+      const target = _state.pages.find(p => p.id === id);
+      if (!target) return;
+
+      // ── 1. Save departing page state (canvas + history) BEFORE changing activePageId
+      const departingId = _state.activePageId;
+      const departing   = _state.pages.find(p => p.id === departingId);
+      if (departing) {
+        // Flush live canvas into departing page record (share media refs — no base64 copy).
+        departing.elements   = _cloneForHistory(_state.elements) || {};
+        departing.layerOrder = [..._state.layerOrder];
+        departing.frameWidth  = _state.frameWidth;
+        departing.frameHeight = _state.frameHeight;
+        departing.framePreset = _state.framePreset;
+        departing.rawPageHtml = _state.rawPageHtml ?? null;
+        departing.rawPageHtmlDirty = !!_state.rawPageHtmlDirty;
+        departing.htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
+        // Save this page's undo/redo stacks
+        departing._history = {
+          past:   _state.history.past.map(s => ({ ...s })),
+          future: _state.history.future.map(s => ({ ...s })),
+        };
+      }
+
+      // ── 2. Switch active page
+      _state.activePageId = id;
+
+      // ── 3. Load target page into live canvas
+      _state.elements   = _cloneForHistory(target.elements) || {};
+      _state.layerOrder = [...(target.layerOrder || [])];
+      _state.frameWidth  = target.frameWidth  || 1440;
+      _state.frameHeight = target.frameHeight || 900;
+      _state.framePreset = target.framePreset || '1440x900';
+      _state.rawPageHtml = target.rawPageHtml ?? null;
+      _state.rawPageHtmlDirty = !!target.rawPageHtmlDirty;
+      _state.htmlResponsive = _cloneForHistory(target.htmlResponsive || {}) || {};
+
+      // ── 4. Restore target page's history (start fresh if none)
+      const savedHist = target._history || { past: [], future: [] };
+      _state.history.past   = savedHist.past.map(s => ({ ...s }));
+      _state.history.future = savedHist.future.map(s => ({ ...s }));
+
+      // ── 5. Clear selection
+      _state.selectedElementId  = null;
+      _state.selectedElementIds = [];
+
+      _notify('pages');
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      _notify('frameWidth');
+      _notify('htmlResponsive');
+      this.markDirty();
+    },
+
+    /** Init the pages system with a first page seeded from current live canvas. */
+    initPages() {
+      if (_state.pages.length === 0) {
+        const id = 'pg-' + Date.now().toString(36) + '-' + (_state._nextId++);
+        const pg = {
+          id,
+          name:        'Page 1',
+          elements:    _cloneForHistory(_state.elements) || {},
+          layerOrder:  [..._state.layerOrder],
+          frameWidth:  _state.frameWidth  || 1440,
+          frameHeight: _state.frameHeight || 900,
+          framePreset: _state.framePreset || '1440x900',
+        };
+        _state.pages.push(pg);
+        _state.activePageId = id;
+        _notify('pages');
+      } else if (!_state.activePageId) {
+        _state.activePageId = _state.pages[0].id;
+        _notify('pages');
+      }
+    },
+
+    // ── Bulk snapshot restore ──────────────────────
+    // Replaces the entire canvas without touching history.
+    // Used by _restoreAutosave and Sync._applyFullState.
+    loadSnapshot(data) {
+      if (!data || typeof data !== 'object') return;
+      if (!data.elements) {
+        const pagesHaveWork = Array.isArray(data.pages) && data.pages.some(function (p) {
+          return p && ((p.elements && Object.keys(p.elements).length) || (p.layerOrder && p.layerOrder.length) || (typeof p.rawPageHtml === 'string' && p.rawPageHtml.trim()));
+        });
+        if (!pagesHaveWork && !(typeof data.rawPageHtml === 'string' && data.rawPageHtml.trim())) return;
+        data.elements = {};
+        data.layerOrder = data.layerOrder || [];
+      }
+      // Wipe current elements
+      _state.elements   = {};
+      _state.layerOrder = [];
+      // Clear selection
+      _state.selectedElementId  = null;
+      _state.selectedElementIds = [];
+      // Load in order
+      const order = Array.isArray(data.layerOrder)
+        ? data.layerOrder
+        : Object.keys(data.elements);
+      order.forEach(id => {
+        const el = data.elements[id];
+        if (!el) return;
+        // Merge defaults so older saves don't miss new fields
+        _state.elements[id] = {
+          id,
+          type: 'rect', label: 'Element',
+          x: 0, y: 0, width: 200, height: 120,
+          borderRadius: 0, padding: 0, opacity: 100, rotation: 0,
+          fill: '#E5E7EB', fillType: 'solid',
+          gradient: { angle:90, stops:[{color:'#000000',position:0},{color:'#1A56DB',position:100}] },
+          borderColor: 'transparent', borderWidth: 0,
+          shadow: { x:0, y:0, blur:0, spread:0, color:'rgba(0,0,0,0)' },
+          shadows: [],
+          imageFit: 'cover', imageOffsetX: 50, imageOffsetY: 50,
+          clipMask: null, clipInset: 0, blendMode: 'normal', clipContent: true,
+          fontFamily: 'Inter, system-ui', fontSize: 14, fontWeight: 400,
+          lineHeight: 1.5, letterSpacing: 0,
+          text: '', textColor: '#111827', textAlign: 'left',
+          italic: false, underline: false, strikethrough: false, textTransform: 'none',
+          textStyleId: null, textSpans: [],
+          src: null, visible: true, locked: false,
+          codeOptions: { responsive:true, semantic:true, darkMode:false, cssTokens:true, a11y:true },
+          rx: null, ry: null, autoLayout: null,
+          constraints: { horizontal: 'left', vertical: 'top' },
+          mainId: null, _isMain: false, overrides: {},
+          ...el,
+          id, // ensure id is always the key
+        };
+        if (!_state.layerOrder.includes(id)) _state.layerOrder.push(id);
+      });
+
+      // Restore pages if present (v3+ saves)
+      if (Array.isArray(data.pages) && data.pages.length > 0) {
+        _state.pages = data.pages;
+        _state.activePageId = data.activePageId || data.pages[0].id;
+        // Sync live canvas from active page
+        const activePg = _state.pages.find(p => p.id === _state.activePageId);
+        if (activePg) {
+          // Share media string refs — JSON deep-clone of base64 images freezes refresh.
+          _state.elements   = _cloneForHistory(activePg.elements) || {};
+          _state.layerOrder = (activePg.layerOrder || []).slice();
+          if (activePg.frameWidth)  _state.frameWidth  = activePg.frameWidth;
+          if (activePg.frameHeight) _state.frameHeight = activePg.frameHeight;
+          if (activePg.framePreset) _state.framePreset = activePg.framePreset;
+          _state.rawPageHtml = activePg.rawPageHtml ?? null;
+          _state.rawPageHtmlDirty = !!activePg.rawPageHtmlDirty;
+          _state.htmlResponsive = _cloneForHistory(activePg.htmlResponsive || {}) || {};
+        }
+      } else {
+        // Legacy save — wrap existing canvas in a single page
+        _state.pages = [{
+          id: 'pg-legacy-1',
+          name: 'Page 1',
+          elements:    _cloneForHistory(_state.elements) || {},
+          layerOrder:  [..._state.layerOrder],
+          frameWidth:  _state.frameWidth  || 1440,
+          frameHeight: _state.frameHeight || 900,
+          framePreset: _state.framePreset || '1440x900',
+        }];
+        _state.activePageId = 'pg-legacy-1';
+      }
+
+      // Wipe history — this is a load, not an undoable action
+      _state.history.past.length   = 0;
+      _state.history.future.length = 0;
+      _state.isDirty = false;
+
+      // Restore text styles and variables if present
+      if (Array.isArray(data.textStyles))          _state.textStyles = data.textStyles;
+      if (Array.isArray(data.variables))           _state.variables  = data.variables;
+      if (Array.isArray(data.variableCollections)) _state.variableCollections = data.variableCollections;
+      if (data.tokens)                             _state.tokens     = data.tokens;
+      if (data.brandKitId !== undefined)           _state.brandKitId = data.brandKitId || null;
+      if (data.brandKitLabel !== undefined)        _state.brandKitLabel = data.brandKitLabel || '';
+      if (Array.isArray(data.assetIds))            _state.assetIds = data.assetIds.slice();
+      if (typeof BrandKitsUI !== 'undefined' && BrandKitsUI.syncActiveFromState) {
+        BrandKitsUI.syncActiveFromState();
+      }
+      if (_state.brandKitId && typeof BrandKitsUI !== 'undefined' && BrandKitsUI.hydrateOnOpen) {
+        BrandKitsUI.hydrateOnOpen(_state.brandKitId).catch(function () {});
+      }
+
+      // Prototype links + responsive breakpoints
+      if (Array.isArray(data.protoLinks))          _state.protoLinks = JSON.parse(JSON.stringify(data.protoLinks));
+      if (Array.isArray(data.breakpoints))         _state.breakpoints = data.breakpoints;
+      if (data.activeBreakpointId)                 _state.activeBreakpointId = data.activeBreakpointId;
+      if (data.autoResponsive !== undefined)       _state.autoResponsive = !!data.autoResponsive;
+      if (Array.isArray(data.navigation))          _state.templateNavigation = data.navigation;
+      if (Array.isArray(data.templateBundlePages)) _state.templateBundlePages = data.templateBundlePages;
+      if (data.moreTemplate == null && data.saviorTemplate != null) data.moreTemplate = data.saviorTemplate;
+      if (data.moreTemplate != null)             _state.moreTemplate = data.moreTemplate;
+
+      _notify('pages');
+      _notify('elements');
+      _notify('layerOrder');
+      _notify('selectedElementId');
+      _notify('textStylesTs');
+      _notify('protoLinks');
+    },
+  };
+
+  function _capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+})()
+
+// Expose to globalThis for cross-module access in Vite bundle
+globalThis.State = State;

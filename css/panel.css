@@ -1,0 +1,466 @@
+/* ═══════════════════════════════════════════
+   PANEL — more design tool
+   Right properties panel: design, code, tokens
+═══════════════════════════════════════════ */
+
+#panel-right {
+  width: var(--panel-width);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* ── Panel tabs ── */
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.panel-tab {
+  flex: 1;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.panel-tab svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.panel-tab span {
+  font-size: var(--text-xs);
+}
+
+.panel-tab:hover {
+  color: var(--text-secondary);
+}
+
+.panel-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ── Panel body ── */
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Element header ── */
+.prop-element-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.prop-el-icon {
+  width: 14px;
+  height: 14px;
+  stroke: var(--text-tertiary);
+  fill: none;
+  stroke-width: 1.6;
+  flex-shrink: 0;
+}
+
+.prop-el-name {
+  flex: 1;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+}
+
+/* ── Property sections ── */
+.prop-section {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ── Property grids ── */
+.prop-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.prop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.prop-field-full {
+  grid-column: 1 / -1;
+}
+
+.prop-label {
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  line-height: 1;
+}
+
+/* ── Fill / Color row ── */
+.fill-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.color-swatch-lg {
+  width: 27px;
+  height: 27px;
+  border-radius: var(--radius-xs);
+  background: var(--swatch-color, #fff);
+  border: 1px solid var(--border-md);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.color-swatch-lg:hover {
+  transform: scale(1.1);
+  border-color: var(--border-strong);
+}
+
+.color-swatch-sm {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--swatch-color, #fff);
+  border: 1px solid var(--border-md);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.fill-hex {
+  flex: 1;
+  font-family: var(--font-code);
+}
+
+.fill-opacity {
+  width: 46px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+/* ── Color palette ── */
+.color-palette {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.palette-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--swatch-color, #fff);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.palette-swatch:hover {
+  transform: scale(1.15);
+}
+
+.palette-swatch.active {
+  border-color: var(--text-primary);
+}
+
+/* ── Shadow row ── */
+.shadow-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr 24px;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+/* ── Toggle options ── */
+.toggle-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 0;
+}
+
+.toggle-label {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.toggle-btn {
+  width: 34px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  position: relative;
+  transition: background var(--transition-base);
+  flex-shrink: 0;
+}
+
+.toggle-btn::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-radius: 50%;
+  top: 2px;
+  left: 2px;
+  transition: left var(--transition-base);
+}
+
+.toggle-btn.active,
+.toggle-btn[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.toggle-btn.active::after,
+.toggle-btn[aria-checked="true"]::after {
+  left: 18px;
+}
+
+/* ── Tokens tab ── */
+.tokens-section {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.token-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.token-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-2);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.token-item:hover {
+  border-color: var(--border-md);
+  background: var(--surface-2);
+}
+
+.token-item:hover .token-edit {
+  opacity: 1;
+}
+
+.token-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--swatch-color, #ccc);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.token-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.token-name {
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.token-value {
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.token-edit {
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+/* ── Spacing preview ── */
+.spacing-preview {
+  width: var(--sp, 8px);
+  height: 14px;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ── Radius showcase ── */
+.radius-showcase {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.radius-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.radius-box {
+  width: 28px;
+  height: 28px;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+}
+
+.radius-item span {
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+/* ── Constraint buttons ──────────────────────── */
+.constraint-h-btn,
+.constraint-v-btn {
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.constraint-h-btn:hover,
+.constraint-v-btn:hover {
+  background: var(--surface-hover) !important;
+  color: var(--text-primary);
+}
+
+.constraint-h-btn.active,
+.constraint-v-btn.active {
+  background: var(--accent) !important;
+  color: #fff !important;
+  border-color: var(--accent) !important;
+}
+
+/* ── Component panel ─────────────────────────── */
+#prop-section-component .btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* ── Web inspector (HTML passthrough templates) ── */
+#prop-section-web .web-edit-hint {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--color-text-secondary, var(--text-secondary, #6B7280));
+}
+
+#prop-section-web .web-edit-meta {
+  margin-bottom: 8px;
+}
+
+#prop-section-web .web-edit-meta code {
+  font-size: 11px;
+  color: var(--color-text-secondary, #6B7280);
+  background: var(--color-surface-2, #F3F4F6);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+#prop-section-web .prop-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary, #6B7280);
+}
+
+#prop-section-web .prop-input,
+#prop-section-web .prop-select {
+  width: 100%;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border, var(--border, #E5E7EB));
+  border-radius: 6px;
+  background: var(--color-surface, var(--surface, #fff));
+  color: var(--color-text-primary, var(--text-primary, #111));
+}
+
+#prop-section-web .prop-textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border, var(--border, #E5E7EB));
+  border-radius: 6px;
+  background: var(--color-surface, var(--surface, #fff));
+  color: var(--color-text-primary, var(--text-primary, #111));
+  line-height: 1.5;
+}
+
+#prop-section-web .web-section-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#prop-section-web .web-section-btn {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+
+#prop-section-web .web-edit-block {
+  border-top: 1px solid var(--color-border, #E5E7EB);
+  padding-top: 12px;
+}
+
+/* ── Instance / Main component canvas markers ── */
+[data-instance="true"].selected .sel-handles-box {
+  outline: 2px solid #7C3AED !important;
+}
+
+[data-main-comp="true"].selected .sel-handles-box {
+  outline: 2px dashed #7C3AED !important;
+}

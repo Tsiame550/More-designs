@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Error — More</title>
+  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+
+  <style>
+    /* ── TOKENS (match the rest of the app) ── */
+    :root {
+      --bg:             #FFFFFF;
+      --surface:        #FFFFFF;
+      --surface-2:      #F5F5F5;
+      --surface-3:      #EEEEEE;
+      --border:         rgba(0,0,0,0.08);
+      --border-md:      rgba(0,0,0,0.22);
+      --border-strong:  rgba(0,0,0,0.40);
+      --text-primary:   #000000;
+      --text-secondary: #333333;
+      --text-tertiary:  #666666;
+      --accent:         #000000;
+      --accent-hover:   #262626;
+      --accent-dim:     #F5F5F5;
+      --accent-text:    #000000;
+      --danger:         #DC2626;
+      --danger-dim:     #FEF2F2;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+      --shadow-md: 0 2px 10px rgba(0,0,0,0.08);
+      --shadow-lg: 0 4px 24px rgba(0,0,0,0.12);
+      --radius-sm: 5px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+      --font:   'Geist','Helvetica Neue',Arial,sans-serif;
+      --serif:  'Fraunces',Georgia,serif;
+      --transition: 140ms ease;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── NAV ── */
+    .error-nav {
+      position: fixed; top: 0; left: 0; right: 0; height: 54px;
+      display: flex; align-items: center; padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface); z-index: 10;
+    }
+    .error-logo {
+      display: flex; align-items: center; gap: 9px;
+      font-size: 14px; font-weight: 600; letter-spacing: -0.01em;
+      color: var(--text-primary); text-decoration: none;
+    }
+
+    /* ── PAGE ── */
+    .error-page {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 80px 24px 48px;
+    }
+
+    /* ── ANIMATION STAGE ── */
+    .anim-stage {
+      width: 300px; height: 240px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 32px; position: relative;
+      animation: stage-in 0.5s cubic-bezier(0.22,1,0.36,1) both;
+    }
+    @keyframes stage-in {
+      from { opacity:0; transform: translateY(18px) scale(0.96); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+    .anim-video {
+      width: 100%; height: 100%; object-fit: contain;
+      border-radius: var(--radius-lg); display: none;
+    }
+    .anim-video.active { display: block; }
+    .anim-css {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      position: absolute; inset: 0;
+    }
+    .anim-css.hidden { display: none; }
+
+    /* ── TEXT ── */
+    .error-content {
+      text-align: center; max-width: 400px;
+      animation: content-in 0.5s cubic-bezier(0.22,1,0.36,1) 0.08s both;
+    }
+    @keyframes content-in {
+      from { opacity:0; transform: translateY(10px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    .error-code {
+      font-family: var(--serif); font-size: 64px; line-height: 1;
+      letter-spacing: -3px; color: var(--text-primary); opacity: 0.09;
+      user-select: none; margin-bottom: 10px;
+    }
+    .error-title {
+      font-family: var(--serif); font-size: 28px; font-weight: 300;
+      letter-spacing: -0.4px; margin-bottom: 10px;
+    }
+    .error-desc {
+      font-size: 14px; color: var(--text-secondary);
+      line-height: 1.65; margin-bottom: 26px;
+    }
+    .error-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      font-family: var(--font); font-size: 13px; font-weight: 500;
+      padding: 8px 18px; border-radius: var(--radius-md); border: none;
+      cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: background var(--transition), opacity var(--transition);
+    }
+    .btn-primary  { background: var(--text-primary); color: #fff; }
+    .btn-primary:hover  { opacity: 0.82; }
+    .btn-ghost { background: var(--surface); color: var(--text-secondary); border: 1px solid var(--border-md); }
+    .btn-ghost:hover { background: var(--surface-2); color: var(--text-primary); }
+    .error-meta { margin-top: 18px; font-size: 12px; color: var(--text-tertiary); }
+    .error-meta a { color: var(--text-tertiary); text-decoration: underline; text-underline-offset: 2px; }
+    .error-meta a:hover { color: var(--text-secondary); }
+
+    /* ══════════════════════════════════════════
+       CSS FALLBACK ANIMATIONS
+       NOTE: class selectors use child combinators
+       so they target actual child elements,
+       not compound classes on the same node.
+    ══════════════════════════════════════════ */
+
+    /* ── 404: floating astronaut ── */
+    .anim-404 {
+      width: 220px; height: 220px; position: relative;
+    }
+    .anim-404 > .planet {
+      width: 80px; height: 80px; border-radius: 50%;
+      background: linear-gradient(135deg, #d4cfc6 0%, #a09990 50%, #7a6f66 100%);
+      position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+      box-shadow: inset -12px -8px 20px rgba(0,0,0,0.28);
+    }
+    .anim-404 > .planet::after {
+      content: ''; position: absolute; top: 50%; left: -30px;
+      width: 140px; height: 18px; border-radius: 50%;
+      border: 3px solid rgba(160,153,144,0.4);
+      transform: translateY(-50%) rotateX(70deg);
+    }
+    .anim-404 > .astronaut {
+      width: 42px; height: 54px;
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      animation: float 3.6s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%,100% { transform: translateX(-50%) translateY(0) rotate(-4deg); }
+      50%      { transform: translateX(-50%) translateY(-14px) rotate(4deg); }
+    }
+    .anim-404 > .astronaut > .suit {
+      width: 34px; height: 40px; background: var(--surface);
+      border-radius: 12px 12px 8px 8px; position: absolute; top: 14px; left: 4px;
+      border: 2px solid var(--surface-3);
+    }
+    .anim-404 > .astronaut > .helmet {
+      width: 32px; height: 30px; background: var(--surface); border-radius: 50%;
+      position: absolute; top: 0; left: 5px; border: 2px solid var(--surface-3);
+    }
+    .anim-404 > .astronaut > .helmet > .visor {
+      width: 18px; height: 14px; background: #7eb8f7;
+      border-radius: 50%; position: absolute; top: 8px; left: 7px; opacity: 0.8;
+    }
+    .anim-404 > .astronaut > .suit > .arm-l,
+    .anim-404 > .astronaut > .suit > .arm-r {
+      width: 9px; height: 22px; background: var(--surface);
+      border-radius: 6px; border: 2px solid var(--surface-3); position: absolute; top: 4px;
+    }
+    .anim-404 > .astronaut > .suit > .arm-l { left: -7px; transform: rotate(20deg); }
+    .anim-404 > .astronaut > .suit > .arm-r { right: -7px; transform: rotate(-20deg); }
+    .anim-404 > .star {
+      position: absolute; border-radius: 50%; background: var(--text-primary);
+      animation: twinkle var(--d, 2s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+    @keyframes twinkle {
+      0%,100% { opacity: 0.07; transform: scale(1); }
+      50%      { opacity: 0.32; transform: scale(1.5); }
+    }
+
+    /* ── 403: padlock + pulse rings ── */
+    .anim-403 {
+      position: relative; width: 200px; height: 200px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .anim-403 > .pulse-ring {
+      position: absolute; border-radius: 50%;
+      border: 2px solid rgba(193,68,14,0.28);
+      top: 50%; left: 50%;
+      animation: pulse-out 1.8s ease-out infinite;
+    }
+    .anim-403 > .pulse-ring:nth-child(1) { width: 100px; height: 100px; animation-delay: 0s;   transform: translate(-50%,-50%); }
+    .anim-403 > .pulse-ring:nth-child(2) { width: 140px; height: 140px; animation-delay: 0.6s; transform: translate(-50%,-50%); }
+    .anim-403 > .pulse-ring:nth-child(3) { width: 180px; height: 180px; animation-delay: 1.2s; transform: translate(-50%,-50%); }
+    @keyframes pulse-out {
+      from { opacity: 0.7; transform: translate(-50%,-50%) scale(0.55); }
+      to   { opacity: 0;   transform: translate(-50%,-50%) scale(1); }
+    }
+    .anim-403 > .lock { position: relative; z-index: 1; }
+    .anim-403 > .lock > .shackle {
+      width: 52px; height: 38px; border-radius: 26px 26px 0 0;
+      border: 8px solid rgba(24,24,15,0.14); border-bottom: none;
+      margin: 0 auto; margin-bottom: -2px;
+      transform-origin: center bottom;
+      animation: shake-shackle 0.5s ease-in-out infinite alternate;
+    }
+    @keyframes shake-shackle {
+      from { transform: rotate(-3deg); }
+      to   { transform: rotate(3deg); }
+    }
+    .anim-403 > .lock > .body {
+      width: 86px; height: 68px;
+      background: rgba(24,24,15,0.1); border-radius: var(--radius-lg);
+      position: relative;
+    }
+    .anim-403 > .lock > .body > .keyhole {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    }
+    .anim-403 > .lock > .body > .keyhole::before {
+      content: ''; width: 14px; height: 14px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.6); display: block; margin: 0 auto;
+    }
+    .anim-403 > .lock > .body > .keyhole::after {
+      content: ''; width: 5px; height: 12px;
+      background: rgba(255,255,255,0.6); display: block;
+      margin: -1px auto 0; border-radius: 0 0 3px 3px;
+    }
+
+    /* ── 401: rotating key ── */
+    .anim-401 {
+      width: 200px; height: 200px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .anim-401 > .glow {
+      position: absolute; inset: 20px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(193,68,14,0.09) 0%, transparent 70%);
+      animation: glow-pulse 2s ease-in-out infinite;
+    }
+    @keyframes glow-pulse {
+      0%,100% { transform: scale(1); opacity: 0.5; }
+      50%      { transform: scale(1.35); opacity: 1; }
+    }
+    .anim-401 > .key-wrap {
+      display: flex; align-items: center; position: relative; z-index: 1;
+      animation: key-rock 3s ease-in-out infinite;
+      transform-origin: center;
+    }
+    @keyframes key-rock {
+      0%,100% { transform: rotate(0deg); }
+      25%     { transform: rotate(14deg); }
+      75%     { transform: rotate(-14deg); }
+    }
+    .anim-401 > .key-wrap > .key-bow {
+      width: 52px; height: 52px; border-radius: 50%;
+      border: 9px solid rgba(24,24,15,0.14);
+      position: relative; display: inline-block;
+    }
+    .anim-401 > .key-wrap > .key-bow::after {
+      content: ''; width: 20px; height: 20px; border-radius: 50%;
+      border: 6px solid var(--bg);
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    }
+    .anim-401 > .key-wrap > .key-shaft {
+      width: 80px; height: 9px;
+      background: rgba(24,24,15,0.14); border-radius: 0 4px 4px 0;
+      display: inline-block; vertical-align: middle; margin-left: -2px; position: relative;
+    }
+    .anim-401 > .key-wrap > .key-shaft::before,
+    .anim-401 > .key-wrap > .key-shaft::after {
+      content: ''; position: absolute;
+      right: 14px; bottom: -8px; width: 9px; height: 10px;
+      background: rgba(24,24,15,0.14); border-radius: 0 0 3px 3px;
+    }
+    .anim-401 > .key-wrap > .key-shaft::after { right: 28px; height: 7px; }
+
+    /* ── 500: server on fire ── */
+    .anim-500 { width: 160px; height: 200px; position: relative; margin: 0 auto; }
+    .anim-500 > .server {
+      width: 120px; height: 128px;
+      background: var(--surface); border: 2px solid var(--surface-3);
+      border-radius: var(--radius-lg);
+      position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+      box-shadow: var(--shadow-sm); overflow: hidden;
+    }
+    .anim-500 > .server > .server-row {
+      height: 28px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    }
+    .anim-500 > .server > .server-row > .server-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .anim-500 > .server > .server-row:nth-child(1) > .server-dot { background: #34D399; animation: blink 1s   step-end infinite; }
+    .anim-500 > .server > .server-row:nth-child(2) > .server-dot { background: #34D399; animation: blink 1.3s step-end 0.3s infinite; }
+    .anim-500 > .server > .server-row:nth-child(3) > .server-dot { background: #F87171; animation: blink 0.4s step-end infinite; }
+    .anim-500 > .server > .server-row:nth-child(4) > .server-dot { background: #F87171; animation: blink 0.3s step-end 0.1s infinite; }
+    @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.1; } }
+    .anim-500 > .server > .server-row > .server-line { flex:1; height:4px; background:var(--surface-3); border-radius:2px; }
+    .anim-500 > .flame {
+      position: absolute; bottom: 124px; left: 50%; transform: translateX(-50%);
+    }
+    .anim-500 > .flame > .flame-piece {
+      position: absolute; bottom: 0; border-radius: 50% 50% 30% 30%;
+      transform-origin: bottom center;
+      animation: flicker var(--d,0.8s) ease-in-out infinite alternate;
+    }
+    .anim-500 > .flame > .flame-piece.outer {
+      width:44px; height:68px; left:-22px; opacity:0.8; --d:0.7s;
+      background: linear-gradient(to top,#F59E0B,#EF4444,transparent);
+    }
+    .anim-500 > .flame > .flame-piece.mid {
+      width:28px; height:50px; left:-14px; --d:0.5s;
+      background: linear-gradient(to top,#FCD34D,#F97316,transparent);
+    }
+    .anim-500 > .flame > .flame-piece.inner {
+      width:14px; height:30px; left:-7px; --d:0.35s;
+      background: linear-gradient(to top,#FEFCE8,#FCD34D,transparent);
+    }
+    @keyframes flicker {
+      from { transform: scaleX(1) scaleY(1) rotate(-3deg); }
+      to   { transform: scaleX(0.88) scaleY(1.1) rotate(3deg); }
+    }
+    .anim-500 > .smoke {
+      position: absolute; border-radius: 50%;
+      background: rgba(0,0,0,0.07);
+      animation: smoke-rise var(--d,1.5s) ease-out infinite;
+      animation-delay: var(--delay,0s);
+    }
+    @keyframes smoke-rise {
+      from { opacity:0.5; transform:translateY(0) scale(0.5); }
+      to   { opacity:0;   transform:translateY(-55px) scale(2); }
+    }
+
+    /* ── 503: no signal bars ── */
+    .anim-offline {
+      position: relative; width: 200px; height: 160px;
+      display: flex; align-items: flex-end; justify-content: center; gap: 10px;
+    }
+    .anim-offline > .bar {
+      width: 28px; border-radius: 4px 4px 0 0;
+      background: var(--text-primary); opacity: 0.12;
+      animation: bar-pulse var(--d,1.2s) ease-in-out infinite alternate;
+      animation-delay: var(--delay,0s);
+    }
+    .anim-offline > .bar:nth-child(1) { height:35%; --d:1.0s; --delay:0s; }
+    .anim-offline > .bar:nth-child(2) { height:55%; --d:1.2s; --delay:0.15s; }
+    .anim-offline > .bar:nth-child(3) { height:75%; --d:1.4s; --delay:0.3s; }
+    .anim-offline > .bar:nth-child(4) { height:100%; --d:1.6s; --delay:0.45s; opacity:0.06; }
+    @keyframes bar-pulse {
+      from { opacity:0.06; }
+      to   { opacity:0.25; }
+    }
+    .anim-offline > .wifi-slash {
+      position: absolute; width: 2px; height: 160px;
+      background: var(--danger); opacity: 0.3; border-radius: 2px;
+      transform: rotate(30deg); top: 0; left: 50%; margin-left: -1px;
+    }
+
+    /* ── 409: two blocks colliding ── */
+    .anim-409 {
+      width: 200px; height: 160px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .anim-409 > .block {
+      width: 60px; height: 60px; border-radius: var(--radius-lg);
+      background: rgba(24,24,15,0.1); border: 2px solid rgba(24,24,15,0.15);
+      position: absolute;
+    }
+    .anim-409 > .block-a { animation: collide-a 1.9s cubic-bezier(0.65,0,0.35,1) infinite; }
+    .anim-409 > .block-b { animation: collide-b 1.9s cubic-bezier(0.65,0,0.35,1) infinite; }
+    @keyframes collide-a {
+      0%,15%  { transform: translateX(-62px); }
+      40%,60% { transform: translateX(-4px); }
+      85%,100%{ transform: translateX(-62px); }
+    }
+    @keyframes collide-b {
+      0%,15%  { transform: translateX(62px); }
+      40%,60% { transform: translateX(4px); }
+      85%,100%{ transform: translateX(62px); }
+    }
+    .anim-409 > .spark {
+      position: absolute; border-radius: 50%;
+      background: var(--accent); width: 5px; height: 5px;
+      animation: spark-fly 1.9s ease-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+    @keyframes spark-fly {
+      0%,35%  { opacity:0; transform: translate(0,0) scale(0); }
+      40%     { opacity:1; transform: translate(var(--tx,0px),var(--ty,0px)) scale(1); }
+      70%,100%{ opacity:0; transform: translate(calc(var(--tx,0px)*3),calc(var(--ty,0px)*3)) scale(0); }
+    }
+
+    /* ── 410: fading ghost ── */
+    .anim-410 {
+      width: 200px; height: 200px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .anim-410 > .ghost-wrap { animation: ghost-float 3s ease-in-out infinite; }
+    @keyframes ghost-float {
+      0%,100% { transform: translateY(0); opacity: 0.7; }
+      50%     { transform: translateY(-14px); opacity: 0.3; }
+    }
+    .anim-410 > .ghost-wrap > .ghost-body {
+      width: 68px; height: 76px; position: relative;
+      background: rgba(24,24,15,0.1); border-radius: 46px 46px 0 0;
+    }
+    .anim-410 > .ghost-wrap > .ghost-body::after {
+      content: ''; position: absolute; bottom: -13px; left: 0; right: 0; height: 14px;
+      background: rgba(24,24,15,0.1);
+      clip-path: polygon(0 0,16% 0,16% 100%,34% 0,50% 100%,66% 0,84% 100%,84% 0,100% 0,100% 100%,0 100%);
+    }
+    .anim-410 > .ghost-wrap > .ghost-body > .ghost-eye {
+      position: absolute; top: 26px; width: 10px; height: 12px;
+      background: var(--bg); border-radius: 50%;
+    }
+    .anim-410 > .ghost-wrap > .ghost-body > .ghost-eye.l { left: 14px; }
+    .anim-410 > .ghost-wrap > .ghost-body > .ghost-eye.r { right: 14px; }
+    .anim-410 > .ghost-shadow {
+      width: 56px; height: 10px; border-radius: 50%;
+      background: rgba(24,24,15,0.07); position: absolute; bottom: 30px;
+      animation: ghost-shadow 3s ease-in-out infinite;
+    }
+    @keyframes ghost-shadow {
+      0%,100% { transform: scale(1); opacity:0.5; }
+      50%     { transform: scale(0.65); opacity:0.2; }
+    }
+
+    /* ── 429: speedometer redline ── */
+    .anim-429 {
+      width: 200px; height: 160px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .anim-429 > .speedo { position: relative; width: 140px; height: 80px; overflow: hidden; }
+    .anim-429 > .speedo > .arc {
+      position: absolute; top: 0; left: 0; width: 140px; height: 140px; border-radius: 50%;
+      border: 10px solid transparent;
+      border-top-color: rgba(24,24,15,0.1);
+      border-left-color: rgba(24,24,15,0.1);
+      border-right-color: rgba(193,68,14,0.4);
+    }
+    .anim-429 > .speedo > .needle {
+      position: absolute; bottom: 0; left: 50%;
+      width: 3px; height: 56px; background: var(--accent);
+      transform-origin: bottom center; border-radius: 2px 2px 0 0; margin-left: -1.5px;
+      animation: needle-sweep 1.4s cubic-bezier(0.4,0,0.2,1) infinite alternate;
+    }
+    @keyframes needle-sweep {
+      from { transform: rotate(-82deg); }
+      to   { transform: rotate(12deg); }
+    }
+    .anim-429 > .speedo > .pin {
+      position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%);
+      width: 12px; height: 12px; background: rgba(24,24,15,0.2); border-radius: 50%;
+    }
+
+    /* ── 408: hourglass ── */
+    .anim-timeout {
+      width: 80px; height: 140px; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .anim-timeout > .hourglass-body {
+      width: 80px; height: 140px; position: relative;
+      animation: hg-flip 4s ease-in-out infinite;
+      transform-origin: center;
+    }
+    @keyframes hg-flip {
+      0%,45%  { transform: rotate(0deg); }
+      55%,100%{ transform: rotate(180deg); }
+    }
+    .anim-timeout > .hourglass-body > .hg-top,
+    .anim-timeout > .hourglass-body > .hg-bot {
+      width: 70px; height: 55px;
+      border-left:  6px solid rgba(24,24,15,0.18);
+      border-right: 6px solid rgba(24,24,15,0.18);
+      position: absolute; left: 5px; overflow: hidden;
+    }
+    .anim-timeout > .hourglass-body > .hg-top {
+      top: 0; border-top: 6px solid rgba(24,24,15,0.18);
+      border-radius: 4px 4px 0 0;
+      clip-path: polygon(0 0,100% 0,55% 100%,45% 100%);
+    }
+    .anim-timeout > .hourglass-body > .hg-bot {
+      bottom: 0; border-bottom: 6px solid rgba(24,24,15,0.18);
+      border-radius: 0 0 4px 4px;
+      clip-path: polygon(45% 0,55% 0,100% 100%,0 100%);
+    }
+    .anim-timeout > .hourglass-body > .hg-top > .sand-top {
+      position: absolute; bottom: 0; left: 15%; right: 15%;
+      background: rgba(24,24,15,0.14); border-radius: 2px;
+      animation: sand-drain 4s ease-in-out infinite;
+    }
+    .anim-timeout > .hourglass-body > .hg-bot > .sand-bot {
+      position: absolute; bottom: 0; left: 15%; right: 15%;
+      background: rgba(24,24,15,0.14); border-radius: 2px;
+      animation: sand-fill 4s ease-in-out infinite;
+    }
+    @keyframes sand-drain {
+      0%,5% { height:80%; } 45%  { height:0%; }
+      55%   { height:0%; } 60%,100% { height:80%; }
+    }
+    @keyframes sand-fill {
+      0%,5% { height:0%; } 45%  { height:80%; }
+      55%   { height:80%; } 60%,100% { height:0%; }
+    }
+    .anim-timeout > .hourglass-body > .hg-bar {
+      width: 80px; height: 6px; background: rgba(24,24,15,0.18);
+      border-radius: 2px; position: absolute;
+    }
+    .anim-timeout > .hourglass-body > .hg-bar.top { top: 55px; left: 0; }
+    .anim-timeout > .hourglass-body > .hg-bar.bot { bottom: 55px; left: 0; }
+    .anim-timeout > .hourglass-body > .sand-stream {
+      position: absolute; top: 55px; left: 50%; width: 2px;
+      background: rgba(24,24,15,0.13); margin-left: -1px; border-radius: 1px;
+      animation: stream-fall 4s ease-in-out infinite;
+    }
+    @keyframes stream-fall {
+      0%,5%  { height:28px; opacity:0.6; }
+      45%    { height:28px; opacity:0;   }
+      55%    { height:28px; opacity:0;   }
+      60%,100%{ height:28px; opacity:0.6; }
+    }
+
+    /* ══════════════════════════════════
+       ADMIN PANEL (auth-gated)
+    ══════════════════════════════════ */
+    .admin-toggle {
+      position: fixed; bottom: 24px; right: 24px;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--text-primary); color: #fff;
+      border: none; cursor: pointer;
+      display: none; /* revealed only after auth check */
+      align-items: center; justify-content: center;
+      box-shadow: var(--shadow-lg); z-index: 100;
+      transition: opacity var(--transition), transform var(--transition);
+    }
+    .admin-toggle:hover { opacity: 0.82; transform: scale(1.06); }
+    .admin-toggle svg { width: 16px; height: 16px; }
+
+    .admin-panel { position: fixed; inset: 0; z-index: 200; display: none; }
+    .admin-panel.open { display: flex; }
+    .admin-backdrop { position: absolute; inset: 0; background: rgba(24,24,15,0.4); backdrop-filter: blur(4px); }
+    .admin-sheet {
+      position: absolute; right: 0; top: 0; bottom: 0;
+      width: min(500px,100vw); background: var(--surface);
+      box-shadow: var(--shadow-lg); display: flex; flex-direction: column;
+      overflow: hidden; animation: sheet-in 0.26s cubic-bezier(0.22,1,0.36,1) both;
+    }
+    @keyframes sheet-in { from { transform:translateX(100%); } to { transform:translateX(0); } }
+    .admin-header {
+      padding: 18px 22px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .admin-header h2  { font-size: 14px; font-weight: 600; }
+    .admin-header p   { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+    .admin-close {
+      width: 28px; height: 28px; border: none; background: var(--surface-2);
+      border-radius: var(--radius-sm); cursor: pointer; display: flex;
+      align-items: center; justify-content: center; color: var(--text-secondary);
+      font-size: 15px; flex-shrink: 0; transition: background var(--transition);
+    }
+    .admin-close:hover { background: var(--surface-3); }
+    .admin-body { flex: 1; overflow-y: auto; padding: 14px 22px; display: flex; flex-direction: column; gap: 10px; }
+    .admin-footer {
+      padding: 14px 22px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+    }
+    .save-note { font-size: 12px; color: var(--text-tertiary); }
+    .save-note.saved { color: #166534; }
+
+    .error-row { border: 1px solid var(--border-md); border-radius: var(--radius-lg); overflow: hidden; }
+    .error-row-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 14px; background: var(--surface-2);
+      cursor: pointer; user-select: none; transition: background var(--transition);
+    }
+    .error-row-header:hover { background: var(--surface-3); }
+    .error-badge {
+      font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 20px;
+      background: var(--surface-3); color: var(--text-secondary); flex-shrink: 0;
+    }
+    .error-badge.active-badge { background: var(--accent-dim); color: var(--accent-text); }
+    .error-row-name   { font-size: 13px; font-weight: 500; flex: 1; }
+    .error-row-status { font-size: 11px; color: var(--text-tertiary); flex-shrink: 0; }
+    .error-row-status.configured { color: #166534; }
+    .chevron { width: 14px; height: 14px; color: var(--text-tertiary); transition: transform 200ms; flex-shrink: 0; }
+    .error-row.expanded .chevron { transform: rotate(180deg); }
+    .error-row-body { display: none; padding: 12px 14px 14px; border-top: 1px solid var(--border); }
+    .error-row.expanded .error-row-body { display: block; }
+
+    .field-label { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 5px; }
+    .field-row { display: flex; gap: 7px; margin-bottom: 10px; }
+    .field-input {
+      flex: 1; font-family: var(--font); font-size: 13px;
+      padding: 7px 10px; border: 1px solid var(--border-md);
+      border-radius: var(--radius-md); background: var(--surface-2);
+      color: var(--text-primary); outline: none; transition: border-color var(--transition);
+    }
+    .field-input:focus { border-color: var(--accent); background: var(--surface); }
+    .field-input::placeholder { color: var(--text-tertiary); }
+    .field-btn {
+      font-family: var(--font); font-size: 12px; font-weight: 500;
+      padding: 7px 13px; border-radius: var(--radius-md);
+      border: 1px solid var(--border-md); background: var(--surface);
+      color: var(--text-secondary); cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      transition: background var(--transition), color var(--transition);
+    }
+    .field-btn:hover { background: var(--surface-2); color: var(--text-primary); }
+    .field-btn.primary { background: var(--text-primary); color: #fff; border-color: transparent; }
+    .field-btn.primary:hover { opacity: 0.82; }
+    .field-divider {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; color: var(--text-tertiary); margin: 8px 0;
+    }
+    .field-divider::before, .field-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    .drop-zone {
+      border: 1.5px dashed var(--border-strong); border-radius: var(--radius-md);
+      padding: 18px; text-align: center; cursor: pointer; position: relative;
+      transition: border-color var(--transition), background var(--transition);
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: var(--accent-dim); }
+    .drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .drop-zone-label { font-size: 13px; color: var(--text-secondary); }
+    .drop-zone-label strong { color: var(--text-primary); }
+    .drop-zone-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 3px; }
+
+    .preview-strip {
+      display: none; align-items: center; gap: 10px; margin-top: 10px;
+      padding: 9px 12px; background: var(--surface-2);
+      border-radius: var(--radius-md); border: 1px solid var(--border);
+    }
+    .preview-strip.visible { display: flex; }
+    .preview-thumb { width: 48px; height: 34px; border-radius: 4px; object-fit: cover; background: var(--surface-3); flex-shrink: 0; }
+    .preview-info  { flex: 1; min-width: 0; }
+    .preview-name  { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preview-src   { font-size: 11px; color: var(--text-tertiary); }
+    .preview-remove { font-size: 11px; color: var(--danger); background: none; border: none; cursor: pointer; padding: 2px 6px; border-radius: 3px; flex-shrink: 0; font-family: var(--font); }
+    .preview-remove:hover { background: var(--danger-dim); }
+    .test-bar { display: flex; gap: 8px; margin-top: 8px; }
+
+    @media (max-width: 600px) {
+      .error-code  { font-size: 50px; }
+      .error-title { font-size: 22px; }
+      .anim-stage  { width: 240px; height: 190px; }
+      .admin-sheet { width: 100vw; }
+    }
+  </style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<nav class="error-nav">
+  <a class="error-logo" href="index.html">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+      <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
+    </svg>
+    more
+  </a>
+</nav>
+
+<main class="error-page">
+  <div class="anim-stage" id="anim-stage">
+    <video class="anim-video" id="anim-video" autoplay loop muted playsinline></video>
+    <div class="anim-css" id="anim-css"></div>
+  </div>
+
+  <div class="error-content">
+    <div class="error-code" id="error-code">404</div>
+    <div class="error-title" id="error-title">Page not found</div>
+    <div class="error-desc" id="error-desc">The page you're looking for doesn't exist or has been moved.</div>
+    <div class="error-actions">
+      <a href="dashboard.html" class="btn btn-primary" id="action-primary">Go to dashboard</a>
+      <a href="#" class="btn btn-ghost" id="action-secondary">Go back</a>
+    </div>
+    <div class="error-meta">
+      Need help? <a href="mailto:hello@more.app">Contact support</a>
+    </div>
+  </div>
+</main>
+
+<!-- Gear button — hidden until auth check passes -->
+<button class="admin-toggle" id="admin-toggle-btn" title="Configure error animations" aria-label="Configure animations">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+  </svg>
+</button>
+
+<!-- Admin panel -->
+<div class="admin-panel" id="admin-panel" role="dialog" aria-modal="true" aria-label="Animation settings">
+  <div class="admin-backdrop" id="admin-backdrop"></div>
+  <div class="admin-sheet">
+    <div class="admin-header">
+      <div>
+        <h2>Animation settings</h2>
+        <p>Set a video URL or upload a file per error code. Falls back to built-in CSS animation.</p>
+      </div>
+      <button class="admin-close" id="admin-close-btn" aria-label="Close">&#x2715;</button>
+    </div>
+    <div class="admin-body" id="admin-body"></div>
+    <div class="admin-footer">
+      <span class="save-note" id="save-note">Saved in this browser.</span>
+      <div style="display:flex;gap:8px">
+        <button class="field-btn" onclick="exportConfig()">Export JSON</button>
+        <button class="field-btn primary" onclick="saveAll()">Save &amp; apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script>
+// ── ERROR DEFINITIONS ────────────────────────────────────────────────────────
+const ERRORS = {
+  '409': {
+    title: "Already exists",
+    desc:  "Something with those details already exists — like an account with that email address. Try signing in instead, or use different details.",
+    primary:   { label: 'Sign in',  href: 'login.html' },
+    secondary: { label: 'Go back',  action: 'back' },
+    animLabel: 'Two blocks colliding',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-409';
+      d.innerHTML = `
+        <div class="block block-a"></div>
+        <div class="block block-b"></div>
+        <div class="spark" style="--tx:-18px;--ty:-22px;--delay:0s"></div>
+        <div class="spark" style="--tx:18px;--ty:-22px;--delay:0.06s"></div>
+        <div class="spark" style="--tx:-8px;--ty:-28px;--delay:0.12s"></div>
+        <div class="spark" style="--tx:8px;--ty:-26px;--delay:0.04s"></div>`;
+      return d;
+    },
+  },
+  '410': {
+    title: "Permanently gone",
+    desc:  "This page or resource has been permanently removed and won't be coming back. It may have been deleted by you or an admin.",
+    primary:   { label: 'Go to dashboard', href: 'dashboard.html' },
+    secondary: { label: 'Go home',         href: 'index.html' },
+    animLabel: 'Fading ghost',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-410';
+      d.innerHTML = `
+        <div class="ghost-wrap">
+          <div class="ghost-body">
+            <div class="ghost-eye l"></div>
+            <div class="ghost-eye r"></div>
+          </div>
+        </div>
+        <div class="ghost-shadow"></div>`;
+      return d;
+    },
+  },
+  '429': {
+    title: "Too many requests",
+    desc:  "You've made too many requests in a short time. Take a breath — you'll be able to continue shortly.",
+    primary:   { label: 'Try again later', href: 'javascript:location.reload()' },
+    secondary: { label: 'Go home',         href: 'index.html' },
+    animLabel: 'Speedometer in the red',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-429';
+      d.innerHTML = `
+        <div class="speedo">
+          <div class="arc"></div>
+          <div class="needle"></div>
+          <div class="pin"></div>
+        </div>`;
+      return d;
+    },
+  },
+  '404': {
+    title: "Page not found",
+    desc:  "The page you're looking for doesn't exist or has been moved. Check the URL or head back to safety.",
+    primary:   { label: 'Go to dashboard', href: 'dashboard.html' },
+    secondary: { label: 'Go back', action: 'back' },
+    animLabel: 'Floating astronaut',
+    buildCSS() {
+      // Use the project's own 404.mp4 if available; fall back to pure CSS
+      const v = document.createElement('video');
+      v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+      v.style.cssText = 'width:100%;max-width:300px;height:auto;border-radius:12px;';
+      v.innerHTML = '<source src="/404.mp4" type="video/mp4">';
+      v.addEventListener('error', () => v.replaceWith(buildAstronaut()), { once: true });
+      return v;
+    },
+  },
+  '403': {
+    title: "Access denied",
+    desc:  "You don't have permission to view this page. If you think this is a mistake, contact your workspace admin.",
+    primary:   { label: 'Go to dashboard', href: 'dashboard.html' },
+    secondary: { label: 'Contact admin',   href: 'team.html' },
+    animLabel: 'Padlock with pulsing rings',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-403';
+      d.innerHTML = `
+        <div class="pulse-ring"></div>
+        <div class="pulse-ring"></div>
+        <div class="pulse-ring"></div>
+        <div class="lock">
+          <div class="shackle"></div>
+          <div class="body"><div class="keyhole"></div></div>
+        </div>`;
+      return d;
+    },
+  },
+  '401': {
+    title: "Session expired",
+    desc:  "Your session has expired or is no longer valid. Sign in again to continue.",
+    primary:   { label: 'Sign in',  href: 'login.html' },
+    secondary: { label: 'Go home',  href: 'index.html' },
+    animLabel: 'Rotating key',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-401';
+      d.innerHTML = `
+        <div class="glow"></div>
+        <div class="key-wrap">
+          <div class="key-bow"></div>
+          <div class="key-shaft"></div>
+        </div>`;
+      return d;
+    },
+  },
+  '500': {
+    title: "Something went wrong",
+    desc:  "An unexpected error occurred on our end. Our team has been notified — please try again in a moment.",
+    primary:   { label: 'Try again',     href: 'javascript:location.reload()' },
+    secondary: { label: 'Contact support', href: 'mailto:hello@more.app' },
+    animLabel: 'Server on fire',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-500';
+      d.innerHTML = `
+        <div class="flame">
+          <div class="flame-piece outer"></div>
+          <div class="flame-piece mid"></div>
+          <div class="flame-piece inner"></div>
+        </div>
+        <div class="smoke" style="width:20px;height:20px;top:20px;left:62px;--d:1.4s;--delay:0s;"></div>
+        <div class="smoke" style="width:14px;height:14px;top:10px;left:80px;--d:1.8s;--delay:0.5s;"></div>
+        <div class="smoke" style="width:18px;height:18px;top:26px;left:48px;--d:2s;--delay:0.9s;"></div>
+        <div class="server">
+          <div class="server-row"><div class="server-dot"></div><div class="server-line"></div></div>
+          <div class="server-row"><div class="server-dot"></div><div class="server-line"></div></div>
+          <div class="server-row"><div class="server-dot"></div><div class="server-line"></div></div>
+          <div class="server-row"><div class="server-dot"></div><div class="server-line"></div></div>
+        </div>`;
+      return d;
+    },
+  },
+  '503': {
+    title: "Service unavailable",
+    desc:  "more is temporarily offline for maintenance or high traffic. Hang tight — we'll be back shortly.",
+    primary:   { label: 'Contact support', href: 'mailto:hello@more.app' },
+    secondary: { label: 'Refresh',      href: 'javascript:location.reload()' },
+    animLabel: 'No signal bars',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-offline';
+      d.innerHTML = `
+        <div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div><div class="bar"></div>
+        <div class="wifi-slash"></div>`;
+      return d;
+    },
+  },
+  '408': {
+    title: "Request timed out",
+    desc:  "The server took too long to respond. Check your connection and try again.",
+    primary:   { label: 'Try again', href: 'javascript:location.reload()' },
+    secondary: { label: 'Go home',   href: 'index.html' },
+    animLabel: 'Flipping hourglass',
+    buildCSS() {
+      const d = document.createElement('div');
+      d.className = 'anim-timeout';
+      d.innerHTML = `
+        <div class="hourglass-body">
+          <div class="hg-top"><div class="sand-top"></div></div>
+          <div class="hg-bar top"></div>
+          <div class="sand-stream"></div>
+          <div class="hg-bar bot"></div>
+          <div class="hg-bot"><div class="sand-bot"></div></div>
+        </div>`;
+      return d;
+    },
+  },
+};
+
+// Astronaut (used as 404 CSS fallback if video fails)
+function buildAstronaut() {
+  const d = document.createElement('div');
+  d.className = 'anim-404';
+  d.innerHTML = `
+    <div class="star" style="width:4px;height:4px;top:15%;left:20%;--d:2.1s;--delay:0s;"></div>
+    <div class="star" style="width:3px;height:3px;top:25%;left:75%;--d:1.8s;--delay:0.4s;"></div>
+    <div class="star" style="width:5px;height:5px;top:60%;left:10%;--d:2.4s;--delay:0.7s;"></div>
+    <div class="star" style="width:3px;height:3px;top:10%;left:55%;--d:1.6s;--delay:0.2s;"></div>
+    <div class="star" style="width:4px;height:4px;top:70%;left:82%;--d:2.2s;--delay:0.9s;"></div>
+    <div class="astronaut">
+      <div class="helmet"><div class="visor"></div></div>
+      <div class="suit">
+        <div class="arm-l"></div>
+        <div class="arm-r"></div>
+      </div>
+    </div>
+    <div class="planet"></div>`;
+  return d;
+}
+
+// ── CONFIG (localStorage) ────────────────────────────────────────────────────
+const STORAGE_KEY = 'more_error_animations';
+const ERROR_CODES  = ['404','403','401','409','410','429','500','503','408'];
+
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+}
+function saveConfig(cfg) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+}
+
+let config = loadConfig();
+// Drop stale blob: URLs — they don't survive page reloads
+Object.keys(config).forEach(code => {
+  if (config[code]?.blobUrl?.startsWith('blob:')) delete config[code].blobUrl;
+});
+saveConfig(config);
+
+// ── DETECT CODE ──────────────────────────────────────────────────────────────
+const ACTIVE_CODE = (() => {
+  // If offline and no specific code requested, show 503
+  const raw = (new URLSearchParams(window.location.search).get('code') || '').trim();
+  if (!raw && !navigator.onLine) return '503';
+  const code = raw || '404';
+  return ERRORS[code] ? code : '404';
+})();
+
+// ── RENDER ERROR ─────────────────────────────────────────────────────────────
+function renderError(code) {
+  const def = ERRORS[code];
+  const cfg = config[code] || {};
+  const videoSrc = cfg.blobUrl || cfg.url || '';
+
+  document.getElementById('error-code').textContent  = code;
+  document.getElementById('error-title').textContent = def.title;
+  document.getElementById('error-desc').textContent  = def.desc;
+  document.title = `${code} — ${def.title} | more`;
+
+  const pa = document.getElementById('action-primary');
+  pa.textContent = def.primary.label;
+  pa.href = def.primary.href || '#';
+
+  const sa = document.getElementById('action-secondary');
+  sa.textContent = def.secondary.label;
+  if (def.secondary.action === 'back') {
+    sa.href = '#';
+    sa.onclick = (e) => { e.preventDefault(); history.length > 1 ? history.back() : (location.href = 'dashboard.html'); };
+  } else {
+    sa.href = def.secondary.href || '#';
+    sa.onclick = null;
+  }
+
+  const video  = document.getElementById('anim-video');
+  const cssCon = document.getElementById('anim-css');
+
+  if (videoSrc) {
+    video.src = videoSrc;
+    video.classList.add('active');
+    cssCon.classList.add('hidden');
+    cssCon.innerHTML = '';
+  } else {
+    video.src = '';
+    video.classList.remove('active');
+    cssCon.classList.remove('hidden');
+    cssCon.innerHTML = '';
+    cssCon.appendChild(def.buildCSS());
+  }
+}
+
+// ── AUTH CHECK — show gear only for logged-in users ──────────────────────────
+async function checkAuth() {
+  const token = localStorage.getItem('more_api_token');
+  if (!token) return;
+  const API = window.location.hostname.match(/^(localhost|127\.0\.0\.1)$/)
+    ? 'http://localhost:3001'
+    : (document.querySelector('meta[name="more-api"]')?.content || 'http://localhost:3001');
+  try {
+    const r = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (r.ok) document.getElementById('admin-toggle-btn').style.display = 'flex';
+  } catch {}
+}
+
+// ── ADMIN PANEL ──────────────────────────────────────────────────────────────
+function openAdmin()  { buildAdminRows(); document.getElementById('admin-panel').classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeAdmin() { document.getElementById('admin-panel').classList.remove('open'); document.body.style.overflow = ''; }
+
+document.getElementById('admin-toggle-btn').addEventListener('click', openAdmin);
+document.getElementById('admin-close-btn').addEventListener('click', closeAdmin);
+document.getElementById('admin-backdrop').addEventListener('click', closeAdmin);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdmin(); });
+
+function buildAdminRows() {
+  const body = document.getElementById('admin-body');
+  body.innerHTML = '';
+  ERROR_CODES.forEach(code => {
+    const def = ERRORS[code];
+    const cfg = config[code] || {};
+    const hasMedia = !!(cfg.blobUrl || cfg.url);
+    const row = document.createElement('div');
+    row.className = 'error-row';
+    row.id = `row-${code}`;
+    row.innerHTML = `
+      <div class="error-row-header" onclick="toggleRow('${code}')">
+        <span class="error-badge ${hasMedia ? 'active-badge':''}" id="badge-${code}">${code}</span>
+        <span class="error-row-name">${def.title}</span>
+        <span class="error-row-status ${hasMedia ? 'configured':''}" id="status-${code}">${hasMedia ? '● Video set' : 'CSS fallback'}</span>
+        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="error-row-body">
+        <div class="field-label" style="margin-bottom:3px">Built-in animation</div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">${def.animLabel} — shown when no video is configured.</div>
+        <div class="field-label">Video URL</div>
+        <div class="field-row">
+          <input class="field-input" type="url" id="url-${code}" placeholder="https://cdn.example.com/${code}.mp4" value="${cfg.url || ''}" spellcheck="false">
+          <button class="field-btn primary" onclick="applyUrl('${code}')">Apply</button>
+        </div>
+        <div class="field-divider">or upload a file</div>
+        <div class="drop-zone" id="drop-${code}">
+          <input type="file" accept="video/*,image/gif" id="file-${code}" onchange="handleFileUpload('${code}',this)">
+          <div class="drop-zone-label"><strong>Click to upload</strong> or drag &amp; drop</div>
+          <div class="drop-zone-sub">MP4 · WebM · MOV · GIF</div>
+        </div>
+        <div class="preview-strip ${hasMedia?'visible':''}" id="preview-${code}">
+          <video class="preview-thumb" id="preview-thumb-${code}" src="${cfg.blobUrl||cfg.url||''}" muted autoplay loop playsinline></video>
+          <div class="preview-info">
+            <div class="preview-name" id="preview-name-${code}">${cfg.name||cfg.url||''}</div>
+            <div class="preview-src"  id="preview-src-${code}">${cfg.blobUrl?'Uploaded file':cfg.url?'External URL':''}</div>
+          </div>
+          <button class="preview-remove" onclick="removeMedia('${code}')">Remove</button>
+        </div>
+        <div class="test-bar">
+          <button class="field-btn" onclick="testError('${code}')" style="font-size:11px">▶ Preview this error</button>
+        </div>
+      </div>`;
+    body.appendChild(row);
+
+    // Drag-and-drop wiring
+    const dz = row.querySelector(`#drop-${code}`);
+    dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0]; if (f) processFile(code, f);
+    });
+  });
+}
+
+function toggleRow(code) { document.getElementById(`row-${code}`).classList.toggle('expanded'); }
+
+async function applyUrl(code) {
+  const url = document.getElementById(`url-${code}`).value.trim();
+  if (!url) { removeMedia(code); return; }
+  if (!/^(https?:\/\/|\/|blob:)/.test(url)) { await MoreDialog.alert('Please enter a valid URL (starting with https://, /, or blob:).'); return; }
+  config[code] = { url, name: url.split('/').pop() };
+  autoSave();
+  updateRowUI(code, url, config[code].name, 'External URL');
+  if (code === ACTIVE_CODE) renderError(code);
+}
+
+function handleFileUpload(code, input) { const f = input.files[0]; if (f) processFile(code, f); }
+
+async function processFile(code, file) {
+  if (!file.type.startsWith('video/') && file.type !== 'image/gif') {
+    await MoreDialog.alert('Please upload a video file (MP4, WebM, MOV) or an animated GIF.'); return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const blobUrl = e.target.result;
+    config[code] = { blobUrl, name: file.name };
+    autoSave();
+    updateRowUI(code, blobUrl, file.name, 'Uploaded file');
+    if (code === ACTIVE_CODE) renderError(code);
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateRowUI(code, src, name, sourceLabel) {
+  document.getElementById(`preview-thumb-${code}`).src = src;
+  document.getElementById(`preview-name-${code}`).textContent = name;
+  document.getElementById(`preview-src-${code}`).textContent  = sourceLabel;
+  document.getElementById(`preview-${code}`).classList.add('visible');
+  document.getElementById(`badge-${code}`).classList.add('active-badge');
+  const st = document.getElementById(`status-${code}`);
+  st.textContent = '● Video set'; st.classList.add('configured');
+}
+
+function removeMedia(code) {
+  config[code] = {};
+  autoSave();
+  document.getElementById(`preview-thumb-${code}`).src = '';
+  document.getElementById(`preview-name-${code}`).textContent = '';
+  document.getElementById(`preview-src-${code}`).textContent  = '';
+  document.getElementById(`preview-${code}`).classList.remove('visible');
+  document.getElementById(`badge-${code}`).classList.remove('active-badge');
+  const st = document.getElementById(`status-${code}`);
+  st.textContent = 'CSS fallback'; st.classList.remove('configured');
+  const urlIn = document.getElementById(`url-${code}`); if (urlIn) urlIn.value = '';
+  if (code === ACTIVE_CODE) renderError(code);
+}
+
+function testError(code) { closeAdmin(); const u = new URL(location.href); u.searchParams.set('code', code); location.href = u.toString(); }
+
+function saveAll() {
+  autoSave();
+  const note = document.getElementById('save-note');
+  note.textContent = '✓ Saved!'; note.classList.add('saved');
+  setTimeout(() => { note.textContent = 'Saved in this browser.'; note.classList.remove('saved'); }, 2400);
+  renderError(ACTIVE_CODE);
+}
+
+function autoSave() { saveConfig(config); }
+
+function exportConfig() {
+  const out = {};
+  Object.entries(config).forEach(([c, v]) => { if (v.url) out[c] = { url: v.url, name: v.name }; });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+  a.download = 'more-error-animations.json';
+  a.click();
+}
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+renderError(ACTIVE_CODE);
+checkAuth();
+</script>
+</body>
+</html>

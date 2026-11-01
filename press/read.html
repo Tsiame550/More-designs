@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reading — more Press</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/press/css/press.css">
+</head>
+<body class="press-shell">
+<div class="press-read-bar" id="readBar" style="display:none">
+  <a id="readBack" href="/press">← Publication</a>
+  <span style="color:var(--muted)">more Press</span>
+</div>
+<main class="press-main">
+  <div class="press-state" id="readLoading">Loading edition…</div>
+  <div class="press-access-panel" id="readAccess" style="display:none">
+    <h2>Subscriber access</h2>
+    <p id="accessMsg">Enter your access code to read this edition.</p>
+    <input class="press-input" id="accessInput" type="text" placeholder="Access code" autocomplete="off" />
+    <button type="button" class="press-btn press-btn-primary" id="accessBtn" style="margin-top:14px;width:100%">Continue reading</button>
+  </div>
+  <div class="press-state error" id="readError" style="display:none">
+    <h2>Edition unavailable</h2>
+    <p></p>
+    <a class="press-btn press-btn-ghost" href="/press" style="margin-top:12px">Back to Press</a>
+  </div>
+  <iframe id="readFrame" class="press-read-frame" title="Magazine reader" style="display:none"></iframe>
+</main>
+<script src="/press/js/press-core.js"></script>
+<script src="/press/js/read.js"></script>
+</body>
+</html>

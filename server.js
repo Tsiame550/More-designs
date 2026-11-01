@@ -1,0 +1,724 @@
+/**
+ * server.js — more Backend
+ * Express entry point. Loads env, inits DB, mounts routes.
+ */
+
+require('dotenv').config();
+// Validate JWT_SECRET at startup — fail fast before accepting any connections
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret || jwtSecret.length < 32) {
+  console.error('\n[FATAL] JWT_SECRET is not set or too short (min 32 chars).');
+  console.error('Generate one with: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"');
+  process.exit(1);
+}
+
+const express       = require('express');
+const cors          = require('cors');
+const cookieParser  = require('cookie-parser');
+const path          = require('path');
+
+const db         = require('./src/lib/db');
+const { verifyTransport } = require('./src/lib/mailer');
+const authRoutes  = require('./src/routes/auth');
+const filesRoutes  = require('./src/routes/files');
+const assetsRoutes  = require('./src/routes/assets');
+const mediaLibraryRoutes = require('./src/routes/mediaLibrary');
+const sharesRoutes  = require('./src/routes/shares');
+const sharedRoutes    = require('./src/routes/shared');
+const editionsRoutes  = require('./src/routes/editions');
+const { hostedRouter: editionsHostedRouter } = require('./src/routes/editions-public');
+const editionsPublicRoutes = require('./src/routes/editions-public');
+const versionsRoutes  = require('./src/routes/versions');
+const commentsRoutes       = require('./src/routes/comments');
+const teamsRoutes          = require('./src/routes/teams');
+const notificationsRoutes  = require('./src/routes/notifications');
+const { publicRouter: announcementsPublicRouter, adminRouter: announcementsAdminRouter } = require('./src/routes/announcements');
+const { publicRouter: advertisementsPublicRouter, adminRouter: advertisementsAdminRouter } = require('./src/routes/advertisements');
+const { publicRouter: templatesPublicRouter, adminRouter: templatesAdminRouter } = require('./src/routes/templates');
+const { publicRouter: megstudioTemplatesPublicRouter, adminRouter: megstudioTemplatesAdminRouter } = require('./src/routes/megstudio-templates');
+const { publicRouter: billingPublicRouter, authedRouter: billingAuthedRouter, handleStripeWebhook } = require('./src/routes/billing');
+const deployRoutes = require('./src/routes/deploy');
+const jobsRoutes = require('./src/routes/jobs');
+const { trackRouter } = require('./src/routes/analytics');
+const { getAdminAnalytics } = require('./src/lib/analytics');
+const adminUsersRoutes = require('./src/routes/adminUsers');
+const adminPlatformRoutes = require('./src/routes/adminPlatform');
+const adminTeamsRoutes = require('./src/routes/adminTeams');
+const adminContentRoutes = require('./src/routes/adminContent');
+const adminDeployRoutes = require('./src/routes/adminDeploy');
+const adminSecurityRoutes = require('./src/routes/adminSecurity');
+const aiRoutes = require('./src/routes/ai');
+const researchRoutes = require('./src/routes/research');
+  const writerRoutes = require('./src/routes/writer');
+  const formsRoutes = require('./src/routes/forms');
+const supportRoutes = require('./src/routes/support');
+const readlyReaderRoutes = require('./src/routes/readly-reader');
+  const libraryRoutes = require('./src/routes/library');
+  const communityRoutes = require('./src/routes/community');
+  const spineRoutes = require('./src/routes/spine');
+  const megstudioExportRoutes = require('./src/routes/megstudio-export');
+const { resolveSiteFile, getSiteDir, SITES_DIR } = require('./src/lib/moreHost');
+const {
+  MARKETING_PAGES,
+  injectMarketingHtml,
+  buildRobotsTxt,
+  buildSitemapXml,
+} = require('./src/lib/marketingPages');
+const { startTrashPurgeScheduler } = require('./src/jobs/trashPurge');
+const { adminSecurityChain } = require('./src/middleware/adminSecurity');
+const WsRelay         = require('./src/lib/wsRelay');
+const http = require('http');
+
+const PORT       = parseInt(process.env.PORT || '3001', 10);
+
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:3001')
+  .split(',').map(s => s.trim()).filter(Boolean);
+
+async function start() {
+  // ── Database ──────────────────────────────────────────────────────────────
+  await db.init();
+  require('fs').mkdirSync(SITES_DIR, { recursive: true });
+  try {
+    require('./src/lib/communityStorage').ensureDirs();
+  } catch (_) { /* optional */ }
+
+  // ── Mailer ───────────────────────────────────────────────────────────────────
+  await verifyTransport();
+
+  // ── App ───────────────────────────────────────────────────────────────────
+  const app = express();
+
+  // Behind LB / reverse proxy: trust X-Forwarded-* so req.ip and rate limits work
+  const trustProxy = process.env.TRUST_PROXY;
+  if (trustProxy === '1' || trustProxy === 'true') {
+    app.set('trust proxy', 1);
+  } else if (trustProxy && trustProxy !== '0' && trustProxy !== 'false') {
+    // e.g. TRUST_PROXY=2 or subnet list
+    const asNum = Number(trustProxy);
+    app.set('trust proxy', Number.isFinite(asNum) ? asNum : trustProxy);
+  }
+
+  // Stripe webhook needs raw body (before express.json)
+  app.post('/billing/webhook', express.raw({ type: 'application/json' }), handleStripeWebhook);
+
+  app.use(cors({
+    origin:      (origin, cb) => {
+      // Allow requests with no origin (curl, Postman, same-origin)
+      if (!origin || CORS_ORIGINS.includes(origin)) return cb(null, true);
+      cb(null, false);
+    },
+    credentials: true,
+    methods:     ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
+    allowedHeaders: ['Content-Type','Authorization','X-Share-Token','X-Admin-Token','X-Admin-Api-Key','X-Reader-Grant','X-Access-Grant','X-Access-Code'],
+  }));
+
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true }));
+  app.use(cookieParser());
+
+  // Temporary auth bypass cookie (more_AUTH_DISABLED) — reversible, does not remove auth
+  const { isAuthDisabled: authBypassOn } = require('./src/lib/authBypass');
+  app.use((req, res, next) => {
+    if (authBypassOn()) {
+      res.cookie('more_auth_bypass', '1', {
+        path: '/',
+        sameSite: 'lax',
+        maxAge: 365 * 24 * 60 * 60 * 1000,
+      });
+    } else if (req.cookies && req.cookies.more_auth_bypass) {
+      res.clearCookie('more_auth_bypass', { path: '/' });
+    }
+    next();
+  });
+
+  const FRONTEND_DIR = process.env.FRONTEND_DIR || path.resolve(__dirname);
+
+  // Admin console — must register BEFORE express.static so meta tags get injected
+  function serveAdmin(_req, res) {
+    const fs = require('fs');
+    const adminPath = path.join(FRONTEND_DIR, 'admin.html');
+    let html;
+    try { html = fs.readFileSync(adminPath, 'utf8'); }
+    catch { return res.status(500).send('Admin page not found'); }
+
+    const adminEmail  = (process.env.ADMIN_EMAIL  || '').replace(/"/g, '&quot;');
+    const adminSecret = (process.env.ADMIN_SECRET_TOKEN || '').replace(/"/g, '&quot;');
+
+    const injection = [
+      `<meta name="more-admin-email"  content="${adminEmail}">`,
+      `<meta name="more-admin-secret" content="${adminSecret}">`,
+    ].join('\n');
+
+    html = html.replace('</head>', injection + '\n</head>');
+    res.setHeader('Content-Type', 'text/html');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(html);
+  }
+  app.get('/admin-console', serveAdmin);
+  app.get('/admin.html',    serveAdmin);
+
+  function serveMarketingPage(pageId) {
+    const page = MARKETING_PAGES[pageId];
+    if (!page) {
+      return (_req, res) => res.status(404).send('Not found');
+    }
+    return (_req, res) => {
+      try {
+        const fp = path.join(FRONTEND_DIR, page.file);
+        let html = require('fs').readFileSync(fp, 'utf8');
+        html = injectMarketingHtml(html, pageId);
+        res.setHeader('Content-Type', 'text/html');
+        const appShell = pageId === 'dashboard' || pageId === 'team' || pageId === 'settings';
+        res.setHeader('Cache-Control', appShell ? 'no-store' : (pageId === 'landing' ? 'public, max-age=300' : 'public, max-age=600'));
+        res.send(html);
+      } catch {
+        res.status(404).send('Page not found');
+      }
+    };
+  }
+
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain').send(buildRobotsTxt());
+  });
+  app.get('/sitemap.xml', (_req, res) => {
+    res.type('application/xml').send(buildSitemapXml());
+  });
+
+  // Marketing pages — before express.static so HTML injection runs
+  app.get('/', serveMarketingPage('landing'));
+  app.get('/index.html', serveMarketingPage('landing'));
+  app.get('/pricing', serveMarketingPage('pricing'));
+  app.get('/pricing.html', serveMarketingPage('pricing'));
+  app.get('/release-notes', serveMarketingPage('release-notes'));
+  app.get('/release-notes.html', serveMarketingPage('release-notes'));
+  app.get('/docs', serveMarketingPage('docs'));
+  app.get('/docs.html', serveMarketingPage('docs'));
+  app.get('/templates.html', serveMarketingPage('templates'));
+  app.get('/login', serveMarketingPage('login'));
+  app.get('/login.html', serveMarketingPage('login'));
+  app.get('/privacy', serveMarketingPage('privacy'));
+  app.get('/privacy.html', serveMarketingPage('privacy'));
+  app.get('/terms', serveMarketingPage('terms'));
+  app.get('/terms.html', serveMarketingPage('terms'));
+  app.get('/support', serveMarketingPage('support'));
+  app.get('/support.html', serveMarketingPage('support'));
+  app.get('/cookies', serveMarketingPage('cookies'));
+  app.get('/cookies.html', serveMarketingPage('cookies'));
+  app.get('/status-page', serveMarketingPage('status'));
+  app.get('/status.html', serveMarketingPage('status'));
+  app.get('/security', serveMarketingPage('security'));
+  app.get('/security.html', serveMarketingPage('security'));
+  app.get('/onboarding', serveMarketingPage('onboarding'));
+  app.get('/onboarding.html', serveMarketingPage('onboarding'));
+  app.get('/verify', serveMarketingPage('verify'));
+  app.get('/verify.html', serveMarketingPage('verify'));
+  app.get('/forgot-password', serveMarketingPage('forgot-password'));
+  app.get('/forgot-password.html', serveMarketingPage('forgot-password'));
+  app.get('/reset-password', serveMarketingPage('reset-password'));
+  app.get('/reset-password.html', serveMarketingPage('reset-password'));
+  app.get('/billing', serveMarketingPage('billing'));
+  app.get('/billing.html', serveMarketingPage('billing'));
+  app.get('/invite', serveMarketingPage('invite'));
+  app.get('/invite.html', serveMarketingPage('invite'));
+  app.get('/checkout', serveMarketingPage('checkout'));
+  app.get('/checkout.html', serveMarketingPage('checkout'));
+  app.get('/checkout/success', serveMarketingPage('checkout-success'));
+  app.get('/checkout-success.html', serveMarketingPage('checkout-success'));
+  app.get('/checkout/cancel', serveMarketingPage('checkout-cancel'));
+  app.get('/checkout-cancel.html', serveMarketingPage('checkout-cancel'));
+  app.get('/dashboard', serveMarketingPage('dashboard'));
+  app.get('/dashboard.html', serveMarketingPage('dashboard'));
+  app.get('/team', serveMarketingPage('team'));
+  app.get('/team.html', serveMarketingPage('team'));
+  app.get('/profile', serveMarketingPage('profile'));
+  app.get('/profile.html', serveMarketingPage('profile'));
+  app.get('/library.html', serveMarketingPage('library'));
+  app.get('/community.html', serveMarketingPage('community'));
+  app.get('/trash', serveMarketingPage('trash'));
+  app.get('/trash.html', serveMarketingPage('trash'));
+  app.get('/settings', serveMarketingPage('settings'));
+  app.get('/settings.html', serveMarketingPage('settings'));
+  app.get('/notifications-page', serveMarketingPage('notifications'));
+  app.get('/notifications.html', serveMarketingPage('notifications'));
+
+  // Design tool — inject the editor boot list before static can serve the raw file.
+  function serveApp(_req, res) {
+    const fp = path.join(FRONTEND_DIR, 'app.html');
+    let html = require('fs').readFileSync(fp, 'utf8');
+    const editorScripts = require('./scripts/editor-scripts');
+    const editorTags = editorScripts.map((src) => `<script src="${src}"></script>`).join('\n');
+    if (!html.includes('<!-- MORE_EDITOR_SCRIPTS -->')) {
+      console.error('[more] app.html is missing <!-- MORE_EDITOR_SCRIPTS -->');
+    }
+    html = html.replace('<!-- MORE_EDITOR_SCRIPTS -->', editorTags);
+    const turnUrls = process.env.TURN_URLS || '';
+    const injection = [
+      '<script>',
+      `window._more_API_BASE=${JSON.stringify(process.env.APP_ORIGIN || '')};`,
+      turnUrls ? `window._more_TURN=${JSON.stringify(turnUrls.split(',').map(s => s.trim()).filter(Boolean))};` : '',
+      '</script>',
+    ].filter(Boolean).join('\n');
+    html = html.replace('</head>', injection + '\n</head>');
+    res.setHeader('Content-Type', 'text/html');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(html);
+  }
+  app.get('/app', serveApp);
+  app.get('/app.html', serveApp);
+
+  // ── Static frontend ───────────────────────────────────────────────────────
+  app.use(express.static(FRONTEND_DIR, { index: false }));
+
+  // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)
+  app.get('/templates', (req, res, next) => {
+    const accept = req.headers.accept || '';
+    if (accept.includes('text/html') && !accept.includes('application/json')) {
+      return res.redirect(302, '/templates.html');
+    }
+    return next();
+  });
+  app.use('/templates', templatesPublicRouter);
+  app.use('/megstudio/templates', megstudioTemplatesPublicRouter);
+  app.use('/support', supportRoutes);
+  app.use('/reader', readlyReaderRoutes);
+  app.get('/library', (req, res, next) => {
+    const accept = req.headers.accept || '';
+    if (accept.includes('text/html') && !accept.includes('application/json')) {
+      return res.redirect(302, '/library.html');
+    }
+    return next();
+  });
+  app.use('/library', libraryRoutes);
+  // JSON APIs under /community (HTML Accept → community page)
+  app.get('/community', (req, res, next) => {
+    const accept = req.headers.accept || '';
+    if (accept.includes('text/html') && !accept.includes('application/json')) {
+      return res.redirect(302, '/community.html');
+    }
+    return next();
+  });
+  app.use('/community', communityRoutes);
+  app.use('/spine', spineRoutes);
+  app.get('/error', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
+  app.get('/error.html', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
+  app.get('/shared', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
+  app.get('/shared.html', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
+  app.get('/present', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
+  app.get('/present.html', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
+
+  // ── Readly (reader SaaS) ─────────────────────────────────────────────────────
+  const READLY_DIR = path.join(FRONTEND_DIR, 'readly');
+  const fs = require('fs');
+
+  function serveReadlyPage(fileName, extraMeta) {
+    return (_req, res) => {
+      try {
+        let html = fs.readFileSync(path.join(READLY_DIR, fileName), 'utf8');
+        const apiBase = (process.env.READLY_ORIGIN || process.env.APP_ORIGIN || '').replace(/"/g, '&quot;');
+        const meta = [
+          `<meta name="readly-api" content="${apiBase}">`,
+          extraMeta || '',
+        ].filter(Boolean).join('\n');
+        html = html.replace('</head>', meta + '\n</head>');
+        res.setHeader('Content-Type', 'text/html');
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.send(html);
+      } catch (err) {
+        res.status(404).send('Readly page not found');
+      }
+    };
+  }
+
+  app.get('/readly', serveReadlyPage('index.html'));
+  app.get('/readly/p/:slug', (req, res) => {
+    const slug = String(req.params.slug || '').replace(/[<>"']/g, '');
+    serveReadlyPage('publication.html', `<meta name="readly-slug" content="${slug}">`)(req, res);
+  });
+  app.get('/readly/read/:pub/:edition', (req, res) => {
+    const pub = String(req.params.pub || '').replace(/[<>"']/g, '');
+    const edition = String(req.params.edition || '').replace(/[<>"']/g, '');
+    serveReadlyPage('read.html', [
+      `<meta name="readly-pub" content="${pub}">`,
+      `<meta name="readly-edition" content="${edition}">`,
+    ].join('\n'))(req, res);
+  });
+  app.get('/readly/read', serveReadlyPage('read.html'));
+  app.use('/readly', express.static(READLY_DIR, { index: false }));
+
+  app.get('/press', (_req, res) => res.redirect(301, '/readly'));
+  app.get('/press/p/:slug', (req, res) => res.redirect(301, '/readly/p/' + encodeURIComponent(req.params.slug)));
+  app.get('/press/read/:pub/:edition', (req, res) => {
+    res.redirect(301, '/readly/read/' + encodeURIComponent(req.params.pub) + '/' + encodeURIComponent(req.params.edition));
+  });
+  app.get('/press/read', (_req, res) => res.redirect(301, '/readly/read'));
+
+  // ── Hosted sites (more Deploy) ───────────────────────────────────────────
+  function serveHosted(req, res) {
+    const slug = req.params.slug;
+    const siteDir = getSiteDir(slug);
+    if (!siteDir) {
+      return res.status(404).send('Hosted site not found');
+    }
+    const rel = req.params.path || '';
+    const filePath = resolveSiteFile(siteDir, rel);
+    if (!filePath) return res.status(404).send('Not found');
+    res.sendFile(filePath);
+  }
+  app.get('/h/:slug', serveHosted);
+  app.get('/h/:slug/*path', serveHosted);
+
+  // ── Health ────────────────────────────────────────────────────────────────
+  app.get('/health', (_req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
+  app.get('/ready', async (_req, res) => {
+    try {
+      await db.get('SELECT 1 AS ok');
+      const jobSummary = await require('./src/lib/jobs').summary().catch(() => null);
+      res.json({
+        ok: true,
+        ready: true,
+        database: 'connected',
+        storage: require('./src/lib/objectStorage').getDriver(),
+        rate_limit_store: require('./src/lib/rateLimitStore').storeMode(),
+        jobs: jobSummary,
+        ws: global.wsRelay ? global.wsRelay.getStats() : null,
+        saves: require('./src/lib/saveMetrics').summary(),
+        cost_caps: require('./src/lib/costCaps').snapshot(),
+        ts: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(503).json({ ok: false, ready: false, database: 'error', error: err.message });
+    }
+  });
+  app.get('/health/ws', (_req, res) => {
+    const relay = global.wsRelay;
+    if (!relay) {
+      return res.status(503).json({ ok: false, error: 'WS relay not initialized' });
+    }
+    res.json({ ok: true, role: 'api', ...relay.getStats(), ts: new Date().toISOString() });
+  });
+  app.get('/health/saves', (_req, res) => {
+    const saveMetrics = require('./src/lib/saveMetrics');
+    const objectStorage = require('./src/lib/objectStorage');
+    res.json({
+      ok: true,
+      storage: objectStorage.getDriver(),
+      saves: saveMetrics.summary(),
+      recent: saveMetrics.recent(10),
+      ts: new Date().toISOString(),
+    });
+  });
+
+  app.get('/status', async (_req, res) => {
+    try {
+      await db.get('SELECT 1 AS ok');
+      res.json({
+        ok: true,
+        status: 'operational',
+        database: 'connected',
+        payments: !!process.env.STRIPE_SECRET_KEY,
+        ai: !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+        ts: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(503).json({ ok: false, status: 'degraded', database: 'error', error: err.message });
+    }
+  });
+
+  // ── Auth routes ───────────────────────────────────────────────────────────
+  app.use('/auth', authRoutes);
+  app.use('/files', filesRoutes);
+  app.use('/files/:id/export', megstudioExportRoutes);
+  app.use('/assets', assetsRoutes);
+  app.use('/media', mediaLibraryRoutes);
+  app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads')));
+  app.use('/files/:id/shares', sharesRoutes);
+  app.use('/files/:id/editions', editionsRoutes);
+  app.use('/shared', sharedRoutes);
+  app.use('/editions', editionsPublicRoutes);
+  app.use('/e', editionsHostedRouter);
+  app.use('/files/:id/versions', versionsRoutes);
+  app.use('/files/:id/comments', commentsRoutes);
+  app.use('/teams', teamsRoutes);
+  app.use('/invites', teamsRoutes.invitePublicRouter);
+  app.use('/notifications', notificationsRoutes);
+  app.use('/announcements', announcementsPublicRouter);
+  app.use('/advertisements', advertisementsPublicRouter);
+
+  app.get('/stats/public', async (_req, res) => {
+    try {
+      const users = (await db.get('SELECT COUNT(*)::int AS n FROM users'))?.n || 0;
+      const files = (await db.get('SELECT COUNT(*)::int AS n FROM files'))?.n || 0;
+      const countries = (await db.get(
+        `SELECT COUNT(DISTINCT location)::int AS n FROM users
+         WHERE location IS NOT NULL AND btrim(location) <> ''`
+      ))?.n || 0;
+      res.json({ users, files, countries });
+    } catch (err) {
+      console.error('[stats/public]', err.message);
+      res.status(500).json({ error: 'Failed to load stats' });
+    }
+  });
+
+  // ── Admin API — 7-layer security chain on all /admin/* routes ───────────
+  app.use('/admin', ...adminSecurityChain);
+
+  app.use('/admin/announcements', announcementsAdminRouter);
+  app.use('/admin/advertisements', advertisementsAdminRouter);
+  app.use('/admin/templates', templatesAdminRouter);
+  app.use('/admin/megstudio-templates', megstudioTemplatesAdminRouter);
+  app.use('/admin/security', adminSecurityRoutes);
+  app.use(billingPublicRouter);
+  app.use('/billing', billingAuthedRouter);
+  app.use('/deploy', deployRoutes);
+  app.use('/jobs', jobsRoutes);
+  app.use('/ai', aiRoutes);
+  app.use('/research', researchRoutes);
+  app.use('/writer', writerRoutes);
+  app.use('/forms', formsRoutes.publicRouter);
+  app.use('/files/:id/form-responses', formsRoutes.fileRouter);
+  app.use('/analytics', trackRouter);
+
+  // ── Admin analytics (explicit route — matches /admin/stats pattern) ───────
+  app.get('/admin/analytics', async (req, res) => {
+    try {
+      const data = await getAdminAnalytics({
+        from: req.query.from,
+        to: req.query.to,
+      });
+      res.json(data);
+    } catch (err) {
+      console.error('[admin/analytics]', err.message);
+      res.status(400).json({ error: err.message || 'Analytics failed' });
+    }
+  });
+
+  app.use('/admin/users', adminUsersRoutes);
+  app.use('/admin/platform', adminPlatformRoutes);
+  app.use('/admin/teams', adminTeamsRoutes);
+  app.use('/admin/content', adminContentRoutes);
+  app.use('/admin/deploy', adminDeployRoutes);
+
+  // ── Legacy admin routes ───────────────────────────────────────────────────
+  app.get('/admin/stats', async (_req, res) => {
+    try {
+      const users         = (await db.get('SELECT COUNT(*) as n FROM users'))?.n || 0;
+      const files         = (await db.get('SELECT COUNT(*) as n FROM files'))?.n || 0;
+      const announcements = (await db.get('SELECT COUNT(*) as n FROM announcements'))?.n || 0;
+      const advertisements = (await db.get('SELECT COUNT(*)::int AS n FROM advertisements'))?.n || 0;
+      res.json({ users, files, announcements, advertisements });
+    } catch { res.json({ users:0, files:0, announcements:0, advertisements:0 }); }
+  });
+ 
+
+  // ── Plugin registry ───────────────────────────────────────────────────────
+  // GET /plugins/registry.json  — returns the list of installable plugins.
+  // GET /plugins/:id.js         — serves the plugin source file.
+  //
+  // Plugin .js files live in <FRONTEND_DIR>/plugins/ and are served as plain
+  // static JS so the sandbox Worker can fetch them on install.
+  // The registry is also stored there as plugins/registry.json.
+  // Both routes set permissive CORS so the sandbox blob-URL Worker can fetch.
+  {
+    const PLUGINS_DIR = path.join(FRONTEND_DIR, 'plugins');
+    const fs = require('fs');
+
+    // Ensure the plugins directory exists so the server starts cleanly even
+    // before any plugins have been authored.
+    if (!fs.existsSync(PLUGINS_DIR)) fs.mkdirSync(PLUGINS_DIR, { recursive: true });
+
+    // Registry index — create a default empty one if absent
+    const REGISTRY_FILE = path.join(PLUGINS_DIR, 'registry.json');
+    if (!fs.existsSync(REGISTRY_FILE)) {
+      fs.writeFileSync(REGISTRY_FILE, JSON.stringify([], null, 2));
+    }
+
+    const pluginCors = (_req, res, next) => {
+      res.set('Access-Control-Allow-Origin', '*');
+      next();
+    };
+
+    app.get('/plugins/registry.json', pluginCors, (_req, res) => {
+      try {
+        const raw = fs.readFileSync(REGISTRY_FILE, 'utf8');
+        res.type('application/json').send(raw);
+      } catch(e) {
+        res.status(500).json({ error: 'Could not read registry' });
+      }
+    });
+
+    // Serve individual plugin .js files
+    app.get('/plugins/:id.js', pluginCors, (req, res) => {
+      const id = req.params.id;
+      if (!/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'Invalid plugin id' });
+      const file = path.join(PLUGINS_DIR, id + '.js');
+      // Prevent path traversal — file must be inside PLUGINS_DIR
+      if (!file.startsWith(PLUGINS_DIR + path.sep)) {
+        return res.status(400).json({ error: 'Invalid plugin id' });
+      }
+      if (!fs.existsSync(file)) return res.status(404).json({ error: 'Plugin not found' });
+      res.type('application/javascript').sendFile(file);
+    });
+  }
+
+  // ── 404 ───────────────────────────────────────────────────────────────────
+  // ── 404 ──────────────────────────────────────────────────────────────────────
+  app.use((req, res) => {
+    const wantsJson = req.xhr
+      || (req.headers.accept || '').includes('application/json')
+      || req.path.startsWith('/auth')
+      || req.path.startsWith('/files')
+      || req.path.startsWith('/shares')
+      || req.path.startsWith('/shared')
+      || req.path.startsWith('/notifications')
+      || req.path.startsWith('/teams')
+      || req.path.startsWith('/users')
+      || req.path.startsWith('/admin')
+      || req.path.startsWith('/deploy')
+      || req.path.startsWith('/billing')
+      || req.path.startsWith('/support')
+      || req.path.startsWith('/library')
+      || req.path.startsWith('/templates')
+      || req.path.startsWith('/ai')
+      || req.path.startsWith('/research')
+      || req.path.startsWith('/writer')
+      || req.path.startsWith('/assets')
+      || req.path.startsWith('/media')
+      || req.path.startsWith('/comments')
+      || req.path.startsWith('/versions')
+      || req.path === '/notify-interest'
+      || req.path.startsWith('/editions')
+      || req.path.startsWith('/e/')
+      || req.path.startsWith('/analytics');
+    if (wantsJson) return res.status(404).json({ error: 'Not found' });
+    res.redirect('/error.html?code=404');
+  });
+
+  // ── Error handler ─────────────────────────────────────────────────────────
+  app.use((err, req, res, _next) => {
+    const status = err.status || err.statusCode || 500;
+    console.error('[Server]', err.message);
+    const wantsJson = req.xhr
+      || (req.headers.accept || '').includes('application/json')
+      || req.path.startsWith('/auth')
+      || req.path.startsWith('/files')
+      || req.path.startsWith('/shares')
+      || req.path.startsWith('/shared')
+      || req.path.startsWith('/notifications')
+      || req.path.startsWith('/teams')
+      || req.path.startsWith('/users')
+      || req.path.startsWith('/admin')
+      || req.path.startsWith('/deploy')
+      || req.path.startsWith('/billing')
+      || req.path.startsWith('/support')
+      || req.path.startsWith('/library')
+      || req.path.startsWith('/templates')
+      || req.path.startsWith('/ai')
+      || req.path.startsWith('/research')
+      || req.path.startsWith('/writer')
+      || req.path.startsWith('/assets')
+      || req.path.startsWith('/media')
+      || req.path.startsWith('/comments')
+      || req.path.startsWith('/versions')
+      || req.path === '/notify-interest'
+      || req.path === '/product-waitlist'
+      || req.path.startsWith('/editions')
+      || req.path.startsWith('/e/')
+      || req.path.startsWith('/analytics');
+    if (wantsJson) return res.status(status).json({ error: err.message || 'Internal server error' });
+    const code = [400,401,403,404,408,409,410,429,500,503].includes(status) ? status : 500;
+    res.redirect('/error.html?code=' + code);
+  });
+
+  const server = http.createServer(app);
+  const wsRelay = new WsRelay();
+  await wsRelay.initBus();
+  const attachWs = process.env.WS_ATTACH !== '0' && process.env.WS_ATTACH !== 'false';
+  if (attachWs) {
+    wsRelay.attach(server);
+  } else {
+    console.log('[WS] Sockets not attached on API (WS_ATTACH=0) — use npm run ws + WS_REDIS_URL');
+    if (!process.env.WS_REDIS_URL) {
+      console.warn('[WS] WARNING: WS_ATTACH=0 without WS_REDIS_URL — HTTP→WS pushes are local no-ops');
+    }
+  }
+  global.wsRelay = wsRelay;
+
+  function fatalPortInUse() {
+    console.error(`\n[FATAL] Port ${PORT} is already in use.`);
+    console.error(`  netstat -ano | findstr :${PORT}`);
+    console.error(`  taskkill /PID <pid> /F`);
+    console.error(`(Use the number in the rightmost column — not the literal word "pid")\n`);
+    process.exit(1);
+  }
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') return fatalPortInUse();
+    throw err;
+  });
+  if (wsRelay.wss) {
+    wsRelay.wss.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') return fatalPortInUse();
+    });
+  }
+
+  server.listen(PORT, () => {
+    startTrashPurgeScheduler();
+    if (process.env.SEED_TEMPLATES === '1') {
+      const { spawn } = require('child_process');
+      const seed = spawn(process.execPath, ['src/scripts/seed-production-templates.js'], {
+        cwd: __dirname,
+        stdio: 'inherit',
+      });
+      seed.on('error', (e) => console.warn('[seed] templates:', e.message));
+    }
+    console.log(`\n🚀 more running on http://localhost:${PORT}`);
+    console.log(`   Landing page: http://localhost:${PORT}/`);
+    console.log(`   Design tool:  http://localhost:${PORT}/app.html`);
+    try {
+      const os = require('os');
+      const nets = os.networkInterfaces() || {};
+      const scored = [];
+      Object.keys(nets).forEach((name) => {
+        (nets[name] || []).forEach((n) => {
+          if (!n || n.internal) return;
+          const family = n.family === 'IPv4' || n.family === 4;
+          if (!family) return;
+          const addr = n.address;
+          const lname = String(name || '').toLowerCase();
+          // Prefer real Wi‑Fi; deprioritize VirtualBox/Hyper-V/APIPA
+          let score = 0;
+          if (/wi-?fi|wlan|wireless/i.test(lname)) score += 50;
+          if (/^10\./.test(addr)) score += 30;
+          if (/^192\.168\./.test(addr)) score += 20;
+          if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(addr)) score += 15;
+          if (/virtual|vbox|hyper-v|vethernet|docker|wsl|bluetooth|loopback/i.test(lname)) score -= 40;
+          if (/^169\.254\./.test(addr)) score -= 50;
+          if (/^192\.168\.56\./.test(addr)) score -= 30; // common VirtualBox host-only
+          scored.push({ addr, name, score });
+        });
+      });
+      scored.sort((a, b) => b.score - a.score);
+      if (scored.length && scored[0].score > 0) {
+        console.log(`   Phone (same Wi‑Fi): http://${scored[0].addr}:${PORT}/dashboard.html`);
+        console.log(`   Phone login:        http://${scored[0].addr}:${PORT}/login.html`);
+      } else if (scored.length) {
+        console.log(`   LAN addresses: ${scored.map((s) => s.addr).join(', ')}`);
+      }
+    } catch (_) { /* ignore */ }
+    const dbDisplay = process.env.DATABASE_URL ? process.env.DATABASE_URL.replace(/:[/][/].*@/, '://***@') : 'not configured';
+    console.log(`   DB: ${dbDisplay}`);
+    console.log(`   CORS origins: ${CORS_ORIGINS.join(', ')}`);
+    console.log(`   WS: ${attachWs ? 'attached /ws' : 'detached (tier)'} bus=${wsRelay.getStats().bus}`);
+    console.log(`   SMTP: ${process.env.SMTP_HOST || '(not configured — magic links print to console)'}`);
+    if (require('./src/lib/billingBypass').isBillingDisabled()) {
+      console.log('   Billing: DISABLED (more_BILLING_DISABLED — plan gates unlocked)\n');
+    } else {
+      console.log('');
+    }
+  });
+}
+
+start().catch(err => {
+  console.error('[Server] Failed to start:', err);
+  process.exit(1);
+});

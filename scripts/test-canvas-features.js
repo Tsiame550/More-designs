@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * Tests for canvas-features.js production helpers (contrast, import, sync diff).
+ */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+let passed = 0;
+let failed = 0;
+
+function assert(cond, msg) {
+  if (cond) { passed++; return; }
+  failed++;
+  console.error('FAIL:', msg);
+}
+
+function loadCanvasFeatures(stateOverrides = {}) {
+  const src = fs.readFileSync(path.join(__dirname, '../js/canvas-features.js'), 'utf8');
+  const state = {
+    get: () => null,
+    set: () => {},
+    getAllElements: () => ({}),
+    peekElements: null,
+    elementCount: null,
+    getElement: () => null,
+    getLayerOrder: () => [],
+    getSelectedIds: () => [],
+    getProtoLinks: () => [],
+    getPages: () => [],
+    subscribe: () => {},
+    on: () => {},
+    pushHistory: () => {},
+    addElement: () => {},
+    updateElement: () => {},
+    setProtoLinks: () => {},
+    ...stateOverrides,
+  };
+  if (!state.peekElements) {
+    state.peekElements = () => state.getAllElements();
+  }
+  if (!state.elementCount) {
+    state.elementCount = () => Object.keys(state.peekElements()).length;
+  }
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: cb => setTimeout(cb, 0),
+    cancelAnimationFrame: clearTimeout,
+    localStorage: {
+      _d: {},
+      getItem(k) { return this._d[k] ?? null; },
+      setItem(k, v) { this._d[k] = String(v); },
+    },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    document: {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ style: {}, appendChild: () => {}, addEventListener: () => {} }),
+      addEventListener: () => {},
+      body: { appendChild: () => {} },
+    },
+    State: state,
+    Components: undefined,
+    Canvas: { renderAll: () => {} },
+    Panel: {},
+    Pages: {},
+    UI: { showToast: () => {} },
+    Sync: { isMuted: () => false },
+    VersionHistory: {},
+    Inspect: {},
+    lucide: null,
+    DOMParser: class {
+      parseFromString(html) {
+        const body = { children: [] };
+        const pMatch = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+        if (pMatch) {
+          body.children.push({
+            nodeType: 1,
+            tagName: 'P',
+            children: [],
+            childNodes: [{ nodeType: 3, textContent: pMatch[1].trim() }],
+            getAttribute: () => null,
+            className: '',
+          });
+        }
+        return { body };
+      }
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  // Breakpoint auto-fit lives in its own module; load it first when present.
+  const arPath = path.join(__dirname, '../js/auto-responsive.js');
+  if (fs.existsSync(arPath)) {
+    vm.runInContext(fs.readFileSync(arPath, 'utf8'), sandbox, { filename: 'auto-responsive.js' });
+  }
+  vm.runInContext(src, sandbox, { filename: 'canvas-features.js' });
+  return sandbox.CanvasFeatures;
+}
+
+/** State double backed by a plain object, for breakpoint resolution tests. */
+function fakeState(elements, values) {
+  const store = Object.assign({
+    breakpoints: [
+      { id: 'desktop', name: 'Desktop', width: 1440, height: 900 },
+      { id: 'tablet',  name: 'Tablet',  width: 768,  height: 1024 },
+      { id: 'mobile',  name: 'Mobile',  width: 390,  height: 844 },
+    ],
+    activeBreakpointId: 'desktop',
+    autoResponsive: true,
+  }, values || {});
+  return {
+    get: k => (k in store ? store[k] : null),
+    set: (k, v) => { store[k] = v; },
+    getAllElements: () => elements,
+    peekElements: () => elements,
+    getElement: id => elements[id] || null,
+    getLayerOrder: () => Object.keys(elements),
+    _store: store,
+  };
+}
+
+/** CanvasFeatures wired to a small freeform document, for auto-fit tests. */
+function loadWithDocument(values) {
+  const elements = {
+    hero:  { id: 'hero',  x: 0,   y: 0,   width: 1440, height: 400 },
+    card1: { id: 'card1', x: 80,  y: 480, width: 380,  height: 280 },
+    card2: { id: 'card2', x: 530, y: 480, width: 380,  height: 280 },
+  };
+  const state = fakeState(elements, Object.assign({
+    activeBreakpointId: 'tablet',
+    frameWidth: 768,
+    frameHeight: 1024,
+  }, values || {}));
+  return { CF: loadCanvasFeatures(state), elements, state };
+}
+
+const CF = loadCanvasFeatures();
+assert(CF && typeof CF.contrastRatio === 'function', 'CanvasFeatures loads in Node sandbox');
+
+const restored = loadCanvasFeatures({
+  get: k => {
+    if (k === 'breakpoints') {
+      return [
+        { id: 'desktop', name: 'Desktop', width: 1440, height: 900 },
+        { id: 'tablet', name: 'Tablet', width: 768, height: 1024 },
+      ];
+    }
+    if (k === 'frameWidth') return 768;
+    if (k === 'frameHeight') return 1024;
+    return null;
+  },
+  set: (k, v) => {
+    if (k === 'frameWidth') restored._fw = v;
+    if (k === 'frameHeight') restored._fh = v;
+  },
+  getAllElements: () => ({
+    hero: { id: 'hero', x: 0, y: 0, width: 1440, height: 400 },
+  }),
+});
+restored._fw = 768;
+assert(restored.restoreDesignCanvasIfNeeded() === true, 'restores desktop canvas when content is wider than breakpoint frame');
+assert(restored._fw === 1440, 'frameWidth restored to desktop');
+
+assert(CF.contrastRatio('#ffffff', '#000000') >= 21, 'contrastRatio white on black');
+assert(CF.contrastRatio('#767676', '#ffffff') >= 4.5, 'contrastRatio gray on white passes AA');
+
+const html = '<html><body><p>Hello world</p></body></html>';
+const parsed = CF.parseHtmlSmart(html);
+assert(parsed.layerOrder.length >= 1, 'parseHtmlSmart extracts at least one layer');
+assert(parsed.elements[parsed.layerOrder[0]]?.type === 'text', 'parseHtmlSmart maps <p> to text');
+
+const live = { a: { id: 'a', fill: '#fff', label: 'A' }, b: { id: 'b', fill: '#000', label: 'B' } };
+const snap = { elements: { a: { id: 'a', fill: '#eee', label: 'A' }, b: { id: 'b', fill: '#000', label: 'B' } } };
+const CFdiff = loadCanvasFeatures({ getAllElements: () => live });
+const diff = CFdiff.diffSnapshots(null, snap);
+assert(diff.changed && diff.changed.length === 1, 'diffSnapshots detects fill change');
+
+const extended = CF.buildExtendedSyncState({ elements: {}, layerOrder: [] });
+assert(Array.isArray(extended.breakpoints), 'buildExtendedSyncState includes breakpoints');
+assert(Array.isArray(extended.protoLinks), 'buildExtendedSyncState includes protoLinks');
+assert(extended.autoResponsive === true, 'buildExtendedSyncState carries the auto-fit flag');
+
+// ── Breakpoint auto-fit ──────────────────────────────────────────────
+const autoDoc = loadWithDocument();
+assert(autoDoc.CF.isAutoFitEnabled() === true, 'auto-fit defaults to on');
+
+const tabletMap = autoDoc.CF.getAutoLayoutMap('tablet');
+assert(tabletMap && tabletMap.card1 && tabletMap.hero, 'auto-fit map covers freeform elements');
+assert(autoDoc.CF.getAutoLayoutMap('desktop') === null, 'desktop is the base — no auto-fit map');
+assert(autoDoc.CF.getAutoLayoutHeight('tablet') > 0, 'auto-fit reports an artboard height');
+
+const fittedCard = autoDoc.CF.resolveElement(autoDoc.elements.card1);
+assert(fittedCard.width !== autoDoc.elements.card1.width, 'resolveElement returns the auto-fitted width');
+assert(autoDoc.elements.card1.width === 380, 'auto-fit never mutates the desktop base');
+assert(autoDoc.CF.isAutoFitted('card1') === true, 'element with no override reports as auto-fitted');
+
+const pinned = Object.assign({}, autoDoc.elements.card1, { responsive: { tablet: { x: 12, width: 500 } } });
+const resolvedPinned = autoDoc.CF.resolveElement(pinned);
+assert(resolvedPinned.x === 12 && resolvedPinned.width === 500, 'manual overrides win over auto-fit');
+assert(resolvedPinned.height === fittedCard.height, 'unpinned props still come from auto-fit');
+
+const offDoc = loadWithDocument({ autoResponsive: false });
+assert(offDoc.CF.getAutoLayoutMap('tablet') === null, 'auto-fit off yields no map');
+assert(offDoc.CF.resolveElement(offDoc.elements.card1).x === 80, 'auto-fit off keeps desktop coordinates');
+
+const liveDoc = loadWithDocument({ rawPageHtml: '<html><body>site</body></html>' });
+assert(liveDoc.CF.getAutoLayoutMap('tablet') === null, 'live HTML pages keep their own media queries');
+
+console.log('\nCanvas features tests: ' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed > 0 ? 1 : 0);

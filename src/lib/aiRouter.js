@@ -1,0 +1,268 @@
+/**
+ * aiRouter.js — Multi-provider AI for More.
+ * Order: Gemini (creative + vision) → Groq (speed) → Cloudflare (fallback + images).
+ */
+'use strict';
+
+const cloudflareAi = require('./cloudflareAi');
+
+const GEMINI_MODEL = process.env.GEMINI_AI_MODEL || 'gemini-3.8-flash';
+const GROQ_MODEL = process.env.GROQ_AI_MODEL || 'qwen/qwen3.8-27b';
+
+function geminiConfigured() {
+  return !!String(process.env.GEMINI_API_KEY || '').trim();
+}
+
+function groqConfigured() {
+  return !!String(process.env.GROQ_API_KEY || '').trim();
+}
+
+function configured() {
+  return geminiConfigured() || groqConfigured() || cloudflareAi.configured();
+}
+
+function activeProvider() {
+  if (geminiConfigured()) return 'gemini';
+  if (groqConfigured()) return 'groq';
+  if (cloudflareAi.configured()) return 'cloudflare';
+  return '';
+}
+
+function textModel() {
+  if (geminiConfigured()) return GEMINI_MODEL;
+  if (groqConfigured()) return GROQ_MODEL;
+  if (cloudflareAi.configured()) return cloudflareAi.TEXT_MODEL;
+  return null;
+}
+
+function missingConfigError() {
+  return 'AI is not configured. Set GEMINI_API_KEY (recommended), or GROQ_API_KEY, or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN.';
+}
+
+function providerChain(needsVision) {
+  const chain = [];
+  if (geminiConfigured()) chain.push('gemini');
+  // Groq text is fast; skip for vision (no reliable free vision path here).
+  if (groqConfigured() && !needsVision) chain.push('groq');
+  if (cloudflareAi.configured()) chain.push('cloudflare');
+  return chain;
+}
+
+function isRetryable(err) {
+  if (!err) return false;
+  if (err.status === 401 || err.status === 403) return false;
+  const msg = String(err.message || '');
+  // Retired / unknown model → try next provider in the chain.
+  if (/no longer available|not found|not supported|is not available/i.test(msg)) return true;
+  if (err.status === 400) return false;
+  if (err.code === 'AI_QUOTA' || err.status === 429) return true;
+  if (err.status >= 500 || err.status === 504) return true;
+  return /fetch failed|timeout|ECONNRESET|socket|overloaded|unavailable/i.test(msg);
+}
+
+function mapOpenAiMessages(system, messages) {
+  return cloudflareAi.mapMessages(system, messages);
+}
+
+function textFromOpenAi(data) {
+  return cloudflareAi.textFromResult(data) || cloudflareAi.textFromResult((data && data.choices && data.choices[0] && data.choices[0].message) || {});
+}
+
+/** Convert More message shape → Gemini contents (+ optional system_instruction). */
+function mapGemini(system, messages) {
+  const contents = [];
+  let sawImage = false;
+  (messages || []).forEach(function (message) {
+    if (!message) return;
+    const role = message.role === 'assistant' ? 'model' : 'user';
+    const parts = [];
+    if (typeof message.content === 'string') {
+      parts.push({ text: message.content });
+    } else if (Array.isArray(message.content)) {
+      message.content.forEach(function (part) {
+        if (!part) return;
+        if (part.type === 'text' || typeof part.text === 'string') {
+          parts.push({ text: String(part.text || '') });
+        }
+        const data = part.source && part.source.data;
+        if (part.type === 'image' && data) {
+          sawImage = true;
+          parts.push({
+            inline_data: {
+              mime_type: (part.source && part.source.media_type) || 'image/png',
+              data: data,
+            },
+          });
+        }
+      });
+    }
+    if (parts.length) contents.push({ role: role, parts: parts });
+  });
+  // Gemini wants alternating user/model; merge consecutive same roles.
+  const merged = [];
+  contents.forEach(function (row) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === row.role) {
+      last.parts = last.parts.concat(row.parts);
+    } else {
+      merged.push({ role: row.role, parts: row.parts.slice() });
+    }
+  });
+  if (merged.length && merged[0].role !== 'user') {
+    merged.unshift({ role: 'user', parts: [{ text: 'Continue.' }] });
+  }
+  return {
+    sawImage: sawImage,
+    body: {
+      system_instruction: system ? { parts: [{ text: String(system) }] } : undefined,
+      contents: merged,
+      generationConfig: {},
+    },
+  };
+}
+
+function textFromGemini(data) {
+  const cand = data && data.candidates && data.candidates[0];
+  const parts = cand && cand.content && cand.content.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts.map(function (p) { return p && p.text ? p.text : ''; }).filter(Boolean).join('\n').trim();
+}
+
+async function completeGemini(opts) {
+  const key = String(process.env.GEMINI_API_KEY || '').trim();
+  const mapped = mapGemini(opts.system, opts.messages);
+  if (!mapped.body.contents.length) {
+    const err = new Error('messages array is required');
+    err.status = 400;
+    throw err;
+  }
+  // Freeform multi-page design JSON needs headroom beyond the old 4k copy-kit replies.
+  const max = Math.min(Number(opts.max_tokens) || 2048, mapped.sawImage ? 8192 : 8192);
+  // gemini-3.x spends output budget on "thoughts" unless thinking is disabled.
+  mapped.body.generationConfig = {
+    maxOutputTokens: max,
+    thinkingConfig: { thinkingBudget: 0 },
+  };
+  if (!mapped.body.system_instruction) delete mapped.body.system_instruction;
+  const model = GEMINI_MODEL;
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+    + encodeURIComponent(model) + ':generateContent';
+  const upstream = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key,
+    },
+    body: JSON.stringify(mapped.body),
+  });
+  const data = await upstream.json().catch(function () { return {}; });
+  if (!upstream.ok) {
+    const msg = (data.error && data.error.message) || ('Gemini error ' + upstream.status);
+    const err = new Error(msg);
+    err.status = upstream.status === 429 ? 429 : (upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
+    if (upstream.status === 429) err.code = 'AI_QUOTA';
+    throw err;
+  }
+  const text = textFromGemini(data);
+  if (!text) {
+    const blocked = data.promptFeedback && data.promptFeedback.blockReason;
+    const err = new Error(blocked ? ('Gemini blocked the request (' + blocked + ')') : 'Gemini returned an empty reply');
+    err.status = 502;
+    throw err;
+  }
+  return { text: text, model: model, provider: 'gemini' };
+}
+
+async function completeGroq(opts) {
+  const key = String(process.env.GROQ_API_KEY || '').trim();
+  const mapped = mapOpenAiMessages(opts.system, opts.messages);
+  if (!mapped.messages.length) {
+    const err = new Error('messages array is required');
+    err.status = 400;
+    throw err;
+  }
+  if (mapped.sawImage) {
+    const err = new Error('Groq text path does not handle images');
+    err.status = 400;
+    throw err;
+  }
+  const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + key,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages: mapped.messages,
+      max_tokens: Math.min(Number(opts.max_tokens) || 2048, 4096),
+      temperature: 0.7,
+    }),
+  });
+  const data = await upstream.json().catch(function () { return {}; });
+  if (!upstream.ok) {
+    const msg = (data.error && data.error.message) || ('Groq error ' + upstream.status);
+    const err = new Error(msg);
+    err.status = upstream.status === 429 ? 429 : (upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
+    if (upstream.status === 429) err.code = 'AI_QUOTA';
+    throw err;
+  }
+  const text = String(textFromOpenAi(data) || '').trim();
+  if (!text) {
+    const err = new Error('Groq returned an empty reply');
+    err.status = 502;
+    throw err;
+  }
+  return { text: text, model: GROQ_MODEL, provider: 'groq' };
+}
+
+async function complete(opts) {
+  opts = opts || {};
+  const mapped = mapOpenAiMessages(opts.system, opts.messages);
+  const chain = providerChain(mapped.sawImage);
+  if (!chain.length) {
+    const err = new Error(missingConfigError());
+    err.status = 503;
+    throw err;
+  }
+  let lastErr = null;
+  for (let i = 0; i < chain.length; i++) {
+    const name = chain[i];
+    try {
+      if (name === 'gemini') return await completeGemini(opts);
+      if (name === 'groq') return await completeGroq(opts);
+      return await cloudflareAi.complete(opts);
+    } catch (err) {
+      lastErr = err;
+      const more = i < chain.length - 1 && isRetryable(err);
+      if (!more) throw err;
+      console.warn('[aiRouter] ' + name + ' failed (' + (err.message || err.status) + '), trying next…');
+    }
+  }
+  throw lastErr || new Error('AI request failed');
+}
+
+async function generateImage(opts) {
+  if (!cloudflareAi.configured()) {
+    const err = new Error('Image generation needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (FLUX). Prefer More Library photos when possible.');
+    err.status = 503;
+    throw err;
+  }
+  return cloudflareAi.generateImage(opts);
+}
+
+module.exports = {
+  GEMINI_MODEL: GEMINI_MODEL,
+  GROQ_MODEL: GROQ_MODEL,
+  configured: configured,
+  activeProvider: activeProvider,
+  textModel: textModel,
+  missingConfigError: missingConfigError,
+  providerChain: providerChain,
+  geminiConfigured: geminiConfigured,
+  groqConfigured: groqConfigured,
+  complete: complete,
+  generateImage: generateImage,
+  mapGemini: mapGemini,
+  textFromGemini: textFromGemini,
+};

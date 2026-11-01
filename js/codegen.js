@@ -1,0 +1,2215 @@
+/**
+ * codegen.js — more Design Tool
+ * Generates clean, production-quality code from canvas elements.
+ * Every output should look hand-written by a senior developer.
+ *
+ * Supported outputs:
+ *   html     — Semantic HTML5 + companion CSS
+ *   css      — Standalone CSS class
+ *   modules  — CSS Modules + JSX usage comment
+ *   react    — React functional component with TypeScript-ready prop types
+ *   tailwind — Tailwind CSS utility classes
+ *   js       — Vanilla JS interaction layer
+ */
+
+const CodeGen = (function () {
+
+  // ── Syntax highlighter ────────────────────────
+  const Highlight = {
+    html(raw) {
+      return raw
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/(&lt;\/?)([\w-]+)/g, (_, p, t) => `${p}<span class="tok-tag">${t}</span>`)
+        .replace(/ ([\w-:@.#]+)=/g, ' <span class="tok-attr">$1</span>=')
+        .replace(/"([^"]*)"/g, '"<span class="tok-val">$1</span>"')
+        .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-cmt">$1</span>');
+    },
+    css(raw) {
+      return raw
+        .replace(/\/\*[\s\S]*?\*\//g, m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/([\w-]+)(?=\s*:(?!:))/g, '<span class="tok-prop">$1</span>')
+        .replace(/:\s*([^;{\n]+)/g, (_, v) => {
+          const val = v
+            .replace(/#[0-9a-fA-F]{3,8}/g, c => `<span class="tok-str">${c}</span>`)
+            .replace(/rgba?\([^)]+\)/g,      c => `<span class="tok-str">${c}</span>`)
+            .replace(/\b(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|deg|s|ms)?)\b/g,
+                     n => `<span class="tok-num">${n}</span>`);
+          return `: ${val}`;
+        });
+    },
+    js(raw) {
+      const kws = ['const','let','var','function','return','if','else','for','while',
+                   'class','import','export','default','from','new','this','true',
+                   'false','null','undefined','async','await','typeof','instanceof',
+                   'interface','type','extends','implements'];
+      let out = raw
+        .replace(/\/\/.*/g,            m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/\/\*[\s\S]*?\*\//g,  m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/`([^`]*)`/g,         (_, s) => `<span class="tok-str">\`${s}\`</span>`)
+        .replace(/'([^']*)'/g,         (_, s) => `<span class="tok-str">'${s}'</span>`)
+        .replace(/"([^"]*)"/g,         (_, s) => `<span class="tok-str">"${s}"</span>`)
+        .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+      kws.forEach(k => {
+        out = out.replace(new RegExp(`\\b(${k})\\b`, 'g'), '<span class="tok-kw">$1</span>');
+      });
+      return out;
+    },
+    react(raw) {
+      return this.js(raw)
+        .replace(/(&lt;\/?)([\w.]+)/g, (m, s, t) => {
+          const cls = /^[A-Z]/.test(t) ? 'tok-fn' : 'tok-tag';
+          return `${s}<span class="${cls}">${t}</span>`;
+        });
+    },
+  };
+
+  // ── Shared helpers ────────────────────────────
+
+  /** Convert px number to clean CSS string. */
+  function px(v) {
+    if (v === 'auto') return 'auto';
+    if (v === 0) return '0';
+    return `${v}px`;
+  }
+
+  /** Primary tablet breakpoint width from State.breakpoints (fallback 768). */
+  function _tabletMaxWidth() {
+    const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
+    const tablet = bps.find(b => b.id === 'tablet')
+      || bps.filter(b => b.id && b.id !== 'desktop').sort((a, b) => (b.width || 0) - (a.width || 0))[0];
+    return tablet?.width || 768;
+  }
+
+  function _responsiveWidthBlock(className, el) {
+    return `\n\n@media (max-width: ${_tabletMaxWidth()}px) {\n  .${className} {\n    width: 100%;\n    max-width: ${px(el.width)};\n  }\n}`;
+  }
+
+  /** Element label → valid CSS class name (unique per element id). */
+  function cls(el) {
+    const label = (el && el.label) ? el.label : 'element';
+    const base = label
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '')
+      .replace(/^-+|-+$/g, '') || 'element';
+    if (!el || !el.id) return base;
+    const idSuffix = String(el.id).toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(-12);
+    return idSuffix ? `${base}-${idSuffix}` : base;
+  }
+
+  /** Exported class used in page HTML (`sv-*`). */
+  function elementClass(el) {
+    return 'sv-' + cls(el);
+  }
+
+  function dataIdAttr(el) {
+    if (!el || !el.id) return '';
+    return ` data-more-id="${String(el.id).replace(/"/g, '')}"`;
+  }
+
+  function motionAttr(el) {
+    if (typeof MotionCompile !== 'undefined' && MotionCompile.motionDataAttr) {
+      return MotionCompile.motionDataAttr(el) || '';
+    }
+    return '';
+  }
+
+  /** Deterministic, collision-safe class name for a group's child element.
+   *  Used by BOTH the HTML markup (_htmlInner's 'group' case) and the CSS
+   *  rule generator for group children in generatePage('html') — the two
+   *  must stay in sync, or a child element silently loses its styling. */
+  function groupChildClass(parentName, child, idx) {
+    return `${parentName}-${cls(child)}-${idx + 1}`;
+  }
+
+  function _isNestingContainer(el) {
+    return !!(el && el.children && el.children.length &&
+      (el.type === 'group' || el.type === 'frame' || el.type === 'component'));
+  }
+
+  function _childAutoLayout(el) {
+    return el && el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
+  }
+
+  /** Render a group's children as HTML, recursing for nested groups
+   *  (e.g. a "Card" group sitting inside a "Pricing Row" group — groupElements()
+   *  in state.js deep-clones whatever was selected into el.children, so a child
+   *  can itself be a full group with its own children array).
+   *
+   *  parentAL is the auto-layout config of the DIRECT parent containing this
+   *  list of children (or null if that parent has auto layout off) — it
+   *  decides whether each child here is a flex item (no inline position) or
+   *  an absolutely-positioned freehand element. See the matching CSS builder
+   *  _buildGroupChildCSS, which must stay in lockstep with this function. */
+  function _renderGroupChildrenHTML(children, parentName, parentAL, opts) {
+    opts = opts || {};
+    return children.map((child, ci) => {
+      if (child.visible === false) return '';
+      const cn = groupChildClass(parentName, child, ci);
+      const style = parentAL
+        ? ''
+        : ` style="position: absolute; left: ${px(child.x)}; top: ${px(child.y)}; width: ${px(child.width)}; height: ${px(child.height)};"`;
+      const inner = _htmlInner(child, cn, opts);
+      const tag = child.type === 'text' ? 'span' : 'div';
+      return `<${tag} class="${cn}"${dataIdAttr(child)}${style}>${_bodyOf(child, inner)}</${tag}>`;
+    }).filter(Boolean).join('\n');
+  }
+
+  /** Render the matching CSS rules for a group's children, recursing for
+   *  nested groups exactly like _renderGroupChildrenHTML above. Returns a
+   *  flat array of CSS rule strings (one or more per child). */
+  function _buildGroupChildCSS(children, parentName, parentAL) {
+    const isRow = parentAL ? (parentAL.direction || 'row') !== 'column' : true;
+    let out = [];
+
+    children.forEach((child, ci) => {
+      if (child.visible === false) return;
+      const cn            = groupChildClass(parentName, child, ci);
+      const isNestedGroup  = _isNestingContainer(child);
+      const childAL        = _childAutoLayout(child);
+      const lines = [];
+      const vectorChild = child.type === 'svg' || child.type === 'pen' || child.type === 'polygon'
+        || child.type === 'star' || child.type === 'line' || child.type === 'arrow' || child.type === 'ellipse';
+
+      if (parentAL) {
+        // Flex item — sizing is governed by auto layout, never absolute
+        // position. Mirrors AutoLayout.applyToChild (autolayout.js) and
+        // generateCSS()'s single-element child-rule logic so the live
+        // canvas, the standalone CSS export, and this page export all
+        // agree on how fill/hug/stretch render.
+        lines.push(`position: relative;`);
+        const sizing  = child.alSizing        || 'fixed';
+        const crossSz = child.alCounterSizing || 'fixed';
+        if (sizing === 'fill') {
+          lines.push(`flex: 1;`);
+          lines.push(`min-${isRow ? 'width' : 'height'}: 0;`);
+        } else if (sizing === 'hug') {
+          lines.push(`${isRow ? 'width' : 'height'}: fit-content;`);
+        } else if (isRow) {
+          lines.push(`width: ${px(child.width)};`);
+        } else {
+          lines.push(`height: ${px(child.height)};`);
+        }
+        if (crossSz === 'stretch') {
+          lines.push(`align-self: stretch;`);
+        } else if (isRow) {
+          lines.push(`height: ${px(child.height)};`);
+        } else {
+          lines.push(`width: ${px(child.width)};`);
+        }
+        lines.push(`flex-shrink: 0;`);
+      } else {
+        // Freehand child — absolute, relative to its own group's box
+        // (matches the inline style _renderGroupChildrenHTML still emits
+        // for non-auto-layout groups).
+        lines.push(`position: absolute;`);
+        lines.push(`left: ${px(child.x)};`);
+        lines.push(`top: ${px(child.y)};`);
+        lines.push(`width: ${px(child.width)};`);
+        lines.push(`height: ${px(child.height)};`);
+      }
+
+      if (isNestedGroup) {
+        // The nested group is itself a container — give it its own flex
+        // rules (mirrors the top-level group container CSS in cssBlocks).
+        if (childAL) {
+          lines.push(`display: flex;`);
+          const dir = childAL.direction || 'row';
+          if (dir === 'column')   lines.push(`flex-direction: column;`);
+          if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`);
+          if (childAL.gap)        lines.push(`gap: ${px(childAL.gap)};`);
+          if (childAL.align && childAL.align !== 'flex-start') lines.push(`align-items: ${childAL.align};`);
+          const spacingMode = childAL.spacingMode || 'packed';
+          const justify = spacingMode === 'space-between' ? 'space-between' : (childAL.justify || 'flex-start');
+          if (justify !== 'flex-start') lines.push(`justify-content: ${justify};`);
+          const pad = childAL.padding || { top:0, right:0, bottom:0, left:0 };
+          const t = pad.top||0, r = pad.right||0, b = pad.bottom||0, l = pad.left||0;
+          if (t||r||b||l) {
+            lines.push(t===r && r===b && b===l ? `padding: ${px(t)};` : `padding: ${px(t)} ${px(r)} ${px(b)} ${px(l)};`);
+          }
+        }
+        const fill = fillCSS(child);
+        if (fill && fill !== 'transparent') lines.push(`background: ${fill};`);
+        if (child.borderRadius) lines.push(`border-radius: ${px(child.borderRadius)};`);
+        const hasBorder = child.borderWidth > 0 && child.borderColor && child.borderColor !== 'transparent';
+        if (hasBorder) lines.push(`border: ${child.borderWidth}px solid ${child.borderColor};`);
+        lines.push(`box-sizing: border-box;`);
+        lines.push(`overflow: ${child.clipContent === true ? 'hidden' : 'visible'};`);
+
+        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(l => '  ' + l).join('\n')}\n}`);
+        out = out.concat(_buildGroupChildCSS(child.children, cn, childAL));
+      } else {
+        if (child.type === 'text') {
+          lines.push(`color: ${child.textColor || '#111827'};`);
+          if (child.fontSize)   lines.push(`font-size: ${px(child.fontSize)};`);
+          if (child.fontWeight) lines.push(`font-weight: ${child.fontWeight};`);
+        } else if (vectorChild) {
+          lines.push(`background: transparent;`);
+          if (child.type === 'svg') {
+            const iconColor = (typeof Geometry !== 'undefined' && Geometry.iconPaintColor)
+              ? Geometry.iconPaintColor(child)
+              : (child.strokeColor || child.textColor || '#111827');
+            lines.push(`color: ${iconColor};`);
+          }
+        } else {
+          const fill = fillCSS(child);
+          lines.push(`background: ${fill && fill !== 'transparent' ? fill : 'transparent'};`);
+        }
+        const hasChildBorder = child.borderWidth > 0 && child.borderColor && child.borderColor !== 'transparent';
+        if (hasChildBorder) lines.push(`border: ${child.borderWidth}px solid ${child.borderColor};`);
+        if (child.type === 'ellipse') lines.push(`border-radius: 50%;`);
+        else if (child.borderRadius) lines.push(`border-radius: ${px(child.borderRadius)};`);
+        lines.push(`box-sizing: border-box;`);
+        lines.push(`overflow: ${child.clipContent === true && !vectorChild ? 'hidden' : 'visible'};`);
+
+        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(l => '  ' + l).join('\n')}\n}`);
+        if (child.type === 'image') out.push(_imageFillRule(cn, child));
+        if (child.type === 'video') out.push(_videoFillRule(cn, child));
+        if (child.type === 'svg') {
+          out.push(`.${cn} svg {\n  width: 100%;\n  height: 100%;\n  overflow: visible;\n  display: block;\n}`);
+        }
+        if (typeof Forms !== 'undefined' && Forms.isFormType(child.type) && Forms.exportFieldCSS) {
+          out.push(Forms.exportFieldCSS(cn, child));
+        }
+      }
+    });
+
+    return out;
+  }
+
+  /** Element label → valid JS/React identifier. */
+  function camel(el) {
+    return el.label
+      .replace(/\s+(.)/g, (_, c) => c.toUpperCase())
+      .replace(/^(.)/, c => c.toLowerCase())
+      .replace(/[^a-zA-Z0-9]/g, '') || 'element';
+  }
+
+  /** Element label → PascalCase React component name. */
+  function pascal(el) {
+    const c = camel(el);
+    return c.charAt(0).toUpperCase() + c.slice(1) || 'Component';
+  }
+
+  /** CSS background value from element fill/gradient. */
+  function fillCSS(el) {
+    if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
+      const stops = el.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      return `linear-gradient(${el.gradient.angle ?? 90}deg, ${stops})`;
+    }
+    if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
+      const stops = el.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      return `radial-gradient(circle at center, ${stops})`;
+    }
+    // Token-bound fill: emit var(--token-name) so generated code uses the token
+    const f = el.fill || 'transparent';
+    return f.startsWith('--') ? `var(${f})` : f;
+  }
+
+  /** box-shadow string from shadow object. */
+  function shadowCSS(sh) {
+    if (!sh || (!sh.blur && !sh.x && !sh.y)) return null;
+    return `${sh.x}px ${sh.y}px ${sh.blur}px ${sh.spread}px ${sh.color}`;
+  }
+
+  function _absAssetUrl(src) {
+    const s = String(src || '');
+    if (!s || /^(?:data:|blob:|https?:)/i.test(s)) return s;
+    if (typeof location !== 'undefined' && location.origin) {
+      try { return new URL(s, location.origin).href; } catch (_) { return s; }
+    }
+    return s;
+  }
+
+  /** Keep an exported <img> inside the same box the canvas paints. */
+  function _imageFillRule(className, el) {
+    const fit = el && el.imageFit;
+    const objectFit = (fit === 'contain' || fit === 'fill' || fit === 'none' || fit === 'scale-down')
+      ? fit : 'cover';
+    const ox = el && el.imageOffsetX != null ? Number(el.imageOffsetX) : 50;
+    const oy = el && el.imageOffsetY != null ? Number(el.imageOffsetY) : 50;
+    return `.${className} {\n  overflow: hidden;\n}\n.${className} img {\n  width: 100%;\n  height: 100%;\n  object-fit: ${objectFit};\n  object-position: ${ox}% ${oy}%;\n  display: block;\n}`;
+  }
+
+  function _videoFillRule(className, el) {
+    const fit = el && el.imageFit;
+    const objectFit = (fit === 'contain' || fit === 'fill' || fit === 'none' || fit === 'scale-down')
+      ? fit : 'cover';
+    const ox = el && el.imageOffsetX != null ? Number(el.imageOffsetX) : 50;
+    const oy = el && el.imageOffsetY != null ? Number(el.imageOffsetY) : 50;
+    const color = (el && el.textColor) || '#fafaf9';
+    const size = (el && el.fontSize) || 16;
+    const weight = (el && el.fontWeight) || 600;
+    const align = (el && el.textAlign) || 'center';
+    const family = (el && el.fontFamily) || 'Inter, system-ui, sans-serif';
+    const vAlign = (el && el.verticalAlign) || 'center';
+    const place = vAlign === 'top'
+      ? 'top: 8px;'
+      : vAlign === 'bottom'
+        ? 'bottom: 36px;'
+        : 'top: 50%; transform: translateY(-50%);';
+    return `.${className} {\n  overflow: hidden;\n}\n.${className} video {\n  width: 100%;\n  height: 100%;\n  object-fit: ${objectFit};\n  object-position: ${ox}% ${oy}%;\n  display: block;\n  background: #111;\n}\n.${className} .sv-video-caption {\n  position: absolute;\n  left: 0;\n  right: 0;\n  ${place}\n  padding: 8px 10px;\n  color: ${color};\n  font-family: ${family};\n  font-size: ${size}px;\n  font-weight: ${weight};\n  text-align: ${align};\n  pointer-events: none;\n  white-space: pre-wrap;\n}`;
+  }
+
+  /** Indent every line by `n` spaces. */
+  function indent(str, n = 2) {
+    const pad = ' '.repeat(n);
+    return str.split('\n').map(l => (l.trim() ? pad + l : '')).join('\n');
+  }
+
+  /** Semantic HTML tag for element type. Optional el.htmlTag / el.exportTag override. */
+  function semanticTag(type, semantic, el) {
+    const override = el && (el.htmlTag || el.exportTag);
+    if (override && /^[a-z][a-z0-9]*$/i.test(String(override))) return String(override).toLowerCase();
+    if (type === 'form-container') return 'form';
+    if (!semantic) return 'div';
+    return { frame: 'section', text: 'p', component: 'article' }[type] || 'div';
+  }
+
+  function elementTextAlign(el) {
+    if (el.type === 'text') return el.textAlign || 'left';
+    return el.textAlign || 'left';
+  }
+
+  // ── CSS property builder ──────────────────────
+  // Returns only the CSS lines that are non-default / meaningful.
+
+  function _buildCSSProps(el, opts = {}) {
+    const lines = [];
+    const al    = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
+
+    // Display
+    if (al) {
+      lines.push(`display: flex;`);
+      const dir = al.direction || 'row';
+      if (dir === 'column')   lines.push(`flex-direction: column;`);
+      if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`);
+      if (al.gap)             lines.push(`gap: ${px(al.gap)};`);
+      if (al.align   && al.align   !== 'flex-start') lines.push(`align-items: ${al.align};`);
+      if (al.justify && al.justify !== 'flex-start') lines.push(`justify-content: ${al.justify};`);
+    } else if (el.type === 'text') {
+      const vAlign = el.verticalAlign || 'center';
+      const plain = !(el.textSpans && el.textSpans.length);
+      if (plain && typeof el.height === 'number' && vAlign !== 'top') {
+        lines.push(`display: flex;`);
+        lines.push(`flex-direction: column;`);
+        lines.push(`justify-content: ${vAlign === 'bottom' ? 'flex-end' : 'center'};`);
+      } else {
+        lines.push(`display: inline-block;`);
+      }
+    } else if (el.text && el.text.trim()) {
+      // Non-autoLayout elements with text (e.g. buttons, rect/frame with label):
+      // use flex to replicate the canvas's visual alignment.
+      lines.push(`display: flex;`);
+      const hAlign = elementTextAlign(el);
+      const justifyMap = { left: 'flex-start', center: 'center', right: 'flex-end' };
+      const justifyVal = justifyMap[hAlign] || 'flex-start';
+      if (justifyVal !== 'flex-start') lines.push(`justify-content: ${justifyVal};`);
+      // Vertical alignment: default center (matches canvas), overridable via verticalAlign property
+      const vAlign = el.verticalAlign || 'center';
+      const alignMap = { top: 'flex-start', center: 'center', bottom: 'flex-end' };
+      lines.push(`align-items: ${alignMap[vAlign] || 'center'};`);
+    }
+
+    // Dimensions
+    lines.push(`width: ${px(el.width)};`);
+    if (el.height !== 'auto') lines.push(`height: ${px(el.height)};`);
+    else lines.push(`height: auto;`);
+
+    // Background
+    // SVG-based elements (polygon, star, pen, line, arrow) render their fill
+    // inside an inline <svg> child — the wrapper div must stay transparent.
+    // Text elements never get a background from fill — they use textColor.
+    const _svgTypes = new Set(['polygon', 'star', 'pen', 'line', 'arrow', 'svg']);
+    const fill = fillCSS(el);
+    if (_svgTypes.has(el.type) || el.type === 'text') {
+      lines.push(`background: transparent;`);
+    } else if (fill && fill !== 'transparent') {
+      lines.push(`background: ${fill};`);
+    } else if (el.type !== 'text') {
+      lines.push(`background: transparent;`);
+    }
+
+    if (el.type === 'svg') {
+      const iconColor = (typeof Geometry !== 'undefined' && Geometry.iconPaintColor)
+        ? Geometry.iconPaintColor(el)
+        : (el.strokeColor || el.textColor || '#111827');
+      lines.push(`color: ${iconColor};`);
+    }
+
+    // Border
+    const hasBorder = el.borderWidth > 0 && el.borderColor && el.borderColor !== 'transparent';
+    if (hasBorder) lines.push(`border: ${el.borderWidth}px solid ${el.borderColor};`);
+
+    // Border radius
+    if (el.type === 'ellipse') {
+      lines.push(`border-radius: 50%;`);
+    } else if (el.borderRadius) {
+      lines.push(`border-radius: ${px(el.borderRadius)};`);
+    }
+
+    // Padding
+    if (al && al.padding) {
+      const p = al.padding;
+      const t = p.top||0, r = p.right||0, b = p.bottom||0, l = p.left||0;
+      if (t||r||b||l) {
+        if (t===r && r===b && b===l) lines.push(`padding: ${px(t)};`);
+        else lines.push(`padding: ${px(t)} ${px(r)} ${px(b)} ${px(l)};`);
+      }
+    } else if (el.padding) {
+      lines.push(`padding: ${px(el.padding)};`);
+    }
+
+    lines.push(`box-sizing: border-box;`);
+
+    // Shadow
+    const shadow = shadowCSS(el.shadow);
+    if (shadow) lines.push(`box-shadow: ${shadow};`);
+
+    // Opacity
+    if ((el.opacity ?? 100) !== 100) lines.push(`opacity: ${(el.opacity / 100).toFixed(2).replace(/\.?0+$/, '')};`);
+
+    // Rotation
+    if (el.rotation) lines.push(`transform: rotate(${el.rotation}deg);`);
+
+    // Typography — pure text elements only.
+    // rect/frame/ellipse/etc with text are flex containers — their typography
+    // goes on the inner <span> child (built in _htmlInner), NOT the container.
+    if (el.type === 'text') {
+      if (window.TextEngine) {
+        TextEngine.toCSS(el).forEach(decl => lines.push(decl + ';'));
+      } else {
+        if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') lines.push(`font-family: ${el.fontFamily};`);
+        if (el.fontSize   && el.fontSize   !== 14)  lines.push(`font-size: ${px(el.fontSize)};`);
+        if (el.fontWeight && el.fontWeight !== 400)  lines.push(`font-weight: ${el.fontWeight};`);
+        if (el.lineHeight && el.lineHeight !== 1.5)  lines.push(`line-height: ${el.lineHeight};`);
+        if (el.letterSpacing)                        lines.push(`letter-spacing: ${el.letterSpacing}px;`);
+        lines.push(`color: ${el.textColor || '#111827'};`);
+        if (elementTextAlign(el) !== 'left') lines.push(`text-align: ${elementTextAlign(el)};`);
+        lines.push(`font-feature-settings: "kern" 0, "liga" 0, "calt" 0;`);
+        lines.push(el.textWrap === true ? `white-space: pre-wrap;` : `white-space: pre;`);
+        lines.push(`word-break: normal;`);
+        lines.push(`overflow-wrap: normal;`);
+      }
+      if (el.italic)        lines.push(`font-style: italic;`);
+      if (el.underline && !el.strikethrough) lines.push(`text-decoration: underline;`);
+      if (el.strikethrough && !el.underline) lines.push(`text-decoration: line-through;`);
+      if (el.underline && el.strikethrough)  lines.push(`text-decoration: underline line-through;`);
+      if (el.textTransform && el.textTransform !== 'none') lines.push(`text-transform: ${el.textTransform};`);
+    }
+
+    // Responsive override
+    if (opts.responsive && el.type !== 'text') {
+      // handled separately as @media block
+    }
+
+    // Interaction cursor — add cursor:pointer if element has a link/interaction
+    if (_getLink(el)) lines.push(`cursor: pointer;`);
+
+    if (typeof MotionCompile !== 'undefined' && MotionCompile.cssPropLines) {
+      MotionCompile.cssPropLines(el, opts.motionClass).forEach(function (line) { lines.push(line); });
+    } else if (el.motionPreset && typeof MotionPresets !== 'undefined') {
+      const preset = MotionPresets.get(el.motionPreset);
+      if (preset) {
+        const dur = el.motionDuration || preset.duration || 500;
+        const trigger = el.motionTrigger || (preset.category === 'hover' ? 'hover' : 'load');
+        if (trigger === 'hover' && preset.rule) {
+          const base = preset.rule(dur);
+          if (base) lines.push(base.replace(/;$/, '') + ';');
+        } else if (preset.rule && preset.rule(dur)) {
+          lines.push(preset.rule(dur).replace(/;$/, '') + ';');
+        }
+      }
+    }
+
+    return lines;
+  }
+
+  // ── HTML generator ────────────────────────────
+
+  function generateHTML(el, opts) {
+    const name    = cls(el);
+    const tag     = semanticTag(el.type, opts.semantic, el);
+    const cssLines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
+
+    // Build CSS
+    let css = `/* ── ${el.label} ── */\n`;
+    if (opts.cssTokens) {
+      const tok = [];
+      if (el.fill && el.fill !== 'transparent') tok.push(`  --${name}-bg: ${fillCSS(el)};`);
+      if (el.borderColor && el.borderColor !== 'transparent') tok.push(`  --${name}-border: ${el.borderColor};`);
+      if (el.textColor && el.textColor !== '#111827') tok.push(`  --${name}-text: ${el.textColor};`);
+      if (tok.length) css += `:root {\n${tok.join('\n')}\n}\n\n`;
+    }
+
+    css += `.${name} {\n${cssLines.map(l => '  ' + l).join('\n')}\n}`;
+
+    if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
+    if (el.type === 'video') css += '\n\n' + _videoFillRule(name, el);
+    if (el.type === 'lottie') {
+      css += `\n\n.${name} .sv-lottie-host,\n.${name} [data-sv-lottie] {\n  width: 100%;\n  height: 100%;\n  display: block;\n}`;
+    }
+    if (typeof MotionCompile !== 'undefined' && MotionCompile.collectPageCSS) {
+      const motionCss = MotionCompile.collectPageCSS({ [el.id]: el }, function () { return name; });
+      if (motionCss) css += '\n\n' + motionCss;
+    } else if (el.motionPreset && typeof MotionPresets !== 'undefined') {
+      const preset = MotionPresets.get(el.motionPreset);
+      if (preset && preset.keyframes) css += '\n\n' + preset.keyframes;
+      if (preset && preset.category === 'hover') {
+        const motionCss = MotionPresets.cssForElementLegacy
+          ? MotionPresets.cssForElementLegacy(el, name)
+          : MotionPresets.cssForElement(el, name);
+        if (motionCss) css += '\n\n' + motionCss;
+      }
+    }
+
+    if (opts.responsive) {
+      css += _responsiveWidthBlock(name, el);
+    }
+    if (opts.darkMode) {
+      css += `\n\n@media (prefers-color-scheme: dark) {\n  .${name} {\n    background: #1e293b;\n    color: #f1f5f9;\n  }\n}`;
+    }
+
+    // Build HTML
+    const ariaAttr = opts.a11y ? ` aria-label="${el.label}"` : '';
+    const content  = _htmlInner(el, name, opts);
+    const linkComment = _linkCommentHTML(_getLink(el));
+
+    let html = `<!-- ${el.label} -->\n`;
+    if (linkComment) html += `${linkComment}\n`;
+    html += `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${ariaAttr}>${_bodyOf(el, content)}</${tag}>`;
+
+    // Wrap in <a> for URL / scroll / back actions that make sense as native links
+    const link = _getLink(el);
+    if (link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')) {
+      html = _wrapHTMLWithLink(el, html);
+    }
+
+    return `${html}\n\n<style>\n${css}\n</style>`;
+  }
+
+  // Build HTML for rich inline text spans
+  function _richTextHTML(el) {
+    const text = el.text || 'Text content';
+    if (!window.TextStyles || !el.textSpans || !el.textSpans.length) return _escHtml(text);
+    const segments = TextStyles.buildSegments(el);
+    return segments.map(({ text: t, props: p }) => {
+      if (!Object.keys(p).length) return _escHtml(t);
+      const styles = [];
+      if (p.bold)        styles.push('font-weight:700');
+      if (p.italic)      styles.push('font-style:italic');
+      const deco = [p.underline && 'underline', p.strike && 'line-through'].filter(Boolean).join(' ');
+      if (deco)          styles.push(`text-decoration:${deco}`);
+      if (p.color)       styles.push(`color:${p.color}`);
+      if (p.highlight)   styles.push(`background:${p.highlight}`);
+      if (p.fontSize)    styles.push(`font-size:${p.fontSize}px`);
+      if (p.fontFamily)  styles.push(`font-family:${p.fontFamily}`);
+      if (p.code)        styles.push('font-family:monospace;background:rgba(0,0,0,0.06);padding:0 3px;border-radius:3px');
+      if (p.sup)         styles.push('vertical-align:super;font-size:0.75em');
+      if (p.sub)         styles.push('vertical-align:sub;font-size:0.75em');
+      const styleAttr = styles.length ? ` style="${styles.join(';')}"` : '';
+      if (p.link)  return `<a href="${_escHtml(p.link)}"${styleAttr}>${_escHtml(t)}</a>`;
+      if (p.code)  return `<code${styleAttr}>${_escHtml(t)}</code>`;
+      if (p.sup)   return `<sup${styleAttr}>${_escHtml(t)}</sup>`;
+      if (p.sub)   return `<sub${styleAttr}>${_escHtml(t)}</sub>`;
+      return `<span${styleAttr}>${_escHtml(t)}</span>`;
+    }).join('');
+  }
+
+  function _escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /** Geometry-backed SVG when available (matches canvas boolean paths). */
+  function _geometryExportSvg(el) {
+    if (typeof Geometry === 'undefined' || !Geometry.elementToExportSvg) return null;
+    return Geometry.elementToExportSvg(el);
+  }
+
+  function _penFillRule(el) {
+    if (typeof Geometry !== 'undefined' && Geometry.penNeedsEvenOdd) {
+      return Geometry.penNeedsEvenOdd(el) ? 'evenodd' : 'nonzero';
+    }
+    if (el.penEvenOdd || (el.points && el.points.some(p => p.moveTo))) return 'evenodd';
+    return 'nonzero';
+  }
+
+  function _penIsFilledShape(el) {
+    return !!(el.penClosed && (el.penFill || el.fill) && (el.borderWidth == null || el.borderWidth === 0));
+  }
+
+  function _penCssPathBlock(el, name) {
+    const fillRule = _penFillRule(el);
+    const fill = el.penFill || el.fill || '#374151';
+    if (_penIsFilledShape(el)) {
+      return `.${name} path {\n  fill: ${fill};\n  fill-rule: ${fillRule};\n  stroke: none;\n}`;
+    }
+    const stroke = el.borderColor || el.fill || '#111827';
+    const sw = el.borderWidth != null ? el.borderWidth : 2;
+    return `.${name} path {\n  fill: ${el.penClosed ? (el.penFill || 'none') : 'none'};\n  fill-rule: ${fillRule};\n  stroke: ${stroke};\n  stroke-width: ${sw}px;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}`;
+  }
+
+  /** React/JSX variant — same path geometry as canvas booleans and HTML export. */
+  function _geometryExportJsx(el) {
+    if (_isStrokeIconSvg(el)) return null;
+    const html = _geometryExportSvg(el);
+    if (!html) return null;
+    const dMatch = html.match(/\sd="([^"]+)"/);
+    if (!dMatch) return null;
+    const fillMatch = html.match(/<path[^>]*\sfill="([^"]+)"/);
+    const ruleMatch = html.match(/fill-rule="([^"]+)"/);
+    const w = Math.max(1, el.width || 1);
+    const h = Math.max(1, el.height || 1);
+    const d = dMatch[1];
+    const fill = fillMatch ? fillMatch[1] : '#374151';
+    const fillRule = ruleMatch ? ruleMatch[1] : 'evenodd';
+    return `<svg viewBox="0 0 ${w} ${h}" fill="none" style={{ width: '100%', height: '100%' }}>\n      <path d="${d}" fill="${fill}" fillRule="${fillRule}" />\n    </svg>`;
+  }
+
+  function _textSpanHTML(el) {
+    const styles = [];
+    styles.push(`display:block`);
+    styles.push(`width:100%`);
+    if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') styles.push(`font-family:${el.fontFamily}`);
+    if (el.fontSize)   styles.push(`font-size:${el.fontSize}px`);
+    if (el.fontWeight && el.fontWeight !== 400) styles.push(`font-weight:${el.fontWeight}`);
+    if (el.lineHeight && el.lineHeight !== 1.5) styles.push(`line-height:${el.lineHeight}`);
+    if (el.letterSpacing) styles.push(`letter-spacing:${el.letterSpacing}px`);
+    styles.push(`color:${el.textColor || '#111827'}`);
+    styles.push(`text-align:${elementTextAlign(el)}`);
+    styles.push(`font-feature-settings:"kern" 0,"liga" 0,"calt" 0`);
+    styles.push(`white-space:pre`);
+    if (el.italic)        styles.push(`font-style:italic`);
+    if (el.underline && !el.strikethrough) styles.push(`text-decoration:underline`);
+    if (el.strikethrough && !el.underline) styles.push(`text-decoration:line-through`);
+    if (el.underline && el.strikethrough)  styles.push(`text-decoration:underline line-through`);
+    if (el.textTransform && el.textTransform !== 'none') styles.push(`text-transform:${el.textTransform}`);
+    const styleAttr = ` style="${styles.join(';')}"`;
+    return `<span${styleAttr}>${_escHtml(el.text)}</span>`;
+  }
+
+  function _isStrokeIconSvg(el) {
+    if (typeof Geometry !== 'undefined' && Geometry.svgLooksStrokeIcon) {
+      return Geometry.svgLooksStrokeIcon(el);
+    }
+    const raw = el.svgContent || '';
+    if (/stroke=["']currentColor["']/i.test(raw)) return true;
+    return /fill=["']none["']/i.test(raw) && /stroke=/i.test(raw) && !/stroke=["']none["']/i.test(raw);
+  }
+
+  function _normalizeExportSvg(raw) {
+    return String(raw || '').replace(/<svg\b([^>]*)>/i, function (_, attrs) {
+      var a = String(attrs)
+        .replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, '');
+      a += ' style="width:100%;height:100%;overflow:visible;display:block"';
+      if (!/\sxmlns=/i.test(a)) a += ' xmlns="http://www.w3.org/2000/svg"';
+      if (!/\soverflow=/i.test(a)) a += ' overflow="visible"';
+      return '<svg' + a + '>';
+    });
+  }
+
+  function _exportSvgMarkup(el) {
+    if (el.svgContent && _isStrokeIconSvg(el)) return _normalizeExportSvg(el.svgContent);
+    const geo = _geometryExportSvg(el);
+    if (geo && el.svgContent && geo !== el.svgContent) return geo;
+    let raw = geo || el.svgContent || '';
+    if (!raw) return '<!-- svg -->';
+    return _normalizeExportSvg(raw);
+  }
+
+  // Text renders with white-space: pre / pre-wrap, so its body must not be pretty-printed.
+  function _bodyOf(el, content) {
+    return el.type === 'text' ? content : `\n${indent(content)}\n`;
+  }
+
+  function _htmlInner(el, name, opts) {
+    switch (el.type) {
+      case 'text':
+        return _richTextHTML(el);
+      case 'image': {
+        const lazy = opts.a11y ? ' loading="lazy"' : '';
+        return `<img src="${_escHtml(_absAssetUrl(el.src))}" alt="${_escHtml(el.label || '')}"${lazy}>`;
+      }
+      case 'video': {
+        const src = _escHtml(_absAssetUrl(el.src));
+        const poster = el.poster ? ` poster="${_escHtml(_absAssetUrl(el.poster))}"` : '';
+        const auto = el.videoPaused ? '' : ' autoplay';
+        const muted = el.videoMuted !== false ? ' muted' : '';
+        const loop = el.videoLoop !== false ? ' loop' : '';
+        const caption = el.text && String(el.text).trim()
+          ? `\n<span class="sv-video-caption">${_escHtml(el.text)}</span>`
+          : '';
+        return `<video src="${src}"${poster}${auto}${muted}${loop} playsinline controls></video>${caption}`;
+      }
+      case 'lottie': {
+        if (typeof moreLottie !== 'undefined') return moreLottie.htmlInner(el);
+        const src = el.lottieSrc || el.src || '';
+        return `<div class="sv-lottie-host" data-sv-lottie="${_escHtml(src)}" style="width:100%;height:100%;"></div>`;
+      }
+      case 'pen': {
+        const geo = _geometryExportSvg(el);
+        if (geo) return geo;
+        if (!el.points || el.points.length < 2) return `<!-- SVG path -->`;
+        let d = '';
+        el.points.forEach((p, i) => {
+          if (i === 0) { d += `M${p.x} ${p.y}`; return; }
+          const prev = el.points[i - 1];
+          const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
+          const cp1y = (prev.cpOut && prev.cpOut.y != null) ? prev.cpOut.y : prev.y;
+          const cp2x = (p.cpIn  && p.cpIn.x  != null) ? p.cpIn.x  : p.x;
+          const cp2y = (p.cpIn  && p.cpIn.y  != null) ? p.cpIn.y  : p.y;
+          if (cp1x === prev.x && cp1y === prev.y && cp2x === p.x && cp2y === p.y) {
+            d += ` L${p.x} ${p.y}`;
+          } else {
+            d += ` C${cp1x} ${cp1y} ${cp2x} ${cp2y} ${p.x} ${p.y}`;
+          }
+        });
+        if (el.penClosed) d += ' Z';
+        return `<svg viewBox="0 0 ${el.width || 100} ${el.height || 100}" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <path d="${d}" stroke="${el.fill || '#111827'}" stroke-width="${el.borderWidth || 2}" fill="${el.penClosed ? (el.penFill || 'none') : 'none'}" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>`;
+      }
+
+      case 'polygon':
+      case 'star': {
+        const geo = _geometryExportSvg(el);
+        if (geo) return geo;
+        const w = el.width || 100;
+        const h = el.height || 100;
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = Math.min(cx, cy) * 0.95;
+        let d = '';
+        if (el.polygonType === 'star' || el.type === 'star') {
+          const pts = el.starPoints || 5;
+          const inner_r = el.innerRadius != null ? (r * el.innerRadius / 100) : r * 0.4;
+          const startAngle = -Math.PI / 2;
+          for (let i = 0; i < pts * 2; i++) {
+            const rr = i % 2 === 0 ? r : inner_r;
+            const a = startAngle + (Math.PI * i) / pts;
+            const x = cx + rr * Math.cos(a);
+            const y = cy + rr * Math.sin(a);
+            d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+          }
+          d += 'Z';
+        } else {
+          const sides = el.sides || 3;
+          const startAngle = ((-90) * Math.PI) / 180;
+          for (let i = 0; i < sides; i++) {
+            const a = startAngle + (2 * Math.PI * i) / sides;
+            const x = cx + r * Math.cos(a);
+            const y = cy + r * Math.sin(a);
+            d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+          }
+          d += 'Z';
+        }
+        return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
+      }
+
+      case 'line':
+      case 'arrow': {
+        const w = el.width || 100;
+        const h = el.height || 2;
+        const stroke = el.fill || el.strokeColor || '#111827';
+        const strokeW = el.strokeWidth || el.borderWidth || 2;
+        const arrowStart = el.arrowStart || false;
+        const arrowEnd = el.arrowEnd === true || (el.arrowEnd === undefined && el.type === 'arrow');
+        const pad = 12;
+        let defs = '';
+        if (arrowStart || arrowEnd) {
+          defs = `<defs>`;
+          if (arrowEnd) defs += `<marker id=\"arrow-end-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\"><polygon points=\"2,1 2,7 8,4\" fill=\"${stroke}\"/></marker>`;
+          if (arrowStart) defs += `<marker id=\"arrow-start-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"2\" refY=\"4\" orient=\"auto\"><polygon points=\"8,1 8,7 2,4\" fill=\"${stroke}\"/></marker>`;
+          defs += `</defs>`;
+        }
+        const markerAttrs = `${arrowStart ? `marker-start=\\"url(#arrow-start-${el.id})\\"` : ''} ${arrowEnd ? `marker-end=\\"url(#arrow-end-${el.id})\\"` : ''}`.trim();
+        return `<svg viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  ${defs}\n  <line x1=\"0\" y1=\"${h / 2}\" x2=\"${w}\" y2=\"${h / 2}\" stroke=\"${stroke}\" stroke-width=\"${strokeW}\" stroke-linecap=\"${el.lineCap || 'round'}\" ${markerAttrs} />\n</svg>`;
+      }
+      case 'group':
+      case 'frame':
+      case 'component': {
+        if (_isNestingContainer(el)) {
+          return _renderGroupChildrenHTML(el.children, name, _childAutoLayout(el), opts);
+        }
+        if (el.text) return _textSpanHTML(el);
+        return el.type === 'group' ? '<!-- no children -->' : '<!-- content -->';
+      }
+      case 'svg':
+        return _exportSvgMarkup(el);
+      case 'ellipse':
+      case 'rect': {
+        // CSS already paints plain boxes; a fixed-viewBox path would distort at other breakpoints.
+        const geoShape = el.clipMask ? _geometryExportSvg(el) : null;
+        if (geoShape && !el.text) return geoShape;
+        return el.text ? _textSpanHTML(el) : '<!-- content -->';
+      }
+      case 'form-container':
+      case 'form-input':
+      case 'form-textarea':
+      case 'form-select':
+      case 'form-checkbox':
+      case 'form-radio':
+      case 'form-button':
+      case 'form-validation':
+      case 'form-db':
+        return (typeof Forms !== 'undefined' && Forms.exportInnerHTML)
+          ? Forms.exportInnerHTML(el)
+          : '<!-- form -->';
+      default:
+        return el.text ? _textSpanHTML(el) : '<!-- content -->';
+    }
+  }
+
+  // ── CSS generator ─────────────────────────────
+
+  function generateCSS(el, opts) {
+    const name = cls(el);
+
+    if (el.type === 'pen' || el.type === 'polygon' || el.type === 'star') {
+      const geo = _geometryExportSvg(el);
+      if (geo && _penIsFilledShape(el)) {
+        return `/* ${el.label} — filled vector path */\n.${name} {\n  width: ${px(el.width)};\n  height: ${px(el.height)};\n  overflow: visible;\n}\n\n${_penCssPathBlock(el, name)}`;
+      }
+      if (geo) {
+        const fillRule = _penFillRule(el);
+        const fill = el.penFill || el.fill || '#374151';
+        return `/* ${el.label} — SVG shape */\n.${name} {\n  width: ${px(el.width)};\n  height: ${px(el.height)};\n  overflow: visible;\n}\n\n.${name} path {\n  fill: ${fill};\n  fill-rule: ${fillRule};\n  stroke: none;\n}`;
+      }
+      // Pen / Polygon / Star -> export as inline SVG with path styling
+      return `/* ${el.label} — SVG shape */\n.${name} {\n  width: ${px(el.width)};\n  height: ${px(el.height)};\n  overflow: visible;\n}\n\n${_penCssPathBlock(el, name)}`;
+    }
+
+    if (el.type === 'line' || el.type === 'arrow') {
+      return `/* ${el.label} — SVG line */\n.${name} {\n  width: ${px(el.width)};\n  height: ${px(el.height)};\n  overflow: visible;\n}\n\n.${name} line {\n  stroke: ${el.fill || el.strokeColor || '#111827'};\n  stroke-width: ${el.strokeWidth || el.borderWidth || 2};\n  fill: none;\n  stroke-linecap: ${el.lineCap || 'round'};\n}`;
+    }
+
+    if (el.type === 'group' || el.type === 'component') {
+      const al     = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
+      const alDir  = al ? (al.direction || 'row') : null;
+      const isRow  = alDir !== 'column';
+      const pad    = al && al.padding ? al.padding : { top:0, right:0, bottom:0, left:0 };
+      const containerSizing = el.alSizing || 'fixed';
+
+      // Container CSS
+      const containerLines = [];
+      if (al) {
+        containerLines.push(`  display: flex;`);
+        if (alDir === 'column')   containerLines.push(`  flex-direction: column;`);
+        if (alDir === 'row-wrap') containerLines.push(`  flex-wrap: wrap;`);
+        if (al.gap)               containerLines.push(`  gap: ${px(al.gap)};`);
+        const spacingMode = al.spacingMode || 'packed';
+        const justify = spacingMode === 'space-between' ? 'space-between' : (al.justify || 'flex-start');
+        if (al.align   && al.align   !== 'flex-start') containerLines.push(`  align-items: ${al.align};`);
+        if (justify !== 'flex-start') containerLines.push(`  justify-content: ${justify};`);
+        const t = pad.top||0, r = pad.right||0, b = pad.bottom||0, l = pad.left||0;
+        if (t||r||b||l) {
+          if (t===r && r===b && b===l) containerLines.push(`  padding: ${px(t)};`);
+          else containerLines.push(`  padding: ${px(t)} ${px(r)} ${px(b)} ${px(l)};`);
+        }
+        containerLines.push(`  position: relative;`);
+      } else {
+        containerLines.push(`  position: relative;`);
+      }
+      if (containerSizing === 'hug') {
+        containerLines.push(`  width: fit-content;`);
+        containerLines.push(`  height: fit-content;`);
+      } else {
+        containerLines.push(`  width: ${px(el.width)};`);
+        containerLines.push(`  height: ${px(el.height)};`);
+      }
+      containerLines.push(`  box-sizing: border-box;`);
+      const containerRule = `/* ${el.label} */\n.${name} {\n${containerLines.join('\n')}\n}`;
+
+      // Child CSS
+      const childRules = (el.children || []).map((child, ci) => {
+        // Append index to avoid class name collisions when siblings share a label
+        const cn     = cls(child) + (ci > 0 ? '-' + (ci + 1) : '');
+        const sizing = child.alSizing        || 'fixed';
+        const crossSz= child.alCounterSizing || 'fixed';
+        const lines  = [];
+
+        if (al) {
+          // Flex item — only use fill/hug when explicitly set; default is always fixed
+          const mainSizing  = (sizing  === 'fill' || sizing  === 'hug') ? sizing  : 'fixed';
+          const crossSizing = (crossSz === 'stretch')                   ? 'stretch' : 'fixed';
+          if (mainSizing === 'fill') {
+            lines.push(`  flex: 1;`);
+            lines.push(`  min-${isRow ? 'width' : 'height'}: 0;`);
+          } else if (mainSizing === 'hug') {
+            lines.push(`  ${isRow ? 'width' : 'height'}: fit-content;`);
+          } else {
+            // fixed — always explicit px
+            if (isRow) {
+              lines.push(`  width: ${px(child.width)};`);
+            } else {
+              lines.push(`  height: ${px(child.height)};`);
+            }
+          }
+          if (crossSizing === 'stretch') {
+            lines.push(`  align-self: stretch;`);
+          } else {
+            if (isRow) {
+              lines.push(`  height: ${px(child.height)};`);
+            } else {
+              lines.push(`  width: ${px(child.width)};`);
+            }
+          }
+        } else {
+          lines.push(`  position: absolute;`);
+          lines.push(`  left: ${px(child.x)};`);
+          lines.push(`  top: ${px(child.y)};`);
+          lines.push(`  width: ${px(child.width)};`);
+          lines.push(`  height: ${px(child.height)};`);
+        }
+
+        const cf = fillCSS(child);
+        if (cf && cf !== 'transparent') lines.push(`  background: ${cf};`);
+        if (child.type === 'ellipse') lines.push(`  border-radius: 50%;`);
+        else if (child.borderRadius) lines.push(`  border-radius: ${px(child.borderRadius)};`);
+        if (child.borderWidth) lines.push(`  border: ${child.borderWidth}px solid ${child.borderColor};`);
+        const cs = shadowCSS(child.shadow);
+        if (cs) lines.push(`  box-shadow: ${cs};`);
+        if (child.text) {
+          if (window.TextEngine) {
+            TextEngine.toCSS(child).forEach(decl => lines.push('  ' + decl + ';'));
+          } else {
+            lines.push(`  color: ${child.textColor || '#111827'};`);
+            if (child.fontSize   && child.fontSize   !== 14)  lines.push(`  font-size: ${px(child.fontSize)};`);
+            if (child.fontWeight && child.fontWeight  !== 400) lines.push(`  font-weight: ${child.fontWeight};`);
+            if (child.textAlign  && child.textAlign  !== 'left') lines.push(`  text-align: ${child.textAlign};`);
+            if (child.lineHeight && child.lineHeight !== 1.5) lines.push(`  line-height: ${child.lineHeight};`);
+            lines.push(`  font-feature-settings: "kern" 0, "liga" 0, "calt" 0;`);
+            lines.push(`  white-space: pre;`);
+            lines.push(`  word-break: normal;`);
+            lines.push(`  overflow-wrap: normal;`);
+          }
+        }
+        lines.push(`  box-sizing: border-box;`);
+        return `.${cn} {\n${lines.join('\n')}\n}`;
+      }).join('\n\n');
+
+      return childRules ? `${containerRule}\n\n${childRules}` : containerRule;
+    }
+
+    let css = '';
+
+    if (opts.cssTokens) {
+      const tok = [];
+      if (fillCSS(el) !== 'transparent') tok.push(`  --${name}-bg: ${fillCSS(el)};`);
+      if (el.borderColor && el.borderColor !== 'transparent') tok.push(`  --${name}-border: ${el.borderColor};`);
+      const shadow = shadowCSS(el.shadow);
+      if (shadow) tok.push(`  --${name}-shadow: ${shadow};`);
+      if (tok.length) css += `:root {\n${tok.join('\n')}\n}\n\n`;
+    }
+
+    const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
+    css += `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+
+    if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
+    if (el.type === 'video') css += '\n\n' + _videoFillRule(name, el);
+
+    if (opts.responsive) {
+      css += _responsiveWidthBlock(name, el);
+    }
+    if (opts.darkMode) {
+      css += `\n\n@media (prefers-color-scheme: dark) {\n  .${name} {\n    background: #1e293b;\n    color: #f1f5f9;\n  }\n}`;
+    }
+
+    return css;
+  }
+
+  // ── CSS Modules generator ─────────────────────
+
+  function generateCSSModules(el, opts) {
+    const name  = pascal(el);
+    const lines = _buildCSSProps(el, opts);
+    let css = `/* ${el.label}.module.css */\n\n.root {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+
+    if (el.type === 'image') {
+      css += `\n\n.img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}`;
+    }
+
+    if (opts.responsive) {
+      css += _responsiveWidthBlock('root', el);
+    }
+    if (opts.darkMode) {
+      css += `\n\n@media (prefers-color-scheme: dark) {\n  .root {\n    background: #1e293b;\n    color: #f1f5f9;\n  }\n}`;
+    }
+
+    // Usage comment
+    const childProp = el.text ? `children = '${el.text}'` : 'children';
+    const inner = el.type === 'image'
+      ? `<img className={styles.img} src={src} alt={label} />`
+      : `{children}`;
+    css += `\n\n/*\n * Usage:\n *\n * import styles from './${name}.module.css';\n *\n * export default function ${name}({ ${childProp} }) {\n *   return <div className={styles.root}>${inner}</div>;\n * }\n */`;
+
+    return css;
+  }
+
+  // ── React generator ───────────────────────────
+
+  function generateReact(el, opts, forMultiExport = false) {
+    const name    = pascal(el);
+    const cssName = cls(el);
+    const exportKw = forMultiExport ? 'export function' : 'export default function';
+
+    // Build inline style object lines
+    const cssLines = _buildCSSProps(el, opts);
+    // Convert CSS syntax to JS object syntax
+    const styleLines = cssLines.map(line => {
+      const m = line.match(/^\s*([\w-]+):\s*(.+?);\s*$/);
+      if (!m) return null;
+      const jsKey = m[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      const jsVal = m[2].replace(/'/g, '"');
+      // Numbers that don't need units stay as numbers
+      const numericOnly = /^\d+$/.test(jsVal);
+      return `    ${jsKey}: ${numericOnly ? jsVal : `'${jsVal}'`},`;
+    }).filter(Boolean);
+
+    // Props interface
+    const propLines = [];
+    const argLines  = [];
+    if (el.type === 'image') {
+      propLines.push(`  src?: string;`);
+      propLines.push(`  alt?: string;`);
+      argLines.push(`src = '${el.src || ''}'`, `alt = '${el.label}'`);
+    } else if (el.text || el.type === 'text') {
+      propLines.push(`  children?: React.ReactNode;`);
+      argLines.push(`children = '${(el.text || '').replace(/'/g, "\\'")}'`);
+    } else {
+      propLines.push(`  children?: React.ReactNode;`);
+      argLines.push(`children`);
+    }
+    propLines.push(`  className?: string;`);
+    argLines.push(`className = ''`);
+
+    const argsStr = argLines.join(',\n  ');
+
+    // JSX inner content
+    let jsxContent = '';
+    if (el.type === 'image') {
+      jsxContent = `<img\n      src={src}\n      alt={alt}\n      style={styles.img}\n    />`;
+    } else if (el.type === 'group' && el.children && el.children.length) {
+      const groupAL = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
+      const childLines = el.children.map(child => {
+        const ctag  = child.type === 'text' ? 'span' : child.type === 'image' ? 'img' : 'div';
+        let cStyle;
+        if (groupAL) {
+          const sizing = child.alSizing || 'fixed';
+          const flexProp = sizing === 'fill' ? `flex: '1', minWidth: 0` : '';
+          cStyle = `{{ width: ${sizing === 'fill' ? "'100%'" : child.width}, height: ${child.height}, background: '${fillCSS(child)}', boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''}${flexProp ? `, ${flexProp}` : ''} }}`;
+        } else {
+          cStyle = `{{ position: 'absolute', left: ${child.x}, top: ${child.y}, width: ${child.width}, height: ${child.height}, background: '${fillCSS(child)}', boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''} }}`;
+        }
+        if (ctag === 'img') return `      <img style={${cStyle}} src="${child.src || ''}" alt="${child.label || ''}" />`;
+        return `      <${ctag} style={${cStyle}}>${child.text || ''}</${ctag}>`;
+      }).join('\n');
+      jsxContent = childLines;
+    } else {
+      const geoJsx = _geometryExportJsx(el);
+      if (geoJsx) {
+        jsxContent = geoJsx;
+      } else if (el.type === 'pen' && el.points && el.points.length >= 2) {
+        let d = '';
+        el.points.forEach((p, i) => {
+          if (i === 0) { d += `M${p.x} ${p.y}`; return; }
+          const prev = el.points[i - 1];
+          const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
+          const cp1y = (prev.cpOut && prev.cpOut.y != null) ? prev.cpOut.y : prev.y;
+          const cp2x = (p.cpIn  && p.cpIn.x  != null) ? p.cpIn.x  : p.x;
+          const cp2y = (p.cpIn  && p.cpIn.y  != null) ? p.cpIn.y  : p.y;
+          if (cp1x === prev.x && cp1y === prev.y && cp2x === p.x && cp2y === p.y) {
+            d += ` L${p.x} ${p.y}`;
+          } else {
+            d += ` C${cp1x} ${cp1y} ${cp2x} ${cp2y} ${p.x} ${p.y}`;
+          }
+        });
+        if (el.penClosed) d += ' Z';
+        jsxContent = `<svg\n      viewBox="0 0 ${el.width} ${el.height}"\n      fill="none"\n      style={{ width: '100%', height: '100%' }}\n    >\n      <path\n        d="${d}"\n        stroke="${el.fill || '#111827'}"\n        strokeWidth={${el.borderWidth || 2}}\n        fill="${el.penClosed ? (el.penFill || 'none') : 'none'}"\n        strokeLinecap="round"\n        strokeLinejoin="round"\n      />\n    </svg>`;
+      } else if (el.type === 'polygon' || el.type === 'star') {
+        const w = el.width || 100;
+        const h = el.height || 100;
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = Math.min(cx, cy) * 0.95;
+        let d2 = '';
+        if (el.polygonType === 'star' || el.type === 'star') {
+          const pts = el.starPoints || 5;
+          const inner_r = el.innerRadius != null ? (r * el.innerRadius / 100) : r * 0.4;
+          const startAngle = -Math.PI / 2;
+          for (let i = 0; i < pts * 2; i++) {
+            const rr = i % 2 === 0 ? r : inner_r;
+            const a = startAngle + (Math.PI * i) / pts;
+            const x = cx + rr * Math.cos(a);
+            const y = cy + rr * Math.sin(a);
+            d2 += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+          }
+          d2 += 'Z';
+        } else {
+          const sides = el.sides || 3;
+          const startAngle = ((-90) * Math.PI) / 180;
+          for (let i = 0; i < sides; i++) {
+            const a = startAngle + (2 * Math.PI * i) / sides;
+            const x = cx + r * Math.cos(a);
+            const y = cy + r * Math.sin(a);
+            d2 += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+          }
+          d2 += 'Z';
+        }
+        jsxContent = `<svg viewBox="0 0 ${w} ${h}" style={{ width: '100%', height: '100%' }}>\n      <path d="${d2}" fill="${el.fill || 'transparent'}" stroke={${el.borderWidth || 0} ? '${el.borderColor || el.fill || 'none'}' : 'none'} strokeWidth={${el.borderWidth || 0}} />\n    </svg>`;
+      } else if (el.type === 'line' || el.type === 'arrow') {
+        const w = el.width || 100;
+        const h = el.height || 2;
+        const stroke = el.fill || el.strokeColor || '#111827';
+        const strokeW = el.strokeWidth || el.borderWidth || 2;
+        const arrowStart = el.arrowStart || false;
+        const arrowEnd = el.arrowEnd === true || (el.arrowEnd === undefined && el.type === 'arrow');
+        const pad = 12;
+        let defs = '';
+        if (arrowEnd || arrowStart) {
+          defs = `<defs>`;
+          if (arrowEnd) defs += `<marker id=\"arrow-end-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\"><polygon points=\"2,1 2,7 8,4\" fill=\"${stroke}\"/></marker>`;
+          if (arrowStart) defs += `<marker id=\"arrow-start-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"2\" refY=\"4\" orient=\"auto\"><polygon points=\"8,1 8,7 2,4\" fill=\"${stroke}\"/></marker>`;
+          defs += `</defs>`;
+        }
+        const markerAttrs = `${arrowStart ? `markerStart=\\"url(#arrow-start-${el.id})\\"` : ''} ${arrowEnd ? `markerEnd=\\"url(#arrow-end-${el.id})\\"` : ''}`.trim();
+        jsxContent = `<svg viewBox=\\"${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}\\" style={{ width: '100%', height: '100%' }}>\n      ${defs}\n      <line x1=\\"0\\" y1=\\"${h / 2}\\" x2=\\"${w}\\" y2=\\"${h / 2}\\" stroke=\\"${stroke}\\" strokeWidth={${strokeW}} strokeLinecap=\\"${el.lineCap || 'round'}\\" ${markerAttrs} />\n    </svg>`;
+      } else if (el.type === 'svg' && el.svgContent) {
+        jsxContent = _exportSvgMarkup(el);
+      } else {
+        jsxContent = `{children}`;
+      }
+    }
+
+    const imgStyleBlock = el.type === 'image'
+      ? `\n    img: {\n      width: '100%',\n      height: '100%',\n      objectFit: 'cover',\n      display: 'block',\n    },` : '';
+
+    const ariaAttr = opts.a11y ? `\n      aria-label={alt || '${el.label}'}` : '';
+
+    // ── Interaction / link codegen ──
+    const _lp = _generateReactLinkProps(el);
+    const reactLinkHandler = _lp.handlerCode || '';
+    const reactLinkProps   = _lp.props       || '';
+
+    return `import React from 'react';
+
+interface ${name}Props {
+${propLines.join('\n')}
+}
+
+${exportKw} ${name}({
+  ${argsStr}
+}: ${name}Props) {
+  const styles = {
+    root: {
+${styleLines.join('\n')}
+    },${imgStyleBlock}
+  } as const;
+
+${reactLinkHandler}
+  return (
+    <div
+      style={styles.root}
+      className={className}${reactLinkProps}${ariaAttr}
+    >
+      ${jsxContent}
+    </div>
+  );
+}`;
+  }
+
+  // ── Tailwind generator ────────────────────────
+
+  function generateTailwind(el) {
+    const link    = _getLink(el);
+    const classes = _tailwindClasses(el) + _tailwindLinkClasses(el);
+    const tag     = el.type === 'image' ? 'img' : el.type === 'text' ? 'p' : 'div';
+    const content = el.text ? `\n  ${el.text}\n` : el.type === 'image' ? '' : `\n  <!-- ${el.label} -->\n`;
+    const linkComment = link ? `\n${_linkCommentHTML(link)}` : '';
+
+    if (el.type === 'polygon' || el.type === 'star') {
+      const w = el.width || 100;
+      const h = el.height || 100;
+      const cx = w / 2;
+      const cy = h / 2;
+      const r = Math.min(cx, cy) * 0.95;
+      let d = '';
+      if (el.polygonType === 'star' || el.type === 'star') {
+        const pts = el.starPoints || 5;
+        const inner_r = el.innerRadius != null ? (r * el.innerRadius / 100) : r * 0.4;
+        const startAngle = -Math.PI / 2;
+        for (let i = 0; i < pts * 2; i++) {
+          const rr = i % 2 === 0 ? r : inner_r;
+          const a = startAngle + (Math.PI * i) / pts;
+          const x = cx + rr * Math.cos(a);
+          const y = cy + rr * Math.sin(a);
+          d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+        }
+        d += 'Z';
+      } else {
+        const sides = el.sides || 3;
+        const startAngle = ((-90) * Math.PI) / 180;
+        for (let i = 0; i < sides; i++) {
+          const a = startAngle + (2 * Math.PI * i) / sides;
+          const x = cx + r * Math.cos(a);
+          const y = cy + r * Math.sin(a);
+          d += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+        }
+        d += 'Z';
+      }
+      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
+      return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
+        ? _wrapHTMLWithLink(el, base)
+        : base;
+    }
+
+    if (el.type === 'line' || el.type === 'arrow') {
+      const w = el.width || 100;
+      const h = el.height || 2;
+      const stroke = el.fill || el.strokeColor || '#111827';
+      const strokeW = el.strokeWidth || el.borderWidth || 2;
+      const arrowStart = el.arrowStart || false;
+      const arrowEnd = el.arrowEnd === true || (el.arrowEnd === undefined && el.type === 'arrow');
+      const pad = 12;
+      let defs = '';
+      if (arrowEnd || arrowStart) {
+        defs = `<defs>`;
+        if (arrowEnd) defs += `<marker id="arrow-end-${el.id}" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><polygon points="2,1 2,7 8,4" fill="${stroke}"/></marker>`;
+        if (arrowStart) defs += `<marker id="arrow-start-${el.id}" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto"><polygon points="8,1 8,7 2,4" fill="${stroke}"/></marker>`;
+        defs += `</defs>`;
+      }
+      const markerAttrs = `${arrowStart ? `marker-start=\"url(#arrow-start-${el.id})\"` : ''} ${arrowEnd ? `marker-end=\"url(#arrow-end-${el.id})\"` : ''}`.trim();
+      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  ${defs}\n  <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="${el.lineCap || 'round'}" ${markerAttrs} />\n</svg>`;
+      return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
+        ? _wrapHTMLWithLink(el, base)
+        : base;
+    }
+
+    if (el.type === 'image') {
+      const base = `<!-- ${el.label} -->${linkComment}\n<${tag}\n  class="${classes}"\n  src="${el.src || ''}"\n  alt="${el.label}"\n/>`;
+      return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
+        ? _wrapHTMLWithLink(el, base)
+        : base;
+    }
+
+    const base = `<!-- ${el.label} -->${linkComment}\n<${tag} class="${classes}">${content}</${tag}>`;
+    return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
+      ? _wrapHTMLWithLink(el, base)
+      : base;
+  }
+
+  function _tailwindClasses(el) {
+    const classes = [];
+    const al = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
+
+    // Layout
+    if (al) {
+      classes.push('flex');
+      if (al.direction === 'column')   classes.push('flex-col');
+      if (al.direction === 'row-wrap') classes.push('flex-wrap');
+      if (al.gap) classes.push(_twSpacing('gap', al.gap));
+      if (al.align && al.align !== 'flex-start') {
+        const m = {'center':'items-center','flex-end':'items-end','stretch':'items-stretch','baseline':'items-baseline'};
+        classes.push(m[al.align] || `items-[${al.align}]`);
+      }
+      if (al.justify && al.justify !== 'flex-start') {
+        const m = {'center':'justify-center','flex-end':'justify-end','space-between':'justify-between','space-around':'justify-around','space-evenly':'justify-evenly'};
+        classes.push(m[al.justify] || `justify-[${al.justify}]`);
+      }
+      if (al.padding) {
+        const p = al.padding;
+        const allSame = p.top===p.right && p.right===p.bottom && p.bottom===p.left;
+        if (allSame && p.top) classes.push(_twSpacing('p', p.top));
+        else {
+          if (p.top)    classes.push(_twSpacing('pt', p.top));
+          if (p.right)  classes.push(_twSpacing('pr', p.right));
+          if (p.bottom) classes.push(_twSpacing('pb', p.bottom));
+          if (p.left)   classes.push(_twSpacing('pl', p.left));
+        }
+      }
+    }
+
+    // Width / Height
+    classes.push(_twSize('w', el.width));
+    classes.push(_twSize('h', el.height));
+
+    // Background
+    if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
+      const dir = _twGradientDir(el.gradient.angle || 90);
+      classes.push(dir);
+      const from = el.gradient.stops[0];
+      const to   = el.gradient.stops[el.gradient.stops.length - 1];
+      classes.push(_twColor('from', from.color) || `from-[${from.color}]`);
+      classes.push(_twColor('to',   to.color)   || `to-[${to.color}]`);
+    } else {
+      classes.push(_twColor('bg', el.fill || 'transparent') || (el.fill ? `bg-[${el.fill}]` : 'bg-transparent'));
+    }
+
+    // Border radius
+    if (el.type === 'ellipse') {
+      classes.push('rounded-full');
+    } else if (el.borderRadius !== undefined) {
+      classes.push(_twRadius(el.borderRadius));
+    }
+
+    // Padding (scalar)
+    if (!al && el.padding) classes.push(_twSpacing('p', el.padding));
+
+    // Border
+    if (el.borderWidth) {
+      const bwMap = {1:'border',2:'border-2',4:'border-4',8:'border-8'};
+      classes.push(bwMap[el.borderWidth] || `border-[${el.borderWidth}px]`);
+      classes.push(_twColor('border', el.borderColor) || (el.borderColor ? `border-[${el.borderColor}]` : ''));
+    }
+
+    // Shadow
+    if (el.shadow && el.shadow.blur) {
+      const sMap = {2:'shadow-sm',4:'shadow-sm',8:'shadow',12:'shadow-md',16:'shadow-md',20:'shadow-lg',24:'shadow-lg',32:'shadow-xl',40:'shadow-2xl'};
+      classes.push(sMap[el.shadow.blur] || 'shadow');
+    }
+
+    // Opacity
+    if (el.opacity && el.opacity !== 100) {
+      const opMap = {0:'opacity-0',5:'opacity-5',10:'opacity-10',20:'opacity-20',25:'opacity-25',
+        30:'opacity-30',40:'opacity-40',50:'opacity-50',60:'opacity-60',70:'opacity-70',
+        75:'opacity-75',80:'opacity-80',90:'opacity-90',95:'opacity-95'};
+      const nearest = Object.keys(opMap).reduce((p, c) =>
+        Math.abs(+c - el.opacity) < Math.abs(+p - el.opacity) ? c : p);
+      classes.push(opMap[nearest]);
+    }
+
+    // Typography
+    if (el.fontSize) classes.push(_twFontSize(el.fontSize));
+    if (el.fontWeight) classes.push(_twFontWeight(el.fontWeight));
+    if (el.textColor && el.textColor !== '#111827') {
+      classes.push(_twColor('text', el.textColor) || `text-[${el.textColor}]`);
+    }
+    if (el.textAlign === 'center') classes.push('text-center');
+    else if (el.textAlign === 'right') classes.push('text-right');
+    // Text engine: no OpenType features, no wrap engine
+    // (Tailwind doesn't have built-in classes for these — emit as arbitrary values)
+    classes.push('[font-feature-settings:"kern"_0,"liga"_0,"calt"_0]');
+    classes.push('[white-space:pre]');
+    // Variable font axes — emit as arbitrary CSS var if axes present
+    if (el.variationAxes && Object.keys(el.variationAxes).length > 0 && window.TextEngine) {
+      const v = TextEngine.buildVariationSettings(el);
+      if (v && v !== 'normal') classes.push(`[font-variation-settings:${v.replace(/,\s*/g, '_')}]`);
+    }
+
+    classes.push('box-border');
+    return classes.filter(Boolean).join(' ');
+  }
+
+  // Tailwind color mapping
+  const TW_COLORS = {
+    '#ffffff':'white','#fff':'white','#000000':'black','#000':'black',
+    '#f9fafb':'gray-50','#f3f4f6':'gray-100','#e5e7eb':'gray-200','#d1d5db':'gray-300',
+    '#9ca3af':'gray-400','#6b7280':'gray-500','#4b5563':'gray-600',
+    '#374151':'gray-700','#1f2937':'gray-800','#111827':'gray-900',
+    '#eff6ff':'blue-50','#dbeafe':'blue-100','#bfdbfe':'blue-200',
+    '#3b82f6':'blue-500','#2563eb':'blue-600','#1d4ed8':'blue-700','#1a56db':'blue-600',
+    '#eef2ff':'indigo-50','#818cf8':'indigo-400','#6366f1':'indigo-500','#4f46e5':'indigo-600',
+    '#f0fdf4':'green-50','#dcfce7':'green-100',
+    '#22c55e':'green-500','#16a34a':'green-600','#15803d':'green-700',
+    '#fef2f2':'red-50','#fee2e2':'red-100',
+    '#ef4444':'red-500','#dc2626':'red-600',
+    '#fefce8':'yellow-50','#f59e0b':'amber-400','#d97706':'amber-500',
+    '#eef2ff':'indigo-50','#8b5cf6':'purple-500','#7c3aed':'violet-600',
+    '#f8fafc':'slate-50','transparent':'transparent',
+  };
+
+  function _twColor(prefix, color) {
+    if (!color) return null;
+    const key = TW_COLORS[color.toLowerCase()];
+    if (!key) return null;
+    if (key === 'transparent') return `${prefix}-transparent`;
+    if (key === 'white' || key === 'black') return `${prefix}-${key}`;
+    return `${prefix}-${key}`;
+  }
+
+  const TW_SPACING = {0:'0',2:'0.5',4:'1',6:'1.5',8:'2',10:'2.5',12:'3',14:'3.5',
+    16:'4',20:'5',24:'6',28:'7',32:'8',36:'9',40:'10',48:'12',56:'14',64:'16',
+    72:'18',80:'20',96:'24'};
+
+  function _twSpacing(prefix, val) {
+    if (val === 0) return `${prefix}-0`;
+    return TW_SPACING[val] ? `${prefix}-${TW_SPACING[val]}` : `${prefix}-[${val}px]`;
+  }
+
+  const TW_SIZES_W = {'auto':'w-auto','16':'w-4','32':'w-8','48':'w-12','64':'w-16',
+    '80':'w-20','96':'w-24','112':'w-28','128':'w-32','144':'w-36','160':'w-40',
+    '176':'w-44','192':'w-48','208':'w-52','224':'w-56','240':'w-60','256':'w-64',
+    '288':'w-72','320':'w-80','384':'w-96'};
+  const TW_SIZES_H = {'auto':'h-auto','16':'h-4','24':'h-6','28':'h-7','32':'h-8',
+    '40':'h-10','44':'h-11','48':'h-12','56':'h-14','64':'h-16','80':'h-20',
+    '96':'h-24','128':'h-32','160':'h-40','192':'h-48','256':'h-64','320':'h-80','384':'h-96'};
+
+  function _twSize(axis, val) {
+    if (val === 'auto') return `${axis}-auto`;
+    const map = axis === 'w' ? TW_SIZES_W : TW_SIZES_H;
+    return map[String(val)] || `${axis}-[${val}px]`;
+  }
+
+  function _twRadius(r) {
+    if (!r) return 'rounded-none';
+    const m = {0:'rounded-none',2:'rounded-sm',4:'rounded',6:'rounded-md',8:'rounded-lg',
+               10:'rounded-xl',12:'rounded-xl',16:'rounded-2xl',20:'rounded-2xl',
+               24:'rounded-3xl',9999:'rounded-full',999:'rounded-full'};
+    return m[r] || `rounded-[${r}px]`;
+  }
+
+  function _twGradientDir(angle) {
+    const dirs = [[0,'to-t'],[45,'to-tr'],[90,'to-r'],[135,'to-br'],
+                  [180,'to-b'],[225,'to-bl'],[270,'to-l'],[315,'to-tl']];
+    const nearest = dirs.reduce((p, c) =>
+      Math.abs(c[0] - angle) < Math.abs(p[0] - angle) ? c : p);
+    return `bg-gradient-${nearest[1]}`;
+  }
+
+  function _twFontSize(fs) {
+    const m = {10:'text-[10px]',11:'text-[11px]',12:'text-xs',13:'text-[13px]',
+               14:'text-sm',15:'text-[15px]',16:'text-base',18:'text-lg',
+               20:'text-xl',24:'text-2xl',28:'text-[28px]',30:'text-3xl',
+               32:'text-[32px]',36:'text-4xl',40:'text-[40px]',48:'text-5xl',
+               60:'text-6xl',72:'text-7xl'};
+    return m[fs] || `text-[${fs}px]`;
+  }
+
+  function _twFontWeight(fw) {
+    const m = {100:'font-thin',200:'font-extralight',300:'font-light',400:'font-normal',
+               500:'font-medium',600:'font-semibold',700:'font-bold',800:'font-extrabold',900:'font-black'};
+    return m[fw] || `font-[${fw}]`;
+  }
+
+  // ── JS interaction generator ──────────────────
+
+  function generateJS(el) {
+    const name  = cls(el);
+    const ref   = camel(el);
+
+    const snippets = {
+      rect: () => `  // Hover lift
+  ${ref}.addEventListener('mouseenter', () => {
+    ${ref}.style.transition = 'transform 0.18s ease, box-shadow 0.18s ease';
+    ${ref}.style.transform  = 'translateY(-2px)';
+    ${ref}.style.boxShadow  = '0 8px 24px rgba(0, 0, 0, 0.12)';
+  });
+  ${ref}.addEventListener('mouseleave', () => {
+    ${ref}.style.transform = '';
+    ${ref}.style.boxShadow = '';
+  });`,
+
+      component: () => `  // Ripple click effect
+  ${ref}.style.position = 'relative';
+  ${ref}.style.overflow = 'hidden';
+  ${ref}.addEventListener('click', (e) => {
+    const rect   = ${ref}.getBoundingClientRect();
+    const size   = Math.max(rect.width, rect.height);
+    const ripple = document.createElement('span');
+    Object.assign(ripple.style, {
+      position: 'absolute',
+      width: size + 'px',
+      height: size + 'px',
+      borderRadius: '50%',
+      background: 'rgba(255, 255, 255, 0.35)',
+      transform: 'scale(0)',
+      left: (e.clientX - rect.left - size / 2) + 'px',
+      top:  (e.clientY - rect.top  - size / 2) + 'px',
+      animation: 'ripple 0.5s ease-out forwards',
+      pointerEvents: 'none',
+    });
+    ${ref}.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove());
+  });`,
+
+      text: () => `  // Typewriter reveal on scroll
+  const originalText  = ${ref}.textContent;
+  ${ref}.textContent  = '';
+  let charIndex = 0;
+
+  function typeNext() {
+    if (charIndex < originalText.length) {
+      ${ref}.textContent += originalText[charIndex++];
+      setTimeout(typeNext, 35);
+    }
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting) {
+      typeNext();
+      observer.disconnect();
+    }
+  });
+  observer.observe(${ref});`,
+
+      image: () => `  // Zoom on hover + lightbox
+  ${ref}.style.transition = 'transform 0.3s ease';
+  ${ref}.style.cursor     = 'zoom-in';
+
+  ${ref}.addEventListener('mouseenter', () => { ${ref}.style.transform = 'scale(1.04)'; });
+  ${ref}.addEventListener('mouseleave', () => { ${ref}.style.transform = ''; });
+
+  ${ref}.addEventListener('click', () => {
+    const overlay = document.createElement('div');
+    Object.assign(overlay.style, {
+      position: 'fixed', inset: '0',
+      background: 'rgba(0, 0, 0, 0.88)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      zIndex: '9999', cursor: 'zoom-out',
+    });
+    const img = new Image();
+    img.src = ${ref}.src || ${ref}.style.backgroundImage.slice(5, -2);
+    Object.assign(img.style, {
+      maxWidth: '90vw', maxHeight: '90vh',
+      borderRadius: '8px', objectFit: 'contain',
+    });
+    overlay.appendChild(img);
+    overlay.addEventListener('click', () => overlay.remove());
+    document.body.appendChild(overlay);
+  });`,
+
+      ellipse: () => `  // Pulse on hover
+  ${ref}.style.transition = 'transform 0.2s ease, box-shadow 0.2s ease';
+  ${ref}.addEventListener('mouseenter', () => {
+    ${ref}.style.transform = 'scale(1.08)';
+    ${ref}.style.boxShadow = '0 0 0 6px ${el.fill || '#E5E7EB'}40';
+  });
+  ${ref}.addEventListener('mouseleave', () => {
+    ${ref}.style.transform = '';
+    ${ref}.style.boxShadow = '';
+  });`,
+
+      frame: () => `  // Fade-in on scroll
+  Object.assign(${ref}.style, {
+    opacity: '0',
+    transform: 'translateY(20px)',
+    transition: 'opacity 0.5s ease, transform 0.5s ease',
+  });
+  const observer = new IntersectionObserver((entries) => {
+    if (entries[0].isIntersecting) {
+      ${ref}.style.opacity   = '1';
+      ${ref}.style.transform = '';
+      observer.disconnect();
+    }
+  }, { threshold: 0.15 });
+  observer.observe(${ref});`,
+    };
+
+    const body = (snippets[el.type] || snippets.rect)();
+
+    const base = `// ${el.label}
+const ${ref} = document.querySelector('.${name}');
+
+if (${ref}) {
+${body}
+}`;
+
+    // Append interaction handler if this element has a proto link
+    const linkJS = _generateLinkJS(el);
+    return linkJS ? `${base}
+${linkJS}` : base;
+  }
+
+  // ── Breakpoint-aware responsive CSS (from State.breakpoints + el.responsive) ──
+
+  function _generateBreakpointResponsiveCSS(elements, elClsFn) {
+    const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
+    const targets = bps.filter(b => b.id && b.id !== 'desktop' && b.width);
+    if (!targets.length) return '';
+
+    const clsFn = elClsFn || cls;
+    let css = '\n    /* more breakpoint overrides */\n';
+    targets.forEach(bp => {
+      const rules = [];
+      // Auto-fit produces the same geometry the canvas shows; manual overrides win.
+      const auto = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
+        ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
+      Object.values(elements).forEach(el => {
+        const manual = el.responsive && el.responsive[bp.id];
+        const derived = auto && auto[el.id];
+        if (!manual && !derived) return;
+        const ov = Object.assign({}, derived, manual);
+        const name = clsFn(el);
+        const lines = [];
+        // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
+        const fullBleed = ov.width != null && ov.width >= bp.width - 1;
+        if (fullBleed) lines.push('width: 100%;', 'left: 0;');
+        else if (ov.width != null) lines.push(`width: ${px(ov.width)};`);
+        if (ov.height != null && ov.height !== 'auto') lines.push(`height: ${px(ov.height)};`);
+        if (ov.x != null && !fullBleed) lines.push(`left: ${px(ov.x)};`);
+        if (ov.y != null) lines.push(`top: ${px(ov.y)};`);
+        if (ov.fontSize != null) lines.push(`font-size: ${px(ov.fontSize)};`);
+        if (ov.fill != null) lines.push(`background: ${ov.fill};`);
+        if (ov.textColor != null) lines.push(`color: ${ov.textColor};`);
+        if (ov.visible === false) lines.push(`display: none;`);
+        if (lines.length) rules.push(`  .${name} {\n    ${lines.join('\n    ')}\n  }`);
+      });
+      if (rules.length) {
+        css += `\n    @media (max-width: ${bp.width}px) {\n${rules.join('\n')}\n    }\n`;
+      }
+    });
+    return css.trim() ? css : '';
+  }
+
+  /**
+   * Artboard box per breakpoint. Reflowed pages get taller rather than being
+   * scaled down, so exported text stays the size it is on the canvas.
+   */
+  function _breakpointArtboardCSS(selector) {
+    if (typeof CanvasFeatures === 'undefined' || !CanvasFeatures.getAutoLayoutHeight) return '';
+    const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
+    let css = '';
+    bps.filter(b => b.id && b.id !== 'desktop' && b.width).forEach(bp => {
+      const h = CanvasFeatures.getAutoLayoutHeight(bp.id);
+      css += `\n    @media (max-width: ${bp.width}px) {\n      ${selector} {\n` +
+             `        width: ${bp.width}px;\n        max-width: none;\n` +
+             (h ? `        min-height: ${h + 48}px;\n` : '') +
+             `      }\n    }`;
+    });
+    return css;
+  }
+
+  /**
+   * Fit the artboard inside a real browser window (View in Browser / Open with
+   * Chrome from Visual Studio). Corners clip when the 1440×900 frame is 1:1 in
+   * a slightly smaller window, or when a scrollbar eats the last pixels.
+   */
+  function _artboardFitScript(artW, artH) {
+    const w = Number(artW) || 1440;
+    const h = Number(artH) || 900;
+    return '(function(){var W=' + w + ',H=' + h + ';' +
+      'var art=document.querySelector(".more-freehand");' +
+      'var host=document.querySelector(".more-freehand-host");' +
+      'if(!art)return;' +
+      'function vp(){var vv=window.visualViewport;return{' +
+        'w:(vv&&vv.width)||document.documentElement.clientWidth||window.innerWidth||W,' +
+        'h:(vv&&vv.height)||document.documentElement.clientHeight||window.innerHeight||H};}' +
+      // Measure the artboard the active breakpoint produced (media queries
+      // change its width and children), not the desktop constants.
+      'function box(){art.style.transform="";art.style.marginRight="";art.style.marginBottom="";art.style.minHeight="";' +
+        'var w=art.offsetWidth||W,h=art.offsetHeight||H,k=art.children,b=0;' +
+        'for(var i=0;i<k.length;i++){if(!k[i].offsetWidth&&!k[i].offsetHeight)continue;var e=k[i].offsetTop+k[i].offsetHeight;if(e>b)b=e;}' +
+        'if(b>h){h=b;art.style.minHeight=b+"px";}return{w:w,h:h};}' +
+      'function fit(){var v=vp(),d=box(),aw=d.w,ah=d.h,tall=ah>aw*0.75,inset=tall?0:24,s;' +
+      'if(tall){s=v.w>0?Math.min(1,(v.w-inset)/aw):1;document.documentElement.style.overflowX="hidden";document.documentElement.style.overflowY="auto";}' +
+      'else{s=Math.min(1,(v.w-inset)/aw,(v.h-inset)/ah);if(!isFinite(s)||s<=0)s=1;document.documentElement.style.overflow="hidden";}' +
+      'if(s<0.2)s=0.2;' +
+      'art.style.transformOrigin="top left";' +
+      'var ox=window.__svFrameOx||0,oy=window.__svFrameOy||0,fw=window.__svFrameW||aw,fh=window.__svFrameH||ah;' +
+      'if(window.__svFrameW){s=Math.min(1,(v.w-inset)/fw,(v.h-inset)/fh);if(!isFinite(s)||s<=0)s=1;if(s<0.2)s=0.2;}' +
+      'var shift=(ox||oy)?("translate("+(-ox)+"px,"+(-oy)+"px)"):"";' +
+      'var zoom=s===1?"":("scale("+s+")");' +
+      'art.style.transform=(shift&&zoom)?(shift+" "+zoom):(shift||zoom);' +
+      'if(host){var hw=Math.floor((window.__svFrameW?fw:aw)*s),hh=Math.floor((window.__svFrameH?fh:ah)*s);' +
+      'host.style.width=hw+"px";host.style.height=hh+"px";host.style.overflow=window.__svFrameW?"hidden":"visible";' +
+      'host.style.marginLeft="auto";host.style.marginRight="auto";' +
+      'host.style.marginTop=tall?"0":(Math.max(0,Math.floor((v.h-hh)/2))+"px");}' +
+      'art.style.marginRight=(aw*(s-1))+"px";art.style.marginBottom=(ah*(s-1))+"px";}' +
+      'fit();window.__svRefit=fit;window.addEventListener("resize",fit);' +
+      'if(window.visualViewport){window.visualViewport.addEventListener("resize",fit);window.visualViewport.addEventListener("scroll",fit);}' +
+      '})();';
+  }
+
+  /** Desktop artboard size, even while the editor shows a narrower breakpoint. */
+  function _desktopFrameSize() {
+    const saved = (typeof State !== 'undefined' && State.get('desktopFrameSize')) || null;
+    const live  = {
+      width:  (typeof State !== 'undefined' && State.get('frameWidth'))  || 1440,
+      height: (typeof State !== 'undefined' && State.get('frameHeight')) || 900,
+    };
+    const active = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getActiveBreakpointId)
+      ? CanvasFeatures.getActiveBreakpointId() : 'desktop';
+    if (active === 'desktop') return live;
+    if (saved && saved.width) return { width: saved.width, height: saved.height || live.height };
+    const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
+    const desk = bps.find(b => b.id === 'desktop');
+    return desk ? { width: desk.width, height: desk.height } : live;
+  }
+
+  // ── Full-page export ──────────────────────────
+
+  function generatePage(lang) {
+    const elements   = State.getAllElements();
+    const layerOrder = State.getLayerOrder();
+    // Skip internal group children
+    const ids = layerOrder.filter(id => {
+      const el = elements[id];
+      return el && el.visible !== false && !el._groupChild;
+    });
+    if (!ids.length) return '';
+
+    // Export the desktop base — narrower breakpoints ship as media queries.
+    const deskFrame = _desktopFrameSize();
+    const fw     = deskFrame.width;
+    const fh     = deskFrame.height;
+    const firstEl = elements[ids[0]];
+    const opts    = (firstEl && firstEl.codeOptions) || {
+      responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true
+    };
+
+    switch (lang) {
+
+      case 'html': {
+        // Use a prefixed class for each element so names like "frame" or "button"
+        // never collide with the wrapper or with each other.
+        const elCls = elementClass;
+
+        // Canvas-faithful page export: every top-level element is absolute on
+        // one artboard at its canvas (x,y). Auto-layout only affects *internal*
+        // flex children — never page placement. (Earlier bbox "containment"
+        // reparented freehand into AL frames in document flow; that matched
+        // neither the canvas DOM nor handmade layouts, and clipped overlays.)
+        const numW = el => (typeof el.width  === 'number' ? el.width  : 0);
+        const numH = el => (typeof el.height === 'number' ? el.height : 0);
+
+        const topEls = ids.map(id => elements[id]);
+        // Include corner layers that sit on / slightly past the frame edge.
+        // Do not skip them: VS / iframe panes clip anything outside the page box.
+        const pad = 24;
+        let originX = 0;
+        let originY = 0;
+        let canvasW = fw;
+        let canvasH = fh;
+        topEls.forEach(el => {
+          const x = el.x || 0;
+          const y = el.y || 0;
+          const r = x + numW(el);
+          const b = y + numH(el);
+          if (x > fw * 2 || y > Math.max(fh, 1) * 6) return;
+          if (x < originX) originX = x;
+          if (y < originY) originY = y;
+          if (r > canvasW) canvasW = r;
+          if (b > canvasH) canvasH = b;
+        });
+        if (originX < 0) originX -= pad;
+        else originX = 0;
+        if (originY < 0) originY -= pad;
+        else originY = 0;
+        canvasW = Math.round(canvasW - originX + pad);
+        canvasH = Math.round(canvasH - originY + pad);
+
+        const cssBlocks = ids.map(id => {
+          const el   = elements[id];
+          const name = elCls(el);
+          const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
+
+          // Honour clipContent — frame elements clip their *true* children
+          // (groups / embedded), matching canvas. Sibling freehand stays
+          // outside those frames in the DOM, so it is not clipped.
+          if (el.type === 'frame' || el.type === 'component') {
+            // New frames default clipContent=true in state, which hides
+            // handmade icons that sit on the frame edge. Export stays
+            // visible unless this is a component the author clipped.
+            const clip = el.type === 'component' && el.clipContent === true;
+            lines.push(clip ? 'overflow: hidden;' : 'overflow: visible;');
+          }
+          if (el.type === 'polygon' || el.type === 'star' || el.type === 'pen' ||
+              el.type === 'line'    || el.type === 'arrow' || el.type === 'svg' ||
+              el.type === 'ellipse') {
+            lines.push('overflow: visible;');
+          }
+          // Text boxes: never clip glyphs that overhang the measured box
+          // (font metrics differ slightly between canvas and browser).
+          if (el.type === 'text') {
+            lines.push('overflow: visible;');
+          }
+
+          // Same coordinate model as canvas.js — absolute on the artboard.
+          // position:absolute is already a containing block for group children.
+          lines.push(`position: absolute;`);
+          lines.push(`left: ${px((el.x || 0) - originX)};`);
+          lines.push(`top: ${px((el.y || 0) - originY)};`);
+
+          const tok  = [];
+          if (opts.cssTokens) {
+            const fill = fillCSS(el);
+            if (fill && fill !== 'transparent') tok.push(`  --${name}-bg: ${fill};`);
+            if (el.borderColor && el.borderColor !== 'transparent') tok.push(`  --${name}-border: ${el.borderColor};`);
+            const sh = shadowCSS(el.shadow);
+            if (sh) tok.push(`  --${name}-shadow: ${sh};`);
+          }
+          const tokBlock = tok.length ? `:root {\n${tok.join('\n')}\n}\n\n` : '';
+          let block = tokBlock + `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+          // Canvas paints images as a background clipped to the element box.
+          // A bare <img> would use the file's intrinsic size and spill across the page.
+          if (el.type === 'image') block += '\n' + _imageFillRule(name, el);
+          if (el.type === 'video') block += '\n' + _videoFillRule(name, el);
+          if (el.type === 'svg') {
+            block += `\n.${name} svg {\n  width: 100%;\n  height: 100%;\n  overflow: visible;\n  display: block;\n}`;
+          }
+          if (typeof Forms !== 'undefined' && Forms.isFormType(el.type) && Forms.exportFieldCSS) {
+            block += '\n\n' + Forms.exportFieldCSS(name, el);
+          }
+          return block;
+        });
+
+        // ── Group children — matching CSS rules ──────────────────────────
+        let groupChildCSSBlocks = [];
+        ids.forEach(id => {
+          const el = elements[id];
+          if (!_isNestingContainer(el)) return;
+          const groupAL = _childAutoLayout(el);
+          const pname   = elCls(el);
+          groupChildCSSBlocks = groupChildCSSBlocks.concat(_buildGroupChildCSS(el.children, pname, groupAL));
+        });
+
+        const artboardBlocks = ids.map((id, idx) => {
+          const el      = elements[id];
+          const name    = elCls(el);
+          const tag     = semanticTag(el.type, opts.semantic, el);
+          const aria    = opts.a11y ? ` aria-label="${el.label}"` : '';
+          const formAttr = el.type === 'form-container'
+            ? ` action="#" method="post" novalidate${el.formName ? ` id="${_escHtml(el.formName)}" name="${_escHtml(el.formName)}"` : ''} data-more-form="1"`
+            : '';
+          const content = _htmlInner(el, name, opts);
+          return `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${aria}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
+        });
+
+        const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand');
+        const freehandCSS = `
+    /* Artboard: canvas coordinates for every top-level element */
+    html, body { margin: 0; min-height: 100%; background: #fff; }
+    .more-freehand-host {
+      overflow: visible;
+    }
+    .more-freehand {
+      position: relative;
+      width: ${canvasW}px;
+      height: ${canvasH}px;
+      min-height: ${canvasH}px;
+      overflow: visible;
+      transform-origin: top left;
+    }${bpArtboardCSS || ''}`;
+
+        const motionCSS = (typeof MotionCompile !== 'undefined')
+          ? MotionCompile.collectPageCSS(elements, elCls)
+          : ((typeof MotionPresets !== 'undefined')
+            ? MotionPresets.collectPageCSS(elements, elCls)
+            : '');
+        const motionRuntime = (typeof MotionCompile !== 'undefined' && MotionCompile.pageNeedsRuntime(elements))
+          ? '<script>' + MotionCompile.runtimeScript() + '<\/script>'
+          : '';
+        const hasLottie = ids.some(function (id) { return elements[id] && elements[id].type === 'lottie'; });
+        const lottieBoot = (hasLottie && typeof moreLottie !== 'undefined') ? moreLottie.exportBootstrap() : '';
+        const hasForms = typeof Forms !== 'undefined' && Forms.pageHasForms(elements);
+        const protoLinks = (typeof State !== 'undefined' && State.getProtoLinks) ? State.getProtoLinks() : [];
+        const formBoot = hasForms && typeof Forms !== 'undefined'
+          ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + '<\/script>'
+          : '';
+
+        const fitBoot = '<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
+        const hasVideo = ids.some(function (id) { return elements[id] && elements[id].type === 'video'; });
+        const videoBoot = hasVideo
+          ? '<script>(function(){function start(){document.querySelectorAll("video").forEach(function(v){v.playsInline=true;if(v.hasAttribute("autoplay")&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();})();<\/script>'
+          : '';
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>more Export</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    svg, svg * { overflow: visible; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #fff; }
+    ${freehandCSS}
+    ${motionCSS ? '\n    ' + motionCSS + '\n    ' : ''}
+    ${cssBlocks.join('\n\n    ')}
+    ${groupChildCSSBlocks.length ? '\n    ' + groupChildCSSBlocks.join('\n\n    ') : ''}
+    ${_generateBreakpointResponsiveCSS(elements, elCls)}
+  </style>
+</head>
+<body>
+  <div class="more-freehand-host">
+  <div class="more-freehand">
+    ${artboardBlocks.join('\n\n    ')}
+  </div>
+  </div>
+${lottieBoot ? '<script>' + lottieBoot + '<\/script>' : ''}
+${videoBoot}
+${formBoot}
+${motionRuntime}
+${fitBoot}
+</body>
+</html>`;
+      }
+
+      case 'react': {
+        const motionCSS = (typeof MotionCompile !== 'undefined')
+          ? MotionCompile.collectPageCSS(elements, elementClass)
+          : '';
+        const blocks = ids.map((id, i) => {
+          const raw = generateReact(elements[id], opts, i > 0);
+          return i === 0 ? raw : raw.replace(/^import React from 'react';\n\n/, '');
+        });
+        const motionHeader = motionCSS
+          ? '/* more motion keyframes — add to a global stylesheet */\n/*\n' + motionCSS + '\n*/\n\n'
+          : '';
+        return motionHeader + blocks.join('\n\n');
+      }
+
+      case 'css': {
+        const blocks = ids.map(id => {
+          const el   = elements[id];
+          const name = cls(el);
+          const isAL = el.autoLayout && el.autoLayout.enabled;
+          // Auto-layout frames live in document flow — no canvas coordinates needed.
+          // Freehand elements keep their absolute position inside the artboard.
+          const posBlock = isAL
+            ? `\n\n/* Auto-layout frame — flows in document order */\n.${name} { display: flex; }`
+            : `\n\n/* Freehand position — place inside a position:relative artboard */\n.${name} { position: absolute; left: ${el.x}px; top: ${el.y}px; }`;
+          return generateCSS(el, opts) + posBlock;
+        });
+        const bpCss = _generateBreakpointResponsiveCSS(elements);
+        const motionCSS = (typeof MotionCompile !== 'undefined')
+          ? MotionCompile.collectPageCSS(elements, (e) => cls(e))
+          : ((typeof MotionPresets !== 'undefined')
+            ? MotionPresets.collectPageCSS(elements, (e) => cls(e))
+            : '');
+        return `/* more CSS Export — ${ids.length} element${ids.length > 1 ? 's' : ''} */\n/* Canvas: ${fw}×${fh}px */\n\n/* Freehand artboard — freehand elements are absolute inside this */\n.frame {\n  position: relative;\n  width: 100%;\n  max-width: ${fw}px;\n  height: ${fh}px;\n  margin: 0 auto;\n}\n\n${motionCSS ? motionCSS + '\n\n' : ''}${blocks.join('\n\n')}${bpCss ? '\n\n' + bpCss.trim() : ''}`;
+      }
+
+      case 'js': {
+        return ids.map(id => generateJS(elements[id])).join('\n\n');
+      }
+
+      case 'tailwind': {
+        const twEls = ids.map(id => elements[id]);
+        const twCanvasW = Math.max(fw, ...twEls.map(el => (el.x || 0) + (el.width  || 0)));
+        const twCanvasH = Math.max(fh, ...twEls.map(el => (el.y || 0) + (el.height || 0)));
+
+        const _isAL = el => el.autoLayout && el.autoLayout.enabled;
+
+        const autoLayoutBlocks = ids.filter(id => _isAL(elements[id])).map(id => {
+          const el    = elements[id];
+          const tw    = _tailwindClasses(el);
+          const tag   = el.type === 'image' ? 'img' : 'div';
+          const inner = el.text ? `\n  ${el.text}\n` : '';
+          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${el.label}"` : '';
+          return `<${tag} class="${tw}"${attrs}>${inner}</${tag}>`;
+        });
+
+        const freehandBlocks = ids.filter(id => !_isAL(elements[id])).map(id => {
+          const el    = elements[id];
+          const tw    = _tailwindClasses(el);
+          const tag   = el.type === 'image' ? 'img' : 'div';
+          const inner = el.text ? `\n  ${el.text}\n` : '';
+          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${el.label}"` : '';
+          return `<${tag} class="${tw}" style="position:absolute;left:${el.x}px;top:${el.y}px;"${attrs}>${inner}</${tag}>`;
+        });
+
+        const freehandSection = freehandBlocks.length ? `
+  <!-- Freehand artboard: preserves canvas coordinates, scales on resize -->
+  <div class="relative w-full mx-auto overflow-visible" style="max-width:${twCanvasW}px;height:${twCanvasH}px;">
+    ${freehandBlocks.join('\n\n    ')}
+  </div>` : '';
+
+        const autoSection = autoLayoutBlocks.length
+          ? `\n  ${autoLayoutBlocks.join('\n\n  ')}` : '';
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"><\/script>
+</head>
+<body>${autoSection}${freehandSection}
+</body>
+</html>`;
+      }
+
+      default: return '';
+    }
+  }
+
+  // ── Public API ────────────────────────────────
+
+  // ── Interaction / link helpers ─────────────────
+  // Returns the first proto-link for this element (if any)
+  function _getLink(el) {
+    if (!el || !State.getProtoLinksFrom) return null;
+    const links = State.getProtoLinksFrom(el.id);
+    return links.length ? links[0] : null;
+  }
+
+  // Build a human-readable href string from a link
+  function _linkHref(link) {
+    if (!link) return null;
+    switch (link.action) {
+      case 'url':      return link.url || '#';
+      case 'scroll':   return link.anchor ? (link.anchor.startsWith('#') ? link.anchor : '#' + link.anchor) : '#';
+      case 'navigate': return '#'; // handled by JS event listener
+      case 'back':     return 'javascript:history.back()';
+      default:         return '#';
+    }
+  }
+
+  // Wrap HTML string in <a> if element has a link interaction
+  function _wrapHTMLWithLink(el, inner) {
+    const link = _getLink(el);
+    if (!link) return inner;
+    const href   = _linkHref(link);
+    const target = (link.action === 'url' && link.externalTarget === '_blank') ? ' target="_blank" rel="noopener noreferrer"' : '';
+    const cursor = ' style="cursor:pointer;text-decoration:none;display:contents;"';
+    return `<a href="${href}"${target}${cursor}>\n  ${inner.split('\n').join('\n  ')}\n</a>`;
+  }
+
+  // Generate onClick / event handler comment for HTML/CSS output
+  function _linkCommentHTML(link) {
+    if (!link) return '';
+    switch (link.action) {
+      case 'navigate': {
+        const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
+        return `<!-- Navigates to: ${tgt ? tgt.label : link.targetFrameId || 'frame'} on ${link.trigger} -->`;
+      }
+      case 'url':
+        return `<!-- Opens ${link.url || '#'} in ${link.externalTarget === '_blank' ? 'new tab' : 'same tab'} on ${link.trigger} -->`;
+      case 'scroll':
+        return `<!-- Scrolls to ${link.anchor || '#section'} (${link.scrollBehavior || 'smooth'}) on ${link.trigger} -->`;
+      case 'back':
+        return `<!-- Goes back in history on ${link.trigger} -->`;
+      default:
+        return '';
+    }
+  }
+
+  // Generate clean JS interaction handler for an element
+  function _generateLinkJS(el) {
+    const link = _getLink(el);
+    if (!link) return '';
+    const ref    = camel(el);
+    const evtMap = { click: 'click', hover: 'mouseenter', mouseenter: 'mouseenter', mouseleave: 'mouseleave', dblclick: 'dblclick' };
+    const evt    = evtMap[link.trigger] || 'click';
+    const anim   = link.animation && link.animation !== 'none' ? link.animation : null;
+
+    let body = '';
+    switch (link.action) {
+      case 'navigate': {
+        const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
+        const tgtLabel = tgt ? cls(tgt) : 'target-screen';
+        if (anim === 'fade') {
+          body = `  document.querySelector('.${tgtLabel}').style.opacity = '0';\n  document.querySelector('.${tgtLabel}').style.display = 'block';\n  requestAnimationFrame(() => {\n    document.querySelector('.${tgtLabel}').style.transition = 'opacity 0.25s ease';\n    document.querySelector('.${tgtLabel}').style.opacity = '1';\n  });`;
+        } else if (anim && anim.startsWith('slide')) {
+          const dir = anim.replace('slide-', '');
+          const axisMap = { left: ['100%', '0', 'translateX'], right: ['-100%', '0', 'translateX'], up: ['100%', '0', 'translateY'], down: ['-100%', '0', 'translateY'] };
+          const [from, to, fn] = axisMap[dir] || ['100%', '0', 'translateX'];
+          body = `  const target = document.querySelector('.${tgtLabel}');\n  target.style.transform = '${fn}(${from})';\n  target.style.display = 'block';\n  requestAnimationFrame(() => {\n    target.style.transition = 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)';\n    target.style.transform = '${fn}(${to})';\n  });`;
+        } else {
+          // Auto-layout frames are in document flow; freehand frames are inside
+          // the .more-freehand artboard. In both cases, scrollIntoView is the
+          // safest cross-structure navigation strategy.
+          body = `  var tgt=document.querySelector('.${tgtLabel}');\n  if(tgt) tgt.scrollIntoView({behavior:'smooth',block:'start'});`;
+        }
+        break;
+      }
+      case 'url':
+        body = `  window.open('${link.url || '#'}', '${link.externalTarget || '_blank'}');`;
+        break;
+      case 'scroll':
+        body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
+        break;
+      case 'back':
+        body = `  history.back();`;
+        break;
+    }
+
+    return `\n// ${el.label} — ${link.action} interaction\nconst ${ref} = document.querySelector('.${cls(el)}');\nif (${ref}) {\n  ${ref}.style.cursor = 'pointer';\n  ${ref}.addEventListener('${evt}', () => {\n${body}\n  });\n}`;
+  }
+
+  // Generate React onClick/handler for an element
+  function _generateReactLinkProps(el) {
+    const link = _getLink(el);
+    if (!link) return { handlerCode: '', props: '' };
+
+    const fnName = `handle${pascal(el)}${link.trigger.charAt(0).toUpperCase() + link.trigger.slice(1)}`;
+    const evtProp = { click: 'onClick', hover: 'onMouseEnter', mouseenter: 'onMouseEnter', mouseleave: 'onMouseLeave', dblclick: 'onDoubleClick' }[link.trigger] || 'onClick';
+
+    let body = '';
+    switch (link.action) {
+      case 'navigate': {
+        const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
+        body = tgt
+          ? `  // Navigate to "${tgt.label}"\n  window.location.hash = 'screen-${link.targetFrameId}';`
+          : `  // Navigate to target frame\n  console.log('navigate');`;
+        break;
+      }
+      case 'url':
+        body = `  window.open('${link.url || '#'}', '${link.externalTarget || '_blank'}');`;
+        break;
+      case 'scroll':
+        body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
+        break;
+      case 'back':
+        body = `  window.history.back();`;
+        break;
+    }
+
+    return {
+      handlerCode: `\n  const ${fnName} = () => {\n${body}\n  };\n`,
+      props: `\n      ${evtProp}={${fnName}}\n      style={{ ...styles.root, cursor: 'pointer' }}`,
+      evtProp,
+      fnName,
+    };
+  }
+
+  // Tailwind cursor class for linked elements
+  function _tailwindLinkClasses(el) {
+    const link = _getLink(el);
+    return link ? ' cursor-pointer' : '';
+  }
+
+  function _getRaw(lang, elementId) {
+    const el = State.getElement(elementId) || State.getSelectedElement();
+    if (!el) return '';
+    const opts = el.codeOptions || { responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true };
+    switch (lang) {
+      case 'html':     return generateHTML(el, opts);
+      case 'css':      return generateCSS(el, opts);
+      case 'modules':  return generateCSSModules(el, opts);
+      case 'js':       return generateJS(el);
+      case 'react':    return generateReact(el, opts, false);
+      case 'tailwind': return generateTailwind(el);
+      default:         return '';
+    }
+  }
+
+  return {
+    generate(lang, elementId) {
+      const raw = _getRaw(lang, elementId);
+      if (!raw) return '<span class="tok-cmt">// Select an element to generate code</span>';
+      switch (lang) {
+        case 'html': case 'tailwind': return Highlight.html(raw);
+        case 'css':  case 'modules': return Highlight.css(raw);
+        case 'js':                   return Highlight.js(raw);
+        case 'react':                return Highlight.react(raw);
+        default:                     return raw;
+      }
+    },
+
+    generatePageHighlighted(lang) {
+      const raw = generatePage(lang);
+      if (!raw) return '<span class="tok-cmt">// No elements on canvas</span>';
+      switch (lang) {
+        case 'html': case 'tailwind': return Highlight.html(raw);
+        case 'css':  case 'modules': return Highlight.css(raw);
+        case 'js':                   return Highlight.js(raw);
+        case 'react':                return Highlight.react(raw);
+        default:                     return raw;
+      }
+    },
+
+    getRaw: _getRaw,
+    generatePage,
+    cls,
+    elementClass,
+
+    getLineCount(lang, elementId) {
+      return _getRaw(lang, elementId).split('\n').length;
+    },
+  };
+
+})();

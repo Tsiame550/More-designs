@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/landing.css">
+
+<link rel="stylesheet" href="/css/loading.css" />
+<link rel="stylesheet" href="/css/brand-logo.css">
+<script src="/js/brand-logo.js"></script>
+</head>
+<body>
+<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Loading More"></div>
+<script>
+  (function () {
+    var boot = window.MoreBoot || window.moreBoot;
+    if (!boot) return;
+    var el = boot.show();
+    function done() {
+      try { boot.hide(); } catch (e) {}
+    }
+    if (document.readyState === 'complete') setTimeout(done, 700);
+    else window.addEventListener('load', function () { setTimeout(done, 450); });
+  })();
+</script>
+<div class="page-wrap">
+
+<nav id="nav">
+  <div class="nav-logo">
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  </div>
+  <div class="nav-center">
+    <span class="nav-link" onclick="scrollTo('features')">Product</span>
+    <span class="nav-link" onclick="scrollTo('pricing')">Pricing</span>
+    <a class="nav-link" href="login.html?mode=signin&redirect=community.html">Library</a>
+  </div>
+  <div class="nav-actions" id="nav-actions">
+    <a href="login.html?mode=signin" class="btn-ghost">Sign in</a>
+    <a href="login.html?mode=signup" class="btn-primary">Get started</a>
+  </div>
+</nav>
+
+<div id="ann-bar">
+  <span id="ann-text"></span>
+  <a id="ann-cta" href="#" style="display:none" class="ann-cta"></a>
+  <button class="ann-dismiss" id="ann-dismiss" title="Dismiss">&#x2715;</button>
+</div>
+
+<div id="ad-slot-top-banner" style="display:none;padding-top:calc(58px + var(--ann-offset,0px))"></div>
+
+<section id="hero-section">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <div class="hero-eyebrow">
+        <span class="hero-dot"></span>
+        <span id="hero-eyebrow-text">Design-to-ship platform</span>
+      </div>
+      <h1 id="hero-title">Design it.<br><em>Ship it. Own it.</em></h1>
+      <p id="hero-subtitle" class="hero-sub">
+        Design in the canvas, export code you can merge, and deploy to a live URL — without locking your site to our hosting.
+      </p>
+      <div class="hero-actions">
+        <a href="login.html?mode=signup" class="btn-hero">Start free</a>
+        <a href="login.html?mode=signin" class="btn-outline">Sign in</a>
+      </div>
+      <div class="hero-trust">
+        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Ownable HTML, CSS &amp; React</span>
+        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Deploy in one session</span>
+        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Editorial &amp; print via MegStudio</span>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="hero-media-glow" aria-hidden="true"></div>
+      <div class="hero-media-frame">
+        <div class="hero-media-chrome">
+          <i></i><i></i><i></i>
+          <span>More</span>
+        </div>
+        <div class="hero-media-body" id="hero-media-body">
+          <div id="ad-slot-hero-media"></div>
+          <div class="hero-preview-fallback" id="hero-preview-fallback">
+            <div class="hero-preview-bar w60"></div>
+            <div class="hero-preview-bar w40"></div>
+            <div class="hero-preview-canvas">
+              <svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="28" rx="3"/><path d="M14 20h20M14 26h14M14 32h8"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="ad-slot-post-hero" style="display:none"></div>
+
+<div class="stat-strip">
+  <div class="stat-item">
+    <div class="stat-num" id="stat-users">—</div>
+    <div class="stat-desc">Registered users</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num" id="stat-files">—</div>
+    <div class="stat-desc">Files created</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num" id="stat-countries">40+</div>
+    <div class="stat-desc">Countries</div>
+  </div>
+</div>
+
+<div id="ad-slot-mid" style="display:none"></div>
+
+<section class="band" id="features">
+  <div class="pillars">
+    <article class="pillar">
+      <h3>Code you own</h3>
+      <p>Export semantic HTML, CSS tokens, and React that developers can merge — not a locked mockup.</p>
+    </article>
+    <article class="pillar">
+      <h3>Deploy built in</h3>
+      <p>Save to the cloud, ship to Netlify, Vercel, or FTP, and get a live URL in the same session.</p>
+    </article>
+    <article class="pillar">
+      <h3>Beyond the screen</h3>
+    
+    </article>
+  </div>
+</section>
+
+<div id="ad-slot-between" style="display:none"></div>
+<div id="ad-slot-pre-pricing" style="display:none"></div>
+<div id="public-templates-grid" class="templates-grid" hidden></div>
+<div id="testimonials" hidden></div>
+
+<section class="band" id="pricing">
+  <div class="pricing-grid">
+    <div class="pricing-card">
+      <div class="pricing-tier">Free</div>
+      <div class="pricing-price"><sup>$</sup>0</div>
+      <div class="pricing-cadence">forever</div>
+      <div class="pricing-desc">For prototyping and side projects. No credit card.</div>
+      <a href="login.html?mode=signup" class="pricing-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Get started</a>
+      <div class="pricing-features">
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> 3 design projects</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> HTML and CSS export</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Cloud autosave</div>
+      </div>
+    </div>
+    <div class="pricing-card featured">
+      <div class="pricing-tier">Pro</div>
+      <div class="pricing-price"><sup>$</sup>12</div>
+      <div class="pricing-cadence">per month, billed annually</div>
+      <div class="pricing-desc">For professionals who design and ship every day.</div>
+      <a href="login.html?mode=signup" class="pricing-btn primary" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Start 14-day trial</a>
+      <div class="pricing-features">
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Unlimited projects</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> HTML, CSS, and React export</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Deploy to your own infra</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Version history</div>
+      </div>
+    </div>
+    <div class="pricing-card">
+      <div class="pricing-tier">Team</div>
+      <div class="pricing-price"><sup>$</sup>29</div>
+      <div class="pricing-cadence">per month, billed annually</div>
+      <div class="pricing-desc">For agencies and small teams that ship together.</div>
+      <button class="pricing-btn" onclick="window.location.href='mailto:hello@more.app?subject=Team%20Plan%20Enquiry'">Contact sales</button>
+      <div class="pricing-features">
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Everything in Pro</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Up to 10 members</div>
+        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Shared libraries</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div>
+    <div class="footer-logo">
+      <span class="more-logo sv-logo more-logo--sm" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    </div>
+    <div class="footer-copy">&#169; 2026 More. All rights reserved.</div>
+  </div>
+  <div class="footer-links">
+    <a class="footer-link" href="privacy.html">Privacy</a>
+    <a class="footer-link" href="terms.html">Terms</a>
+    <a class="footer-link" href="docs.html">Docs</a>
+    <a class="footer-link" href="pricing.html">Pricing</a>
+    <a class="footer-link" href="admin.html">Admin</a>
+  </div>
+</footer>
+
+</div>
+
+<!-- ── AUTH MODAL ── -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">&#x2715;</button>
+    <div class="modal-logo">
+      <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    </div>
+    <h2 id="modal-title">Create your account</h2>
+    <p class="modal-sub" id="modal-subtitle">Join More to start designing.</p>
+
+    <!-- SIGNUP PANEL -->
+    <div id="modal-signup-panel">
+      <button class="btn-google" id="btn-google-signup" onclick="signInWithGoogle()">
+        <svg class="google-icon" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.706c-.18-.54-.282-1.117-.282-1.706s.102-1.166.282-1.706V4.962H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.038l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.962L3.964 7.294C4.672 5.167 6.656 3.58 9 3.58z"/></svg>
+        Continue with Google
+      </button>
+      <div class="modal-divider" id="modal-divider-signup">or</div>
+      <input class="modal-input" type="email" id="modal-signup-email" placeholder="Email address" autocomplete="email">
+      <input class="modal-input" type="password" id="modal-signup-pw" placeholder="Create password" autocomplete="new-password">
+      <input class="modal-input" type="password" id="modal-signup-pw2" placeholder="Confirm password" autocomplete="new-password">
+      <button class="modal-submit" id="modal-signup-submit" onclick="handleSignup()">
+        <span id="modal-signup-btn-text">Create account</span>
+      </button>
+      <div class="modal-status" id="modal-signup-status"></div>
+      <p style="font-size:12px;color:var(--text-tertiary);margin-top:12px;text-align:center">Already have an account? <a href="#" onclick="openModal('login');return false;" style="color:var(--accent);text-decoration:none">Sign in</a></p>
+    </div>
+
+    <!-- SIGNIN PANEL -->
+    <div id="modal-signin-panel" style="display:none">
+      <button class="btn-google" id="btn-google-signin" onclick="signInWithGoogle()">
+        <svg class="google-icon" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.706c-.18-.54-.282-1.117-.282-1.706s.102-1.166.282-1.706V4.962H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.038l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.962L3.964 7.294C4.672 5.167 6.656 3.58 9 3.58z"/></svg>
+        Continue with Google
+      </button>
+      <div class="modal-divider" id="modal-divider-signin">or</div>
+      <input class="modal-input" type="email" id="modal-signin-email" placeholder="Email address" autocomplete="email">
+      <input class="modal-input" type="password" id="modal-signin-pw" placeholder="Password" autocomplete="current-password">
+      <div style="text-align:right;margin-top:-4px;margin-bottom:12px">
+        <a href="forgot-password.html" style="font-size:12px;color:var(--accent);text-decoration:none">Forgot password?</a>
+      </div>
+      <button class="modal-submit" id="modal-signin-submit" onclick="handleSignin()">
+        <span id="modal-signin-btn-text">Sign in</span>
+      </button>
+      <div class="modal-status" id="modal-signin-status"></div>
+      <p style="font-size:12px;color:var(--text-tertiary);margin-top:12px;text-align:center">No account yet? <a href="#" onclick="openModal('signup');return false;" style="color:var(--accent);text-decoration:none">Create one</a></p>
+    </div>
+  </div>
+</div>
+
+<script src="/js/loading-ui.js"></script>
+<script>
+// ── CONFIG ──
+const API_BASE = (function(){
+  const stored = localStorage.getItem('more_api_base');
+  if(stored) return stored;
+  if(window._more_MARKETING && window._more_MARKETING.origin) return window._more_MARKETING.origin.replace(/\/$/,'');
+  const host = window.location.hostname;
+  if(host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3001';
+  const metas = document.querySelectorAll('meta[name="more-api"]');
+  for(let i = metas.length - 1; i >= 0; i--){
+    if(metas[i].content) return metas[i].content.replace(/\/$/,'');
+  }
+  return window.location.origin;
+})();
+
+// ── GOOGLE OAUTH CHECK ──
+(async function(){
+  try{
+    const r = await fetch(`${API_BASE}/auth/google`,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(3000)});
+    if(r.status===501){
+      ['btn-google-signup','btn-google-signin'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) el.style.display='none';
+      });
+      ['modal-divider-signup','modal-divider-signin'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) el.style.display='none';
+      });
+    }
+  }catch{}
+})();
+
+// ── NAV SCROLL ──
+const nav = document.getElementById('nav');
+window.addEventListener('scroll',()=>nav.classList.toggle('scrolled',window.scrollY>20),{passive:true});
+
+// ── SMOOTH SCROLL ──
+function scrollTo(id){
+  const el=document.getElementById(id);
+  if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── MODAL ──
+let _mode='signup';
+function openModal(mode='signup'){
+  _mode=mode;
+  const t=document.getElementById('modal-title');
+  const s=document.getElementById('modal-subtitle');
+  // Clear statuses
+  ['modal-signup-status','modal-signin-status'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){el.textContent='';el.className='modal-status';}
+  });
+  // Toggle panels
+  document.getElementById('modal-signup-panel').style.display = mode==='signup' ? '' : 'none';
+  document.getElementById('modal-signin-panel').style.display = mode==='login'  ? '' : 'none';
+  if(mode==='login'){
+    t.textContent='Sign in to More';
+    s.textContent='Welcome back. Enter your credentials to continue.';
+    setTimeout(()=>document.getElementById('modal-signin-email').focus(),100);
+  } else {
+    t.textContent='Create your account';
+    s.textContent='Join More to start designing.';
+    setTimeout(()=>document.getElementById('modal-signup-email').focus(),100);
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+function handleOverlayClick(e){ if(e.target===document.getElementById('modal-overlay')) closeModal(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+
+// ── HELPERS ──
+function setLoading(btnId, textId, loading, label){
+  const btn=document.getElementById(btnId);
+  const txt=document.getElementById(textId);
+  btn.disabled=loading;
+  if(loading){
+    txt.innerHTML='';
+    const sp=document.createElement('div');sp.className='spinner';btn.appendChild(sp);
+  } else {
+    const sp=btn.querySelector('.spinner');if(sp)sp.remove();
+    txt.textContent=label;
+  }
+}
+function setStatus(id, msg, type){
+  const el=document.getElementById(id);
+  el.textContent=msg;
+  el.className='modal-status'+(type?' '+type:'');
+}
+
+// ── SIGNUP ──
+async function handleSignup(){
+  const email=document.getElementById('modal-signup-email').value.trim();
+  const pw=document.getElementById('modal-signup-pw').value;
+  const pw2=document.getElementById('modal-signup-pw2').value;
+  if(!email||!/\S+@\S+\.\S+/.test(email)){setStatus('modal-signup-status','Please enter a valid email address.','error');return;}
+  if(!pw||pw.length<8){setStatus('modal-signup-status','Password must be at least 8 characters.','error');return;}
+  if(pw!==pw2){setStatus('modal-signup-status','Passwords do not match.','error');return;}
+  setLoading('modal-signup-submit','modal-signup-btn-text',true,'');
+  setStatus('modal-signup-status','','');
+  try{
+    const r=await fetch(`${API_BASE}/auth/register`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok){
+      setStatus('modal-signup-status','Account created! Redirecting…','success');
+      if(d.token) localStorage.setItem('more_api_token',d.token);
+      try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
+      if (window.moreBoot) moreBoot.show();
+      window.location.replace('dashboard.html');
+    } else {
+      setStatus('modal-signup-status',d.error||'Something went wrong. Please try again.','error');
+    }
+  }catch{
+    setStatus('modal-signup-status','Cannot reach the More server. Make sure the backend is running.','error');
+  }finally{
+    setLoading('modal-signup-submit','modal-signup-btn-text',false,'Create account');
+  }
+}
+document.getElementById('modal-signup-pw2').addEventListener('keydown',e=>{if(e.key==='Enter')handleSignup();});
+
+// ── SIGNIN ──
+async function handleSignin(){
+  const email=document.getElementById('modal-signin-email').value.trim();
+  const pw=document.getElementById('modal-signin-pw').value;
+  if(!email||!/\S+@\S+\.\S+/.test(email)){setStatus('modal-signin-status','Please enter a valid email address.','error');return;}
+  if(!pw){setStatus('modal-signin-status','Please enter your password.','error');return;}
+  setLoading('modal-signin-submit','modal-signin-btn-text',true,'');
+  setStatus('modal-signin-status','','');
+  try{
+    const r=await fetch(`${API_BASE}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok){
+      setStatus('modal-signin-status','Signed in! Redirecting…','success');
+      if(!d.token){
+        setStatus('modal-signin-status','Sign-in succeeded but no session was returned. Try again.','error');
+      } else {
+        localStorage.setItem('more_api_token',d.token);
+        if (d.user && d.user.name) {
+          try { localStorage.setItem('more_onboarded', '1'); } catch (e) {}
+        }
+        try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
+        if (window.moreBoot) moreBoot.show();
+        window.location.replace('dashboard.html');
+        return;
+      }
+    } else {
+      setStatus('modal-signin-status',d.error||'Invalid email or password.','error');
+    }
+  }catch{
+    setStatus('modal-signin-status','Cannot reach the More server. Make sure the backend is running.','error');
+  }finally{
+    setLoading('modal-signin-submit','modal-signin-btn-text',false,'Sign in');
+  }
+}
+document.getElementById('modal-signin-pw').addEventListener('keydown',e=>{if(e.key==='Enter')handleSignin();});
+
+function signInWithGoogle(){
+  const callback = encodeURIComponent(window.location.origin + '/verify.html?via=google');
+  window.location.href = `${API_BASE}/auth/google?redirect_uri=${callback}`;
+}
+
+// ── SCROLL REVEAL ──
+const ro=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:0.10});
+document.querySelectorAll('.reveal,.feature-cell,.testimonial,.pricing-card').forEach(el=>ro.observe(el));
+
+// ── AD RENDERING ENGINE ──
+// Supported ad types: banner | video | inline | cards
+function embedVideo(vWrap, ad) {
+  if (ad.video_url && (ad.video_url.includes('youtube.com') || ad.video_url.includes('youtu.be') || ad.video_url.includes('vimeo.com'))) {
+    let src = ad.video_url;
+    src = src.replace('watch?v=', 'embed/').replace('youtu.be/', 'www.youtube.com/embed/');
+    if (ad.autoplay) src += (src.includes('?') ? '&' : '?') + 'autoplay=1&mute=1';
+    const iframe = document.createElement('iframe');
+    iframe.src = src;
+    iframe.allowFullscreen = true;
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
+    vWrap.appendChild(iframe);
+  } else if (ad.video_url) {
+    const vid = document.createElement('video');
+    vid.src = ad.video_url;
+    vid.controls = !ad.autoplay;
+    vid.muted = true;
+    vid.autoplay = !!ad.autoplay;
+    vid.loop = !!ad.loop;
+    vid.playsInline = true;
+    vid.setAttribute('playsinline', '');
+    vid.setAttribute('muted', '');
+    vid.setAttribute('autoplay', '');
+    vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+    vWrap.appendChild(vid);
+  }
+}
+
+function renderHeroMedia(ad) {
+  const slot = document.getElementById('ad-slot-hero-media');
+  const fallback = document.getElementById('hero-preview-fallback');
+  if (!slot || !ad) return;
+
+  slot.innerHTML = '';
+  fallback.style.display = 'none';
+
+  if (ad.type === 'video') {
+  const wrap = document.createElement('div');
+  wrap.className = 'ad-hero-wrap';
+  wrap.style.cssText = 'position:absolute;inset:0';
+  if (ad.link_url) {
+    const link = document.createElement('a');
+    link.href = ad.link_url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.style.cssText = 'display:block;width:100%;height:100%';
+    embedVideo(link, ad);
+    wrap.appendChild(link);
+  } else {
+    embedVideo(wrap, ad);
+  }
+  slot.appendChild(wrap);
+  } else if (ad.type === 'banner' && ad.image_url) {
+    const inner = ad.link_url ? document.createElement('a') : document.createElement('div');
+    if (ad.link_url) { inner.href = ad.link_url; inner.target = '_blank'; inner.rel = 'noopener'; }
+    inner.style.cssText = 'display:block;width:100%;height:100%;position:absolute;inset:0';
+    const img = document.createElement('img');
+    img.src = ad.image_url;
+    img.alt = ad.name || 'Advertisement';
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+    inner.appendChild(img);
+    slot.appendChild(inner);
+  } else {
+    fallback.style.display = '';
+    return;
+  }
+}
+
+function renderAd(slotId, ad){
+  const slotKey = slotId.startsWith('ad-slot-') ? slotId : 'ad-slot-' + slotId;
+  if (slotKey === 'ad-slot-hero-media') {
+    renderHeroMedia(ad);
+    return;
+  }
+  const container = document.getElementById(slotKey);
+  if(!container || !ad) return;
+
+  if(ad.type === 'banner'){
+    // Full-width image banner
+    container.innerHTML = '';
+    container.style.display = 'block';
+    const wrap = document.createElement('div');
+    wrap.className = 'ad-banner-container';
+    const banner = document.createElement('div');
+    banner.className = 'ad-banner';
+    const inner = ad.link_url ? document.createElement('a') : document.createElement('div');
+    if(ad.link_url){ inner.href = ad.link_url; inner.target='_blank'; inner.rel='noopener'; }
+    inner.className = 'ad-banner-link';
+    if(ad.image_url){
+      const img = document.createElement('img');
+      img.src = ad.image_url;
+      img.alt = ad.title || 'Advertisement';
+      inner.appendChild(img);
+    }
+    const label = document.createElement('span');
+    label.className = 'ad-label';
+    label.textContent = 'Sponsored';
+    inner.appendChild(label);
+    banner.appendChild(inner);
+    wrap.appendChild(banner);
+    container.appendChild(wrap);
+
+  } else if(ad.type === 'video'){
+    // Video ad (mp4 url or YouTube/Vimeo embed)
+    container.innerHTML = '';
+    container.style.display = 'block';
+    const wrap = document.createElement('div');
+    wrap.className = 'ad-video-container';
+    const vWrap = document.createElement('div');
+    vWrap.className = 'ad-video-wrap';
+    const label = document.createElement('span');
+    label.className = 'ad-video-label';
+    label.textContent = 'Sponsored';
+    vWrap.appendChild(label);
+
+    if(ad.video_url && (ad.video_url.includes('youtube.com') || ad.video_url.includes('youtu.be') || ad.video_url.includes('vimeo.com'))){
+      // Embed iframe
+      let src = ad.video_url;
+      src = src.replace('watch?v=','embed/').replace('youtu.be/','www.youtube.com/embed/');
+      const iframe = document.createElement('iframe');
+      iframe.src = src;
+      iframe.allowFullscreen = true;
+      iframe.allow = 'autoplay; encrypted-media';
+      vWrap.appendChild(iframe);
+    } else if(ad.video_url){
+      const vid = document.createElement('video');
+      vid.src = ad.video_url;
+      vid.controls = true;
+      vid.muted = !!ad.autoplay;
+      vid.autoplay = !!ad.autoplay;
+      vid.loop = !!ad.loop;
+      vid.playsInline = true;
+      vWrap.appendChild(vid);
+    }
+    wrap.appendChild(vWrap);
+    container.appendChild(wrap);
+
+  } else if(ad.type === 'inline'){
+    // Inline content ad (text left, image right)
+    container.innerHTML = '';
+    container.style.display = 'block';
+    const wrap = document.createElement('div');
+    wrap.className = 'ad-inline-container';
+    const inline = document.createElement('div');
+    inline.className = 'ad-inline' + (ad.image_side === 'left' ? ' reverse' : '');
+    inline.style.position = 'relative';
+
+    const body = document.createElement('div');
+    body.className = 'ad-inline-body';
+    if(ad.eyebrow){
+      const ey = document.createElement('div');
+      ey.className = 'ad-inline-eyebrow';
+      ey.textContent = ad.eyebrow;
+      body.appendChild(ey);
+    }
+    const title = document.createElement('div');
+    title.className = 'ad-inline-title';
+    title.textContent = ad.title || '';
+    body.appendChild(title);
+    if(ad.description){
+      const sub = document.createElement('div');
+      sub.className = 'ad-inline-sub';
+      sub.textContent = ad.description;
+      body.appendChild(sub);
+    }
+    if(ad.cta_label && ad.link_url){
+      const cta = document.createElement('a');
+      cta.className = 'ad-inline-cta';
+      cta.href = ad.link_url;
+      cta.target = '_blank';
+      cta.rel = 'noopener';
+      cta.textContent = ad.cta_label;
+      body.appendChild(cta);
+    }
+
+    const imgWrap = document.createElement('div');
+    imgWrap.style.cssText = 'overflow:hidden;position:relative';
+    if(ad.image_url){
+      const img = document.createElement('img');
+      img.src = ad.image_url;
+      img.alt = ad.title || '';
+      img.className = 'ad-inline-img';
+      imgWrap.appendChild(img);
+    }
+    const adLabel = document.createElement('span');
+    adLabel.className = 'ad-label';
+    adLabel.textContent = 'Sponsored';
+    inline.appendChild(adLabel);
+
+    if(ad.image_side === 'left'){
+      inline.appendChild(imgWrap);
+      inline.appendChild(body);
+    } else {
+      inline.appendChild(body);
+      inline.appendChild(imgWrap);
+    }
+    wrap.appendChild(inline);
+    container.appendChild(wrap);
+
+  } else if(ad.type === 'cards'){
+    // Sponsored card grid
+    container.innerHTML = '';
+    if(!ad.cards || !ad.cards.length) return;
+    container.style.display = 'block';
+    const wrap = document.createElement('div');
+    wrap.className = 'ad-cards-container';
+    const label = document.createElement('div');
+    label.className = 'ad-cards-label';
+    label.textContent = 'Sponsored';
+    wrap.appendChild(label);
+    const grid = document.createElement('div');
+    grid.className = 'ad-cards-grid';
+    ad.cards.forEach(card=>{
+      const c = document.createElement('a');
+      c.className = 'ad-card';
+      c.href = card.link_url || '#';
+      c.target = '_blank';
+      c.rel = 'noopener';
+      if(card.image_url){
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'ad-card-img';
+        const img = document.createElement('img');
+        img.src = card.image_url;
+        img.alt = card.title || '';
+        imgWrap.appendChild(img);
+        c.appendChild(imgWrap);
+      }
+      const body = document.createElement('div');
+      body.className = 'ad-card-body';
+      if(card.sponsor){
+        const sp = document.createElement('div');
+        sp.className = 'ad-card-sponsor';
+        sp.textContent = card.sponsor;
+        body.appendChild(sp);
+      }
+      const t = document.createElement('div');
+      t.className = 'ad-card-title';
+      t.textContent = card.title || '';
+      body.appendChild(t);
+      if(card.description){
+        const d = document.createElement('div');
+        d.className = 'ad-card-sub';
+        d.textContent = card.description;
+        body.appendChild(d);
+      }
+      c.appendChild(body);
+      grid.appendChild(c);
+    });
+    wrap.appendChild(grid);
+    container.appendChild(wrap);
+  }
+}
+
+// ── LOAD ADVERTISEMENTS (from admin API) ──
+async function loadAdvertisements(){
+  try{
+    const r = await fetch(`${API_BASE}/advertisements`, {signal: AbortSignal.timeout(5000)});
+    if(!r.ok) return;
+    const data = await r.json();
+    const ads = data.advertisements || [];
+    const bySlot = {};
+    ads.filter(a => a.active).forEach(ad => {
+      const key = ad.slot || 'mid';
+      if (!bySlot[key]) bySlot[key] = ad;
+    });
+    Object.entries(bySlot).forEach(([slot, ad]) => renderAd(slot, ad));
+  } catch { /* silent — backend may not be running */ }
+}
+
+// ── LOAD ANNOUNCEMENTS ──
+async function loadAnnouncements(){
+  const bar = document.getElementById('ann-bar');
+  const textEl = document.getElementById('ann-text');
+  const ctaEl = document.getElementById('ann-cta');
+  const dismissBtn = document.getElementById('ann-dismiss');
+  try{
+    const token = localStorage.getItem('more_api_token');
+    const headers = token ? {Authorization:`Bearer ${token}`} : {};
+    const r = await fetch(`${API_BASE}/announcements?page=landing`, {headers, signal: AbortSignal.timeout(4000)});
+    if(!r.ok) return;
+    const data = await r.json();
+    const anns = (data.announcements||[]).filter(a=>a.active!==false);
+    if(!anns.length) return;
+    const ann = anns[0];
+    const dismissKey = `more_ann_dismissed_${ann.id}`;
+    if(localStorage.getItem(dismissKey)) return;
+
+    const plain = ann.message || ann.body || ann.title || '';
+    if (ann.body_html) {
+      textEl.innerHTML = `<span class="ann-body-html">${ann.body_html}</span>`;
+    } else {
+      textEl.textContent = plain;
+    }
+    if(ann.cta_label && ann.cta_url){
+      ctaEl.textContent = ann.cta_label;
+      ctaEl.href = ann.cta_url;
+      ctaEl.style.display = 'inline';
+    } else {
+      ctaEl.style.display = 'none';
+    }
+    const style = ann.style || ann.type || 'info';
+    bar.className = `visible style-${style}`;
+    if (ann.emergency || style === 'emergency') {
+      dismissBtn.style.display = 'none';
+    } else if (ann.dismissible === false) {
+      dismissBtn.style.display = 'none';
+    } else {
+      dismissBtn.style.display = '';
+    }
+    document.getElementById('hero-section').style.paddingTop = `calc(58px + 42px + 32px)`;
+    dismissBtn.onclick = async ()=>{
+      bar.style.transition = 'opacity 220ms ease';
+      bar.style.opacity = '0';
+      setTimeout(()=>{ bar.classList.remove('visible'); bar.style.opacity=''; }, 240);
+      document.getElementById('hero-section').style.paddingTop = '';
+      localStorage.setItem(dismissKey, '1');
+      if(token && ann.id){
+        try{ await fetch(`${API_BASE}/announcements/${ann.id}/dismiss`,{method:'POST',headers:{Authorization:`Bearer ${token}`}}); }catch{}
+      }
+    };
+  } catch {}
+}
+
+// ── LOAD LIVE STATS ──
+function applyPublicStats(d){
+  function fmt(n){ if(n>=1000) return (n/1000).toFixed(1).replace(/\.0$/,'')+'k'; return String(n); }
+  if(d.users != null) document.getElementById('stat-users').textContent = fmt(d.users);
+  if(d.files != null) document.getElementById('stat-files').textContent = fmt(d.files);
+  if(d.countries != null) {
+    const cEl = document.getElementById('stat-countries');
+    if (cEl) cEl.textContent = d.countries > 0 ? String(d.countries) : '—';
+  }
+}
+
+async function fetchPublicStats(){
+  const urls = [`${API_BASE}/stats/public`, '/uploads/public-stats.json'];
+  for (const url of urls) {
+    try {
+      const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d && (d.users != null || d.files != null)) return d;
+    } catch {}
+  }
+  return null;
+}
+
+async function loadStats(){
+  ['stat-users','stat-files'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = '<span class="sv-skel" style="display:inline-block;width:48px;height:22px;border-radius:4px"></span>';
+  });
+  const d = await fetchPublicStats();
+  if (d) {
+    applyPublicStats(d);
+    return;
+  }
+  ['stat-users','stat-files'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.textContent = '—';
+  });
+}
+
+async function loadPublicTemplates() {
+  const grid = document.getElementById('public-templates-grid');
+  if (!grid) return;
+  if (typeof LoadingUI !== 'undefined') {
+    grid.innerHTML = LoadingUI.templateGrid(3);
+  }
+  try {
+    const r = await fetch(`${API_BASE}/templates`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error('fetch failed');
+    const data = await r.json();
+    const items = (data.templates || []).slice(0, 6);
+    if (!items.length) {
+      grid.innerHTML = [
+        { name: 'Daily newspaper', category: 'Megstudio', description: 'Front page + sports + opinion + classifieds', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
+        { name: 'Feature magazine', category: 'Megstudio', description: 'Cover, contents, feature article, photo spread', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
+        { name: 'Northline — SaaS Analytics', category: 'SaaS', description: '5-page product site: landing, product, pricing, signup, dashboard', href: 'login.html?mode=signup&redirect=templates.html' },
+        { name: 'Landing page', category: 'Design', description: 'Hero, features, and CTA sections', href: 'login.html?mode=signup' },
+        { name: 'Portfolio', category: 'Design', description: 'Showcase work with gallery layouts', href: 'login.html?mode=signup' },
+        { name: 'Newsletter', category: 'Megstudio', description: 'Multi-page digest layout', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
+        { name: 'Magazine starter', category: 'MegStudio', description: 'Editorial layouts ready to ship', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
+      ].map(t => `<a class="template-card reveal" href="${t.href}" style="text-decoration:none;color:inherit">
+        <div class="template-card-preview"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+        <div class="template-card-body"><div class="template-card-cat">${t.category}</div><div class="template-card-name">${t.name}</div><div class="template-card-desc">${t.description}</div></div></a>`).join('');
+      document.querySelectorAll('#public-templates-grid .reveal').forEach(el => ro.observe(el));
+      return;
+    }
+    grid.innerHTML = items.map(t => {
+      // Always open the library — auth is enforced when using a template, not when browsing.
+      const href = `templates.html#${encodeURIComponent(t.id)}`;
+      const preview = t.preview_url
+        ? `<img src="${t.preview_url}" alt="" loading="lazy">`
+        : '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>';
+      return `<a class="template-card reveal" href="${href}" style="text-decoration:none;color:inherit">
+        <div class="template-card-preview">${preview}</div>
+        <div class="template-card-body">
+          <div class="template-card-cat">${t.category || 'General'}</div>
+          <div class="template-card-name">${t.name}</div>
+          ${t.description ? `<div class="template-card-desc">${t.description}</div>` : ''}
+        </div>
+      </a>`;
+    }).join('');
+    document.querySelectorAll('#public-templates-grid .reveal').forEach(el => ro.observe(el));
+  } catch {
+    grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--text-tertiary);font-size:14px">Could not load templates. <a href="templates.html">Browse templates</a></p>';
+  }
+}
+
+// ── AUTH SESSION CHECK ──
+async function checkSession(){
+  const token = localStorage.getItem('more_api_token');
+  if(!token) return;
+  try{
+    const r = await fetch(`${API_BASE}/auth/me`,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(4000)});
+    if(r.ok){
+      const data = await r.json().catch(()=>({}));
+      const user = data.user || data;
+      const actions = document.getElementById('nav-actions');
+      if(actions && user){
+        const name = user.name || user.email || 'Account';
+        actions.innerHTML = `
+          <a href="community.html" style="font-size:13px;color:var(--text-secondary);text-decoration:none;padding:6px 10px">Library</a>
+          <a href="dashboard.html" style="font-size:13px;color:var(--text-secondary);text-decoration:none;padding:6px 10px">${name}</a>
+          <a href="dashboard.html" style="background:var(--accent);color:#fff;font-size:13px;font-weight:500;padding:6px 18px;border-radius:var(--r-sm);display:inline-block;text-decoration:none">Open More</a>
+        `;
+      }
+    } else if(r.status === 401 || r.status === 403) {
+      // Only clear on auth failure — keep token on 5xx / outages
+      localStorage.removeItem('more_api_token');
+    }
+  } catch {}
+}
+
+// ── MAGIC LINK CALLBACK ──
+// If the landing page receives an auth_token (e.g. email client strips
+// the path and drops the user here), hand it off to verify.html which
+// owns the full verification flow and UX.
+(function(){
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('auth_token');
+  if(!token) return;
+  // Preserve any other query params and forward
+  window.location.replace('verify.html?' + params.toString());
+})();
+
+// ── INIT ──
+checkSession();
+loadAnnouncements();
+loadStats();
+loadAdvertisements();
+loadPublicTemplates();
+</script>
+<script src="/js/cookie-consent.js"></script>
+</body>
+</html>

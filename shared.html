@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More — Shared File</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<link rel="stylesheet" href="/css/loading.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F5F5F5;--surface-3:#EEEEEE;
+  --surface-hover:#ECEAE4;--border:rgba(0,0,0,0.07);--border-md:rgba(0,0,0,0.11);
+  --border-strong:rgba(0,0,0,0.18);
+  --text-primary:#18180F;--text-secondary:#5C5A52;--text-tertiary:#9C9A91;
+  --accent:#000000;--accent-hover:#262626;--accent-dim:#F5F5F5;--accent-text:#000000;
+  --success:#15803D;--success-dim:#DCFCE7;--success-text:#166534;
+  --danger:#B91C1C;--danger-dim:#FEE2E2;--danger-text:#991B1B;
+  --font:'Geist','Helvetica Neue',Arial,sans-serif;
+  --serif:'Fraunces',Georgia,serif;
+  --radius-sm:5px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.06);--shadow-md:0 2px 10px rgba(0,0,0,0.08);
+  --shadow-lg:0 4px 24px rgba(0,0,0,0.12);--transition:140ms ease;
+}
+html,body{height:100%;background:var(--bg);font-family:var(--font);color:var(--text-primary);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:50px;z-index:100;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:16px}
+.topbar-brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--text-primary);flex-shrink:0}
+.topbar-brand-icon{width:22px;height:22px}
+.topbar-brand-name{font-size:14px;font-weight:600;letter-spacing:-0.01em}
+.topbar-center{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+.topbar-file-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
+.topbar-badge{font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;background:var(--surface-3);color:var(--text-tertiary);padding:2px 8px;border-radius:20px;flex-shrink:0}
+.topbar-badge.view{background:var(--accent-dim);color:var(--accent-text)}
+.topbar-badge.edit{background:var(--success-dim);color:var(--success-text)}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:0 14px;height:32px;border-radius:var(--radius-md);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all var(--transition);white-space:nowrap;text-decoration:none}
+.btn-primary{background:var(--text-primary);color:#fff}
+.btn-primary:hover{opacity:0.85}
+.btn-secondary{background:var(--surface);color:var(--text-primary);border:1px solid var(--border-md)}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--border-strong)}
+
+/* ── MAIN LAYOUT ── */
+.page{padding-top:50px;min-height:100vh;display:flex;flex-direction:column}
+.viewer-wrap{flex:1;display:flex;align-items:stretch}
+
+/* ── PREVIEW AREA ── */
+.preview-area{flex:1;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;min-height:calc(100vh - 50px)}
+.preview-canvas{background:#2C2C2C;border-radius:var(--radius-lg);box-shadow:0 8px 48px rgba(0,0,0,0.28);overflow:hidden;position:relative;transition:all 0.3s ease}
+.preview-canvas img{display:block;max-width:100%;height:auto}
+.preview-placeholder{width:720px;max-width:calc(100vw - 80px);aspect-ratio:16/10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:rgba(255,255,255,0.2)}
+.preview-placeholder svg{opacity:0.4}
+.preview-placeholder-text{font-size:13px}
+
+/* ── INFO PANEL (right side) ── */
+.info-panel{width:280px;flex-shrink:0;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;max-height:calc(100vh - 50px);position:sticky;top:50px}
+.info-section{padding:20px;border-bottom:1px solid var(--border)}
+.info-section:last-child{border-bottom:none}
+.info-label{font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:10px}
+.info-title{font-family:var(--serif);font-size:22px;font-weight:300;line-height:1.2;letter-spacing:-0.3px;margin-bottom:6px}
+.info-meta-row{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-tertiary)}
+.info-avatar{width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:8px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.info-stat-row{display:flex;gap:16px;margin-top:14px}
+.info-stat{display:flex;flex-direction:column;gap:2px}
+.info-stat-num{font-size:16px;font-weight:600;letter-spacing:-0.3px}
+.info-stat-label{font-size:11px;color:var(--text-tertiary)}
+.info-access-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;display:flex;align-items:flex-start;gap:10px}
+.info-access-icon{flex-shrink:0;margin-top:1px;color:var(--text-tertiary)}
+.info-access-title{font-size:13px;font-weight:500;margin-bottom:2px}
+.info-access-desc{font-size:12px;color:var(--text-secondary);line-height:1.5}
+.info-actions{display:flex;flex-direction:column;gap:8px}
+.btn-full{width:100%;justify-content:center}
+.btn-icon{gap:7px}
+.info-pages{display:flex;flex-direction:column;gap:6px}
+.page-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:var(--radius-md);cursor:pointer;transition:background var(--transition)}
+.page-item:hover{background:var(--surface-2)}
+.page-item.active{background:var(--accent-dim)}
+.page-thumb{width:44px;height:32px;background:var(--surface-3);border-radius:4px;flex-shrink:0;overflow:hidden;border:1px solid var(--border)}
+.page-thumb-inner{width:100%;height:100%;background:#2C2C2C}
+.page-name{font-size:12px;font-weight:500;color:var(--text-primary)}
+.page-item.active .page-name{color:var(--accent-text)}
+.page-num{font-size:11px;color:var(--text-tertiary);margin-left:auto}
+
+/* ── STATES ── */
+.state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:60px 32px;flex:1;min-height:calc(100vh - 50px)}
+.state-icon{width:56px;height:56px;border-radius:var(--radius-xl);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.state-icon.loading{background:var(--surface-3);animation:pulse 1.4s ease infinite}
+.state-icon.error{background:var(--danger-dim)}
+.state-icon.expired{background:var(--surface-3)}
+.state-title{font-family:var(--serif);font-size:26px;font-weight:300;letter-spacing:-0.3px}
+.state-sub{font-size:14px;color:var(--text-secondary);max-width:340px;line-height:1.7}
+.state-spinner{width:28px;height:28px;border:2px solid var(--border-md);border-top-color:var(--text-primary);border-radius:50%;animation:spin 0.7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+
+/* ── SKELETON ── */
+.skel{background:var(--surface-3);border-radius:4px;animation:pulse 1.4s ease infinite}
+
+/* ── COPY TOAST ── */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text-primary);color:#fff;padding:10px 18px;border-radius:var(--radius-md);font-size:13px;font-weight:500;z-index:600;opacity:0;transition:opacity 0.2s ease,transform 0.2s ease;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── SIGN-IN NUDGE ── */
+.signin-nudge{background:var(--surface);border-top:1px solid var(--border);padding:16px 20px;display:flex;align-items:center;gap:12px}
+.nudge-text{flex:1;font-size:13px;color:var(--text-secondary);line-height:1.5}
+.nudge-text strong{color:var(--text-primary);font-weight:600}
+
+@media(max-width:768px){
+  .info-panel{display:none}
+  .preview-placeholder{width:calc(100vw - 32px)}
+  .topbar-file-name{max-width:160px}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a class="topbar-brand" href="index.html">
+    <svg class="topbar-brand-icon" viewBox="0 0 24 24" fill="none">
+      <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
+    </svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+
+  <div class="topbar-center" id="topbarCenter" style="display:none">
+    <span class="topbar-file-name" id="topbarFileName">—</span>
+    <span class="topbar-badge view" id="topbarBadge">View only</span>
+  </div>
+
+  <div class="topbar-right">
+    <button class="btn btn-secondary" id="btnCopyLink" onclick="copyLink()" style="display:none">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="8" height="8" rx="1.5"/><path d="M10 6V4a1.5 1.5 0 00-1.5-1.5h-6A1.5 1.5 0 001 4v6A1.5 1.5 0 002.5 11.5H4"/></svg>
+      Copy link
+    </button>
+    <a class="btn btn-primary" href="index.html" id="btnSignIn">
+      Sign in to More
+    </a>
+  </div>
+</header>
+
+<!-- PAGE BODY -->
+<div class="page">
+
+  <!-- LOADING STATE -->
+  <div class="state" id="stateLoading">
+    <div class="state-icon loading" style="background:transparent">
+      <div class="state-spinner"></div>
+    </div>
+    <p style="font-size:13px;color:var(--text-tertiary)">Loading shared file…</p>
+  </div>
+
+  <!-- ERROR STATE -->
+  <div class="state" id="stateError" style="display:none">
+    <div class="state-icon error">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    </div>
+    <h2 class="state-title">Link not found</h2>
+    <p class="state-sub" id="errorMsg">This share link doesn't exist or may have been revoked by the owner.</p>
+    <a class="btn btn-primary" href="index.html">Go to more</a>
+  </div>
+
+  <!-- EXPIRED STATE -->
+  <div class="state" id="stateExpired" style="display:none">
+    <div class="state-icon expired">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+    <h2 class="state-title">Link expired</h2>
+    <p class="state-sub">This share link has expired. Ask the file owner to send you a new link.</p>
+    <a class="btn btn-secondary" href="index.html">Go to more</a>
+  </div>
+
+  <!-- FILE VIEWER -->
+  <div class="viewer-wrap" id="viewerWrap" style="display:none">
+    <div class="preview-area" id="previewArea">
+      <div class="preview-canvas" id="previewCanvas">
+        <div class="preview-placeholder" id="previewPlaceholder">
+          <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+            <rect x="6" y="10" width="36" height="28" rx="3" fill="rgba(255,255,255,0.08)"/>
+            <rect x="12" y="16" width="10" height="10" rx="1.5" fill="rgba(255,255,255,0.15)"/>
+            <rect x="26" y="16" width="10" height="3" rx="1" fill="rgba(255,255,255,0.15)"/>
+            <rect x="26" y="22" width="7" height="3" rx="1" fill="rgba(255,255,255,0.1)"/>
+            <rect x="12" y="30" width="24" height="3" rx="1" fill="rgba(255,255,255,0.1)"/>
+          </svg>
+          <span class="preview-placeholder-text">No preview available</span>
+        </div>
+        <img id="previewImg" style="display:none;max-width:720px;max-height:70vh;width:auto;height:auto" alt="File preview">
+      </div>
+    </div>
+
+    <aside class="info-panel" id="infoPanel">
+      <!-- File info -->
+      <div class="info-section">
+        <div class="info-label">Shared file</div>
+        <h1 class="info-title" id="panelFileName">
+          <span class="skel" style="display:inline-block;width:160px;height:22px"></span>
+        </h1>
+        <div class="info-meta-row">
+          <div class="info-avatar" id="ownerAvatar">?</div>
+          <span id="ownerName" style="color:var(--text-secondary)">—</span>
+          <span>·</span>
+          <span id="updatedAt">—</span>
+        </div>
+        <div class="info-stat-row" id="statsRow" style="display:none">
+          <div class="info-stat">
+            <span class="info-stat-num" id="statPages">—</span>
+            <span class="info-stat-label">Pages</span>
+          </div>
+          <div class="info-stat">
+            <span class="info-stat-num" id="statComps">—</span>
+            <span class="info-stat-label">Components</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Access level -->
+      <div class="info-section">
+        <div class="info-label">Access</div>
+        <div class="info-access-box" id="accessBox">
+          <div class="info-access-icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7H4a1 1 0 00-1 1v5a1 1 0 001 1h8a1 1 0 001-1V8a1 1 0 00-1-1z"/><path d="M5 7V5a3 3 0 016 0v2"/></svg>
+          </div>
+          <div>
+            <div class="info-access-title" id="accessTitle">View only</div>
+            <div class="info-access-desc" id="accessDesc">You can view and inspect this file. Sign in to duplicate it to your workspace.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="info-section">
+        <div class="info-label">Actions</div>
+        <div class="info-actions">
+          <button class="btn btn-primary btn-full btn-icon" onclick="duplicateFile()">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="8" height="8" rx="1.5"/><path d="M10 6V4a1.5 1.5 0 00-1.5-1.5h-6A1.5 1.5 0 001 4v6A1.5 1.5 0 002.5 11.5H4"/></svg>
+            Duplicate to my workspace
+          </button>
+          <button class="btn btn-secondary btn-full btn-icon" onclick="copyLink()">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6a4 4 0 010 5.656l-1.414 1.415a4 4 0 01-5.657-5.657L4.343 6"/><path d="M6 10a4 4 0 010-5.656L7.414 2.93a4 4 0 015.657 5.657L11.657 10"/></svg>
+            Copy share link
+          </button>
+        </div>
+      </div>
+
+      <!-- Pages list -->
+      <div class="info-section" id="pagesList" style="display:none">
+        <div class="info-label">Pages</div>
+        <div class="info-pages" id="pagesListInner"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- SIGN-IN NUDGE (bottom bar for unauthenticated) -->
+  <div class="signin-nudge" id="signinNudge" style="display:none">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C5A52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z"/></svg>
+    <p class="nudge-text"><strong>Sign in to More</strong> to duplicate this file, leave comments, and collaborate with your team.</p>
+    <a class="btn btn-primary" href="index.html">Sign in</a>
+  </div>
+
+</div><!-- /.page -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const API_BASE = (window._ENV_API_BASE || 'http://localhost:3001').replace(/\/$/, '');
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function show(id)  { document.getElementById(id).style.display = ''; }
+function hide(id)  { document.getElementById(id).style.display = 'none'; }
+function flex(id)  { document.getElementById(id).style.display = 'flex'; }
+function set(id, v){ document.getElementById(id).textContent = v; }
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function relativeTime(isoStr) {
+  const diff = Date.now() - new Date(isoStr);
+  const m = Math.floor(diff / 60000);
+  const h = Math.floor(m / 60);
+  const d = Math.floor(h / 24);
+  if (d > 30) return new Date(isoStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  if (d > 1) return `${d} days ago`;
+  if (d === 1) return 'Yesterday';
+  if (h > 1) return `${h} hours ago`;
+  if (m > 1) return `${m} minutes ago`;
+  return 'Just now';
+}
+
+// ── Auth check ───────────────────────────────────────────────────────────────
+let _isAuthed = false;
+async function checkAuth() {
+  try {
+    const r = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' });
+    if (r.ok) { _isAuthed = true; }
+  } catch { /* offline / no auth */ }
+}
+
+// ── Load shared file ──────────────────────────────────────────────────────────
+function getToken() {
+  // Token comes from path: /shared/<token>  OR  ?token=<token>
+  const pathMatch = location.pathname.match(/\/shared\/([^/]+)/);
+  if (pathMatch) return pathMatch[1];
+  return new URLSearchParams(location.search).get('token') || '';
+}
+
+let _shareData = null;
+
+async function loadShared() {
+  const token = getToken();
+  if (!token) {
+    showError('No share token found in this URL.');
+    return;
+  }
+
+  await checkAuth();
+
+  try {
+    const res = await fetch(`${API_BASE}/shared/${encodeURIComponent(token)}`, {
+      credentials: 'include',
+    });
+
+    if (res.status === 404 || res.status === 403) {
+      hide('stateLoading');
+      flex('stateError');
+      return;
+    }
+    if (res.status === 410) {
+      hide('stateLoading');
+      flex('stateExpired');
+      return;
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    _shareData = await res.json();
+    renderViewer(_shareData);
+
+  } catch (err) {
+    showError(err.message || 'Could not load this file.');
+  }
+}
+
+function showError(msg) {
+  hide('stateLoading');
+  flex('stateError');
+  set('errorMsg', msg);
+}
+
+function renderViewer(data) {
+  const file  = data.file  || data;
+  const owner = file.owner || data.owner || {};
+  const share = data.share || {};
+  const access = data.can_edit ? 'edit' : (share.role || 'view');
+  const canvas = file.data || null;
+  const isMeg = canvas && canvas.product === 'megstudio';
+  const isWriter = canvas && canvas.product === 'writer';
+
+  document.getElementById('topbarFileName').textContent = file.name || 'Untitled';
+  const badge = document.getElementById('topbarBadge');
+  badge.textContent = access === 'edit' ? 'Can edit' : 'View only';
+  badge.className = 'topbar-badge ' + (access === 'edit' ? 'edit' : 'view');
+  flex('topbarCenter');
+  show('btnCopyLink');
+  document.title = `${file.name || 'Shared file'} — More`;
+
+  document.getElementById('panelFileName').textContent = file.name || 'Untitled';
+  const ownerName = owner.name || 'Unknown';
+  const initials = ownerName.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  document.getElementById('ownerAvatar').textContent = initials;
+  document.getElementById('ownerName').textContent = ownerName;
+  document.getElementById('updatedAt').textContent = file.updated_at ? relativeTime(file.updated_at) : '';
+
+  const pageCount = isMeg && canvas.pages ? canvas.pages.length : (Array.isArray(file.pages) ? file.pages.length : null);
+  if (pageCount) {
+    set('statPages', pageCount);
+    set('statComps', isMeg ? (canvas.pages.reduce((n,p)=>n+(p.blocks||[]).length,0)) : '—');
+    flex('statsRow');
+  }
+
+  if (access === 'edit') {
+    set('accessTitle', 'Can edit');
+    set('accessDesc', 'You have edit access. Sign in to open this file and make changes.');
+  }
+
+  const token = getToken();
+  const previewArea = document.getElementById('previewArea');
+  const previewCanvas = document.getElementById('previewCanvas');
+
+  if (isMeg && token) {
+    hide('previewPlaceholder');
+    hide('previewImg');
+    previewCanvas.style.background = 'transparent';
+    previewCanvas.style.boxShadow = 'none';
+    previewCanvas.innerHTML = `<iframe title="Magazine preview" src="${API_BASE}/shared/${encodeURIComponent(token)}/preview" style="width:100%;min-width:720px;height:75vh;border:0;border-radius:12px;background:#e5e5e5"></iframe>`;
+    const actions = document.querySelector('.info-actions');
+    if (actions && !document.getElementById('btnMegPdf')) {
+      actions.insertAdjacentHTML('beforeend',
+        `<a class="btn btn-secondary btn-full" id="btnMegReader" href="readly/read?token=${encodeURIComponent(token)}" target="_blank">Open on Readly</a>` +
+        `<a class="btn btn-secondary btn-full" id="btnMegPdf" href="${API_BASE}/shared/${encodeURIComponent(token)}/pdf" target="_blank">Download PDF</a>` +
+        `<a class="btn btn-secondary btn-full" href="${API_BASE}/shared/${encodeURIComponent(token)}/epub" target="_blank">Download EPUB</a>`
+      );
+    }
+  } else if (isWriter && canvas) {
+    hide('previewPlaceholder');
+    hide('previewImg');
+    previewCanvas.style.background = '#fff';
+    previewCanvas.style.boxShadow = '0 8px 28px rgba(17,24,39,.08)';
+    previewCanvas.style.padding = '28px 32px';
+    previewCanvas.style.maxWidth = '720px';
+    previewCanvas.style.margin = '0 auto';
+    const title = (canvas.meta && canvas.meta.title) || file.name || 'Document';
+    const blocks = (canvas.content || []).slice(0, 40).map(function (b) {
+      if (!b) return '';
+      if (b.type === 'heading') return '<h' + Math.min(3, b.level || 1) + ' style="margin:12px 0 6px;font-family:Georgia,serif">' + escHtml(b.text || '') + '</h' + Math.min(3, b.level || 1) + '>';
+      if (b.type === 'listItem') return '<p style="margin:4px 0 4px 1em">• ' + escHtml(b.text || '') + '</p>';
+      if (b.type === 'table') return '<p style="color:#6b7280;font-size:13px">[Table]</p>';
+      if (b.type === 'chart') return '<p style="color:#6b7280;font-size:13px">[Chart] ' + escHtml(b.title || '') + '</p>';
+      if (b.type === 'figure' && b.src) return '<img src="' + escHtml(b.src) + '" alt="" style="max-width:100%;margin:10px 0"/>';
+      if (b.type === 'qr' || b.type === 'stamp' || b.type === 'signature' || b.type === 'field') {
+        return '<p style="color:#6b7280;font-size:13px">[' + escHtml(b.type) + ']</p>';
+      }
+      if (b.type === 'pageBreak') return '<hr style="border:none;border-top:1px dashed #d1d5db;margin:16px 0"/>';
+      return '<p style="margin:0 0 10px;line-height:1.55;color:#374151">' + escHtml(b.text || '') + '</p>';
+    }).join('');
+    previewCanvas.innerHTML = '<h1 style="font-family:Georgia,serif;font-size:28px;margin:0 0 16px">' + escHtml(title) + '</h1>' + blocks;
+    const actions = document.querySelector('.info-actions');
+    if (actions && !document.getElementById('btnWriterOpen') && _isAuthed) {
+      actions.insertAdjacentHTML('beforeend',
+        `<button class="btn btn-secondary btn-full" id="btnWriterOpen" type="button">Open in Writer</button>`
+      );
+      document.getElementById('btnWriterOpen').onclick = function () { duplicateFile(); };
+    }
+  } else if (file.thumbnail || data.thumbnail) {
+    const img = document.getElementById('previewImg');
+    img.src = file.thumbnail || data.thumbnail;
+    img.style.display = 'block';
+    hide('previewPlaceholder');
+  }
+
+  if (isMeg && canvas.pages && canvas.pages.length > 1) {
+    const container = document.getElementById('pagesListInner');
+    container.innerHTML = '';
+    canvas.pages.forEach((pg, i) => {
+      const item = document.createElement('div');
+      item.className = 'page-item' + (i === 0 ? ' active' : '');
+      item.innerHTML = `<div class="page-thumb"><div class="page-thumb-inner"></div></div><span class="page-name">${pg.name || `Page ${i + 1}`}</span><span class="page-num">${i + 1}</span>`;
+      container.appendChild(item);
+    });
+    show('pagesList');
+  }
+
+  hide('stateLoading');
+  flex('viewerWrap');
+  if (!_isAuthed) { flex('signinNudge'); hide('btnSignIn'); } else { hide('btnSignIn'); }
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+async function duplicateFile() {
+  if (!_isAuthed) {
+    // Redirect to sign-in, then return here after auth
+    const returnUrl = encodeURIComponent(location.href);
+    window.location.href = `index.html?redirect=${returnUrl}`;
+    return;
+  }
+  const shareToken = getToken();
+  const authToken = localStorage.getItem('more_api_token') || '';
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = 'Bearer ' + authToken;
+    const res = await fetch(`${API_BASE}/shared/${encodeURIComponent(shareToken)}/duplicate`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: headers,
+    });
+    if (!res.ok) throw new Error('Failed to duplicate');
+    const { file } = await res.json();
+    showToast('File duplicated to your workspace!');
+    setTimeout(() => {
+      const kind = file.kind || '';
+      if (kind === 'writer') window.location.href = `writer.html#file=${file.id}`;
+      else if (kind === 'megstudio') window.location.href = `megstudio.html#file=${file.id}`;
+      else if (kind === 'photolab') window.location.href = `photolab.html#file=${file.id}`;
+      else if (kind === 'flowmap') window.location.href = `megstudio.html#file=${file.id}`;
+      else if (kind === 'codebridge') window.location.href = `codebridge.html#file=${file.id}`;
+      else window.location.href = `app.html?file=${file.id}`;
+    }, 1000);
+  } catch {
+    showToast('Could not duplicate — try signing in first.');
+  }
+}
+
+function copyLink() {
+  navigator.clipboard.writeText(location.href).then(() => {
+    showToast('Link copied!');
+  }).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea');
+    ta.value = location.href;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast('Link copied!');
+  });
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+loadShared();
+</script>
+</body>
+</html>

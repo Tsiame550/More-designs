@@ -1,0 +1,154 @@
+/**
+ * planLimits.js — Plan tiers, file limits, default storage quotas
+ */
+
+'use strict';
+
+const db = require('./db');
+const { getUserQuota, formatBytes } = require('./userStorage');
+const { PLAN_FEATURES, normalizePlan } = require('./planFeatures');
+const { fileLimitError } = require('./planCopy');
+const { isBillingDisabled, bypassPlan } = require('./billingBypass');
+
+const PLAN_META = {
+  free: {
+    label: 'Free',
+    files: 3,
+    default_quota_bytes: 100 * 1024 * 1024,
+    features: ['Canvas & layers', 'HTML/CSS export', 'Cloud autosave'],
+  },  pro: {
+    label: 'Pro',
+    files: null,
+    default_quota_bytes: 5 * 1024 * 1024 * 1024,
+    features: ['Unlimited projects', 'React export', 'AI assistant', 'Version history'],
+  },
+  team: {
+    label: 'Team',
+    files: null,
+    default_quota_bytes: 20 * 1024 * 1024 * 1024,
+    features: ['Everything in Pro', 'Shared libraries', 'Team seats', 'Priority support'],
+  },
+};
+
+/** Tool workspaces (Megstudio, Photolab, etc.) have their own file cap on free tier. */
+const TOOL_KINDS = ['megstudio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
+
+function isToolKind(kind) {
+  return TOOL_KINDS.includes(kind);
+}
+
+function fileLimitForPlan(plan) {
+  const meta = PLAN_META[normalizePlan(plan)];
+  return meta.files;
+}
+
+async function countOwnedFilesForLimit(userId, kind) {
+  const fileKind = isToolKind(kind) ? kind : 'design';
+  if (isToolKind(fileKind)) {
+    const row = await db.get(
+      `SELECT COUNT(*)::int AS n FROM files
+       WHERE owner_id = ? AND deleted_at IS NULL AND COALESCE(hidden, 0) = 0 AND kind = ?`,
+      [userId, fileKind]
+    );
+    return row?.n || 0;
+  }
+  const row = await db.get(
+    `SELECT COUNT(*)::int AS n FROM files
+     WHERE owner_id = ? AND deleted_at IS NULL AND COALESCE(hidden, 0) = 0
+       AND COALESCE(kind, 'design') = 'design'`,
+    [userId]
+  );
+  return row?.n || 0;
+}
+
+/**
+ * Enforce per-kind project limits on free tier.
+ * Design canvas files and each tool workspace are counted separately.
+ */
+async function assertCanCreateFile(userId, plan, kind = 'design') {
+  if (isBillingDisabled()) return { ok: true, billing_disabled: true };
+
+  const limit = fileLimitForPlan(plan);
+  if (limit == null) return { ok: true };
+
+  const fileKind = isToolKind(kind) ? kind : 'design';
+  const count = await countOwnedFilesForLimit(userId, fileKind);
+  if (count < limit) return { ok: true };
+
+  const scopeLabel = isToolKind(fileKind)
+    ? (fileKind === 'megstudio' ? 'magazine' : fileKind === 'writer' ? 'Writer document' : fileKind === 'formbuilder' ? 'form' : fileKind) + (limit === 1 ? '' : 's')
+    : 'design project' + (limit === 1 ? '' : 's');
+
+  return {
+    ok: false,
+    code: 'FILE_LIMIT',
+    limit,
+    kind: fileKind,
+    error: fileLimitError(plan, fileKind) || `Free plan allows ${limit} ${scopeLabel}. Upgrade to create more.`,
+  };
+}
+
+async function getBillingSummary(userId, plan) {
+  const tier = isBillingDisabled() ? bypassPlan() : normalizePlan(plan);
+  const meta = PLAN_META[tier];
+
+  const fileRow = await db.get(
+    `SELECT COUNT(*)::int AS n FROM files
+     WHERE owner_id = ? AND COALESCE(hidden, 0) = 0 AND deleted_at IS NULL
+       AND COALESCE(kind, 'design') = 'design'`,
+    [userId]
+  );
+    const fileCount = fileRow?.n || 0;
+    const fileLimit = meta.files;
+
+    const allFilesRow = await db.get(
+      `SELECT COUNT(*)::int AS n FROM files
+       WHERE owner_id = ? AND COALESCE(hidden, 0) = 0 AND deleted_at IS NULL`,
+      [userId]
+    );
+    const allFileCount = allFilesRow?.n || 0;
+
+  const storage = await getUserQuota(userId);
+  let quotaBytes = storage.quota_bytes;
+  if (quotaBytes == null || quotaBytes <= 0) {
+    quotaBytes = meta.default_quota_bytes;
+  }
+  if (isBillingDisabled() && (quotaBytes == null || quotaBytes < meta.default_quota_bytes)) {
+    quotaBytes = meta.default_quota_bytes;
+  }
+
+  return {
+    plan: tier,
+    plan_label: isBillingDisabled() ? (meta.label + ' (billing off)') : meta.label,
+    features: meta.features,
+    feature_flags: PLAN_FEATURES[tier] || PLAN_FEATURES.free,
+    usage: {
+      files: fileCount,
+      files_all: allFileCount,
+      files_limit: fileLimit,
+      files_unlimited: fileLimit == null,
+      storage_bytes: storage.used_bytes,
+      storage_quota_bytes: quotaBytes,
+      storage_label: formatBytes(storage.used_bytes),
+      storage_quota_label: formatBytes(quotaBytes),
+      storage_percent: quotaBytes > 0
+        ? Math.min(100, Math.round((storage.used_bytes / quotaBytes) * 100))
+        : 0,
+    },
+    stripe_enabled: !!process.env.STRIPE_SECRET_KEY && !isBillingDisabled(),
+    payments_live: !!process.env.STRIPE_SECRET_KEY && !isBillingDisabled(),
+    billing_disabled: isBillingDisabled(),
+  };
+}
+
+module.exports = {
+  PLAN_META,
+  TOOL_KINDS,
+  normalizePlan,
+  isToolKind,
+  fileLimitForPlan,
+  countOwnedFilesForLimit,
+  assertCanCreateFile,
+  getBillingSummary,
+  formatBytes,
+};

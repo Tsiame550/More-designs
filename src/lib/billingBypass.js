@@ -1,0 +1,21 @@
+/**
+ * Temporary billing / plan-gate bypass for local testing.
+ * Set more_BILLING_DISABLED=1 — Stripe routes stay mounted; paywalls unlock.
+ */
+
+'use strict';
+
+function isBillingDisabled() {
+  const v = String(process.env.more_BILLING_DISABLED || '').trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'yes' || v === 'on';
+}
+
+/** Effective plan when bypass is on (unlocks Pro/Team features + unlimited files). */
+function bypassPlan() {
+  return 'team';
+}
+
+module.exports = {
+  isBillingDisabled,
+  bypassPlan,
+};

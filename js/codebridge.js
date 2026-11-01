@@ -1,0 +1,999 @@
+/* codebridge.js — Codebridge workspace: multi-file editing, live diagnostics,
+ * a captured preview console, CDN libraries and exportable output. */
+(function () {
+  'use strict';
+
+  const API = (typeof moreApiBase === 'function' && moreApiBase())
+    || (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+      ? 'http://localhost:3001'
+      : (document.querySelector('meta[name="more-api"]') || {}).content || location.origin);
+  const TOKEN = localStorage.getItem('more_api_token') || '';
+  if (!TOKEN) { location.href = 'login.html'; return; }
+
+  const FILES = [
+    { lang: 'html', label: 'index.html' },
+    { lang: 'css', label: 'style.css' },
+    { lang: 'js', label: 'script.js' },
+    { lang: 'head', label: '<head>' },
+  ];
+
+  const LIB_PRESETS = [
+    { name: 'Tailwind CSS', url: 'https://cdn.tailwindcss.com', type: 'js' },
+    { name: 'Bootstrap 5', url: 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', type: 'css' },
+    { name: 'Alpine.js', url: 'https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js', type: 'js' },
+    { name: 'htmx', url: 'https://unpkg.com/htmx.org@2.0.4', type: 'js' },
+    { name: 'GSAP', url: 'https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js', type: 'js' },
+    { name: 'Chart.js', url: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js', type: 'js' },
+    { name: 'Three.js', url: 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.min.js', type: 'js' },
+    { name: 'D3', url: 'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js', type: 'js' },
+    { name: 'Vue 3', url: 'https://unpkg.com/vue@3.4.27/dist/vue.global.prod.js', type: 'js' },
+    { name: 'Google Fonts (Inter)', url: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap', type: 'css' },
+  ];
+
+  const REACT_LIBS = [
+    { url: 'https://unpkg.com/react@18/umd/react.development.js', type: 'js' },
+    { url: 'https://unpkg.com/react-dom@18/umd/react-dom.development.js', type: 'js' },
+  ];
+
+  const MODERN_RESET = [
+    '*,*::before,*::after{box-sizing:border-box}',
+    '*{margin:0}',
+    'body{-webkit-font-smoothing:antialiased;line-height:1.5;font-family:system-ui,-apple-system,Segoe UI,sans-serif}',
+    'img,picture,video,canvas,svg{display:block;max-width:100%}',
+    'input,button,textarea,select{font:inherit}',
+    'p,h1,h2,h3,h4,h5,h6{overflow-wrap:break-word}',
+  ].join('\n');
+
+  // ── State ──────────────────────────────────────────────────────────────────
+
+  let fileId = null;
+  let fileName = 'Untitled snippet';
+  let doc = emptyDoc();
+  let saveTimer = null;
+  let lintTimer = null;
+  let runTimer = null;
+  let activeLang = 'html';
+  let dockTab = 'problems';
+  let diagnostics = { html: [], css: [], js: [] };
+  let runtimeProblems = [];
+  let logs = [];
+  let jsLineOffset = 0;
+
+  const editors = {};
+
+  const el = {
+    title: document.getElementById('doc-title'),
+    status: document.getElementById('save-status'),
+    stack: document.getElementById('editor-stack'),
+    frame: document.getElementById('preview-frame'),
+    stage: document.getElementById('preview-stage'),
+    problems: document.getElementById('problems-list'),
+    console: document.getElementById('console-list'),
+    problemsCount: document.getElementById('problems-count'),
+    consoleCount: document.getElementById('console-count'),
+    statusLang: document.getElementById('status-lang'),
+    statusPos: document.getElementById('status-pos'),
+    statusLines: document.getElementById('status-lines'),
+    statusErrors: document.getElementById('status-errors'),
+    statusWarnings: document.getElementById('status-warnings'),
+    libsPane: document.getElementById('libs-pane'),
+    libList: document.getElementById('lib-list'),
+    libPresets: document.getElementById('lib-presets'),
+    libsCount: document.getElementById('libs-count'),
+    findbar: document.getElementById('findbar'),
+    findInput: document.getElementById('find-input'),
+    replaceInput: document.getElementById('replace-input'),
+    findCount: document.getElementById('find-count'),
+    findCase: document.getElementById('find-case'),
+    autorun: document.getElementById('opt-autorun'),
+    jsMode: document.getElementById('js-mode'),
+    cssReset: document.getElementById('css-reset'),
+    previewSize: document.getElementById('preview-size'),
+    dock: document.getElementById('dock'),
+    templateModal: document.getElementById('template-modal'),
+    templateGrid: document.getElementById('template-grid'),
+    exportMenu: document.getElementById('export-menu'),
+  };
+
+  function emptyDoc() {
+    return {
+      product: 'codebridge',
+      version: 2,
+      html: '',
+      css: '',
+      js: '',
+      head: '',
+      libs: [],
+      settings: { jsMode: 'classic', cssReset: 'none', autoRun: true },
+    };
+  }
+
+  function normalize(data) {
+    const next = emptyDoc();
+    if (!data || typeof data !== 'object') return next;
+    next.html = typeof data.html === 'string' ? data.html : '';
+    next.css = typeof data.css === 'string' ? data.css : '';
+    next.js = typeof data.js === 'string' ? data.js : '';
+    next.head = typeof data.head === 'string' ? data.head : '';
+    next.libs = Array.isArray(data.libs)
+      ? data.libs.filter(function (l) { return l && typeof l.url === 'string'; })
+        .map(function (l) { return { url: l.url, type: l.type === 'css' ? 'css' : 'js' }; })
+      : [];
+    const s = data.settings || {};
+    next.settings.jsMode = ['classic', 'module', 'jsx'].indexOf(s.jsMode) >= 0 ? s.jsMode : 'classic';
+    next.settings.cssReset = s.cssReset === 'normalize' ? 'normalize' : 'none';
+    next.settings.autoRun = s.autoRun !== false;
+    return next;
+  }
+
+  // ── Preview ────────────────────────────────────────────────────────────────
+
+  /** Injected first in the preview so it can catch parse errors of later scripts. */
+  function bridgeScript() {
+    return 'try{var __OFF=__JS_LINE_OFFSET__;var __seen;' +
+      'function __fmt(v,d){d=d||0;try{' +
+      'if(v===undefined)return "undefined";if(v===null)return "null";' +
+      'var t=typeof v;' +
+      'if(t==="string")return d?JSON.stringify(v):v;' +
+      'if(t==="number"||t==="boolean"||t==="bigint")return String(v);' +
+      'if(t==="symbol")return v.toString();' +
+      'if(t==="function")return "\\u0192 "+(v.name||"anonymous")+"()";' +
+      'if(v instanceof Error)return v.name+": "+v.message;' +
+      'if(typeof Node!=="undefined"&&v instanceof Node){var h=v.outerHTML||v.nodeValue||String(v);return h.length>220?h.slice(0,220)+"\\u2026":h;}' +
+      'if(v instanceof Map)return "Map("+v.size+") {"+Array.from(v).slice(0,8).map(function(p){return __fmt(p[0],d+1)+" => "+__fmt(p[1],d+1)}).join(", ")+"}";' +
+      'if(v instanceof Set)return "Set("+v.size+") {"+Array.from(v).slice(0,8).map(function(x){return __fmt(x,d+1)}).join(", ")+"}";' +
+      'if(d>2)return Array.isArray(v)?"[\\u2026]":"{\\u2026}";' +
+      'if(Array.isArray(v))return "["+v.slice(0,30).map(function(x){return __fmt(x,d+1)}).join(", ")+(v.length>30?", \\u2026":"")+"]";' +
+      'var ks=Object.keys(v);var body=ks.slice(0,20).map(function(k){return k+": "+__fmt(v[k],d+1)}).join(", ");' +
+      'return "{"+body+(ks.length>20?", \\u2026":"")+"}";' +
+      '}catch(e){return "[unserializable]"}}' +
+      'function __send(level,args,line,col,stack){try{parent.postMessage({source:"cb-console",level:level,' +
+      'text:Array.prototype.map.call(args,function(a){return __fmt(a,0)}).join(" "),line:line||0,col:col||0,stack:stack||""},"*")}catch(e){}}' +
+      'var __c=window.console||{};["log","info","warn","error","debug"].forEach(function(k){var orig=__c[k];' +
+      '__c[k]=function(){__send(k==="debug"?"debug":k,arguments);if(orig)try{orig.apply(__c,arguments)}catch(e){}}});' +
+      'window.console=__c;' +
+      'window.addEventListener("error",function(e){' +
+      'if(e.target&&e.target.tagName&&(e.target.tagName==="SCRIPT"||e.target.tagName==="LINK"||e.target.tagName==="IMG")){' +
+      '__send("error",["Failed to load "+e.target.tagName.toLowerCase()+": "+(e.target.src||e.target.href)],0,0,"");return}' +
+      '__send("error",[e.message],Math.max(0,(e.lineno||0)-__OFF),e.colno||0,e.error&&e.error.stack?String(e.error.stack).split("\\n").slice(1,3).join("\\n"):"")},true);' +
+      'window.addEventListener("unhandledrejection",function(e){var r=e.reason;' +
+      '__send("error",["Unhandled promise rejection: "+(r&&r.message?r.message:__fmt(r,0))],0,0,r&&r.stack?String(r.stack).split("\\n").slice(1,3).join("\\n"):"")});' +
+      'try{window.localStorage.getItem("__probe")}catch(err){var __mk=function(){var m={};return{getItem:function(k){return k in m?m[k]:null},' +
+      'setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},' +
+      'get length(){return Object.keys(m).length}}};' +
+      'try{Object.defineProperty(window,"localStorage",{value:__mk(),configurable:true});' +
+      'Object.defineProperty(window,"sessionStorage",{value:__mk(),configurable:true})}catch(e2){}}' +
+      '}catch(bootErr){}';
+  }
+
+  function libTags(libs, kind) {
+    return libs.filter(function (l) { return l.type === kind; })
+      .map(function (l) {
+        return kind === 'css'
+          ? '<link rel="stylesheet" href="' + escapeAttr(l.url) + '">'
+          : '<script src="' + escapeAttr(l.url) + '"><\/script>';
+      }).join('\n');
+  }
+
+  function escapeAttr(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+
+  function activeLibs() {
+    let libs = doc.libs.slice();
+    if (doc.settings.jsMode === 'jsx') {
+      libs = REACT_LIBS.concat(libs, [{ url: 'https://unpkg.com/@babel/standalone/babel.min.js', type: 'js' }]);
+    }
+    return libs;
+  }
+
+  /** Build the preview document; returns { html, offset } where offset is the
+   *  number of lines before the user's JavaScript (used to map error lines). */
+  function buildPreview(options) {
+    options = options || {};
+    const libs = options.standalone ? doc.libs.slice() : activeLibs();
+    const reset = doc.settings.cssReset === 'normalize' ? MODERN_RESET + '\n' : '';
+    const scriptType = doc.settings.jsMode === 'module' ? ' type="module"'
+      : doc.settings.jsMode === 'jsx' ? ' type="text/babel" data-type="module"' : '';
+
+    const head = [
+      '<!DOCTYPE html>',
+      '<html lang="en">',
+      '<head>',
+      '<meta charset="UTF-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+      '<title>' + escapeAttr(fileName) + '</title>',
+    ];
+    if (!options.standalone) head.push('<script>' + bridgeScript() + '<\/script>');
+    if (doc.head.trim()) head.push(doc.head.trim());
+    const cssLibs = libTags(libs, 'css');
+    if (cssLibs) head.push(cssLibs);
+    head.push('<style>');
+    head.push(reset + (doc.css || ''));
+    head.push('</style>', '</head>', '<body>');
+
+    const bodyTop = head.join('\n') + '\n' + (doc.html || '') + '\n';
+    const jsLibs = libTags(libs, 'js');
+    const prefix = bodyTop + (jsLibs ? jsLibs + '\n' : '') + '<script' + scriptType + '>\n';
+    const offset = prefix.split('\n').length - 1;
+    const full = prefix + (doc.js || '') + '\n<\/script>\n</body>\n</html>';
+    return { html: options.standalone ? full : full.replace('__JS_LINE_OFFSET__', String(offset)), offset: offset };
+  }
+
+  function run() {
+    const built = buildPreview();
+    jsLineOffset = built.offset;
+    runtimeProblems = [];
+    logs = [];
+    el.frame.srcdoc = built.html;
+    renderConsole();
+    renderProblems();
+  }
+
+  function scheduleRun() {
+    if (!el.autorun.checked) return;
+    clearTimeout(runTimer);
+    runTimer = setTimeout(run, 550);
+  }
+
+  window.addEventListener('message', function (e) {
+    const data = e.data;
+    if (!data || data.source !== 'cb-console') return;
+    if (e.source !== el.frame.contentWindow) return;
+    logs.push({ level: data.level, text: String(data.text || ''), line: data.line || 0, col: data.col || 0, stack: data.stack || '' });
+    if (logs.length > 400) logs.shift();
+    if (data.level === 'error') {
+      runtimeProblems.push({
+        line: data.line || 0,
+        col: data.col || 0,
+        severity: 'error',
+        message: data.text,
+        rule: 'runtime',
+        source: 'js',
+      });
+      renderProblems();
+    }
+    renderConsole();
+  });
+
+  // ── Diagnostics ────────────────────────────────────────────────────────────
+
+  function lintAll() {
+    diagnostics.html = window.CodeLint.html(doc.html);
+    diagnostics.css = window.CodeLint.css(doc.css);
+    diagnostics.js = window.CodeLint.js(doc.js);
+    Object.keys(diagnostics).forEach(function (lang) {
+      if (editors[lang]) editors[lang].setMarkers(diagnostics[lang]);
+    });
+    renderProblems();
+  }
+
+  function scheduleLint() {
+    clearTimeout(lintTimer);
+    lintTimer = setTimeout(lintAll, 320);
+  }
+
+  function labelFor(lang) {
+    const f = FILES.filter(function (x) { return x.lang === lang; })[0];
+    return f ? f.label : lang;
+  }
+
+  function allProblems() {
+    const out = [];
+    ['html', 'css', 'js'].forEach(function (lang) {
+      diagnostics[lang].forEach(function (d) { out.push({ lang: lang, d: d }); });
+    });
+    runtimeProblems.forEach(function (d) { out.push({ lang: 'js', d: d, runtime: true }); });
+    return out;
+  }
+
+  function renderProblems() {
+    const items = allProblems();
+    const errors = items.filter(function (p) { return p.d.severity === 'error'; }).length;
+    const warnings = items.filter(function (p) { return p.d.severity === 'warning'; }).length;
+
+    el.problems.innerHTML = items.length ? items.map(function (p, i) {
+      const icon = p.d.severity === 'error' ? '✕' : p.d.severity === 'warning' ? '!' : 'i';
+      const where = p.d.line ? labelFor(p.lang) + ':' + p.d.line : labelFor(p.lang);
+      return '<li class="problem sev-' + p.d.severity + '" data-i="' + i + '">' +
+        '<span class="problem-icon">' + icon + '</span>' +
+        '<span class="problem-msg">' + escapeHtml(p.d.message) +
+        (p.d.rule ? '<span class="problem-rule">' + escapeHtml(p.d.rule) + '</span>' : '') + '</span>' +
+        '<span class="problem-where">' + escapeHtml(where) + '</span></li>';
+    }).join('') : '<li class="dock-empty"><strong>No problems found.</strong> HTML, CSS and JavaScript all parse cleanly.</li>';
+
+    el.problems.querySelectorAll('.problem').forEach(function (row) {
+      row.addEventListener('click', function () {
+        const p = items[parseInt(row.dataset.i, 10)];
+        if (!p) return;
+        setActive(p.lang);
+        if (p.d.line) editors[p.lang].revealLine(p.d.line, p.d.col);
+      });
+    });
+
+    el.problemsCount.textContent = String(items.length);
+    el.problemsCount.className = 'dock-count' + (errors ? ' has-error' : warnings ? ' has-warn' : '');
+    el.statusErrors.textContent = errors + (errors === 1 ? ' error' : ' errors');
+    el.statusWarnings.textContent = warnings + (warnings === 1 ? ' warning' : ' warnings');
+    el.statusErrors.classList.toggle('is-clean', errors === 0);
+    el.statusWarnings.classList.toggle('is-clean', warnings === 0);
+
+    FILES.forEach(function (f) {
+      const tab = document.querySelector('.filetab[data-lang="' + f.lang + '"]');
+      const badge = tab && tab.querySelector('.tab-badge');
+      if (!badge) return;
+      const list = (diagnostics[f.lang] || []).concat(f.lang === 'js' ? runtimeProblems : []);
+      const e = list.filter(function (d) { return d.severity === 'error'; }).length;
+      const w = list.filter(function (d) { return d.severity === 'warning'; }).length;
+      badge.hidden = !(e || w);
+      badge.textContent = String(e || w);
+      badge.className = 'tab-badge' + (e ? '' : ' is-warn');
+    });
+  }
+
+  function renderConsole() {
+    el.console.innerHTML = logs.length ? logs.map(function (log, i) {
+      const where = log.line ? 'script.js:' + log.line : '';
+      return '<li class="logline level-' + (log.level === 'warn' ? 'warn' : log.level) + '" data-i="' + i + '">' +
+        '<span class="log-badge">' + log.level + '</span>' +
+        '<span class="log-body">' + escapeHtml(log.text) +
+        (log.stack ? '<span class="log-stack">' + escapeHtml(log.stack) + '</span>' : '') + '</span>' +
+        (where ? '<span class="log-where" data-line="' + log.line + '">' + where + '</span>' : '') + '</li>';
+    }).join('') : '<li class="dock-empty">Nothing logged yet. <code>console.log()</code> from the preview shows up here.</li>';
+
+    el.console.querySelectorAll('.log-where').forEach(function (link) {
+      link.addEventListener('click', function () {
+        setActive('js');
+        editors.js.revealLine(parseInt(link.dataset.line, 10) || 1, 1);
+      });
+    });
+
+    const errorCount = logs.filter(function (l) { return l.level === 'error'; }).length;
+    el.consoleCount.textContent = String(logs.length);
+    el.consoleCount.className = 'dock-count' + (errorCount ? ' has-error' : '');
+    if (errorCount && dockTab !== 'console') el.dock.classList.remove('is-collapsed');
+    if (el.console.lastElementChild) el.console.parentNode.scrollTop = el.console.parentNode.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ── Editors ────────────────────────────────────────────────────────────────
+
+  function setActive(lang) {
+    activeLang = lang;
+    el.libsPane.hidden = true;
+    el.stack.hidden = false;
+    Object.keys(editors).forEach(function (k) {
+      editors[k].el.classList.toggle('is-active', k === lang);
+    });
+    document.querySelectorAll('.filetab').forEach(function (t) {
+      t.classList.toggle('is-active', t.dataset.lang === lang);
+    });
+    el.statusLang.textContent = lang === 'head' ? 'HEAD' : lang.toUpperCase();
+    if (editors[lang]) {
+      editors[lang].focus();
+      el.statusLines.textContent = editors[lang].lineCount() + ' lines';
+    }
+  }
+
+  function showLibs() {
+    activeLang = 'libs';
+    el.stack.hidden = true;
+    el.libsPane.hidden = false;
+    document.querySelectorAll('.filetab').forEach(function (t) {
+      t.classList.toggle('is-active', t.dataset.pane === 'libs');
+    });
+    el.statusLang.textContent = 'LIBRARIES';
+  }
+
+  function buildEditors() {
+    FILES.forEach(function (f) {
+      editors[f.lang] = window.CodeEditor.create({
+        host: el.stack,
+        language: f.lang === 'head' ? 'html' : f.lang,
+        value: doc[f.lang] || '',
+        onRun: run,
+        onChange: function (value) {
+          doc[f.lang] = value;
+          el.statusLines.textContent = editors[f.lang].lineCount() + ' lines';
+          scheduleLint();
+          scheduleRun();
+          scheduleSave();
+        },
+        onCursor: async function (c) {
+          el.statusPos.textContent = 'Ln ' + c.line + ', Col ' + c.col + (c.selection ? ' (' + c.selection + ' selected)' : '');
+        },
+      });
+    });
+    setActive('html');
+  }
+
+  // ── Libraries pane ─────────────────────────────────────────────────────────
+
+  function renderLibs() {
+    el.libPresets.innerHTML = LIB_PRESETS.map(function (p, i) {
+      return '<button type="button" class="chip" data-preset="' + i + '">+ ' + escapeHtml(p.name) + '</button>';
+    }).join('');
+    el.libPresets.querySelectorAll('[data-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const preset = LIB_PRESETS[parseInt(btn.dataset.preset, 10)];
+        addLib(preset.url, preset.type);
+      });
+    });
+
+    el.libList.innerHTML = doc.libs.length ? doc.libs.map(function (lib, i) {
+      return '<li><span class="lib-kind">' + lib.type + '</span>' +
+        '<span class="lib-url" title="' + escapeAttr(lib.url) + '">' + escapeHtml(lib.url) + '</span>' +
+        '<button type="button" class="icon-btn" data-remove="' + i + '" title="Remove">✕</button></li>';
+    }).join('') : '<li class="lib-empty">No libraries yet — the preview runs plain HTML, CSS and JavaScript.</li>';
+
+    el.libList.querySelectorAll('[data-remove]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        doc.libs.splice(parseInt(btn.dataset.remove, 10), 1);
+        renderLibs();
+        scheduleSave();
+        run();
+      });
+    });
+
+    el.libsCount.hidden = !doc.libs.length;
+    el.libsCount.textContent = String(doc.libs.length);
+    el.jsMode.value = doc.settings.jsMode;
+    el.cssReset.value = doc.settings.cssReset;
+  }
+
+  async function addLib(url, type) {
+    url = (url || '').trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) {
+      await MoreDialog.alert('Library URLs must start with http:// or https://');
+      return;
+    }
+    const kind = type || (/\.css(\?|$)/i.test(url) ? 'css' : 'js');
+    if (doc.libs.some(function (l) { return l.url === url; })) return;
+    doc.libs.push({ url: url, type: kind });
+    renderLibs();
+    scheduleSave();
+    run();
+  }
+
+  // ── Templates ──────────────────────────────────────────────────────────────
+
+  const TEMPLATES = window.CodebridgeTemplates || [];
+
+  function renderTemplates() {
+    el.templateGrid.innerHTML = TEMPLATES.map(function (t, i) {
+      return '<button type="button" class="template-card" data-i="' + i + '">' +
+        '<span class="template-name">' + escapeHtml(t.name) + '</span>' +
+        '<span class="template-desc">' + escapeHtml(t.desc) + '</span>' +
+        '<span class="template-tag">' + escapeHtml(t.tag) + '</span></button>';
+    }).join('');
+    el.templateGrid.querySelectorAll('.template-card').forEach(function (card) {
+      card.addEventListener('click', function () {
+        applyTemplate(TEMPLATES[parseInt(card.dataset.i, 10)]);
+      });
+    });
+  }
+
+  async function applyTemplate(tpl) {
+    if (!tpl) return;
+    const hasWork = (doc.html + doc.css + doc.js).trim().length > 40;
+    if (hasWork && !await MoreDialog.confirm('Replace the current code with the "' + tpl.name + '" template?')) return;
+    doc.html = tpl.html || '';
+    doc.css = tpl.css || '';
+    doc.js = tpl.js || '';
+    doc.head = tpl.head || '';
+    doc.libs = (tpl.libs || []).map(function (l) { return { url: l.url, type: l.type }; });
+    doc.settings.jsMode = (tpl.settings && tpl.settings.jsMode) || 'classic';
+    doc.settings.cssReset = (tpl.settings && tpl.settings.cssReset) || 'none';
+    FILES.forEach(function (f) { editors[f.lang].setValue(doc[f.lang], true); });
+    renderLibs();
+    el.templateModal.hidden = true;
+    setActive('html');
+    lintAll();
+    run();
+    scheduleSave();
+  }
+
+  // ── Export ─────────────────────────────────────────────────────────────────
+
+  function safeName() {
+    return (fileName || 'snippet').trim().replace(/[^\w\-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'snippet';
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  function standaloneHtml() {
+    return buildPreview({ standalone: true }).html;
+  }
+
+  function projectFiles() {
+    const libs = doc.libs.slice();
+    const head = [
+      '<!DOCTYPE html>',
+      '<html lang="en">',
+      '<head>',
+      '<meta charset="UTF-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+      '<title>' + escapeAttr(fileName) + '</title>',
+    ];
+    if (doc.head.trim()) head.push(doc.head.trim());
+    const cssLibs = libTags(libs, 'css');
+    if (cssLibs) head.push(cssLibs);
+    head.push('<link rel="stylesheet" href="style.css">', '</head>', '<body>');
+    const jsLibs = libTags(libs, 'js');
+    const type = doc.settings.jsMode === 'module' ? ' type="module"' : '';
+    const html = head.join('\n') + '\n' + (doc.html || '') + '\n' +
+      (jsLibs ? jsLibs + '\n' : '') + '<script' + type + ' src="script.js"><\/script>\n</body>\n</html>\n';
+    const css = (doc.settings.cssReset === 'normalize' ? MODERN_RESET + '\n\n' : '') + (doc.css || '') + '\n';
+    return [
+      { name: 'index.html', text: html },
+      { name: 'style.css', text: css },
+      { name: 'script.js', text: (doc.js || '') + '\n' },
+    ];
+  }
+
+  // Minimal store-only ZIP writer so exports need no dependencies.
+  const CRC_TABLE = (function () {
+    const table = new Int32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let crc = -1;
+    for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]) & 0xFF];
+    return (crc ^ -1) >>> 0;
+  }
+
+  function zipBlob(files) {
+    const encoder = new TextEncoder();
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+
+    files.forEach(function (file) {
+      const nameBytes = encoder.encode(file.name);
+      const data = encoder.encode(file.text);
+      const sum = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);
+      local.setUint16(6, 0x0800, true);
+      local.setUint16(8, 0, true);
+      local.setUint16(10, 0, true);
+      local.setUint16(12, 33, true);
+      local.setUint32(14, sum, true);
+      local.setUint32(18, data.length, true);
+      local.setUint32(22, data.length, true);
+      local.setUint16(26, nameBytes.length, true);
+      local.setUint16(28, 0, true);
+      chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+
+      const dir = new DataView(new ArrayBuffer(46));
+      dir.setUint32(0, 0x02014b50, true);
+      dir.setUint16(4, 20, true);
+      dir.setUint16(6, 20, true);
+      dir.setUint16(8, 0x0800, true);
+      dir.setUint16(10, 0, true);
+      dir.setUint16(12, 0, true);
+      dir.setUint16(14, 33, true);
+      dir.setUint32(16, sum, true);
+      dir.setUint32(20, data.length, true);
+      dir.setUint32(24, data.length, true);
+      dir.setUint16(28, nameBytes.length, true);
+      dir.setUint32(42, offset, true);
+      central.push(new Uint8Array(dir.buffer), nameBytes);
+      offset += 30 + nameBytes.length + data.length;
+    });
+
+    const centralSize = central.reduce(function (n, c) { return n + c.length; }, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+
+  function doExport(kind) {
+    el.exportMenu.hidden = true;
+    if (kind === 'html') {
+      download(new Blob([standaloneHtml()], { type: 'text/html' }), safeName() + '.html');
+    } else if (kind === 'zip') {
+      download(zipBlob(projectFiles()), safeName() + '.zip');
+    } else if (kind === 'copy') {
+      navigator.clipboard.writeText(standaloneHtml()).then(function () {
+        flashStatus('Copied');
+      }, async function () {
+        await MoreDialog.alert('Clipboard is blocked — use "Single HTML file" instead.');
+      });
+    } else if (kind === 'tab') {
+      const blob = new Blob([standaloneHtml()], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+    }
+  }
+
+  // ── Save ───────────────────────────────────────────────────────────────────
+
+  function flashStatus(text) {
+    el.status.textContent = text;
+    el.status.className = 'status';
+    setTimeout(function () { el.status.textContent = 'Saved'; }, 1400);
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    el.status.textContent = 'Saving…';
+    el.status.className = 'status saving';
+    saveTimer = setTimeout(save, 900);
+  }
+
+  async function save() {
+    if (!fileId) return;
+    try {
+      const r = await fetch(API + '/files/' + fileId, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: doc, name: fileName }),
+      });
+      if (!r.ok) throw new Error('save failed');
+      el.status.textContent = 'Saved';
+      el.status.className = 'status';
+      harvestSpine();
+    } catch (_) {
+      el.status.textContent = 'Save failed';
+      el.status.className = 'status error';
+    }
+  }
+
+  // ── Brand spine ────────────────────────────────────────────────────────────
+
+  async function harvestSpine() {
+    if (!window.moreSpine) return;
+    if (moreSpine.recordColor && doc.css) {
+      const seen = {};
+      const re = /#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/g;
+      let m;
+      while ((m = re.exec(doc.css))) {
+        let hex = '#' + m[1].toLowerCase();
+        if (hex.length === 4) hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+        if (!seen[hex]) { seen[hex] = 1; moreSpine.recordColor(hex); }
+      }
+    }
+    if (moreSpine.recordFont && doc.css) {
+      const seenFont = {};
+      const re = /font-family\s*:\s*([^;{}]+)/gi;
+      let m;
+      while ((m = re.exec(doc.css))) {
+        const stack = m[1].trim().replace(/['"]/g, '');
+        if (stack && !seenFont[stack]) { seenFont[stack] = 1; moreSpine.recordFont(stack); }
+      }
+    }
+    if (moreSpine.harvestAssetsFromText) {
+      try { await moreSpine.harvestAssetsFromText((doc.html || '') + '\n' + (doc.css || '')); } catch (_) {}
+    }
+    mountSpine();
+  }
+
+  function mountSpine() {
+    const host = document.getElementById('spine-cb-bar');
+    if (!host || !window.moreSpine) return;
+    // Keep the same slots. Clearing the bar on every save collapsed it and
+    // shoved the editor up, then the chips came back and shoved it down.
+    let colors = host.querySelector('[data-spine-slot="colors"]');
+    let fonts = host.querySelector('[data-spine-slot="fonts"]');
+    let assets = host.querySelector('[data-spine-slot="assets"]');
+    if (!colors || !fonts || !assets) {
+      host.innerHTML = '';
+      colors = document.createElement('div');
+      fonts = document.createElement('div');
+      assets = document.createElement('div');
+      colors.setAttribute('data-spine-slot', 'colors');
+      fonts.setAttribute('data-spine-slot', 'fonts');
+      assets.setAttribute('data-spine-slot', 'assets');
+      host.appendChild(colors);
+      host.appendChild(fonts);
+      host.appendChild(assets);
+    }
+    if (moreSpine.mountFrequentColors) {
+      moreSpine.mountFrequentColors(colors, function (hex) {
+        setActive('css');
+        editors.css.insert(hex);
+      }, { label: 'Colors', limit: 10, margin: '0' });
+    }
+    if (moreSpine.mountFrequentFonts) {
+      moreSpine.mountFrequentFonts(fonts, function (stack) {
+        setActive('css');
+        editors.css.insert('font-family: ' + stack + ';\n');
+      }, { label: 'Fonts', limit: 6, margin: '0' });
+    }
+    if (moreSpine.mountFrequentAssets) {
+      moreSpine.mountFrequentAssets(assets, function (item) {
+        if (!item || !item.url) return;
+        setActive('html');
+        editors.html.insert('<img src="' + item.url + '" alt="' + String(item.name || '').replace(/"/g, '') + '">\n');
+      }, { label: 'Assets', limit: 6, thumbSize: 32, margin: '0', quiet: true });
+    }
+  }
+
+  // ── Wiring ─────────────────────────────────────────────────────────────────
+
+  document.querySelectorAll('.filetab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      if (tab.dataset.pane === 'libs') showLibs();
+      else setActive(tab.dataset.lang);
+    });
+  });
+
+  document.getElementById('tab-problems').addEventListener('click', function () { switchDock('problems'); });
+  document.getElementById('tab-console').addEventListener('click', function () { switchDock('console'); });
+  document.getElementById('btn-clear-console').addEventListener('click', function () {
+    logs = [];
+    renderConsole();
+  });
+  document.getElementById('btn-dock-toggle').addEventListener('click', function () {
+    el.dock.classList.toggle('is-collapsed');
+    this.textContent = el.dock.classList.contains('is-collapsed') ? '▴' : '▾';
+  });
+
+  function switchDock(name) {
+    dockTab = name;
+    el.dock.classList.remove('is-collapsed');
+    document.getElementById('tab-problems').classList.toggle('is-active', name === 'problems');
+    document.getElementById('tab-console').classList.toggle('is-active', name === 'console');
+    el.problems.hidden = name !== 'problems';
+    el.console.hidden = name !== 'console';
+  }
+
+  document.getElementById('btn-run').addEventListener('click', run);
+  document.getElementById('btn-reload').addEventListener('click', run);
+  document.getElementById('btn-popout').addEventListener('click', function () { doExport('tab'); });
+  document.getElementById('btn-back').addEventListener('click', function () { location.href = 'dashboard.html#codebridge'; });
+
+  document.getElementById('btn-tidy').addEventListener('click', function () {
+    const lang = activeLang === 'head' ? 'html' : activeLang;
+    if (!editors[activeLang]) return;
+    const tidy = window.CodeEditor.tidy(lang, editors[activeLang].getValue());
+    editors[activeLang].setValue(tidy);
+    doc[activeLang] = tidy;
+    lintAll();
+    scheduleRun();
+    scheduleSave();
+  });
+
+  const libraryBtn = document.getElementById('btn-library');
+  if (libraryBtn) {
+    libraryBtn.addEventListener('click', function () {
+      if (!window.MoreLibrary) return;
+      MoreLibrary.open({
+        onPick: async function (item) {
+          const ed = editors[activeLang];
+          if (!ed) return;
+          if (item.kind === 'video') {
+            const src = String(item.src || '');
+            const poster = String(item.poster || '');
+            const tag = activeLang === 'css'
+              ? '/* ' + src + ' */\n'
+              : '<video src="' + src + '" poster="' + poster + '" controls playsinline></video>\n';
+            ed.insert(tag);
+            return;
+          }
+          let src = item.src;
+          try {
+            const data = await MoreLibrary.toDataUrl(item, 500000);
+            if (data) src = data;
+          } catch (_) {}
+          const alt = String(item.name || 'Library').replace(/"/g, '');
+          const tag = activeLang === 'css'
+            ? 'background-image: url("' + src + '");\n'
+            : '<img src="' + src + '" alt="' + alt + '">\n';
+          ed.insert(tag);
+        },
+      });
+    });
+  }
+
+  document.getElementById('btn-template').addEventListener('click', function () {
+    el.templateModal.hidden = false;
+  });
+  document.getElementById('template-close').addEventListener('click', function () {
+    el.templateModal.hidden = true;
+  });
+  el.templateModal.addEventListener('click', function (e) {
+    if (e.target === el.templateModal) el.templateModal.hidden = true;
+  });
+
+  document.getElementById('btn-export').addEventListener('click', function (e) {
+    e.stopPropagation();
+    el.exportMenu.hidden = !el.exportMenu.hidden;
+  });
+  el.exportMenu.querySelectorAll('[data-export]').forEach(function (btn) {
+    btn.addEventListener('click', function () { doExport(btn.dataset.export); });
+  });
+  document.addEventListener('click', function (e) {
+    if (!el.exportMenu.hidden && !e.target.closest('.menu-wrap')) el.exportMenu.hidden = true;
+  });
+
+  el.autorun.addEventListener('change', function () {
+    doc.settings.autoRun = el.autorun.checked;
+    if (el.autorun.checked) run();
+    scheduleSave();
+  });
+  el.jsMode.addEventListener('change', function () {
+    doc.settings.jsMode = el.jsMode.value;
+    scheduleSave();
+    run();
+  });
+  el.cssReset.addEventListener('change', function () {
+    doc.settings.cssReset = el.cssReset.value;
+    scheduleSave();
+    run();
+  });
+  document.getElementById('lib-add-btn').addEventListener('click', function () {
+    const input = document.getElementById('lib-url');
+    addLib(input.value);
+    input.value = '';
+  });
+  document.getElementById('lib-url').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('lib-add-btn').click();
+  });
+
+  // Find and replace
+  function openFind() {
+    el.findbar.hidden = false;
+    el.findInput.focus();
+    el.findInput.select();
+  }
+  document.getElementById('btn-find').addEventListener('click', openFind);
+  document.getElementById('find-close').addEventListener('click', function () {
+    el.findbar.hidden = true;
+    if (editors[activeLang]) editors[activeLang].focus();
+  });
+  function findOpts() { return { caseSensitive: el.findCase.checked }; }
+  function updateFindCount(n) {
+    el.findCount.textContent = n ? n + (n === 1 ? ' match' : ' matches') : 'No matches';
+  }
+  document.getElementById('find-next').addEventListener('click', function () {
+    if (editors[activeLang]) updateFindCount(editors[activeLang].find(el.findInput.value, findOpts()));
+  });
+  el.findInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (editors[activeLang]) updateFindCount(editors[activeLang].find(el.findInput.value, findOpts()));
+    }
+    if (e.key === 'Escape') document.getElementById('find-close').click();
+  });
+  document.getElementById('find-replace').addEventListener('click', function () {
+    if (!editors[activeLang]) return;
+    updateFindCount(editors[activeLang].replaceCurrent(el.findInput.value, el.replaceInput.value, findOpts()));
+  });
+  document.getElementById('find-replace-all').addEventListener('click', function () {
+    if (!editors[activeLang]) return;
+    const n = editors[activeLang].replaceAll(el.findInput.value, el.replaceInput.value, findOpts());
+    el.findCount.textContent = n + ' replaced';
+  });
+
+  // Preview device widths
+  document.querySelectorAll('.device').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.device').forEach(function (b) { b.classList.remove('is-active'); });
+      btn.classList.add('is-active');
+      const width = parseInt(btn.dataset.width, 10);
+      el.frame.style.width = width ? width + 'px' : '100%';
+      el.frame.style.maxWidth = '100%';
+      el.stage.classList.toggle('is-constrained', Boolean(width));
+      reportPreviewSize();
+    });
+  });
+
+  function reportPreviewSize() {
+    const rect = el.frame.getBoundingClientRect();
+    el.previewSize.textContent = Math.round(rect.width) + ' × ' + Math.round(rect.height);
+  }
+  window.addEventListener('resize', reportPreviewSize);
+
+  // Splitter
+  (function splitter() {
+    const bar = document.getElementById('splitter');
+    const col = document.getElementById('editor-col');
+    let dragging = false;
+    bar.addEventListener('mousedown', function (e) {
+      dragging = true;
+      bar.classList.add('is-dragging');
+      document.body.style.cursor = 'col-resize';
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!dragging) return;
+      const total = document.getElementById('main').clientWidth;
+      const pct = Math.min(80, Math.max(20, (e.clientX / total) * 100));
+      col.style.width = pct + '%';
+      reportPreviewSize();
+    });
+    window.addEventListener('mouseup', function () {
+      if (!dragging) return;
+      dragging = false;
+      bar.classList.remove('is-dragging');
+      document.body.style.cursor = '';
+    });
+  })();
+
+  document.addEventListener('keydown', function (e) {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); openFind(); }
+    if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); clearTimeout(saveTimer); save(); }
+    if (mod && e.key === 'Enter') { e.preventDefault(); run(); }
+    if (e.key === 'Escape' && !el.templateModal.hidden) el.templateModal.hidden = true;
+    if (mod && e.altKey && /^[1-4]$/.test(e.key)) {
+      e.preventDefault();
+      setActive(FILES[parseInt(e.key, 10) - 1].lang);
+    }
+  });
+
+  el.title.addEventListener('change', function () {
+    fileName = el.title.value.trim() || fileName;
+    scheduleSave();
+  });
+
+  // ── Boot ───────────────────────────────────────────────────────────────────
+
+  async function load(id) {
+    const r = await fetch(API + '/files/' + id, { headers: { Authorization: 'Bearer ' + TOKEN } });
+    if (!r.ok) throw new Error('load failed');
+    const payload = await r.json();
+    fileId = id;
+    fileName = payload.file.name;
+    if (window.moreSpine && moreSpine.rememberProject) moreSpine.rememberProject(fileId, 'codebridge');
+    doc = normalize(payload.file.data);
+    el.title.value = fileName;
+  }
+
+  async function openSnippet() {
+    const match = location.hash.match(/file=([^&]+)/);
+    if (!match) { location.href = 'dashboard.html#codebridge'; return; }
+    if (window.moreLoad) moreLoad.boot(null, 'Opening snippet…');
+    try {
+      await load(match[1]);
+    } catch (_) {
+      if (window.moreLoad) {
+        moreLoad.fail(null, {
+          message: moreLoad.say('Couldn’t open this snippet'),
+          home: 'dashboard.html#codebridge',
+          retry: openSnippet,
+        });
+      } else {
+        await MoreDialog.alert('Could not open project.');
+        location.href = 'dashboard.html#codebridge';
+      }
+      return;
+    }
+    buildEditors();
+    renderLibs();
+    renderTemplates();
+    el.autorun.checked = doc.settings.autoRun;
+    switchDock('problems');
+    lintAll();
+    run();
+    mountSpine();
+    reportPreviewSize();
+    if (window.moreLoad) moreLoad.done();
+  }
+  if (window.moreSpine) moreSpine.init({ tool: 'codebridge' });
+  openSnippet();
+})();

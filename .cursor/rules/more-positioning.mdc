@@ -1,0 +1,44 @@
+---
+description: More product strategy — publish-first design-to-ship; guides feature and architecture decisions
+alwaysApply: true
+---
+
+# More: Own the Last Mile
+
+
+**One strength:** Design → ownable code → deploy anywhere → multi-format publish.
+
+**Tagline:** *Design it. Ship it. Own it.*
+
+## Compound weakness we exploit
+
+
+## Perfect this loop (priority order)
+
+1. **Code is the product** — export devs can merge; tokens → CSS; booleans in export
+2. **Deploy is built-in** — cloud save → deploy → live URL in one session
+3. **Real multi-page sites** — pages, slugs, nav; works in canvas, preview, open-in-browser
+4. **MegStudio wedge** — editorial/print/editions where Figma/Canva/Webflow are weak
+5. **Agency speed** — production templates, time-to-live, honest scope (~500 elements)
+
+## When building or reviewing work
+
+**Do:**
+- Ask: does this shorten design → live URL?
+- Prefer export quality, deploy flows, template bundles, MegStudio publish paths
+- Keep HTML passthrough + `codegen.js` + `deploy.js` + `template-nav.js` first-class
+- Target buyers: agencies, founders, editorial teams, dev-friendly small teams
+
+**Don't:** arms race)
+- Chase Canva (memes, stickers, social-only creators)
+- Deep Webflow CMS clone before export + deploy are undeniable
+- Add features that only improve mockups without a ship path
+
+## Performance stance
+
+DOM/SVG canvas is acceptable for our wedge. Optimize for ~500-element docs (virtualize, dirty render, avoid full-tree clones on hot paths). A WebGL rewrite is only justified if we explicitly bet on huge UI files — not the default path.
+
+## Ideal customer / anti-customer
+
+**Yes:** agency sites, marketing sites, editorial editions, teams wanting code they own.  
+**No (for now):** enterprise design-system replacement for Figma, social-only Canva users.

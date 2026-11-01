@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>More — Team Invitation</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F5F5F5;--surface-3:#EEEEEE;
+  --border:rgba(0,0,0,0.07);--border-md:rgba(0,0,0,0.11);--border-strong:rgba(0,0,0,0.18);
+  --text-primary:#18180F;--text-secondary:#5C5A52;--text-tertiary:#9C9A91;
+  --accent:#000000;--accent-hover:#262626;--accent-dim:#F5F5F5;--accent-text:#000000;
+  --success:#15803D;--success-dim:#DCFCE7;--success-text:#166534;
+  --danger:#B91C1C;--danger-dim:#FEE2E2;--danger-text:#991B1B;
+  --font:'Geist','Helvetica Neue',Arial,sans-serif;
+  --serif:'Fraunces',Georgia,serif;
+  --radius-sm:5px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;--radius-full:9999px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.06);--shadow-md:0 2px 10px rgba(0,0,0,0.08);
+  --shadow-lg:0 4px 24px rgba(0,0,0,0.12);--shadow-xl:0 8px 48px rgba(0,0,0,0.16);
+  --transition:140ms ease;
+}
+html,body{min-height:100%;background:var(--bg);font-family:var(--font);color:var(--text-primary);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:50px;z-index:100;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px}
+.topbar-brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--text-primary)}
+.topbar-brand-name{font-size:14px;font-weight:600;letter-spacing:-0.01em}
+
+/* ── CENTERED PAGE ── */
+.page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:80px 16px 40px;background:var(--bg)}
+.card-wrap{width:100%;max-width:440px;display:flex;flex-direction:column;gap:0;animation:slideUp 0.22s ease}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* ── INVITE CARD ── */
+.inv-card{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);overflow:hidden}
+
+/* Team header strip */
+.inv-header{padding:28px 28px 24px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;position:relative}
+.inv-team-logo{width:62px;height:62px;border-radius:var(--radius-lg);background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:600;letter-spacing:-0.5px;flex-shrink:0;box-shadow:var(--shadow-md);position:relative}
+.inv-more-badge{position:absolute;bottom:-6px;right:-6px;width:22px;height:22px;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-sm)}
+.inv-headline{font-family:var(--serif);font-size:24px;font-weight:300;letter-spacing:-0.3px;line-height:1.2}
+.inv-headline em{font-style:normal;color:var(--accent)}
+.inv-sub{font-size:13px;color:var(--text-secondary);line-height:1.6;max-width:320px}
+.inv-role-pill{display:inline-flex;align-items:center;gap:5px;background:var(--surface-2);border:1px solid var(--border-md);border-radius:var(--radius-full);padding:4px 12px;font-size:12px;font-weight:500;color:var(--text-secondary)}
+.inv-role-pill.admin{background:var(--accent-dim);border-color:transparent;color:var(--accent-text)}
+.inv-role-pill.editor{background:#EFF6FF;border-color:transparent;color:#1D4ED8}
+
+/* Inviter row */
+.inv-from{padding:18px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.inv-from-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;flex-shrink:0;background:var(--accent)}
+.inv-from-text{flex:1}
+.inv-from-name{font-size:13px;font-weight:500}
+.inv-from-label{font-size:12px;color:var(--text-tertiary)}
+.inv-from-email{font-size:12px;color:var(--text-secondary);margin-top:1px}
+
+/* Team stats */
+.inv-stats{padding:16px 28px;border-bottom:1px solid var(--border);display:flex;gap:0}
+.inv-stat{flex:1;text-align:center;padding:4px 0}
+.inv-stat+.inv-stat{border-left:1px solid var(--border)}
+.inv-stat-num{font-size:18px;font-weight:600;letter-spacing:-0.5px;line-height:1}
+.inv-stat-label{font-size:11px;color:var(--text-tertiary);margin-top:3px}
+
+/* Actions */
+.inv-actions{padding:20px 28px;display:flex;flex-direction:column;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 20px;border-radius:var(--radius-md);font-family:var(--font);font-size:14px;font-weight:500;cursor:pointer;border:none;transition:all var(--transition);width:100%}
+.btn-accept{background:var(--text-primary);color:#fff}
+.btn-accept:hover{opacity:0.87}
+.btn-accept:disabled{opacity:0.4;cursor:not-allowed}
+.btn-decline{background:var(--surface);color:var(--text-secondary);border:1px solid var(--border-md)}
+.btn-decline:hover{background:var(--surface-2);color:var(--danger);border-color:var(--danger-dim)}
+.btn-decline:disabled{opacity:0.4;cursor:not-allowed}
+.btn-spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0}
+.btn-spinner.dark{border-color:rgba(0,0,0,0.15);border-top-color:var(--text-secondary)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Auth nudge inside card */
+.inv-auth{padding:16px 28px;background:var(--surface-2);border-top:1px solid var(--border);display:none}
+.inv-auth p{font-size:12px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px}
+.inv-auth p strong{color:var(--text-primary)}
+.btn-auth{background:var(--accent);color:#fff;font-size:13px;height:36px}
+.btn-auth:hover{background:var(--accent-hover)}
+
+/* ── RESULT STATES ── */
+.result-card{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);padding:40px 32px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;display:none}
+.result-icon{width:56px;height:56px;border-radius:var(--radius-xl);display:flex;align-items:center;justify-content:center}
+.result-icon.success{background:var(--success-dim)}
+.result-icon.decline{background:var(--surface-3)}
+.result-icon.error{background:var(--danger-dim)}
+.result-title{font-family:var(--serif);font-size:26px;font-weight:300;letter-spacing:-0.3px}
+.result-sub{font-size:14px;color:var(--text-secondary);max-width:320px;line-height:1.7}
+.btn-goto{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 20px;border-radius:var(--radius-md);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;border:none;text-decoration:none;width:auto}
+
+/* ── LOADING / ERROR states ── */
+.state-card{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);padding:52px 32px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;display:none}
+.state-spinner{width:28px;height:28px;border:2px solid var(--border-md);border-top-color:var(--text-primary);border-radius:50%;animation:spin 0.7s linear infinite}
+.state-title{font-size:15px;font-weight:500}
+.state-sub{font-size:13px;color:var(--text-tertiary)}
+
+/* ── FOOTER ── */
+.page-footer{margin-top:20px;text-align:center;font-size:12px;color:var(--text-tertiary);line-height:1.6}
+.page-footer a{color:var(--text-secondary);text-decoration:none}
+.page-footer a:hover{color:var(--text-primary)}
+
+/* EXPIRY notice */
+.inv-expiry{padding:10px 28px;border-top:1px solid var(--border);display:flex;align-items:center;gap:7px;background:var(--amber-50, #FFFBEB)}
+.inv-expiry-text{font-size:12px;color:#92400E}
+
+@media(max-width:480px){
+  .inv-header{padding:22px 20px 20px}
+  .inv-from,.inv-stats,.inv-actions{padding-left:20px;padding-right:20px}
+}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a class="topbar-brand" href="index.html">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
+    </svg>
+    <span class="topbar-brand-name">More</span>
+  </a>
+</header>
+
+<main class="page">
+  <div class="card-wrap" id="cardWrap">
+
+    <!-- LOADING -->
+    <div class="state-card" id="stateLoading" style="display:flex">
+      <div class="state-spinner"></div>
+      <p class="state-sub">Loading your invitation…</p>
+    </div>
+
+    <!-- INVITE CARD (hidden until loaded) -->
+    <div class="inv-card" id="invCard" style="display:none">
+
+      <!-- Header -->
+      <div class="inv-header">
+        <div class="inv-team-logo" id="teamLogo">
+          <span id="teamInitials">?</span>
+          <div class="inv-more-badge">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+              <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <h1 class="inv-headline">
+            You're invited to join<br>
+            <em id="teamNameHeadline">a team</em>
+          </h1>
+          <p class="inv-sub" id="invSubtext">Accept this invitation to collaborate on design files with your team in more.</p>
+        </div>
+        <div class="inv-role-pill" id="rolePill">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="5" r="3"/><path d="M2 13.5c0-3 2.686-5 6-5s6 2 6 5"/></svg>
+          <span id="roleLabel">Viewer</span>
+        </div>
+      </div>
+
+      <!-- Inviter -->
+      <div class="inv-from">
+        <div class="inv-from-avatar" id="inviterAvatar">?</div>
+        <div class="inv-from-text">
+          <div class="inv-from-name" id="inviterName">Someone</div>
+          <div class="inv-from-label">invited you · <span id="invitedAt">recently</span></div>
+        </div>
+        <div class="inv-from-email" id="invitedToEmail" style="font-size:12px;color:var(--text-tertiary);text-align:right"></div>
+      </div>
+
+      <!-- Team stats -->
+      <div class="inv-stats" id="teamStats" style="display:none">
+        <div class="inv-stat">
+          <div class="inv-stat-num" id="statMembers">—</div>
+          <div class="inv-stat-label">Members</div>
+        </div>
+        <div class="inv-stat">
+          <div class="inv-stat-num" id="statFiles">—</div>
+          <div class="inv-stat-label">Files</div>
+        </div>
+        <div class="inv-stat">
+          <div class="inv-stat-num" id="statProjects">—</div>
+          <div class="inv-stat-label">Projects</div>
+        </div>
+      </div>
+
+      <!-- Auth nudge (shown when user needs to sign in first) -->
+      <div class="inv-auth" id="authNudge">
+        <p>You need to <strong>sign in or create an account</strong> before accepting this invitation. Your invite will be waiting.</p>
+        <button class="btn btn-auth" onclick="redirectToAuth()">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z"/></svg>
+          Sign in to accept
+        </button>
+      </div>
+
+      <!-- Expiry notice -->
+      <div class="inv-expiry" id="expiryNotice" style="display:none">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#92400E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="7"/><path d="M8 5v3.5l2 1.5"/></svg>
+        <span class="inv-expiry-text" id="expiryText">This invitation expires soon.</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="inv-actions">
+        <button class="btn btn-accept" id="btnAccept" onclick="acceptInvite()">
+          Accept invitation
+        </button>
+        <button class="btn btn-decline" id="btnDecline" onclick="declineInvite()">
+          Decline
+        </button>
+      </div>
+
+    </div><!-- /.inv-card -->
+
+    <!-- ACCEPTED RESULT -->
+    <div class="result-card" id="resultAccepted">
+      <div class="result-icon success">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h2 class="result-title">You're in!</h2>
+      <p class="result-sub">You've joined <strong id="acceptedTeamName">the team</strong>. Head to your dashboard to start collaborating.</p>
+      <a class="btn btn-goto btn-accept" href="dashboard.html" style="margin-top:4px">
+        Go to dashboard
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </a>
+    </div>
+
+    <!-- DECLINED RESULT -->
+    <div class="result-card" id="resultDeclined">
+      <div class="result-icon decline">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </div>
+      <h2 class="result-title">Invitation declined</h2>
+      <p class="result-sub">You've declined this team invitation. If you change your mind, ask the team owner to send a new invite.</p>
+      <a class="btn btn-goto" href="index.html" style="background:var(--surface);color:var(--text-primary);border:1px solid var(--border-md)">
+        Go to more
+      </a>
+    </div>
+
+    <!-- ERROR RESULT -->
+    <div class="result-card" id="resultError">
+      <div class="result-icon error">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+      <h2 class="result-title" id="errTitle">Link not found</h2>
+      <p class="result-sub" id="errMsg">This invitation link is invalid, has already been used, or has expired.</p>
+      <a class="btn btn-goto" href="index.html" style="background:var(--surface);color:var(--text-primary);border:1px solid var(--border-md)">
+        Go to more
+      </a>
+    </div>
+
+    <!-- ALREADY MEMBER -->
+    <div class="result-card" id="resultAlready">
+      <div class="result-icon success">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h2 class="result-title">Already a member</h2>
+      <p class="result-sub">You're already part of <strong id="alreadyTeamName">this team</strong>. Head to your dashboard to continue working.</p>
+      <a class="btn btn-goto btn-accept" href="dashboard.html">
+        Go to dashboard
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </a>
+    </div>
+
+    <p class="page-footer">
+      By accepting, you agree to more's <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.<br>
+      Questions? <a href="#">Contact support</a>
+    </p>
+
+  </div><!-- /.card-wrap -->
+</main>
+
+<script>
+// ── Config ───────────────────────────────────────────────────────────────────
+const API_BASE = (window._ENV_API_BASE || 'http://localhost:3001').replace(/\/$/, '');
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function showOnly(id) {
+  ['stateLoading','invCard','resultAccepted','resultDeclined','resultError','resultAlready']
+    .forEach(x => {
+      const el = document.getElementById(x);
+      el.style.display = (x === id) ? 'flex' : 'none';
+    });
+}
+
+function relativeTime(isoStr) {
+  const diff = Date.now() - new Date(isoStr);
+  const m = Math.floor(diff / 60000);
+  const h = Math.floor(m / 60);
+  const d = Math.floor(h / 24);
+  if (d > 30) return new Date(isoStr).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (d > 1) return `${d} days ago`;
+  if (d === 1) return 'yesterday';
+  if (h > 1) return `${h}h ago`;
+  if (m > 1) return `${m}m ago`;
+  return 'just now';
+}
+
+function expiryLabel(isoStr) {
+  if (!isoStr) return null;
+  const diff = new Date(isoStr) - Date.now();
+  if (diff <= 0) return 'expired';
+  const h = Math.floor(diff / 3600000);
+  const d = Math.floor(h / 24);
+  if (d > 3) return null;  // no urgency
+  if (d >= 1) return `Expires in ${d} day${d > 1 ? 's' : ''}`;
+  if (h >= 1) return `Expires in ${h} hour${h > 1 ? 's' : ''}`;
+  return 'Expires very soon';
+}
+
+function initials(name) {
+  if (!name) return '?';
+  return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+}
+
+function hslColor(str) {
+  // Deterministic color from team name string
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) - h) + str.charCodeAt(i);
+  const hue = ((h % 360) + 360) % 360;
+  return `hsl(${hue}, 50%, 42%)`;
+}
+
+// ── Auth check ────────────────────────────────────────────────────────────────
+let _isAuthed = false;
+async function checkAuth() {
+  try {
+    const r = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' });
+    if (r.ok) _isAuthed = true;
+  } catch { /* noop */ }
+}
+
+// ── Token ────────────────────────────────────────────────────────────────────
+function getToken() {
+  const pathMatch = location.pathname.match(/\/invites?\/([^/]+)/);
+  if (pathMatch) return pathMatch[1];
+  return new URLSearchParams(location.search).get('token') || '';
+}
+
+// ── Load invite ───────────────────────────────────────────────────────────────
+let _inviteData = null;
+
+async function loadInvite() {
+  const token = getToken();
+  if (!token) {
+    showOnly('resultError');
+    document.getElementById('errMsg').textContent = 'No invite token found in this URL.';
+    return;
+  }
+
+  await checkAuth();
+
+  try {
+    // Try GET /invites/:token (preview endpoint — no auth required)
+    const res = await fetch(`${API_BASE}/invites/${encodeURIComponent(token)}`, {
+      credentials: 'include',
+    });
+
+    if (res.status === 404 || res.status === 410) {
+      showOnly('resultError');
+      if (res.status === 410) {
+        document.getElementById('errTitle').textContent = 'Invitation expired';
+        document.getElementById('errMsg').textContent = 'This invite link has expired. Ask a team owner to send you a new one.';
+      }
+      return;
+    }
+    if (res.status === 409) {
+      // Already a member
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('alreadyTeamName').textContent = d.team?.name || 'this team';
+      showOnly('resultAlready');
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    _inviteData = await res.json();
+    renderInvite(_inviteData);
+
+  } catch (err) {
+    showOnly('resultError');
+    document.getElementById('errMsg').textContent = err.message || 'Failed to load invitation.';
+  }
+}
+
+function renderInvite(data) {
+  // Expected shape: { team: { name, memberCount, fileCount, projectCount }, inviter: { name, email }, role, invitedEmail, createdAt, expiresAt }
+  const team    = data.team    || {};
+  const inviter = data.inviter || {};
+  const role    = data.role    || 'viewer';
+
+  // Team logo + color
+  const logoColor = hslColor(team.name || 'T');
+  document.getElementById('teamLogo').style.background = logoColor;
+  document.getElementById('teamInitials').textContent = initials(team.name || 'Team');
+  document.getElementById('teamNameHeadline').textContent = team.name || 'a team';
+  document.title = `Join ${team.name || 'a team'} — More`;
+
+  // Role pill
+  const roleEl = document.getElementById('rolePill');
+  const roleMap = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer', member: 'Member' };
+  document.getElementById('roleLabel').textContent = roleMap[role] || role;
+  if (role === 'admin') roleEl.classList.add('admin');
+  if (role === 'editor') roleEl.classList.add('editor');
+
+  // Inviter
+  const invAvatar = document.getElementById('inviterAvatar');
+  invAvatar.textContent = initials(inviter.name);
+  invAvatar.style.background = hslColor(inviter.name || 'I');
+  document.getElementById('inviterName').textContent = inviter.name || 'A team member';
+  document.getElementById('invitedAt').textContent = data.createdAt ? relativeTime(data.createdAt) : 'recently';
+  if (data.invitedEmail) document.getElementById('invitedToEmail').textContent = data.invitedEmail;
+
+  // Team stats
+  const ms = team.memberCount, fs = team.fileCount, ps = team.projectCount;
+  if (ms != null || fs != null || ps != null) {
+    document.getElementById('statMembers').textContent = ms ?? '—';
+    document.getElementById('statFiles').textContent    = fs ?? '—';
+    document.getElementById('statProjects').textContent = ps ?? '—';
+    document.getElementById('teamStats').style.display = 'flex';
+  }
+
+  // Expiry
+  const exp = expiryLabel(data.expiresAt);
+  if (exp === 'expired') {
+    showOnly('resultError');
+    document.getElementById('errTitle').textContent = 'Invitation expired';
+    document.getElementById('errMsg').textContent = 'This invite link has expired. Ask a team owner to send you a new one.';
+    return;
+  }
+  if (exp) {
+    document.getElementById('expiryText').textContent = exp + '.';
+    document.getElementById('expiryNotice').style.display = 'flex';
+  }
+
+  // Auth check: if not signed in, show auth nudge and disable buttons
+  if (!_isAuthed) {
+    document.getElementById('authNudge').style.display = 'block';
+    document.getElementById('btnAccept').disabled = true;
+    document.getElementById('btnDecline').disabled = true;
+    // Override accept to redirect instead
+    document.getElementById('btnAccept').disabled = false;
+    document.getElementById('btnAccept').onclick = redirectToAuth;
+    document.getElementById('btnAccept').textContent = 'Sign in to accept';
+  }
+
+  showOnly('invCard');
+}
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+function setLoading(accepting) {
+  const btnA = document.getElementById('btnAccept');
+  const btnD = document.getElementById('btnDecline');
+  btnA.disabled = true;
+  btnD.disabled = true;
+  if (accepting) {
+    btnA.innerHTML = '<div class="btn-spinner"></div> Accepting…';
+  } else {
+    btnD.innerHTML = '<div class="btn-spinner dark"></div> Declining…';
+  }
+}
+
+async function acceptInvite() {
+  if (!_isAuthed) { redirectToAuth(); return; }
+  setLoading(true);
+  const token = getToken();
+  try {
+    const res = await fetch(`${API_BASE}/invites/${encodeURIComponent(token)}/accept`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    if (res.status === 409) {
+      // Already a member — treat as success
+      document.getElementById('alreadyTeamName').textContent = _inviteData?.team?.name || 'this team';
+      showOnly('resultAlready');
+      return;
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${res.status}`);
+    }
+
+    document.getElementById('acceptedTeamName').textContent = _inviteData?.team?.name || 'the team';
+    showOnly('resultAccepted');
+
+  } catch (err) {
+    // Restore buttons
+    document.getElementById('btnAccept').disabled = false;
+    document.getElementById('btnDecline').disabled = false;
+    document.getElementById('btnAccept').innerHTML = 'Accept invitation';
+    document.getElementById('btnDecline').innerHTML = 'Decline';
+    document.getElementById('errMsg').textContent = err.message || 'Something went wrong. Please try again.';
+    showOnly('resultError');
+  }
+}
+
+async function declineInvite() {
+  setLoading(false);
+  const token = getToken();
+  try {
+    const res = await fetch(`${API_BASE}/invites/${encodeURIComponent(token)}/decline`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    // Treat 4xx as declined gracefully too
+    showOnly('resultDeclined');
+  } catch {
+    showOnly('resultDeclined');
+  }
+}
+
+function redirectToAuth() {
+  const returnUrl = encodeURIComponent(location.href);
+  window.location.href = `index.html?redirect=${returnUrl}`;
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+loadInvite();
+</script>
+</body>
+</html>

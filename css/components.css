@@ -1,0 +1,110 @@
+/**
+ * components.css — more Design Tool
+ * Styles for the component/instance/variant right-panel and sidebar UI
+ * injected by components.js.
+ */
+
+/* ─── Component panel section body ───────────────────────────── */
+#prop-section-component .prop-section-body {
+  padding: 0;
+}
+
+/* ─── Variant rows ────────────────────────────────────────────── */
+#variant-list .variant-row:hover {
+  background: var(--surface-hover);
+  border-radius: 5px;
+}
+
+.variant-capture-btn:hover {
+  background: var(--surface-2) !important;
+  border-color: var(--border) !important;
+}
+
+/* ─── Slot text inputs: highlight when overridden ─────────────── */
+.slot-text-input:focus {
+  border-color: var(--accent) !important;
+  outline: none;
+}
+
+/* ─── Instance variant buttons ────────────────────────────────── */
+.inst-variant-btn:hover {
+  background: var(--surface-hover) !important;
+}
+
+/* ─── Sidebar: user component cards ──────────────────────────── */
+.user-comp-card:hover {
+  background: var(--surface-hover) !important;
+}
+
+.user-comp-card:active {
+  background: var(--surface-active, var(--surface-2)) !important;
+}
+
+/* ─── Canvas: component children pointer events ──────────────── */
+.el-inner [data-child-id] {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ─── Component context menu ──────────────────────────────────── */
+#comp-ctx-menu button:focus {
+  outline: none;
+  background: var(--surface-hover);
+}
+
+/* ─── Main component: dashed purple border on canvas ─────────── */
+[data-main-comp="true"] > .el-inner {
+  outline: 1.5px dashed rgba(124, 58, 237, 0.5);
+  outline-offset: 0;
+}
+
+/* ─── Instance: purple selection ring ────────────────────────── */
+[data-instance="true"].selected .sel-handles-box {
+  outline: 2px solid #7C3AED !important;
+}
+
+/* ─── Component label badges ──────────────────────────────────── */
+.sel-label .comp-main-badge {
+  background: #7C3AED;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-left: 4px;
+  font-weight: 600;
+}
+
+.sel-label .comp-inst-badge {
+  background: transparent;
+  color: #7C3AED;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  margin-left: 4px;
+  font-weight: 600;
+  border: 1px solid #7C3AED;
+}
+
+/* ─── Children list rows ──────────────────────────────────────── */
+.comp-child-row:hover {
+  background: var(--surface-hover);
+  border-radius: 4px;
+}
+
+/* ─── Comp section sticky header ─────────────────────────────── */
+.comp-section > div:first-child {
+  position: sticky;
+  top: 0;
+  background: var(--sidebar-bg, var(--surface));
+  z-index: 1;
+}
+
+/* ─── kbd hint ────────────────────────────────────────────────── */
+kbd {
+  background: var(--surface-2);
+  border: 1px solid var(--border-md);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+}

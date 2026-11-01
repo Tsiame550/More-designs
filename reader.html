@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reader Edition — More</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f3f2ee;color:#111}
+.reader-loading,.reader-error{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:12px;padding:24px;text-align:center}
+.reader-error h1{font-size:1.25rem;font-weight:600}
+.reader-error p{color:#5c5a52;font-size:14px;max-width:360px;line-height:1.5}
+.reader-error a{color:#000000}
+iframe{border:0;width:100%;min-height:100vh;display:block}
+</style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+<body>
+<div class="reader-loading" id="stateLoading">Loading reader edition…</div>
+<div class="reader-error" id="stateAccess" style="display:none">
+  <h1>Access code required</h1>
+  <p id="accessMsg">Enter your subscriber code to read this edition.</p>
+  <input id="accessCodeInput" type="text" placeholder="Access code" style="padding:10px 14px;border:1px solid #ddd;border-radius:8px;font-size:14px;width:100%;max-width:240px;margin-top:8px" />
+  <button type="button" id="accessCodeBtn" style="margin-top:12px;padding:10px 18px;background:#000000;color:#fff;border:0;border-radius:8px;font-size:14px;cursor:pointer">Continue</button>
+</div>
+<div class="reader-error" id="stateError" style="display:none">
+  <h1>Edition unavailable</h1>
+  <p id="errorMsg">This reader link is invalid or has expired.</p>
+  <a href="index.html">Go to more</a>
+</div>
+<iframe id="readerFrame" title="Magazine reader" style="display:none"></iframe>
+<script>
+const API_BASE = (window._ENV_API_BASE || 'http://localhost:3001').replace(/\/$/, '');
+const FETCH_OPTS = { credentials: 'include' };
+
+function getToken() {
+  return new URLSearchParams(location.search).get('token') || '';
+}
+function getEditionPath() {
+  const q = new URLSearchParams(location.search).get('edition');
+  if (q) {
+    const parts = q.split('/').filter(Boolean);
+    if (parts.length >= 2) return { pub: parts[0], slug: parts[1] };
+  }
+  const pub = new URLSearchParams(location.search).get('pub');
+  const slug = new URLSearchParams(location.search).get('slug');
+  if (pub && slug) return { pub: pub, slug: slug };
+  return null;
+}
+function getAccessCode() {
+  return new URLSearchParams(location.search).get('code') || '';
+}
+function grantStorageKey(edition) {
+  return edition ? (edition.pub + '/' + edition.slug) : '';
+}
+function getStoredGrant(edition) {
+  const key = grantStorageKey(edition);
+  if (!key) return '';
+  try { return localStorage.getItem('meg_grant_' + key) || ''; } catch (_) { return ''; }
+}
+function storeGrant(edition, token) {
+  const key = grantStorageKey(edition);
+  if (!key || !token) return;
+  try { localStorage.setItem('meg_grant_' + key, token); } catch (_) {}
+}
+function grantHeaders(edition) {
+  const g = getStoredGrant(edition);
+  return g ? { 'X-Reader-Grant': g } : {};
+}
+async function confirmPaymentSession(sessionId) {
+  const res = await fetch(API_BASE + '/editions/access/confirm', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!res.ok) throw new Error('Payment confirmation failed');
+  return res.json();
+}
+async function loadByToken(token, code) {
+  const url = API_BASE + '/shared/' + encodeURIComponent(token) + '/read' +
+    (code ? '?code=' + encodeURIComponent(code) : '');
+  const res = await fetch(url, FETCH_OPTS);
+  if (res.status === 402) return { needCode: true };
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const html = await res.text();
+  return { html: html, pub: res.headers.get('X-Megstudio-Publication') };
+}
+async function loadByEdition(edition, code) {
+  let url = API_BASE + '/e/' + encodeURIComponent(edition.pub) + '/' + encodeURIComponent(edition.slug) + '/read';
+  const params = [];
+  if (code) params.push('code=' + encodeURIComponent(code));
+  const grant = getStoredGrant(edition);
+  if (grant) params.push('grant=' + encodeURIComponent(grant));
+  if (params.length) url += '?' + params.join('&');
+  const res = await fetch(url, Object.assign({ headers: grantHeaders(edition) }, FETCH_OPTS));
+  if (res.status === 402) return { needCode: true };
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const html = await res.text();
+  return { html: html, pub: res.headers.get('X-Megstudio-Publication') };
+}
+function showReader(result) {
+  const frame = document.getElementById('readerFrame');
+  frame.srcdoc = result.html;
+  frame.style.display = 'block';
+  document.getElementById('stateLoading').style.display = 'none';
+  if (result.pub) document.title = result.pub + ' — Reader Edition';
+}
+async function boot() {
+  const token = getToken();
+  const edition = getEditionPath();
+  const code = getAccessCode();
+  const sessionId = new URLSearchParams(location.search).get('session_id');
+
+  if (sessionId && edition) {
+    try {
+      const grant = await confirmPaymentSession(sessionId);
+      if (grant.grant_token) storeGrant(edition, grant.grant_token);
+    } catch (_) { /* may already have grant */ }
+  }
+
+  if (!token && !edition) {
+    document.getElementById('stateLoading').style.display = 'none';
+    document.getElementById('stateError').style.display = 'flex';
+    document.getElementById('errorMsg').textContent = 'No reader token or edition in URL.';
+    return;
+  }
+
+  const loadFn = edition
+    ? function (c) { return loadByEdition(edition, c); }
+    : function (c) { return loadByToken(token, c); };
+
+  try {
+    const result = await loadFn(code);
+    if (result.needCode) {
+      document.getElementById('stateLoading').style.display = 'none';
+      document.getElementById('stateAccess').style.display = 'flex';
+      document.getElementById('accessCodeBtn').onclick = async function () {
+        const newCode = document.getElementById('accessCodeInput').value.trim();
+        if (!newCode) return;
+        const params = new URLSearchParams(location.search);
+        params.set('code', newCode);
+        history.replaceState(null, '', '?' + params.toString());
+        document.getElementById('stateAccess').style.display = 'none';
+        document.getElementById('stateLoading').style.display = 'flex';
+        const retry = await loadFn(newCode);
+        if (retry.needCode) {
+          document.getElementById('stateLoading').style.display = 'none';
+          document.getElementById('stateAccess').style.display = 'flex';
+          document.getElementById('accessMsg').textContent = 'Invalid access code. Try again.';
+          return;
+        }
+        showReader(retry);
+      };
+      return;
+    }
+    showReader(result);
+  } catch (err) {
+    document.getElementById('stateLoading').style.display = 'none';
+    document.getElementById('stateError').style.display = 'flex';
+    document.getElementById('errorMsg').textContent = err.message || 'Could not load edition.';
+  }
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,644 @@
+/* ═══════════════════════════════════════════
+   CANVAS — more design tool
+   The design surface, toolbar, rulers,
+   element selection and handles
+═══════════════════════════════════════════ */
+
+#canvas-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  min-height: 0;
+}
+
+/* ── Canvas toolbar ── */
+#canvas-toolbar {
+  display: none; /* tools moved to secondary toolbar */
+}
+
+.canvas-tools-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.canvas-tools-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.canvas-tools-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.canvas-mode-badge {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary, #6B7280);
+  background: var(--surface-2, #F3F4F6);
+  border: 1px solid var(--border, #E5E7EB);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.canvas-mode-badge[data-mode="html"] {
+  color: #000000;
+  background: rgba(26, 86, 219, 0.08);
+  border-color: rgba(26, 86, 219, 0.25);
+}
+
+.canvas-fidelity-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #92400E;
+  background: #FFFBEB;
+  border-bottom: 1px solid #FDE68A;
+}
+
+.canvas-fidelity-banner[hidden] {
+  display: none !important;
+}
+
+.canvas-fidelity-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.canvas-fidelity-restore {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #000000;
+  background: #000000;
+  color: #fff;
+  cursor: pointer;
+}
+
+.canvas-fidelity-restore:hover {
+  background: #1E40AF;
+}
+
+.canvas-fidelity-dismiss {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #F59E0B;
+  background: #fff;
+  color: #92400E;
+  cursor: pointer;
+}
+
+.canvas-fidelity-dismiss:hover {
+  background: #FEF3C7;
+}
+
+.canvas-tool-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.canvas-tool-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.canvas-tool-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.canvas-tool-btn.active,
+.canvas-tool-btn[aria-pressed="true"] {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ── Zoom control ── */
+.zoom-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.zoom-display:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* ── Frame preset selector ── */
+.frame-selector {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  height: 28px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.frame-selector svg {
+  width: 13px;
+  height: 13px;
+  stroke: var(--text-tertiary);
+  fill: none;
+  stroke-width: 1.7;
+  flex-shrink: 0;
+}
+
+.frame-selector select {
+  border: none;
+  background: transparent;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  outline: none;
+}
+
+/* ── Live sync indicator ── */
+.live-sync-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-tertiary);
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  cursor: default;
+}
+
+.live-sync-indicator.synced {
+  color: var(--success);
+  border-color: var(--success-dim);
+  background: var(--success-dim);
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--success);
+  animation: pulse 2s ease infinite;
+}
+
+/* ── Canvas viewport (scroll area — chrome in canvas-chrome.css) ── */
+#canvas-viewport {
+  cursor: default;
+  position: relative;
+}
+
+#canvas-viewport:focus {
+  outline: none;
+}
+
+/* ── Canvas frame (scroll-content area — sized by JS) ── */
+#canvas-frame {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* ── Zoom shell — matches visual scaled artboard size ── */
+#canvas-zoom-shell {
+  position: absolute;
+  overflow: hidden;
+}
+
+/* ── Canvas surface (the actual artboard — sized by JS) ── */
+#canvas-surface {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
+
+/* Paint canvas sits above hit-targets (z:4000) — must never steal pointer events */
+#canvas-overlay {
+  pointer-events: none !important;
+}
+
+/* Imported templates: iframe shows live HTML; elements stay as backup layers */
+#canvas-surface.canvas-passthrough-mode .canvas-element {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#canvas-passthrough {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: none;
+  z-index: 5000;
+  pointer-events: auto;
+  background: #fff;
+}
+
+/* ── Grid overlay ── */
+/* Grid overlay — artboard dots use .show-artboard-grid in canvas-chrome.css */
+#canvas-frame.show-grid #canvas-surface::after {
+  display: none;
+}
+
+/* ── In-canvas breakpoint badge ── */
+#canvas-bp-badge {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  pointer-events: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  letter-spacing: 0.03em;
+  color: var(--accent-text);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* ── Rulers ── */
+.ruler {
+  position: absolute;
+  background: var(--surface-2);
+  z-index: var(--z-base);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ruler-h {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ruler-v {
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 20px;
+  border-right: 1px solid var(--border);
+}
+
+/* ── Canvas elements ── */
+.canvas-element {
+  position: absolute;
+  top: var(--el-y, 0);
+  left: var(--el-x, 0);
+  cursor: move;
+  user-select: none;
+}
+
+.canvas-element .canvas-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  background: #111;
+}
+
+.canvas-video-toggle {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(28, 25, 23, 0.78);
+  color: #fafaf9;
+  font: 12px/1 ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.canvas-video-tint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.35;
+}
+
+.canvas-video-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 8px 10px;
+  pointer-events: none;
+  white-space: pre-wrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.canvas-element:hover:not(.selected) {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ── Selection state ── */
+.canvas-element.selected {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ── Resize handles ── */
+.sel-handle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  z-index: var(--z-base);
+}
+
+.sel-handle.nw { top: -5px; left: -5px; cursor: nw-resize; }
+.sel-handle.n  { top: -5px; left: 50%; transform: translateX(-50%); cursor: n-resize; }
+.sel-handle.ne { top: -5px; right: -5px; cursor: ne-resize; }
+.sel-handle.e  { top: 50%; right: -5px; transform: translateY(-50%); cursor: e-resize; }
+.sel-handle.se { bottom: -5px; right: -5px; cursor: se-resize; }
+.sel-handle.s  { bottom: -5px; left: 50%; transform: translateX(-50%); cursor: s-resize; }
+.sel-handle.sw { bottom: -5px; left: -5px; cursor: sw-resize; }
+.sel-handle.w  { top: 50%; left: -5px; transform: translateY(-50%); cursor: w-resize; }
+
+/* ── Selection label ── */
+.sel-label {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  background: var(--accent);
+  color: var(--text-inverse);
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════
+   RENDERED COMPONENT STYLES
+   (These are what appears on the canvas
+   as the "rendered" design preview)
+═══════════════════════════════════════════ */
+
+.rendered-card {
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 28px;
+  background: #ffffff;
+  width: 420px;
+  font-family: 'Inter', system-ui, sans-serif;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.rendered-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667EEA 0%, #764BA2 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  font-family: var(--font-ui);
+}
+
+.rendered-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 4px;
+}
+
+.rendered-role {
+  font-size: 13px;
+  color: #6B7280;
+  margin-bottom: 16px;
+}
+
+.rendered-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  margin-bottom: 20px;
+}
+
+.rendered-badge::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rendered-badge.available {
+  background: #F0FDF4;
+  color: #166534;
+}
+
+.rendered-badge.available::before {
+  background: #16A34A;
+}
+
+.rendered-badge.busy {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.rendered-badge.busy::before {
+  background: #D97706;
+}
+
+.rendered-stats {
+  display: flex;
+  gap: 24px;
+}
+
+.rendered-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: #9CA3AF;
+}
+/* ═══════════════════════════════════════════
+   FLOATING CODE PILL
+   Appears above the selected element on canvas
+═══════════════════════════════════════════ */
+
+#code-pill {
+  position: absolute;
+  display: none;
+  align-items: center;
+  gap: 0;
+  background: var(--surface, #1e293b);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  z-index: 9000;
+  pointer-events: all;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  height: 26px;
+  /* position set by JS */
+}
+
+#code-pill.visible {
+  display: flex;
+}
+
+#code-pill-label {
+  font-family: var(--font-code, 'DM Mono', monospace);
+  font-size: 9.5px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.45);
+  padding: 0 8px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.code-pill-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255,255,255,0.1);
+}
+
+#code-pill-copy {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  height: 100%;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+#code-pill-copy:hover {
+  background: rgba(255,255,255,0.1);
+}
+
+#code-pill-copy.copied {
+  color: #4ade80;
+}
+
+#code-pill-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 100%;
+  background: none;
+  border: none;
+  border-left: 1px solid rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.5);
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+}
+
+#code-pill-open:hover {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+}
+
+/* ═══════════════════════════════════════════
+   QUICKCODE LANG BUTTONS (properties panel)
+═══════════════════════════════════════════ */
+
+.quickcode-lang-btn {
+  padding: 2px 8px;
+  height: 22px;
+  font-size: 10.5px;
+  font-weight: 500;
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 4px;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.quickcode-lang-btn:hover {
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+}
+
+.quickcode-lang-btn.active {
+  background: var(--accent, #000000);
+  border-color: var(--accent, #000000);
+  color: #fff;
+}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment successful — More</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/account-pages.css" />
+  <style>
+    body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+    .box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:40px 32px;max-width:420px;width:100%;text-align:center}
+    .ok-icon{width:56px;height:56px;border-radius:50%;background:var(--success-bg);color:var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:24px}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="ok-icon">✓</div>
+    <h1 class="page-title" id="title">You're all set</h1>
+    <p class="page-sub" id="msg" style="margin-bottom:24px">Your upgrade is being processed.</p>
+    <a class="btn btn-primary" href="billing.html">View billing</a>
+    <a class="btn" href="dashboard.html" style="margin-left:8px">Open dashboard</a>
+  </div>
+<script>
+const params = new URLSearchParams(window.location.search);
+if (params.get('preview') === '1') {
+  document.getElementById('title').textContent = 'Checkout preview complete';
+  document.getElementById('msg').textContent = 'No payment was taken. When Stripe is live, this page confirms a real subscription.';
+}
+</script>
+</body>
+</html>

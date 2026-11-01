@@ -1,0 +1,106 @@
+/* ═══════════════════════════════════════════
+   STATUSBAR — more design tool
+═══════════════════════════════════════════ */
+
+#statusbar {
+  height: var(--statusbar-height);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  gap: var(--space-3);
+  flex-shrink: 0;
+  z-index: var(--z-sticky);
+}
+
+.status-left,
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-right {
+  margin-left: auto;
+}
+
+.status-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+/* ── Sync indicator ── */
+.status-sync {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-sync-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--success);
+  flex-shrink: 0;
+  transition: background var(--transition-base);
+}
+
+.status-sync-dot.syncing {
+  background: var(--warning);
+  animation: pulse 1s ease infinite;
+}
+
+.status-sync-dot.error {
+  background: var(--danger);
+}
+
+/* ── Status text ── */
+#status-sync-label,
+#status-element-info,
+#status-coords,
+#status-code-info,
+#status-zoom {
+  font-family: var(--font-code);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+#status-element-info {
+  color: var(--text-secondary);
+}
+
+/* ── Status buttons ── */
+.status-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  border-radius: var(--radius-xs);
+  padding: 1px var(--space-2);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.status-btn svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+}
+
+.status-btn:hover {
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}

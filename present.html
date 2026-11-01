@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Present — More</title>
+  <script src="/js/mobile-shell.js"></script>
+  <link rel="stylesheet" href="/css/account-pages.css" />
+  <style>
+    body{background:#111;color:#fff}
+    .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px}
+    .frame{background:#fff;color:#111;border-radius:8px;box-shadow:0 20px 80px rgba(0,0,0,0.5);max-width:100%;max-height:100%;overflow:auto}
+    .bar{position:fixed;top:0;left:0;right:0;height:48px;background:rgba(0,0,0,0.6);display:flex;align-items:center;padding:0 16px;gap:12px;font-size:13px;z-index:10}
+    .bar a{color:#fff;opacity:0.8}
+  </style>
+</head>
+<body>
+<div class="bar">
+  <a href="javascript:history.back()">← Exit</a>
+  <span id="title">Prototype</span>
+  <span style="margin-left:auto;opacity:0.6">Press F for fullscreen</span>
+</div>
+<div class="stage"><div class="frame" id="frame"></div></div>
+<script src="/js/loading-ui.js"></script>
+<script>
+const p = new URLSearchParams(location.search);
+const fileId = p.get('file') || (location.hash.match(/file=([^&]+)/) || [])[1];
+const token = p.get('token') || localStorage.getItem('more_api_token');
+const base = location.hostname === 'localhost' ? 'http://localhost:3001' : location.origin;
+document.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.(); });
+LoadingUI.show(document.getElementById('frame'), LoadingUI.block('Loading prototype…', { tight: true }));
+(async function () {
+  if (!fileId) { document.getElementById('frame').innerHTML = '<p style="padding:40px">No file specified. Use <code>?file=ID</code></p>'; return; }
+  const h = token ? { Authorization: 'Bearer ' + token } : {};
+  const r = await fetch(base + '/files/' + fileId, { headers: h });
+  const d = await r.json();
+  if (!r.ok) { document.getElementById('frame').innerHTML = '<p style="padding:40px">' + (d.error || 'Cannot load') + '</p>'; return; }
+  document.getElementById('title').textContent = d.file?.name || 'Prototype';
+  const canvas = d.file?.data || {};
+  const els = canvas.elements || {};
+  const order = canvas.layerOrder || Object.keys(els);
+  let html = '<div style="position:relative;width:1440px;min-height:900px;background:#f5f4f0;margin:0 auto">';
+  order.forEach(id => {
+    const el = els[id]; if (!el) return;
+    const style = 'position:absolute;left:' + (el.x||0) + 'px;top:' + (el.y||0) + 'px;width:' + (el.width||100) + 'px;';
+    if (el.type === 'text') html += '<div style="' + style + 'font-size:' + (el.fontSize||16) + 'px;color:' + (el.textColor||'#111') + '">' + (el.text||'') + '</div>';
+    else html += '<div style="' + style + 'height:' + (el.height||80) + 'px;background:' + (el.fill||'#ddd') + ';border-radius:' + (el.borderRadius||0) + 'px"></div>';
+  });
+  html += '</div>';
+  document.getElementById('frame').innerHTML = html;
+})();
+</script>
+</body>
+</html>

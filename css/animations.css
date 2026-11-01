@@ -1,0 +1,95 @@
+/* ═══════════════════════════════════════════
+   ANIMATIONS — more design tool
+   All keyframes and animation utilities
+═══════════════════════════════════════════ */
+
+/* ── Fade ── */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* ── Slide ── */
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-right {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ── Pulse (live dot) ── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+/* ── Skeleton shimmer ── */
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* ── Toast ── */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(-50%) translateY(0); }
+  to   { opacity: 0; transform: translateX(-50%) translateY(8px); }
+}
+
+/* ── Spin (loading) ── */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ── Code sync flash (when code panel updates) ── */
+@keyframes code-flash {
+  0%   { background: rgba(26, 86, 219, 0.07); box-shadow: inset 0 0 0 1px rgba(26, 86, 219, 0.25); }
+  60%  { background: rgba(26, 86, 219, 0.03); box-shadow: inset 0 0 0 1px rgba(26, 86, 219, 0.10); }
+  100% { background: var(--code-bg);           box-shadow: none; }
+}
+
+.code-updated {
+  animation: code-flash 500ms ease;
+}
+
+/* ── Element drop onto canvas ── */
+@keyframes el-drop {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.canvas-element.just-dropped {
+  animation: el-drop 180ms ease;
+}
+
+/* ── Utility classes ── */
+.animate-fade-in  { animation: fade-in var(--transition-base) ease; }
+.animate-slide-up { animation: slide-up var(--transition-base) ease; }
+.animate-spin     { animation: spin 1s linear infinite; }
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

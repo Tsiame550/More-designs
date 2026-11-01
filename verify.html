@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signing you in — More</title>
+  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+
+  <style>
+    /* ── TOKENS (mirrors index.html / dashboard.html) ── */
+    :root {
+      --surface:    #FFFFFF;
+      --surface-2:  #F5F5F5;
+      --surface-3:  #EEEEEE;
+      --border:     rgba(0,0,0,0.08);
+      --border-md:  rgba(0,0,0,0.22);
+      --border-strong: rgba(0,0,0,0.40);
+      --text-primary:   #000000;
+      --text-secondary: #333333;
+      --text-tertiary:  #666666;
+      --accent:         #000000;
+      --accent-hover:   #262626;
+      --accent-dim:     #F5F5F5;
+      --accent-text:    #000000;
+      --success:        #166534;
+      --success-bg:     #F0FDF4;
+      --success-border: #BBF7D0;
+      --error:          #991B1B;
+      --error-bg:       #FEF2F2;
+      --error-border:   #FECACA;
+      --warning:        #92400E;
+      --warning-bg:     #FFFBEB;
+      --warning-border: #FDE68A;
+      --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md: 0 2px 8px rgba(0,0,0,0.07);
+      --shadow-lg: 0 4px 20px rgba(0,0,0,0.09);
+      --shadow-xl: 0 8px 40px rgba(0,0,0,0.13);
+      --r-sm: 4px; --r-md: 8px; --r-lg: 10px; --r-xl: 14px;
+      --font-ui:   'DM Sans', system-ui, sans-serif;
+      --font-serif:'Instrument Serif', Georgia, serif;
+      --transition: 120ms ease;
+    }
+
+    /* ── RESET ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: var(--font-ui);
+      background: var(--surface-2);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── LAYOUT ── */
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Subtle background texture */
+    .page::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(27,79,216,0.05) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 80% 80%, rgba(27,79,216,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-md);
+      border-radius: var(--r-xl);
+      box-shadow: var(--shadow-xl);
+      padding: 48px 44px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+      animation: card-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes card-in {
+      from { opacity: 0; transform: translateY(18px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+
+    /* ── LOGO ── */
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+      text-decoration: none;
+      margin-bottom: 36px;
+    }
+    .logo img { width: 20px; height: 20px; }
+
+    /* ── STATE ICON ── */
+    .state-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    /* Spinner state */
+    .state-icon.loading {
+      background: var(--accent-dim);
+    }
+    .state-icon.loading::after {
+      content: '';
+      width: 28px; height: 28px;
+      border: 2.5px solid rgba(27,79,216,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Success state */
+    .state-icon.success {
+      background: var(--success-bg);
+      border: 1px solid var(--success-border);
+      animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .state-icon.success svg { color: var(--success); }
+
+    /* Error state */
+    .state-icon.error {
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .state-icon.error svg { color: var(--error); }
+
+    /* Warning state */
+    .state-icon.warning {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .state-icon.warning svg { color: var(--warning); }
+
+    @keyframes pop-in {
+      from { opacity:0; transform: scale(0.7); }
+      to   { opacity:1; transform: scale(1); }
+    }
+
+    /* ── TYPOGRAPHY ── */
+    .card-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+      transition: opacity 0.2s;
+    }
+    .card-sub {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 28px;
+      min-height: 42px;
+      transition: opacity 0.2s;
+    }
+
+    /* ── PROGRESS BAR (shown while redirecting) ── */
+    .progress-bar {
+      height: 3px;
+      background: var(--surface-3);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 28px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .progress-bar.visible { opacity: 1; }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+      width: 0%;
+      transition: width linear;
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 20px;
+      border-radius: var(--r-sm);
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background var(--transition), color var(--transition), opacity var(--transition);
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-md);
+    }
+    .btn-ghost:hover { background: var(--surface-2); color: var(--text-primary); }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* ── HIDDEN ── */
+    .hidden { display: none !important; }
+
+    /* ── FOOTER NOTE ── */
+    .footer-note {
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    .footer-note a {
+      color: var(--text-tertiary);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .footer-note a:hover { color: var(--text-secondary); }
+
+    /* ── MOBILE ── */
+    @media (max-width: 480px) {
+      .card { padding: 36px 24px; }
+    }
+  </style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+<script src="/js/brand-logo.js"></script>
+</head>
+<body>
+<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Preparing More">
+  <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+</div>
+<div class="page">
+  <div class="card">
+
+    <!-- Logo -->
+    <a class="logo" href="index.html" aria-label="more home">
+      <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    </a>
+
+    <!-- State icon (changes per state) -->
+    <div class="state-icon loading" id="state-icon" role="status" aria-live="polite"></div>
+
+    <!-- Title & subtitle -->
+    <div class="card-title" id="card-title">Signing you in…</div>
+    <div class="card-sub"   id="card-sub">Verifying your magic link. This only takes a moment.</div>
+
+    <!-- Redirect progress bar -->
+    <div class="progress-bar" id="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <!-- Action buttons (hidden until needed) -->
+    <div class="btn-row hidden" id="btn-row"></div>
+
+    <!-- Footer note -->
+    <p class="footer-note" id="footer-note">
+      Having trouble? <a href="index.html">Go back to more</a>
+    </p>
+  </div>
+</div>
+
+<script>
+// ── CONFIG (same pattern as index.html / dashboard.html) ──
+const API_BASE = (function(){
+  const stored = localStorage.getItem('more_api_base');
+  if (stored) return stored;
+  const h = window.location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+  const meta = document.querySelector('meta[name="more-api"]');
+  return (meta && meta.content) ? meta.content : 'http://localhost:3001';
+})();
+
+// ── ERROR PAGE HELPER ──
+function redirectError(code){ window.location.href='error.html?code='+code; }
+
+// ── HELPERS ──
+const icon   = document.getElementById('state-icon');
+const title  = document.getElementById('card-title');
+const sub    = document.getElementById('card-sub');
+const btnRow = document.getElementById('btn-row');
+const bar    = document.getElementById('progress-bar');
+const fill   = document.getElementById('progress-fill');
+const fnote  = document.getElementById('footer-note');
+
+// Render an SVG icon inside the state circle
+function setIcon(type) {
+  icon.className = `state-icon ${type}`;
+  const icons = {
+    success: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+    error:   `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+    warning: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  };
+  if (icons[type]) icon.innerHTML = icons[type];
+}
+
+// Animate the redirect progress bar over `ms` milliseconds
+function startProgress(ms) {
+  bar.classList.add('visible');
+  // let layout flush before animating
+  requestAnimationFrame(() => {
+    fill.style.transition = `width ${ms}ms linear`;
+    fill.style.width = '100%';
+  });
+}
+
+// Show action buttons
+function showButtons(btns) {
+  btnRow.innerHTML = btns.map(b =>
+    b.href
+      ? `<a href="${b.href}" class="btn ${b.cls || 'btn-primary'}">${b.label}</a>`
+      : `<button class="btn ${b.cls || 'btn-ghost'}" onclick="${b.fn}">${b.label}</button>`
+  ).join('');
+  btnRow.classList.remove('hidden');
+}
+
+// ── POST-AUTH REDIRECT ────────────────────────────────────────────────────────
+// Checks for a ?redirect= param set by invite.html / shared.html before sign-in.
+// Only allows same-origin redirects to prevent open redirect attacks.
+function getPostAuthRedirect() {
+  const raw = new URLSearchParams(window.location.search).get('redirect');
+  if (!raw) return null;
+  try {
+    const url = new URL(decodeURIComponent(raw), window.location.origin);
+    if (url.origin !== window.location.origin) return null; // block external
+    return url.href;
+  } catch { return null; }
+}
+
+// ── STATE RENDERERS ──
+
+function goAfterSignIn(dest) {
+  try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
+  if (window.moreBoot) moreBoot.show();
+  window.location.replace(dest);
+}
+
+function showVerifyError() {
+  if (window.moreBoot) moreBoot.hide();
+}
+
+function showSuccess(name) {
+  const redirect = getPostAuthRedirect();
+  goAfterSignIn(redirect || 'dashboard.html');
+}
+
+function showNewUser(name) {
+  // New users always go through onboarding; stash redirect so onboarding can forward after
+  const redirect = getPostAuthRedirect();
+  if (redirect) sessionStorage.setItem('more_post_onboard_redirect', redirect);
+  setIcon('success');
+  title.textContent = `Welcome to more${name ? ', ' + name.split(' ')[0] : ''}!`;
+  sub.textContent   = 'Your account is ready. Setting up your workspace…';
+  fnote.innerHTML   = '';
+  goAfterSignIn('onboarding.html');
+}
+
+function showExpired() {
+  showVerifyError();
+  setIcon('warning');
+  title.textContent = 'Link expired';
+  sub.textContent   = 'Magic links are single-use and expire after 15 minutes. Request a fresh one to continue.';
+  showButtons([
+    { label: 'Get a new link', href: 'index.html', cls: 'btn-primary' },
+  ]);
+  fnote.innerHTML = 'Didn\'t get an email? Check your spam folder, or <a href="mailto:hello@more.app?subject=Magic link issue">contact support</a>.';
+}
+
+function showInvalid() {
+  showVerifyError();
+  setIcon('error');
+  title.textContent = 'Invalid link';
+  sub.textContent   = 'This link doesn\'t look right. It may have been modified or is missing required data.';
+  showButtons([
+    { label: 'Sign in again', href: 'index.html', cls: 'btn-primary' },
+  ]);
+  fnote.innerHTML = 'Need help? <a href="mailto:hello@more.app?subject=Verify page error">Contact support</a>.';
+}
+
+function showAlreadyLoggedIn(name) {
+  const redirect = getPostAuthRedirect();
+  goAfterSignIn(redirect || 'dashboard.html');
+}
+
+function showServerError() {
+  showVerifyError();
+  setIcon('error');
+  title.textContent = 'Something went wrong';
+  sub.textContent   = 'We couldn\'t reach the More server. Please check your connection and try again.';
+  showButtons([
+    { label: 'Try again', href: window.location.href, cls: 'btn-primary' },
+    { label: 'Go home',   href: 'index.html',          cls: 'btn-ghost'  },
+  ]);
+  fnote.innerHTML = 'If this keeps happening, <a href="mailto:hello@more.app">contact support</a>.';
+}
+
+function showNoToken() {
+  showVerifyError();
+  setIcon('warning');
+  title.textContent = 'No link found';
+  sub.textContent   = 'This page is used to complete sign-in via a magic link. If you arrived here by accident, head back home.';
+  showButtons([
+    { label: 'Go to more', href: 'index.html', cls: 'btn-primary' },
+  ]);
+  fnote.innerHTML = '';
+}
+
+// ── MAIN VERIFY FLOW ──
+(async function verify() {
+  const params  = new URLSearchParams(window.location.search);
+  const token   = params.get('auth_token');
+  const via     = params.get('via'); // 'google' | 'magic' | undefined
+  const isNewFromGoogle = params.get('new_user') === '1'; // set by Google OAuth callback for first-time users
+
+  // 1. No token at all — maybe navigated here directly
+  if (!token && via !== 'google') {
+
+    // Check if already logged in, redirect gracefully
+    const existing = localStorage.getItem('more_api_token');
+    if (existing) {
+      try {
+        const r = await fetch(`${API_BASE}/auth/me`, {
+          headers: { Authorization: `Bearer ${existing}` },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (r.ok) {
+          const user = await r.json();
+          showAlreadyLoggedIn(user.name || user.email);
+          return;
+        }
+        // Stale token — clear and fall through to showNoToken
+        localStorage.removeItem('more_api_token');
+      } catch { /* network error — still show noToken */ }
+    }
+
+    showNoToken();
+    return;
+  }
+
+  // 2. Token present — clean URL immediately (don't expose token in history)
+  if (token) {
+    params.delete('auth_token');
+    params.delete('via');
+    params.delete('new_user');
+    const clean = params.toString()
+      ? `${window.location.pathname}?${params}`
+      : window.location.pathname;
+    window.history.replaceState({}, '', clean);
+  }
+
+  // 3. Try to validate the token with the backend
+  try {
+    const res = await fetch(`${API_BASE}/auth/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+
+      // Server may return a fresh/confirmed token alongside user data
+      const confirmedToken = data.token || token;
+      localStorage.setItem('more_api_token', confirmedToken);
+
+      // Persist user basics (same keys used by dashboard.html)
+      if (data.user) {
+        localStorage.setItem('more_user', JSON.stringify(data.user));
+      }
+
+      // Route new users to onboarding — trust ONLY the server's verdict (data.new_user).
+      // isNewFromGoogle (a URL param) is intentionally excluded: it can persist in
+      // bookmarks / redirects and would send returning users to onboarding on every login.
+      if (data.new_user === true) {
+        showNewUser(data.user?.name || data.user?.email);
+      } else {
+        showSuccess(data.user?.name || data.user?.email);
+      }
+      return;
+    }
+
+    // 4xx responses — inspect error code
+    const err = await res.json().catch(() => ({}));
+    if (res.status === 401 || err.code === 'TOKEN_EXPIRED') {
+      showExpired();
+    } else if (res.status === 400 || err.code === 'TOKEN_INVALID') {
+      showInvalid();
+    } else {
+      showServerError();
+    }
+
+  } catch (e) {
+    // Network / timeout
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') {
+      showServerError();
+    } else {
+      showServerError();
+    }
+  }
+})();
+
+// ── FALLBACK: if backend not yet set up, accept token directly
+//    (mirrors the inline callback in index.html so the app still works
+//     during early dev before /auth/verify endpoint exists)
+(function devFallback() {
+  const params = new URLSearchParams(window.location.search);
+  const token  = params.get('auth_token');
+  if (!token) return; // nothing to do; main flow handles it
+
+  // If main flow can't reach server after 9s, accept token directly
+  window._devFallbackTimer = setTimeout(() => {
+    // Only trigger if we haven't already navigated away
+    if (document.getElementById('state-icon')?.classList.contains('loading')) {
+      localStorage.setItem('more_api_token', token);
+      params.delete('auth_token');
+      const clean = params.toString()
+        ? `${window.location.pathname}?${params}`
+        : window.location.pathname;
+      window.history.replaceState({}, '', clean);
+      showSuccess(null);
+    }
+  }, 9000);
+})();
+</script>
+<script src="/js/error-handler.js"></script>
+</body>
+</html>

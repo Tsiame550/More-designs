@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Support — More</title>
+
+  <link rel="stylesheet" href="/css/account-pages.css" />
+
+</head>
+
+<body>
+
+<header class="topbar">
+
+  <a class="topbar-brand" href="index.html"><span class="topbar-brand-name">More</span></a>
+
+  <div class="topbar-center"><strong>Support</strong></div>
+
+  <div class="topbar-right"><a class="btn btn-sm" href="docs.html">Docs</a></div>
+
+</header>
+
+<div class="layout">
+
+  <aside class="sidebar" id="account-sidebar"></aside>
+
+  <main class="main"><div class="main-inner" style="max-width:560px">
+
+    <h1 class="page-title">Contact support</h1>
+
+    <p class="page-sub">We typically respond within one business day.</p>
+
+    <div class="card card-body">
+
+      <label class="usage-label-row" style="display:block;margin-bottom:6px">Email</label>
+
+      <input id="f-email" type="email" class="btn" style="width:100%;margin-bottom:12px;height:40px;text-align:left" placeholder="you@company.com" />
+
+      <label class="usage-label-row" style="display:block;margin-bottom:6px">Subject</label>
+
+      <input id="f-subject" type="text" class="btn" style="width:100%;margin-bottom:12px;height:40px;text-align:left" placeholder="Brief summary" />
+
+      <label class="usage-label-row" style="display:block;margin-bottom:6px">Message</label>
+
+      <textarea id="f-body" rows="6" class="btn" style="width:100%;margin-bottom:16px;height:auto;padding:10px;text-align:left;resize:vertical" placeholder="Describe the issue…"></textarea>
+
+      <button class="btn btn-primary" id="btn-support-submit" type="button">Send message</button>
+
+    </div>
+
+  </div></main>
+
+</div>
+
+<script src="/js/dialogs.js"></script>
+<script src="/js/loading-ui.js"></script>
+<script src="/js/account-pages.js"></script>
+
+<script>
+
+const AP = AccountPages;
+
+AP.renderSidebar('support');
+
+
+
+(async function prefillEmail() {
+
+  const tok = AP.token();
+
+  if (!tok) return;
+
+  try {
+
+    const r = await fetch(AP.apiBase() + '/auth/me', {
+
+      headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' },
+
+    });
+
+    if (!r.ok) return;
+
+    const d = await r.json();
+
+    const email = d.user?.email || d.email;
+
+    if (email) document.getElementById('f-email').value = email;
+
+  } catch { /* optional prefill */ }
+
+})();
+
+
+
+async function submitSupport() {
+
+  const btn = document.getElementById('btn-support-submit');
+
+  const body = {
+
+    email: document.getElementById('f-email').value.trim(),
+
+    subject: document.getElementById('f-subject').value.trim(),
+
+    body: document.getElementById('f-body').value.trim(),
+
+  };
+
+  if (!body.email || !body.body) {
+
+    return AP.toast('Email and message are required');
+
+  }
+
+  btn.disabled = true;
+
+  try {
+
+    const opts = {
+
+      method: 'POST',
+
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+
+      body: JSON.stringify(body),
+
+    };
+
+    const tok = AP.token();
+
+    if (tok) opts.headers.Authorization = 'Bearer ' + tok;
+
+    const r = await fetch(AP.apiBase() + '/support', opts);
+
+    const data = await r.json().catch(() => ({}));
+
+    if (!r.ok) return AP.toast(data.error || 'Could not send message');
+
+    AP.toast('Message sent — we\'ll be in touch');
+
+    document.getElementById('f-body').value = '';
+
+    document.getElementById('f-subject').value = '';
+
+  } catch (e) {
+
+    AP.toast(e.message || 'Could not reach server — try again');
+
+  } finally {
+
+    btn.disabled = false;
+
+  }
+
+}
+
+
+
+document.getElementById('btn-support-submit').addEventListener('click', submitSupport);
+
+</script>
+
+</body>
+
+</html>
+

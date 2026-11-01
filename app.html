@@ -1,0 +1,3841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>More — Design to Code</title>
+  <script src="/js/mobile-shell.js"></script>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Icons (Lucide via CDN) -->
+  <script>
+// ── MAGIC LINK FORWARD ──
+// If backend redirects here with a token, hand off to verify.html
+(function(){
+  var p = new URLSearchParams(window.location.search);
+  // Admin support impersonation passes token directly — skip verify redirect
+  if(p.get('auth_token') && !p.get('impersonate')) window.location.replace('verify.html?' + p.toString());
+})();
+</script>
+<script>
+
+// ── ERROR PAGE HELPER (injected by wiring script) ──
+function redirectError(code){ window.location.href='error.html?code='+code; }
+function handleFetchError(e, fallback){
+  if(e && (e.name==='TypeError' || e.name==='NetworkError' || e.name==='AbortError')){
+    redirectError('503'); return;
+  }
+  if(typeof fallback === 'function') fallback(); else redirectError('500');
+}
+
+</script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- Stylesheets -->
+  <!-- CSS injected by Vite from src/main.js (when running `npm run dev` or `npm run build`) -->
+  <!-- Fallback <link> tags for plain static serving (e.g. VS Code Live Server, file://) -->
+  <link rel="stylesheet" href="/css/reset.css" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/topbar.css" />
+  <link rel="stylesheet" href="/css/settings.css" />
+  <link rel="stylesheet" href="/css/ai.css" />
+  <link rel="stylesheet" href="/css/sidebar.css" />
+  <link rel="stylesheet" href="/css/canvas.css" />
+  <link rel="stylesheet" href="/css/canvas-chrome.css" />
+  <link rel="stylesheet" href="/css/canvas-preview.css" />
+  <link rel="stylesheet" href="/css/panel.css" />
+  <link rel="stylesheet" href="/css/code.css" />
+  <link rel="stylesheet" href="/css/statusbar.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/animations.css" />
+  <link rel="stylesheet" href="/css/loading.css" />
+  <link rel="stylesheet" href="/css/canvas-elements.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="stylesheet" href="/css/ui-clean.css" />
+  <link rel="stylesheet" href="/css/canvas-features.css" />
+  <link rel="stylesheet" href="/css/template-choice.css" />
+
+  <style>
+    /* ── Black / white UI (app chrome only) ───── */
+    :root {
+      --gray-50:  #FAFAFA;
+      --gray-100: #F5F5F5;
+      --gray-200: #E5E5E5;
+      --gray-300: #D4D4D4;
+      --gray-400: #A3A3A3;
+      --gray-500: #737373;
+      --gray-600: #525252;
+      --gray-700: #404040;
+      --gray-800: #262626;
+      --gray-900: #000000;
+
+      --blue-50:  #F5F5F5;
+      --blue-100: #E5E5E5;
+      --blue-200: #D4D4D4;
+      --blue-500: #000000;
+      --blue-600: #262626;
+      --blue-700: #404040;
+      --blue-900: #000000;
+
+      --violet-50:  #F5F5F5;
+      --violet-100: #E5E5E5;
+      --violet-600: #000000;
+      --violet-700: #262626;
+
+      --green-50:  #F5F5F5;
+      --green-100: #E5E5E5;
+      --green-600: #000000;
+      --green-700: #262626;
+      --green-800: #000000;
+
+      --amber-50:  #F5F5F5;
+      --amber-100: #E5E5E5;
+      --amber-600: #525252;
+      --amber-700: #000000;
+
+      --red-50:  #F5F5F5;
+      --red-100: #E5E5E5;
+      --red-600: #262626;
+      --red-700: #404040;
+
+      --bg:            #FFFFFF;
+      --bg-canvas:     #F5F5F5;
+      --surface:       #FFFFFF;
+      --surface-2:     #F5F5F5;
+      --surface-3:     #EEEEEE;
+      --surface-hover: #EBEBEB;
+
+      --border:        rgba(0, 0, 0, 0.08);
+      --border-md:     rgba(0, 0, 0, 0.14);
+      --border-strong: rgba(0, 0, 0, 0.22);
+
+      --text-primary:   #000000;
+      --text-secondary: #333333;
+      --text-tertiary:  #666666;
+      --text-disabled:  #AAAAAA;
+      --text-inverse:   #FFFFFF;
+
+      --accent:       #000000;
+      --accent-hover: #262626;
+      --accent-dim:   #F5F5F5;
+      --accent-text:  #000000;
+
+      --success:      #000000;
+      --success-dim:  #F5F5F5;
+      --success-text: #000000;
+
+      --warning:      #525252;
+      --warning-dim:  #F5F5F5;
+      --warning-text: #000000;
+
+      --danger:       #000000;
+      --danger-dim:   #F5F5F5;
+      --danger-text:  #000000;
+
+      --shadow-sm:     0 1px 2px rgba(0, 0, 0, 0.06);
+      --shadow-md:     0 2px 8px rgba(0, 0, 0, 0.10);
+      --shadow-lg:     0 4px 20px rgba(0, 0, 0, 0.12);
+      --shadow-xl:     0 8px 40px rgba(0, 0, 0, 0.14);
+      --shadow-canvas: 0 2px 12px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.06);
+
+      --code-bg:       #FAFAFA;
+      --code-tag:      #000000;
+      --code-attr:     #333333;
+      --code-value:    #000000;
+      --code-comment:  #666666;
+      --code-property: #000000;
+      --code-number:   #525252;
+      --code-string:   #000000;
+      --code-keyword:  #000000;
+      --code-text:     #000000;
+
+      --color-surface: #FFFFFF;
+      --color-surface-2: #F5F5F5;
+      --color-surface-hover: #EBEBEB;
+      --color-background-secondary: #FFFFFF;
+      --color-background-hover: #F5F5F5;
+      --color-border: rgba(0, 0, 0, 0.08);
+      --color-border-md: rgba(0, 0, 0, 0.14);
+      --color-border-tertiary: rgba(0, 0, 0, 0.08);
+      --color-text-primary: #000000;
+      --color-text-secondary: #333333;
+      --color-text-tertiary: #666666;
+      --color-accent: #000000;
+    }
+
+    /* ── Panel Toggle Buttons ─────────────────────────────────────────── */
+    .panel-toggle {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 50;
+      width: 22px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-surface, #fff);
+      border: 1px solid var(--color-border, #E5E7EB);
+      border-radius: 0 6px 6px 0;
+      cursor: pointer;
+      color: var(--color-text-secondary, #6B7280);
+      transition: color 0.15s, background 0.15s, box-shadow 0.15s, opacity 0.15s;
+      box-shadow: 2px 0 6px rgba(236,72,153,0.10);
+      padding: 0;
+      outline: none;
+    }
+    .panel-toggle:hover {
+      background: var(--color-surface-hover, #F3F4F6);
+      color: var(--color-text-primary, #111827);
+      box-shadow: 2px 0 10px rgba(236,72,153,0.16);
+    }
+    .panel-toggle svg { width: 14px; height: 14px; pointer-events: none; }
+
+    /* Inspect mode cursor */
+    body.inspect-mode #canvas-surface { cursor: crosshair !important; }
+    body.inspect-mode .canvas-element { cursor: crosshair !important; }
+
+    /* Active topbar button state */
+    #btn-inspect.active, #btn-comment-mode.active,
+    #tb-grid.active {
+      background: #F5F5F5; color: #000000; border-radius: 6px;
+    }
+    body.comment-mode #canvas-surface { cursor: crosshair !important; }
+    body.comment-mode .canvas-element { cursor: crosshair !important; }
+
+    /* Comment pins */
+    .comment-pin {
+      position: absolute;
+      width: 28px; height: 28px;
+      border-radius: 50% 50% 50% 0;
+      background: #000000;
+      border: 2.5px solid #fff;
+      box-shadow: 0 2px 8px rgba(236,72,153,0.45);
+      cursor: pointer;
+      z-index: 6000;
+      transform: rotate(-45deg);
+      transition: transform 0.15s, box-shadow 0.15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .comment-pin:hover, .comment-pin.active {
+      transform: rotate(-45deg) scale(1.18);
+      box-shadow: 0 4px 14px rgba(236,72,153,0.65);
+    }
+    .comment-pin .pin-number {
+      transform: rotate(45deg);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      font-family: system-ui, sans-serif;
+    }
+    .comment-pin.resolved { background: #F9A8D4; }
+    .comment-pin.resolved:hover { box-shadow: 0 4px 14px rgba(249,168,212,0.6); }
+
+    /* Comment thread popover */
+    #comment-thread {
+      position: fixed;
+      width: 300px;
+      background: var(--surface, #fff);
+      border: 1px solid var(--border-md, #e5e7eb);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(236,72,153,0.18);
+      z-index: 8000;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slide-up 0.15s ease;
+    }
+    #comment-thread.visible { display: flex; }
+
+    /* Left toggle sits on the right edge of the sidebar */
+    .panel-toggle-left {
+      left: var(--sidebar-w, 240px);
+      border-left: none;
+      border-radius: 0 6px 6px 0;
+      box-shadow: 2px 0 6px rgba(236,72,153,0.10);
+    }
+    /* Right toggle sits on the left edge of the right panel */
+    .panel-toggle-right {
+      right: var(--panel-right-w, 280px);
+      border-right: none;
+      border-radius: 6px 0 0 6px;
+      box-shadow: -2px 0 6px rgba(236,72,153,0.10);
+    }
+
+    /* Collapsed states */
+    #sidebar-left {
+      transition: width 0.22s cubic-bezier(0.4,0,0.2,1),
+                  opacity 0.18s ease,
+                  min-width 0.22s cubic-bezier(0.4,0,0.2,1);
+      overflow: hidden;
+    }
+    #sidebar-left.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #panel-right {
+      transition: width 0.22s cubic-bezier(0.4,0,0.2,1),
+                  opacity 0.18s ease,
+                  min-width 0.22s cubic-bezier(0.4,0,0.2,1);
+      overflow: hidden;
+    }
+    #panel-right.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Move toggle buttons when panels collapse */
+    .panel-toggle-left {
+      transition: left 0.22s cubic-bezier(0.4,0,0.2,1);
+    }
+    body.sidebar-collapsed .panel-toggle-left {
+      left: 0;
+      border-radius: 0 6px 6px 0;
+    }
+    .panel-toggle-right {
+      transition: right 0.22s cubic-bezier(0.4,0,0.2,1);
+    }
+    body.panel-right-collapsed .panel-toggle-right {
+      right: 0;
+      border-radius: 6px 0 0 6px;
+    }
+
+    /* Canvas viewport expands to fill collapsed panel space */
+    #canvas-wrapper {
+      transition: flex 0.22s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* Keep viewport positionally aware of toggle button */
+    #app-body {
+      position: relative;
+    }
+
+    /* ══ ICON RAIL + PANEL LAYOUT ════════════════════════════════════ */
+
+    /* The aside now holds rail + panel side by side */
+    #sidebar-left {
+      display: flex !important;
+      flex-direction: row !important;
+      width: auto !important;
+      min-width: 0 !important;
+      overflow: visible !important;
+      background: transparent !important;
+      border-right: none !important;
+    }
+
+    /* Narrow icon rail */
+    #sidebar-rail {
+      width: 60px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      padding: 6px 0;
+      box-sizing: border-box;
+      z-index: 2;
+    }
+
+    .rail-top, .rail-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .rail-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 52px;
+      padding: 7px 4px 6px;
+      border-radius: 8px;
+      color: var(--text-tertiary);
+      cursor: pointer;
+      transition: background var(--transition-fast), color var(--transition-fast);
+      font-size: 9px;
+      font-weight: 500;
+      font-family: var(--font-ui);
+      line-height: 1;
+    }
+    .rail-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .rail-btn:hover { background: var(--surface-2); color: var(--text-secondary); }
+    .rail-btn.active { color: var(--accent); background: var(--accent-dim); }
+
+    .rail-avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-ui);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      margin-top: 4px;
+      border: 2px solid transparent;
+      overflow: hidden;
+      padding: 0;
+      transition: border-color var(--transition-fast);
+    }
+    .rail-avatar img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: 50%;
+    }
+    .rail-avatar:hover { border-color: var(--accent); }
+
+    /* Panel area */
+    #sidebar-panels {
+      width: var(--sidebar-width, 230px);
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      transition: width 0.22s cubic-bezier(0.4,0,0.2,1), opacity 0.18s;
+    }
+    #sidebar-panels.collapsed {
+      width: 0 !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Override old sidebar-left collapse — now collapse just the panels */
+    #sidebar-left.collapsed #sidebar-panels {
+      width: 0 !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #sidebar-left.collapsed { width: 60px !important; min-width: 60px !important; opacity: 1 !important; pointer-events: auto !important; }
+
+    /* Panel toggle button now sits on the right edge of sidebar-panels */
+    .panel-toggle-left { left: calc(60px + var(--sidebar-width, 230px)); }
+    body.sidebar-collapsed .panel-toggle-left { left: 60px; }
+
+    /* ── Templates Panel ────────────────────────────────────── */
+    #panel-templates { overflow: hidden; }
+
+    .tpl-search-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 8px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .tpl-search-icon { width: 12px; height: 12px; stroke: var(--text-tertiary); fill: none; stroke-width: 1.8; flex-shrink: 0; }
+    .tpl-search-bar input { flex: 1; border: none; background: transparent; font-size: 11px; color: var(--text-primary); outline: none; font-family: var(--font-ui); }
+    .tpl-search-bar input::placeholder { color: var(--text-tertiary); }
+    .tpl-filter-btn { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-xs); color: var(--text-tertiary); transition: background var(--transition-fast), color var(--transition-fast); }
+    .tpl-filter-btn:hover { background: var(--surface-2); color: var(--text-primary); }
+    .tpl-filter-btn svg { width: 12px; height: 12px; }
+
+    .tpl-categories { display: flex; gap: 4px; padding: 7px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; overflow-x: auto; scrollbar-width: none; }
+    .tpl-categories::-webkit-scrollbar { display: none; }
+    .tpl-cat-pill { flex-shrink: 0; padding: 3px 9px; border-radius: var(--radius-full); font-size: 10px; font-weight: 500; font-family: var(--font-ui); color: var(--text-secondary); background: var(--surface-2); border: 1px solid transparent; cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast); white-space: nowrap; }
+    .tpl-cat-pill:hover { background: var(--surface-3); color: var(--text-primary); }
+    .tpl-cat-pill.active { background: var(--accent-dim); color: var(--accent); border-color: rgba(236, 72, 153, 0.28); }
+    .tpl-cat-more { color: var(--text-tertiary); }
+
+    .tpl-scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+    .tpl-explore-banner { margin: 10px; border-radius: var(--radius-md); background: linear-gradient(135deg, #F5F5F5 0%, #FFF0F5 40%, #FFFFFF 70%, #FFD6E7 100%); padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+    .tpl-explore-heading { font-size: 13px; font-weight: 600; color: #831843; line-height: 1.3; font-family: var(--font-ui); display: block; }
+    .tpl-explore-sub { font-size: 10px; color: #BE185D; line-height: 1.4; display: block; margin-top: 3px; }
+    .tpl-explore-btn { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: var(--radius-sm); background: #000000; color: #fff; font-size: 10px; font-weight: 600; font-family: var(--font-ui); cursor: pointer; align-self: flex-start; transition: background var(--transition-fast); }
+    .tpl-explore-btn:hover { background: #DB2777; }
+
+    .tpl-section { padding: 10px 10px 4px; }
+    .tpl-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .tpl-section-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary); font-family: var(--font-ui); }
+    .tpl-view-all { font-size: 10px; color: var(--accent); font-family: var(--font-ui); cursor: pointer; padding: 2px 4px; border-radius: var(--radius-xs); transition: background var(--transition-fast); }
+    .tpl-view-all:hover { background: var(--accent-dim); }
+
+    .tpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+    .tpl-card { display: flex; flex-direction: column; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); background: var(--surface); cursor: pointer; transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
+    .tpl-card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgba(236,72,153,0.16); }
+    .tpl-card-thumb { width: 100%; aspect-ratio: 16/10; background: var(--surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .tpl-card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tpl-card-thumb-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: linear-gradient(135deg, var(--surface-2) 0%, var(--surface-3) 100%); }
+    .tpl-card-thumb-placeholder svg { width: 20px; height: 20px; stroke: var(--border-strong); fill: none; stroke-width: 1.4; }
+    .tpl-card-meta { padding: 6px 8px; }
+    .tpl-card-name { font-size: 10px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-ui); }
+    .tpl-card-sub { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+    .tpl-card-tag { font-size: 9px; color: var(--text-tertiary); }
+    .tpl-card-likes { display: flex; align-items: center; gap: 2px; font-size: 9px; color: var(--text-tertiary); margin-left: auto; }
+    .tpl-card-likes svg { width: 9px; height: 9px; stroke: currentColor; fill: none; }
+
+    .tpl-community-list { display: flex; flex-direction: column; gap: 6px; }
+    .tpl-community-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); cursor: pointer; transition: border-color var(--transition-fast), background var(--transition-fast); }
+    .tpl-community-item:hover { border-color: var(--accent); background: var(--accent-dim); }
+    .tpl-community-thumb { width: 44px; height: 32px; border-radius: var(--radius-xs); background: var(--surface-2); flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+
+    .tpl-community-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .tpl-community-thumb svg { width: 14px; height: 14px; stroke: var(--border-strong); fill: none; }
+    .tpl-community-info { flex: 1; min-width: 0; }
+    .tpl-community-name { font-size: 10px; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-ui); }
+    .tpl-community-meta { font-size: 9px; color: var(--text-tertiary); margin-top: 1px; }
+    .tpl-use-btn { flex-shrink: 0; padding: 3px 8px; font-size: 9px; font-weight: 500; border-radius: var(--radius-xs); background: var(--accent); color: #fff; font-family: var(--font-ui); cursor: pointer; transition: background var(--transition-fast); white-space: nowrap; }
+    .tpl-use-btn:hover { background: var(--accent-hover); }
+
+    .tpl-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--text-tertiary); text-align: center; }
+    .tpl-empty svg { width: 22px; height: 22px; stroke: var(--border-strong); fill: none; stroke-width: 1.4; }
+    .tpl-empty p { font-size: 10px; line-height: 1.5; color: var(--text-tertiary); }
+
+    .tpl-ai-banner { margin: 6px 10px 14px; padding: 10px 12px; border-radius: var(--radius-md); background: linear-gradient(135deg, #000000 0%, #999999 60%, #FFFFFF 100%); display: flex; align-items: center; gap: 8px; }
+    .tpl-ai-icon { font-size: 18px; color: #FFFFFF; flex-shrink: 0; }
+    .tpl-ai-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .tpl-ai-title { font-size: 10px; font-weight: 600; color: #fff; font-family: var(--font-ui); }
+    .tpl-ai-sub { font-size: 9px; color: #FFFFFF; line-height: 1.4; }
+    .tpl-ai-btn { flex-shrink: 0; padding: 4px 10px; border-radius: var(--radius-sm); background: #FFFFFF; color: #000000; font-size: 9px; font-weight: 600; font-family: var(--font-ui); cursor: pointer; transition: background var(--transition-fast); white-space: nowrap; }
+    .tpl-ai-btn:hover { background: #F5F5F5; }
+  </style>
+<link rel="stylesheet" href="/css/brand-logo.css">
+</head>
+
+<body class="ui-clean">
+
+  <!-- ══════════════════════════════════════
+       TOPBAR
+  ══════════════════════════════════════ -->
+  <header id="topbar" role="banner">
+
+    <!-- LEFT: Dashboard + menus + draw tools -->
+    <div class="tb-left">
+    <a href="dashboard.html#design" class="tb-dashboard" id="tb-dashboard" title="Back to dashboard">← Dashboard</a>
+    
+
+    <!-- File Menu -->
+    <nav class="tb-group" aria-label="File">
+      <button class="tb-btn tb-text-btn" data-menu="file">
+        <span>File</span>
+      </button>
+      <button class="tb-btn tb-text-btn" data-menu="edit">
+        <span>Edit</span>
+      </button>
+      <button class="tb-btn tb-text-btn" data-menu="view">
+        <span>View</span>
+      </button>
+      <button class="tb-btn tb-text-btn" data-menu="insert">
+        <span>Insert</span>
+      </button>
+      <button class="tb-btn tb-text-btn" data-menu="arrange">
+        <span>Arrange</span>
+      </button>
+      <button class="tb-btn tb-text-btn" data-menu="help">
+        <span>Help</span>
+      </button>
+    </nav>
+
+
+    <div class="tb-sep" data-sep="after-file"></div>
+
+    <!-- Draw Tools -->
+    <div class="tb-group" role="toolbar" aria-label="Draw tools">
+      <button class="tb-btn tb-icon-btn" id="tool-select" data-tool="select" title="Select (V)" aria-pressed="true">
+        <i data-lucide="mouse-pointer-2"></i>
+      </button>
+      <button class="tb-btn tb-icon-btn" id="tool-frame" data-tool="frame" title="Frame (F)" aria-pressed="false">
+        <i data-lucide="square-dashed"></i>
+      </button>
+      <button class="tb-btn tb-icon-btn" id="tool-rect" data-tool="rect" title="Rectangle (R)" aria-pressed="false">
+        <i data-lucide="square"></i>
+      </button>
+      <button class="tb-btn tb-icon-btn" id="tool-ellipse" data-tool="ellipse" title="Ellipse (O)" aria-pressed="false">
+        <i data-lucide="circle"></i>
+      </button>
+      <button class="tb-btn tb-icon-btn" id="tool-text" data-tool="text" title="Text (T)" aria-pressed="false">
+        <i data-lucide="type"></i>
+      </button>
+      <div class="tb-pen-group" id="tb-pen-group">
+        <button class="tb-btn tb-icon-btn tb-pen-main" id="tool-pen" data-tool="pen" title="Pen (P)" aria-pressed="false">
+          <i data-lucide="pen-tool" id="pen-group-icon"></i>
+        </button>
+        <button class="tb-btn tb-pen-chevron" id="tb-pen-chevron" title="Pen tools" tabindex="-1" aria-haspopup="true" aria-expanded="false">
+          <svg width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M1.5 3L4 5.5L6.5 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="tb-pen-dropdown hidden" id="tb-pen-dropdown" role="menu">
+          <button class="tb-pen-option active" data-tool="pen" role="menuitem">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+            <span>Pen</span>
+            <kbd>P</kbd>
+          </button>
+          <button class="tb-pen-option" data-tool="pencil" role="menuitem">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+            <span>Pencil</span>
+            <kbd>Shift+P</kbd>
+          </button>
+        </div>
+      </div>
+      <button class="tb-btn tb-icon-btn tb-defer" id="tool-image" data-tool="image" data-more-label="Image" data-more-group="draw" title="Image (I)" aria-pressed="false">
+        <i data-lucide="image"></i>
+      </button>
+      <button class="tb-btn tb-icon-btn tb-defer" id="tool-lottie" data-tool="lottie" data-more-label="Lottie" data-more-group="draw" title="Lottie (M)" aria-pressed="false">
+        <i data-lucide="sparkles"></i>
+      </button>
+      <button class="tb-btn tb-icon-btn tb-defer" id="tool-component" data-tool="component" data-more-label="Component" data-more-group="draw" title="Component (K)" aria-pressed="false">
+        <i data-lucide="component"></i>
+      </button>
+    </div>
+
+    <div class="tb-sep" data-sep="after-draw"></div>
+
+      <button type="button" class="tb-btn tb-icon-btn" id="tb-cmd-palette" title="Command palette (Ctrl+K)" aria-label="Command palette">
+        <i data-lucide="search"></i>
+      </button>
+      <div class="tb-more-wrap" id="tb-more-wrap">
+        <button type="button" class="tb-btn tb-icon-btn" id="tb-more" title="More tools" aria-label="More tools" aria-haspopup="true" aria-expanded="false" aria-controls="tb-more-menu">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+        </button>
+        <div id="tb-more-menu" class="tb-more-menu" role="menu" hidden></div>
+      </div>
+
+    </div><!-- /tb-left -->
+
+    <!-- Document title fills the mid topbar; deferred tools stay mounted for listeners -->
+    <div id="tb-center" class="tb-center" role="group" aria-label="Document">
+      <div class="tb-doc-title" id="file-chip" title="Rename file">
+        <div id="file-dot" class="file-dot saved" aria-hidden="true"></div>
+        <span id="file-name" class="file-name" contenteditable="true" spellcheck="false" role="textbox" aria-label="File name">Untitled</span>
+        <span id="file-saved-label" class="tb-doc-saved" aria-live="polite"></span>
+      </div>
+
+      <!-- Deferred: hidden in ui-clean; revealed via More menu (and context for variant) -->
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="btn-inspect" data-more-label="Inspect" data-more-group="tools" data-more-shortcut="Ctrl+Shift+I" title="Inspect (Ctrl+Shift+I)" aria-pressed="false" aria-label="Inspect">
+        <i data-lucide="scan-eye"></i>
+      </button>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="btn-comment-mode" data-more-label="Comments" data-more-group="tools" title="Add comment" aria-pressed="false" aria-label="Comments">
+        <i data-lucide="message-square-plus"></i>
+      </button>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="tb-version-history" data-more-label="Version history" data-more-group="tools" data-more-shortcut="Ctrl+Alt+S" title="Version history (Ctrl+Alt+S)" aria-label="Version history">
+        <i data-lucide="history"></i>
+      </button>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="tb-a11y" data-more-label="Accessibility" data-more-group="tools" data-more-shortcut="Ctrl+Shift+A" title="Accessibility (Ctrl+Shift+A)" aria-label="Accessibility">
+        <i data-lucide="accessibility"></i>
+      </button>
+      <span class="tb-center-sep tb-defer" aria-hidden="true"></span>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="tb-proto-flows" data-more-label="Prototype flows" data-more-group="tools" title="Prototype flows" aria-label="Prototype flows">
+        <i data-lucide="git-branch"></i>
+      </button>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="tb-import" data-more-label="Import" data-more-group="tools" title="Import design" aria-label="Import" aria-haspopup="true" aria-expanded="false">
+        <i data-lucide="file-down"></i>
+      </button>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer tb-context" id="tb-variant" data-context="variant" data-more-label="Switch variant" data-more-group="tools" title="Switch component variant" aria-label="Switch variant">
+        <i data-lucide="layers"></i>
+      </button>
+      <button type="button" class="tb-btn tb-icon-btn tb-defer" id="tb-grid" data-more-label="Toggle grid" data-more-group="tools" data-more-shortcut="'" title="Toggle grid (')" aria-pressed="false" aria-label="Toggle grid">
+        <i data-lucide="grid-3x3"></i>
+      </button>
+      <button type="button" class="tb-btn tb-breakpoint-btn tb-defer" id="tb-breakpoint" data-more-label="Breakpoint" data-more-group="tools" title="Cycle breakpoint" aria-label="Breakpoint">
+        <i data-lucide="monitor"></i>
+        <span id="tb-breakpoint-label">Desktop</span>
+      </button>
+    </div>
+
+    <!-- RIGHT: View mode + actions -->
+    <div class="tb-right-zone" style="overflow:visible;">
+    <div class="tb-group view-mode-group" role="group" aria-label="View mode">
+      <button class="tb-btn tb-icon-label-btn active" id="view-design" data-view="design" title="Design view">
+        <i data-lucide="layout-panel-left"></i>
+        <span>Design</span>
+      </button>
+      <button class="tb-btn tb-icon-label-btn" id="view-proto" data-view="proto" title="Prototype view (P)">
+        <i data-lucide="link-2"></i>
+        <span>Prototype</span>
+      </button>
+      <button class="tb-btn tb-icon-label-btn" id="view-code" data-view="code" title="Code view">
+        <i data-lucide="code-2"></i>
+        <span>Code</span>
+      </button>
+      <button class="tb-btn tb-icon-label-btn" id="view-split" data-view="split" title="Split view">
+        <i data-lucide="columns-2"></i>
+        <span>Split</span>
+      </button>
+    </div>
+
+    <!-- Right side actions -->
+    <div class="tb-right">
+
+      <!-- Overflow "more" button — shown when topbar is too narrow -->
+      <div id="tb-overflow-btn" class="tb-btn tb-icon-btn" title="More tools" style="position:relative;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+        <div id="tb-overflow-dropdown"></div>
+      </div>
+
+      <div class="tb-sep" id="tb-sep-overflow" style="display:none;"></div>
+
+      <div class="avatar-stack" id="presence-stack" aria-label="Collaborators" style="position:relative;display:none;align-items:center;">
+        <!-- Populated dynamically by Sync.js — remote collaborators only -->
+      </div>
+      <div class="tb-sep" id="presence-sep" style="display:none;"></div>
+      <button class="btn-invite" id="btn-share" title="Invite collaborators">
+        <i data-lucide="user-plus"></i>
+        <span>Invite</span>
+      </button>
+      <button class="btn-invite" id="btn-add-library" type="button" title="Publish to Library">
+        <i data-lucide="upload"></i>
+        <span>Publish</span>
+      </button>
+      <a class="btn-invite" href="community.html" id="btn-browse-library" title="Browse Community Library" style="text-decoration:none">
+        <i data-lucide="library"></i>
+        <span>Library</span>
+      </a>
+      <div class="btn-export-group">
+        <button class="btn-export" id="btn-export">
+          <span>Export</span>
+        </button>
+        <button class="btn-export-chevron" title="Export options">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="tb-sep"></div>
+      <div id="preview-btn-group" style="position:relative;display:inline-flex;align-items:center;">
+        <button class="tb-btn tb-icon-btn" id="btn-preview" title="Preview (Ctrl+Shift+P)" style="border-radius:var(--radius-sm) 0 0 var(--radius-sm);border-right:none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg>
+        </button>
+        <button class="tb-btn tb-icon-btn" id="btn-preview-chevron" title="Preview options" aria-haspopup="true" aria-expanded="false" style="border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:0 4px;min-width:18px;border-left:1px solid var(--border-md);">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <!-- Preview dropdown -->
+        <div id="preview-dropdown" class="context-menu" role="menu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:190px;z-index:9999;">
+          <div class="context-item" id="preview-drop-preview" role="menuitem">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg>
+            Preview
+            <span style="margin-left:auto;font-size:10px;color:var(--text-tertiary);">Ctrl+Shift+P</span>
+          </div>
+          <div class="context-item" id="preview-drop-browser" role="menuitem">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Open in browser
+          </div>
+        </div>
+      </div>
+      <button class="tb-btn tb-icon-btn tb-defer" id="btn-dark-mode" data-more-label="Dark mode" data-more-group="ship" title="Toggle dark mode">
+        <i data-lucide="moon"></i>
+      </button>
+    </div>
+    </div><!-- /tb-right-zone -->
+  </header>
+
+  <!-- Boolean operations second row — shown by boolean.js when 2+ shapes selected -->
+  <div id="bool-ops-bar" role="toolbar" aria-label="Boolean operations">
+    <span class="bool-bar-label">Boolean</span>
+    <div class="bool-bar-sep"></div>
+    <button class="bool-bar-btn" data-bool-op="union" title="Union (Ctrl+Alt+U)">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M10 2a6 6 0 0 0-4.47 10H5a5 5 0 1 0 0 10h10a5 5 0 0 0 0-10h-.53A6 6 0 0 0 10 2zm0 2a4 4 0 0 1 3.465 6H6.535A4 4 0 0 1 10 4zM5 14h10a3 3 0 1 1 0 6H5a3 3 0 1 1 0-6z"/></svg>
+      <span>Union</span>
+      <kbd>Ctrl+Alt+U</kbd>
+    </button>
+    <button class="bool-bar-btn" data-bool-op="subtract" title="Subtract (Ctrl+Alt+S)">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M2 8a6 6 0 1 1 12 0A6 6 0 0 1 2 8zm6-4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm4.465 8A6 6 0 1 1 18 8a6 6 0 0 1-5.535 4z"/></svg>
+      <span>Subtract</span>
+      <kbd>Ctrl+Alt+S</kbd>
+    </button>
+    <button class="bool-bar-btn" data-bool-op="intersect" title="Intersect (Ctrl+Alt+I)">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 8a6 6 0 1 1 12 0A6 6 0 0 1 2 8z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm-6 4a6 6 0 1 1 12 0 6 6 0 0 1-12 0z"/></svg>
+      <span>Intersect</span>
+      <kbd>Ctrl+Alt+I</kbd>
+    </button>
+    <button class="bool-bar-btn" data-bool-op="exclude" title="Exclude (Ctrl+Alt+X)">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM4 8a4 4 0 1 1 8 0 4 4 0 0 1-8 0z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M12 6a6 6 0 1 0 0 12A6 6 0 0 0 12 6zm-4 6a4 4 0 1 1 8 0 4 4 0 0 1-8 0z"/><path d="M8.5 8.5h3v3h-3z"/></svg>
+      <span>Exclude</span>
+      <kbd>Ctrl+Alt+X</kbd>
+    </button>
+  </div>
+
+  <!-- Page strip — hidden, kept for JS compatibility (pages.js populates it; we mirror to sidebar panel) -->
+  <div id="page-strip" role="tablist" aria-label="Pages" style="display:none;"></div>
+
+  <!-- Secondary toolbar — undo/redo, zoom, view controls, group/ungroup -->
+  <div id="secondary-toolbar" role="toolbar" aria-label="Canvas tools">
+    <div class="stb-group">
+      <button class="stb-btn" id="stb-undo" title="Undo (Ctrl+Z)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>
+      </button>
+      <button class="stb-btn" id="stb-redo" title="Redo (Ctrl+Shift+Z)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 019-9 9 9 0 016 2.3l3 2.7"/></svg>
+      </button>
+    </div>
+    <div class="stb-sep"></div>
+    <div class="stb-group">
+      <button class="stb-btn" id="stb-zoom-out" title="Zoom out">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <button class="stb-zoom-chip" id="stb-zoom-display" title="Reset zoom (Ctrl+0)"><span id="stb-zoom-label">100%</span></button>
+      <button class="stb-btn" id="stb-zoom-in" title="Zoom in">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+    </div>
+    <div class="stb-sep"></div>
+    <div class="stb-group">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-tertiary);flex-shrink:0;margin-right:2px"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <select id="stb-frame-preset" class="stb-select" title="Frame preset">
+        <option value="1440x900">Desktop — 1440</option>
+        <option value="1280x800">Laptop — 1280</option>
+        <option value="768x1024">Tablet — 768</option>
+        <option value="390x844">Mobile — 390</option>
+        <option value="custom">Custom size...</option>
+      </select>
+    </div>
+    <div class="stb-sep"></div>
+    <div class="stb-group">
+      <button class="stb-btn" id="stb-grid" title="Toggle grid (Ctrl+')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </button>
+      <button class="stb-btn stb-optional" id="stb-rulers" title="Toggle rulers">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7L8.7 21.3a1 1 0 01-1.4 0l-4.6-4.6a1 1 0 010-1.4L15.3 2.7a1 1 0 011.4 0l4.6 4.6a1 1 0 010 1.4z"/><path d="M7.5 10.5l2 2"/><path d="M10.5 7.5l2 2"/><path d="M13.5 4.5l2 2"/><path d="M4.5 13.5l2 2"/></svg>
+      </button>
+      <button class="stb-btn stb-optional" id="stb-snap" title="Toggle snapping" aria-pressed="true">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5.5A.5.5 0 016.5 5h11a.5.5 0 01.5.5v13a.5.5 0 01-.5.5h-11a.5.5 0 01-.5-.5v-13z"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M6 9h12"/><path d="M6 13h12"/></svg>
+      </button>
+    </div>
+    <div class="stb-sep stb-optional stb-context" data-context="multiselect"></div>
+    <div class="stb-group stb-optional stb-context" data-context="multiselect">
+      <button class="stb-btn stb-btn-label" id="btn-group" title="Group selected (Ctrl+G)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="8" height="8" rx="1"/><rect x="14" y="2" width="8" height="8" rx="1"/><rect x="2" y="14" width="8" height="8" rx="1"/><rect x="14" y="14" width="8" height="8" rx="1"/><path d="M7 10v4M17 10v4M10 7h4M10 17h4"/></svg>
+        <span>Group</span>
+      </button>
+      <button class="stb-btn stb-btn-label" id="btn-ungroup" title="Ungroup (Ctrl+Shift+G)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="1" width="10" height="10" rx="1"/><rect x="13" y="13" width="10" height="10" rx="1"/><path d="M11 6h2a2 2 0 012 2v2"/><path d="M6 11v2a2 2 0 002 2h2"/></svg>
+        <span>Ungroup</span>
+      </button>
+    </div>
+    <div style="flex:1;"></div>
+    <div class="stb-group stb-optional">
+      <div class="stb-live-indicator" id="stb-live-sync" title="Code synced">
+        <span class="stb-live-dot"></span>
+        <span>Live</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="app-body">
+
+    <!-- ─── LEFT SIDEBAR ─── -->
+    <aside id="sidebar-left" aria-label="Layers and components">
+
+      <!-- ── ICON RAIL (narrow vertical strip) ── -->
+      <nav id="sidebar-rail" aria-label="Sidebar navigation">
+
+        <!-- Top icons -->
+        <div class="rail-top">
+          <button class="rail-btn" data-rail-tab="templates" title="Templates">
+            <i data-lucide="panel-top"></i>
+            <span>Templates</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="ai" title="AI">
+            <i data-lucide="wand-2"></i>
+            <span>AI</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="assets" title="Assets">
+            <i data-lucide="images"></i>
+            <span>Assets</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="layers" title="Layers">
+            <i data-lucide="layers-2"></i>
+            <span>Layers</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="pages" title="Pages">
+            <i data-lucide="files"></i>
+            <span>Pages</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="components" title="Components">
+            <i data-lucide="boxes"></i>
+            <span>Components</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="styles" title="Styles">
+            <i data-lucide="swatch-book"></i>
+            <span>Styles</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="plugins" title="Plugins">
+            <i data-lucide="puzzle"></i>
+            <span>Plugins</span>
+          </button>
+        </div>
+
+        <!-- Bottom icons -->
+        <div class="rail-bottom">
+          <button class="rail-btn" data-rail-tab="settings" title="Settings" id="btn-settings">
+            <i data-lucide="settings"></i>
+            <span>Settings</span>
+          </button>
+          <button class="rail-btn" data-rail-tab="help" title="Help">
+            <i data-lucide="circle-help"></i>
+            <span>Help</span>
+          </button>
+          <div style="position:relative;">
+            <button class="rail-avatar" id="rail-avatar-btn" title="Account" aria-haspopup="true" aria-expanded="false">?</button>
+            <!-- Profile popup menu — appears above the avatar -->
+            <div id="profile-dropdown" class="context-menu" role="menu" style="display:none;position:fixed;bottom:60px;left:52px;min-width:220px;z-index:var(--z-dropdown);">
+              <!-- User info header -->
+              <div style="padding:10px 12px 8px;border-bottom:1px solid var(--border);pointer-events:none;">
+                <div style="display:flex;align-items:center;gap:9px;">
+                  <div id="profile-drop-avatar" style="width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;">?</div>
+                  <div style="min-width:0;">
+                    <div id="profile-drop-name" style="font-size:12px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">User</div>
+                    <div id="profile-drop-email" style="font-size:11px;color:var(--text-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="context-item" id="profile-drop-settings" role="menuitem">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Settings
+              </div>
+              <div class="context-item" id="profile-drop-profile" role="menuitem">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                Edit profile
+              </div>
+              <div style="height:1px;background:var(--border);margin:4px 0;"></div>
+              <div class="context-item danger" id="profile-drop-signout" role="menuitem">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Sign out
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- ── PANEL AREA (slides open next to rail) ── -->
+      <div id="sidebar-panels" class="is-hidden">
+
+      <!-- TEMPLATES PANEL -->
+      <section class="sidebar-panel" id="panel-templates">
+        <!-- Search -->
+        <div class="tpl-search-bar">
+          <i data-lucide="search" class="tpl-search-icon"></i>
+          <input type="text" id="tpl-search-input" placeholder="Search templates..." autocomplete="off" spellcheck="false" />
+          <button class="tpl-filter-btn" id="tpl-filter-btn" title="Filter">
+            <i data-lucide="sliders-horizontal"></i>
+          </button>
+        </div>
+
+        <!-- Category pills -->
+        <div class="tpl-categories" id="tpl-categories">
+          <button class="tpl-cat-pill active" data-cat="for-you">For you</button>
+          <button class="tpl-cat-pill" data-cat="landing">Landing</button>
+          <button class="tpl-cat-pill" data-cat="saas">SaaS</button>
+          <button class="tpl-cat-pill" data-cat="web-app">Web App</button>
+          <button class="tpl-cat-pill tpl-cat-more" data-cat="more">More ▾</button>
+        </div>
+
+        <!-- Scrollable content -->
+        <div class="tpl-scroll" id="tpl-scroll">
+
+          <!-- Explore banner (shown when no templates loaded yet) -->
+          <div class="tpl-explore-banner" id="tpl-explore-banner">
+            <div class="tpl-explore-text">
+              <span class="tpl-explore-heading">Kickstart your next<br>big idea ✦</span>
+              <span class="tpl-explore-sub">Beautiful, free templates<br>made for professionals.</span>
+            </div>
+            <button class="tpl-explore-btn" id="tpl-explore-btn">Explore all templates →</button>
+          </div>
+
+          <!-- Popular this week -->
+          <div class="tpl-section" id="tpl-section-popular">
+            <div class="tpl-section-header">
+              <span class="tpl-section-title">Popular this week</span>
+              <button class="tpl-view-all" id="tpl-view-all-popular">View all</button>
+            </div>
+            <!-- Template cards injected here by JS (from admin API) -->
+            <div class="tpl-grid" id="tpl-grid-popular">
+              <!-- Empty state: shown until admin loads templates -->
+              <div class="tpl-empty" id="tpl-empty-popular">
+                <i data-lucide="layout-template"></i>
+                <p>No templates yet.<br>Add them from the admin panel.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Made by community -->
+          <div class="tpl-section" id="tpl-section-community">
+            <div class="tpl-section-header">
+              <span class="tpl-section-title">Made by the community</span>
+              <button class="tpl-view-all" id="tpl-view-all-community">View all</button>
+            </div>
+            <div class="tpl-community-list" id="tpl-grid-community">
+              <div class="tpl-empty" id="tpl-empty-community">
+                <i data-lucide="users"></i>
+                <p>Community templates<br>will appear here.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Design with AI banner -->
+          <div class="tpl-ai-banner" id="tpl-ai-banner">
+            <div class="tpl-ai-icon">✦</div>
+            <div class="tpl-ai-text">
+              <span class="tpl-ai-title">Design faster with AI</span>
+              <span class="tpl-ai-sub">Generate headings, sections or full pages in seconds.</span>
+            </div>
+            <button class="tpl-ai-btn" id="btn-tpl-try-ai">Try AI →</button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- LAYERS PANEL -->
+      <section class="sidebar-panel active" id="panel-layers">
+        <div class="sidebar-panel-header">
+          <span class="sidebar-panel-title">Layers</span>
+          <button class="icon-action-btn" id="btn-add-layer" title="Add layer">
+            <i data-lucide="plus"></i>
+          </button>
+        </div>
+        <div class="layers-search">
+          <i data-lucide="search"></i>
+          <input type="text" placeholder="Search layers..." id="layers-search-input" />
+        </div>
+        <ul class="layers-list" id="layers-list" role="tree" aria-label="Layer tree">
+          <!-- populated by Panel.rebuildLayers() -->
+        </ul>
+      </section>
+
+      <!-- COMPONENTS PANEL -->
+      <section class="sidebar-panel" id="panel-components">
+        <div class="sidebar-panel-header">
+          <span class="sidebar-panel-title">Components</span>
+          <button class="icon-action-btn" title="Import component">
+            <i data-lucide="upload"></i>
+          </button>
+        </div>
+        <div class="layers-search">
+          <i data-lucide="search"></i>
+          <input type="text" placeholder="Search components..." id="components-search-input" />
+        </div>
+
+        <div class="comp-section">
+          <div class="comp-section-label">Layout</div>
+          <div class="comp-grid">
+            <button class="comp-card" data-comp="Card" title="Drag to canvas">
+              <div class="comp-preview comp-preview-card">
+                <div class="comp-preview-inner"></div>
+              </div>
+              <span>Card</span>
+            </button>
+            <button class="comp-card" data-comp="Navbar" title="Drag to canvas">
+              <div class="comp-preview comp-preview-navbar">
+                <div class="comp-preview-bar"></div>
+              </div>
+              <span>Navbar</span>
+            </button>
+            <button class="comp-card" data-comp="Grid" title="Drag to canvas">
+              <div class="comp-preview comp-preview-grid">
+                <div></div><div></div><div></div><div></div>
+              </div>
+              <span>Grid</span>
+            </button>
+            <button class="comp-card" data-comp="Hero" title="Drag to canvas">
+              <div class="comp-preview comp-preview-hero">
+                <div class="comp-preview-hero-text"></div>
+                <div class="comp-preview-hero-sub"></div>
+              </div>
+              <span>Hero</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="comp-section">
+          <div class="comp-section-label">Elements</div>
+          <div class="comp-grid">
+            <button class="comp-card" data-comp="Button" title="Decorative shape only — use Form elements (Submit / Reset / Link) for real actions">
+              <div class="comp-preview comp-preview-button">
+                <div class="comp-preview-btn-inner"></div>
+              </div>
+              <span>Visual button</span>
+            </button>
+            <button class="comp-card" data-comp="Input" title="Add to canvas">
+              <div class="comp-preview comp-preview-input">
+                <div class="comp-preview-input-inner"></div>
+              </div>
+              <span>Input</span>
+            </button>
+            <button class="comp-card" data-comp="Textarea" title="Add to canvas">
+              <div class="comp-preview comp-preview-input">
+                <div class="comp-preview-input-inner" style="height:28px;"></div>
+              </div>
+              <span>Textarea</span>
+            </button>
+            <button class="comp-card" data-comp="Select" title="Add to canvas">
+              <div class="comp-preview comp-preview-input">
+                <div class="comp-preview-input-inner"></div>
+              </div>
+              <span>Select</span>
+            </button>
+            <button class="comp-card" data-comp="Checkbox" title="Add to canvas">
+              <div class="comp-preview comp-preview-badge">
+                <div class="comp-preview-badge-inner" style="width:12px;height:12px;border-radius:3px;"></div>
+              </div>
+              <span>Checkbox</span>
+            </button>
+            <button class="comp-card" data-comp="Submit" title="Real submit button — links to Form via Form ref">
+              <div class="comp-preview comp-preview-button">
+                <div class="comp-preview-btn-inner"></div>
+              </div>
+              <span>Submit</span>
+            </button>
+            <button class="comp-card" data-comp="Reset" title="Real reset button — clears linked form fields">
+              <div class="comp-preview comp-preview-button">
+                <div class="comp-preview-btn-inner"></div>
+              </div>
+              <span>Reset</span>
+            </button>
+            <button class="comp-card" data-comp="Link" title="Opens a URL — set Link URL in properties">
+              <div class="comp-preview comp-preview-button">
+                <div class="comp-preview-btn-inner"></div>
+              </div>
+              <span>Link</span>
+            </button>
+            <button class="comp-card" data-comp="Form" title="Add to canvas">
+              <div class="comp-preview comp-preview-card">
+                <div class="comp-preview-card-inner" style="border:1px dashed #F9A8D4;"></div>
+              </div>
+              <span>Form</span>
+            </button>
+            <button class="comp-card" data-comp="Badge" title="Drag to canvas">
+              <div class="comp-preview comp-preview-badge">
+                <div class="comp-preview-badge-inner"></div>
+              </div>
+              <span>Badge</span>
+            </button>
+            <button class="comp-card" data-comp="Avatar" title="Drag to canvas">
+              <div class="comp-preview comp-preview-avatar">
+                <div class="comp-preview-circle"></div>
+              </div>
+              <span>Avatar</span>
+            </button>
+            <button class="comp-card" data-comp="Toggle" title="Drag to canvas">
+              <div class="comp-preview comp-preview-toggle">
+                <div class="comp-preview-track"><div class="comp-preview-thumb"></div></div>
+              </div>
+              <span>Toggle</span>
+            </button>
+            <button class="comp-card" data-comp="Table" title="Drag to canvas">
+              <div class="comp-preview comp-preview-table">
+                <div class="comp-preview-row header"></div>
+                <div class="comp-preview-row"></div>
+                <div class="comp-preview-row"></div>
+              </div>
+              <span>Table</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ASSETS PANEL -->
+      <section class="sidebar-panel" id="panel-assets">
+        <!-- Search bar -->
+        <div class="assets-search-bar">
+          <i data-lucide="search" class="assets-search-icon"></i>
+          <input type="text" id="assets-search" placeholder="Search assets…" autocomplete="off" spellcheck="false">
+        </div>
+
+        <!-- Tab strip: Images | Colors | Icons -->
+        <div class="assets-tabs">
+          <button class="assets-tab active" data-assets-tab="images">
+            <i data-lucide="image"></i>Images
+          </button>
+          <button class="assets-tab" data-assets-tab="colors">
+            <i data-lucide="palette"></i>Colors
+          </button>
+          <button class="assets-tab" data-assets-tab="icons">
+            <i data-lucide="shapes"></i>Icons
+          </button>
+        </div>
+
+        <!-- ── IMAGES TAB ── -->
+        <div class="assets-tab-content active" id="assets-tab-images">
+          <!-- Drop zone / upload row -->
+          <div class="assets-upload-zone" id="assets-drop-zone">
+            <i data-lucide="upload-cloud"></i>
+            <span>Drop images or <label for="assets-file-input" class="assets-upload-link">browse</label></span>
+            <button type="button" class="assets-upload-link" id="btn-more-library">Library</button>
+            <input type="file" id="assets-file-input" accept="image/*,image/svg+xml" multiple style="display:none">
+          </div>
+
+          <!-- Library sections will be injected here -->
+          <div id="assets-image-list" class="assets-image-grid"></div>
+
+          <div class="assets-section" id="template-photos-section" style="display:none;margin-top:12px">
+            <div class="assets-section-header">
+              <span>Template photos</span>
+              <button type="button" class="icon-action-btn" id="template-photo-add" title="Add photo to page">
+                <i data-lucide="plus"></i>
+              </button>
+            </div>
+            <p class="assets-hint" style="padding:0 12px 8px;font-size:12px;color:var(--text-secondary)">
+              Replace stock photos or add new ones while the template layout stays intact.
+            </p>
+            <div id="template-photos-list"></div>
+          </div>
+
+          <!-- Empty state (shown when no images) -->
+          <div class="assets-empty" id="assets-images-empty">
+            <i data-lucide="image-plus"></i>
+            <p>No images yet.<br>Upload or drag & drop.</p>
+          </div>
+        </div>
+
+        <!-- ── COLORS TAB ── -->
+        <div class="assets-tab-content" id="assets-tab-colors">
+          <!-- Design tokens section -->
+          <div class="assets-section">
+            <div class="assets-section-header">
+              <span>Design Tokens</span>
+              <button class="icon-action-btn" id="btn-add-token-color" title="Add color token">
+                <i data-lucide="plus"></i>
+              </button>
+            </div>
+            <div class="assets-color-grid" id="assets-token-colors"></div>
+          </div>
+
+          <!-- Document colors (extracted from canvas) -->
+          <div class="assets-section">
+            <div class="assets-section-header">
+              <span>Document Colors</span>
+              <button class="icon-action-btn" id="btn-refresh-doc-colors" title="Refresh">
+                <i data-lucide="refresh-cw"></i>
+              </button>
+            </div>
+            <div class="assets-color-grid" id="assets-doc-colors"></div>
+            <div class="assets-empty assets-empty-inline" id="assets-doc-colors-empty">
+              <p>No colors on canvas yet.</p>
+            </div>
+          </div>
+
+          <!-- Palette libraries -->
+          <div class="assets-section">
+            <div class="assets-section-header">
+              <span>Palettes</span>
+              <button class="icon-action-btn" id="btn-add-palette" title="Add palette">
+                <i data-lucide="plus"></i>
+              </button>
+            </div>
+            <div id="assets-palettes"></div>
+          </div>
+        </div>
+
+        <!-- ── ICONS TAB ── -->
+        <div class="assets-tab-content" id="assets-tab-icons">
+          <div class="assets-icon-search-row">
+            <input type="text" id="assets-icon-filter" placeholder="Filter icons…" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="assets-icon-grid" id="assets-icon-grid"></div>
+          <div class="assets-empty assets-empty-inline" id="assets-icons-empty" style="display:none">
+            <p>No icons match.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAGES PANEL -->
+      <section class="sidebar-panel" id="panel-pages">
+        <div class="sidebar-panel-header">
+          <span class="sidebar-panel-title">Pages</span>
+          <button class="icon-action-btn" id="btn-add-page-panel" title="Add page">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+        <div class="pages-panel-list" id="pages-panel-list">
+          <!-- Pages populated by pages.js -->
+          <div class="pages-panel-empty" id="pages-panel-empty" style="display:none;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+            <span>No pages yet</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PLUGINS PANEL (real canvas — not settings stub) -->
+      <section class="sidebar-panel" id="panel-plugins">
+        <div class="sidebar-panel-header">
+          <span class="sidebar-panel-title">Plugins</span>
+        </div>
+        <div class="plugins-panel-body" style="padding:0 12px 16px;overflow-y:auto;max-height:calc(100vh - 160px);">
+          <p style="font-size:11px;color:var(--text-tertiary);margin:0 0 12px;line-height:1.45;">
+            Run plugins against the live canvas. API tests use real State, pages, assets, and events.
+          </p>
+
+          <div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">API quick tests</div>
+          <div id="plugin-api-test-btns" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div>
+
+          <div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Developer sandbox</div>
+          <textarea id="plugin-sandbox-code" rows="8"
+            style="width:100%;font-family:var(--font-code);font-size:11px;padding:8px 10px;border:1px solid var(--border-md);border-radius:6px;background:var(--surface-2);color:var(--text-primary);resize:vertical;outline:none;line-height:1.5;box-sizing:border-box;"
+            spellcheck="false"
+            placeholder="// more.* runs on the real canvas — async/await OK"></textarea>
+          <div style="display:flex;gap:6px;margin-top:8px;margin-bottom:14px;align-items:center;">
+            <button class="btn-primary" id="btn-run-plugin-sandbox" type="button" style="font-size:12px;padding:6px 12px;">Run</button>
+            <button class="btn-secondary" id="btn-clear-plugin-sandbox" type="button" style="font-size:12px;padding:6px 12px;">Clear</button>
+            <span id="plugin-sandbox-output" style="flex:1;font-size:11px;color:var(--text-secondary);font-family:var(--font-code);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+          </div>
+
+          <div style="font-size:11px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;">Installed</div>
+          <div id="plugin-list" style="display:flex;flex-direction:column;gap:6px;min-height:32px;margin-bottom:12px;"></div>
+
+          <details style="font-size:11px;color:var(--text-secondary);">
+            <summary style="cursor:pointer;font-weight:600;margin-bottom:6px;">API reference</summary>
+            <div id="plugin-api-reference" style="display:flex;flex-direction:column;font-size:11px;font-family:var(--font-code);background:var(--surface-2);border-radius:6px;padding:8px 10px;border:1px solid var(--border);max-height:200px;overflow-y:auto;"></div>
+          </details>
+        </div>
+      </section>
+
+      </div><!-- /sidebar-panels -->
+    </aside>
+
+    <!-- ─── CANVAS AREA ─── -->
+    <section id="canvas-wrapper" aria-label="Design canvas">
+
+      <!-- Canvas toolbar -->
+      <div id="canvas-toolbar">
+        <div class="canvas-tools-left">
+          <button class="canvas-tool-btn" id="btn-zoom-out" title="Zoom out">
+            <i data-lucide="minus"></i>
+          </button>
+          <button class="zoom-display" id="zoom-display" title="Reset zoom (Ctrl+0)">
+            <span id="zoom-label">100%</span>
+          </button>
+          <button class="canvas-tool-btn" id="btn-zoom-in" title="Zoom in">
+            <i data-lucide="plus"></i>
+          </button>
+          <div class="tb-sep"></div>
+          <button class="canvas-tool-btn" id="btn-undo" title="Undo (Ctrl+Z)">
+            <i data-lucide="undo-2"></i>
+          </button>
+          <button class="canvas-tool-btn" id="btn-redo" title="Redo (Ctrl+Shift+Z)">
+            <i data-lucide="redo-2"></i>
+          </button>
+          <div class="tb-sep"></div>
+          <button class="canvas-tool-btn" id="btn-grid" title="Toggle grid (Ctrl+')">
+            <i data-lucide="grid-3x3"></i>
+          </button>
+          <button class="canvas-tool-btn" id="btn-rulers" title="Toggle rulers">
+            <i data-lucide="ruler"></i>
+          </button>
+          <button class="canvas-tool-btn" id="btn-snap" title="Toggle snapping" aria-pressed="true">
+            <i data-lucide="magnet"></i>
+          </button>
+        </div>
+
+        <div class="canvas-tools-center">
+          <div class="frame-selector">
+            <i data-lucide="monitor"></i>
+            <select id="frame-preset" title="Frame preset">
+              <option value="1440x900">Desktop — 1440</option>
+              <option value="1280x800">Laptop — 1280</option>
+              <option value="768x1024">Tablet — 768</option>
+              <option value="390x844">Mobile — 390</option>
+              <option value="custom">Custom size...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="canvas-tools-right">
+          <span id="canvas-mode-badge" class="canvas-mode-badge" data-mode="layers" title="Canvas mode">Canvas · layers</span>
+          <div class="live-sync-indicator" id="live-sync" title="Code synced">
+            <span class="live-dot"></span>
+            <span>Live</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="canvas-fidelity-banner" class="canvas-fidelity-banner" hidden aria-hidden="true">
+        <span>This banner is unused — live HTML is always the site when present.</span>
+        <span class="canvas-fidelity-actions">
+          <button type="button" id="canvas-fidelity-restore" class="canvas-fidelity-restore">OK</button>
+          <button type="button" id="canvas-fidelity-dismiss" class="canvas-fidelity-dismiss">Dismiss</button>
+        </span>
+      </div>
+
+      
+      <div id="canvas-workspace" class="rulers-on grid-on">
+        <div class="canvas-ruler-corner" id="canvas-ruler-corner" aria-hidden="true"></div>
+        <div class="ruler ruler-h" id="ruler-h" aria-hidden="true"><div class="ruler-inner" id="ruler-h-inner"></div></div>
+        <div class="ruler ruler-v" id="ruler-v" aria-hidden="true"><div class="ruler-inner" id="ruler-v-inner"></div></div>
+
+        <div id="canvas-viewport" tabindex="0" aria-label="Canvas">
+          <div id="canvas-frame" data-width="1440" data-height="900">
+            <div id="canvas-zoom-shell">
+              <div id="canvas-surface">
+                <div id="canvas-empty" class="canvas-empty">
+                  <div class="canvas-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <rect x="8" y="10" width="32" height="28" rx="3"/>
+                      <path d="M16 22h16M16 28h10"/>
+                    </svg>
+                  </div>
+                  <p class="canvas-empty-title">Drop components here</p>
+                  <p class="canvas-empty-hint">Drag from the left panel, or press <kbd>T</kbd> text · <kbd>R</kbd> rectangle · <kbd>F</kbd> frame</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Floating "Copy code" pill ──────────────────────────────────
+           Appears above the selected element's bounding box on the canvas.
+           Zero clicks to copy — the primary codegen CTA.
+      ──────────────────────────────────────────────────────────────── -->
+
+
+    </section>
+
+    <!-- ─── LCR DIVIDER (visible in split mode) ─── -->
+    <div id="lcr-divider" title="Drag to resize · scrub viewport width"></div>
+
+    <!-- ─── LCR PREVIEW PANE ─── -->
+    <section id="lcr-pane" aria-label="Live browser preview">
+      <!-- Pane header -->
+      <div class="lcr-pane-header">
+        <span class="lcr-pane-label">
+          <i data-lucide="monitor" style="width:12px;height:12px;"></i>
+          Live Preview
+        </span>
+        <span class="lcr-bp-badge" data-bp="desktop" title="Active breakpoint">Desktop</span>
+        <span class="lcr-badge" title="Rendering engine · last sync time">real browser</span>
+        <span class="lcr-width-tip" aria-live="polite"></span>
+        <button id="lcr-open-tab" class="lcr-open-tab-btn" title="Open in browser tab — proves it's real">
+          <i data-lucide="external-link" style="width:11px;height:11px;"></i>
+          Open in browser
+        </button>
+        <button id="lcr-close-btn" class="lcr-close-btn" title="Close preview (Ctrl+Shift+L)" aria-label="Close live preview">
+          <i data-lucide="x" style="width:13px;height:13px;"></i>
+        </button>
+      </div>
+
+      <!-- Sandboxed live iframe — the browser IS the canvas -->
+      <iframe
+        id="lcr-iframe"
+        sandbox="allow-scripts allow-popups"
+        allow="autoplay"
+        title="Live browser preview"
+        srcdoc=""
+      ></iframe>
+    </section>
+
+    <!-- ─── SPLIT DIVIDER (visible only in split view) ─── -->
+    <div id="split-divider" title="Drag to resize"></div>
+
+    <!-- ─── RIGHT PANEL TOGGLE ─── -->
+    <button id="btn-toggle-panel-right" class="panel-toggle panel-toggle-right" title="Toggle properties panel (Ctrl+Shift+\)" aria-label="Toggle right panel" aria-expanded="true">
+      <i data-lucide="panel-right-close" id="icon-toggle-panel-right"></i>
+    </button>
+
+    <!-- ─── RIGHT PANEL ─── -->
+    <aside id="panel-right" aria-label="Properties and code">
+
+      <!-- Panel tabs -->
+      <div class="panel-tabs">
+        <button class="panel-tab active" data-panel="properties" id="ptab-properties">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>Properties</span>
+        </button>
+        <button class="panel-tab" data-panel="code" id="ptab-code">
+          <i data-lucide="code-2"></i>
+          <span>Code</span>
+        </button>
+        <button class="panel-tab panel-tab-secondary" data-panel="tokens" id="ptab-tokens">
+          <i data-lucide="swatch-book"></i>
+          <span>Tokens</span>
+        </button>
+        <button class="panel-tab panel-tab-secondary" data-panel="variables" id="ptab-variables">
+          <i data-lucide="variable"></i>
+          <span>Variables</span>
+        </button>
+        <button class="panel-tab panel-tab-secondary" data-panel="textstyles" id="ptab-textstyles">
+          <i data-lucide="type"></i>
+          <span>Text</span>
+        </button>
+        <div class="panel-tab-more-wrap">
+          <button type="button" class="panel-tab panel-tab-more" id="ptab-more" title="More panels" aria-haspopup="true" aria-expanded="false">
+            <i data-lucide="ellipsis"></i>
+          </button>
+          <div class="panel-more-menu" id="panel-more-menu" role="menu">
+            <button type="button" class="panel-more-item" data-panel="tokens" role="menuitem">
+              <i data-lucide="swatch-book"></i> Tokens
+            </button>
+            <button type="button" class="panel-more-item" data-panel="variables" role="menuitem">
+              <i data-lucide="variable"></i> Variables
+            </button>
+            <button type="button" class="panel-more-item" data-panel="textstyles" role="menuitem">
+              <i data-lucide="type"></i> Text styles
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROPERTIES TAB -->
+      <div class="panel-body" id="panel-properties">
+
+        <!-- Element label -->
+        <div class="prop-element-header">
+          <i data-lucide="square" class="prop-el-icon" id="prop-el-icon"></i>
+          <span class="prop-el-name" id="prop-el-name" contenteditable="false"
+            title="Double-click to rename" style="cursor:default;outline:none;border-radius:3px;padding:0 2px;">
+            Hero Card
+          </span>
+          <button class="icon-action-btn" id="btn-make-component" title="Make component">
+            <i data-lucide="component"></i>
+          </button>
+        </div>
+
+        <!-- Web (HTML template passthrough) -->
+        <div class="prop-section" id="prop-section-web" style="display:none;">
+          <div class="prop-section-label">Web</div>
+          <div id="prop-section-web-body" class="prop-section-body"></div>
+        </div>
+
+        <!-- Content -->
+        <div class="prop-section" id="prop-section-content">
+          <div class="prop-section-label">Content</div>
+          <div class="prop-field prop-field-full">
+            <textarea class="prop-textarea" id="content-text-input" data-prop="text"
+              placeholder="Enter text content…" rows="3"
+              style="width:100%;resize:vertical;font-family:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);color:var(--color-text-primary);line-height:1.5;"></textarea>
+          </div>
+          <div id="image-src-hint" style="display:none;margin-top:6px;">
+            <button class="btn-secondary" id="btn-pick-image" style="width:100%;font-size:12px;padding:6px;">
+              <i data-lucide="image" style="width:12px;height:12px;"></i>
+              Replace image…
+            </button>
+            <div id="image-fit-controls" style="margin-top:8px;">
+              <div class="prop-field prop-field-full" style="margin-bottom:6px;">
+                <label class="prop-label">Fit</label>
+                <select class="prop-select" id="image-fit-select">
+                  <option value="cover">Cover</option>
+                  <option value="contain">Contain</option>
+                  <option value="fill">Fill (stretch)</option>
+                  <option value="none">None (actual size)</option>
+                </select>
+              </div>
+              <div class="prop-grid-2">
+                <div class="prop-field">
+                  <label class="prop-label">Pos X %</label>
+                  <input class="prop-input" type="range" id="image-offset-x" min="0" max="100" value="50" style="padding:0;height:20px;">
+                </div>
+                <div class="prop-field">
+                  <label class="prop-label">Pos Y %</label>
+                  <input class="prop-input" type="range" id="image-offset-y" min="0" max="100" value="50" style="padding:0;height:20px;">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="video-playback-controls" style="display:none;margin-top:8px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;">
+              <input type="checkbox" id="video-autoplay-chk" checked /> Autoplay
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;">
+              <input type="checkbox" id="video-loop-chk" checked /> Loop
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;">
+              <input type="checkbox" id="video-muted-chk" checked /> Muted
+            </label>
+          </div>
+          <div id="lottie-src-hint" style="display:none;margin-top:8px;">
+            <button class="btn-secondary" id="btn-pick-lottie" style="width:100%;font-size:12px;padding:6px;">
+              <i data-lucide="sparkles" style="width:12px;height:12px;"></i>
+              Upload Lottie JSON…
+            </button>
+            <div id="lottie-controls" style="margin-top:8px;display:none;">
+              <div class="prop-field prop-field-full" style="margin-bottom:6px;">
+                <label class="prop-label">Lottie URL</label>
+                <input class="prop-input" type="url" id="lottie-url-input" placeholder="https://…/animation.json" />
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;">
+                <input type="checkbox" id="lottie-loop-chk" checked /> Loop
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:8px;">
+                <input type="checkbox" id="lottie-autoplay-chk" checked /> Autoplay
+              </label>
+              <div class="prop-field">
+                <label class="prop-label">Speed</label>
+                <input class="prop-input" type="number" id="lottie-speed-input" min="0.1" max="3" step="0.1" value="1" />
+              </div>
+            </div>
+          </div>
+          <!-- Clip mask -->
+          <div class="prop-field prop-field-full" id="clip-mask-field" style="margin-top:8px;display:none;">
+            <label class="prop-label">Clip mask</label>
+            <div class="clip-mask-grid" id="clip-mask-grid">
+              <button class="clip-btn active" data-mask="">&#9633; None</button>
+              <button class="clip-btn" data-mask="ellipse">&#9711; Ellipse</button>
+              <button class="clip-btn" data-mask="circle">&#9675; Circle</button>
+              <button class="clip-btn" data-mask="diamond">&#9670; Diamond</button>
+              <button class="clip-btn" data-mask="triangle">&#9651; Triangle</button>
+              <button class="clip-btn" data-mask="hexagon">&#11042; Hexagon</button>
+            </div>
+          </div>
+          <!-- Blend mode -->
+          <div class="prop-field prop-field-full" style="margin-top:8px;">
+            <label class="prop-label">Blend mode</label>
+            <select class="prop-select" id="blend-mode-select">
+              <option value="normal">Normal</option>
+              <option value="multiply">Multiply</option>
+              <option value="screen">Screen</option>
+              <option value="overlay">Overlay</option>
+              <option value="darken">Darken</option>
+              <option value="lighten">Lighten</option>
+              <option value="color-dodge">Color Dodge</option>
+              <option value="color-burn">Color Burn</option>
+              <option value="hard-light">Hard Light</option>
+              <option value="soft-light">Soft Light</option>
+              <option value="difference">Difference</option>
+              <option value="exclusion">Exclusion</option>
+              <option value="hue">Hue</option>
+              <option value="saturation">Saturation</option>
+              <option value="color">Color</option>
+              <option value="luminosity">Luminosity</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Form fields (inputs, validation, DB binding) -->
+        <div class="prop-section" id="prop-section-form" style="display:none;">
+          <div class="prop-section-label">Form</div>
+          <div id="prop-section-form-body" class="prop-section-body"></div>
+        </div>
+
+        <!-- Motion presets -->
+        <div class="prop-section" id="prop-section-motion" style="display:none;">
+          <div class="prop-section-label-row">
+            <span class="prop-section-label" style="display:flex;align-items:center;gap:6px;">
+              <i data-lucide="sparkles" style="width:13px;height:13px;color:#000000;"></i>
+              Motion
+            </span>
+          </div>
+          <p style="font-size:11px;color:var(--color-text-secondary);margin:4px 0 8px;line-height:1.45;">
+            Presets expand into a timeline; export as CSS. Play motion opens preview.
+          </p>
+          <div id="motion-preset-panel"></div>
+        </div>
+
+        <!-- Layout -->
+        <div class="prop-section" id="prop-section-layout">
+          <div class="prop-section-label">Layout</div>
+          <div class="prop-grid-2">
+            <div class="prop-field">
+              <label class="prop-label">W</label>
+              <input class="prop-input" type="text" value="420" data-prop="width" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">H</label>
+              <input class="prop-input" type="text" value="auto" data-prop="height" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">X</label>
+              <input class="prop-input" type="text" value="180" data-prop="x" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Y</label>
+              <input class="prop-input" type="text" value="120" data-prop="y" />
+            </div>
+          </div>
+          <div class="prop-grid-2">
+            <div class="prop-field">
+              <label class="prop-label">Radius</label>
+              <input class="prop-input" type="text" value="12" data-prop="borderRadius" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Padding</label>
+              <input class="prop-input" type="text" value="28" data-prop="padding" />
+            </div>
+          </div>
+          <div class="prop-grid-2">
+            <div class="prop-field">
+              <label class="prop-label">Opacity</label>
+              <input class="prop-input" type="text" value="100%" data-prop="opacity" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Rotate</label>
+              <input class="prop-input" type="text" value="0°" data-prop="rotation" />
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Auto Layout -->
+        <!-- Frame clip toggle -->
+        <div class="prop-section" id="prop-section-frame-clip" style="display:none;">
+          <div class="prop-section-label-row">
+            <span class="prop-section-label">Clip content</span>
+            <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+              <span style="font-size:11px;color:var(--color-text-secondary);" id="clip-content-label">On</span>
+              <div id="clip-content-track" role="switch" aria-checked="true"
+                style="width:28px;height:16px;border-radius:9px;background:#000000;position:relative;cursor:pointer;transition:background .15s;flex-shrink:0;">
+                <div id="clip-content-thumb"
+                  style="position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s;left:14px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="prop-section" id="prop-section-autolayout">
+          <!-- Fully rendered by autolayout.js AutoLayout.renderPanel() on element selection -->
+        </div>
+
+        <!-- Constraints -->
+        <div class="prop-section" id="prop-section-constraints" style="display:none;">
+          <div class="prop-section-label">Constraints</div>
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <!-- Constraint diagram -->
+            <div id="constraint-diagram" style="flex-shrink:0;width:72px;height:72px;position:relative;border:1.5px solid var(--color-border);border-radius:6px;background:var(--color-surface);">
+              <!-- Frame outline -->
+              <div style="position:absolute;inset:6px;border:1px dashed var(--color-border-md);border-radius:3px;pointer-events:none;"></div>
+              <!-- Element box in center -->
+              <div style="position:absolute;inset:18px;background:var(--accent-dim);border:1.5px solid var(--accent);border-radius:2px;pointer-events:none;"></div>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="margin-bottom:6px;">
+                <div class="prop-label" style="margin-bottom:4px;">Horizontal</div>
+                <div style="display:flex;gap:3px;flex-wrap:wrap;">
+                  <button class="constraint-h-btn active" data-ch="left"       title="Left"         style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Left</button>
+                  <button class="constraint-h-btn"        data-ch="right"      title="Right"        style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Right</button>
+                  <button class="constraint-h-btn"        data-ch="left-right" title="Left + Right" style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">L+R</button>
+                  <button class="constraint-h-btn"        data-ch="center"     title="Center"       style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Ctr</button>
+                  <button class="constraint-h-btn"        data-ch="scale"      title="Scale"        style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Scale</button>
+                </div>
+              </div>
+              <div>
+                <div class="prop-label" style="margin-bottom:4px;">Vertical</div>
+                <div style="display:flex;gap:3px;flex-wrap:wrap;">
+                  <button class="constraint-v-btn active" data-cv="top"        title="Top"          style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Top</button>
+                  <button class="constraint-v-btn"        data-cv="bottom"     title="Bottom"       style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Bot</button>
+                  <button class="constraint-v-btn"        data-cv="top-bottom" title="Top + Bottom" style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">T+B</button>
+                  <button class="constraint-v-btn"        data-cv="center"     title="Center"       style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Ctr</button>
+                  <button class="constraint-v-btn"        data-cv="scale"      title="Scale"        style="flex:1;min-width:0;padding:3px 0;font-size:10px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);cursor:pointer;white-space:nowrap;">Scale</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:6px;font-size:10px;color:var(--text-tertiary);line-height:1.4;">
+            Controls how this element moves when the canvas frame is resized.
+          </div>
+        </div>
+
+        <!-- Component -->
+        <div class="prop-section" id="prop-section-component" style="display:none;">
+          <div class="prop-section-label">Component</div>
+          <!-- Content injected dynamically by components.js -->
+          <div class="prop-section-body"></div>
+        </div>
+
+        <!-- Interactions -->
+        <div class="prop-section" id="prop-section-interactions" style="display:none;">
+          <div class="prop-section-label-row" style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="prop-section-label" style="display:flex;align-items:center;gap:6px;">
+              <i data-lucide="zap" style="width:13px;height:13px;color:#000000;"></i>
+              Interactions
+            </span>
+            <button id="btn-add-interaction"
+              style="display:flex;align-items:center;gap:4px;background:none;border:1px solid var(--color-border);border-radius:5px;padding:3px 8px;font-size:11px;color:var(--color-text-secondary);cursor:pointer;transition:all 0.15s;"
+              title="Add interaction">
+              <i data-lucide="plus" style="width:11px;height:11px;"></i> Add
+            </button>
+          </div>
+          <div id="interactions-list" style="margin-top:6px;display:flex;flex-direction:column;gap:6px;"></div>
+          <div id="interactions-empty" style="font-size:11px;color:var(--color-text-secondary);padding:8px 0 2px;line-height:1.5;">
+            No interactions yet. Click <strong>+ Add</strong> to link this element.
+          </div>
+        </div>
+
+
+        <!-- Fill -->
+        <!-- Pen / Path properties — only shown when a pen element is selected -->
+        <div class="prop-section" id="prop-section-pen" style="display:none;">
+          <div class="prop-section-label-row">
+            <span class="prop-section-label">Path</span>
+          </div>
+          <div class="prop-grid-2" style="margin-bottom:8px;">
+            <div class="prop-field prop-field-full">
+              <label class="prop-label">Stroke color</label>
+              <div class="fill-row">
+                <button class="color-swatch-lg" id="pen-stroke-swatch" title="Stroke color" style="--swatch-color:#111827;"></button>
+                <input class="prop-input fill-hex" type="text" id="pen-stroke-input" value="#111827" />
+              </div>
+            </div>
+          </div>
+          <div class="prop-grid-2" style="margin-bottom:8px;">
+            <div class="prop-field">
+              <label class="prop-label">Stroke W</label>
+              <input class="prop-input" type="number" id="pen-stroke-width" value="2" min="0.5" step="0.5" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Path</label>
+              <div style="display:flex;gap:4px;">
+                <button class="btn-secondary" id="pen-close-btn" title="Close path" style="flex:1;font-size:11px;padding:4px 6px;">Close</button>
+                <button class="btn-secondary" id="pen-open-btn"  title="Open path"  style="flex:1;font-size:11px;padding:4px 6px;">Open</button>
+              </div>
+            </div>
+          </div>
+          <div id="pen-fill-row" style="display:none;">
+            <div class="prop-field prop-field-full">
+              <label class="prop-label">Fill (closed)</label>
+              <div class="fill-row">
+                <button class="color-swatch-lg" id="pen-fill-swatch" title="Path fill color" style="--swatch-color:transparent;"></button>
+                <input class="prop-input fill-hex" type="text" id="pen-fill-input" value="none" />
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:var(--color-text-secondary);" id="pen-edit-hint">
+            Double-click path to edit · Click path to add point · Backspace to delete selected anchor
+          </div>
+        </div>
+
+        <!-- Fill -->
+        <div class="prop-section" id="prop-section-fill">
+          <div class="prop-section-label-row">
+            <span class="prop-section-label">Fill</span>
+            <button class="icon-action-btn" title="Add fill">
+              <i data-lucide="plus"></i>
+            </button>
+          </div>
+          <div class="fill-row">
+            <button class="color-swatch-lg" id="fill-swatch" title="Edit fill color"
+                    style="--swatch-color: #ffffff;">
+            </button>
+            <input class="prop-input fill-hex" type="text" value="#FFFFFF" id="fill-hex-input" />
+            <input class="prop-input fill-opacity" type="text" value="100%" />
+          </div>
+          <div class="color-palette">
+            <button class="palette-swatch" style="--swatch-color: #ffffff;" data-hex="#ffffff" title="White"></button>
+            <button class="palette-swatch" style="--swatch-color: #F8FAFC;" data-hex="#F8FAFC" title="Slate 50"></button>
+            <button class="palette-swatch" style="--swatch-color: #EFF6FF;" data-hex="#EFF6FF" title="Blue 50"></button>
+            <button class="palette-swatch" style="--swatch-color: #F0FDF4;" data-hex="#F0FDF4" title="Green 50"></button>
+            <button class="palette-swatch" style="--swatch-color: #FFF7ED;" data-hex="#FFF7ED" title="Amber 50"></button>
+            <button class="palette-swatch" style="--swatch-color: #111827;" data-hex="#111827" title="Gray 900"></button>
+            <button class="palette-swatch" style="--swatch-color: #000000;" data-hex="#000000" title="Blue 600"></button>
+            <button class="palette-swatch" style="--swatch-color: #000000;" data-hex="#000000" title="Violet 700"></button>
+          </div>
+        </div>
+
+        <!-- Border -->
+        <div class="prop-section" id="prop-section-border">
+          <div class="prop-section-label-row">
+            <span class="prop-section-label">Border</span>
+            <button class="icon-action-btn" title="Add border">
+              <i data-lucide="plus"></i>
+            </button>
+          </div>
+          <div class="fill-row">
+            <button class="color-swatch-lg" id="border-swatch" style="--swatch-color: #E5E7EB;" title="Border color"></button>
+            <input class="prop-input fill-hex" type="text" value="#E5E7EB" id="border-color-input" data-prop="borderColor" placeholder="#E5E7EB" />
+            <input class="prop-input fill-opacity" type="text" value="1" id="border-width-input" data-prop="borderWidth" placeholder="0" title="Border width (px)" />
+          </div>
+        </div>
+
+        <!-- Shadow -->
+        <div class="prop-section" id="prop-section-shadow">
+          <div class="prop-section-label-row">
+            <span class="prop-section-label">Shadow</span>
+            <button class="icon-action-btn" id="btn-add-shadow" title="Add drop shadow"><i data-lucide="plus"></i></button>
+          </div>
+          <div id="shadow-list"></div>
+        </div>
+
+        <!-- Typography -->
+        <div class="prop-section" id="prop-section-typography">
+          <div class="prop-section-label" style="display:flex;align-items:center;justify-content:space-between;">
+            Typography
+            <span id="ts-current-style-hint" style="font-size:10px;color:var(--color-accent,#000000);font-weight:500;cursor:pointer;" id="ts-open-panel-btn"></span>
+          </div>
+          <div class="prop-field prop-field-full">
+            <label class="prop-label">Font family</label>
+            <select class="prop-select" data-prop="fontFamily">
+              <optgroup label="Sans-serif">
+                <option value="Inter Variable, sans-serif">Inter Variable ✦</option>
+                <option value="Inter, system-ui">Inter (static)</option>
+                <option value="Geist, sans-serif">Geist ✦</option>
+                <option value="DM Sans, sans-serif">DM Sans ✦</option>
+                <option value="Bricolage Grotesque, sans-serif">Bricolage Grotesque ✦</option>
+                <option value="Outfit, sans-serif">Outfit ✦</option>
+                <option value="Raleway, sans-serif">Raleway ✦</option>
+              </optgroup>
+              <optgroup label="Serif">
+                <option value="Fraunces, serif">Fraunces ✦</option>
+                <option value="Playfair Display, serif">Playfair Display ✦</option>
+                <option value="Source Serif 4, serif">Source Serif 4 ✦</option>
+              </optgroup>
+              <optgroup label="Monospace">
+                <option value="DM Mono, monospace">DM Mono ✦</option>
+                <option value="Recursive, monospace">Recursive ✦</option>
+              </optgroup>
+              <optgroup label="Handwriting">
+                <option value="Caveat, cursive">Caveat ✦</option>
+              </optgroup>
+            </select>
+            <div style="font-size:9px;color:var(--color-text-tertiary,#9CA3AF);margin-top:2px;">✦ variable font — axes below</div>
+          </div>
+          <!-- Variable font axes (shown when family supports them) -->
+          <div id="prop-var-axes" style="display:none;">
+            <div class="prop-section-label" style="margin-top:4px;">Variable axes</div>
+            <div id="prop-var-axes-list"></div>
+          </div>
+          <!-- Text color + alignment -->
+          <div class="prop-field prop-field-full" style="margin-bottom:6px;">
+            <label class="prop-label">Text color</label>
+            <div class="fill-row">
+              <button class="color-swatch-lg" id="text-color-swatch" style="--swatch-color:#111827;" title="Text color"></button>
+              <input class="prop-input fill-hex" type="text" value="#111827" id="text-color-input" data-prop="textColor" placeholder="#111827" />
+            </div>
+          </div>
+          <div class="prop-field prop-field-full" style="margin-bottom:6px;">
+            <label class="prop-label">Align</label>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="align-btn-group" id="text-align-group">
+                <button class="align-btn active" data-align="left"    title="Left">
+                  <i data-lucide="align-left"   style="width:13px;height:13px;"></i>
+                </button>
+                <button class="align-btn"        data-align="center"  title="Center">
+                  <i data-lucide="align-center"  style="width:13px;height:13px;"></i>
+                </button>
+                <button class="align-btn"        data-align="right"   title="Right">
+                  <i data-lucide="align-right"   style="width:13px;height:13px;"></i>
+                </button>
+              </div>
+              <!-- Vertical alignment -->
+              <div class="align-btn-group" id="text-valign-group" title="Vertical alignment">
+                <button class="align-btn" data-valign="top"    title="Align top">
+                  <i data-lucide="align-start-vertical"   style="width:13px;height:13px;"></i>
+                </button>
+                <button class="align-btn active" data-valign="center" title="Align middle">
+                  <i data-lucide="align-center-vertical"  style="width:13px;height:13px;"></i>
+                </button>
+                <button class="align-btn" data-valign="bottom" title="Align bottom">
+                  <i data-lucide="align-end-vertical"     style="width:13px;height:13px;"></i>
+                </button>
+              </div>
+              <!-- Decoration toggles -->
+              <div style="display:flex;gap:3px;margin-left:auto;">
+                <button id="typo-italic" title="Italic"
+                  style="padding:3px 6px;font-size:12px;font-style:italic;font-weight:600;border:0.5px solid var(--color-border-tertiary);border-radius:4px;background:transparent;cursor:pointer;color:var(--color-text-primary);line-height:1;">I</button>
+                <button id="typo-underline" title="Underline"
+                  style="padding:3px 6px;font-size:12px;text-decoration:underline;font-weight:600;border:0.5px solid var(--color-border-tertiary);border-radius:4px;background:transparent;cursor:pointer;color:var(--color-text-primary);line-height:1;">U</button>
+                <button id="typo-strike" title="Strikethrough"
+                  style="padding:3px 6px;font-size:12px;text-decoration:line-through;font-weight:600;border:0.5px solid var(--color-border-tertiary);border-radius:4px;background:transparent;cursor:pointer;color:var(--color-text-primary);line-height:1;">S</button>
+              </div>
+            </div>
+          </div>
+          <div class="prop-grid-2">
+            <div class="prop-field">
+              <label class="prop-label">Size</label>
+              <input class="prop-input" type="text" value="14" data-prop="fontSize" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Weight</label>
+              <select class="prop-select" data-prop="fontWeight">
+                <option value="100">Thin 100</option>
+                <option value="200">Xlight 200</option>
+                <option value="300">Light 300</option>
+                <option value="400" selected>Regular 400</option>
+                <option value="500">Medium 500</option>
+                <option value="600">Semibold 600</option>
+                <option value="700">Bold 700</option>
+                <option value="800">Extrabold 800</option>
+                <option value="900">Black 900</option>
+              </select>
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Line-h</label>
+              <input class="prop-input" type="text" value="1.5" data-prop="lineHeight" />
+            </div>
+            <div class="prop-field">
+              <label class="prop-label">Tracking</label>
+              <input class="prop-input" type="text" value="0" data-prop="letterSpacing" />
+            </div>
+          </div>
+          <!-- Text transform + wrap toggle + open styles -->
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <select id="typo-transform" style="flex:1;padding:4px 6px;font-size:11px;border:0.5px solid var(--color-border-tertiary);border-radius:4px;background:var(--color-background-secondary);color:var(--color-text-secondary);outline:none;">
+              <option value="none">Transform: none</option>
+              <option value="uppercase">UPPERCASE</option>
+              <option value="lowercase">lowercase</option>
+              <option value="capitalize">Capitalize</option>
+            </select>
+            <button id="ts-open-panel-btn" title="Open Text Styles panel"
+              style="padding:4px 8px;font-size:10px;font-weight:500;border:0.5px solid var(--color-border-tertiary);border-radius:4px;background:transparent;cursor:pointer;color:var(--color-text-secondary);white-space:nowrap;">
+              Styles ↗
+            </button>
+          </div>
+          <!-- Wrap toggle -->
+          <div class="toggle-option" style="margin-top:6px;">
+            <span class="toggle-label" style="font-size:11px;">Text wrap</span>
+            <button class="toggle-btn" id="typo-textwrap" data-prop="textWrap" role="switch" aria-checked="false"
+              title="No wrap engine by default. Enable to allow explicit newlines to wrap."></button>
+          </div>
+        </div>
+
+        <!-- Code generation options -->
+        <div class="prop-section" id="prop-section-codegen">
+          <div class="prop-section-label">Code generation</div>
+          <div class="toggle-option">
+            <span class="toggle-label">Responsive breakpoints</span>
+            <button class="toggle-btn active" data-toggle="responsive" role="switch" aria-checked="true"></button>
+          </div>
+          <div class="toggle-option">
+            <span class="toggle-label">Semantic HTML</span>
+            <button class="toggle-btn active" data-toggle="semantic" role="switch" aria-checked="true"></button>
+          </div>
+          <div class="toggle-option">
+            <span class="toggle-label">Dark mode variant</span>
+            <button class="toggle-btn" data-toggle="darkmode" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="toggle-option">
+            <span class="toggle-label">CSS custom properties</span>
+            <button class="toggle-btn active" data-toggle="tokens" role="switch" aria-checked="true"></button>
+          </div>
+          <div class="toggle-option">
+            <span class="toggle-label">Accessibility attributes</span>
+            <button class="toggle-btn active" data-toggle="a11y" role="switch" aria-checked="true"></button>
+          </div>
+        </div>
+
+        <!-- ── Inline codegen quick-bar ─────────────────────────────────
+             Always visible when an element is selected. Lets devs grab
+             code without ever switching to the Code tab.
+        ──────────────────────────────────────────────────────────────── -->
+        <div class="prop-section" id="prop-section-quickcode">
+          <div class="prop-section-label-row" style="margin-bottom:6px;">
+            <span class="prop-section-label" style="margin:0;">Export code</span>
+            <button class="code-action-btn" id="btn-open-code-tab" title="Open Code tab" style="margin-left:auto;font-size:10px;font-weight:500;padding:2px 7px;height:22px;display:flex;align-items:center;gap:4px;border:1px solid var(--color-border-tertiary);border-radius:4px;background:none;color:var(--color-text-secondary);cursor:pointer;">
+              <i data-lucide="external-link" style="width:10px;height:10px;"></i> Full editor
+            </button>
+          </div>
+          <!-- Language selector row -->
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;" id="quickcode-lang-tabs">
+            <button class="quickcode-lang-btn active" data-lang="html">HTML</button>
+            <button class="quickcode-lang-btn" data-lang="css">CSS</button>
+            <button class="quickcode-lang-btn" data-lang="react">React</button>
+            <button class="quickcode-lang-btn" data-lang="tailwind">Tailwind</button>
+          </div>
+          <!-- Mini code preview -->
+          <div id="quickcode-block" style="position:relative;border-radius:6px;overflow:hidden;background:var(--color-background-secondary);border:1px solid var(--color-border-tertiary);">
+            <pre id="quickcode-pre" style="margin:0;padding:10px 12px;font-family:var(--font-mono,'DM Mono',monospace);font-size:10.5px;line-height:1.55;color:var(--color-text-primary);max-height:160px;overflow:auto;white-space:pre;tab-size:2;"></pre>
+            <!-- Copy + open overlay buttons -->
+            <div style="position:absolute;top:6px;right:6px;display:flex;gap:4px;">
+              <button id="btn-quickcode-copy" title="Copy code" style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-secondary);cursor:pointer;opacity:0.9;">
+                <i data-lucide="copy" style="width:12px;height:12px;pointer-events:none;"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Injected by tools-extra.js for line/arrow/polygon/star/slice -->
+        <div id="panel-extra-tools"></div>
+
+      </div><!-- /panel-properties -->
+
+      <!-- CODE TAB -->
+      <div class="panel-body hidden" id="panel-code">
+        <div class="code-header">
+          <div class="code-lang-tabs">
+            <button class="code-lang-btn active" data-lang="html">HTML</button>
+            <button class="code-lang-btn" data-lang="css">CSS</button>
+            <button class="code-lang-btn" data-lang="modules">Modules</button>
+            <button class="code-lang-btn" data-lang="js">JS</button>
+            <button class="code-lang-btn" data-lang="react">React</button>
+            <button class="code-lang-btn" data-lang="tailwind">Tailwind</button>
+          </div>
+          <div class="code-actions">
+            <div id="code-scope-toggle" title="Toggle between element and full-page code" style="display:flex;align-items:center;border:0.5px solid var(--color-border-tertiary);border-radius:5px;overflow:hidden;margin-right:4px;">
+              <button class="code-scope-btn active" data-scope="element" style="font-size:10px;font-weight:500;padding:3px 7px;border:none;background:var(--color-background-secondary);cursor:pointer;color:var(--color-text-primary);border-radius:0;transition:background 80ms;">El</button>
+              <button class="code-scope-btn" data-scope="page" style="font-size:10px;font-weight:500;padding:3px 7px;border:none;background:none;cursor:pointer;color:var(--color-text-secondary);border-radius:0;transition:background 80ms;">Page</button>
+            </div>
+            <button class="code-action-btn" id="btn-format" title="Format code">
+              <i data-lucide="align-left"></i>
+            </button>
+            <button class="code-action-btn code-ai-btn" id="btn-ai-enhance" title="Enhance with AI — rewrites to production quality">
+              <i data-lucide="sparkles"></i>
+            </button>
+            <button class="code-action-btn" id="btn-copy-code" title="Copy code">
+              <i data-lucide="copy"></i>
+            </button>
+            <button class="code-action-btn" id="btn-download-code" title="Download file">
+              <i data-lucide="download"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="code-info-bar">
+          <span class="code-element-name" id="code-element-name">
+            <i data-lucide="square" style="width:11px;height:11px;" id="code-el-icon"></i>
+            <span id="code-el-label">Hero Card</span>
+          </span>
+          <span class="code-lines" id="code-line-count">47 lines</span>
+        </div>
+
+        <div class="code-ai-bar" id="code-ai-bar">
+          <span class="code-ai-dot" id="code-ai-dot"></span>
+          <span id="code-ai-label">Enhancing with AI…</span>
+          <span class="code-ai-badge" id="code-ai-badge">AI</span>
+        </div>
+
+        <div class="code-edit-bar" id="code-edit-bar">
+          <span class="code-edit-dot"></span>
+          <span id="code-edit-label">Editing — changes apply to canvas</span>
+          <button class="code-edit-run" id="btn-run-code" title="Run code (Ctrl+Enter)" style="display:none">▶ Run</button>
+          <button class="code-edit-revert" id="btn-revert-code" title="Discard edits">Revert</button>
+        </div>
+        <div class="code-block" id="code-block" aria-label="Generated code" tabindex="0" style="position:relative;">
+          <pre id="code-pre" spellcheck="false" autocorrect="off" autocapitalize="off"></pre>
+          <div id="code-dopamine-overlay">
+            <div class="dopamine-flash"></div>
+            <div class="dopamine-particles" id="dopamine-particles"></div>
+          </div>
+        </div>
+      </div><!-- /panel-code -->
+
+      <!-- TOKENS TAB -->
+      <div class="panel-body hidden" id="panel-tokens">
+        <!-- Fully populated by Panel._renderTokensTab() -->
+      </div><!-- /panel-tokens -->
+
+      <!-- VARIABLES TAB -->
+      <div class="panel-body hidden" id="panel-variables">
+        <!-- Populated by Variables.render() -->
+      </div><!-- /panel-variables -->
+
+      <div class="panel-body hidden" id="panel-textstyles">
+        <!-- Populated by TextStyles.render() -->
+      </div><!-- /panel-textstyles -->
+
+
+
+    </aside>
+
+  </main>
+
+  <!-- ══════════════════════════════════════
+       STATUS BAR
+  ══════════════════════════════════════ -->
+  <footer id="statusbar" role="contentinfo">
+    <div class="status-left">
+      <div class="status-sync">
+        <span class="status-sync-dot" id="status-dot"></span>
+        <span id="status-sync-label">Synced</span>
+      </div>
+      <div class="status-sep"></div>
+      <!-- Room pill — visible as soon as room ID is known.
+           Inline script sets it from URL hash immediately on parse. -->
+      <div id="room-pill" class="status-optional"
+        title="Click to copy invite link — share with anyone to collaborate"
+        style="display:none;align-items:center;gap:5px;cursor:pointer;
+               font-size:11px;font-family:var(--font-code,monospace);
+               color:var(--text-secondary,#6B7280);
+               padding:2px 6px;border-radius:4px;user-select:none;"
+        onmouseenter="this.style.background='var(--surface-2,#F3F4F6)'"
+        onmouseleave="this.style.background=''"
+        onclick="(function(e){e.stopPropagation();var u=location.origin+location.pathname+location.hash;navigator.clipboard&&navigator.clipboard.writeText(u).then(function(){var t=document.getElementById('toast');if(t){t.textContent='Room link copied!';t.style.contentVisibility='visible';t.classList.remove('hidden');setTimeout(function(){t.classList.add('hidden');t.style.contentVisibility='hidden';},2600);}},function(){MoreDialog.prompt('Copy invite link:',u,{copy:true})});})()">
+        <span style="width:7px;height:7px;border-radius:50%;background:#000000;display:inline-block;"></span>
+        <span id="room-pill-id"></span>
+        <span style="opacity:.5;">· copy</span>
+      </div>
+      <div class="status-sep status-optional" id="room-sep" style="display:none;"></div>
+      <script>
+        // Show room pill immediately — generate or read room ID right now,
+        // before any JS module loads. Sync.init() will update it later.
+        (function() {
+          var hash = location.hash;
+          var m    = hash.match(/room=([a-z0-9]+)/i);
+          var roomId;
+          if (m) {
+            roomId = m[1];
+          } else {
+            // Generate a new room ID and set the hash right now
+            roomId = Math.random().toString(36).slice(2,8) +
+                     Math.random().toString(36).slice(2,8);
+            history.replaceState(null, '', '#room=' + roomId);
+          }
+          var pill   = document.getElementById('room-pill');
+          var pillId = document.getElementById('room-pill-id');
+          var sep    = document.getElementById('room-sep');
+          if (pill)   { pill.style.display = 'inline-flex'; }
+          if (pillId) { pillId.textContent  = 'Room\u00a0' + roomId; }
+          if (sep)    { sep.style.display   = ''; }
+        })();
+      </script>
+      <span id="status-element-info">Nothing selected</span>
+      <div class="status-sep status-optional"></div>
+      <span id="status-page-info" class="status-optional" style="font-size:11px;color:var(--text-tertiary);">Page 1</span>
+    </div>
+    <div class="status-center status-optional">
+      <span id="status-coords">X: 180 · Y: 120</span>
+    </div>
+    <div class="status-right">
+      <span id="status-code-info" class="status-optional">47 lines · HTML/CSS</span>
+      <div class="status-sep status-optional"></div>
+      <span id="status-zoom">100%</span>
+      <div class="status-sep status-optional"></div>
+      <button class="status-btn status-optional" id="btn-feedback" title="Send feedback">
+        <i data-lucide="message-circle"></i>
+        Feedback
+      </button>
+    </div>
+  </footer>
+
+  <!-- ══════════════════════════════════════
+       EXPORT MODAL
+  ══════════════════════════════════════ -->
+  <div class="modal-overlay hidden" id="export-modal" role="dialog" aria-modal="true" aria-label="Export">
+    <div class="modal export-modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Export project</h2>
+        <button class="icon-action-btn modal-close" id="btn-close-export">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="export-format">
+          <div class="prop-section-label">Scope</div>
+          <div class="format-options">
+            <label class="format-option">
+              <input type="radio" name="export-scope" value="current" /> Current page only
+            </label>
+            <label class="format-option">
+              <input type="radio" name="export-scope" value="full" id="export-scope-full" checked /> All pages in this file
+            </label>
+          </div>
+          <p class="export-scope-hint" id="export-scope-hint" style="margin:8px 0 0;font-size:11px;color:var(--text-tertiary);line-height:1.4;">
+            Template sites export as live HTML (index.html + pages). Layer-only pages use generated code.
+          </p>
+        </div>
+        <div class="export-options">
+          <div class="export-section-label">Include in ZIP</div>
+          <label class="export-option">
+            <input type="checkbox" id="export-chk-js" /> JavaScript (<code>js/pages/</code>)
+          </label>
+          <label class="export-option">
+            <input type="checkbox" id="export-chk-react" /> React components (HTML ZIP only)
+          </label>
+        </div>
+        <div class="export-download-section">
+          <div class="prop-section-label">Download</div>
+          <div class="export-download-grid">
+            <button type="button" class="export-download-card" id="btn-export-zip-html" title="Static HTML project ZIP">
+              <span class="export-download-icon" aria-hidden="true"><i data-lucide="globe"></i></span>
+              <span class="export-download-text">
+                <span class="export-download-title">HTML site</span>
+                <span class="export-download-desc">Multi-page: index.html + pages · unzip &amp; open</span>
+              </span>
+            </button>
+            <button type="button" class="export-download-card export-download-card--primary" id="btn-export-zip-react" title="Vite + React project ZIP">
+              <span class="export-download-icon" aria-hidden="true"><i data-lucide="box"></i></span>
+              <span class="export-download-text">
+                <span class="export-download-title">React project</span>
+                <span class="export-download-desc">Vite app with src/pages/</span>
+              </span>
+            </button>
+          </div>
+        </div>
+        <div class="export-download-section" style="margin-top:14px;">
+          <div class="prop-section-label">Deploy</div>
+          <button type="button" class="btn-primary" id="btn-deploy-full-site" style="width:100%;justify-content:center;gap:8px;padding:10px 14px;">
+            <i data-lucide="rocket" style="width:14px;height:14px;"></i>
+            Deploy full site
+          </button>
+          <p class="export-scope-hint" style="margin:8px 0 0;font-size:11px;color:var(--text-tertiary);line-height:1.4;">
+            Publishes all pages to more hosting (live URL). Vercel / Netlify / FTP: Settings → Deploy.
+          </p>
+        </div>
+        <details class="export-images-details">
+          <summary>Export canvas as image</summary>
+          <div class="export-images-options">
+            <label class="export-option">
+              <input type="checkbox" class="export-img-chk" data-export-img="png (2×)" /> PNG (2×)
+            </label>
+            <label class="export-option">
+              <input type="checkbox" class="export-img-chk" data-export-img="png (1×)" /> PNG (1×)
+            </label>
+            <label class="export-option">
+              <input type="checkbox" class="export-img-chk" data-export-img="svg" /> SVG
+            </label>
+            <button type="button" class="btn-secondary export-images-btn" id="btn-confirm-export">Download images</button>
+          </div>
+        </details>
+      </div>
+      <div class="modal-footer export-modal-footer">
+        <button type="button" class="btn-secondary" id="btn-cancel-export">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       SETTINGS MODAL
+  ══════════════════════════════════════ -->
+  <!-- Settings modal removed — see settings.html for the dedicated settings page -->
+
+  <!-- ══════════════════════════════════════
+       SHARE MODAL
+  ══════════════════════════════════════ -->
+  <div class="modal-overlay hidden" id="share-modal" role="dialog" aria-modal="true" aria-label="Share file">
+    <div class="modal" style="width:480px;max-width:95vw;">
+      <div class="modal-header">
+        <h2 class="modal-title" style="display:flex;align-items:center;gap:8px;">
+          <i data-lucide="share-2" style="width:16px;height:16px;"></i>
+          Share file
+        </h2>
+        <button class="icon-action-btn modal-close" id="btn-close-share">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body" style="padding:0;">
+
+        <!-- Tab bar -->
+        <div id="share-tabs" style="display:flex;border-bottom:1px solid var(--border);padding:0 20px;">
+          <button class="share-tab active" data-tab="link" style="padding:10px 14px;font-size:12px;font-weight:500;background:none;border:none;border-bottom:2px solid var(--accent);color:var(--accent);cursor:pointer;margin-bottom:-1px;">
+            <i data-lucide="link" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px;"></i>Share link
+          </button>
+          <button class="share-tab" data-tab="team" style="padding:10px 14px;font-size:12px;font-weight:500;background:none;border:none;border-bottom:2px solid transparent;color:var(--text-secondary);cursor:pointer;margin-bottom:-1px;">
+            <i data-lucide="users" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px;"></i>Share with team
+          </button>
+          <button class="share-tab" data-tab="people" style="padding:10px 14px;font-size:12px;font-weight:500;background:none;border:none;border-bottom:2px solid transparent;color:var(--text-secondary);cursor:pointer;margin-bottom:-1px;">
+            <i data-lucide="user-plus" style="width:13px;height:13px;vertical-align:-2px;margin-right:5px;"></i>People
+          </button>
+        </div>
+
+        <!-- Tab: Share link -->
+        <div id="share-tab-link" class="share-tab-panel" style="padding:20px;">
+          <p style="font-size:12px;color:var(--text-secondary);margin:0 0 14px;">Anyone with this link can access the file based on the permission you set.</p>
+
+          <!-- Link permission selector -->
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+            <div style="flex:1;position:relative;">
+              <select id="share-link-access" style="width:100%;padding:8px 28px 8px 10px;border:1px solid var(--border-md);border-radius:7px;background:var(--surface);font-size:12px;color:var(--text-primary);appearance:none;cursor:pointer;">
+                <option value="none">No link — only invited people</option>
+                <option value="view" selected>Anyone with link can view</option>
+                <option value="comment">Anyone with link can comment</option>
+                <option value="edit">Anyone with link can edit</option>
+              </select>
+              <i data-lucide="chevron-down" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:14px;height:14px;pointer-events:none;color:var(--text-tertiary);"></i>
+            </div>
+          </div>
+
+          <!-- Link copy box -->
+          <div id="share-link-box" style="display:flex;gap:8px;align-items:center;">
+            <div style="flex:1;display:flex;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;overflow:hidden;">
+              <i data-lucide="link" style="width:14px;height:14px;margin:0 10px;color:var(--text-tertiary);flex-shrink:0;"></i>
+              <input id="share-link-input" type="text" readonly
+                style="flex:1;padding:8px 10px 8px 0;background:none;border:none;font-size:11px;font-family:var(--font-code);color:var(--text-secondary);outline:none;"
+                placeholder="Generating link…" />
+            </div>
+            <button id="btn-copy-share-link" class="btn-primary" style="white-space:nowrap;padding:8px 14px;font-size:12px;">
+              <i data-lucide="copy" style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;"></i>Copy
+            </button>
+          </div>
+
+          <!-- Password protection (optional UI hint) -->
+          <div style="margin-top:16px;display:flex;align-items:center;gap:8px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+              <input type="checkbox" id="share-link-expiry" style="accent-color:var(--accent);" />
+              Set expiry date
+            </label>
+            <input type="date" id="share-link-expiry-date"
+              style="display:none;padding:5px 8px;border:1px solid var(--border-md);border-radius:6px;font-size:12px;background:var(--surface);color:var(--text-primary);" />
+          </div>
+
+          <!-- Active shares list -->
+          <div style="margin-top:20px;">
+            <div style="font-size:11px;font-weight:600;color:var(--text-tertiary);letter-spacing:.05em;text-transform:uppercase;margin-bottom:10px;">Active links</div>
+            <div id="share-links-list" style="display:flex;flex-direction:column;gap:6px;">
+              <div style="font-size:12px;color:var(--text-tertiary);padding:8px 0;">Loading…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: Share with team -->
+        <div id="share-tab-team" class="share-tab-panel" style="padding:20px;display:none;">
+          <p style="font-size:12px;color:var(--text-secondary);margin:0 0 16px;">Share this file with an entire team. All current and future members will get access.</p>
+
+          <!-- Team list -->
+          <div id="team-share-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;">
+            <div style="font-size:12px;color:var(--text-tertiary);padding:8px 0;">Loading your teams…</div>
+          </div>
+
+          <div id="team-share-empty" style="display:none;text-align:center;padding:32px 20px;">
+            <i data-lucide="users" style="width:36px;height:36px;color:var(--text-tertiary);margin-bottom:10px;"></i>
+            <div style="font-size:13px;font-weight:500;color:var(--text-secondary);margin-bottom:6px;">No teams yet</div>
+            <p style="font-size:12px;color:var(--text-tertiary);margin:0 0 14px;">Create a team to collaborate with colleagues.</p>
+            <button class="btn-primary" style="font-size:12px;" onclick="window.location.href='team.html'">
+              <i data-lucide="plus" style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;"></i>Create team
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab: People -->
+        <div id="share-tab-people" class="share-tab-panel" style="padding:20px;display:none;">
+          <p style="font-size:12px;color:var(--text-secondary);margin:0 0 14px;">Invite people by email. They'll get a notification and direct access.</p>
+
+          <!-- Invite row -->
+          <div style="display:flex;gap:8px;margin-bottom:16px;">
+            <div style="flex:1;display:flex;align-items:center;background:var(--surface);border:1px solid var(--border-md);border-radius:7px;overflow:hidden;">
+              <i data-lucide="mail" style="width:14px;height:14px;margin:0 10px;color:var(--text-tertiary);flex-shrink:0;"></i>
+              <input id="share-invite-email" type="email" placeholder="name@company.com"
+                style="flex:1;padding:8px 10px 8px 0;background:none;border:none;font-size:12px;color:var(--text-primary);outline:none;" />
+            </div>
+            <select id="share-invite-role" style="padding:8px 28px 8px 10px;border:1px solid var(--border-md);border-radius:7px;background:var(--surface);font-size:12px;color:var(--text-primary);appearance:none;min-width:90px;cursor:pointer;">
+              <option value="view">Can view</option>
+              <option value="comment">Can comment</option>
+              <option value="edit" selected>Can edit</option>
+            </select>
+            <button id="btn-send-invite" class="btn-primary" style="padding:8px 14px;font-size:12px;white-space:nowrap;">
+              <i data-lucide="send" style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;"></i>Invite
+            </button>
+          </div>
+
+          <!-- People with access -->
+          <div style="font-size:11px;font-weight:600;color:var(--text-tertiary);letter-spacing:.05em;text-transform:uppercase;margin-bottom:10px;">People with access</div>
+          <div id="share-people-list" style="display:flex;flex-direction:column;gap:2px;max-height:240px;overflow-y:auto;">
+            <div style="font-size:12px;color:var(--text-tertiary);padding:8px 0;">Loading…</div>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;align-items:center;">
+        <div id="share-status-msg" style="font-size:11px;color:var(--text-tertiary);"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" type="button" id="btn-share-add-library">Add to Library</button>
+          <button class="btn-secondary" id="btn-close-share-footer">Close</button>
+        </div>
+      </div>
+    </div>
+  </div><!-- /share-modal -->
+
+  <!-- ══════════════════════════════════════
+       ADD TO LIBRARY
+  ══════════════════════════════════════ -->
+  <div class="modal-overlay hidden" id="library-publish-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="lib-pub-title-heading">
+    <div class="modal lib-pub-modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="lib-pub-title-heading">Add to Library</h2>
+        <button class="icon-action-btn modal-close" type="button" id="btn-close-library-publish" aria-label="Close">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="lib-pub-lead">Publish this file for others to discover. Templates can be used; remixable work can be forked into a new file.</p>
+        <div id="lib-pub-cover-wrap" class="lib-pub-cover">
+          <img id="lib-pub-cover-img" alt="" style="display:none">
+          <div id="lib-pub-cover-ph" class="lib-pub-cover-ph">Cover preview</div>
+        </div>
+        <label class="prop-section-label" for="lib-pub-title">Title</label>
+        <input class="prop-input" id="lib-pub-title" maxlength="120" placeholder="Title for the Library" />
+        <label class="prop-section-label" for="lib-pub-desc">Description</label>
+        <textarea class="prop-input" id="lib-pub-desc" rows="3" maxlength="2000" placeholder="Optional — what this is for"></textarea>
+        <div class="lib-pub-row">
+          <div class="lib-pub-col">
+            <label class="prop-section-label" for="lib-pub-category">Category</label>
+            <select class="prop-input" id="lib-pub-category"></select>
+          </div>
+          <div class="lib-pub-col">
+            <label class="prop-section-label" for="lib-pub-vis">Visibility</label>
+            <select class="prop-input" id="lib-pub-vis">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+            </select>
+          </div>
+        </div>
+        <label class="prop-section-label" for="lib-pub-tags">Tags</label>
+        <input class="prop-input" id="lib-pub-tags" placeholder="Minimal, Editorial, Dark" />
+        <div class="lib-pub-flags">
+          <label class="export-option"><input type="checkbox" checked disabled /> Showcase (always on)</label>
+          <label class="export-option"><input type="checkbox" id="lib-pub-template" /> Template — others can Use</label>
+          <label class="export-option"><input type="checkbox" id="lib-pub-remix" /> Remixable — others can Remix</label>
+        </div>
+        <div id="lib-pub-username-row" class="lib-pub-username-row" hidden>
+          <label class="prop-section-label" for="lib-pub-username">Username (required to publish)</label>
+          <input class="prop-input" id="lib-pub-username" maxlength="24" placeholder="yourname" autocomplete="username" />
+        </div>
+        <p id="lib-pub-error" class="lib-pub-error" role="alert"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" type="button" id="btn-cancel-library-publish">Cancel</button>
+        <button class="btn-primary" type="button" id="lib-pub-submit">Publish to Library</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       CONTEXT MENU
+  ══════════════════════════════════════ -->
+  <ul class="context-menu hidden" id="context-menu" role="menu">
+    <li class="context-item" data-action="edit-photolab" data-when="image" role="menuitem">
+      <i data-lucide="image"></i> Edit in PhotoLab
+    </li>
+    <li class="context-sep" data-when="image" role="separator"></li>
+    <li class="context-item" data-action="duplicate" role="menuitem">
+      <i data-lucide="copy-plus"></i> Duplicate
+    </li>
+    <li class="context-item" data-action="copy" role="menuitem">
+      <i data-lucide="copy"></i> Copy <span class="ctx-shortcut">Ctrl+C</span>
+    </li>
+    <li class="context-item" data-action="paste" data-when="always" role="menuitem">
+      <i data-lucide="clipboard"></i> Paste <span class="ctx-shortcut">Ctrl+V</span>
+    </li>
+    <li class="context-sep" role="separator"></li>
+    <li class="context-item" data-action="flip-h" role="menuitem">
+      <i data-lucide="flip-horizontal-2"></i> Flip horizontal
+    </li>
+    <li class="context-item" data-action="flip-v" role="menuitem">
+      <i data-lucide="flip-vertical-2"></i> Flip vertical
+    </li>
+    <li class="context-sep" role="separator"></li>
+    <li class="context-item" data-action="group" role="menuitem">
+      <i data-lucide="box-select"></i> Group <span class="ctx-shortcut">Ctrl+G</span>
+    </li>
+    <li class="context-item" data-action="ungroup" role="menuitem">
+      <i data-lucide="ungroup"></i> Ungroup <span class="ctx-shortcut">Ctrl+Shift+G</span>
+    </li>
+    <li class="context-sep" role="separator"></li>
+    <li class="context-sep" role="separator"></li>
+    <li class="context-item" data-action="component" role="menuitem">
+      <i data-lucide="component"></i> Make main component
+    </li>
+    <li class="context-item" data-action="create-instance" role="menuitem" id="ctx-create-instance" style="display:none;">
+      <i data-lucide="layers"></i> Create instance
+    </li>
+    <li class="context-item" data-action="detach-instance" role="menuitem" id="ctx-detach-instance" style="display:none;">
+      <i data-lucide="unlink"></i> Detach instance
+    </li>
+    <li class="context-sep" role="separator"></li>
+    <li class="context-item" data-action="bring-front" role="menuitem">
+      <i data-lucide="bring-to-front"></i> Bring to front
+    </li>
+    <li class="context-item" data-action="bring-forward" role="menuitem">
+      <i data-lucide="chevron-up"></i> Bring forward
+    </li>
+    <li class="context-item" data-action="send-backward" role="menuitem">
+      <i data-lucide="chevron-down"></i> Send backward
+    </li>
+    <li class="context-item" data-action="send-back" role="menuitem">
+      <i data-lucide="send-to-back"></i> Send to back
+    </li>
+    <li class="context-sep" role="separator"></li>
+    <li class="context-item danger" data-action="delete" role="menuitem">
+      <i data-lucide="trash-2"></i> Delete
+    </li>
+    <li class="context-sep" data-when="page" role="separator"></li>
+    <li class="context-item" data-action="select-all" data-when="always" role="menuitem">
+      <i data-lucide="box-select"></i> Select all <span class="ctx-shortcut">Ctrl+A</span>
+    </li>
+    <li class="context-item" data-action="delete-page" data-when="page" role="menuitem">
+      <i data-lucide="file-x"></i> Delete page
+    </li>
+    <li class="context-sep" data-when="always" role="separator"></li>
+    <li class="context-item danger" data-action="clear-canvas" data-when="always" role="menuitem">
+      <i data-lucide="eraser"></i> Clear canvas
+    </li>
+  </ul>
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite" style="content-visibility:hidden"></div>
+
+  <!-- Editor scripts are injected here by server.js from scripts/editor-scripts.js -->
+
+  <!-- Comment thread popover (global, repositioned by Comments.js) -->
+  <div id="comment-thread" role="dialog" aria-label="Comment thread">
+    <div id="comment-thread-header" style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border,#e5e7eb);">
+      <span id="comment-thread-title" style="font-size:13px;font-weight:600;color:var(--text-primary,#111827);">Comment</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="comment-resolve-btn" title="Resolve" style="font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--border-md,#d1d5db);background:transparent;cursor:pointer;color:var(--text-secondary,#6b7280);">Resolve</button>
+        <button id="comment-thread-close" style="background:none;border:none;cursor:pointer;color:var(--text-tertiary,#9ca3af);font-size:18px;line-height:1;padding:0 2px;" title="Close">×</button>
+      </div>
+    </div>
+    <div id="comment-thread-list" style="max-height:260px;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:10px;"></div>
+    <div style="padding:10px 14px;border-top:1px solid var(--border,#e5e7eb);display:flex;gap:8px;align-items:flex-end;">
+      <textarea id="comment-reply-input" rows="2" placeholder="Reply…"
+        style="flex:1;resize:none;border:1px solid var(--border-md,#d1d5db);border-radius:7px;padding:7px 9px;font-size:12.5px;font-family:inherit;background:var(--surface-2,#f9fafb);color:var(--text-primary,#111827);outline:none;line-height:1.45;"></textarea>
+      <button id="comment-reply-btn" style="height:34px;padding:0 13px;background:var(--accent,#7c3aed);color:#fff;border-radius:7px;font-size:12.5px;font-weight:500;border:none;cursor:pointer;flex-shrink:0;">Send</button>
+    </div>
+  </div>
+<!-- MORE_EDITOR_SCRIPTS -->
+<script>
+// ── FILE NAME SYNC ──
+// Saves the contenteditable file name to the backend on blur or Enter key.
+(function(){
+  function getFileId(){
+    try {
+      if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) return ApiBridge.fileId;
+      return window.__bridge?.fileId || localStorage.getItem('more_current_file') || null;
+    } catch(e){ return localStorage.getItem('more_current_file') || null; }
+  }
+  function getToken(){ return localStorage.getItem('more_api_token') || ''; }
+  function getAPI(){
+    const h=window.location.hostname;
+    if(h==='localhost'||h==='127.0.0.1') return 'http://localhost:3001';
+    const m=document.querySelector('meta[name="more-api"]');
+    return m?m.content:'http://localhost:3001';
+  }
+
+  async function saveName(name){
+    const id=getFileId(); if(!id||!name.trim()) return;
+    try{
+      await fetch(`${getAPI()}/files/${id}`,{
+        method:'PATCH',
+        headers:{Authorization:`Bearer ${getToken()}`,'Content-Type':'application/json'},
+        body:JSON.stringify({name:name.trim()})
+      });
+    } catch(e){ console.warn('[more] Failed to save file name',e); }
+  }
+
+  function attachNameListeners(){
+    const el=document.getElementById('file-name');
+    if(!el) return;
+    // Save on blur
+    el.addEventListener('blur',()=>{ saveName(el.textContent.trim()||'Untitled'); });
+    // Save on Enter (prevent newline)
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){ e.preventDefault(); el.blur(); }
+      // Escape — revert (just blur)
+      if(e.key==='Escape'){ el.blur(); }
+    });
+  }
+
+  // Wait for DOM + api-bridge to be ready
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded', attachNameListeners);
+  } else {
+    attachNameListeners();
+  }
+})();
+
+// ── CANVAS THUMBNAIL GENERATION ──
+// Captures the canvas surface as a PNG data URL and PATCHes it to the backend.
+// Runs 5 seconds after last edit activity, max once every 30 seconds.
+(function(){
+  function getFileId(){
+    try{ return window.__bridge?.cloudSave?._fileId || localStorage.getItem('more_current_file') || null; }
+    catch(e){ return localStorage.getItem('more_current_file') || null; }
+  }
+  function getToken(){ return localStorage.getItem('more_api_token')||''; }
+  function getAPI(){
+    const h=window.location.hostname;
+    if(h==='localhost'||h==='127.0.0.1') return 'http://localhost:3001';
+    const m=document.querySelector('meta[name="more-api"]');
+    return m?m.content:'http://localhost:3001';
+  }
+
+  let thumbTimer=null, lastThumb=0;
+  const THUMB_DELAY=5000, THUMB_MIN_INTERVAL=30000;
+
+  async function captureAndSave(){
+    const id=getFileId(); if(!id) return;
+    const now=Date.now();
+    if(now-lastThumb < THUMB_MIN_INTERVAL) return;
+    lastThumb=now;
+    try{
+      const surface=document.getElementById('canvas-surface');
+      if(!surface) return;
+      // Use html2canvas-style approach via SVG foreignObject
+      const rect=surface.getBoundingClientRect();
+      const w=Math.min(rect.width,1200), h=Math.min(rect.height,900);
+      if(w<10||h<10) return;
+
+      // Serialize the canvas surface as SVG snapshot
+      const data=new XMLSerializer().serializeToString(surface);
+      const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>
+        <foreignObject width='100%' height='100%'>
+          <div xmlns='http://www.w3.org/1999/xhtml' style='width:${w}px;height:${h}px;overflow:hidden;background:#FFFFFF'>
+            ${surface.innerHTML}
+          </div>
+        </foreignObject>
+      </svg>`;
+
+      const img=new Image();
+      const blob=new Blob([svg],{type:'image/svg+xml'});
+      const url=URL.createObjectURL(blob);
+      img.onload=async function(){
+        try{
+          const cvs=document.createElement('canvas');
+          cvs.width=320; cvs.height=200;
+          const ctx=cvs.getContext('2d');
+          ctx.fillStyle='#FFFFFF';
+          ctx.fillRect(0,0,320,200);
+          // Scale down
+          const scale=Math.min(320/w,200/h);
+          const sw=w*scale, sh=h*scale;
+          ctx.drawImage(img,(320-sw)/2,(200-sh)/2,sw,sh);
+          const thumbnail=cvs.toDataURL('image/jpeg',0.7);
+          URL.revokeObjectURL(url);
+          await fetch(`${getAPI()}/files/${id}`,{
+            method:'PATCH',
+            headers:{Authorization:`Bearer ${getToken()}`,'Content-Type':'application/json'},
+            body:JSON.stringify({thumbnail})
+          });
+        } catch(e){ URL.revokeObjectURL(url); }
+      };
+      img.onerror=()=>URL.revokeObjectURL(url);
+      img.src=url;
+    } catch(e){ console.warn('[more] Thumbnail capture failed',e); }
+  }
+
+  function scheduleThumb(){
+    clearTimeout(thumbTimer);
+    thumbTimer=setTimeout(captureAndSave, THUMB_DELAY);
+  }
+
+  // Trigger thumbnail on canvas mutations
+  document.addEventListener('DOMContentLoaded',()=>{
+    const surface=document.getElementById('canvas-surface');
+    if(!surface) return;
+    const obs=new MutationObserver(scheduleThumb);
+    obs.observe(surface,{childList:true,subtree:true,attributes:true});
+    // Also on explicit save (Ctrl+S)
+    document.addEventListener('keydown',e=>{
+      if((e.ctrlKey||e.metaKey)&&e.key==='s'){ e.preventDefault(); captureAndSave(); }
+    });
+  });
+})();
+</script>
+<script>
+// ── SIDEBAR RAIL TAB SWITCHING ──
+(function () {
+  var PANEL_MAP = {
+    templates:  'panel-templates',
+    layers:     'panel-layers',
+    pages:      'panel-pages',
+    components: 'panel-components',
+    assets:     'panel-assets',
+    forms:      'panel-forms',
+    plugins:    'panel-plugins',
+  };
+
+  function setPanelsOpen(open) {
+    var panels = document.getElementById('sidebar-panels');
+    if (!panels) return;
+    if (open) {
+      panels.classList.remove('is-hidden');
+      panels.style.display = '';
+      document.body.classList.add('sidebar-panels-open');
+    } else {
+      panels.classList.add('is-hidden');
+      panels.style.display = 'none';
+      document.body.classList.remove('sidebar-panels-open');
+    }
+  }
+
+  function switchRailTab(tabName) {
+    document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.railTab === tabName);
+    });
+    document.querySelectorAll('#sidebar-panels .sidebar-panel').forEach(function (panel) {
+      panel.classList.remove('active');
+    });
+    var targetId = PANEL_MAP[tabName];
+    if (targetId) {
+      var target = document.getElementById(targetId);
+      if (target) target.classList.add('active');
+      setPanelsOpen(true);
+      if (tabName === 'plugins' && typeof Plugins !== 'undefined') Plugins.render();
+    } else {
+      setPanelsOpen(false);
+    }
+  }
+  window.moreSwitchRailTab = switchRailTab;
+
+  function openDesignAi(btn) {
+    function reveal(ai) {
+      if (!ai || typeof ai.toggleAssistant !== 'function') return;
+      ai.toggleAssistant();
+      var panel = document.getElementById('ai-assistant-panel');
+      var open = !!(panel && !panel.classList.contains('hidden'));
+      btn.classList.toggle('active', open);
+    }
+    if (typeof AI !== 'undefined' && AI._lazyInited) {
+      reveal(AI);
+      return;
+    }
+    if (typeof LazyLoader !== 'undefined') LazyLoader.ai().then(reveal);
+  }
+
+  document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var tab = btn.dataset.railTab;
+      if (tab === 'ai') {
+        openDesignAi(btn);
+        return;
+      }
+      if (btn.classList.contains('active') && PANEL_MAP[tab]) {
+        btn.classList.remove('active');
+        setPanelsOpen(false);
+        return;
+      }
+      switchRailTab(tab);
+    });
+  });
+
+  // Clean UI: start with side panel collapsed (icon rail only)
+  setPanelsOpen(false);
+  document.querySelectorAll('.rail-btn.active').forEach(function (b) { b.classList.remove('active'); });
+
+  // Load user photo (or initials) into rail avatar — match dashboard/profile pages
+  (function() {
+    function applyAvatar(el, initials, avatarUrl) {
+      if (!el) return;
+      el.innerHTML = '';
+      if (avatarUrl) {
+        el.style.background = 'transparent';
+        var img = document.createElement('img');
+        img.src = avatarUrl;
+        img.alt = '';
+        img.onerror = function () {
+          el.innerHTML = '';
+          el.style.background = '';
+          el.textContent = initials || '?';
+        };
+        el.appendChild(img);
+      } else {
+        el.style.background = '';
+        el.textContent = initials || '?';
+      }
+    }
+    function fromUser(u) {
+      var name = (u && (u.name || u.full_name || u.username || u.email)) || '';
+      var parts = name.trim().split(/\s+/).filter(Boolean);
+      var initials = (parts.length >= 2
+        ? (parts[0][0] + parts[1][0])
+        : name.slice(0, 2)).toUpperCase() || '?';
+      applyAvatar(document.getElementById('rail-avatar-btn'), initials, u && u.avatar_url);
+      var drop = document.getElementById('profile-drop-avatar');
+      if (drop) applyAvatar(drop, initials, u && u.avatar_url);
+    }
+    try {
+      var raw = localStorage.getItem('more_user');
+      if (raw) fromUser(JSON.parse(raw));
+    } catch (e) {}
+    window.__moreApplyRailAvatar = fromUser;
+    // Refresh from API so uploaded / OAuth photos match dashboard
+    try {
+      var token = localStorage.getItem('more_api_token');
+      if (token) {
+        fetch('/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data) return;
+            var user = data.user || data;
+            try { localStorage.setItem('more_user', JSON.stringify(user)); } catch (e) {}
+            fromUser(user);
+          })
+          .catch(function () {});
+      }
+    } catch (e) {}
+  })();
+})();
+
+// ── TEMPLATES PANEL ──
+(function () {
+  function getAPI() {
+    var h = window.location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
+    var m = document.querySelector('meta[name="more-api"]');
+    return m ? m.content : 'http://localhost:3001';
+  }
+  function getToken() { return localStorage.getItem('more_api_token') || ''; }
+
+  // Category pill switching
+  document.querySelectorAll('.tpl-cat-pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tpl-cat-pill').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      loadTemplates(btn.dataset.cat);
+    });
+  });
+
+  // Build a template card element
+  function makeCard(tpl) {
+    var card = document.createElement('div');
+    card.className = 'tpl-card';
+    card.title = 'Use template: ' + tpl.name;
+    var thumbURL = tpl.preview_url || tpl.thumbnail;
+    var thumbHTML;
+    if (thumbURL) {
+      thumbHTML = '<img src="' + thumbURL + '" alt="' + tpl.name + '" loading="lazy">';
+    } else {
+      thumbHTML = '<div class="tpl-card-thumb-placeholder"><i data-lucide="layout-template"></i></div>';
+    }
+    card.innerHTML =
+      '<div class="tpl-card-thumb">' + thumbHTML + '</div>' +
+      '<div class="tpl-card-meta">' +
+        '<div class="tpl-card-name">' + (tpl.name || 'Untitled') + '</div>' +
+        '<div class="tpl-card-sub">' +
+          '<span class="tpl-card-tag">' + (tpl.category || tpl.type || 'Web') + '</span>' +
+          (tpl.free !== false ? ' · <span class="tpl-card-tag">Free</span>' : '') +
+          (tpl.likes ? '<span class="tpl-card-likes"><i data-lucide="heart"></i>' + tpl.likes + '</span>' : '') +
+        '</div>' +
+      '</div>';
+    card.draggable = true;
+    card.addEventListener('dragstart', function (e) {
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('application/x-more-template', JSON.stringify(tpl));
+      // Fallback text/plain so drop targets that don't know our type still see *something*.
+      e.dataTransfer.setData('text/plain', tpl.name || 'Template');
+    });
+    card.addEventListener('click', function (e) {
+      if (typeof window.TemplateChoicePopover !== 'undefined') {
+        window.TemplateChoicePopover.show({
+          tpl,
+          x: e.clientX,
+          y: e.clientY,
+          onEdit: function (t) {
+            if (typeof window.Templates !== 'undefined' && window.Templates.use) {
+              window.Templates.use(t);
+            } else {
+              console.log('[Templates] Use template:', t);
+            }
+          },
+        });
+      } else if (typeof window.Templates !== 'undefined' && window.Templates.use) {
+        window.Templates.use(tpl);
+      } else {
+        console.log('[Templates] Use template:', tpl);
+      }
+    });
+    return card;
+  }
+
+  // Build a community item element
+  function makeCommunityItem(tpl) {
+    var item = document.createElement('div');
+    item.className = 'tpl-community-item';
+    var thumbURL = tpl.preview_url || tpl.thumbnail;
+    var thumbHTML = thumbURL
+      ? '<img src="' + thumbURL + '" alt="' + tpl.name + '">'
+      : '<i data-lucide="layout-template"></i>';
+    item.innerHTML =
+      '<div class="tpl-community-thumb">' + thumbHTML + '</div>' +
+      '<div class="tpl-community-info">' +
+        '<div class="tpl-community-name">' + (tpl.name || 'Untitled') + '</div>' +
+        '<div class="tpl-community-meta">by ' + (tpl.author || 'Community') + (tpl.likes ? ' · ♥ ' + tpl.likes : '') + '</div>' +
+      '</div>' +
+      '<button class="tpl-use-btn">Use template</button>';
+    item.querySelector('.tpl-use-btn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (typeof window.Templates !== 'undefined' && window.Templates.use) {
+        window.Templates.use(tpl);
+      }
+    });
+    return item;
+  }
+
+  function renderTemplates(data) {
+    // API returns { templates: [...] } — split into featured (popular) and rest (community)
+    var all = (data && Array.isArray(data.templates)) ? data.templates
+            : (data && data.popular) ? data.popular.concat((data.community)||[])
+            : (Array.isArray(data) ? data : []);
+    var popular   = all.filter(function(t){ return t.featured; });
+    var community = all.filter(function(t){ return !t.featured; });
+    // If nothing featured, show everything as popular
+    if (!popular.length && community.length) { popular = all; community = []; }
+
+    var popularGrid  = document.getElementById('tpl-grid-popular');
+    var communityList = document.getElementById('tpl-grid-community');
+    var emptyPop  = document.getElementById('tpl-empty-popular');
+    var emptyCom  = document.getElementById('tpl-empty-community');
+
+    if (popularGrid) {
+      popularGrid.innerHTML = '';
+      if (popular.length) {
+        if (emptyPop) emptyPop.style.display = 'none';
+        popular.forEach(function (tpl) { popularGrid.appendChild(makeCard(tpl)); });
+      } else {
+        if (emptyPop) { emptyPop.style.display = ''; popularGrid.appendChild(emptyPop); }
+      }
+    }
+
+    if (communityList) {
+      communityList.innerHTML = '';
+      if (community.length) {
+        if (emptyCom) emptyCom.style.display = 'none';
+        community.forEach(function (tpl) { communityList.appendChild(makeCommunityItem(tpl)); });
+      } else {
+        if (emptyCom) { emptyCom.style.display = ''; communityList.appendChild(emptyCom); }
+      }
+    }
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  async function loadTemplates(cat) {
+    cat = cat || 'for-you';
+    var popularGrid = document.getElementById('tpl-grid-popular');
+    var communityGrid = document.getElementById('tpl-grid-community');
+    var exploreBanner = document.getElementById('tpl-explore-banner');
+    if (typeof LoadingUI !== 'undefined') {
+      if (exploreBanner) exploreBanner.style.display = 'none';
+      if (popularGrid) popularGrid.innerHTML = LoadingUI.templatePanelCards(4);
+      if (communityGrid) communityGrid.innerHTML = LoadingUI.communityRows(3);
+    }
+    try {
+      var res = await fetch(getAPI() + '/templates?category=' + encodeURIComponent(cat), {
+        headers: { Authorization: 'Bearer ' + getToken() }
+      });
+      if (!res.ok) throw new Error('Status ' + res.status);
+      var data = await res.json();
+      renderTemplates(data);
+    } catch (e) {
+      // Silently show empty states — templates are managed via admin
+      renderTemplates({ popular: [], community: [] });
+    }
+  }
+
+  // View all → full template library page
+  function goToTemplateLibrary() {
+    window.location.href = 'templates.html';
+  }
+  function goToCommunityLibrary() {
+    window.location.href = 'community.html';
+  }
+  var viewAllPopular = document.getElementById('tpl-view-all-popular');
+  var viewAllCommunity = document.getElementById('tpl-view-all-community');
+  var exploreBtn = document.getElementById('tpl-explore-btn');
+  if (viewAllPopular) viewAllPopular.addEventListener('click', goToTemplateLibrary);
+  if (viewAllCommunity) viewAllCommunity.addEventListener('click', goToCommunityLibrary);
+  if (exploreBtn) exploreBtn.addEventListener('click', goToCommunityLibrary);
+
+  // Initial load
+  document.addEventListener('DOMContentLoaded', function () {
+    loadTemplates('for-you');
+  });
+
+  // Search
+  var searchInput = document.getElementById('tpl-search-input');
+  var searchTimer;
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        var q = searchInput.value.trim();
+        if (!q) { loadTemplates('for-you'); return; }
+        loadTemplates('search&q=' + encodeURIComponent(q));
+      }, 350);
+    });
+  }
+
+  // AI button → trigger AI panel if available
+  var aiBtn = document.getElementById('btn-tpl-try-ai');
+  if (aiBtn) {
+    aiBtn.addEventListener('click', function () {
+      if (typeof LazyLoader !== 'undefined') {
+        LazyLoader.ai().then(function (ai) { ai?.toggleAssistant?.(); });
+        return;
+      }
+      var aiToggle = document.getElementById('btn-ai') || document.querySelector('[data-panel="ai"]');
+      if (aiToggle) aiToggle.click();
+    });
+  }
+})();
+
+// ── Watch for sign-out from any tab/page ──
+// Only react to storage events from OTHER tabs (same-tab removals go through
+// ApiBridge.logout which handles the redirect itself).
+window.addEventListener('storage', function(e) {
+  if (e.key === 'more_api_token' && !e.newValue) {
+    window.location.href = 'login.html';
+  }
+});
+// BUG FIX: Give ApiBridge time to finish its auth.me() retry cycle (up to ~5s)
+// before deciding the user is signed out. Without this grace period, a slow
+// backend or CORS pre-flight on the first request would cause a false redirect
+// even when the token in localStorage is perfectly valid.
+var _authGuardStart = Date.now();
+var _AUTH_GRACE_MS  = 6000; // must be > api-bridge retry delay (2s) + auth.me() timeout
+setInterval(function() {
+  if (Date.now() - _authGuardStart < _AUTH_GRACE_MS) return; // still in grace period
+  if (window.ApiBridge && window.ApiBridge.ready && !localStorage.getItem('more_api_token')) {
+    window.location.href = 'login.html';
+  }
+}, 3000);
+</script>
+<script>
+// ── Auto-open settings modal when redirected from team page ──
+(function () {
+  if (new URLSearchParams(location.search).get('openSettings')) {
+    // Redirect to dedicated settings page instead of modal
+    const _sp = new URLSearchParams(location.search).get('openSettings');
+    const _panel = typeof _sp === 'string' && _sp.length > 1 ? _sp : 'profile';
+    window.location.href = 'settings.html?panel=' + _panel;
+  }
+})();
+</script>
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   SHARE MODAL — More Design Tool
+   Handles: share links, team sharing, people/invite management
+═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  // ── Helpers ──────────────────────────────────────────────────────
+  function getToken() { return localStorage.getItem('more_api_token') || ''; }
+  function getBase() {
+    try { return window._more_API_BASE || localStorage.getItem("more_api_base") || "http://localhost:3001"; }
+    catch(e) { return "http://localhost:3001"; }
+  }
+  function getFileId() {
+    try {
+      return window.ApiBridge?.fileId
+          || window.ApiBridge?.cloudSave?._fileId
+          || window.__bridge?.cloudSave?._fileId
+          || window.API?.cloudSave?._fileId
+          || localStorage.getItem("more_cloud_file_id")
+          || localStorage.getItem("more_current_file")
+          || null;
+    } catch(e) {
+      return localStorage.getItem("more_cloud_file_id")
+          || localStorage.getItem("more_current_file")
+          || null;
+    }
+  }
+  function authHeaders() {
+    return { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' };
+  }
+  async function apiFetch(method, path, body) {
+    const opts = { method, headers: authHeaders(), credentials: 'include' };
+    if (body !== undefined) opts.body = JSON.stringify(body);
+    const res = await fetch(getBase() + path, opts);
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(e.error || 'API error');
+    }
+    return res.json();
+  }
+  function showMsg(msg, ok = true) {
+    const el = document.getElementById('share-status-msg');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = ok ? 'var(--success)' : 'var(--danger, #DC2626)';
+    setTimeout(() => { el.textContent = ''; }, 3500);
+  }
+  function avatar(name, email) {
+    const initials = (name || email || '?').slice(0,2).toUpperCase();
+    const hue = [...(email||name||'')].reduce((a,c) => a + c.charCodeAt(0), 0) % 360;
+    return `<div style="width:32px;height:32px;border-radius:50%;background:hsl(${hue},55%,55%);
+      display:flex;align-items:center;justify-content:center;font-size:11px;
+      font-weight:600;color:#fff;flex-shrink:0;">${initials}</div>`;
+  }
+  function roleLabel(r) {
+    return { view:'Can view', comment:'Can comment', edit:'Can edit', owner:'Owner', admin:'Admin', member:'Member' }[r] || r;
+  }
+
+  // ── Tab switching ─────────────────────────────────────────────────
+  document.querySelectorAll('.share-tab').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.share-tab').forEach(b => {
+        b.style.borderBottomColor = 'transparent';
+        b.style.color = 'var(--text-secondary)';
+        b.classList.remove('active');
+      });
+      document.querySelectorAll('.share-tab-panel').forEach(p => p.style.display = 'none');
+      this.style.borderBottomColor = 'var(--accent)';
+      this.style.color = 'var(--accent)';
+      this.classList.add('active');
+      const panel = document.getElementById('share-tab-' + this.dataset.tab);
+      if (panel) panel.style.display = 'block';
+      if (this.dataset.tab === 'team')   loadTeamShareTab();
+      if (this.dataset.tab === 'people') loadPeopleTab();
+    });
+  });
+
+  // ── Open / close ──────────────────────────────────────────────────
+  function openShareModal() {
+    const modal = document.getElementById('share-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    // Reset to link tab
+    document.querySelectorAll('.share-tab').forEach(b => {
+      b.style.borderBottomColor = 'transparent';
+      b.style.color = 'var(--text-secondary)';
+      b.classList.remove('active');
+    });
+    document.querySelectorAll('.share-tab-panel').forEach(p => p.style.display = 'none');
+    const firstTab = document.querySelector('.share-tab[data-tab="link"]');
+    if (firstTab) { firstTab.style.borderBottomColor='var(--accent)'; firstTab.style.color='var(--accent)'; firstTab.classList.add('active'); }
+    const linkPanel = document.getElementById('share-tab-link');
+    if (linkPanel) linkPanel.style.display = 'block';
+    loadLinkTab();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+  function closeShareModal() {
+    const modal = document.getElementById('share-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  // Wire open button
+  const btnShare = document.getElementById('btn-share');
+  if (btnShare) btnShare.addEventListener('click', openShareModal);
+
+  // Wire X button — always closes
+  const btnCloseX = document.getElementById('btn-close-share');
+  if (btnCloseX) btnCloseX.addEventListener('click', closeShareModal);
+
+  // Wire footer Close button — only closes when no async action is in-flight
+  const btnCloseFooter = document.getElementById('btn-close-share-footer');
+  if (btnCloseFooter) {
+    btnCloseFooter.addEventListener('click', function() {
+      // If an invite or share is being sent, the button will be disabled; otherwise close.
+      const sending = document.getElementById('btn-send-invite')?.disabled
+                   || document.getElementById('btn-copy-share-link')?.disabled;
+      if (!sending) closeShareModal();
+    });
+  }
+
+  // Overlay click does NOT close — user may be mid-action
+  // (intentionally removed to prevent accidental dismissal)
+
+  // ── Helper: map UI access values to backend role values ──────────
+  function toRole(access) {
+    // Backend only accepts 'viewer' or 'editor'
+    return access === 'edit' ? 'editor' : 'viewer';
+  }
+  function fromRole(role) {
+    return role === 'editor' ? 'edit' : 'view';
+  }
+  function roleLabelFromBackend(role) {
+    return role === 'editor' ? 'Can edit' : 'Can view';
+  }
+
+  // ── TAB: Share link ───────────────────────────────────────────────
+  async function loadLinkTab() {
+    const fileId = getFileId();
+    const linkInput = document.getElementById('share-link-input');
+    const listEl   = document.getElementById('share-links-list');
+
+    if (!fileId) {
+      if (linkInput) linkInput.placeholder = 'Save file first to generate a link';
+      if (listEl) listEl.innerHTML = '<div style="font-size:12px;color:var(--text-tertiary);">No file open.</div>';
+      return;
+    }
+
+    try {
+      const data = await apiFetch('GET', `/files/${fileId}/shares`);
+      const shares = Array.isArray(data) ? data : (data.shares || []);
+      renderShareLinks(shares, listEl);
+    } catch(e) {
+      if (listEl) listEl.innerHTML = `<div style="font-size:12px;color:var(--text-tertiary);">Could not load shares: ${e.message}</div>`;
+    }
+  }
+
+  function renderShareLinks(shares, container) {
+    if (!container) return;
+    if (!shares.length) {
+      container.innerHTML = '<div style="font-size:12px;color:var(--text-tertiary);">No active links yet. Generate one above.</div>';
+      return;
+    }
+    container.innerHTML = shares.map(s => {
+      // Backend provides s.url directly, or we build from token
+      const url = s.url || `${location.origin}${location.pathname.replace('app.html','shared.html')}?token=${encodeURIComponent(s.token||s.id)}`;
+      const icon = s.role === 'editor' ? 'pencil' : 'eye';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+        <i data-lucide="${icon}" style="width:14px;height:14px;color:var(--text-tertiary);flex-shrink:0;"></i>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12px;font-weight:500;color:var(--text-primary);">${roleLabelFromBackend(s.role)} link</div>
+          <div style="font-size:11px;color:var(--text-tertiary);font-family:var(--font-code);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${url}</div>
+        </div>
+        <button onclick="navigator.clipboard.writeText('${url}').then(()=>ShareModal.msg('Link copied!'))"
+          style="padding:4px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);cursor:pointer;color:var(--text-secondary);">Copy</button>
+        <button onclick="ShareModal.revokeLink('${s.id}')"
+          style="padding:4px;border:none;background:none;cursor:pointer;color:var(--text-tertiary);" title="Revoke">
+          <i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
+      </div>`;
+    }).join('');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  // Generate / copy link button
+  const btnCopy = document.getElementById('btn-copy-share-link');
+  if (btnCopy) {
+    btnCopy.addEventListener('click', async function() {
+      const fileId = getFileId();
+      if (!fileId) { showMsg('No file found — make sure you are signed in and the file is saved.', false); return; }
+      const accessVal = document.getElementById('share-link-access')?.value || 'view';
+      if (accessVal === 'none') { showMsg('Link sharing is disabled for this file.', false); return; }
+      try {
+        btnCopy.disabled = true; btnCopy.textContent = 'Generating…';
+        // Backend: POST /files/:id/shares  body: { role: 'viewer'|'editor' }
+        const result = await apiFetch('POST', `/files/${fileId}/shares`, { role: toRole(accessVal) });
+        const share = result.share || result;
+        const url = share.url || `${location.origin}${location.pathname.replace('app.html','shared.html')}?token=${encodeURIComponent(share.token||share.id)}`;
+        const linkInput = document.getElementById('share-link-input');
+        if (linkInput) linkInput.value = url;
+        await navigator.clipboard.writeText(url).catch(() => {});
+        showMsg('Link copied to clipboard!');
+        loadLinkTab();
+      } catch(e) {
+        showMsg('Failed: ' + e.message, false);
+      } finally {
+        btnCopy.disabled = false;
+        btnCopy.innerHTML = '<i data-lucide="copy" style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;"></i>Copy';
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    });
+  }
+
+  // Expiry toggle
+  const expiryCheck = document.getElementById('share-link-expiry');
+  const expiryDate  = document.getElementById('share-link-expiry-date');
+  if (expiryCheck && expiryDate) {
+    expiryCheck.addEventListener('change', function() {
+      expiryDate.style.display = this.checked ? 'block' : 'none';
+    });
+  }
+
+  // ── TAB: Share with team ──────────────────────────────────────────
+  async function loadTeamShareTab() {
+    const fileId  = getFileId();
+    const listEl  = document.getElementById('team-share-list');
+    const emptyEl = document.getElementById('team-share-empty');
+    if (!listEl) return;
+
+    listEl.innerHTML = (typeof LoadingUI !== 'undefined')
+      ? LoadingUI.block('Loading your teams…', { tight: true, inline: true })
+      : '<div style="font-size:12px;color:var(--text-tertiary);padding:8px 0;">Loading your teams…</div>';
+
+    try {
+      const data = await apiFetch('GET', '/teams');
+      const arr = Array.isArray(data) ? data : (data.teams || []);
+      if (!arr.length) {
+        listEl.style.display = 'none';
+        if (emptyEl) emptyEl.style.display = 'block';
+        return;
+      }
+      listEl.style.display = 'flex';
+      if (emptyEl) emptyEl.style.display = 'none';
+
+      listEl.innerHTML = arr.map(team => {
+        const tid = team.id || team.team_id;
+        const memberCount = team.member_count || (team.members && team.members.length) || '—';
+        const slug = team.slug || '';
+        return `<div data-team-row="${tid}" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+          <div style="width:38px;height:38px;border-radius:8px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i data-lucide="users" style="width:18px;height:18px;color:var(--accent);"></i>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:500;color:var(--text-primary);">${team.name}</div>
+            <div style="font-size:11px;color:var(--text-tertiary);">${memberCount} member${memberCount===1?'':'s'}${slug?' · @'+slug:''}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button data-share-team="${tid}" class="btn-primary" style="padding:6px 14px;font-size:11px;white-space:nowrap;cursor:pointer;">
+              Share
+            </button>
+          </div>
+        </div>`;
+      }).join('');
+
+      // Bind share buttons
+      listEl.querySelectorAll('[data-share-team]').forEach(btn => {
+        btn.addEventListener('click', async function() {
+          const tid = this.dataset.shareTeam;
+          const fid = getFileId();
+          if (!fid) { showMsg('No file found — make sure you are signed in and the file is saved.', false); return; }
+          this.disabled = true; this.textContent = 'Sharing…'; this.style.cursor = 'default';
+          try {
+            // Backend: POST /teams/:teamId/files  body: { file_id }
+            await apiFetch('POST', `/teams/${tid}/files`, { file_id: fid });
+            this.textContent = 'Shared';
+            this.style.background = 'var(--success)';
+            showMsg('File shared with team!');
+            setTimeout(() => {
+              this.textContent = 'Share'; this.style.background = '';
+              this.disabled = false; this.style.cursor = 'pointer';
+            }, 3000);
+          } catch(e) {
+            // 409 = already shared — treat as success
+            if (e.message && e.message.toLowerCase().includes('already')) {
+              this.textContent = 'Already shared';
+              this.style.background = 'var(--success)';
+              showMsg('File is already shared with this team.');
+              setTimeout(() => {
+                this.textContent = 'Share'; this.style.background = '';
+                this.disabled = false; this.style.cursor = 'pointer';
+              }, 3000);
+            } else {
+              this.textContent = 'Share'; this.disabled = false; this.style.cursor = 'pointer';
+              showMsg('Failed: ' + e.message, false);
+            }
+          }
+        });
+      });
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    } catch(e) {
+      listEl.innerHTML = `<div style="font-size:12px;color:var(--text-tertiary);">Could not load teams: ${e.message}</div>`;
+    }
+  }
+
+  // ── TAB: People ────────────────────────────────────────────────────
+  async function loadPeopleTab() {
+    const fileId = getFileId();
+    const listEl = document.getElementById('share-people-list');
+    if (!listEl) return;
+
+    if (!fileId) {
+      listEl.innerHTML = '<div style="font-size:12px;color:var(--text-tertiary);">No file open.</div>';
+      return;
+    }
+    listEl.innerHTML = (typeof LoadingUI !== 'undefined')
+      ? LoadingUI.block('Loading…', { tight: true, inline: true })
+      : '<div style="font-size:12px;color:var(--text-tertiary);">Loading…</div>';
+    try {
+      const data = await apiFetch('GET', `/files/${fileId}/shares`);
+      const shares = Array.isArray(data) ? data : (data.shares || []);
+      renderPeopleList(shares, listEl);
+    } catch(e) {
+      listEl.innerHTML = `<div style="font-size:12px;color:var(--text-tertiary);">Could not load people: ${e.message}</div>`;
+    }
+  }
+
+  function renderPeopleList(people, container) {
+    if (!container) return;
+    if (!people.length) {
+      container.innerHTML = '<div style="font-size:12px;color:var(--text-tertiary);padding:8px 0;">No share links yet.</div>';
+      return;
+    }
+    container.innerHTML = people.map(p => {
+      const role  = p.role || 'viewer';
+      const label = p.label || '';
+      const url   = p.url || '';
+      const pid   = p.id;
+      const fileId = getFileId();
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:7px;transition:background .1s;"
+        onmouseenter="this.style.background='var(--surface-2)'" onmouseleave="this.style.background=''">
+        <i data-lucide="${role==='editor'?'pencil':'eye'}" style="width:28px;height:28px;padding:5px;border-radius:6px;background:var(--surface-2);color:var(--text-secondary);flex-shrink:0;"></i>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:12px;font-weight:500;color:var(--text-primary);">${roleLabelFromBackend(role)} link${label?' — '+label:''}</div>
+          <div style="font-size:11px;color:var(--text-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${url}</div>
+        </div>
+        <button onclick="ShareModal.revokeLink('${pid}')"
+          style="padding:4px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:none;cursor:pointer;color:var(--text-tertiary);">Revoke</button>
+      </div>`;
+    }).join('');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  // Send invite — backend does not have a per-user invite on /files/:id/shares
+  // so we create a viewer share link and show it as a copyable invite
+  const btnInvite = document.getElementById('btn-send-invite');
+  if (btnInvite) {
+    btnInvite.addEventListener('click', async function() {
+      const emailInput = document.getElementById('share-invite-email');
+      const roleSelect = document.getElementById('share-invite-role');
+      const email = emailInput?.value?.trim();
+      if (!email || !email.includes('@')) { showMsg('Enter a valid email address.', false); return; }
+      const fileId = getFileId();
+      if (!fileId) { showMsg('No file found — make sure you are signed in and the file is saved.', false); return; }
+      const roleVal = toRole(roleSelect?.value || 'edit');
+      btnInvite.disabled = true; btnInvite.textContent = 'Sending…';
+      try {
+        // POST /files/:id/invites — creates a share link AND emails it to the recipient
+        const result = await apiFetch('POST', `/files/${fileId}/invites`, { email, role: roleVal });
+        if (emailInput) emailInput.value = '';
+        showMsg(`Invite sent to ${email}!`);
+        loadPeopleTab();
+      } catch(e) {
+        showMsg('Failed: ' + e.message, false);
+      } finally {
+        btnInvite.disabled = false;
+        btnInvite.innerHTML = '<i data-lucide="send" style="width:13px;height:13px;margin-right:4px;vertical-align:-2px;"></i>Invite';
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    });
+  }
+
+  // Enter key on email input
+  document.getElementById('share-invite-email')?.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') document.getElementById('btn-send-invite')?.click();
+  });
+
+  // ── Public API ─────────────────────────────────────────────────────
+  window.ShareModal = {
+    open: openShareModal,
+    close: closeShareModal,
+    msg: showMsg,
+
+    revokeLink: async function(shareId) {
+      const fileId = getFileId();
+      if (!fileId) return;
+      if (!await MoreDialog.confirm('Revoke this share? Anyone using it will lose access.')) return;
+      try {
+        await apiFetch('DELETE', `/files/${fileId}/shares/${shareId}`);
+        showMsg('Share revoked.');
+        const activeTab = document.querySelector('.share-tab.active')?.dataset.tab;
+        if (activeTab === 'link')   loadLinkTab();
+        if (activeTab === 'people') loadPeopleTab();
+      } catch(e) {
+        showMsg('Failed to revoke: ' + e.message, false);
+      }
+    },
+  };
+
+  // Keyboard: Escape closes modal
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      const modal = document.getElementById('share-modal');
+      if (modal && !modal.classList.contains('hidden')) closeShareModal();
+    }
+  });
+
+})();
+</script>
+<script src="/js/error-handler.js"></script>
+<script>
+// ── LUCIDE DEFERRED INIT ──
+// Because lucide is loaded with defer, createIcons() must run after DOMContentLoaded.
+// This ensures icons render even when lucide resolves after inline scripts have run.
+(function() {
+  function initLucide() {
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initLucide);
+  } else {
+    initLucide();
+  }
+})();
+</script>
+
+
+
+<script>
+// ── SECONDARY TOOLBAR WIRING ──
+// Delegates stb-* button clicks to the original canvas-toolbar buttons
+(function() {
+  function delegate(stbId, origId) {
+    var stb = document.getElementById(stbId);
+    var orig = document.getElementById(origId);
+    if (!stb || !orig) return;
+    stb.addEventListener('click', function() { orig.click(); });
+    // Mirror active/aria state if original gets updated
+    var mo = new MutationObserver(function() {
+      stb.classList.toggle('active', orig.classList.contains('active'));
+      var p = orig.getAttribute('aria-pressed');
+      if (p !== null) stb.setAttribute('aria-pressed', p);
+    });
+    mo.observe(orig, { attributes: true, attributeFilter: ['class', 'aria-pressed'] });
+  }
+
+  delegate('stb-undo',    'btn-undo');
+  delegate('stb-redo',    'btn-redo');
+  delegate('stb-zoom-out','btn-zoom-out');
+  delegate('stb-zoom-in', 'btn-zoom-in');
+  delegate('stb-grid',    'btn-grid');
+  delegate('stb-rulers',  'btn-rulers');
+  delegate('stb-snap',    'btn-snap');
+
+  // Zoom display: mirror zoom-label text
+  var origLabel = document.getElementById('zoom-label');
+  var stbLabel  = document.getElementById('stb-zoom-label');
+  if (origLabel && stbLabel) {
+    var labelObs = new MutationObserver(function() {
+      stbLabel.textContent = origLabel.textContent;
+    });
+    labelObs.observe(origLabel, { childList: true, characterData: true, subtree: true });
+  }
+
+  // zoom-display reset click
+  var stbZoom = document.getElementById('stb-zoom-display');
+  var origZoom = document.getElementById('zoom-display');
+  if (stbZoom && origZoom) {
+    stbZoom.addEventListener('click', function() { origZoom.click(); });
+  }
+
+  // Frame preset: sync stb-frame-preset <-> frame-preset
+  var stbFrame  = document.getElementById('stb-frame-preset');
+  var origFrame = document.getElementById('frame-preset');
+  if (stbFrame && origFrame) {
+    stbFrame.value = origFrame.value;
+    stbFrame.addEventListener('change', function() {
+      origFrame.value = stbFrame.value;
+      origFrame.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    origFrame.addEventListener('change', function() {
+      stbFrame.value = origFrame.value;
+    });
+  }
+
+  // Live sync indicator: mirror state
+  var origLive = document.getElementById('live-sync');
+  var stbLive  = document.getElementById('stb-live-sync');
+  if (origLive && stbLive) {
+    var liveMo = new MutationObserver(function() {
+      stbLive.style.color = origLive.style.color || '';
+      var dot = stbLive.querySelector('.stb-live-dot');
+      var origDot = origLive.querySelector('.live-dot');
+      if (dot && origDot) {
+        dot.style.background = window.getComputedStyle(origDot).background;
+      }
+    });
+    liveMo.observe(origLive, { attributes: true, subtree: true, characterData: true });
+  }
+
+  // Pages panel is owned by js/pages.js (State-backed).
+})();
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   PROFILE DROPDOWN — rail-avatar-btn
+   Wires up the bottom-of-rail avatar button to open a profile menu.
+═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  function getToken() { return localStorage.getItem('more_api_token') || ''; }
+  function getBase() {
+    try { return window._more_API_BASE || localStorage.getItem('more_api_base') || 'http://localhost:3001'; }
+    catch(e) { return 'http://localhost:3001'; }
+  }
+
+  const avatarBtn  = document.getElementById('rail-avatar-btn');
+  const profileDd  = document.getElementById('profile-dropdown');
+  const dropAvatar = document.getElementById('profile-drop-avatar');
+  const dropName   = document.getElementById('profile-drop-name');
+  const dropEmail  = document.getElementById('profile-drop-email');
+
+  if (!avatarBtn || !profileDd) return;
+
+  function applyAvatarFace(el, initials, avatarUrl) {
+    if (!el) return;
+    el.innerHTML = '';
+    if (avatarUrl) {
+      el.style.background = 'transparent';
+      const img = document.createElement('img');
+      img.src = avatarUrl;
+      img.alt = '';
+      img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
+      img.onerror = function () {
+        el.innerHTML = '';
+        el.style.background = '';
+        el.textContent = initials || '?';
+      };
+      el.appendChild(img);
+    } else {
+      el.style.background = '';
+      el.textContent = initials || '?';
+    }
+  }
+
+  function initialsFrom(u) {
+    const display = (u && (u.full_name || u.name || u.username || u.email)) || 'User';
+    const parts = display.trim().split(/\s+/).filter(Boolean);
+    return (parts.length >= 2 ? (parts[0][0] + parts[1][0]) : display.slice(0, 2)).toUpperCase() || '?';
+  }
+
+  // Populate user info from API or localStorage
+  function populateProfileHeader() {
+    function paint(u) {
+      const display = (u && (u.full_name || u.name || u.username || u.email)) || 'User';
+      const initials = initialsFrom(u);
+      if (dropName)  dropName.textContent  = display;
+      if (dropEmail) dropEmail.textContent = (u && u.email) || '';
+      applyAvatarFace(dropAvatar, initials, u && u.avatar_url);
+      applyAvatarFace(avatarBtn, initials, u && u.avatar_url);
+      if (typeof window.__moreApplyRailAvatar === 'function') window.__moreApplyRailAvatar(u);
+    }
+
+    // Instant paint from cache (may lack avatar_url) — always refresh from /auth/me.
+    try {
+      const cached = localStorage.getItem('more_user');
+      if (cached) paint(JSON.parse(cached));
+    } catch(e) {}
+
+    const token = getToken();
+    if (!token) return;
+    fetch('/auth/me', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    }).then(r => r.ok ? r.json() : null).then(data => {
+      if (!data) return;
+      const user = data.user || data;
+      try { localStorage.setItem('more_user', JSON.stringify(user)); } catch(e) {}
+      paint(user);
+    }).catch(() => {});
+  }
+
+  function openProfileDd() {
+    populateProfileHeader();
+    profileDd.style.display = 'block';
+    avatarBtn.setAttribute('aria-expanded', 'true');
+  }
+  function closeProfileDd() {
+    profileDd.style.display = 'none';
+    avatarBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  avatarBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (profileDd.style.display === 'none') {
+      // Close preview dropdown if open
+      const pd = document.getElementById('preview-dropdown');
+      if (pd) pd.style.display = 'none';
+      openProfileDd();
+    } else {
+      closeProfileDd();
+    }
+  });
+
+  // Paint photo on load (same as dashboard / other tools)
+  populateProfileHeader();
+
+  // Settings
+  const settingsItem = document.getElementById('profile-drop-settings');
+  if (settingsItem) {
+    settingsItem.addEventListener('click', function () {
+      closeProfileDd();
+      window.location.href = 'settings.html?panel=profile';
+    });
+  }
+
+  // Edit profile
+  const editProfileItem = document.getElementById('profile-drop-profile');
+  if (editProfileItem) {
+    editProfileItem.addEventListener('click', function () {
+      closeProfileDd();
+      window.location.href = 'settings.html?panel=profile';
+    });
+  }
+
+  // Sign out
+  const signoutItem = document.getElementById('profile-drop-signout');
+  if (signoutItem) {
+    signoutItem.addEventListener('click', function () {
+      closeProfileDd();
+      try { localStorage.removeItem('more_api_token'); } catch(e) {}
+      try { localStorage.removeItem('more_user'); } catch(e) {}
+      window.location.href = 'index.html';
+    });
+  }
+
+  // Close on outside click
+  document.addEventListener('click', function (e) {
+    if (!profileDd.contains(e.target) && e.target !== avatarBtn) {
+      closeProfileDd();
+    }
+  });
+
+  // Close on Escape
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeProfileDd();
+  });
+})();
+</script>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   PREVIEW DROPDOWN — btn-preview-chevron
+   Adds "Preview" and "Open in browser" options to the preview button.
+═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  const chevronBtn  = document.getElementById('btn-preview-chevron');
+  const previewDd   = document.getElementById('preview-dropdown');
+  const previewBtn  = document.getElementById('btn-preview');
+
+  if (!chevronBtn || !previewDd) return;
+
+  function closeDd() {
+    previewDd.style.display = 'none';
+    chevronBtn.setAttribute('aria-expanded', 'false');
+  }
+  function openDd() {
+    previewDd.style.display = 'block';
+    chevronBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  chevronBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    // treat empty-string display (reset) as closed, same as 'none'
+    const isOpen = previewDd.style.display !== 'none' && previewDd.style.display !== '';
+    if (!isOpen) {
+      // Close profile dropdown if open
+      const pd = document.getElementById('profile-dropdown');
+      if (pd) { pd.style.display = 'none'; }
+      openDd();
+    } else {
+      closeDd();
+    }
+  });
+
+  // "Preview" item — same as the main preview button
+  const previewItem = document.getElementById('preview-drop-preview');
+  if (previewItem) {
+    previewItem.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closeDd();
+      if (window.UI && typeof UI.handlePreview === 'function') {
+        UI.handlePreview();
+      } else if (previewBtn) {
+        previewBtn.click();
+      }
+    });
+  }
+
+  // "Open in browser" — use the LCR pane open-tab button if available,
+  // or fall back to opening the canvas-preview in a new blob tab.
+  const browserItem = document.getElementById('preview-drop-browser');
+  if (browserItem) {
+    browserItem.addEventListener('click', async function (e) {
+      e.stopPropagation();
+      closeDd();
+
+      // Primary: use existing LCR open-tab button (wired by canvas-preview.js)
+      const lcrOpenTab = document.getElementById('lcr-open-tab');
+      if (lcrOpenTab) {
+        lcrOpenTab.click();
+        return;
+      }
+
+      // Fallback: same export path as LCR open-tab (CodeGen / live HTML).
+      // Never clone #canvas-frame + dump app stylesheets — that injects
+      // editor chrome CSS and breaks handmade layout fidelity.
+      try {
+        if (window.CanvasPreview && typeof CanvasPreview.openInTab === 'function') {
+          CanvasPreview.openInTab();
+          return;
+        }
+        if (typeof CodeGen !== 'undefined' && CodeGen.generatePage) {
+          const full = CodeGen.generatePage('html');
+          const blob = new Blob([full], { type: 'text/html' });
+          const url  = URL.createObjectURL(blob);
+          const tab  = window.open(url, '_blank');
+          if (tab) { setTimeout(() => URL.revokeObjectURL(url), 60000); }
+          else { await MoreDialog.alert('Pop-ups are blocked. Please allow pop-ups for this site.'); }
+          return;
+        }
+        if (window.UI && UI.showToast) UI.showToast('Preview not ready');
+      } catch(err) {
+        console.error('Open in browser error:', err);
+      }
+    });
+  }
+
+  // Close on outside click — use contains() for chevron so clicking its
+  // child SVG/path doesn't accidentally re-close the just-opened dropdown.
+  document.addEventListener('click', function (e) {
+    if (!previewDd.contains(e.target) && !chevronBtn.contains(e.target)) closeDd();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDd();
+  });
+})();
+</script>
+</body>
+</html>
