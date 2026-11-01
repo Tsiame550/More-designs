@@ -48,6 +48,10 @@ const WriterToc = (() => {
     block = block || tocBlock();
     const max = block.maxLevel == null ? 3 : Number(block.maxLevel) || 3;
     block.entries = headings(doc).filter(function (h) {
+      if (block.bookContents) {
+        const heading = doc.content.find(b => b.id === h.headingId);
+        if (heading && ['cover', 'title', 'copyright', 'dedication', 'contents', 'preface'].includes(heading.bookMatter)) return false;
+      }
       return (h.level || 1) <= max;
     });
     return block;

@@ -52,6 +52,17 @@ npm run dev
 
 ## Tests
 
+Writer is a book workspace with chapter navigation, reordering and deletion,
+front/back matter, cover artwork, six book starters, author metadata and word
+targets. Existing Writer files remain editable. Book content and settings use
+the existing document save and undo flow. PDF and DOCX remain available; EPUB
+and print wraparound covers are not included. Page presets change manuscript
+geometry and do not certify a file against a printer's submission requirements.
+
+Book checks: `node scripts/test-writer-book.js` and
+`CHROMIUM_PATH=/usr/bin/chromium node scripts/test-writer-book-browser.js`
+(omit `CHROMIUM_PATH` to use installed Playwright Chromium).
+
 Webworks AI keeps a bounded conversation for each user and design file in the
 current browser tab, including across reloads. Chat and design requests share
 that context so follow-ups retain earlier specifications. **Clear chat** or a

@@ -5,7 +5,7 @@ const WriterModel = (() => {
   'use strict';
 
   const TEXT_TYPES = { paragraph: 1, heading: 1, listItem: 1 };
-  const MAX_BLOCKS = 500;
+  const MAX_BLOCKS = 10000;
 
   function clone(doc) {
     return JSON.parse(JSON.stringify(doc));

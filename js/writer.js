@@ -18,6 +18,7 @@
   let fileName = 'Untitled document';
   let doc = null;
   let editor = null;
+  let bookWorkspace = null;
   let saveTimer = null;
   let commentThreads = [];
   let focusMode = false;
@@ -137,8 +138,8 @@
     }
     const outputs = document.getElementById('stat-outputs');
     if (outputs && typeof WriterPublish !== 'undefined' && WriterPublish.statusText && doc) {
-      outputs.textContent = WriterPublish.statusText(doc);
-      outputs.title = 'PDF, owned HTML, and live URL — ✓ current, ↻ stale';
+      outputs.textContent = document.body.classList.contains('writer-books') ? 'PDF · DOCX' : WriterPublish.statusText(doc);
+      outputs.title = 'Book PDF and manuscript DOCX';
     }
     if (typeof WriterLayout !== 'undefined' && WriterLayout.applyPrintGeometry && doc) {
       try { WriterLayout.applyPrintGeometry(doc); } catch (_) {}
@@ -253,6 +254,7 @@
     editor = WriterEditor.create(host, {
       onChange: function (next) {
         doc = next;
+        if (typeof WriterBook !== 'undefined') WriterBook.refreshContents(doc);
         if (doc.meta) doc.meta.title = fileName;
         scheduleSave();
         refreshChrome();
@@ -276,6 +278,19 @@
       onTrash: function () { openPropPane('trash'); },
       getComments: function () { return commentThreads || []; },
     });
+    if (!bookWorkspace && typeof WriterBook !== 'undefined' && document.getElementById('book-sidebar')) {
+      bookWorkspace = WriterBook.mount(document.getElementById('book-sidebar'), {
+        getDoc: function () { return doc; },
+        commit: function (next) { editor.replaceDocument(next); },
+        focus: function (id) { if (editor.focusBlock) editor.focusBlock(id); },
+        focusedId: function () { return editor.getFocusId ? editor.getFocusId() : ''; },
+      });
+      const bookToggle = document.getElementById('book-toggle');
+      if (bookToggle) bookToggle.addEventListener('click', function () {
+        const hidden = document.body.classList.toggle('book-sidebar-closed');
+        bookToggle.setAttribute('aria-expanded', String(!hidden));
+      });
+    }
     editor.setDoc(doc);
     host.addEventListener('focusin', function () { syncTypeBar(); });
     document.addEventListener('selectionchange', function () { syncMarks(); });
@@ -929,6 +944,7 @@
   }
 
   function refreshStats() {
+    if (bookWorkspace) bookWorkspace.refresh();
     let stats = null;
     try {
       if (editor && editor.stats) stats = editor.stats();
@@ -962,7 +978,7 @@
       if (typeof WriterShip !== 'undefined' && WriterShip.inspect && doc) {
         const report = WriterShip.inspect(doc, { comments: commentThreads });
         const chip = document.getElementById('stat-ship');
-        if (chip) chip.textContent = 'Ship — ' + (report.label || '—');
+        if (chip) chip.textContent = 'Review — ' + (report.label || '—');
       }
     } catch (_) {}
     refreshChrome();
@@ -1418,6 +1434,8 @@
   }
 
   async function openTemplates() {
+    const bookStarters = document.getElementById('book-starters');
+    if (bookStarters) { bookStarters.click(); return; }
     if (typeof WriterTemplates === 'undefined') {
       setStatus('Templates unavailable');
       return;
