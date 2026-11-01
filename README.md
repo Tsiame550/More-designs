@@ -52,6 +52,12 @@ npm run dev
 
 ## Tests
 
+Webworks AI keeps a bounded conversation for each user and design file in the
+current browser tab, including across reloads. Chat and design requests share
+that context so follow-ups retain earlier specifications. **Clear chat** or a
+fresh design brief starts a new conversation. This memory does not sync across
+devices. Run its regression checks with `node scripts/test-ai-memory.js`.
+
 ```bash
 # Geometry / boolean unit tests (no server)
 npm run test:geometry

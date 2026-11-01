@@ -726,6 +726,64 @@ Design guidelines to follow:
 
   let _chatHistory = [];
   let _brief = '';
+  let _memoryKey = null;
+  function _syncMemory() {
+    let user = 'anonymous';
+    let file = 'local';
+    try {
+      user = (typeof ApiBridge !== 'undefined' && ApiBridge.user && ApiBridge.user.id)
+        || localStorage.getItem('more_user_id') || user;
+      const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      file = params.get('file') || (typeof API !== 'undefined' && API.cloudSave && API.cloudSave._fileId) || file;
+    } catch (_) {}
+    const key = 'more:ai:conversation:' + JSON.stringify([user, file]);
+    if (key === _memoryKey) return;
+    _memoryKey = key;
+    _chatHistory = [];
+    _brief = '';
+    _redesignAttempt = 0;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (saved && Array.isArray(saved.messages)) {
+        _chatHistory = saved.messages.filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
+          .slice(-14).map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+        _brief = typeof saved.brief === 'string' ? saved.brief.slice(0, 8000) : '';
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function _saveMemory() {
+    try { sessionStorage.setItem(_memoryKey, JSON.stringify({ messages: _chatHistory, brief: _brief.slice(0, 8000) })); }
+    catch (_) { /* Memory still works when browser storage is unavailable. */ }
+  }
+
+  function _remember(role, content) {
+    _syncMemory();
+    content = String(content || '').slice(0, 4000);
+    const last = _chatHistory[_chatHistory.length - 1];
+    if (!content || (last && last.role === role && last.content === content)) return;
+    _chatHistory.push({ role, content });
+    // Keep the initial specification as well as the most recent exchanges.
+    if (_chatHistory.length > 14) _chatHistory = [_chatHistory[0]].concat(_chatHistory.slice(-13));
+    _saveMemory();
+  }
+
+  function conversationMessages(userContent) {
+    _syncMemory();
+    const messages = _chatHistory.map(m => ({ ...m }));
+    // Replace the pending UI prompt with the caller's full canvas-aware request.
+    if (messages.length && messages[messages.length - 1].role === 'user') messages.pop();
+    messages.push({ role: 'user', content: userContent });
+    return messages;
+  }
+
+  function _restoreConversation() {
+    const container = document.getElementById('ai-messages');
+    if (!container) return;
+    container.innerHTML = '';
+    _chatHistory.forEach(m => _appendMessage(m.content, m.role, null, false));
+  }
   let _redesignAttempt = 0;
   let _exploreMode = 'fresh'; // safe | fresh | experimental
   try {
@@ -734,10 +792,7 @@ Design guidelines to follow:
   } catch (_) {}
 
   async function chat(userMessage) {
-    _chatHistory.push({ role: 'user', content: userMessage });
-
-    // Keep history manageable
-    const recentHistory = _chatHistory.slice(-10);
+    const recentHistory = conversationMessages(userMessage);
 
     const res = await fetch(`${_apiBase()}/ai/messages`, {
       method: 'POST',
@@ -745,7 +800,7 @@ Design guidelines to follow:
       credentials: 'include',
       body: JSON.stringify({
         max_tokens: 2048,
-        system: ASSISTANT_SYSTEM,
+        system: ASSISTANT_SYSTEM + '\nUse the conversation to resolve follow-ups and retain earlier design specifications. The latest user request overrides conflicting earlier preferences. Earlier assistant suggestions are proposals, not proof that changes were applied.',
         messages: recentHistory,
       }),
     });
@@ -757,11 +812,11 @@ Design guidelines to follow:
     const data = await res.json();
     const raw  = data.text || '';
 
-    _chatHistory.push({ role: 'assistant', content: raw });
-
     let parsed;
     try { parsed = _extractJSON(raw); }
     catch (e) { parsed = { action: 'suggest', message: raw }; }
+    _remember('user', userMessage);
+    _remember('assistant', parsed.message || raw);
 
     if (parsed.action === 'create' && Array.isArray(parsed.elements)) {
       return {
@@ -774,7 +829,11 @@ Design guidelines to follow:
     return { action: 'suggest', message: parsed.message || raw };
   }
 
-  function clearHistory() { _chatHistory = []; _brief = ''; _redesignAttempt = 0; }
+  function clearHistory() {
+    _syncMemory();
+    _chatHistory = []; _brief = ''; _redesignAttempt = 0;
+    _saveMemory();
+  }
 
   // ─────────────────────────────────────────────
   // UI — Floating Assistant Panel
@@ -906,16 +965,20 @@ Design guidelines to follow:
     const chips    = panel.querySelectorAll('.ai-suggestion-chip');
 
     async function _send(text) {
+      if (sendBtn.disabled) return;
       text = String(text || '');
       const images = _media.filter(function (m) { return m.kind === 'image' && m.status !== 'error'; });
       if (!text.trim() && images.length) text = 'Recreate this website screenshot as editable elements.';
       if (!text.trim()) return;
+      if (_syncMemory()) _restoreConversation();
+      if (typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text)) clearHistory();
       input.value = '';
       input.style.height = '';
       _hideChips();
       _appendMessage(text, 'user');
       const thinking = _appendThinking();
       sendBtn.disabled = true;
+      clearBtn.disabled = true;
       try {
         const ctx = (typeof AIDesign !== 'undefined') ? AIDesign.context() : { kind: 'page', elements: [] };
         const fresh = typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text);
@@ -930,9 +993,10 @@ Design guidelines to follow:
           if (fresh || !_brief) {
             if (!metaCmd) _brief = text;
           } else if (!metaCmd) {
-            _brief = _brief + '\nFollow-up: ' + text;
+            _brief = (_brief + '\nFollow-up: ' + text).slice(0, 8000);
           }
           ctx.followUp = !fresh && _brief !== text && !metaCmd;
+          _saveMemory();
         }
         if (shot || action === 'screenshot') {
           if (!images.length) {
@@ -1038,9 +1102,10 @@ Design guidelines to follow:
         _appendMessage(result.message, 'assistant');
       } catch (e) {
         thinking.remove();
-        _appendMessage((e && e.message) || 'Something went wrong. Please try again.', 'assistant');
+        _appendMessage((e && e.message) || 'Something went wrong. Please try again.', 'assistant', null, false);
       } finally {
         sendBtn.disabled = false;
+        clearBtn.disabled = false;
         input.focus();
       }
     }
@@ -1295,7 +1360,8 @@ Design guidelines to follow:
     });
   }
 
-  function _appendMessage(text, role, elementsAdded = null) {
+  function _appendMessage(text, role, elementsAdded = null, remember = true) {
+    if (remember) _remember(role, text);
     const container = document.getElementById('ai-messages');
     const div = document.createElement('div');
     div.className = `ai-message ai-message--${role}`;
@@ -2476,6 +2542,8 @@ Design guidelines to follow:
   // ─────────────────────────────────────────────
   function init() {
     _buildAssistantPanel();
+    _syncMemory();
+    if (_chatHistory.length) _restoreConversation();
     _buildScreenshotTool();
     _buildTriggerButton();
     if (typeof State !== 'undefined' && State.on) {
@@ -2483,7 +2551,7 @@ Design guidelines to follow:
     }
   }
 
-  return { init, cleanCode, chat, generateLayout, openScreenshotTool, toggleAssistant, clearHistory };
+  return { init, cleanCode, chat, generateLayout, openScreenshotTool, toggleAssistant, clearHistory, conversationMessages };
 
 })();
 

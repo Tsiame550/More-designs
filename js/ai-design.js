@@ -4381,8 +4381,10 @@ const AIDesign = (function () {
       credentials: 'include',
       body: JSON.stringify({
         max_tokens: opts.maxTokens || 2200,
-        system: system,
-        messages: [{ role: 'user', content: user }],
+        system: system + '\nUse earlier conversation turns to resolve follow-ups and preserve design specifications. The latest request overrides conflicting earlier preferences. Treat earlier assistant replies as proposals; the canvas data in the current request describes the actual design. Keep the response format required above.',
+        messages: (typeof AI !== 'undefined' && AI.conversationMessages)
+          ? AI.conversationMessages(user)
+          : [{ role: 'user', content: user }],
       }),
     });
     const data = await res.json().catch(function () { return {}; });
