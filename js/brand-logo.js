@@ -1,11 +1,11 @@
 /**
- * MORE lockup (dots + stem) + post-sign-in boot splash
+ * MORE cube and wordmark lockup + post-sign-in boot splash
  */
 (function () {
   'use strict';
 
   var MARK =
-    '<img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false">';
+    '<img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false">';
 
   function markup(opts) {
     opts = opts || {};

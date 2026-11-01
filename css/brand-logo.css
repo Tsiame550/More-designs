@@ -16,6 +16,13 @@
   object-fit: contain;
 }
 
+/* Keep the supplied dark wordmark readable on dark brand panels. */
+.more-logo--on-dark {
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
 .more-logo--sm .more-logo-mark,
 .sv-logo--sm .more-logo-mark { height: 22px; }
 .more-logo--lg .more-logo-mark,
@@ -28,7 +35,7 @@
 }
 
 @keyframes more-logo-pulse {
-  0%, 100% { transform: scaleY(0.88); opacity: 0.75; }
+  0%, 100% { transform: scale(0.96); opacity: 0.75; }
   50% { transform: scaleY(1); opacity: 1; }
 }
 

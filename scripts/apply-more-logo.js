@@ -3,7 +3,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const MARK =
-  '<img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false">';
+  '<img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false">';
 const LOGO =
   '<span class="more-logo sv-logo" aria-label="More">' + MARK + '</span>';
 const LOGO_SM =
