@@ -295,11 +295,15 @@ const AIDesign = (function () {
   }
 
   function infer(text, ctx) {
-    const t = String(text || '').toLowerCase();
+    const t = String(text || '').toLowerCase().trim();
     const hasCanvas = !!(ctx && ctx.elements && ctx.elements.length);
-    if (!t.trim()) return ctx && ctx.kind === 'page' ? 'generate' : 'redesign';
-    if (/^(why|what|how|when|who)\b/.test(t) && !/what'?s wrong/.test(t)) return 'ask';
+    if (!t) return 'ask';
+    // Conversation takes precedence over the selected layer and design keywords.
+    if (/^(hi|hello|hey|hiya|good (morning|afternoon|evening)|thanks|thank you|ok|okay|great|nice)[.!?,\s]*$/.test(t)) return 'ask';
+    if (/^(why|what|how|when|who|where|which)\b|^(can|could|would) you (please )?(explain|tell|remember|describe|help me understand)\b|^(do you|did you|are you|is this|does this|tell me|explain)\b/.test(t)) return 'ask';
+    if (/^(i (like|love|think|prefer|said|asked|meant)|that (looks|is)|looks (good|great))\b/.test(t)) return 'ask';
     if (/screenshot/.test(t)) return 'screenshot';
+    if (/^(?:please\s+)?(?:create a |give me a )?(?:different design|another design|try another|try a different design)[.!\s]*$/.test(t)) return 'generate';
     if (wantsSwapImage(t)) return 'swap-image';
     if (wantsAddPage(t, ctx)) return 'add-page';
     // Taste / critique prompts: restyle the live canvas; empty page → generate; empty selection → recipe.
@@ -323,15 +327,16 @@ const AIDesign = (function () {
     }
     if (/premium|redesign|variation/.test(t)) return 'redesign';
     if (/create|landing|build|generate|design a|page for|website|pages\b|log ?-?in|sign ?-?(in|up)|contact page/.test(t)) return 'generate';
-    if (ctx && ctx.kind === 'image') return 'image';
+    const instruction = /^(please\s+)?(?:(?:now|also|and|then)\s+)*(add|remove|change|update|replace|move|resize|make|set|use|keep|delete|adjust|try|turn|fix|improve|polish)\b/.test(t);
+    if (ctx && ctx.kind === 'image' && instruction) return 'image';
     if (ctx && ctx.kind === 'text' && /\b(fix|improve|better|clean ?up|polish)\b/.test(t)) return 'typography';
-    if (ctx && ctx.kind !== 'page') return 'edit';
-    if ((hasCanvas || (ctx && ctx.followUp)) && !isFreshCreate(t)) {
+    if (ctx && ctx.kind !== 'page' && instruction) return 'edit';
+    if ((hasCanvas || (ctx && ctx.followUp)) && instruction && !isFreshCreate(t)) {
       // Vague follow-ups on a live canvas → diagnose, don't ask "what should change?"
       if (hasCanvas && /\b(better|improve|polish|fix|wrong|off|meh|ugly|boring)\b/.test(t)) return 'improve';
       return 'edit';
     }
-    return 'generate';
+    return 'ask';
   }
 
   function contentBottom(elements) {

@@ -32,6 +32,13 @@ function load() {
   await sandbox.AIDesign.run('style', 'Use the same palette.', { elements: [] });
   assert.match(requests[2].messages[0].content, /Fern/);
   assert.strictEqual(requests[2].messages.at(-1).content, 'Use the same palette.');
+  const beforeGreeting = requests.length;
+  assert.strictEqual((await ai.chat('hi')).action, 'suggest');
+  assert.strictEqual(requests.length, beforeGreeting, 'greeting replies do not depend on an AI provider');
+  sandbox.fetch = async () => ({ ok: true, json: async () => ({ text: '{"action":"create","message":"Hello","elements":[{"type":"rect"}]}' }) });
+  const reply = await ai.chat('How are you?', { readOnly: true });
+  assert.strictEqual(reply.action, 'suggest', 'conversation cannot turn into creation even if the provider returns create');
+  assert.strictEqual(reply.elements, undefined);
 
   ({ sandbox, ai, requests } = load());
   await ai.chat('What was the website called?');

@@ -792,7 +792,13 @@ Design guidelines to follow:
     if (savedMode === 'safe' || savedMode === 'experimental' || savedMode === 'fresh') _exploreMode = savedMode;
   } catch (_) {}
 
-  async function chat(userMessage) {
+  async function chat(userMessage, options = {}) {
+    if (/^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[.!?,\s]*$/i.test(userMessage)) {
+      const message = 'Hi! What would you like to work on?';
+      _remember('user', userMessage);
+      _remember('assistant', message);
+      return { action: 'suggest', message };
+    }
     const recentHistory = conversationMessages(userMessage);
 
     const res = await fetch(`${_apiBase()}/ai/messages`, {
@@ -802,7 +808,7 @@ Design guidelines to follow:
       credentials: 'include',
       body: JSON.stringify({
         max_tokens: 2048,
-        system: ASSISTANT_SYSTEM + '\nUse the conversation to resolve follow-ups and retain earlier design specifications. The latest user request overrides conflicting earlier preferences. Earlier assistant suggestions are proposals, not proof that changes were applied.',
+        system: ASSISTANT_SYSTEM + '\nUse the conversation to resolve follow-ups and retain earlier design specifications. The latest user request overrides conflicting earlier preferences. Earlier assistant suggestions are proposals, not proof that changes were applied.' + (options.readOnly ? '\nThis is a conversation-only request. Answer the latest message with action suggest. Do not create elements or propose applying changes based on earlier design requests.' : ''),
         messages: recentHistory,
       }),
     });
@@ -820,7 +826,7 @@ Design guidelines to follow:
     _remember('user', userMessage);
     _remember('assistant', parsed.message || raw);
 
-    if (parsed.action === 'create' && Array.isArray(parsed.elements)) {
+    if (!options.readOnly && parsed.action === 'create' && Array.isArray(parsed.elements)) {
       return {
         action: 'create',
         message: parsed.message || 'A layout is ready to add. Your current canvas stays until you apply it.',
@@ -976,7 +982,7 @@ Design guidelines to follow:
       if (!text.trim() && images.length) text = 'Recreate this website screenshot as editable elements.';
       if (!text.trim()) return;
       if (_syncMemory()) _restoreConversation();
-      if (typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text)) clearHistory();
+      if (typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text) && AIDesign.infer(text, AIDesign.context()) === 'generate') clearHistory();
       input.value = '';
       input.style.height = '';
       _hideChips();
@@ -991,7 +997,7 @@ Design guidelines to follow:
         const shot = typeof AIDesign !== 'undefined' && AIDesign.screenshotIntent
           ? AIDesign.screenshotIntent(text, images.length)
           : action === 'screenshot';
-        if (!(shot || action === 'screenshot')) {
+        if (action !== 'ask' && !(shot || action === 'screenshot')) {
           const metaCmd = typeof AIDesign !== 'undefined' && AIDesign.isMetaChatCommand
             ? AIDesign.isMetaChatCommand(text)
             : /^(different design|try another|change the (picture|photo|image))/i.test(text);
@@ -1093,7 +1099,7 @@ Design guidelines to follow:
           _appendMessage(proposal.summary || 'Ready to preview.', 'assistant');
           return;
         }
-        const result = await chat(text);
+        const result = await chat(text, { readOnly: true });
         thinking.remove();
         if (result.action === 'create' && result.elements) {
           _showProposal({

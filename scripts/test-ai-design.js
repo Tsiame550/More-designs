@@ -889,6 +889,15 @@ assert.strictEqual(AI.fallbackSpec('Create a landing page for a luxury watch com
 assert.ok(panel.indexOf('Follow-up:') >= 0);
 
 assert.strictEqual(AI.infer('make the page darker', { kind: 'page', elements: [{ id: 'a' }] }), 'edit');
+for (const kind of ['page', 'text', 'image', 'section', 'multi']) {
+  const ctx = { kind, elements: [{ id: 'a' }], followUp: true };
+  for (const message of ['hi', 'hello!', 'thanks', 'okay', 'How are you?', 'What colors did I specify?', 'Can you explain this design?', 'Do you remember the website?', 'I like this website', 'just checking in']) {
+    assert.strictEqual(AI.infer(message, ctx), 'ask', message + ' is conversation with ' + kind + ' selected');
+  }
+  assert.strictEqual(AI.infer('make the buttons blue', ctx), 'edit');
+  assert.strictEqual(AI.infer('different design', ctx), 'generate');
+}
+assert.strictEqual(AI.infer('hi', { kind: 'page', elements: [] }), 'ask');
 assert.strictEqual(AI.infer('add a footer', { kind: 'page', followUp: true }), 'edit');
 assert.strictEqual(AI.infer('create a dark landing page for a bakery', { kind: 'page', elements: [{ id: 'a' }], followUp: true }), 'generate');
 assert.strictEqual(AI.isFreshCreate('create a landing page for a bakery'), true);
