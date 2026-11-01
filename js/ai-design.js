@@ -4377,6 +4377,7 @@ const AIDesign = (function () {
     } catch (_) {}
     const res = await fetch(apiBase() + '/ai/messages', {
       method: 'POST',
+      signal: AbortSignal.timeout(50000),
       headers: headers,
       credentials: 'include',
       body: JSON.stringify({

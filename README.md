@@ -58,6 +58,13 @@ that context so follow-ups retain earlier specifications. **Clear chat** or a
 fresh design brief starts a new conversation. This memory does not sync across
 devices. Run its regression checks with `node scripts/test-ai-memory.js`.
 
+AI text requests allow 15 seconds per provider and 45 seconds across providers.
+Overloaded or timed-out providers are skipped for 60 seconds before retrying.
+These limits can be adjusted on the server with `AI_PROVIDER_TIMEOUT_MS`,
+`AI_REQUEST_TIMEOUT_MS`, and `AI_PROVIDER_COOLDOWN_MS`. The browser stops waiting
+for an individual text request after 50 seconds. A design may use several text
+requests. Run timeout/fallback checks with `node scripts/test-ai-timeouts.js`.
+
 ```bash
 # Geometry / boolean unit tests (no server)
 npm run test:geometry

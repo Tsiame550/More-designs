@@ -9,7 +9,7 @@ const storage = { getItem: key => saved.get(key) || null, setItem: (key, value) 
 function load() {
   const requests = [];
   const sandbox = {
-    console, URLSearchParams, sessionStorage: storage,
+    console, URLSearchParams, AbortSignal, sessionStorage: storage,
     localStorage: { getItem: key => key === 'more_user_id' ? 'alice' : null },
     window: { location: { hash: '#file=one' } },
     fetch: async (url, options) => {

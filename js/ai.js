@@ -31,6 +31,7 @@ const AI = (function () {
 
     const res = await fetch(`${_apiBase()}/ai/messages`, {
       method: 'POST',
+      signal: AbortSignal.timeout(50000),
       headers: _authHeaders(),
       credentials: 'include',
       body: JSON.stringify({
@@ -796,6 +797,7 @@ Design guidelines to follow:
 
     const res = await fetch(`${_apiBase()}/ai/messages`, {
       method: 'POST',
+      signal: AbortSignal.timeout(50000),
       headers: _authHeaders(),
       credentials: 'include',
       body: JSON.stringify({

@@ -8,6 +8,25 @@ const cloudflareAi = require('./cloudflareAi');
 
 const GEMINI_MODEL = process.env.GEMINI_AI_MODEL || 'gemini-3.8-flash';
 const GROQ_MODEL = process.env.GROQ_AI_MODEL || 'qwen/qwen3.8-27b';
+const unavailableUntil = new Map();
+function duration(name, fallback) {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+async function withDeadline(run, ms) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = Object.assign(new Error('AI provider timed out. Please try again shortly.'), { status: 504, code: 'AI_TIMEOUT' });
+      controller.abort(error);
+      reject(error);
+    }, ms);
+  });
+  try { return await Promise.race([run(controller.signal), timeout]); }
+  finally { clearTimeout(timer); }
+}
 
 function geminiConfigured() {
   return !!String(process.env.GEMINI_API_KEY || '').trim();
@@ -148,6 +167,7 @@ async function completeGemini(opts) {
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/'
     + encodeURIComponent(model) + ':generateContent';
   const upstream = await fetch(url, {
+    signal: opts.signal,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -187,6 +207,7 @@ async function completeGroq(opts) {
     throw err;
   }
   const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    signal: opts.signal,
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + key,
@@ -226,20 +247,28 @@ async function complete(opts) {
     throw err;
   }
   let lastErr = null;
+  const deadline = Date.now() + duration('AI_REQUEST_TIMEOUT_MS', 45000);
   for (let i = 0; i < chain.length; i++) {
     const name = chain[i];
+    if ((unavailableUntil.get(name) || 0) > Date.now()) continue;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
     try {
-      if (name === 'gemini') return await completeGemini(opts);
-      if (name === 'groq') return await completeGroq(opts);
-      return await cloudflareAi.complete(opts);
+      return await withDeadline(signal => {
+        const request = { ...opts, signal };
+        if (name === 'gemini') return completeGemini(request);
+        if (name === 'groq') return completeGroq(request);
+        return cloudflareAi.complete(request);
+      }, Math.min(remaining, duration('AI_PROVIDER_TIMEOUT_MS', 15000)));
     } catch (err) {
       lastErr = err;
+      if (isRetryable(err)) unavailableUntil.set(name, Date.now() + duration('AI_PROVIDER_COOLDOWN_MS', 60000));
       const more = i < chain.length - 1 && isRetryable(err);
       if (!more) throw err;
       console.warn('[aiRouter] ' + name + ' failed (' + (err.message || err.status) + '), trying next…');
     }
   }
-  throw lastErr || new Error('AI request failed');
+  throw lastErr || Object.assign(new Error('AI providers are temporarily busy. Please try again in a minute.'), { status: 503, code: 'AI_UNAVAILABLE' });
 }
 
 async function generateImage(opts) {

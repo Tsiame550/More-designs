@@ -102,11 +102,12 @@ function errorMessage(data, status) {
   return first || ('Cloudflare AI error ' + status);
 }
 
-async function postModel(model, input) {
+async function postModel(model, input, signal) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
   const url = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(account) + '/ai/run/' + model;
   const upstream = await fetch(url, {
+    signal,
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + token,
@@ -140,9 +141,9 @@ function throwFrom(posted) {
 }
 
 /** Llama vision requires one { prompt: "agree" } call before it will read images. */
-async function acceptModelAgreement(model) {
+async function acceptModelAgreement(model, signal) {
   if (agreementSent[model]) return agreementSent[model];
-  agreementSent[model] = postModel(model, { prompt: 'agree' }).then(function (posted) {
+  agreementSent[model] = postModel(model, { prompt: 'agree' }, signal).then(function (posted) {
     if (!posted.ok) {
       delete agreementSent[model];
       throwFrom(posted);
@@ -154,12 +155,12 @@ async function acceptModelAgreement(model) {
   return agreementSent[model];
 }
 
-async function run(model, input) {
-  let posted = await postModel(model, input);
+async function run(model, input, signal) {
+  let posted = await postModel(model, input, signal);
   if (!posted.ok && needsModelAgreement(posted.message) && !(input && input.prompt === 'agree')) {
     delete agreementSent[model];
-    await acceptModelAgreement(model);
-    posted = await postModel(model, input);
+    await acceptModelAgreement(model, signal);
+    posted = await postModel(model, input, signal);
   }
   if (!posted.ok) throwFrom(posted);
   return (posted.data && posted.data.result) || {};
@@ -174,17 +175,17 @@ async function complete(opts) {
     throw err;
   }
   const model = mapped.sawImage ? VISION_MODEL : TEXT_MODEL;
-  if (mapped.sawImage) await acceptModelAgreement(model);
+  if (mapped.sawImage) await acceptModelAgreement(model, opts.signal);
   const input = {
     messages: mapped.messages,
     max_tokens: Math.min(Number(opts.max_tokens) || 2048, mapped.sawImage ? 8192 : 4096),
   };
-  let result = await run(model, input);
+  let result = await run(model, input, opts.signal);
   let text = textFromResult(result).trim();
   if (mapped.sawImage && needsModelAgreement(text)) {
     delete agreementSent[model];
-    await acceptModelAgreement(model);
-    result = await run(model, input);
+    await acceptModelAgreement(model, opts.signal);
+    result = await run(model, input, opts.signal);
     text = textFromResult(result).trim();
   }
   return { text: text, model: model, provider: 'cloudflare' };
