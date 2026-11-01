@@ -20,6 +20,7 @@ const WriterProjectUI = (() => {
     let splitRange = null;
     let commentRange = null;
     let recoveryPreview = '';
+    let publishingReport = '';
     let protectionTimer;
     const sessionStart = Object.values(api.project().activity).reduce((sum, n) => sum + n, 0);
     const collapsed = new Set();
@@ -132,6 +133,19 @@ const WriterProjectUI = (() => {
       if (next !== 'write') act(async function () {});
     }
     function formCard(id, contents) { return '<form class="project-form-card" data-project-form="' + id + '">' + contents + '<button class="book-primary">Save</button></form>'; }
+    function compileOptions(form) {
+      const values = new FormData(form), options = Object.fromEntries(values);
+      options.pageNumbers = values.has('pageNumbers'); options.runningHeader = values.has('runningHeader');
+      return { ...options, ...WriterPublishing.settings(options) };
+    }
+    function productionFields(p) {
+      const c = { ...WriterPublishing.DEFAULTS, preset: 'paperback', format: 'pdf', ...(p.compileSettings || {}) };
+      const number = (key, label) => field(key, label, c[key], 'number').replace('type="number"', 'type="number" step="0.1"');
+      return '<label>Destination<select name="preset"><option value="paperback"' + (c.preset !== 'submission' ? ' selected' : '') + '>Print book interior</option><option value="submission"' + (c.preset === 'submission' ? ' selected' : '') + '>Agent submission · Letter, 12 pt, double-spaced</option></select></label><label>Format<select name="format">' + [['pdf','PDF'],['docx','DOCX'],['epub','EPUB 3'],['epub2','EPUB 2'],['text','Plain text'],['markdown','Markdown'],['rtf','RTF']].map(([value, label]) => '<option value="' + value + '"' + (c.format === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>' +
+        '<label>Book size<select name="trim">' + [['6x9','6 × 9 in'],['5.5x8.5','5.5 × 8.5 in'],['5x8','5 × 8 in'],['a5','A5'],['a4','A4'],['letter','US Letter'],['custom','Custom size']].map(([value,label]) => '<option value="' + value + '"' + (c.trim === value ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label>' +
+        '<p class="project-hint">Liberation Serif is bundled and embedded in PDF and EPUB. In book interiors, opening pages use Roman numerals; the main text starts at 1. Title, copyright and cover pages have no printed number. Submission uses continuous Arabic numbering.</p>' +
+        '<details><summary>Page layout & typography</summary><div class="project-print-fields">' + number('widthMm','Custom width · mm') + number('heightMm','Custom height · mm') + number('insideMm','Inside margin · mm') + number('outsideMm','Outside margin · mm') + number('gutterMm','Extra binding gutter · mm') + number('topMm','Top margin · mm') + number('bottomMm','Bottom margin · mm') + number('fontSize','Body text · pt') + number('lineHeight','Line spacing') + number('indentMm','First-line indent · mm') + '</div><label class="project-check"><input type="checkbox" name="pageNumbers"' + (c.pageNumbers ? ' checked' : '') + '>Page numbers</label><label class="project-check"><input type="checkbox" name="runningHeader"' + (c.runningHeader ? ' checked' : '') + '>Author and book title in running headers</label><p class="project-hint">Inside margins switch sides on facing pages. Custom dimensions apply only to Custom size. Submission fixes its page size and typography. EPUB adapts to the reader’s screen.</p></details>';
+    }
     async function renderView() {
       const p = api.project();
       panel.classList.toggle('project-table-view', outlineView);
@@ -182,7 +196,7 @@ const WriterProjectUI = (() => {
         panel.innerHTML += '<h2>Find & replace</h2>' + formCard('replace', field('query', 'Find') + field('replacement', 'Replace with') + '<label>Scope<select name="scope"><option value="scene">Current item</option><option value="chapter">Current chapter / branch</option><option value="book">Whole manuscript</option></select></label><label class="project-check"><input type="checkbox" name="regex">Regular expression</label><label class="project-check"><input type="checkbox" name="caseSensitive">Case sensitive</label><p class="project-hint">Snapshots of changed scenes are kept. Changes are committed together; a failed pattern changes nothing.</p>');
       } else if (mode === 'compile') {
         panel.innerHTML = headline('Compile your book', 'Assemble included items in tree order. Cut branches and unchecked items stay in the project, outside the export.') +
-          '<label class="project-upload">Cover artwork (PNG or JPEG)<input id="project-cover" type="file" accept="image/png,image/jpeg"></label><form data-project-form="compile" class="project-form-card"><label>Destination<select name="preset"><option value="submission">Agent submission · double-spaced</option><option value="paperback">Paperback · 6 × 9 in</option><option value="current">Default manuscript</option></select></label><label>Format<select name="format"><option value="docx">DOCX</option><option value="pdf">PDF</option><option value="text">Plain text</option><option value="markdown">Markdown</option><option value="rtf">RTF</option><option value="epub">EPUB 3</option><option value="epub2">EPUB 2</option></select></label>' + field('separator', 'Scene separator', p.separator) + '<button class="book-primary">Compile & download</button></form><h2>Included manuscript</h2><div class="project-compile-list">' + P().ordered(p).map(n => '<label class="project-check"><input type="checkbox" data-project-include="' + esc(n.id) + '"' + (n.include ? ' checked' : '') + '><span>' + esc(n.title) + '</span><small>' + esc(n.kind) + ' · ' + esc(n.status) + '</small></label>').join('') + '</div><div class="project-backup-callout"><h2>Take your entire project with you</h2><p>Manuscript, research, story bible, files, settings and snapshots in a portable ZIP. This is separate from a reader-facing export.</p><button type="button" data-project-action="backup">Download project ZIP</button><label class="project-upload">Restore a project archive<input id="project-import" type="file" accept=".zip,.json"></label></div>';
+          '<label class="project-upload">Cover artwork (PNG or JPEG)<input id="project-cover" type="file" accept="image/png,image/jpeg"></label><form data-project-form="compile" class="project-form-card">' + productionFields(p) + field('separator', 'Scene separator', p.separator) + '<div class="project-view-toolbar"><button type="button" data-project-action="publishing-check">Check book</button><button class="book-primary">Compile & download</button></div>' + publishingReport + '</form><h2>Included manuscript</h2><div class="project-compile-list">' + P().ordered(p).map(n => '<label class="project-check"><input type="checkbox" data-project-include="' + esc(n.id) + '"' + (n.include ? ' checked' : '') + '><span>' + esc(n.title) + '</span><small>' + esc(n.kind) + ' · ' + esc(n.status) + '</small></label>').join('') + '</div><div class="project-backup-callout"><h2>Take your entire project with you</h2><p>Manuscript, research, story bible, files, settings and snapshots in a portable ZIP. This is separate from a reader-facing export.</p><button type="button" data-project-action="backup">Download project ZIP</button><label class="project-upload">Restore a project archive<input id="project-import" type="file" accept=".zip,.json"></label></div>';
       }
     }
     function dialog(title, contents, submit) {
@@ -196,6 +210,12 @@ const WriterProjectUI = (() => {
       const p = api.project(), item = current();
       if (name === 'protection') { mode = 'protection'; document.body.dataset.projectView = mode; panel.hidden = false; bar.querySelectorAll('[data-project-mode]').forEach(b => b.removeAttribute('aria-current')); }
       else if (name === 'undo-structure' || name === 'redo-structure') { await api.history(name === 'undo-structure' ? 'undo' : 'redo'); }
+      else if (name === 'publishing-check') {
+        const options = compileOptions(panel.querySelector('form[data-project-form=compile]'));
+        await change(next => { next.compileSettings = options; next.separator = options.separator; return next; });
+        const report = await api.preflight(options);
+        publishingReport = '<section class="project-publishing-report" role="status"><h2>' + (report.errors.length ? 'Resolve before publishing' : 'Book checks passed') + '</h2>' + (report.errors.length || report.warnings.length ? '<ul>' + [...report.errors, ...report.warnings].map(message => '<li>' + esc(message) + '</li>').join('') + '</ul>' : '<p>No issues found in these checks.</p>') + '<p class="project-hint">These checks do not replace EPUBCheck or a printer’s proof review.</p></section>';
+      }
       else if (name === 'retry-save') await api.retrySave();
       else if (name === 'backup-folder') await api.protection().enable();
       else if (name === 'backup-reconnect') await api.protection().reconnect();
@@ -278,7 +298,7 @@ const WriterProjectUI = (() => {
           const entry = { id: noteId || P().uid('note'), title: String(values.get('title') || 'Untitled note'), text: values.get('text'), url: values.get('url'), tags: values.get('tags'), sceneIds: values.getAll('sceneIds') };
           await change(next => { next.notes = next.notes.filter(e => e.id !== entry.id).concat(entry); return next; }); noteId = entry.id;
         } else if (type === 'backup-settings') { await api.protection().settings(values.get('intervalMinutes'), values.get('retention'));
-        } else if (type === 'compile') { await change(next => { next.separator = String(values.get('separator') || ''); return next; }); await api.compile(values.get('format'), { preset: values.get('preset') }); }
+        } else if (type === 'compile') { const options = compileOptions(form); await change(next => { next.separator = String(values.get('separator') || ''); next.compileSettings = options; return next; }); await api.compile(options.format, options); }
         else if (type === 'replace') {
           let ids;
           if (values.get('scope') === 'scene') ids = [api.activeId()];

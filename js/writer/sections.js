@@ -149,6 +149,7 @@ const WriterSections = (() => {
   }
 
   function chromeForPage(doc, pages, pageIndex) {
+    if (typeof WriterPublishing !== 'undefined') { const book = WriterPublishing.chrome(doc, pages, pageIndex); if (book) return book; }
     const sections = ensureSections(doc);
     const secIdx = sectionIndexForPage(doc, pages[pageIndex]);
     const sec = sections[secIdx] || sections[0];

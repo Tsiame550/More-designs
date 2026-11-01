@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
     await page.locator('[data-block][contenteditable=true]').first().fill('This manuscript survives an offline reload.');
     await page.waitForFunction(async () => (await WriterProject.all('projects'))[0].nodes.some(n => n.words === 6));
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    const cached = await page.evaluate(async () => (await (await caches.open('more-book-shell-v2')).keys()).map(r => r.url));
+    const cached = await page.evaluate(async () => (await (await caches.open('more-book-shell-v3')).keys()).map(r => r.url));
     assert.ok(cached.some(url => url.endsWith('/writer.html')));
     assert.ok(cached.every(url => !/\/files\/|\/auth\/|token=/.test(url)), 'private API requests are never cached');
     await context.setOffline(true);

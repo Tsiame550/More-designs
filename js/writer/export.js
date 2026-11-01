@@ -1109,7 +1109,20 @@ const WriterExport = (() => {
     const rev = { n: 1 };
     const byIndex = {};
     rasters.forEach(function (r, n) { byIndex[r.index] = { n: n + 1, item: r }; });
+    const production = doc.meta?.book?.publishing;
+    const firstBookBlock = (doc.content || []).find(b => b.bookGroup);
+    let bookGroup = firstBookBlock?.bookGroup || 'body', bookNoFolio = !!firstBookBlock?.bookNoFolio, firstSection = true, bodyStarted = false, frontStarted = false;
+    function bookSection(group, noFolio, initial) {
+      const setup = doc.pageSetup, mm = setup.margins, twip = px => Math.round(px * 15);
+      const submission = production.submission, front = group === 'front' && !submission;
+      let refs = '';
+      if (submission || production.runningHeader) refs += '<w:headerReference w:type="default" r:id="' + (!submission && (front || noFolio) ? 'rIdHeaderBlank' : 'rIdHeader') + '"/>';
+      if (submission && firstBookBlock?.bookCover) refs += '<w:headerReference w:type="first" r:id="rIdHeaderBlank"/>';
+      if (!submission && production.pageNumbers) refs += '<w:footerReference w:type="default" r:id="' + (noFolio ? 'rIdFooterBlank' : 'rIdFooter') + '"/>';
+      return '<w:sectPr>' + refs + '<w:type w:val="nextPage"/><w:pgSz w:w="' + twip(setup.width) + '" w:h="' + twip(setup.height) + '"/><w:pgMar w:top="' + twip(mm.top) + '" w:right="' + twip(mm.right) + '" w:bottom="' + twip(mm.bottom) + '" w:left="' + twip(mm.left) + '" w:header="360" w:footer="360"/><w:pgNumType w:fmt="' + (front ? 'lowerRoman' : 'decimal') + '"' + (front ? !frontStarted ? ' w:start="1"' : '' : !bodyStarted ? ' w:start="1"' : '') + '/>' + (submission && firstBookBlock?.bookCover ? '<w:titlePg/>' : '') + '</w:sectPr>';
+    }
     let body = '';
+    let orderedListNumber = 0;
     const mediaFiles = [];
     let relsExtra = '';
     function emitP(block, xmlFrag) {
@@ -1118,7 +1131,7 @@ const WriterExport = (() => {
         const family = String(block.fontFamily || st.fontFamily || 'Times New Roman').split(',')[0].replace(/["']/g, '').trim();
         const size = Math.max(2, Math.round(Number(block.fontSize || st.fontSize || 12) * 2));
         const align = ['left', 'right', 'center', 'justify'].includes(block.align) ? block.align === 'justify' ? 'both' : block.align : 'left';
-        const properties = '<w:widowControl/><w:jc w:val="' + align + '"/><w:spacing w:line="' + Math.round((Number(st.lineHeight) || 1.6) * 240) + '" w:lineRule="auto" w:after="' + Math.round((Number(st.spaceAfter) || 0) * 20) + '"/>';
+        const properties = (block.type === 'heading' ? '<w:keepNext/>' : '') + (block.bookIndent != null ? '<w:ind w:firstLine="' + Math.round(block.bookIndent * 15) + '"/>' : '') + '<w:widowControl/><w:jc w:val="' + align + '"/><w:spacing w:line="' + Math.round((Number(st.lineHeight) || 1.6) * 240) + '" w:lineRule="auto" w:after="' + Math.round((Number(st.spaceAfter) || 0) * 20) + '"/>';
         xmlFrag = xmlFrag.includes('<w:pPr>') ? xmlFrag.replace('<w:pPr>', '<w:pPr>' + properties) : xmlFrag.replace('<w:p>', '<w:p><w:pPr>' + properties + '</w:pPr>');
         const rawColor = String(block.color || st.color || '#111827').replace('#', '');
         const color = /^[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '111827';
@@ -1128,8 +1141,14 @@ const WriterExport = (() => {
       return commentWrap(xmlFrag, cIndex[block && block.id] || []);
     }
     (doc.content || []).forEach(function (block, bi) {
+      if (block.type === 'listItem' && block.ordered) orderedListNumber++; else orderedListNumber = 0;
       if (block.type === 'pageBreak' || block.type === 'sectionBreak') {
-        body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+        const next = (doc.content || []).slice(bi + 1).find(b => b.bookGroup), previous = (doc.content || []).slice(0, bi).reverse().find(b => b.bookGroup);
+        if (production && !production.submission && next && (next.bookGroup !== bookGroup || bookGroup === 'front' && next.bookItemId !== previous?.bookItemId)) {
+          body += '<w:p><w:pPr>' + bookSection(bookGroup, bookNoFolio, firstSection) + '</w:pPr></w:p>';
+          if (bookGroup !== 'front') bodyStarted = true; else if (!previous?.bookCover) frontStarted = true;
+          firstSection = false; bookGroup = next.bookGroup; bookNoFolio = !!next.bookNoFolio;
+        } else body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
         return;
       }
       if (block.type === 'columnBreak') {
@@ -1164,7 +1183,7 @@ const WriterExport = (() => {
         return;
       }
       if (block.type === 'listItem') {
-        body += emitP(block, pXml((block.ordered ? '1. ' : '• ') + (block.text || ''), blockMarksForDocx(doc, block, opts), null, null, rev));
+        body += emitP(block, pXml((block.ordered ? orderedListNumber + '. ' : '• ') + (block.text || ''), blockMarksForDocx(doc, block, opts), null, null, rev));
         return;
       }
       if (block.type === 'table') {
@@ -1274,7 +1293,7 @@ const WriterExport = (() => {
     const footerOn = !(sec0.footer && sec0.footer.enabled === false);
     const pageNumbers = !(sec0.footer && sec0.footer.pageNumbers === false);
 
-    const headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    let headerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
       '<w:p><w:pPr><w:jc w:val="both"/>' + (sec0.header && sec0.header.bookPageNumbers ? '<w:tabs><w:tab w:val="right" w:pos="' + Math.max(1, w - ml - mr) + '"/></w:tabs>' : '') + '</w:pPr>' +
       '<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="6B7280"/></w:rPr><w:t>' + escXml(headerLeft || ' ') + '</w:t></w:r>' +
@@ -1282,12 +1301,13 @@ const WriterExport = (() => {
       '<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="6B7280"/></w:rPr><w:t>' + escXml(headerRight || '') + '</w:t></w:r>' +
       (sec0.header && sec0.header.bookPageNumbers ? '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>' : '') +
       '</w:p></w:hdr>';
+    if (production?.submission) headerXml = headerXml.replace(/w:sz w:val="18"/g, 'w:sz w:val="24"').replace(/6B7280/g, '000000');
     const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-      '<w:p><w:pPr><w:jc w:val="both"/></w:pPr>' +
+      '<w:p><w:pPr><w:jc w:val="' + (production ? 'center' : 'both') + '"/></w:pPr>' +
       '<w:r><w:rPr><w:sz w:val="18"/><w:color w:val="6B7280"/></w:rPr><w:t>' + escXml(footerLeft || '') + '</w:t></w:r>' +
       (pageNumbers
-        ? '<w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+        ? (production ? '' : '<w:r><w:tab/></w:r>') + '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
           '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
           '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
         : '') +
@@ -1310,6 +1330,11 @@ const WriterExport = (() => {
       headerFooterFiles.push({ name: 'word/footer1.xml', data: footerXml });
     }
 
+    if (production) {
+      headerFooterFiles.push({ name: 'word/header-blank.xml', data: '<?xml version="1.0"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p/></w:hdr>' }, { name: 'word/footer-blank.xml', data: '<?xml version="1.0"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p/></w:ftr>' }, { name: 'word/settings.xml', data: '<?xml version="1.0"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' + (!production.submission ? '<w:mirrorMargins/>' : '') + '<w:updateFields w:val="true"/></w:settings>' });
+      headerFooterRels += '<Relationship Id="rIdHeaderBlank" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header-blank.xml"/><Relationship Id="rIdFooterBlank" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer-blank.xml"/><Relationship Id="rIdBookSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>';
+      headerFooterTypes += '<Override PartName="/word/header-blank.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer-blank.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>';
+    }
     const commentsXmlDoc = commentsXml(comments);
     if (commentsXmlDoc) {
       headerFooterTypes += '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>';
@@ -1317,7 +1342,8 @@ const WriterExport = (() => {
       headerFooterFiles.push({ name: 'word/comments.xml', data: commentsXmlDoc });
     }
 
-    body += '<w:sectPr>' + sectExtra +
+    if (production) body += bookSection(bookGroup, bookNoFolio, firstSection);
+    else body += '<w:sectPr>' + sectExtra +
       '<w:pgSz w:w="' + w + '" w:h="' + h + '"/>' +
       '<w:pgMar w:top="' + mt + '" w:right="' + mr + '" w:bottom="' + mb + '" w:left="' + ml + '"/></w:sectPr>';
 
@@ -1425,7 +1451,7 @@ const WriterExport = (() => {
       family: (block && block.fontFamily) || (st && st.fontFamily) || 'Calibri, sans-serif',
       weight: Number((block && block.fontWeight) || (st && st.fontWeight) || (level ? 700 : 400)) || 400,
       leading: Number((st && st.lineHeight) || 1.45),
-      spaceAfter: Number((st && st.spaceAfter) || (level ? 10 : 8)),
+      spaceAfter: Number(st && st.spaceAfter != null ? st.spaceAfter : level ? 10 : 8),
       color: (block && block.color) || (st && st.color) || defaultColor,
     };
   }
@@ -1608,9 +1634,11 @@ const WriterExport = (() => {
       byIndex[r.index] = Object.assign({ im: n + 1 }, r);
     });
     const flow = [];
+    let orderedListNumber = 0;
 
     (doc.content || []).forEach(function (block, bi) {
       if (!block) return;
+      if (block.type === 'listItem' && block.ordered) orderedListNumber++; else orderedListNumber = 0;
       if (block.type === 'pageBreak' || block.type === 'sectionBreak') {
         flow.push({ kind: 'break', blockId: block.id });
         return;
@@ -1619,7 +1647,7 @@ const WriterExport = (() => {
       if (byIndex[bi] && byIndex[bi].raster && byIndex[bi].raster.jpeg) {
         flow.push({ kind: 'image', item: byIndex[bi], blockId: block.id });
         if (byIndex[bi].caption) {
-          flow.push({ kind: 'text', text: byIndex[bi].caption, size: 9, bold: false, spaceAfter: 10, color: '#6B7280' });
+          flow.push({ kind: 'text', text: byIndex[bi].caption, blockId: block.id, size: 9, bold: false, spaceAfter: 10, color: '#6B7280' });
         }
         return;
       }
@@ -1638,10 +1666,10 @@ const WriterExport = (() => {
       }
       if (block.type === 'toc') {
         if (typeof WriterToc !== 'undefined' && WriterToc.refresh) WriterToc.refresh(block, doc);
-        flow.push({ kind: 'text', text: block.title || 'Contents', size: 16, bold: true, spaceAfter: 8 });
+        flow.push({ kind: 'text', text: block.title || 'Contents', blockId: block.id, size: 16, bold: true, spaceAfter: 8 });
         (block.entries || []).forEach(function (e) {
           const pad = new Array(Math.max(0, (e.level || 1) - 1) + 1).join('  ');
-          flow.push({ kind: 'text', text: pad + (e.text || ''), size: 11, spaceAfter: 3, color: '#1D4ED8' });
+          flow.push({ kind: 'text', text: pad + (e.text || ''), blockId: block.id, size: 11, spaceAfter: 3, color: '#1D4ED8' });
         });
         if (!(block.entries || []).length) {
           flow.push({ kind: 'text', text: 'No headings yet.', size: 10, spaceAfter: 8, color: '#6B7280' });
@@ -1657,7 +1685,7 @@ const WriterExport = (() => {
       const style = pdfStyleOf(doc, block);
       let text = '';
       if (block.type === 'heading') text = block.text || '';
-      else if (block.type === 'listItem') text = (block.ordered ? '1. ' : '• ') + (block.text || '');
+      else if (block.type === 'listItem') text = (block.ordered ? orderedListNumber + '. ' : '• ') + (block.text || '');
       else if (block.type === 'qr' || block.type === 'barcode' || block.type === 'stamp' ||
         block.type === 'signature' || block.type === 'figure' || block.type === 'chart') {
         // Prefer rasters (handled above). Skip caption-as-body text fallbacks.
@@ -1777,6 +1805,7 @@ const WriterExport = (() => {
     const box = pdfBox(doc);
     const flow = buildPdfFlow(doc, rasters);
     flow.forEach(function (item) { if (item) item.sx = box.sx; });
+    if (doc.meta?.book?.publishing && typeof WriterPublishing !== 'undefined' && opts.faces?.['Liberation Serif']) return WriterPublishing.plan(doc, flow, box, opts.faces['Liberation Serif']);
     const layout = (typeof WriterLayout !== 'undefined' && WriterLayout.paginate)
       ? WriterLayout.paginate(doc, opts.heights ? { heights: opts.heights } : {})
       : { pages: [{ blockIds: (doc.content || []).map(function (b) { return b && b.id; }).filter(Boolean), columns: 1 }] };
@@ -1822,41 +1851,41 @@ const WriterExport = (() => {
     if (item.kind === 'text') {
       const lines = measureWrapped(item.text, item.size, width, item.bold, item);
       item._lines = lines;
-      return lines.length * item.size * (item.leading || 1.35) + (item.spaceAfter || 8);
+      return lines.length * item.size * (item.leading || 1.35) + (item.spaceAfter == null ? 8 : item.spaceAfter);
     }
     return 12;
   }
 
   /** Header and footer sit where the canvas puts them: 28px from the sheet edge. */
-  function pdfChrome(doc, layout, pi, box) {
+  function pdfChrome(doc, layout, pi, box, paint) {
     if (typeof WriterSections === 'undefined' || !WriterSections.chromeForPage || !layout) return '';
     const chrome = WriterSections.chromeForPage(doc, layout.pages, pi);
     let s = '';
-    const ink = pdfRgb('#6B7280', '6B7280');
-    const fs = 8;
+    const ink = pdfRgb(doc.meta?.book?.publishing?.submission ? '#000000' : '#6B7280', '6B7280');
+    const fs = doc.meta?.book?.publishing?.submission ? 12 : 8;
     if (chrome.headerOn && (chrome.header || chrome.headerRight)) {
       const y = box.pageH - box.headerTop - fs;
       s += ink.fill + '\n';
       if (chrome.header) {
-        s += 'BT /F2 ' + fs + ' Tf 1 0 0 1 ' + box.marginL + ' ' + y + ' Tm (' + pdfEsc(chrome.header) + ') Tj ET\n';
+        s += paint ? paint(chrome.header, 'bold', box.marginL, y, fs) : 'BT /F2 ' + fs + ' Tf 1 0 0 1 ' + box.marginL + ' ' + y + ' Tm (' + pdfEsc(chrome.header) + ') Tj ET\n';
       }
       if (chrome.headerRight) {
         const approx = Math.min(box.contentWidth / 2, String(chrome.headerRight).length * fs * 0.5);
         const x = Math.max(box.marginL, box.pageW - box.marginR - approx);
-        s += 'BT /F1 ' + fs + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm (' + pdfEsc(chrome.headerRight) + ') Tj ET\n';
+        s += paint ? paint(chrome.headerRight, 'regular', x, y, fs) : 'BT /F1 ' + fs + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm (' + pdfEsc(chrome.headerRight) + ') Tj ET\n';
       }
     }
     if (chrome.footerOn && (chrome.footer || chrome.pageNumbers)) {
       const y = box.footerBottom;
       s += ink.fill + '\n';
       if (chrome.footer) {
-        s += 'BT /F1 ' + fs + ' Tf 1 0 0 1 ' + box.marginL + ' ' + y + ' Tm (' + pdfEsc(chrome.footer) + ') Tj ET\n';
+        s += paint ? paint(chrome.footer, 'regular', box.marginL, y, fs) : 'BT /F1 ' + fs + ' Tf 1 0 0 1 ' + box.marginL + ' ' + y + ' Tm (' + pdfEsc(chrome.footer) + ') Tj ET\n';
       }
       if (chrome.pageNumbers) {
         const label = chrome.pageLabel || String(pi + 1);
         const approx = String(label).length * fs * 0.5;
-        const x = Math.max(box.marginL, box.pageW - box.marginR - approx);
-        s += 'BT /F1 ' + fs + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm (' + pdfEsc(label) + ') Tj ET\n';
+        const x = doc.meta?.book?.publishing ? (box.pageW - approx) / 2 : Math.max(box.marginL, box.pageW - box.marginR - approx);
+        s += paint ? paint(label, 'regular', x, y, fs) : 'BT /F1 ' + fs + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm (' + pdfEsc(label) + ') Tj ET\n';
       }
     }
     return s;
@@ -1953,7 +1982,7 @@ const WriterExport = (() => {
     return { stream: stream, height: (block.caption ? 14 : 0) + tableH };
   }
 
-  function assemblePdf(objs, catalogId) {
+  function assemblePdf(objs, catalogId, infoId) {
     const parts = [];
     function push(x) { parts.push(typeof x === 'string' ? u8Latin1(x) : x); }
     push('%PDF-1.4\n');
@@ -1973,7 +2002,7 @@ const WriterExport = (() => {
     for (let i = 1; i < offsets.length; i++) {
       push(('0000000000' + offsets[i]).slice(-10) + ' 00000 n \n');
     }
-    push('trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xrefAt + '\n%%EOF');
+    push('trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R' + (infoId ? ' /Info ' + infoId + ' 0 R' : '') + ' >>\nstartxref\n' + xrefAt + '\n%%EOF');
     let total = 0;
     parts.forEach(function (p) { total += p.length; });
     const out = new Uint8Array(total);
@@ -1996,7 +2025,7 @@ const WriterExport = (() => {
 
   function textMarks(block, text) {
     const raw = ((block && block.marks) || []).filter(function (m) {
-      return m && (m.type === 'bold' || m.type === 'italic' || m.type === 'underline') && m.to > m.from;
+      return m && (m.type === 'bold' || m.type === 'italic' || m.type === 'underline' || m.type === 'strike') && m.to > m.from;
     });
     if (!block || block.type !== 'listItem') return raw;
     const prefix = String(text || '').length - String(block.text || '').length;
@@ -2033,18 +2062,20 @@ const WriterExport = (() => {
       let bold = !!baseBold;
       let italic = false;
       let underline = false;
+      let strike = false;
       (marks || []).forEach(function (m) {
         if (m.from <= a && m.to >= b) {
           if (m.type === 'bold') bold = true;
           if (m.type === 'italic') italic = true;
           if (m.type === 'underline') underline = true;
+          if (m.type === 'strike') strike = true;
         }
       });
       runs.push({
         text: slice,
         bold: bold,
         italic: italic,
-        underline: underline,
+        underline: underline, strike: strike,
         kind: runKind(bold, italic),
       });
     }
@@ -2065,15 +2096,17 @@ const WriterExport = (() => {
     return out;
   }
 
-  function toUnicodeBody(face) {
-    const maps = [];
+  function toUnicodeBody(face, doc) {
+    const maps = [], seenGlyphs = new Set();
     function add(cp) {
       const gid = face.glyphId(cp);
-      if (!gid) return;
+      if (!gid || seenGlyphs.has(gid)) return;
+      seenGlyphs.add(gid);
       maps.push('<' + hex4(gid) + '> <' + hex4(cp) + '>');
     }
     for (let cp = 32; cp < 127; cp++) add(cp);
     for (let cp = 160; cp < 256; cp++) add(cp);
+    if (doc) { const text = (doc.content || []).map(b => b.text || '').join(' ') + ' ' + (doc.meta?.title || '') + ' ' + (doc.meta?.book?.author || ''); for (const cp of new Set(Array.from(text).map(ch => ch.codePointAt(0)))) if (cp >= 256 && cp <= 65535) add(cp); }
     let body = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n' +
       '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n' +
       '/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n' +
@@ -2133,6 +2166,7 @@ const WriterExport = (() => {
       if (hasBold && hasItalic) kinds.boldItalic = 1;
       return Object.keys(kinds);
     }
+    if (doc.meta?.book?.publishing) Object.values(opts.faces?.['Liberation Serif'] || {}).forEach(ensureSlot);
     (plan.pages || []).forEach(function (page) {
       (page.items || []).forEach(function (item) {
         if (!item || item.kind !== 'text') return;
@@ -2173,7 +2207,8 @@ const WriterExport = (() => {
         ' /Ascent ' + face.ascent + ' /Descent ' + face.descent +
         ' /CapHeight ' + face.capHeight + ' /StemV 80 /FontFile2 ' + fileId + ' 0 R >>'
       );
-      const uniBody = toUnicodeBody(face);
+      slot.fileId = fileId; slot.descriptorId = desc;
+      const uniBody = toUnicodeBody(face, doc);
       const uni = addObj('<< /Length ' + uniBody.length + ' >>\nstream\n' + uniBody + 'endstream');
       const dw = Math.round((face.advance(face.glyphId(32) || 0) * 1000) / (face.unitsPerEm || 1000)) || 500;
       const cid = addObj(
@@ -2187,8 +2222,18 @@ const WriterExport = (() => {
         ' /Encoding /Identity-H /DescendantFonts [' + cid + ' 0 R] /ToUnicode ' + uni + ' 0 R >>'
       );
     });
+    if (doc.meta?.book?.publishing && opts.faces?.['Liberation Serif']) {
+      const standardIds = [fontReg, fontBold, fontItalic, fontBoldItalic];
+      ['regular', 'bold', 'italic', 'boldItalic'].forEach(function (kind, index) {
+        const slot = faceList.find(s => s.face === opts.faces['Liberation Serif'][kind]);
+        if (!slot) throw Error('The publishing font was not embedded.');
+        const face = slot.face, widths = [];
+        for (let cp = 32; cp <= 255; cp++) widths.push(Math.round(face.advance(face.glyphId(cp)) / face.unitsPerEm * 1000));
+        objs[standardIds[index] - 1] = '<< /Type /Font /Subtype /TrueType /BaseFont /' + face.postScript + ' /FontDescriptor ' + slot.descriptorId + ' 0 R /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [' + widths.join(' ') + '] >>';
+      });
+    }
     const extraFonts = faceList.map(function (slot) {
-      return slot.name.slice(1) + ' ' + slot.id + ' 0 R';
+      return slot.name + ' ' + slot.id + ' 0 R';
     }).join(' ');
 
     function standardFont(kind) {
@@ -2289,6 +2334,7 @@ const WriterExport = (() => {
           out += '1 0 0 1 ' + pt2(cx) + ' ' + pt2(y) + ' Tm ' + pdfShowWord(p.run.text, p.face) + '\nET\n';
           cx += p.width;
         }
+        if (p.run.strike) unders.push(pt2(x0) + ' ' + pt2(y + item.size * .3) + ' m ' + pt2(cx) + ' ' + pt2(y + item.size * .3) + ' l S\n');
         if (p.run.underline && String(p.run.text).replace(/\s/g, '')) {
           const yLine = y - Math.max(0.8, (Number(item.size) || 11) * 0.15);
           unders.push(pt2(x0) + ' ' + pt2(yLine) + ' m ' + pt2(cx) + ' ' + pt2(yLine) + ' l S\n');
@@ -2328,7 +2374,9 @@ const WriterExport = (() => {
       const top = pageH - box.marginT;
       const floor = box.marginB + 4;
       let y = top;
-      function xOf() { return box.marginL + col * (colW + box.columnGap); }
+      const mirrored = doc.meta?.book?.publishing && !doc.meta.book.publishing.submission && pi % 2;
+      const leftMargin = mirrored ? box.marginR : box.marginL;
+      function xOf() { return leftMargin + col * (colW + box.columnGap); }
       function reserve(need) {
         if (y - need < floor && col + 1 < cols) {
           col += 1;
@@ -2340,7 +2388,7 @@ const WriterExport = (() => {
       if (!(pageBg.r > 0.99 && pageBg.g > 0.99 && pageBg.b > 0.99)) {
         stream += pageBg.fill + ' 0 0 ' + pageW + ' ' + pageH + ' re f\n';
       }
-      stream += pdfChrome(doc, plan.layout, pi, box);
+      stream += pdfChrome(doc, plan.layout, pi, { ...box, marginL: leftMargin }, doc.meta?.book?.publishing ? function (text, kind, x, y, size) { const face = resolveFace({ family: 'Liberation Serif' }, kind); return 'BT ' + face.font + ' ' + size + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm ' + pdfShowWord(text, face.face) + ' ET\n'; } : null);
       (page.items || []).forEach(function (item) {
         if (item.kind === 'spacer') {
           reserve(item.h || 8);
@@ -2349,7 +2397,7 @@ const WriterExport = (() => {
         }
         if (item.kind === 'image') {
           const r = item.item.raster;
-          const scale = Math.min(1, colW / Math.max(1, r.width));
+          const scale = item.bookImageScale == null ? Math.min(1, colW / Math.max(1, r.width)) : item.bookImageScale;
           const dw = Math.round(r.width * scale);
           const dh = Math.round(r.height * scale);
           reserve(dh + 8);
@@ -2367,29 +2415,31 @@ const WriterExport = (() => {
         }
         if (item.kind === 'text') {
           const marked = (item.marks || []).some(function (m) {
-            return m && (m.type === 'bold' || m.type === 'italic' || m.type === 'underline') && m.to > m.from;
+            return m && (m.type === 'bold' || m.type === 'italic' || m.type === 'underline' || m.type === 'strike') && m.to > m.from;
           });
           const ink = pdfRgb(item.color || '#111827', '111827');
-          const x = xOf();
+          const indent = item.bookIndentPoints || 0;
+          const x = xOf() + indent;
+          const textWidth = colW - indent;
           stream += ink.fill + ' ' + ink.stroke + '\n';
           if (marked) {
-            const lines = layoutMarked(item, colW);
+            const lines = item.bookLine ? [{ from: 0, to: item.text.length, text: item.text }] : layoutMarked(item, colW);
             const leading = item.size * (item.leading || 1.35);
-            reserve(Math.max(1, lines.length) * leading + (item.spaceAfter || 8));
+            reserve(Math.max(1, lines.length) * leading + (item.spaceAfter == null ? 8 : item.spaceAfter));
             lines.forEach(function (ln, li) {
               y -= item.size;
               let align = item.align || 'left';
-              if (align === 'justify' && li === lines.length - 1) align = 'left';
-              stream += paintMarkedLine(item, ln, x, y, colW, align);
+              if (align === 'justify' && (item.bookLine ? item.bookFinal : li === lines.length - 1)) align = 'left';
+              stream += paintMarkedLine(item, ln, x, y, textWidth, align);
               y -= leading - item.size;
             });
-            y -= item.spaceAfter || 8;
+            y -= item.spaceAfter == null ? 8 : item.spaceAfter;
             return;
           }
-          const lines = measureWrapped(item.text, item.size, colW, item.bold, item);
+          const lines = item.bookLine ? [item.text] : measureWrapped(item.text, item.size, textWidth, item.bold, item);
           item._lines = lines;
           const leading = item.size * (item.leading || 1.35);
-          reserve(lines.length * leading + (item.spaceAfter || 8));
+          reserve(lines.length * leading + (item.spaceAfter == null ? 8 : item.spaceAfter));
           const slot = item._face || null;
           const font = slot ? slot.name : (item.bold ? '/F2' : '/F1');
           const face = slot ? slot.face : null;
@@ -2397,12 +2447,12 @@ const WriterExport = (() => {
           lines.forEach(function (ln, li) {
             y -= item.size;
             let align = item.align || 'left';
-            if (align === 'justify' && li === lines.length - 1) align = 'left';
-            stream += pdfTextLine(ln, x, y, colW, item.size, item.bold, align, face);
+            if (align === 'justify' && (item.bookLine ? item.bookFinal : li === lines.length - 1)) align = 'left';
+            stream += pdfTextLine(ln, x, y, textWidth, item.size, item.bold, align, face);
             y -= leading - item.size;
           });
           stream += 'ET\n';
-          y -= item.spaceAfter || 8;
+          y -= item.spaceAfter == null ? 8 : item.spaceAfter;
         }
       });
       const bytes = u8Latin1(stream);
@@ -2425,11 +2475,24 @@ const WriterExport = (() => {
       ' /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Kids [' +
       pageIds.map(function (id) { return id + ' 0 R'; }).join(' ') + '] >>'
     );
-    const catalogId = addObj('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
+    let bookCatalog = '', infoId;
+    if (doc.meta?.book?.publishing) {
+      const unicode = value => '<FEFF' + String(value || '').split('').map(c => hex4(c.charCodeAt(0))).join('') + '>';
+      infoId = addObj('<< /Title ' + unicode(doc.meta.title) + ' /Author ' + unicode(doc.meta.book.author) + ' /Creator (More Writer) /Producer (More Writer book publishing) >>');
+      const labels = pages.map((page, i) => i + ' << /P (' + pdfEsc(WriterPublishing.chrome(doc, plan.layout.pages, i).pageLabel) + ') >>').join(' ');
+      bookCatalog += ' /PageLabels << /Nums [' + labels + '] >>';
+      const headings = (doc.content || []).filter(b => b.type === 'heading').map(block => ({ block, page: pages.findIndex(p => p.blockIds.includes(block.id)) })).filter(h => h.page >= 0);
+      if (headings.length) {
+        const root = addObj(''), ids = headings.map(() => addObj(''));
+        headings.forEach((entry, i) => { objs[ids[i] - 1] = '<< /Title ' + unicode(entry.block.text) + ' /Parent ' + root + ' 0 R /Dest [' + pageIds[entry.page] + ' 0 R /XYZ null null null]' + (i ? ' /Prev ' + ids[i - 1] + ' 0 R' : '') + (i < ids.length - 1 ? ' /Next ' + ids[i + 1] + ' 0 R' : '') + ' >>'; });
+        objs[root - 1] = '<< /Type /Outlines /First ' + ids[0] + ' 0 R /Last ' + ids.at(-1) + ' 0 R /Count ' + ids.length + ' >>'; bookCatalog += ' /Outlines ' + root + ' 0 R';
+      }
+    }
+    const catalogId = addObj('<< /Type /Catalog /Pages ' + pagesId + ' 0 R' + bookCatalog + ' >>');
     pageIds.forEach(function (pid) {
       objs[pid - 1] = String(objs[pid - 1]).replace('/Parent 0 0 R', '/Parent ' + pagesId + ' 0 R');
     });
-    return assemblePdf(objs, catalogId);
+    return assemblePdf(objs, catalogId, infoId);
   }
 
   function toPdf(doc, opts) {
@@ -2527,6 +2590,7 @@ const WriterExport = (() => {
   }
 
   async function toPdfAsync(doc) {
+    const production = doc.meta?.book?.publishing && typeof WriterPublishing !== 'undefined' ? await WriterPublishing.prepare(doc, 'pdf') : null;
     const rasters = await collectRasters(doc);
     const withJpeg = [];
     for (let i = 0; i < rasters.length; i++) {
@@ -2539,7 +2603,7 @@ const WriterExport = (() => {
         });
       }
     }
-    const faces = await loadInstalledFaces(doc);
+    const faces = production ? production.faces : await loadInstalledFaces(doc);
     return renderStructuredPdf(doc, withJpeg, { faces: faces });
   }
 

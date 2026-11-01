@@ -418,6 +418,7 @@ const WriterProject = (() => {
       const scene = await get('scenes', n.id); if (!scene) throw Error('Missing manuscript item: ' + n.title);
       if (!firstSetup) firstSetup = clone(scene.doc.pageSetup);
       const body = clone(scene.doc.content || []);
+      if (n.kind === 'scene' && previousKind === 'front' && documents.length) documents.push(WriterModel.pageBreakBlock());
       if (n.kind === 'chapter') chapter++;
       // Empty containers contribute headings, never a duplicated manuscript.
       if (n.kind !== 'scene') {
@@ -427,7 +428,7 @@ const WriterProject = (() => {
         else if (n.kind === 'chapter' || n.kind === 'part') body[0].text = title;
         if (n.kind === 'front') body.filter(b => b.type === 'heading').forEach(b => { b.bookCompileGroup = 'front'; });
         if (documents.length) documents.push(WriterModel.pageBreakBlock());
-      } else if (previousKind === 'scene' && (project.separator || '').trim()) documents.push({ ...WriterModel.emptyParagraph(), text: project.separator, align: 'center' });
+      } else if (previousKind === 'scene' && (project.separator || '').trim()) documents.push({ ...WriterModel.emptyParagraph(), text: project.separator, align: 'center', bookSceneBreak: true, bookGroup: 'body' });
       const ids = new Map();
       for (const value of [...body, ...(scene.doc.styles || []), ...(scene.doc.footnotes || []), ...(scene.doc.objects || []), ...(scene.doc.fields || []), ...(scene.doc.citations?.sources || [])]) if (value.id) ids.set(value.id, n.id + '-' + value.id);
       function remap(value) {
@@ -437,6 +438,8 @@ const WriterProject = (() => {
           else if (typeof value[key] === 'object') remap(value[key]);
         }
       }
+      const group = n.kind === 'front' ? 'front' : n.kind === 'back' ? 'back' : 'body';
+      body.forEach(b => { b.bookGroup = group; b.bookNoFolio = n.cover || n.kind === 'front' && /^(title page|copyright)$/i.test(n.title); b.bookItemId = n.id; });
       body.forEach(remap);
       for (const key of ['styles', 'footnotes', 'objects', 'fields']) for (const value of scene.doc[key] || []) { const next = clone(value); remap(next); collected[key].push(next); }
       for (const source of scene.doc.citations?.sources || []) { const next = clone(source); remap(next); collected.sources.push(next); }
@@ -454,7 +457,8 @@ const WriterProject = (() => {
       result.sections[0].header = { enabled: true, content: [{ ...WriterModel.emptyParagraph(), text: [project.author, project.title].filter(Boolean).join(' / ') }], right: '', bookPageNumbers: true };
       result.sections[0].footer.pageNumbers = false;
       result.sections[0].footer.enabled = false;
-    } else if (options.preset === 'paperback') return WriterBook.format(result, 'trade');
+    } else if (options.preset === 'paperback' && typeof WriterPublishing === 'undefined') return WriterBook.format(result, 'trade');
+    if (typeof WriterPublishing !== 'undefined') return WriterPublishing.apply(result, { ...(project.compileSettings || {}), ...options });
     return result;
   }
   async function search(project, query) {

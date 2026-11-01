@@ -56,6 +56,7 @@ const Zip = require('adm-zip');
     await page.locator('input[name=dailyGoal]').fill('1000');
     await page.locator('form[data-project-form=goals] .book-primary').click();
     await page.waitForFunction(async () => (await WriterProject.all('projects'))[0].dailyGoal === 1000);
+    await page.waitForFunction(() => !document.querySelector('.project-mode-bar').inert);
     await page.keyboard.press('Control+k');
     assert.strictEqual(await page.locator('#project-search').evaluate(e => e === document.activeElement), true);
     await page.locator('#project-search').fill('Mara');

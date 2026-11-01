@@ -85,6 +85,12 @@ structural undo history. Folder handles/permissions are device-specific and are
 never included in the archive. If a main save fails, ZIP backups also include the
 current in-memory scene as a recovery draft, provided the project can still be read.
 
+Compile includes book trim/margin/typography controls and a **Check book** preflight.
+PDF and EPUB embed the licensed Liberation Serif family. PDF/DOCX separate opening
+Roman numerals from the main text; submission uses continuous Arabic numbering.
+See [BOOK_PUBLISHING.md](docs/BOOK_PUBLISHING.md) for usage, independent EPUBCheck
+validation and remaining print/format limitations.
+
 Compile supports included nodes, scene separators, submission/paperback presets,
 DOCX, PDF, EPUB 2/3, plain text, Markdown and RTF. EPUB currently requires embedded
 images. The original book workspace also retains chapter navigation, reordering and deletion,

@@ -84,9 +84,13 @@ unverified provider-wide privacy guarantee is made.
   collections, timeline and freeform planning board are not complete.
 - Project-native cloud sync, comments permissions/co-editing, mobile capture/dictation,
   encryption and branch-merge/conflict-resolution UI are not implemented.
-- Reader exports exist, but EPUBCheck certification, licensed custom font embedding,
-  print bleed/crop marks, KDP/Ingram certification, advanced widow/orphan/verse/drop-cap
-  typography, cross-scene references and complex chart export need further work.
+- Reader exports now include bundled licensed font embedding in PDF/EPUB, tested
+  EPUBCheck fixtures, trim/typography controls, PDF paragraph splitting, logical folios
+  and DOCX sections. See [BOOK_PUBLISHING.md](BOOK_PUBLISHING.md). Arbitrary custom font embedding,
+  print bleed/crop marks, KDP/Ingram certification, advanced verse/drop-cap
+  typography, complex scripts, cross-scene references and complex chart export need further work.
+  PDF tables/footnotes/dynamic fields and unsupported inline marks are blocked by
+  preflight. DOCX references the bundled family but does not embed it.
 - Portable project ZIP import exists; Scrivener and general project import preserving
   structure are incomplete. Legacy DOCX import remains separate from project import.
 - Spell/grammar capabilities partly rely on the browser/legacy editor. Custom dictionary,
@@ -98,6 +102,9 @@ unverified provider-wide privacy guarantee is made.
 copy, stale-write recovery, compile exclusions/style preservation, attachment archive
 roundtrip/CRC checks, EPUB package checks, and 500,000-word cursor-search timing.
 `test-writer-project-ui.js`: application-level project workflow and reload tests.
+`test-writer-publishing.js`: Unicode/font embedding, PDF text completeness, trim sizes,
+front/body numbering, DOCX section XML, persisted Compile controls, optional official
+EPUBCheck invocation (5.2.1 used for this iteration with zero errors/warnings).
 `test-writer-protection.js`: in-place v1 database migration; moves/split/merge undo
 and redo; stale-write and newer-prose guards; trash/archive restoration; forced main
 save failure followed by latest-draft recovery after reload; actual editor cursor

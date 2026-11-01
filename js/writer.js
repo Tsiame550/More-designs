@@ -362,6 +362,7 @@
           return count;
         },
         compile: compileProject,
+        preflight: async function (options) { await persistProject(); const manuscript = await WriterProject.compile(projectState.project, options); const report = WriterPublishing.inspect(manuscript, options.format === 'epub2' ? 'epub' : options.format); if (!report.errors.length && ['epub','epub2','pdf'].includes(options.format)) { try { const ready = await WriterPublishing.prepare(manuscript, options.format); report.warnings = [...new Set(report.warnings.concat(ready.report.warnings))]; } catch (error) { report.errors.push(error.message); } } return report; },
         openPanel: openPropPane,
         track: function () { editor.setTrackEnabled(!editor.isTrackEnabled()); },
       });
@@ -455,7 +456,7 @@
     const base = project.title.replace(/[^\w\-]+/g, '-') || 'book';
     if (kind === 'docx') WriterExport.download(await WriterExport.toDocxAsync(manuscript, exportOpts()), base + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     else if (kind === 'pdf') WriterExport.download(await WriterExport.toPdfAsync(manuscript), base + '.pdf', 'application/pdf');
-    else if (kind === 'epub' || kind === 'epub2') WriterExport.download(WriterProjectExport.epub(manuscript, project, kind === 'epub2' ? 2 : 3), base + '.epub', 'application/epub+zip');
+    else if (kind === 'epub' || kind === 'epub2') WriterExport.download(await WriterProjectExport.epubAsync(manuscript, project, kind === 'epub2' ? 2 : 3), base + '.epub', 'application/epub+zip');
     else if (kind === 'rtf') WriterExport.download(WriterProjectExport.rtf(manuscript), base + '.rtf', 'application/rtf');
     else if (kind === 'text') WriterExport.download(WriterProject.text(manuscript), base + '.txt', 'text/plain');
     else if (kind === 'markdown') WriterExport.download(WriterMarkdown.toMarkdown(manuscript), base + '.md', 'text/markdown');
