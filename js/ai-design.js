@@ -4200,6 +4200,26 @@ const AIDesign = (function () {
       y = top + h;
     }
 
+    // Move whole sections into the planned order, including every child layer.
+    // Keep array order stable so buildPage can match responsive elements by index.
+    if (page && Array.isArray(page.sections)) {
+      const names = { Navigation: 'nav', Hero: 'hero', Proof: 'proof', Products: 'products', Story: 'story', Testimonial: 'quote', 'Call to action': 'cta', Footer: 'footer' };
+      const groups = [];
+      els.forEach(function (el, index) {
+        if (el.type === 'frame' && names[el.label]) groups.push({ key: names[el.label], index: index, top: el.y, height: el.height });
+      });
+      groups.forEach(function (group, index) { group.end = groups[index + 1] ? groups[index + 1].index : els.length; });
+      const ordered = groups.slice().sort(function (a, b) {
+        const ai = page.sections.indexOf(a.key), bi = page.sections.indexOf(b.key);
+        return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi);
+      });
+      let top = groups.length ? groups[0].top : 0;
+      ordered.forEach(function (group) {
+        const delta = top - group.top;
+        for (let i = group.index; i < group.end; i++) els[i].y += delta;
+        top += group.height;
+      });
+    }
     return { elements: els, height: y };
   }
 
@@ -4959,6 +4979,9 @@ const AIDesign = (function () {
     if (hasLab(/^testimonial|^quote/)) flow.push('quote');
     if (hasLab(/^call to action|^cta/)) flow.push('cta');
     if (hasLab(/^footer/)) flow.push('footer');
+    const sectionNames = { Navigation: 'nav', Hero: 'hero', Proof: 'proof', Products: 'products', Story: 'story', Testimonial: 'quote', 'Call to action': 'cta', Footer: 'footer' };
+    const actualFlow = list.filter(el => el.type === 'frame' && sectionNames[el.label])
+      .sort((a, b) => a.y - b.y).map(el => sectionNames[el.label]);
     const heroH = list.find(function (el) { return /^hero heading$/i.test(String(el.label || '')); });
     const centered = !!(heroH && (heroH.textAlign === 'center' || (heroH.x || 0) > 280));
     const images = list.filter(isImage);
@@ -4967,7 +4990,7 @@ const AIDesign = (function () {
     return {
       hero: layoutToHero[layout] || layout || 'split-screen',
       navigation: layout === 'cover' ? 'overlay' : (centered ? 'centered' : 'standard'),
-      sectionFlow: flow.length ? flow : ['nav', 'hero', 'products', 'footer'],
+      sectionFlow: actualFlow.length ? actualFlow : (flow.length ? flow : ['nav', 'hero', 'products', 'footer']),
       alignment: centered ? 'centered' : (layout === 'rail' || layout === 'mosaic' ? 'asymmetric' : 'left'),
       density: list.length > 40 ? 'dense' : (list.length < 22 ? 'airy' : 'balanced'),
       typography: maxType >= 72 ? 'oversized' : (maxType >= 56 ? 'editorial' : 'compact'),
@@ -4999,11 +5022,10 @@ const AIDesign = (function () {
     weight += 2;
     if (fa.join(',') === fb.join(',')) score += 2;
     else if (fa.length && fb.length) {
-      const setA = {};
-      fa.forEach(function (s) { setA[s] = 1; });
+      const pairs = new Set(fa.slice(1).map((s, i) => fa[i] + '>' + s));
       let hit = 0;
-      fb.forEach(function (s) { if (setA[s]) hit += 1; });
-      score += 2 * (hit / Math.max(fa.length, fb.length));
+      fb.slice(1).forEach((s, i) => { if (pairs.has(fb[i] + '>' + s)) hit++; });
+      score += 2 * (hit / Math.max(fa.length - 1, fb.length - 1));
     }
     return weight ? score / weight : 0;
   }
@@ -5030,7 +5052,14 @@ const AIDesign = (function () {
     const experimentalHeroes = ['full-bleed', 'text-over-image', 'rail', 'mosaic', 'poster', 'product-first'];
     const heroes = mode === 'safe' ? safeHeroes : (mode === 'experimental' ? experimentalHeroes : freshHeroes);
 
-    const hero = pickVocab(heroes, seed, prior && prior.hero);
+    const history = Array.isArray(opts.history) ? opts.history : [];
+    const ranked = heroes.map(function (hero, index) {
+      const layout = HERO_VOCAB[hero].layout;
+      const count = history.filter(dna => dna.layout === layout).length;
+      const recent = history.slice(-3).some(dna => dna.layout === layout);
+      return { hero, score: count * 100 + (recent ? 1000 : 0) + (prior && prior.layout === layout ? 10000 : 0), tie: (index + heroes.length - seed % heroes.length) % heroes.length };
+    }).sort((a, b) => a.score - b.score || a.tie - b.tie);
+    const hero = history.length ? ranked[0].hero : pickVocab(heroes, seed, prior && prior.hero);
     const meta = HERO_VOCAB[hero] || HERO_VOCAB['split-screen'];
     const flowKeys = Object.keys(FLOW_VOCAB);
     let flowKey = meta.flowKey || pickVocab(flowKeys, seed + 3, prior && prior.flowKey);
@@ -5855,14 +5884,15 @@ const AIDesign = (function () {
       : 'fresh';
     const threshold = exploreThreshold(mode);
     const attempt = Math.max(0, (ctx.redesignAttempt | 0));
+    const historyKey = (ctx.historyKey || (typeof AI !== 'undefined' && AI.conversationScope ? AI.conversationScope() : 'more:ai:local')) + ':designs';
+    let history = [];
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(historyKey) || '[]');
+      if (Array.isArray(stored)) history = stored.filter(dna => dna && typeof dna.layout === 'string').slice(-12);
+    } catch (_) {}
 
     let priorDna = dnaFromElements(prior);
-    try {
-      if (!priorDna && typeof sessionStorage !== 'undefined') {
-        const raw = sessionStorage.getItem('more:ai:lastDNA');
-        if (raw) priorDna = JSON.parse(raw);
-      }
-    } catch (_) {}
+    if (!priorDna && history.length) priorDna = history[history.length - 1];
 
     let spec = fallbackSpec(clean);
     const canvasBrand = brandFromCanvas(prior);
@@ -5878,13 +5908,18 @@ const AIDesign = (function () {
     let built = null;
     let shots = null;
     let sim = 0;
-    for (let tryN = 0; tryN < 8; tryN++) {
+    const tried = [];
+    const recent = history.slice(mode === 'safe' ? -2 : -3);
+    for (let tryN = 0; tryN < 32; tryN++) {
       dna = planLayoutDNA({
         prior: priorDna,
+        history: history.concat(tried),
         mode: mode,
         attempt: attempt + tryN,
         brief: clean,
       });
+      tried.push(dna);
+      if (recent.some(previous => previous.layout === dna.layout)) continue;
       sim = priorDna ? dnaSimilarity(dna, priorDna) : 0;
       if (priorDna && sim >= threshold) {
         if (onStatus) onStatus('Rejected similar DNA (' + Math.round(sim * 100) + '%)…');
@@ -5929,6 +5964,7 @@ const AIDesign = (function () {
       const builtDna = dnaFromElements(built);
       const builtSim = priorDna && builtDna ? dnaSimilarity(builtDna, priorDna) : 0;
       if (priorDna && builtSim >= threshold) {
+        built = null;
         if (onStatus) onStatus('Built page too similar (' + Math.round(builtSim * 100) + '%) — trying another direction…');
         continue;
       }
@@ -5936,20 +5972,8 @@ const AIDesign = (function () {
       break;
     }
     if (!built || !dna) {
-      dna = planLayoutDNA({ prior: priorDna, mode: 'experimental', attempt: attempt + 3, brief: clean });
-      spec = applyLayoutDNA(spec, dna, clean);
-      const imgs = (shots && shots.images) || {};
-      built = dressMotion(buildPage(spec, {
-        width: width,
-        images: imgs,
-        breakpoints: bps,
-        page: {
-          name: 'Home', slug: 'home', kind: 'landing',
-          sections: dna.sectionFlow,
-          site: { pages: [{ slug: 'home', kind: 'landing' }], byKind: { landing: 'home', home: 'home' } },
-        },
-      }), {});
-      built = bindPhotosToElements(built, imgs);
+      if (typeof ctx.onLiveAbort === 'function') await ctx.onLiveAbort();
+      throw new Error('Could not find a distinct composition. Your previous design has been kept. Try another exploration mode.');
     }
 
     const page = {
@@ -5970,6 +5994,7 @@ const AIDesign = (function () {
     try {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.setItem('more:ai:lastDNA', JSON.stringify(dna));
+        sessionStorage.setItem(historyKey, JSON.stringify(history.concat(dna).slice(-12)));
         sessionStorage.setItem('more:ai:lastLayout', dna.layout);
         sessionStorage.setItem('more:ai:exploreMode', mode);
       }

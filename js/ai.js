@@ -834,8 +834,11 @@ Design guidelines to follow:
   function clearHistory() {
     _syncMemory();
     _chatHistory = []; _brief = ''; _redesignAttempt = 0;
+    try { sessionStorage.removeItem(_memoryKey + ':designs'); } catch (_) {}
     _saveMemory();
   }
+
+  function conversationScope() { _syncMemory(); return _memoryKey; }
 
   // ─────────────────────────────────────────────
   // UI — Floating Assistant Panel
@@ -1038,7 +1041,7 @@ Design guidelines to follow:
                 _setThinking(thinking, 'Planning a new composition…');
                 const priorEls = (ctx.elements || []).slice();
                 ctx.elements = priorEls;
-                const proposal = await AIDesign.differentDesign(text, ctx);
+                const proposal = await AIDesign.differentDesign(_brief || text, ctx);
                 if (proposal) proposal.brief = _brief || text;
                 thinking.remove();
                 _showProposal(proposal);
@@ -1516,6 +1519,7 @@ Design guidelines to follow:
   }
 
   function _resolveBrief() {
+    _syncMemory();
     const clean = typeof AIDesign !== 'undefined' && AIDesign.cleanDesignBrief
       ? AIDesign.cleanDesignBrief
       : function (b) { return String(b || '').trim(); };
@@ -1537,6 +1541,8 @@ Design guidelines to follow:
 
   async function _runDifferentDesign() {
     if (typeof AIDesign === 'undefined') return;
+    const pendingSend = document.getElementById('ai-send-btn');
+    if (pendingSend && pendingSend.disabled) return;
     const brief = _resolveBrief();
     const input = document.getElementById('ai-input');
     if (!brief) {
@@ -2553,7 +2559,7 @@ Design guidelines to follow:
     }
   }
 
-  return { init, cleanCode, chat, generateLayout, openScreenshotTool, toggleAssistant, clearHistory, conversationMessages };
+  return { init, cleanCode, chat, generateLayout, openScreenshotTool, toggleAssistant, clearHistory, conversationMessages, conversationScope };
 
 })();
 

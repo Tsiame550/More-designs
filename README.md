@@ -65,6 +65,11 @@ These limits can be adjusted on the server with `AI_PROVIDER_TIMEOUT_MS`,
 for an individual text request after 50 seconds. A design may use several text
 requests. Run timeout/fallback checks with `node scripts/test-ai-timeouts.js`.
 
+“Different design” remembers recent compositions per conversation and changes
+the page structure and section order before changing copy or photos. Safe mode
+uses a smaller layout vocabulary. Run repeated-generation regression checks
+with `node scripts/test-design-diversity.js`.
+
 ```bash
 # Geometry / boolean unit tests (no server)
 npm run test:geometry
