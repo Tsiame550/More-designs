@@ -967,6 +967,7 @@
         master.blocks.forEach(function (mb) {
           blocks.push(Object.assign({}, mb, {
             id: 'master-' + mb.id,
+            parentId: mb.parentId ? 'master-' + mb.parentId : null,
             fromMaster: true,
             locked: true,
             zIndex: (mb.zIndex || 1) - 100,
@@ -974,7 +975,7 @@
         });
       }
     }
-    return sortedBlocks({ blocks: blocks });
+    return sortedBlocks({ blocks: global.MegstudioLayers ? MegstudioLayers.effectiveBlocks(blocks) : blocks });
   }
 
   function applyTextStyle(block, styleId, doc) {
@@ -1116,19 +1117,35 @@
   }
 
   function ungroupBlocks(page, blockIds) {
-    if (!page || !blockIds || !blockIds.length) return;
-    const set = {};
-    blockIds.forEach(function (id) { set[id] = true; });
+    if (!page || !blockIds || !blockIds.length) return [];
+    const selected = new Set(blockIds);
+    const groups = (page.blocks || []).filter(function (b) {
+      return b.type === 'group' && selected.has(b.id) &&
+        !(global.MegstudioLayers && MegstudioLayers.layerState(page, b).locked);
+    });
+    const removed = new Map(groups.map(function (b) { return [b.id, b]; }));
+    const result = [];
     (page.blocks || []).forEach(function (b) {
-      if (set[b.id]) {
+      if (removed.has(b.id)) return;
+      if (removed.has(b.parentId)) {
+        let parent = b.parentId;
+        const visited = new Set();
+        while (removed.has(parent) && !visited.has(parent)) {
+          visited.add(parent);
+          parent = removed.get(parent).parentId;
+        }
+        b.parentId = parent || null;
+        b.groupId = b.parentId;
+        result.push(b.id);
+      } else if (!groups.length && selected.has(b.id) && !b.locked) {
         b.groupId = null;
         b.parentId = null;
+        result.push(b.id);
       }
     });
-    page.blocks = (page.blocks || []).filter(function (b) {
-      if (b.type !== 'group') return true;
-      return (page.blocks || []).some(function (c) { return c.parentId === b.id; });
-    });
+    page.blocks = (page.blocks || []).filter(function (b) { return !removed.has(b.id); });
+    if (global.MegstudioLayers) MegstudioLayers.reindexZ(page);
+    return result;
   }
 
   function getBleedSize(doc) {

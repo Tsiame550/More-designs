@@ -115,7 +115,7 @@
     const proof = opts.proofMode ? ' proof-block' : '';
     let inner = '';
     if (b.type === 'group') {
-      inner = '<div class="group-layer-fill" aria-hidden="true">Group</div>';
+      inner = '<div class="group-layer-fill" aria-hidden="true"></div>';
     } else if (b.type === 'barcode') {
       inner = global.MoreEan
         ? MoreEan.renderSvg(b.barcodeValue, { format: b.barcodeFormat })
@@ -206,7 +206,7 @@
       if (!opts.spread && !opts.hideSpreadSpans && doc && page && MegstudioData.getSpreadPair && MegstudioData.spreadSpanShift) {
         const pair = MegstudioData.getSpreadPair(doc, page.id);
         if (pair && pair[0] && pair[1] && pair[1].id === page.id) {
-          (pair[0].blocks || []).forEach(function (b) {
+          MegstudioData.getEffectiveBlocks(pair[0], doc).forEach(function (b) {
             if (!b.spreadSpan || b.layerHidden) return;
             const shift = MegstudioData.spreadSpanShift(b, pair[0].width);
             blocks.push(Object.assign({}, MegstudioData.resolveBlockProps(b, doc), shift));
@@ -225,7 +225,7 @@
       proofOverlay +
       approvalBadge +
       lockOverlay +
-      blocks.map(function (b) {
+      blocks.filter(function (b) { return !b.layerHidden; }).map(function (b) {
         return renderBlockHtml(b, {
           doc: doc,
           page: page,
@@ -301,7 +301,7 @@
       });
       const left = pages[0];
       const spine = global.MegstudioData && MegstudioData.SPREAD_SPINE != null ? MegstudioData.SPREAD_SPINE : 18;
-      const spans = (left.blocks || []).filter(function (b) { return b.spreadSpan && !b.layerHidden; });
+      const spans = MegstudioData.getEffectiveBlocks(left, opts.doc || {}).filter(function (b) { return b.spreadSpan && !b.layerHidden; });
       const overlay = spans.map(function (b) {
         const box = MegstudioData.visualSpreadBox(b, left.width, spine);
         const view = Object.assign({}, b, { x: box.x, width: box.width });
@@ -337,6 +337,15 @@
 
     function getPage() {
       return config.getPage && config.getPage();
+    }
+
+    function unavailable(block) {
+      if (!block) return true;
+      if (!global.MegstudioLayers) return block.locked || block.layerHidden || block.fromMaster;
+      const pages = config.getPages ? config.getPages() : [getPage()];
+      const page = pages.find(function (p) { return p && p.blocks && p.blocks.some(function (b) { return b.id === block.id; }); });
+      const state = MegstudioLayers.layerState(page || { blocks: [] }, block);
+      return state.hidden || state.locked;
     }
 
     function getSelectedIds() {
@@ -415,8 +424,15 @@
 
     function blocksForMove(primaryId) {
       const ids = getSelectedIds();
-      if (ids.indexOf(primaryId) >= 0 && ids.length > 1) return ids.slice();
-      return [primaryId];
+      const roots = ids.indexOf(primaryId) >= 0 && ids.length > 1 ? ids : [primaryId];
+      if (!global.MegstudioLayers) return roots.slice();
+      const pages = config.getPages ? config.getPages() : [getPage()];
+      return [].concat.apply([], pages.filter(Boolean).map(function (page) {
+        return MegstudioLayers.descendants(page, roots).filter(function (b) {
+          const state = MegstudioLayers.layerState(page, b);
+          return !state.locked && !state.hidden;
+        }).map(function (b) { return b.id; });
+      }));
     }
 
     function ensureGuides() {
@@ -515,6 +531,7 @@
       }
       (page.blocks || []).forEach(function (b) {
         if (b.id === block.id || skip.indexOf(b.id) >= 0) return;
+        if (global.MegstudioLayers ? MegstudioLayers.layerState(page, b).hidden : b.layerHidden) return;
         targetsX.push(b.x, b.x + b.width / 2, b.x + b.width);
         targetsY.push(b.y, b.y + b.height / 2, b.y + b.height);
       });
@@ -599,7 +616,7 @@
       }
 
       const b = getBlock(drag.id);
-      if (!b || b.locked) return;
+      if (unavailable(b)) return;
 
       if (drag.mode === 'move') {
         const dx = (e.clientX - drag.startX) / zoom;
@@ -620,7 +637,7 @@
         const offY = finalY - drag.oy;
         drag.moveIds.forEach(function (bid) {
           const blk = getBlock(bid);
-          if (!blk || blk.locked) return;
+          if (unavailable(blk)) return;
           const start = drag.starts[bid];
           if (!start) return;
           blk.x = Math.round(start.x + offX);
@@ -642,6 +659,19 @@
         b.y = snap(y, snapEnabled, step);
         b.width = snap(w, snapEnabled, step);
         b.height = snap(h, snapEnabled, step);
+        if (drag.children) {
+          const start = drag.groupStart;
+          const sx = b.width / start.width, sy = b.height / start.height;
+          drag.children.forEach(function (original) {
+            const child = getBlock(original.id);
+            child.x = b.x + (original.x - start.x) * sx;
+            child.y = b.y + (original.y - start.y) * sy;
+            child.width = original.width * sx;
+            child.height = original.height * sy;
+            if (original.fontSize != null) child.fontSize = original.fontSize * Math.min(sx, sy);
+            syncBlockNode(child);
+          });
+        }
         clearGuides();
         syncBlockNode(b);
         drag.moved = true;
@@ -653,6 +683,19 @@
         const py = (e.clientY - rect.top) / zoom;
         const angle = Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90;
         b.rotation = Math.round(angle);
+        if (drag.children) {
+          const radians = (b.rotation - drag.groupStart.rotation) * Math.PI / 180;
+          drag.children.forEach(function (original) {
+            const child = getBlock(original.id);
+            const dx = original.x + original.width / 2 - cx;
+            const dy = original.y + original.height / 2 - cy;
+            child.x = cx + dx * Math.cos(radians) - dy * Math.sin(radians) - original.width / 2;
+            child.y = cy + dx * Math.sin(radians) + dy * Math.cos(radians) - original.height / 2;
+            child.rotation = original.rotation + b.rotation - drag.groupStart.rotation;
+            syncBlockNode(child);
+          });
+          b.rotation = drag.groupStart.rotation;
+        }
         syncBlockNode(b);
         drag.moved = true;
       }
@@ -676,7 +719,7 @@
       const hits = [];
       if (page) {
         (page.blocks || []).forEach(function (blk) {
-          if (blk.fromMaster || blk.locked) return;
+          if (unavailable(blk)) return;
           const br = blk.x + blk.width;
           const bb = blk.y + blk.height;
           if (blk.x < box.r && br > box.l && blk.y < box.b && bb > box.t) hits.push(blk.id);
@@ -722,6 +765,10 @@
       }
       const finishedDrag = drag;
       if (finishedDrag && finishedDrag.moved && finishedDrag.mode !== 'shape-drag' && finishedDrag.mode !== 'shape-path' && config.onHistoryPush) {
+        if (global.MegstudioLayers) {
+          const pages = config.getPages ? config.getPages() : [getPage()];
+          pages.filter(Boolean).forEach(MegstudioLayers.syncGroupBounds);
+        }
         config.onHistoryPush();
       }
       drag = null;
@@ -745,7 +792,7 @@
       e.preventDefault();
       e.stopPropagation();
 
-      if (b.locked) {
+      if (unavailable(b)) {
         if (config.onSelect) config.onSelect(id, { additive: e.shiftKey, toggle: e.shiftKey });
         return;
       }
@@ -783,6 +830,15 @@
           oy: b.y,
           moved: false,
         };
+      }
+      if (b.type === 'group' && (drag.mode === 'resize' || drag.mode === 'rotate') && global.MegstudioLayers) {
+        const page = getPage();
+        drag.groupStart = { x: b.x, y: b.y, width: b.width, height: b.height, rotation: b.rotation || 0 };
+        drag.children = MegstudioLayers.descendants(page, [b.id]).filter(function (child) {
+          return child.id !== b.id && !unavailable(child);
+        }).map(function (child) {
+          return { id: child.id, x: child.x, y: child.y, width: child.width, height: child.height, rotation: child.rotation || 0, fontSize: child.fontSize };
+        });
       }
       document.addEventListener('mousemove', onMouseMove);
       document.addEventListener('mouseup', onMouseUp);
@@ -845,10 +901,10 @@
     function hitBlockAt(x, y) {
       const page = getPage();
       if (!page) return null;
-      const blocks = page.blocks || [];
+      const blocks = (page.blocks || []).slice().sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
       for (let i = blocks.length - 1; i >= 0; i--) {
         const blk = blocks[i];
-        if (!blk || blk.fromMaster || blk.locked) continue;
+        if (unavailable(blk)) continue;
         if (x >= blk.x && x <= blk.x + blk.width && y >= blk.y && y <= blk.y + blk.height) return blk.id;
       }
       return null;
@@ -858,7 +914,7 @@
       if (getTool() === 'hand') return;
       const node = e.currentTarget;
       const b = getBlock(node.dataset.id);
-      if (!b || b.locked || b.type === 'image' || b.type === 'divider') return;
+      if (unavailable(b) || b.type === 'image' || b.type === 'divider') return;
       if (b.type === 'shape' && !(global.MegstudioShapes && MegstudioShapes.acceptsText(b))) return;
       e.stopPropagation();
       startInlineEdit(node, b);

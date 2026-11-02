@@ -67,7 +67,7 @@
   }
 
   function buildTree(blocks) {
-    const nodes = {};
+    const nodes = Object.create(null);
     (blocks || []).forEach(function (b) {
       normalizeLayerFields(b);
       nodes[b.id] = { block: b, children: [] };
@@ -76,7 +76,7 @@
     (blocks || []).forEach(function (b) {
       const node = nodes[b.id];
       if (!node) return;
-      if (b.parentId && nodes[b.parentId]) nodes[b.parentId].children.push(node);
+      if (b.parentId && nodes[b.parentId] && b.parentId !== b.id && !isDescendant({ blocks: blocks }, b.id, b.parentId)) nodes[b.parentId].children.push(node);
       else roots.push(node);
     });
     function sortNodes(list) {
@@ -100,22 +100,21 @@
   function filterTree(nodes, query, blockLabelFn) {
     if (!query) return flattenTree(nodes);
     const q = query.toLowerCase();
-    const out = [];
     function walk(list, depth) {
+      const out = [];
       list.forEach(function (n) {
         const name = layerDisplayName(n.block, blockLabelFn).toLowerCase();
         const type = (n.block.type || '').toLowerCase();
         const match = name.indexOf(q) >= 0 || type.indexOf(q) >= 0;
-        const childMatches = [];
-        walk(n.children, depth + 1).forEach(function (x) { childMatches.push(x); });
+        const childMatches = walk(n.children, depth + 1);
         if (match || childMatches.length) {
           out.push({ node: n, depth: depth });
           childMatches.forEach(function (c) { out.push(c); });
         }
       });
+      return out;
     }
-    walk(nodes, 0);
-    return out;
+    return walk(nodes, 0);
   }
 
   function layerStyleCss(b) {
@@ -144,9 +143,13 @@
     if (!page || !blockIds || blockIds.length < 2) return null;
     const blocks = blockIds.map(function (id) {
       return (page.blocks || []).find(function (b) { return b.id === id; });
-    }).filter(Boolean);
+    }).filter(function (b) {
+      return b && !layerState(page, b).locked && !blockIds.some(function (id) {
+        return id !== b.id && isDescendant(page, id, b.id);
+      });
+    });
     if (blocks.length < 2) return null;
-    const bounds = boundsOfBlocks(blocks);
+    const bounds = boundsOfBlocks(descendants(page, blocks.map(function (b) { return b.id; })));
     const maxZ = blocks.reduce(function (m, b) { return Math.max(m, b.zIndex || 0); }, 0);
     const group = createBlock('group', {
       x: bounds.x,
@@ -154,6 +157,7 @@
       width: bounds.width,
       height: bounds.height,
       layerName: 'Group',
+      parentId: blocks.every(function (b) { return b.parentId === blocks[0].parentId; }) ? blocks[0].parentId : null,
       zIndex: maxZ,
     });
     page.blocks.push(group);
@@ -162,14 +166,57 @@
       b.parentId = gid;
       b.groupId = gid;
     });
+    reindexZ(page);
     return group;
   }
 
-  function reindexZ(page) {
-    const sorted = (page.blocks || []).slice().sort(function (a, b) {
-      return (a.zIndex || 0) - (b.zIndex || 0);
+  // Block coordinates stay in page space, including descendants of groups.
+  function descendants(page, ids) {
+    const selected = new Set(ids || []);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      (page.blocks || []).forEach(function (b) {
+        if (selected.has(b.parentId) && !selected.has(b.id)) {
+          selected.add(b.id);
+          changed = true;
+        }
+      });
+    }
+    return (page.blocks || []).filter(function (b) { return selected.has(b.id); });
+  }
+
+  function layerState(page, block) {
+    const byId = new Map((page.blocks || []).map(function (b) { return [b.id, b]; }));
+    const visited = new Set();
+    let hidden = false, locked = false;
+    let current = block;
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      hidden = hidden || !!current.layerHidden;
+      locked = locked || !!current.locked || !!current.fromMaster;
+      current = byId.get(current.parentId);
+    }
+    return { hidden: hidden, locked: locked };
+  }
+
+  function effectiveBlocks(blocks) {
+    const page = { blocks: blocks };
+    return blocks.map(function (b) {
+      const state = layerState(page, b);
+      return Object.assign({}, b, { layerHidden: state.hidden, locked: state.locked });
     });
-    sorted.forEach(function (b, i) { b.zIndex = i + 1; });
+  }
+
+  function reindexZ(page) {
+    function visit(nodes, out) {
+      nodes.slice().reverse().forEach(function (n) {
+        out.push(n.block);
+        visit(n.children, out);
+      });
+      return out;
+    }
+    visit(buildTree(page.blocks), []).forEach(function (b, i) { b.zIndex = i + 1; });
   }
 
   function reorderLayer(page, dragId, targetId, place) {
@@ -177,33 +224,93 @@
     const blocks = page.blocks || [];
     const drag = blocks.find(function (b) { return b.id === dragId; });
     const target = blocks.find(function (b) { return b.id === targetId; });
-    if (!drag || !target) return false;
+    if (!drag || !target || isDescendant(page, drag.id, target.id)) return false;
+    if (layerState(page, drag).locked || layerState(page, target).locked) return false;
+    const moving = descendants(page, [dragId]);
+    const movingIds = new Set(moving.map(function (b) { return b.id; }));
     const sorted = blocks.slice().sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
-    const without = sorted.filter(function (b) { return b.id !== dragId; });
-    const ti = without.findIndex(function (b) { return b.id === targetId; });
-    if (ti < 0) return false;
-    const insertAt = place === 'after' ? ti + 1 : ti;
-    without.splice(insertAt, 0, drag);
+    const without = sorted.filter(function (b) { return !movingIds.has(b.id); });
+    const targetIds = new Set(descendants(page, [targetId]).map(function (b) { return b.id; }));
+    const ti = place === 'after'
+      ? without.reduce(function (last, b, i) { return targetIds.has(b.id) ? i : last; }, -1) + 1
+      : without.findIndex(function (b) { return b.id === targetId; });
+    drag.parentId = target.parentId || null;
+    drag.groupId = drag.parentId;
+    without.splice.apply(without, [ti, 0].concat(sorted.filter(function (b) { return movingIds.has(b.id); })));
     without.forEach(function (b, i) { b.zIndex = i + 1; });
+    reindexZ(page);
     return true;
   }
 
   function nestUnder(childId, parentId, page) {
     const child = (page.blocks || []).find(function (b) { return b.id === childId; });
     const parent = (page.blocks || []).find(function (b) { return b.id === parentId; });
-    if (!child || !parent || child.id === parent.id) return false;
-    if (isDescendant(page, parent.id, child.id)) return false;
+    if (!child || !parent || parent.type !== 'group' || child.id === parent.id) return false;
+    if (layerState(page, child).locked || layerState(page, parent).locked) return false;
+    if (isDescendant(page, child.id, parent.id)) return false;
     child.parentId = parent.id;
+    child.groupId = parent.id;
+    parent.layerCollapsed = false;
+    reindexZ(page);
     return true;
   }
 
   function isDescendant(page, ancestorId, blockId) {
+    const visited = new Set();
     let cur = (page.blocks || []).find(function (b) { return b.id === blockId; });
-    while (cur && cur.parentId) {
+    while (cur && cur.parentId && !visited.has(cur.id)) {
+      visited.add(cur.id);
       if (cur.parentId === ancestorId) return true;
       cur = (page.blocks || []).find(function (b) { return b.id === cur.parentId; });
     }
     return false;
+  }
+
+  function transformGroup(page, group, props) {
+    if (group.type !== 'group') return;
+    const x = props.x != null ? props.x : group.x;
+    const y = props.y != null ? props.y : group.y;
+    const sx = props.width != null ? props.width / Math.max(1, group.width) : 1;
+    const sy = props.height != null ? props.height / Math.max(1, group.height) : 1;
+    descendants(page, [group.id]).forEach(function (b) {
+      if (b.id === group.id || layerState(page, b).locked) return;
+      b.x = x + (b.x - group.x) * sx;
+      b.y = y + (b.y - group.y) * sy;
+      b.width *= sx;
+      b.height *= sy;
+      if (b.fontSize != null && (sx !== 1 || sy !== 1)) b.fontSize *= Math.min(sx, sy);
+    });
+  }
+
+  function syncGroupBounds(page) {
+    const groups = (page.blocks || []).filter(function (b) { return b.type === 'group'; });
+    const done = new Set();
+    function update(group, visiting) {
+      if (done.has(group.id) || visiting.has(group.id)) return;
+      visiting.add(group.id);
+      const children = page.blocks.filter(function (b) { return b.parentId === group.id; });
+      children.filter(function (b) { return b.type === 'group'; }).forEach(function (b) { update(b, visiting); });
+      if (children.length) Object.assign(group, boundsOfBlocks(children));
+      visiting.delete(group.id);
+      done.add(group.id);
+    }
+    groups.forEach(function (g) { update(g, new Set()); });
+  }
+
+  function duplicateLayers(page, ids, cloneBlock) {
+    const sources = descendants(page, ids).sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+    const copies = sources.map(function (b) { return cloneBlock(b); });
+    const remap = new Map(sources.map(function (b, i) { return [b.id, copies[i].id]; }));
+    const topZ = Math.max.apply(null, [0].concat(page.blocks.map(function (b) { return b.zIndex || 0; })));
+    copies.forEach(function (b, i) {
+      b.parentId = remap.get(sources[i].parentId) || sources[i].parentId || null;
+      b.groupId = b.parentId;
+      b.zIndex = topZ + i + 1;
+      if (b.threadNext) b.threadNext = remap.get(b.threadNext) || null;
+    });
+    page.blocks.push.apply(page.blocks, copies);
+    reindexZ(page);
+    return ids.map(function (id) { return remap.get(id); }).filter(Boolean);
   }
 
   function snapshotBlock(b) {
@@ -273,6 +380,9 @@
 
   function renderLayerRow(b, depth, opts) {
     opts = opts || {};
+    const state = opts.page ? layerState(opts.page, b) : { hidden: b.layerHidden, locked: b.locked };
+    const inheritedLock = state.locked && !b.locked;
+    const inheritedHidden = state.hidden && !b.layerHidden;
     const selected = (opts.selectedIds || []).indexOf(b.id) >= 0;
     const color = labelColor(b.layerLabel);
     const dotStyle = color && color !== 'transparent' ? 'background:' + color : 'border:1px solid var(--border-md)';
@@ -280,25 +390,26 @@
     const isGroup = b.type === 'group';
     const name = esc(layerDisplayName(b, opts.blockLabelFn));
     const opacity = b.opacity != null ? Math.round(b.opacity * 100) : 100;
+    const typeIcon = { image: '▧', shape: '◇', divider: '—', barcode: '▥', table: '▦', chart: '▥' }[b.type] || 'T';
     return '<div class="layer-item' +
       (selected ? ' active' : '') +
-      (b.locked ? ' locked' : '') +
-      (b.layerHidden ? ' layer-hidden' : '') +
+      (state.locked ? ' locked' : '') +
+      (state.hidden ? ' layer-hidden' : '') +
       (isGroup ? ' layer-group' : '') +
-      '" data-id="' + esc(b.id) + '" data-depth="' + depth + '" draggable="true" style="padding-left:' + (6 + indent) + 'px">' +
-      '<button type="button" class="layer-eye" data-layer="visible" title="' + (b.layerHidden ? 'Show' : 'Hide') + '">' +
-      (b.layerHidden ? '○' : '●') + '</button>' +
+      '" role="treeitem" tabindex="0" aria-selected="' + selected + '" aria-level="' + (depth + 1) + (isGroup ? '" aria-expanded="' + !b.layerCollapsed : '') + '" aria-label="' + name + '" data-id="' + esc(b.id) + '" data-depth="' + depth + '" draggable="true" style="padding-left:' + (6 + indent) + 'px">' +
+      '<button type="button" class="layer-eye" data-layer="visible"' + (inheritedHidden ? ' disabled' : '') + ' title="' + (inheritedHidden ? 'Hidden by parent group' : b.layerHidden ? 'Show' : 'Hide') + '">' +
+      (state.hidden ? '○' : '●') + '</button>' +
       '<button type="button" class="layer-label-dot" data-layer="label" title="Color label" style="' + dotStyle + '"></button>' +
-      (isGroup ? '<span class="layer-folder">▾</span>' : '<span class="layer-type">' + esc(b.type) + '</span>') +
+      (isGroup ? '<button type="button" class="layer-folder" data-layer="collapse" aria-label="' + (b.layerCollapsed ? 'Expand group' : 'Collapse group') + '" aria-expanded="' + !b.layerCollapsed + '">' + (b.layerCollapsed ? '▸' : '▾') + '</button>' : '<span class="layer-type" title="' + esc(b.type) + '">' + typeIcon + '</span>') +
       '<span class="layer-label" data-layer="rename" title="Double-click to rename">' + name + '</span>' +
-      '<span class="layer-meta">' + opacity + '%</span>' +
+      (opacity < 100 ? '<span class="layer-meta">' + opacity + '%</span>' : '') +
       '<span class="layer-actions">' +
       '<button type="button" data-layer="up" title="Bring forward">▲</button>' +
       '<button type="button" data-layer="down" title="Send back">▼</button>' +
       '<button type="button" data-layer="nest" title="Nest selected under this">⊞</button>' +
       '<button type="button" data-layer="version" title="Version history">⏱</button>' +
-      '<button type="button" data-layer="lock" title="' + (b.locked ? 'Unlock' : 'Lock') + '">' +
-      (b.locked
+      '<button type="button" data-layer="lock"' + (inheritedLock ? ' disabled' : '') + ' title="' + (inheritedLock ? 'Locked by parent group' : b.locked ? 'Unlock' : 'Lock') + '">' +
+      (state.locked
         ? '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
         : '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 014.8-.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>') +
       '</button>' +
@@ -318,7 +429,7 @@
       return '<div class="empty-panel">No layers match your search.</div>';
     }
     return flat.map(function (row) {
-      return renderLayerRow(row.node.block, row.depth, opts);
+      return renderLayerRow(row.node.block, row.depth, Object.assign({}, opts, { page: page }));
     }).join('');
   }
 
@@ -327,9 +438,30 @@
     let dragId = null;
 
     container.querySelectorAll('.layer-item').forEach(function (node) {
+      node.addEventListener('keydown', function (e) {
+        if (e.target !== node) return;
+        if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].indexOf(e.key) >= 0) e.stopPropagation();
+        const rows = Array.from(container.querySelectorAll('.layer-item'));
+        const index = rows.indexOf(node);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const next = rows[index + (e.key === 'ArrowDown' ? 1 : -1)];
+          if (next) next.focus();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          const b = page.blocks.find(function (x) { return x.id === node.dataset.id; });
+          if (b && b.type === 'group') {
+            e.preventDefault();
+            b.layerCollapsed = e.key === 'ArrowLeft';
+            handlers.onCommit && handlers.onCommit();
+          }
+        }
+      });
       node.addEventListener('click', function (e) {
         if (e.target.closest('button')) return;
-        handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey);
+        handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey);
       });
       node.addEventListener('dblclick', async function (e) {
         const label = e.target.closest('[data-layer="rename"]');
@@ -346,6 +478,7 @@
       node.addEventListener('dragstart', function (e) {
         dragId = node.dataset.id;
         e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragId);
         node.classList.add('dragging');
       });
       node.addEventListener('dragend', function () {
@@ -367,13 +500,15 @@
         e.preventDefault();
         node.classList.remove('layer-drop-target');
         if (!dragId || dragId === node.dataset.id) return;
-        if (e.altKey) nestUnder(dragId, node.dataset.id, page);
-        else reorderLayer(page, dragId, node.dataset.id, 'before');
-        handlers.onCommit && handlers.onCommit();
+        const changed = e.altKey ? nestUnder(dragId, node.dataset.id, page)
+          : reorderLayer(page, dragId, node.dataset.id, e.clientY < node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2 ? 'after' : 'before');
+        if (changed) handlers.onCommit && handlers.onCommit();
       });
     });
 
     container.querySelectorAll('[data-layer]').forEach(function (btn) {
+      if (btn.dataset.layer === 'rename') return;
+      btn.setAttribute && btn.setAttribute('aria-label', btn.title || btn.getAttribute('aria-label') || btn.dataset.layer);
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         const id = btn.closest('.layer-item').dataset.id;
@@ -389,12 +524,18 @@
         } else if (act === 'lock') {
           b.locked = !b.locked;
           handlers.onCommit && handlers.onCommit();
-        } else if (act === 'up') {
-          b.zIndex = (b.zIndex || 1) + 1;
+        } else if (act === 'collapse') {
+          b.layerCollapsed = !b.layerCollapsed;
           handlers.onCommit && handlers.onCommit();
-        } else if (act === 'down') {
-          b.zIndex = Math.max(1, (b.zIndex || 1) - 1);
-          handlers.onCommit && handlers.onCommit();
+        } else if (act === 'up' || act === 'down') {
+          const siblings = page.blocks.filter(function (x) {
+            return (x.parentId || null) === (b.parentId || null);
+          }).sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+          const index = siblings.indexOf(b);
+          const target = siblings[index + (act === 'up' ? 1 : -1)];
+          if (target && reorderLayer(page, b.id, target.id, act === 'up' ? 'after' : 'before')) {
+            handlers.onCommit && handlers.onCommit();
+          }
         } else if (act === 'nest') {
           if (handlers.nestSelectionUnder) handlers.nestSelectionUnder(id);
         } else if (act === 'version') {
@@ -515,6 +656,12 @@
   }
 
   global.MegstudioLayers = {
+    transformGroup: transformGroup,
+    syncGroupBounds: syncGroupBounds,
+    descendants: descendants,
+    layerState: layerState,
+    effectiveBlocks: effectiveBlocks,
+    duplicateLayers: duplicateLayers,
     LABEL_COLORS: LABEL_COLORS,
     BLEND_MODES: BLEND_MODES,
     normalizeLayerFields: normalizeLayerFields,
@@ -532,4 +679,5 @@
     layerTools: layerTools,
     reindexZ: reindexZ,
   };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.MegstudioLayers;
 })(typeof window !== 'undefined' ? window : globalThis);

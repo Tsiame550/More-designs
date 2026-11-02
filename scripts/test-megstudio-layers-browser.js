@@ -1,0 +1,145 @@
+'use strict';
+
+// Exercise the real editor against an isolated in-memory file API.
+// No production credentials or user documents are accessed.
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+require('../js/megstudio-layers');
+require('../js/megstudio-data');
+const data = globalThis.MegstudioData;
+const root = path.resolve(__dirname, '..');
+const doc = data.createDocument('feature');
+doc.onboardingComplete = true;
+doc.pages = [data.createPage('Cover')];
+doc.pages[0].masterId = null;
+doc.pages[0].blocks = [
+  data.createBlock('headline', { id: 'headline', layerName: 'Cover headline', text: 'WORLD CLASS', x: 80, y: 100, width: 400, height: 100, zIndex: 1 }),
+  data.createBlock('body', { id: 'deck', layerName: 'Cover deck', text: 'Editorial craft', x: 80, y: 220, width: 300, height: 80, zIndex: 2 }),
+];
+let savedDoc = doc;
+let saves = 0;
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  if (req.method === 'OPTIONS') { res.end(); return; }
+  if (url.pathname === '/files/quality-test') {
+    if (req.method === 'PUT') {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      savedDoc = JSON.parse(body).data;
+      saves++;
+    }
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ file: { id: 'quality-test', kind: 'megstudio', name: 'Quality test', data: savedDoc, revision: saves + 1, updated_at: new Date().toISOString().replace('T', ' ').replace('Z', '') }, revision: saves + 1 }));
+    return;
+  }
+  const filename = path.resolve(root, '.' + decodeURIComponent(url.pathname));
+  if (filename.startsWith(root + path.sep) && fs.existsSync(filename) && fs.statSync(filename).isFile()) {
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[path.extname(filename)] || 'application/octet-stream');
+    res.end(fs.readFileSync(filename));
+    return;
+  }
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ user: { id: 'quality-user', name: 'Quality test' }, files: [], assets: [], kits: [], styles: [], notifications: [] }));
+});
+
+(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem('more_api_token', 'isolated-browser-test'));
+    // The app uses localhost:3001 for its API; route it to this test server.
+    await page.route('http://localhost:3001/**', async route => {
+      const url = new URL(route.request().url());
+      await route.continue({ url: 'http://127.0.0.1:' + port + url.pathname + url.search });
+    });
+    await page.goto('http://127.0.0.1:' + port + '/megstudio.html#file=quality-test');
+    await page.locator('#page-stage .block[data-id="headline"]').waitFor();
+    await page.locator('#sb-panel-trigger').click();
+    await page.locator('[data-rail-panel="layers"]').click();
+    const row = id => page.locator('#layer-list .layer-item[data-id="' + id + '"]');
+    await row('headline').locator('.layer-label').click();
+    assert.equal(await row('headline').getAttribute('aria-selected'), 'true', 'clicking a name selects its layer');
+    await row('deck').click({ modifiers: ['Control'] });
+    await page.locator('#btn-layer-group').click();
+    const group = page.locator('#layer-list .layer-group').first();
+    await group.waitFor();
+    const gid = await group.getAttribute('data-id');
+    assert.equal(await row(gid).getAttribute('aria-selected'), 'true', 'new group is selected');
+    await row(gid).locator('[data-layer="visible"]').click();
+    assert.equal(await page.locator('#page-stage .block[data-id="headline"]').count(), 0, 'hiding a group hides children');
+    await page.locator('#btn-undo').click();
+    await page.locator('#page-stage .block[data-id="headline"]').waitFor();
+    await page.locator('#btn-redo').click();
+    assert.equal(await page.locator('#page-stage .block[data-id="headline"]').count(), 0);
+    await row(gid).locator('[data-layer="visible"]').click();
+    await row(gid).locator('[data-layer="collapse"]').click();
+    assert.equal(await row('headline').count(), 0);
+    await page.locator('#sb-search').fill('Cover headline');
+    await row('headline').waitFor();
+    await page.locator('#sb-search').fill('');
+    await row(gid).locator('[data-layer="collapse"]').click();
+    // Arrow keys move a selected group and its children together.
+    await row(gid).locator('.layer-label').click();
+    await page.locator('#page-stage').evaluate(el => { el.tabIndex = -1; el.focus(); });
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Control+d');
+    assert.equal(await page.locator('#layer-list .layer-group').count(), 2, 'duplicate includes a new group');
+    assert.equal(await page.locator('#layer-list .layer-item').count(), 6, 'duplicate includes both children');
+    await page.locator('#btn-undo').click();
+    assert.equal(await page.locator('#layer-list .layer-group').count(), 1);
+    await row(gid).locator('.layer-label').click();
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    assert.equal(await page.locator('#layer-list .layer-item').count(), 6, 'copy/paste includes the group hierarchy');
+    await page.keyboard.press('Delete');
+    assert.equal(await page.locator('#layer-list .layer-item').count(), 3, 'delete removes the copied group and children');
+    await row(gid).locator('.layer-label').click();
+    await row(gid).locator('[data-layer="lock"]').click();
+    await page.locator('#page-stage').evaluate(el => { el.tabIndex = -1; el.focus(); });
+    await page.keyboard.press('Delete');
+    assert.equal(await page.locator('#layer-list .layer-item').count(), 3, 'locked group survives Delete');
+    await row(gid).locator('[data-layer="lock"]').click();
+    await page.waitForFunction(() => document.getElementById('save-status')?.textContent === 'Saved', null, { timeout: 10000 });
+    assert.ok(saves > 0, 'autosave sent a document');
+    const storedGroup = savedDoc.pages[0].blocks.find(b => b.id === gid);
+    assert.ok(storedGroup, 'saved document contains group');
+    assert.equal(savedDoc.pages[0].blocks.find(b => b.id === 'headline').parentId, gid);
+    assert.ok(savedDoc.pages[0].blocks.find(b => b.id === 'headline').x > 80, 'nudge moves the group headline');
+    assert.ok(savedDoc.pages[0].blocks.find(b => b.id === 'deck').x > 80, 'nudge moves the group deck');
+    await page.reload();
+    await page.locator('#page-stage .block[data-id="headline"]').waitFor();
+    assert.ok(savedDoc.pages[0].blocks.find(b => b.id === 'deck').parentId === gid);
+    await page.locator('#sb-panel-trigger').click();
+    await page.locator('[data-rail-panel="layers"]').click();
+    await row(gid).locator('.layer-label').click();
+    const beforeWidth = await page.locator('#page-stage .block[data-id="headline"]').evaluate(el => parseFloat(el.style.width));
+    const handle = page.locator('#page-stage .block[data-id="' + gid + '"] [data-handle="se"]');
+    const box = await handle.boundingBox();
+    assert.ok(box, 'group has a resize handle');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 48, box.y + box.height / 2 + 32, { steps: 5 });
+    await page.mouse.up();
+    const afterWidth = await page.locator('#page-stage .block[data-id="headline"]').evaluate(el => parseFloat(el.style.width));
+    assert.ok(afterWidth > beforeWidth, 'resizing a group resizes its headline');
+    await page.locator('#btn-undo').click();
+    assert.equal(await page.locator('#page-stage .block[data-id="headline"]').evaluate(el => parseFloat(el.style.width)), beforeWidth, 'one undo restores the group resize');
+    if (process.env.MEGSTUDIO_SCREENSHOT) await page.screenshot({ path: process.env.MEGSTUDIO_SCREENSHOT, fullPage: true });
+    assert.deepEqual(errors, [], 'no uncaught editor errors');
+    console.log('Megstudio browser: name selection, multi-select, grouping, inherited visibility, undo/redo, duplicate, copy/paste, protected deletion, group resizing, search and save/reload passed');
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

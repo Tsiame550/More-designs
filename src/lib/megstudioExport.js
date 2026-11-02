@@ -3,6 +3,8 @@
  */
 'use strict';
 
+const MegstudioLayers = require('../../js/megstudio-layers');
+
 const MoreEan = require('../../js/ean13.js');
 
 function esc(s) {
@@ -53,13 +55,14 @@ function getEffectiveBlocks(page, doc) {
       master.blocks.forEach(function (mb) {
         blocks.push(Object.assign({}, mb, {
           id: 'master-' + mb.id,
+          parentId: mb.parentId ? 'master-' + mb.parentId : null,
           fromMaster: true,
           zIndex: (mb.zIndex || 1) - 100,
         }));
       });
     }
   }
-  return sortedBlocks({ blocks: blocks });
+  return sortedBlocks({ blocks: MegstudioLayers.effectiveBlocks(blocks) });
 }
 
 function blockStyle(b) {
@@ -597,7 +600,7 @@ function buildPrintDocumentHtml(doc, title, baseUrl, opts) {
 
 function buildEpubChapterHtml(page, doc, index) {
   const blocks = getEffectiveBlocks(page, doc);
-  const body = blocks.filter(function (b) { return b.type !== 'image' || b.src; }).map(function (b) {
+  const body = blocks.filter(function (b) { return !b.layerHidden && b.type !== 'group' && (b.type !== 'image' || b.src); }).map(function (b) {
     const rb = resolveBlockProps(b, doc);
     if (rb.articleStats) return '<p class="meta read-stats">' + esc(statsBadgeText(page)) + '</p>';
     if (rb.type === 'headline' || rb.type === 'masthead') return '<h1>' + esc(rb.text || '') + '</h1>';

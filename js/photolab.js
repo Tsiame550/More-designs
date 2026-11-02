@@ -53,6 +53,15 @@
   let spotPreviewUrl = '';
   let spotPreviewKey = '';
 
+  const embeddedSession = new URLSearchParams(location.hash.slice(1)).get('embedded');
+  const isEmbedded = !!embeddedSession && window.parent !== window;
+  function embeddedMessage(type, result) {
+    if (!isEmbedded) return false;
+    window.parent.postMessage({ type: type, session: embeddedSession, result: result }, location.origin);
+    return true;
+  }
+  if (isEmbedded) document.documentElement.classList.add('pl-is-embedded');
+
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '');
     const parts = {};
@@ -2006,7 +2015,7 @@
     return d.asset;
   }
 
-  async function sourceForBake() {
+  async function sourceForBake(lossless) {
     let src = doc.src;
     if (!isVideo() && doc.spots && doc.spots.length && moreImageOps.healSpots) {
       src = await moreImageOps.healSpots(src, doc.spots);
@@ -2019,7 +2028,7 @@
         : await moreImageOps.removeBackground(src, bg.tolerance, bg.edge);
     }
     const crop = !isVideo() && normalizeCrop(doc.crop);
-    if (crop) src = await moreImageOps.bakeCrop(src, crop, doc.background ? 'image/png' : 'image/jpeg');
+    if (crop) src = await moreImageOps.bakeCrop(src, crop, lossless || doc.background ? 'image/png' : 'image/jpeg');
     return src;
   }
 
@@ -3249,6 +3258,41 @@
     }
   });
 
+  const selectArea = document.getElementById('btn-select-area');
+  if (selectArea) selectArea.addEventListener('click', async function () {
+    if (!doc || !doc.src || isVideo()) { el.status.textContent = 'Open a still photo to select an area'; return; }
+    selectArea.disabled = true;
+    let previewUrl = '';
+    try {
+      const source = await sourceForBake(true);
+      const blob = await moreImageOps.bakePixels(source, Object.assign({}, doc.filters || {}, { _png: true, mask: normalizeMask(doc.mask) }), 'image/png');
+      previewUrl = URL.createObjectURL(blob);
+      await PhotoLabSelection.open({
+        src: previewUrl,
+        onApply: async function (editedBlob) {
+          const asset = await uploadBlob(editedBlob, 'selected-area.png');
+          pushHistory();
+          clearBgPreview();
+          doc.src = asset.url;
+          doc.assetId = asset.id || '';
+          doc.filters = defaultFilters();
+          doc.crop = null;
+          doc.mask = null;
+          doc.background = null;
+          doc.spots = [];
+          if (el.canvas) el.canvas.dataset.shown = '';
+          render();
+          scheduleSave();
+        },
+      });
+    } catch (error) {
+      el.status.textContent = error.message || 'Could not open area selection';
+    } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      selectArea.disabled = false;
+    }
+  });
+
   if (el.btnReturn) {
     el.btnReturn.addEventListener('click', async function () {
       if (!returnCtx || !returnCtx.returnHref) return;
@@ -3290,12 +3334,13 @@
           } catch (_) {}
         }
         if (window.PhotoLabHandoff) {
-          PhotoLabHandoff.writeResult(asset, {
+          const result = PhotoLabHandoff.writeResult(asset, {
             marks: normalizeMarks(doc.marks),
             poster: posterUrl,
             width: frameW,
             height: frameH,
           });
+          if (embeddedMessage('more:photolab-apply', result)) return;
         }
         location.href = returnCtx.returnHref;
       } catch (e) {
@@ -3776,6 +3821,7 @@
   });
 
   document.getElementById('btn-back').addEventListener('click', function () {
+    if (embeddedMessage('more:photolab-cancel')) return;
     if (returnCtx && returnCtx.returnHref) {
       location.href = returnCtx.returnHref;
       return;
@@ -3802,6 +3848,7 @@
       };
     }
     applyReturnUi();
+    if (isEmbedded && el.btnReturn) el.btnReturn.textContent = 'Apply to layout';
     mountRecentAssets();
     if (!hash.file) { location.href = 'dashboard.html#photolab'; return; }
     if (window.moreLoad) moreLoad.boot(null, 'Opening photo…');

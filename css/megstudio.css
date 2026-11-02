@@ -723,3 +723,21 @@ textarea.meg-inspect-input{min-height:120px;line-height:1.45}
 .matte-tools{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:12px}
 .matte-tools .matte-mode[aria-pressed="true"]{background:#111;color:#fff}
 .matte-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Editorial layers: keep long names readable and expose controls to keyboard users. */
+.layer-item{position:relative;min-height:34px;flex-wrap:wrap;column-gap:5px;font-size:11px}
+.layer-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.layer-item .layer-eye,.layer-item .layer-folder{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:transparent;color:var(--text-2);cursor:pointer}
+.layer-item .layer-label{flex-basis:60px}
+.layer-item .layer-meta{margin-left:auto}
+.layer-item .layer-actions{display:none;flex-basis:100%;justify-content:flex-end;gap:5px;opacity:1;padding-top:4px}
+.layer-item.active .layer-actions,.layer-item:focus-within .layer-actions{display:flex}
+.layer-item .layer-actions button{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-2)}
+.layer-item button:hover{background:var(--accent-dim);color:var(--accent-text)}
+.layer-item button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (pointer:coarse){.layer-item .layer-actions{display:flex}.layer-item .layer-actions button,.layer-item .layer-eye,.layer-item .layer-folder{min-width:32px;min-height:32px}}
+
+.layer-item .layer-type{width:20px;text-align:center;font-size:12px;text-transform:none}
+.layer-item button:disabled{cursor:default;opacity:.45}
+.block.layer-group-block{background:transparent!important;border-color:transparent}
+.block.layer-group-block.selected{border:1px dashed var(--accent)}

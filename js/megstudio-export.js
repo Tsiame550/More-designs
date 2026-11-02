@@ -167,9 +167,9 @@
 
   function buildEpubHtml(doc, title) {
     const chapters = (doc.pages || []).map(function (p, i) {
-      const blocks = global.MegstudioData ? MegstudioData.sortedBlocks(p) : (p.blocks || []);
+      const blocks = global.MegstudioData ? MegstudioData.getEffectiveBlocks(p, doc) : (p.blocks || []);
       const body = blocks.filter(function (b) {
-        return b.type !== 'image' || b.src;
+        return !b.layerHidden && b.type !== 'group' && (b.type !== 'image' || b.src);
       }).map(function (b) {
         if (b.type === 'headline' || b.type === 'masthead') return '<h1>' + esc(b.text || '') + '</h1>';
         if (b.type === 'subhead' || b.type === 'deck') return '<h2>' + esc(b.text || '') + '</h2>';
@@ -213,7 +213,7 @@
     if (global.MegstudioData && doc && MegstudioData.getSpreadPair && MegstudioData.spreadSpanShift) {
       const pair = MegstudioData.getSpreadPair(doc, p.id);
       if (pair && pair[0] && pair[1] && pair[1].id === p.id) {
-        (pair[0].blocks || []).forEach(function (b) {
+        MegstudioData.getEffectiveBlocks(pair[0], doc).forEach(function (b) {
           if (!b.spreadSpan || b.layerHidden) return;
           const shift = MegstudioData.spreadSpanShift(b, pair[0].width);
           blocks.push(Object.assign({}, b, shift));

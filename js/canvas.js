@@ -3525,6 +3525,7 @@ const Canvas = (function () {
         return;
       }
       try {
+        if (el && el.type === 'image' && el.locked) throw new Error('Unlock the image before editing');
         const fileId = await _ensureDesignFileForPhotoLab();
         if (!fileId) {
           if (typeof UI !== 'undefined') UI.showToast('Could not save this design');
@@ -3535,6 +3536,28 @@ const Canvas = (function () {
         }
         const isSlot = !(el && el.type === 'image') && htmlImage;
         await PhotoLabHandoff.open({
+          embedded: !(el && el.type === 'video'),
+          onApply: async function (result) {
+            if (isSlot && htmlImage.slot && window.TemplateImages && TemplateImages.replaceSlot) {
+              TemplateImages.replaceSlot(htmlImage.slot, result.src);
+            } else if (isSlot) {
+              const html = State.get('rawPageHtml') || '';
+              if (!html.includes(src)) throw new Error('The image changed while PhotoLab was open');
+              const next = html.split(src).join(result.src);
+              if (State.pushHistory) State.pushHistory();
+              State.set('rawPageHtml', next);
+              const pg = State.getActivePage && State.getActivePage();
+              if (pg) pg.rawPageHtml = next;
+            } else {
+              const current = State.getElement(el.id);
+              if (!current || current.src !== src) throw new Error('The image changed while PhotoLab was open');
+              if (current.locked) throw new Error('Unlock the image before applying edits');
+              State.updateElement(el.id, { src: result.src, photolabFile: result.photoFile });
+            }
+            Canvas.renderAll();
+            if (typeof API !== 'undefined' && API.cloudSave) await API.cloudSave.push();
+            if (typeof UI !== 'undefined') UI.showToast('Photo updated');
+          },
           src: src,
           fileId: (el && el.photolabFile) || '',
           name: (el && el.label) || 'Photo',

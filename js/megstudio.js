@@ -429,16 +429,19 @@
       return;
     }
     pushHistory();
-    MegstudioData.groupBlocks(page, selectedBlockIds);
+    const groupId = MegstudioData.groupBlocks(page, selectedBlockIds);
+    if (!groupId) { setSaveStatus('', 'Select 2+ unlocked blocks to group'); return; }
+    setSelection(groupId);
     commitChange();
-    setSaveStatus('', 'Grouped ' + selectedBlockIds.length + ' blocks');
+    setSaveStatus('', 'Group created');
   }
 
   function ungroupSelection() {
     const page = blocksPage();
     if (!page || !selectedBlockIds.length) return;
     pushHistory();
-    MegstudioData.ungroupBlocks(page, selectedBlockIds);
+    const released = MegstudioData.ungroupBlocks(page, selectedBlockIds);
+    setSelection(released);
     commitChange();
     setSaveStatus('', 'Ungrouped');
   }
@@ -574,9 +577,9 @@
       currentPageId = doc.pages[0] && doc.pages[0].id;
     }
     const page = currentPage();
-    if (page && selectedBlockId && !page.blocks.some(function (b) { return b.id === selectedBlockId; })) {
-      selectedBlockId = null;
-    }
+    setSelection(page ? selectedBlockIds.filter(function (id) {
+      return page.blocks.some(function (b) { return b.id === id; });
+    }) : null);
     syncSelectors();
     renderAll();
     scheduleSave();
@@ -588,6 +591,9 @@
   function redo() { if (history.index >= history.stack.length - 1) return; history.index++; applyHistory(); }
 
   function commitChange(recordHistory) {
+    if (window.MegstudioLayers && doc) {
+      (doc.pages || []).concat(doc.masters || []).forEach(MegstudioLayers.syncGroupBounds);
+    }
     if (recordHistory !== false) pushHistory();
     collabDirty = true;
     if (window.MegstudioEditorial) MegstudioEditorial.syncArticleStatsBadges(doc);
@@ -742,7 +748,20 @@
     if (!block || !block.src || !fileId || !window.PhotoLabHandoff) return;
     try {
       await save();
+      const originalSrc = block.src;
       await PhotoLabHandoff.open({
+        embedded: true,
+        onApply: function (result) {
+          const current = findBlockAnywhere(block.id);
+          if (!current || current.src !== originalSrc) throw new Error('The image changed while PhotoLab was open. Reopen it to edit the current image.');
+          const page = blocksPage();
+          if (window.MegstudioLayers && MegstudioLayers.layerState(page, current).locked) throw new Error('Unlock the image before applying edits.');
+          current.src = result.poster || result.src;
+          current.photolabFile = result.photoFile;
+          current.crop = null;
+          commitChange();
+          setSaveStatus('', 'Photo updated');
+        },
         src: block.src,
         fileId: block.photolabFile || '',
         name: block.layerName || fileName || 'Photo',
@@ -1358,9 +1377,7 @@
       },
       onHistoryPush: pushHistory,
       onDragEnd: function () {
-        renderProps();
-        if (sidebarTab === 'layers') renderLayerList();
-        scheduleSave();
+        commitChange();
       },
     });
   }
@@ -1676,6 +1693,10 @@
       el.layerList.innerHTML = '<div class="empty-panel">Layer module not loaded.</div>';
       return;
     }
+    const focused = document.activeElement;
+    const focusedRow = focused && focused.closest && focused.closest('#layer-list .layer-item');
+    const focusId = focusedRow && focusedRow.dataset.id;
+    const focusAction = focused && focused.dataset && focused.dataset.layer;
     const q = sidebarTab === 'layers' ? sidebarSearch.trim() : '';
     el.layerList.innerHTML = MegstudioLayers.renderLayerListHtml(page, {
       search: q,
@@ -1712,6 +1733,13 @@
         });
       },
     });
+    if (focusId) {
+      const row = Array.from(el.layerList.querySelectorAll('.layer-item')).find(function (node) { return node.dataset.id === focusId; });
+      if (row) {
+        const control = focusAction && Array.from(row.querySelectorAll('[data-layer]')).find(function (node) { return node.dataset.layer === focusAction; });
+        (control || row).focus({ preventScroll: true });
+      }
+    }
   }
 
   async function renderAssetList() {
@@ -2544,7 +2572,16 @@
 
   function patchBlock(b, props, record, opts) {
     opts = opts || {};
+    const page = blocksPage();
+    if (window.MegstudioLayers && page) {
+      if (MegstudioLayers.layerState(page, b).locked && Object.keys(props).some(function (key) { return key !== 'locked' && key !== 'layerHidden'; })) {
+        setSaveStatus('', 'Unlock this layer or its group before editing');
+        return;
+      }
+      MegstudioLayers.transformGroup(page, b, props);
+    }
     Object.assign(b, props);
+    if (window.MegstudioLayers && page) MegstudioLayers.syncGroupBounds(page);
     if (b.componentId && window.MegstudioLayout) {
       MegstudioLayout.pushComponentEdits(doc, b);
     }
@@ -3305,7 +3342,8 @@
     const imageHtml = b.type === 'image'
       ? '<div class="prop"><label>Image URL</label><input id="prop-src" type="url" value="' + esc(b.src || '') + '" placeholder="https://…"/>' +
         '<button type="button" class="tb-btn upload-btn" id="prop-upload">Upload</button>' +
-        '<button type="button" class="tb-btn upload-btn" id="prop-pick-asset">From library</button></div>' +
+        '<button type="button" class="tb-btn upload-btn" id="prop-pick-asset">From library</button>' +
+        '<button type="button" class="tb-btn upload-btn" id="prop-img-photolab">Edit photo · PhotoLab</button></div>' +
         '<div class="prop"><label>Fit</label><select id="prop-fit">' +
         ['cover', 'contain', 'fill'].map(function (f) {
           return '<option value="' + f + '"' + ((b.objectFit || 'cover') === f ? ' selected' : '') + '>' + f + '</option>';
@@ -3645,6 +3683,7 @@
       const blur = parseInt(e.target.value, 10) || 0;
       patchBlock(b, blur ? { shadowBlur: blur, shadowY: 6 } : { shadowBlur: 0, shadowY: 0 });
     });
+    el.props.querySelector('#prop-img-photolab') && el.props.querySelector('#prop-img-photolab').addEventListener('click', function () { editBlockInPhotoLab(b); });
     el.props.querySelector('#prop-img-crop') && el.props.querySelector('#prop-img-crop').addEventListener('click', function () {
       runMagazineTool('img-crop');
     });
@@ -4151,14 +4190,16 @@
     if (!page || !b) return;
     const copies = selectedBlockIds.length > 1 && selectedBlockIds.indexOf(b.id) >= 0
       ? selectedBlocks() : [b];
-    const newIds = [];
-    copies.forEach(function (src) {
-      const copy = MegstudioData.cloneBlock(src);
-      copy.groupId = null;
-      copy.zIndex = MegstudioData.nextZIndex(page);
-      page.blocks.push(copy);
-      newIds.push(copy.id);
-    });
+    const newIds = window.MegstudioLayers
+      ? MegstudioLayers.duplicateLayers(page, copies.map(function (b) { return b.id; }), MegstudioData.cloneBlock)
+      : copies.map(function (src) {
+        const copy = MegstudioData.cloneBlock(src);
+        copy.parentId = null;
+        copy.groupId = null;
+        copy.zIndex = MegstudioData.nextZIndex(page);
+        page.blocks.push(copy);
+        return copy.id;
+      });
     setSelection(newIds.length === 1 ? newIds[0] : newIds);
     commitChange();
   }
@@ -4180,17 +4221,38 @@
     const page = blocksPage();
     if (!page || !selectedBlockIds.length) return;
     const remove = {};
-    selectedBlockIds.forEach(function (id) { remove[id] = true; });
+    const targets = window.MegstudioLayers ? MegstudioLayers.descendants(page, selectedBlockIds) : selectedBlocks();
+    targets.forEach(function (b) {
+      const locked = window.MegstudioLayers ? MegstudioLayers.layerState(page, b).locked : b.locked;
+      if (!locked) remove[b.id] = true;
+    });
+    // A protected descendant keeps its ancestor group intact.
+    targets.forEach(function (b) {
+      if (remove[b.id]) return;
+      let parent = b.parentId;
+      const visited = new Set();
+      while (parent && !visited.has(parent)) {
+        visited.add(parent);
+        delete remove[parent];
+        const block = page.blocks.find(function (x) { return x.id === parent; });
+        parent = block && block.parentId;
+      }
+    });
+    if (!Object.keys(remove).length) {
+      setSaveStatus('', 'Unlock the selection before deleting');
+      return;
+    }
     page.blocks = page.blocks.filter(function (x) { return !remove[x.id]; });
     setSelection(null);
     commitChange();
   }
 
   function nudgeBlock(dx, dy) {
-    const blocks = selectedBlocks();
+    const page = blocksPage();
+    const blocks = window.MegstudioLayers && page ? MegstudioLayers.descendants(page, selectedBlockIds) : selectedBlocks();
     if (!blocks.length) return;
     blocks.forEach(function (b) {
-      if (b.locked) return;
+      if (window.MegstudioLayers ? MegstudioLayers.layerState(page, b).locked : b.locked) return;
       b.x = MegstudioEditor.snap(b.x + dx, snapToGrid, MegstudioEditor.GRID_SIZE);
       b.y = MegstudioEditor.snap(b.y + dy, snapToGrid, MegstudioEditor.GRID_SIZE);
     });
@@ -4311,19 +4373,46 @@
   }
 
   function copyBlock() {
-    const b = selectedBlock();
-    if (!b) return;
-    clipboard = cloneDoc(b);
+    const page = blocksPage();
+    if (!page || !selectedBlockIds.length) return;
+    const blocks = window.MegstudioLayers ? MegstudioLayers.descendants(page, selectedBlockIds) : selectedBlocks();
+    const ids = new Set(blocks.map(function (b) { return b.id; }));
+    clipboard = {
+      rootIds: selectedBlockIds.filter(function (id) { return ids.has(id); }),
+      blocks: cloneDoc(blocks).map(function (b) {
+        if (!ids.has(b.parentId)) { b.parentId = null; b.groupId = null; }
+        return b;
+      }),
+    };
   }
 
   function pasteBlock() {
     if (!clipboard) return;
     const page = blocksPage();
     if (!page) return;
-    const copy = MegstudioData.cloneBlock(clipboard, { x: 24, y: 24 });
-    copy.zIndex = MegstudioData.nextZIndex(page);
-    page.blocks.push(copy);
-    selectedBlockId = copy.id;
+    if (window.MegstudioLayers) {
+      const source = { blocks: cloneDoc(clipboard.blocks) };
+      const originalIds = new Set(source.blocks.map(function (b) { return b.id; }));
+      const ids = MegstudioLayers.duplicateLayers(source, clipboard.rootIds, function (b) {
+        return MegstudioData.cloneBlock(b, { x: 24, y: 24 });
+      });
+      source.blocks.filter(function (b) { return !originalIds.has(b.id); }).forEach(function (b) {
+        b.zIndex = MegstudioData.nextZIndex(page);
+        page.blocks.push(b);
+      });
+      MegstudioLayers.reindexZ(page);
+      setSelection(ids);
+    } else {
+      const ids = clipboard.blocks.map(function (b) {
+        const copy = MegstudioData.cloneBlock(b, { x: 24, y: 24 });
+        copy.parentId = null;
+        copy.groupId = null;
+        copy.zIndex = MegstudioData.nextZIndex(page);
+        page.blocks.push(copy);
+        return copy.id;
+      });
+      setSelection(ids);
+    }
     commitChange();
   }
 
@@ -4332,13 +4421,14 @@
     const b = selectedBlock();
     if (!page || !b) return;
     const m = page.margin || 56;
-    if (mode === 'left') b.x = m;
-    else if (mode === 'center') b.x = Math.round((page.width - b.width) / 2);
-    else if (mode === 'right') b.x = page.width - m - b.width;
-    else if (mode === 'top') b.y = m;
-    else if (mode === 'middle') b.y = Math.round((page.height - b.height) / 2);
-    else if (mode === 'bottom') b.y = page.height - m - b.height;
-    commitChange();
+    const props = {};
+    if (mode === 'left') props.x = m;
+    else if (mode === 'center') props.x = Math.round((page.width - b.width) / 2);
+    else if (mode === 'right') props.x = page.width - m - b.width;
+    else if (mode === 'top') props.y = m;
+    else if (mode === 'middle') props.y = Math.round((page.height - b.height) / 2);
+    else if (mode === 'bottom') props.y = page.height - m - b.height;
+    patchBlock(b, props);
   }
 
   function renderAll() {
