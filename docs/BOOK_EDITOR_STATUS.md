@@ -11,7 +11,8 @@ are still required. “Partial” is intentionally conservative for compound req
   item inspector, filter, breadcrumbs. Keyboard-accessible Move supplements drag/drop.
 - **Plan:** synopses, statuses, targets, POV, optional beat overlays; cards or compact rows.
 - **Story Bible:** typed entries, custom types, character/world fields, scene links and
-  reverse references. Structured relationship graphs and entity images remain incomplete.
+  reverse references, reference images and typed directional relationships. Interactive
+  relationship graphs and map editing remain incomplete.
 - **Research:** separate notes, source URLs/captured text, tags, scene links and file attachments.
 - **Progress:** manuscript/daily/session goals, deadline projection and writing activity.
 - **Revision:** per-item snapshots, comparison, recoverable restore, ranged local comments,
@@ -80,8 +81,10 @@ unverified provider-wide privacy guarantee is made.
 - Customizable colored labels, complete per-session statistics and streaks need work.
   Structural undo is now available for 30 operations with newer-edit guards; it does
   not merge later prose edits across a reverted split or merge.
-- Rich structured relationships, entity images/maps, consistency checking, saved
-  collections, timeline and freeform planning board are not complete.
+- Typed relationships, entity reference images, saved criteria filters, a dated/manual
+  timeline and bounded reference consistency reports now have working paths. See
+  [BOOK_AUTHOR_TOOLS.md](BOOK_AUTHOR_TOOLS.md). Interactive graphs/map editing, freeform
+  spatial planning and semantic plot/fact reasoning are not implemented.
 - Project-native cloud sync, comments permissions/co-editing, mobile capture/dictation,
   encryption and branch-merge/conflict-resolution UI are not implemented.
 - Reader exports now include bundled licensed font embedding in PDF/EPUB, tested
@@ -96,8 +99,10 @@ unverified provider-wide privacy guarantee is made.
   and transactional creation. See [BOOK_IMPORTS.md](BOOK_IMPORTS.md). Complex Word/RTF
   layout, source revision/comment history and broader Scrivener compatibility remain
   incomplete; this is not a universal lossless interchange implementation.
-- Spell/grammar capabilities partly rely on the browser/legacy editor. Custom dictionary,
-  smart typography coverage, focus modes, split editor, sprints and TTS remain partial.
+- Local English (US) vocabulary/custom dictionary reports, mechanical grammar/style
+  checks, optional live/preview punctuation and focus/typewriter controls now exist.
+  Native spelling uses its separate browser dictionary. Full multilingual/contextual
+  grammar, advanced typography, split editor, sprints and TTS remain incomplete.
 
 ## Evidence
 
@@ -105,6 +110,9 @@ unverified provider-wide privacy guarantee is made.
 copy, stale-write recovery, compile exclusions/style preservation, attachment archive
 roundtrip/CRC checks, EPUB package checks, and 500,000-word cursor-search timing.
 `test-writer-project-ui.js`: application-level project workflow and reload tests.
+`test-writer-author.js`: local dictionary/grammar, guarded/snapshotted corrections,
+rich-text/comment-safe punctuation and undo, focus controls, images/relations, saved
+views, timeline/reference reports and archive restore with no provider calls.
 `test-writer-import.js`: compressed DOCX/Scrivener fixtures, Markdown/TXT/RTF, Unicode,
 chapter/scene detection, mark offsets, source retention/archive roundtrip, ZIP guards,
 transaction rollback and preview/cancel/create/reload with the original book retained.

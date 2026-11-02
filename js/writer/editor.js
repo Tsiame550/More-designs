@@ -1045,7 +1045,9 @@ const WriterEditor = (() => {
       p.className = styleClass(block);
       p.setAttribute('data-block', block.id);
       p.setAttribute('contenteditable', 'true');
-      p.setAttribute('spellcheck', 'true');
+      const writing = opts.getWritingPreferences ? opts.getWritingPreferences() : {};
+      p.setAttribute('spellcheck', writing.nativeSpelling === false ? 'false' : 'true');
+      if (writing.language) p.lang = writing.language;
       if (block.type === 'heading') {
         const anchor = (typeof WriterToc !== 'undefined' && WriterToc.slug)
           ? WriterToc.slug(block.text, block.id)
@@ -1877,6 +1879,14 @@ const WriterEditor = (() => {
     }
 
     function bind() {
+      host.addEventListener('beforeinput', function (event) {
+        if (!opts.getWritingPreferences || !opts.getWritingPreferences().smartPunctuation || typeof WriterWriting === 'undefined' || event.isComposing || event.inputType !== 'insertText' || !event.data || event.data.length !== 1 || typeof WriterTrack !== 'undefined' && WriterTrack.isEnabled(state.doc)) return;
+        const element = event.target.closest?.('[data-block][contenteditable=true]'), range = selectionRange(), block = element && byId(element.dataset.block);
+        if (!range?.collapsed || range.id !== block?.id) return;
+        const edit = WriterWriting.typing(block, range.from, event.data); if (!edit) return;
+        event.preventDefault(); pushHist('type:' + block.id); WriterWriting.replace(state.doc, block, range.from, range.from, event.data); pushHist('smart-punctuation'); WriterWriting.replace(state.doc, block, edit.from, edit.to + event.data.length, edit.replacement); state.focusId = block.id;
+        renderPages({ changedIds: [block.id] }); const next = host.querySelector('[data-block="' + block.id + '"][contenteditable=true]'); restoreSelection(next, edit.from + edit.replacement.length, edit.from + edit.replacement.length); commit('type:' + block.id);
+      });
       host.addEventListener('input', onInput);
       host.addEventListener('keydown', onKeydown);
       document.addEventListener('selectionchange', function () {
@@ -1978,13 +1988,13 @@ const WriterEditor = (() => {
       setDoc(next);
     }
 
-    function replaceDocument(next) {
+    function replaceDocument(next, options) {
       pushHist('replace');
       state.doc = M().ensureDoc(next);
       state._allPainted = false;
       state.measuredHeights = null;
       renderPages({ full: true });
-      commit();
+      if (!options?.saved) commit();
     }
 
     function getDoc() {
@@ -2665,6 +2675,7 @@ const WriterEditor = (() => {
       getFocusId: function () { return state.focusId; },
       goToBlock: focusBlock,
       focusBlock: focusBlock,
+      showWritingHit: function (hit) { state.proofHits = [hit]; state.focusId = hit.blockId; renderPages(); const el = host.querySelector('[data-block="' + hit.blockId + '"][contenteditable=true]'); if (el) { restoreSelection(el, hit.from, hit.to); el.scrollIntoView({ block: 'center' }); } },
       moveOutlineSection: function (headingId, dir) {
         if (typeof WriterOutline === 'undefined') return { ok: false };
         pushHist('outline');

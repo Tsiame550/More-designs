@@ -85,6 +85,14 @@ structural undo history. Folder handles/permissions are device-specific and are
 never included in the archive. If a main save fails, ZIP backups also include the
 current in-memory scene as a recovery draft, provided the project can still be read.
 
+**Writing tools** adds optional live punctuation, paragraph focus/typewriter
+controls, and a portable book dictionary. **Revision** runs local English spelling
+and mechanical grammar/style reports with reviewable, snapshotted corrections.
+**Plan** includes saved filters, a story timeline and reference consistency checks;
+**Story Bible** supports images and structured relationships with reverse links.
+See [BOOK_AUTHOR_TOOLS.md](docs/BOOK_AUTHOR_TOOLS.md) for workflows and limitations.
+These are local heuristics, not a full multilingual grammar or plot-fact service.
+
 **Projects → Import a book** accepts DOCX, Markdown, TXT, RTF and zipped Scrivener
 projects with an outline preview and chapter-detection options. Import creates a
 new book, retains the source upload and conversion report, and writes the whole

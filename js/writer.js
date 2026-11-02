@@ -294,6 +294,7 @@
       return;
     }
     editor = WriterEditor.create(host, {
+      getWritingPreferences: function () { return projectState && typeof WriterWriting !== 'undefined' ? WriterWriting.preferences(projectState.project) : {}; },
       onChange: function (next) {
         doc = next;
         if (projectState) projectDirty = true;
@@ -302,12 +303,14 @@
         scheduleSave();
         refreshChrome();
         refreshStats();
+        if (projectState) WriterWriting.applyView(host, WriterWriting.preferences(projectState.project), editor.getFocusId(), true);
       },
       onEdit: function (info) {
         if (info && info.type === 'chart') openChartStudio(info.id);
         if (info && info.type === 'photolab') editFigureInPhotoLab(info.id);
       },
       onRender: function () {
+        if (projectState) WriterWriting.applyView(host, WriterWriting.preferences(projectState.project), editor?.getFocusId());
         decorateCommentMarks();
         paintOutline();
         paintTrash();
@@ -324,6 +327,10 @@
     if (!bookWorkspace && projectState && typeof WriterProjectUI !== 'undefined') {
       bookWorkspace = WriterProjectUI.mount(document.getElementById('book-sidebar'), {
         project: function () { return projectState.project; }, doc: function () { return doc; }, activeId: function () { return projectState.activeId; },
+        locate: async function (hit) { await selectProjectItem(hit.sceneId); if (hit.expectedText != null && doc.content.find(b => b.id === hit.blockId)?.text !== hit.expectedText) { editor.focusBlock(hit.blockId); setStatus('This passage changed. Run the writing report again for current offsets.'); } else editor.showWritingHit(hit); },
+        applyWritingPreferences: applyWritingPreferences,
+        referenceImage: async function (entry, source) { await persistProject(); await projectQueue(async function () { projectState.project = await WriterProject.referenceImage(projectState.project, entry, source); }); },
+        correctWriting: async function (sceneId, change) { await persistProject(); await projectQueue(async function () { const result = await WriterProject.correctWriting(projectState.project, sceneId, change); projectState.project = result.project; if (result.count && sceneId === projectState.activeId) { sceneRevisions.set(sceneId, result.scene.revision); doc = result.scene.doc; editor.replaceDocument(doc, { saved: true }); } }); await persistProject(); },
         select: selectProjectItem, flush: function () { return persistProject(); },
         backupBundle: async function () {
           let error; try { await persistProject(); } catch (failure) { error = failure; }
@@ -385,7 +392,7 @@
       const toggle = document.getElementById('book-toggle');
       if (toggle) toggle.addEventListener('click', function () { const closed = document.body.classList.toggle('book-sidebar-closed'); toggle.setAttribute('aria-expanded', String(!closed)); });
     }
-    host.addEventListener('focusin', function () { syncTypeBar(); });
+    host.addEventListener('focusin', function (event) { syncTypeBar(); if (projectState) WriterWriting.applyView(host, WriterWriting.preferences(projectState.project), event.target.closest('[data-block]')?.dataset.block || editor.getFocusId()); });
     document.addEventListener('selectionchange', function () {
       syncMarks();
       if (projectState) {
@@ -598,7 +605,7 @@
         history.replaceState(null, '', 'writer.html#project=' + encodeURIComponent(project.id));
         mountEditor(); setStatus('Saved on this device');
         projectProtection = WriterProtection.start(() => projectState.project, () => persistProject(), () => { if (bookWorkspace) bookWorkspace.protectionChanged(); }, emergencyProjectDraft);
-        bookWorkspace.protectionChanged();
+        bookWorkspace.protectionChanged(); applyWritingPreferences();
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/writer-book-sw.js').catch(function () { /* Project data still works in the loaded tab; shell caching needs HTTPS or localhost. */ });
         if (window.moreLoad) moreLoad.done();
       } catch (error) { setStatus(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message }); }
@@ -1438,7 +1445,7 @@
         e.preventDefault();
         runCmd('underline');
       }
-      if (e.key === 'Escape' && focusMode) {
+      if (e.key === 'Escape' && focusMode && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         toggleFocus();
       }
@@ -1477,6 +1484,11 @@
     setStatus(n ? ('Applied kit to ' + n + ' off-brand ' + (n === 1 ? 'value' : 'values')) : 'Kit already applied');
   }
 
+  function applyWritingPreferences() {
+    if (!projectState) return;
+    const prefs = WriterWriting.preferences(projectState.project); focusMode = !prefs.focus; toggleFocus();
+    WriterWriting.applyView(document.getElementById('writer-app'), prefs, editor.getFocusId());
+  }
   function toggleFocus() {
     focusMode = !focusMode;
     document.body.classList.toggle('wr-focus', focusMode);

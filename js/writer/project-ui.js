@@ -16,7 +16,9 @@ const WriterProjectUI = (() => {
   const area = (name, label, value = '') => '<label>' + esc(label) + '<textarea name="' + name + '" rows="4">' + esc(value) + '</textarea></label>';
   function mount(host, api) {
     let mode = 'write', busy = false, filter = '', bibleId = '', noteId = '', report = '', compare = '', selectedSnapshot = '';
-    let outlineView = true;
+    let outlineView = true, planView = 'outline', timelineEdit = '', timelineOrder = 'date';
+    let planningFilter = {}, activeCollection = '', consistencyReport = null;
+    let writingHits = [], writingState = { scope: 'scene', spelling: true, style: true, scanned: 0, limited: false }, pendingFocus = null;
     let splitRange = null;
     let commentRange = null;
     let recoveryPreview = '';
@@ -27,12 +29,12 @@ const WriterProjectUI = (() => {
     const panel = document.createElement('section'); panel.id = 'project-tool'; panel.className = 'project-tool project-table-view'; panel.hidden = true;
     document.querySelector('.wr-mid').insertBefore(panel, document.querySelector('.wr-status'));
     const bar = document.createElement('div'); bar.className = 'project-mode-bar';
-    bar.innerHTML = '<nav aria-label="Book workspace">' + MODES.map(([id, title]) => '<button type="button" data-project-mode="' + id + '"' + (id === 'write' ? ' aria-current="page"' : '') + '>' + title + '</button>').join('') + '</nav><input id="project-search" type="search" placeholder="Search your book…" aria-label="Search manuscript, notes and story bible"><select id="project-search-type" aria-label="Search area"><option value="all">All areas</option><option value="manuscript">Manuscript</option><option value="bible">Story Bible</option><option value="notes">Research notes</option><option value="attachment">Files</option></select><button type="button" data-project-action="help" aria-label="Book workspace help">?</button>';
+    bar.innerHTML = '<nav aria-label="Book workspace">' + MODES.map(([id, title]) => '<button type="button" data-project-mode="' + id + '"' + (id === 'write' ? ' aria-current="page"' : '') + '>' + title + '</button>').join('') + '</nav><input id="project-search" type="search" placeholder="Search your book…" aria-label="Search manuscript, notes and story bible"><select id="project-search-type" aria-label="Search area"><option value="all">All areas</option><option value="manuscript">Manuscript</option><option value="bible">Story Bible</option><option value="notes">Research notes</option><option value="attachment">Files</option></select><button type="button" data-project-action="writing-tools">Writing tools</button><button type="button" data-project-action="help" aria-label="Book workspace help">?</button>';
     document.querySelector('.wr-top').after(bar);
     host.innerHTML = '<header><img src="/img/more-logo.svg?v=cube-1" class="project-brand" alt="More"><span class="book-eyebrow">BOOK WORKSPACE</span><h2 id="project-title"></h2><p>Your words. Your book.</p></header>' +
       '<div class="project-actions"><button type="button" data-project-action="projects">Projects</button><button type="button" data-project-action="settings">Book settings</button></div>' +
       '<div class="project-tree-tools"><select id="project-add" aria-label="Add manuscript item"><option value="">＋ Add to book</option><option value="part">Part</option><option value="chapter">Chapter</option><option value="scene">Scene</option><optgroup label="Front matter"><option value="front|Title page">Title page</option><option value="front|Copyright">Copyright</option><option value="front|Contents">Table of contents</option><option value="front|Dedication">Dedication</option><option value="front|Preface">Preface</option></optgroup><optgroup label="Back matter"><option value="back|Acknowledgments">Acknowledgments</option><option value="back|About the author">About the author</option><option value="back|Appendix">Appendix</option></optgroup></select><button type="button" data-project-action="collapse" aria-label="Collapse or expand all branches">⇅</button></div>' +
-      '<div class="project-protection-tools"><button type="button" data-project-action="protection">Protection</button><button type="button" data-project-action="undo-structure" title="Undo manuscript structure">Undo structure</button><button type="button" data-project-action="redo-structure" title="Redo manuscript structure">Redo</button></div><div id="project-protection-notice" class="project-protection-notice" role="status" hidden></div><input id="project-filter" type="search" placeholder="Filter title, status, label or POV" aria-label="Filter manuscript tree"><div id="project-tree" class="project-tree" role="tree" aria-label="Manuscript structure"></div><div class="project-inspect" id="project-inspect"></div>' +
+      '<div class="project-protection-tools"><button type="button" data-project-action="protection">Protection</button><button type="button" data-project-action="undo-structure" title="Undo manuscript structure">Undo structure</button><button type="button" data-project-action="redo-structure" title="Redo manuscript structure">Redo</button></div><div id="project-protection-notice" class="project-protection-notice" role="status" hidden></div><input id="project-filter" type="search" placeholder="Filter title, status, label or POV" aria-label="Filter manuscript tree"><select id="project-collection" aria-label="Saved manuscript view"><option value="">All manuscript items</option></select><div id="project-tree" class="project-tree" role="tree" aria-label="Manuscript structure"></div><div class="project-inspect" id="project-inspect"></div>' +
       '<footer class="book-progress"><span id="project-word-total"></span><progress id="project-word-progress" max="100" value="0" aria-label="Book word target"></progress><small>Saved on this device. Export a project backup to move it.</small></footer>';
     const crumb = document.createElement('div'); crumb.className = 'project-breadcrumb'; crumb.id = 'project-breadcrumb'; bar.after(crumb);
     async function act(task) {
@@ -40,13 +42,13 @@ const WriterProjectUI = (() => {
       const manuscript = document.getElementById('writer-app');
       host.inert = true; panel.inert = true; bar.inert = true; if (manuscript) manuscript.inert = true;
       try { await task(); await refresh(true); }
-      catch (error) { await MoreDialog.alert(error.message || 'The operation could not be completed. Your saved project has been kept.'); }
-      finally { busy = false; host.removeAttribute('aria-busy'); host.inert = false; panel.inert = false; bar.inert = false; if (manuscript) manuscript.inert = false; }
+      catch (error) { pendingFocus = null; await MoreDialog.alert(error.message || 'The operation could not be completed. Your saved project has been kept.'); }
+      finally { busy = false; host.removeAttribute('aria-busy'); host.inert = false; panel.inert = false; bar.inert = false; if (manuscript) manuscript.inert = false; if (pendingFocus) { const hit = pendingFocus; pendingFocus = null; requestAnimationFrame(() => api.locate(hit).catch(error => MoreDialog.alert(error.message))); } }
     }
     async function change(mutate) { await api.update(mutate); }
     function current() { return api.project().nodes.find(n => n.id === api.activeId()); }
     function headline(title, subtitle) { return '<header class="project-page-head"><span class="book-eyebrow">' + esc(api.project().title) + '</span><h1>' + title + '</h1><p>' + subtitle + '</p></header>'; }
-    function sceneOptions(ids = []) { return P().ordered(api.project()).map(n => '<option value="' + esc(n.id) + '"' + (ids.includes(n.id) ? ' selected' : '') + '>' + esc(n.title) + '</option>').join(''); }
+    function sceneOptions(ids = []) { const p = api.project(), ordered = P().ordered(p), missing = ids.filter(id => !p.nodes.some(n => n.id === id)); return ordered.map(n => '<option value="' + esc(n.id) + '"' + (ids.includes(n.id) ? ' selected' : '') + '>' + esc(n.title) + '</option>').join('') + missing.map(id => '<option value="' + esc(id) + '" selected>Deleted or missing item · ' + esc((p.trash || []).flatMap(t => t.nodes).find(n => n.id === id)?.title || id) + '</option>').join(''); }
     function inspector(item) {
       if (!item) return '';
       const statuses = [...new Set(P().STATUS.concat(api.project().customStatuses || []))];
@@ -64,12 +66,17 @@ const WriterProjectUI = (() => {
       for (const n of tree.slice().reverse()) if (n.parentId && totals.has(n.parentId)) totals.set(n.parentId, totals.get(n.parentId) + totals.get(n.id));
       const chapterNumbers = new Map(); let number = 0;
       tree.forEach(n => { if (n.kind === 'chapter') chapterNumbers.set(n.id, ++number); });
+      const criteria = { ...planningFilter, query: filter || planningFilter.query || '' }, hasFilter = Object.entries(criteria).some(([key,value]) => value && !(key === 'include' && value === 'all'));
+      const included = WriterPlanning.included(project), matched = tree.filter(n => WriterPlanning.matches(n, criteria, included)), visibleIds = new Set(matched.map(n => n.id));
+      if (hasFilter) for (const n of matched) { let parent = n.parentId; while (parent) { visibleIds.add(parent); parent = project.nodes.find(row => row.id === parent)?.parentId; } }
       const visible = tree.filter(n => {
-        if (filter && ![n.title, n.status, n.label, n.pov].join(' ').toLowerCase().includes(filter)) return false;
+        if (!visibleIds.has(n.id)) return false;
         let parent = n.parentId;
-        while (parent) { if (collapsed.has(parent) && !filter) return false; parent = project.nodes.find(row => row.id === parent)?.parentId; }
+        while (parent) { if (collapsed.has(parent) && !hasFilter) return false; parent = project.nodes.find(row => row.id === parent)?.parentId; }
         return true;
       });
+      host.querySelector('#project-collection').innerHTML = '<option value="">All manuscript items</option>' + (project.collections || []).map(c => '<option value="' + esc(c.id) + '"' + (c.id === activeCollection ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+      if (host.querySelector('#project-filter') !== document.activeElement) host.querySelector('#project-filter').value = criteria.query;
       tree.forEach(n => { counts[n.kind] = (counts[n.kind] || 0) + 1; });
       host.querySelector('#project-tree').innerHTML = visible.map(n => {
         const children = project.nodes.some(row => row.parentId === n.id);
@@ -146,23 +153,55 @@ const WriterProjectUI = (() => {
         '<p class="project-hint">Liberation Serif is bundled and embedded in PDF and EPUB. In book interiors, opening pages use Roman numerals; the main text starts at 1. Title, copyright and cover pages have no printed number. Submission uses continuous Arabic numbering.</p>' +
         '<details><summary>Page layout & typography</summary><div class="project-print-fields">' + number('widthMm','Custom width · mm') + number('heightMm','Custom height · mm') + number('insideMm','Inside margin · mm') + number('outsideMm','Outside margin · mm') + number('gutterMm','Extra binding gutter · mm') + number('topMm','Top margin · mm') + number('bottomMm','Bottom margin · mm') + number('fontSize','Body text · pt') + number('lineHeight','Line spacing') + number('indentMm','First-line indent · mm') + '</div><label class="project-check"><input type="checkbox" name="pageNumbers"' + (c.pageNumbers ? ' checked' : '') + '>Page numbers</label><label class="project-check"><input type="checkbox" name="runningHeader"' + (c.runningHeader ? ' checked' : '') + '>Author and book title in running headers</label><p class="project-hint">Inside margins switch sides on facing pages. Custom dimensions apply only to Custom size. Submission fixes its page size and typography. EPUB adapts to the reader’s screen.</p></details>';
     }
+    function filterValues(form) {
+      const values = new FormData(form); return { query: String(values.get('query') || '').trim(), kind: String(values.get('kind') || ''), status: String(values.get('status') || ''), label: String(values.get('label') || '').trim(), pov: String(values.get('pov') || '').trim(), include: String(values.get('include') || 'all'), unwritten: values.has('unwritten') };
+    }
+    async function saveBible(values, patch = {}) {
+      const previous = api.project().bible.find(e => e.id === bibleId) || {};
+      const entry = { ...P().clone(previous), id: bibleId || P().uid('entry'), name: String(values.get('name') || '').trim(), type: String(values.get('type') || 'Character'), description: values.get('description'), fields: { ...(previous.fields || {}) }, sceneIds: values.getAll('sceneIds'), ...patch };
+      if (!entry.name) throw Error('Give this story bible entry a name.');
+      for (const [key, value] of values) if (key.startsWith('field-')) entry.fields[key.slice(6)] = value;
+      if (typeof patch.image === 'string') { delete entry.image; if (patch.image) { await api.referenceImage(entry, patch.image); bibleId = entry.id; return; } entry.imageAttachmentId = ''; }
+      await change(next => { next.bible = next.bible.filter(e => e.id !== entry.id).concat(entry); return next; }); bibleId = entry.id;
+    }
+    async function scanWriting() {
+      await api.flush(); const p = api.project(), included = WriterPlanning.included(p); writingHits = []; writingState.scanned = 0; writingState.limited = false;
+      const nodes = writingState.scope === 'scene' ? p.nodes.filter(n => n.id === api.activeId()) : P().ordered(p).filter(n => included.has(n.id));
+      for (const node of nodes) {
+        if (writingHits.length >= 200) { writingState.limited = true; break; }
+        const scene = await P().get('scenes', node.id); if (!scene) continue;
+        const result = await WriterWriting.scan(scene.doc, p, { spelling: writingState.spelling, style: writingState.style, limit: 200 - writingHits.length }); writingState.scanned++;
+        writingHits.push(...result.hits.map(hit => ({ ...hit, sceneId: node.id, sceneTitle: node.title }))); writingState.limited ||= result.limited;
+      }
+    }
+    function writingReport() {
+      return '<section class="author-writing-report"><h2>Writing & proofreading</h2><p class="project-hint">Local checks flag possible issues in prose blocks; they do not determine authorial intent. English-specific checks use a US vocabulary. Code and link spans are skipped.</p><div class="project-view-toolbar"><label>Scope<select id="author-scan-scope"><option value="scene"' + (writingState.scope === 'scene' ? ' selected' : '') + '>Current item</option><option value="book"' + (writingState.scope === 'book' ? ' selected' : '') + '>Included manuscript</option></select></label><label class="project-check"><input id="author-scan-spelling" type="checkbox"' + (writingState.spelling ? ' checked' : '') + '>English spelling</label><label class="project-check"><input id="author-scan-style" type="checkbox"' + (writingState.style ? ' checked' : '') + '>Style suggestions</label><button type="button" data-project-action="writing-report">Run writing checks</button><button type="button" data-project-action="punctuation-preview">Preview smart punctuation</button><button type="button" data-project-action="writing-tools">Dictionary & writing controls</button></div>' +
+        (writingState.scanned ? '<p class="project-hint">Checked ' + writingState.scanned + ' item(s). ' + writingHits.length + ' suggestions shown.' + (writingState.limited ? ' The 200-suggestion limit was reached; fix or ignore issues and rerun.' : '') + '</p>' : '') +
+        writingHits.map((hit,index) => '<article class="author-review-row"><div><small>' + esc(hit.rule) + ' · ' + esc(hit.sceneTitle) + '</small><strong>' + esc(hit.message) + '</strong><p>' + esc(hit.context) + '</p></div><div class="author-review-actions"><button type="button" data-author-go="' + index + '">Go to passage</button>' + (hit.replacement != null || hit.word ? '<label>Correction<input data-author-replacement="' + index + '" value="' + esc(hit.replacement ?? hit.suggestions?.[0] ?? hit.text) + '" maxlength="500"></label>' + (hit.suggestions?.length ? '<small>Suggestions: ' + hit.suggestions.map(esc).join(', ') + '</small>' : '') + '<button type="button" data-author-fix="' + index + '">Apply correction</button>' : '') + (hit.word ? '<button type="button" data-author-dictionary="' + index + '">Add “' + esc(hit.word) + '” to dictionary</button>' : '') + '<button type="button" data-author-ignore="' + index + '">Ignore for this report</button></div></article>').join('') + '</section>';
+    }
+    function consistencyView() {
+      const p = api.project();
+      return '<section><h2>Reference consistency</h2><p class="project-hint">Checks names, aliases, scene links, relationships, POV references and timeline metadata. Mention matches can be ambiguous. These checks do not verify plot facts or rewrite prose.</p><button type="button" data-project-action="run-consistency">Run consistency checks</button>' +
+        (consistencyReport ? '<p class="project-hint">' + consistencyReport.issues.length + ' possible issues · ' + consistencyReport.scanned + ' manuscript item(s) checked.' + (consistencyReport.limited ? ' Results or reference names were capped at 200.' : '') + (consistencyReport.revision !== p.revision ? ' References changed; rerun for current results.' : '') + '</p>' + consistencyReport.issues.map((issue,index) => '<article class="author-consistency-row"><p>' + esc(issue.message) + '</p><div>' + (issue.entryId ? '<button type="button" data-project-bible="' + esc(issue.entryId) + '">Open reference</button>' : '') + (issue.sceneId ? '<button type="button" data-project-select="' + esc(issue.sceneId) + '">Open item</button>' : '') + (issue.kind === 'appearance' ? '<button type="button" data-author-link-appearance="' + index + '">Link appearance</button>' : '') + '</div></article>').join('') : '') + '</section>';
+    }
     async function renderView() {
       const p = api.project();
       panel.classList.toggle('project-table-view', outlineView);
       if (mode === 'protection') { panel.innerHTML = await protectionView(); }
       else if (mode === 'plan') {
-        const beats = BEATS[p.structureTemplate] || [];
-        panel.innerHTML = headline('Plan the book', 'Keep the outline separate from the prose. Review structure, synopsis and status. Select a title to open its manuscript item.') +
-          '<div class="project-view-toolbar"><label>Structure overlay<select id="project-beats"><option value="">No overlay</option>' + Object.keys(BEATS).map(name => '<option' + (name === p.structureTemplate ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></label><button type="button" data-project-action="outline" aria-pressed="' + outlineView + '">Outline</button><button type="button" data-project-action="cards" aria-pressed="' + (!outlineView) + '">Board</button></div>' +
+        const beats = BEATS[p.structureTemplate] || [], included = WriterPlanning.included(p), rows = P().ordered(p).filter(n => WriterPlanning.matches(n, planningFilter, included));
+        panel.innerHTML = headline('Plan the book', 'Review structure, reference links and story chronology without changing the prose.') +
+          '<div class="project-view-toolbar"><label>Structure overlay<select id="project-beats"><option value="">No overlay</option>' + Object.keys(BEATS).map(name => '<option' + (name === p.structureTemplate ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></label>' + [['outline','Outline'],['cards','Board'],['timeline','Timeline'],['consistency','Consistency']].map(([action,title]) => '<button type="button" data-project-action="' + action + '" aria-pressed="' + (planView === (action === 'cards' ? 'board' : action)) + '">' + title + '</button>').join('') + '</div>' + WriterAuthorUI.filters(p, planningFilter, activeCollection) +
+          (planView === 'timeline' ? WriterAuthorUI.timeline(p, planningFilter, timelineOrder, timelineEdit) : planView === 'consistency' ? consistencyView() :
           (beats.length ? '<div class="project-beats">' + beats.map(beat => '<span><strong>' + esc(beat) + '</strong> ' + p.nodes.filter(n => n.beat === beat).length + '</span>').join('') + '</div>' : '') +
-          '<div class="project-cards">' + P().ordered(p).map(n => '<article class="project-card"><span class="book-eyebrow">' + esc(n.kind) + ' · ' + esc(n.status) + '</span><h2><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button></h2><p>' + esc(n.synopsis || 'Add a synopsis in item details.') + '</p><footer>' + n.words + ' words' + (n.target ? ' / ' + n.target : '') + ' · ' + esc(n.pov || 'No POV') + '</footer>' + (beats.length ? '<label>Story beat<select data-project-beat="' + esc(n.id) + '"><option value="">Unassigned</option>' + beats.map(beat => '<option' + (n.beat === beat ? ' selected' : '') + '>' + esc(beat) + '</option>').join('') + '</select></label>' : '') + '</article>').join('') + '</div>';
+          '<div class="project-cards">' + rows.map(n => '<article class="project-card"><span class="book-eyebrow">' + esc(n.kind) + ' · ' + esc(n.status) + '</span><h2><button type="button" data-project-select="' + esc(n.id) + '">' + esc(n.title) + '</button></h2><p>' + esc(n.synopsis || 'Add a synopsis in item details.') + '</p><footer>' + n.words + ' words' + (n.target ? ' / ' + n.target : '') + ' · ' + esc(n.pov || 'No POV') + '</footer>' + (beats.length ? '<label>Story beat<select data-project-beat="' + esc(n.id) + '"><option value="">Unassigned</option>' + beats.map(beat => '<option' + (n.beat === beat ? ' selected' : '') + '>' + esc(beat) + '</option>').join('') + '</select></label>' : '') + '</article>').join('') + '</div>');
       } else if (mode === 'bible') {
         const entry = p.bible.find(e => e.id === bibleId) || { type: 'Character', name: '', sceneIds: [], fields: {} };
         panel.innerHTML = headline('Story Bible', 'People, places and rules that belong to this book. Link them to the scenes where they appear.') +
           '<div class="project-two-column"><div><button type="button" data-project-action="new-bible">＋ New entry</button>' + p.bible.map(e => '<button type="button" class="project-record" data-project-bible="' + esc(e.id) + '"><small>' + esc(e.type) + '</small><strong>' + esc(e.name) + '</strong></button>').join('') + '</div>' +
-          formCard('bible', '<h2>' + (entry.id ? 'Edit entry' : 'New entry') + '</h2>' + field('name', 'Name', entry.name) + field('type', 'Entry type', entry.type) + '<p class="project-hint">Character, Location, Object, Organization, or your own type.</p>' + area('description', 'Description / reference notes', entry.description) +
+          '<div>' + formCard('bible', '<h2>' + (entry.id ? 'Edit entry' : 'New entry') + '</h2>' + field('name', 'Name', entry.name) + field('type', 'Entry type', entry.type) + '<p class="project-hint">Character, Location, Object, Organization, or your own type.</p>' + area('description', 'Description / reference notes', entry.description) +
           '<details><summary>Character & world details</summary>' + ['Aliases', 'Role', 'Age', 'Appearance', 'Personality', 'Motivation', 'Goal', 'Conflict', 'Flaw', 'Backstory', 'Relationships', 'Arc notes', 'Voice', 'Geography', 'History', 'Rules', 'Owner'].map(name => area('field-' + name, name, entry.fields?.[name])).join('') + '</details>' +
-          '<label>Appears in<select name="sceneIds" multiple size="6">' + sceneOptions(entry.sceneIds) + '</select></label>' + (entry.id ? '<button type="button" data-project-action="delete-bible">Delete entry</button>' : '')) + '</div>';
+          '<label>Appears in<select name="sceneIds" multiple size="6">' + sceneOptions(entry.sceneIds) + '</select></label>' + (entry.id ? '<button type="button" data-project-action="delete-bible">Delete entry</button>' : '')) + WriterAuthorUI.bible(p, entry, await WriterPlanning.imageSource(p, entry)) + '</div></div>';
       } else if (mode === 'research') {
         const note = p.notes.find(n => n.id === noteId) || {};
         const attachments = await P().all('attachments', p.id);
@@ -192,6 +231,7 @@ const WriterProjectUI = (() => {
         panel.innerHTML = headline('Revision desk', 'Snapshots belong to the selected manuscript item. Reports flag patterns; they never rewrite your prose.') +
           '<div class="project-view-toolbar"><button type="button" data-project-action="snapshot">Save snapshot</button><button type="button" data-project-action="crutch">Find crutch words</button><button type="button" data-project-action="comment">Add comment</button><button type="button" data-project-action="track" aria-pressed="' + (!!api.doc().trackChanges?.enabled) + '">Suggestion mode: ' + (api.doc().trackChanges?.enabled ? 'On' : 'Off') + '</button></div>' +
           '<div class="project-two-column"><div><h2>' + esc(current()?.title || 'Current item') + '</h2>' + versions.map(s => '<article class="project-version"><strong>' + esc(s.label) + '</strong><small>' + new Date(s.at).toLocaleString() + '</small><button type="button" data-project-compare="' + esc(s.id) + '">Compare</button><button type="button" data-project-restore="' + esc(s.id) + '">Restore</button></article>').join('') + '</div><div>' + (report || '<p class="project-hint">Choose a report or compare a snapshot.</p>') + compare + '</div></div>';
+        panel.innerHTML += writingReport();
         panel.innerHTML += '<section class="project-comments"><h2>Comments on this item</h2>' + (api.doc().bookComments || []).map(c => '<article class="project-version"><span class="book-eyebrow">' + (c.resolved ? 'Resolved' : 'Open') + '</span>' + (c.quote ? '<blockquote>' + esc(c.quote) + '</blockquote>' : '') + '<p>' + esc(c.content) + '</p>' + (c.replies || []).map(r => '<p class="project-comment-reply">↳ ' + esc(r.content) + '</p>').join('') + '<button type="button" data-project-reply="' + esc(c.id) + '">Reply</button><button type="button" data-project-resolve="' + esc(c.id) + '">' + (c.resolved ? 'Reopen' : 'Resolve') + '</button></article>').join('') + '</section>';
         panel.innerHTML += '<h2>Find & replace</h2>' + formCard('replace', field('query', 'Find') + field('replacement', 'Replace with') + '<label>Scope<select name="scope"><option value="scene">Current item</option><option value="chapter">Current chapter / branch</option><option value="book">Whole manuscript</option></select></label><label class="project-check"><input type="checkbox" name="regex">Regular expression</label><label class="project-check"><input type="checkbox" name="caseSensitive">Case sensitive</label><p class="project-hint">Snapshots of changed scenes are kept. Changes are committed together; a failed pattern changes nothing.</p>');
       } else if (mode === 'compile') {
@@ -210,6 +250,17 @@ const WriterProjectUI = (() => {
       const p = api.project(), item = current();
       if (name === 'protection') { mode = 'protection'; document.body.dataset.projectView = mode; panel.hidden = false; bar.querySelectorAll('[data-project-mode]').forEach(b => b.removeAttribute('aria-current')); }
       else if (name === 'undo-structure' || name === 'redo-structure') { await api.history(name === 'undo-structure' ? 'undo' : 'redo'); }
+      else if (name === 'writing-tools') WriterAuthorUI.preferences({ ...api, writingView: () => setMode('write') });
+      else if (name === 'writing-report') { writingState.scope = panel.querySelector('#author-scan-scope').value; writingState.spelling = panel.querySelector('#author-scan-spelling').checked; writingState.style = panel.querySelector('#author-scan-style').checked; await scanWriting(); }
+      else if (name === 'punctuation-preview') { await api.flush(); const expectedDoc = P().clone(api.doc()), proposed = WriterWriting.smartCopy(expectedDoc); if (!proposed.count) await MoreDialog.alert('No straight quotes, double hyphens or three-dot ellipses need conversion in this prose.'); else if (await MoreDialog.confirm('Convert ' + proposed.count + ' punctuation mark(s) in the current item? An original snapshot is kept. Showing up to 10 changed passages; conversion applies to the whole current item.\n\n' + expectedDoc.content.filter(b => typeof b.text === 'string').flatMap(b => WriterWriting.replacements(b).map(edit => 'BEFORE: ' + b.text.slice(Math.max(0,edit.from - 55),Math.min(b.text.length,edit.to + 55)) + '\nAFTER: ' + b.text.slice(Math.max(0,edit.from - 55),edit.from) + edit.replacement + b.text.slice(edit.to,Math.min(b.text.length,edit.to + 55)))).slice(0,10).join('\n\n'))) { await api.correctWriting(api.activeId(), { smart: true, expectedDoc }); writingHits = []; } }
+      else if (name === 'timeline' || name === 'consistency') { planView = name; }
+      else if (name === 'run-consistency') { await api.flush(); consistencyReport = await WriterPlanning.consistency(api.project()); }
+      else if (name === 'schedule-current') timelineEdit = api.activeId();
+      else if (name === 'cancel-schedule') timelineEdit = '';
+      else if (name === 'clear-collection') { planningFilter = {}; filter = ''; activeCollection = ''; }
+      else if (name === 'save-collection') { const form = panel.querySelector('form[data-project-form=planning-filter]'); if (form) planningFilter = filterValues(form); const name = await MoreDialog.prompt('Saved view name', 'My manuscript view'); if (name?.trim()) { const saved = { id: P().uid('collection'), name: name.trim().slice(0, 100), filter: P().clone(planningFilter) }; await change(next => { next.collections = (next.collections || []).concat(saved); return next; }); activeCollection = saved.id; filter = planningFilter.query || ''; } }
+      else if (name === 'delete-collection') { await change(next => { next.collections = (next.collections || []).filter(c => c.id !== activeCollection); return next; }); activeCollection = ''; planningFilter = {}; filter = ''; }
+      else if (name === 'remove-bible-image') { await saveBible(new FormData(panel.querySelector('form[data-project-form=bible]')), { image: '' }); }
       else if (name === 'import-book') WriterBookImport.open(api);
       else if (name === 'publishing-check') {
         const options = compileOptions(panel.querySelector('form[data-project-form=compile]'));
@@ -283,8 +334,8 @@ const WriterProjectUI = (() => {
       else if (name === 'crutch') {
         await api.flush(); const docs = await P().all('scenes', p.id), terms = ['just', 'really', 'very', 'she saw', 'he felt'];
         report = '<h2>Crutch-word report</h2>' + terms.map(term => { const count = docs.reduce((sum, s) => sum + ((s.text || '').match(new RegExp('\\b' + term + '\\b', 'gi')) || []).length, 0); return '<p><strong>' + esc(term) + '</strong> · ' + count + ' occurrences</p>'; }).join('');
-      } else if (name === 'outline') { outlineView = true; panel.classList.add('project-table-view'); }
-      else if (name === 'cards') { outlineView = false; panel.classList.remove('project-table-view'); }
+      } else if (name === 'outline') { outlineView = true; planView = 'outline'; panel.classList.add('project-table-view'); }
+      else if (name === 'cards') { outlineView = false; planView = 'board'; panel.classList.remove('project-table-view'); }
     }
     async function submit(event) {
       const form = event.target.closest('form[data-project-form]'); if (!form) return;
@@ -292,11 +343,16 @@ const WriterProjectUI = (() => {
       await act(async () => {
         if (type === 'node') await change(next => { const n = next.nodes.find(n => n.id === api.activeId()); if (!n) return next; for (const [k, value] of values) n[k] = k === 'target' ? Math.max(0, Number(value) || 0) : String(value).slice(0, 20000); n.include = values.has('include'); return next; });
         else if (type === 'goals') await change(next => { for (const [k, value] of values) next[k] = k === 'deadline' ? value : Math.max(0, Number(value) || 0); return next; });
-        else if (type === 'bible') {
-          const entry = { id: bibleId || P().uid('entry'), name: String(values.get('name') || '').trim(), type: String(values.get('type') || 'Character'), description: values.get('description'), fields: {}, sceneIds: values.getAll('sceneIds') };
-          if (!entry.name) throw Error('Give this story bible entry a name.');
-          for (const [key, value] of values) if (key.startsWith('field-')) entry.fields[key.slice(6)] = value;
-          await change(next => { next.bible = next.bible.filter(e => e.id !== entry.id).concat(entry); return next; }); bibleId = entry.id;
+        else if (type === 'bible') { await saveBible(values);
+        } else if (type === 'bible-relation') {
+          const targetId = String(values.get('targetId') || ''), type = String(values.get('relationship') || '').trim();
+          if (!targetId || targetId === bibleId || !api.project().bible.some(e => e.id === targetId) || !type || type.length > 80) throw Error('Choose another reference and a relationship of up to 80 characters.');
+          const previous = api.project().bible.find(e => e.id === bibleId), relations = (previous.relations || []).filter(r => !(r.targetId === targetId && String(r.type || '').toLowerCase() === type.toLowerCase())).concat({ targetId, type });
+          await saveBible(new FormData(panel.querySelector('form[data-project-form=bible]')), { relations });
+        } else if (type === 'timeline') {
+          const id = String(values.get('id')), order = String(values.get('timelineOrder') || '').trim(); if (order && !Number.isFinite(Number(order))) throw Error('Use a numeric manual position, or leave it blank.');
+          await change(next => { const node = next.nodes.find(n => n.id === id); if (!node) throw Error('This item is no longer in the manuscript.'); node.date = String(values.get('date') || '').slice(0, 100); node.endDate = String(values.get('endDate') || '').slice(0, 100); node.timelineOrder = order === '' ? '' : Number(order); node.timelineNote = String(values.get('timelineNote') || '').slice(0, 20000); return next; }); timelineEdit = '';
+        } else if (type === 'planning-filter') { planningFilter = filterValues(form); filter = planningFilter.query || ''; activeCollection = '';
         } else if (type === 'note') {
           const entry = { id: noteId || P().uid('note'), title: String(values.get('title') || 'Untitled note'), text: values.get('text'), url: values.get('url'), tags: values.get('tags'), sceneIds: values.getAll('sceneIds') };
           await change(next => { next.notes = next.notes.filter(e => e.id !== entry.id).concat(entry); return next; }); noteId = entry.id;
@@ -316,9 +372,16 @@ const WriterProjectUI = (() => {
       const target = event.target.closest('button'); if (!target) return;
       if (target.dataset.projectMode) { setMode(target.dataset.projectMode); return; }
       if (target.dataset.projectCollapse) { const id = target.dataset.projectCollapse; if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id); await refresh(); return; }
-      if (!['projectSelect', 'projectAction', 'projectBible', 'projectNote', 'projectAttachment', 'projectCompare', 'projectRestore', 'projectReply', 'projectResolve', 'projectRecoveryPreview', 'projectRecover', 'projectDismiss', 'projectUndelete'].some(key => target.dataset[key])) return;
+      if (!['projectSelect', 'projectAction', 'projectBible', 'projectNote', 'projectAttachment', 'projectCompare', 'projectRestore', 'projectReply', 'projectResolve', 'projectRecoveryPreview', 'projectRecover', 'projectDismiss', 'projectUndelete', 'authorGo', 'authorFix', 'authorDictionary', 'authorIgnore', 'authorTimelineEdit', 'authorRemoveRelation', 'authorLinkAppearance'].some(key => target.dataset[key])) return;
       await act(async () => {
         if (target.dataset.projectSelect) { await api.select(target.dataset.projectSelect); mode = 'write'; document.body.dataset.projectView = 'write'; panel.hidden = true; bar.querySelectorAll('[data-project-mode]').forEach(b => { if (b.dataset.projectMode === 'write') b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); }
+        else if (target.dataset.authorGo != null) { const hit = writingHits[Number(target.dataset.authorGo)]; if (hit) { await api.select(hit.sceneId); setMode('write'); pendingFocus = hit; } }
+        else if (target.dataset.authorFix != null) { const index = Number(target.dataset.authorFix), hit = writingHits[index], replacement = panel.querySelector('[data-author-replacement="' + index + '"]').value; if (replacement === hit.text) throw Error('Enter a different correction, add the word to the dictionary, or choose Ignore.'); await api.correctWriting(hit.sceneId, { hit, replacement }); writingHits = writingHits.filter(h => h.sceneId !== hit.sceneId || h.blockId !== hit.blockId); }
+        else if (target.dataset.authorDictionary != null) { const hit = writingHits[Number(target.dataset.authorDictionary)]; await change(next => { const writing = WriterWriting.preferences(next); next.writing = { ...writing, dictionary: WriterWriting.dictionary(writing.dictionary.join('\n') + '\n' + hit.word) }; return next; }); writingHits = writingHits.filter(h => h.rule !== 'spelling' || WriterWriting.normalize(h.word) !== WriterWriting.normalize(hit.word)); }
+        else if (target.dataset.authorIgnore != null) writingHits.splice(Number(target.dataset.authorIgnore), 1);
+        else if (target.dataset.authorTimelineEdit) timelineEdit = target.dataset.authorTimelineEdit;
+        else if (target.dataset.authorRemoveRelation != null) { const previous = api.project().bible.find(e => e.id === bibleId); await saveBible(new FormData(panel.querySelector('form[data-project-form=bible]')), { relations: (previous.relations || []).filter((r,index) => index !== Number(target.dataset.authorRemoveRelation)) }); }
+        else if (target.dataset.authorLinkAppearance != null) { const issue = consistencyReport.issues[Number(target.dataset.authorLinkAppearance)]; await change(next => { const entry = next.bible.find(e => e.id === issue.entryId); if (!entry || !next.nodes.some(n => n.id === issue.sceneId)) throw Error('The reference changed. Run the check again.'); entry.sceneIds = [...new Set((entry.sceneIds || []).concat(issue.sceneId))]; return next; }); }
         else if (target.dataset.projectAction) await action(target.dataset.projectAction);
         else if (target.dataset.projectUndelete) await api.restoreDeleted(target.dataset.projectUndelete);
         else if (target.dataset.projectRecover || target.dataset.projectRecoveryPreview || target.dataset.projectDismiss) {
@@ -348,17 +411,21 @@ const WriterProjectUI = (() => {
     for (const root of [host, panel, bar, crumb]) { root.addEventListener('click', click); root.addEventListener('submit', submit); }
     host.addEventListener('pointerdown', event => { if (event.target.closest('[data-project-action=split]')) splitRange = api.selection(); });
     for (const root of [host, bar, panel]) root.addEventListener('pointerdown', () => { const range = api.selection(); if (range) commentRange = { id: range.id, from: range.from, to: range.to, sceneId: api.activeId() }; });
-    host.querySelector('#project-filter').addEventListener('input', event => { filter = event.target.value.toLowerCase(); refresh(); });
+    host.querySelector('#project-filter').addEventListener('input', event => { filter = event.target.value.toLowerCase(); planningFilter.query = filter; activeCollection = ''; refresh(); });
+    host.querySelector('#project-collection').addEventListener('change', event => act(async () => { activeCollection = event.target.value; planningFilter = P().clone(api.project().collections?.find(c => c.id === activeCollection)?.filter || {}); filter = planningFilter.query || ''; }));
     host.querySelector('#project-add').addEventListener('change', event => act(async () => {
       const [kind, defaultTitle] = event.target.value.split('|'); event.target.value = ''; if (!kind) return;
       const title = defaultTitle || await MoreDialog.prompt(kind[0].toUpperCase() + kind.slice(1) + ' title', kind === 'scene' ? 'New scene' : kind === 'chapter' ? 'New chapter' : kind === 'part' ? 'New part' : 'New page');
       if (!title) return;
       const selected = current(), parentId = kind === 'scene' ? selected && selected.kind === 'chapter' ? selected.id : selected?.parentId : kind === 'chapter' && selected?.kind === 'part' ? selected.id : null;
-      await api.add(kind, title, parentId || null);
+      planningFilter = {}; filter = ''; activeCollection = '';
+      await api.add(kind, title, parentId || null); setMode('write');
     }));
     panel.addEventListener('change', event => {
-      if (!['project-beats', 'project-attachment', 'project-import', 'project-cover'].includes(event.target.id) && !event.target.dataset.projectBeat && !event.target.dataset.projectInclude) return;
+      if (!['project-beats', 'project-attachment', 'project-import', 'project-cover', 'author-bible-image', 'author-timeline-order'].includes(event.target.id) && !event.target.dataset.projectBeat && !event.target.dataset.projectInclude) return;
       act(async () => {
+      if (event.target.id === 'author-timeline-order') timelineOrder = event.target.value;
+      if (event.target.id === 'author-bible-image' && event.target.files[0]) { const values = new FormData(panel.querySelector('form[data-project-form=bible]')); const image = await WriterPlanning.image(event.target.files[0]); await saveBible(values, { image }); }
       if (event.target.id === 'project-beats') await change(next => { next.structureTemplate = event.target.value; return next; });
       if (event.target.dataset.projectBeat) await change(next => { next.nodes.find(n => n.id === event.target.dataset.projectBeat).beat = event.target.value; return next; });
       if (event.target.dataset.projectInclude) await change(next => { next.nodes.find(n => n.id === event.target.dataset.projectInclude).include = event.target.checked; return next; });

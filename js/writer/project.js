@@ -442,6 +442,42 @@ const WriterProject = (() => {
       await req(stores.projects.put(current)); return { project: current, id };
     });
   }
+  async function referenceImage(project, entry, source) {
+    const match = /^data:(image\/(?:png|jpeg));base64,([a-z\d+/=]+)$/i.exec(source || '');
+    if (!match || source.length > 1800000 || !entry?.id || !String(entry.name || '').trim()) throw Error('Choose a supported reference image for a saved Story Bible entry.');
+    const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0)), imageId = uid('attachment');
+    return transaction(['projects', 'attachments'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id)); if (!current || current.revision !== project.revision) throw Error('The book changed. Reopen the entry before changing its image.');
+      if (!current.bible.some(e => e.id === entry.id)) throw Error('Save the Story Bible entry before adding an image.');
+      const next = clone(entry); delete next.image; next.imageAttachmentId = imageId;
+      await req(stores.attachments.add({ id: imageId, projectId: current.id, kind: 'reference-image', name: String(entry.name).slice(0,100) + ' reference.' + (match[1] === 'image/png' ? 'png' : 'jpg'), type: match[1], bytes: bytes.length, blob: new Blob([bytes], { type: match[1] }), at: Date.now() }));
+      current.bible = current.bible.filter(e => e.id !== next.id).concat(next); current.revision++; current.updatedAt = Date.now(); await req(stores.projects.put(current)); return current;
+    });
+  }
+  async function correctWriting(project, sceneId, change) {
+    return transaction(['projects', 'scenes', 'snapshots'], 'readwrite', async stores => {
+      const current = await req(stores.projects.get(project.id)), record = await req(stores.scenes.get(sceneId));
+      if (!current || current.revision !== project.revision || !record || record.projectId !== current.id || !current.nodes.some(n => n.id === sceneId)) throw Error('This manuscript changed. Reopen it and run the report again.');
+      if (record.doc.trackChanges?.enabled) throw Error('Turn off suggestion mode before applying a direct correction. The report itself does not change your writing.');
+      let doc = clone(record.doc), count = 1;
+      if (change.smart) {
+        if (JSON.stringify(record.doc) !== JSON.stringify(change.expectedDoc)) throw Error('The scene changed after the punctuation preview. Preview it again.');
+        const result = WriterWriting.smartCopy(doc); doc = result.doc; count = result.count;
+      } else {
+        const hit = change.hit, block = doc.content.find(b => b.id === hit.blockId);
+        if (!block || block.text !== hit.expectedText || block.text.slice(hit.from, hit.to) !== hit.text || !Number.isInteger(hit.from) || !Number.isInteger(hit.to) || hit.from < 0 || hit.to > block.text.length) throw Error('This passage has changed. Run the writing report again before applying a correction.');
+        if (typeof change.replacement !== 'string' || change.replacement.length > 500) throw Error('Choose a correction of up to 500 characters.');
+        if (hit.text === change.replacement) return { project: current, scene: record, count: 0 };
+        WriterWriting.replace(doc, block, hit.from, hit.to, change.replacement);
+      }
+      if (!count) return { project: current, scene: record, count: 0 };
+      await req(stores.snapshots.add({ id: uid('snapshot'), projectId: current.id, nodeId: sceneId, doc: record.doc, at: Date.now(), kind: 'manual', label: change.smart ? 'Before smart punctuation' : 'Before writing correction' }));
+      const node = current.nodes.find(n => n.id === sceneId), nextWords = words(doc), key = new Date().toLocaleDateString('en-CA');
+      current.activity[key] = (current.activity[key] || 0) + Math.max(0, nextWords - (node.words || 0)); node.words = nextWords; node.revision = record.revision + 1;
+      record.doc = doc; record.text = text(doc); record.revision++; record.updatedAt = Date.now(); current.revision++; current.updatedAt = Date.now();
+      await req(stores.scenes.put(record)); await req(stores.projects.put(current)); return { project: current, scene: record, count };
+    });
+  }
   async function compile(project, options = {}) {
     const documents = [], excluded = new Set();
     const collected = { styles: [], footnotes: [], objects: [], fields: [], sources: [] };
@@ -547,6 +583,7 @@ const WriterProject = (() => {
     [...project.nodes, ...deletedNodes].forEach(n => { n.id = mapping.get(n.id); n.parentId = mapping.get(n.parentId) || null; });
     project.historyUndo = []; project.historyRedo = [];
     project.id = id; project.revision = 0; project.updatedAt = Date.now(); project.aiAssistOptIn = false;
+    for (const entry of project.bible || []) if (entry.imageAttachmentId) entry.imageAttachmentId = attachmentIds.get(entry.imageAttachmentId) || '';
     for (const entry of [...(project.bible || []), ...(project.notes || [])]) if (entry.sceneIds) entry.sceneIds = entry.sceneIds.map(key => mapping.get(key)).filter(Boolean);
     await transaction(['projects', 'scenes', 'snapshots', 'attachments', 'drafts'], 'readwrite', async stores => {
       await req(stores.projects.add(project));
@@ -608,7 +645,7 @@ const WriterProject = (() => {
     }
     throw Error('Open a More book project ZIP or JSON archive');
   }
-  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, history, remove, restoreDeleted, stageDraft, recover, dismissRecovery, create, importBook, sample, update, add, saveScene, split, merge, duplicate, replace, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
+  return { STATUS, KINDS, uid, clone, node, ordered, descendants, move, history, remove, restoreDeleted, stageDraft, recover, dismissRecovery, create, importBook, sample, update, add, saveScene, split, merge, duplicate, replace, referenceImage, correctWriting, compile, search, archive, restore, attach, cover, readArchive, get, all, text, words, documentFor, transaction };
 })();
 if (typeof globalThis !== 'undefined') globalThis.WriterProject = WriterProject;
 if (typeof module !== 'undefined' && module.exports) module.exports = WriterProject;
