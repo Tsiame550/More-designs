@@ -35,9 +35,9 @@ const WriterBook = (() => {
     (doc.content || []).forEach(b => { if (b.type === 'toc' && b.bookContents) b.entries = entries; });
     return doc;
   }
-  function add(doc, kind, title) {
+  function add(doc, kind, title, focusedId) {
     const next = copy(doc), m = model();
-    if (next.content.length === 1 && next.content[0].type === 'paragraph' && !next.content[0].text) next.content = [];
+    if (next.content.length === 1 && next.content[0].type === 'paragraph' && !next.content[0].text && !(kind === 'chapter' && next.content[0].id === focusedId)) next.content = [];
     if (kind !== 'chapter' && !MATTER[kind]) throw Error('Unknown book section');
     const existing = parts(next).find(p => p.kind === kind);
     if (kind !== 'chapter' && existing) return { doc: next, id: existing.id };
@@ -61,8 +61,17 @@ const WriterBook = (() => {
       const back = parts(next).find(p => p.group === 'back');
       if (back) index = back.start;
     }
-    // A chapter's trailing break travels with it during reordering.
-    blocks.push(m.pageBreakBlock());
+    // Reuse the blank paragraph the author chose, rather than appending on another sheet.
+    const anchor = kind === 'chapter' ? next.content.findIndex(b => b.id === focusedId && b.type === 'paragraph' && !String(b.text || '').trim()) : -1;
+    if (anchor >= 0) {
+      const section = parts(next).find(p => anchor >= p.start && anchor < p.end);
+      if (!section || section.group === 'body') { index = anchor; blocks[1] = next.content.splice(anchor, 1)[0]; }
+    }
+    const previous = next.content[index - 1], following = next.content[index];
+    if (previous && !['pageBreak', 'sectionBreak'].includes(previous.type)) blocks.unshift(m.pageBreakBlock());
+    // Keep the trailing separator with the chapter so reorder cannot merge two sheets.
+    // Reuse an existing boundary instead of creating a duplicate blank page.
+    if (!following || !['pageBreak', 'sectionBreak'].includes(following.type)) blocks.push(m.pageBreakBlock());
     next.content.splice(index, 0, ...blocks);
     refreshContents(next);
     return { doc: next, id: heading.id };
@@ -154,9 +163,10 @@ const WriterBook = (() => {
     }
     function commit(next, id) { api.commit(next); if (id) { active = id; api.focus(id); } refresh(); }
     async function addPart(kind) {
+      const focusedId = api.focusedId && api.focusedId();
       let title;
       if (kind === 'chapter') { title = await MoreDialog.prompt('Chapter title', 'Chapter ' + (parts(api.getDoc()).filter(p => p.kind === 'chapter').length + 1)); if (!title || !title.trim()) return; }
-      const result = add(api.getDoc(), kind, title); commit(result.doc, result.id);
+      const result = add(api.getDoc(), kind, title, focusedId); commit(result.doc, result.id);
     }
     host.addEventListener('click', async event => {
       const button = event.target.closest('button'); if (!button || button.disabled || !api.getDoc()) return;

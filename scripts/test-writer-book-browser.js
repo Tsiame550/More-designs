@@ -8,6 +8,7 @@ global.WriterModel = model;
 const book = require('../js/writer/book');
 
 (async () => {
+  let openDoc = null;
   let record = { id: 'book-test', name: 'The Long Journey', data: book.starter('novel', 'The Long Journey') };
   const browser = await chromium.launch({
     headless: true,
@@ -22,7 +23,7 @@ const book = require('../js/writer/book');
       if (url.hostname !== 'localhost') return route.abort();
       if (url.pathname === '/files/book-test') {
         if (route.request().method() === 'PUT') record = { ...record, ...JSON.parse(route.request().postData()) };
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ file: record }) });
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ file: openDoc ? {...record,data:openDoc} : record }) });
       }
       const file = path.join(__dirname, '..', url.pathname);
       return fs.existsSync(file) && fs.statSync(file).isFile()
@@ -58,7 +59,46 @@ const book = require('../js/writer/book');
     await page.reload();
     await page.locator('[data-book-focus]').first().waitFor();
     assert.strictEqual(await page.getByRole('button', { name: /The Second Chapter/ }).first().count(), 1);
+    // A first-page chapter must not depend on another page already existing.
+    for (const hasNext of [false, true]) {
+      const blank = model.emptyParagraph();
+      openDoc = model.ensureDoc({ product:'writer', schemaVersion:1, content: hasNext ? [blank, model.pageBreakBlock(), model.headingBlock(1, 'Existing chapter'), model.emptyParagraph()] : [blank] });
+      await page.reload();
+      const editable = page.locator('[data-block="' + blank.id + '"][contenteditable=true]');
+      await editable.waitFor(); openDoc = null; await editable.click();
+      await page.evaluate(() => { MoreDialog.prompt = async () => 'First-page chapter'; });
+      await page.locator('[data-book-add="chapter"]').click();
+      const heading = page.locator('[data-page="0"] [data-block][contenteditable=true]').filter({hasText:'First-page chapter'});
+      await heading.waitFor();
+      assert.strictEqual(await page.locator('[data-writer-pages] [data-page]').count(), hasNext ? 2 : 1);
+      await page.keyboard.press('Control+z'); await heading.waitFor({state:'detached'});
+      await page.locator('[data-block="' + blank.id + '"]').waitFor();
+      await page.keyboard.press('Control+y'); await heading.waitFor();
+      await page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/files/book-test'));
+    }
+    // Clicking first-page whitespace must never select a paragraph on page two.
+    const first = model.emptyParagraph(); first.text = 'First-page prose';
+    const second = model.emptyParagraph(); second.text = 'Second-page prose';
+    openDoc = model.ensureDoc({product:'writer',schemaVersion:1,content:[first,model.pageBreakBlock(),second]});
+    await page.reload(); await page.locator('[data-block="' + first.id + '"]').waitFor(); openDoc = null;
+    await page.locator('[data-page="0"] .w-body').click({position:{x:15,y:100}});
+    assert.strictEqual(await page.evaluate(() => document.activeElement.closest('[data-page]')?.getAttribute('data-page')), '0');
+    await page.locator('[data-cmd="h1"]').first().click();
+    await page.locator('[data-page="0"] h1[data-block]').waitFor({state:'attached'});
+    assert.strictEqual(await page.locator('[data-block="' + second.id + '"]').textContent(),second.text);
+    // A sheet made by consecutive breaks needs its own editable insertion point.
+    openDoc = model.ensureDoc({product:'writer',schemaVersion:1,content:[first,model.pageBreakBlock(),model.pageBreakBlock(),second]});
+    await page.reload(); await page.locator('[data-page="2"]').waitFor(); openDoc = null;
+    await page.locator('[data-page="1"] .w-body').click({position:{x:15,y:100}});
+    assert.strictEqual(await page.evaluate(() => document.activeElement.closest('[data-page]')?.getAttribute('data-page')), '1');
+    await page.locator('.wr-tabs [data-tab="insert"]').click();
+    await page.locator('[data-cmd="table"]:visible').first().click();
+    await page.locator('[data-page="1"] table').waitFor();
+    await page.keyboard.press('Control+z');
+    await page.locator('[data-page="1"] table').waitFor({state:'detached'});
+    assert.strictEqual(await page.locator('[data-block="' + first.id + '"]').textContent(), first.text);
+    assert.strictEqual(await page.locator('[data-block="' + second.id + '"]').textContent(), second.text);
     assert.deepStrictEqual(errors, []);
-    console.log('Writer book browser: chapter creation, metadata, cover upload, sidebar layout and reload passed');
+    console.log('Writer book browser: first/single-page chapters, undo/redo, heading repaint, empty-page caret, focused insertion, metadata, cover and reload passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

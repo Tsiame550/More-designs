@@ -46,6 +46,22 @@ assert.ok(!removed.content.some(b => b.id === added.id || b.id === paragraph.id)
 assert.ok(doc.content.some(b => b.id === paragraph.id), 'delete preserves original document for undo');
 const long = M.ensureDoc({ content: Array.from({ length: 600 }, () => M.emptyParagraph()) });
 assert.ok(M.insertAfter(long, long.content[599].id, M.emptyParagraph()), 'manuscripts are not stopped at 500 paragraphs');
+// Chapters reuse the selected blank sheet and preserve subsequent sections.
+const Layout = require('../js/writer/layout');
+for (const hasNext of [false, true]) {
+  const blank = M.emptyParagraph(), next = M.headingBlock(1, 'Existing chapter');
+  const source = M.ensureDoc({ content: hasNext ? [blank, M.pageBreakBlock(), next, M.emptyParagraph()] : [blank] });
+  const before = JSON.stringify(source), result = B.add(source, 'chapter', 'First chapter', blank.id);
+  assert.strictEqual(JSON.stringify(source), before);
+  assert.strictEqual(result.doc.content[0].id, result.id);
+  assert.ok(result.doc.content.some(b => b.id === blank.id), 'retain the blank body block and its anchors');
+  assert.ok(Layout.paginate(result.doc).pages[0].blockIds.includes(result.id));
+  assert.strictEqual(Layout.paginate(result.doc).pages.length, hasNext ? 2 : 1);
+  if (hasNext) assert.ok(result.doc.content.some(b => b.id === next.id));
+}
+const prose = M.emptyParagraph(); prose.text = 'Existing prose';
+const appended = B.add(M.ensureDoc({ content: [prose] }), 'chapter', 'Next chapter');
+assert.strictEqual(Layout.paginate(appended.doc).pages.length, 2, 'unstructured prose and appended chapter have a separator');
 console.log('Writer book structure: six starters, matter, chapters, reorder, contents, metadata, format and long manuscript insertion passed');
 const exported = require('../js/writer/export');
 const Zip = require('adm-zip');

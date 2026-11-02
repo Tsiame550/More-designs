@@ -220,6 +220,17 @@ const WriterEditor = (() => {
       if (typeof WriterLayout !== 'undefined' && WriterLayout.applyPrintGeometry) {
         try { WriterLayout.applyPrintGeometry(state.doc); } catch (_) {}
       }
+      // Pagination compares block IDs, so edits that keep those IDs still need repainting.
+      const signatures = {}, changed = new Set(opts.changedIds || []);
+      (state.doc.content || []).forEach(function (block) {
+        signatures[block.id] = JSON.stringify(block);
+        if (!state.renderedSignatures || state.renderedSignatures[block.id] !== signatures[block.id]) {
+          changed.add(block.id);
+          if (state.measuredHeights) delete state.measuredHeights[block.id];
+        }
+      });
+      state.renderedSignatures = signatures;
+      const changedIds = Array.from(changed);
       const layout = L().paginate(state.doc, { heights: state.measuredHeights || null });
       const setup = state.doc.pageSetup;
       const m = setup.margins || { top: 96, right: 96, bottom: 96, left: 96 };
@@ -268,7 +279,7 @@ const WriterEditor = (() => {
       } else {
         dirty = L().dirtyPages ? L().dirtyPages(state.lastLayout, layout) : layout.pages.map(function (_, i) { return i; });
         if (L().pagesForBlocks) {
-          L().pagesForBlocks(layout, opts.changedIds || []).forEach(function (i) {
+          L().pagesForBlocks(layout, changedIds).forEach(function (i) {
             if (dirty.indexOf(i) < 0) dirty.push(i);
           });
         }
@@ -1283,13 +1294,13 @@ const WriterEditor = (() => {
         return;
       }
       const range = selectionRange();
-      const id = range ? range.id : (state.doc.content[state.doc.content.length - 1] || {}).id;
+      const id = range ? range.id : (byId(state.focusId) ? state.focusId : (state.doc.content[state.doc.content.length - 1] || {}).id);
+      pushHist('insert');
       if (!id) {
         state.doc.content.push(factory());
       } else {
         M().insertAfter(state.doc, id, factory());
       }
-      pushHist('insert');
       renderPages({ changedIds: [id] });
       commit();
     }
@@ -1690,7 +1701,8 @@ const WriterEditor = (() => {
       }
       const idx = afterId ? (state.doc.content || []).findIndex(function (b) { return b && b.id === afterId; }) : -1;
       const next = idx >= 0 ? state.doc.content[idx + 1] : (state.doc.content || [])[0];
-      if (next && M().isTextBlock(next)) {
+      const pageIds = (state.lastLayout.pages[Number(page.getAttribute('data-page'))] || {}).blockIds || [];
+      if (next && pageIds.includes(next.id) && M().isTextBlock(next)) {
         const el = host.querySelector('[data-block="' + next.id + '"][contenteditable="true"]');
         if (el) {
           state.focusId = next.id;
@@ -1702,7 +1714,14 @@ const WriterEditor = (() => {
       const para = M().emptyParagraph();
       pushHist('insert');
       if (afterId) M().insertAfter(state.doc, afterId, para);
-      else state.doc.content.unshift(para);
+      else {
+        const sheet = state.lastLayout.pages[Number(page.getAttribute('data-page'))] || {};
+        const beforeId = pageIds[0] || sheet.createdByBreakId || sheet.closerBreakId;
+        const before = state.doc.content.findIndex(b => b.id === beforeId);
+        if (before >= 0) state.doc.content.splice(before, 0, para);
+        else if (sheet.openerBreakId) M().insertAfter(state.doc, sheet.openerBreakId, para);
+        else state.doc.content.push(para);
+      }
       renderPages({ changedIds: [para.id] });
       commit();
       const el = host.querySelector('[data-block="' + para.id + '"][contenteditable="true"]');

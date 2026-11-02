@@ -1035,11 +1035,11 @@
       right: function () { editor.applyAlign && editor.applyAlign('right'); },
       justify: function () { editor.applyAlign && editor.applyAlign('justify'); },
       normal: function () { editor.applyStyle && editor.applyStyle('normal'); },
-      h1: function () { editor.applyStyle && editor.applyStyle('heading1'); },
-      h2: function () { editor.applyStyle && editor.applyStyle('heading2'); },
-      h3: function () { editor.applyStyle && editor.applyStyle('heading3'); },
-      ul: function () { editor.applyStyle && editor.applyStyle('bullet'); },
-      ol: function () { editor.applyStyle && editor.applyStyle('number'); },
+      h1: function () { editor.applyStyle && editor.applyStyle('h1'); },
+      h2: function () { editor.applyStyle && editor.applyStyle('h2'); },
+      h3: function () { editor.applyStyle && editor.applyStyle('h3'); },
+      ul: function () { editor.applyStyle && editor.applyStyle('ul'); },
+      ol: function () { editor.applyStyle && editor.applyStyle('ol'); },
       table: function () { editor.insertTable && editor.insertTable(3, 3); },
       break: function () { editor.insertBreak && editor.insertBreak(); },
       'column-break': function () { editor.insertColumnBreak && editor.insertColumnBreak(); },
@@ -1349,6 +1349,7 @@
       bold: 1, italic: 1, underline: 1, strike: 1, sub: 1, sup: 1,
       highlight: 1, code: 1, link: 1, color: 1,
       left: 1, center: 1, right: 1, justify: 1, undo: 1, redo: 1,
+      normal: 1, h1: 1, h2: 1, h3: 1, ul: 1, ol: 1,
     };
     document.querySelectorAll('[data-cmd]').forEach(function (btn) {
       btn.addEventListener('mousedown', function (e) {

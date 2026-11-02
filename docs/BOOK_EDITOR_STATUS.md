@@ -124,7 +124,9 @@ and redo; stale-write and newer-prose guards; trash/archive restoration; forced 
 save failure followed by latest-draft recovery after reload; actual editor cursor
 split/merge and structural history; folder backup rotation, permission loss and
 failed-write preservation; folder controls through a browser filesystem test backend.
-`test-writer-book.js` / `test-writer-book-browser.js`: existing flat-book compatibility.
+`test-writer-book.js` / `test-writer-book-browser.js`: flat-book compatibility,
+first/single-page chapter insertion and undo/redo, heading repaint, empty-page caret,
+and focused block insertion with undo.
 Existing Writer engine suite still has the previously recorded `moreLoad.pane`
 assertion failure; this iteration does not claim a green full suite.
 
