@@ -5,12 +5,14 @@ const path = require('node:path');
 const http = require('node:http');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
-const server = http.createServer((req,res)=>{
+const agentPlans=[],agentRequests=[];
+const server = http.createServer(async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
+  if(url.pathname==='/media/items'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{name:'Library subject',src:'/scripts/fixtures/studio-subject-astronaut.png',meta:{license:'cc0',creator:'Test artist'}}]}));return;}
   if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{ai:true}}));return;}
-  if(url.pathname==='/ai/messages'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({text:JSON.stringify({action:'suggest',message:'Try a clearer headline and more breathing room around the main section.'})}));return;}
+  if(url.pathname==='/ai/messages'){let input='';for await(const chunk of req)input+=chunk;const request=JSON.parse(input||'{}');agentRequests.push(request);const response=agentPlans.shift()||{mode:'chat',message:'Try a clearer headline and more breathing room around the main section.',actions:[]};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({text:JSON.stringify(response)}));return;}
 
   const filename = path.resolve(root,'.'+decodeURIComponent(url.pathname));
   if(filename.startsWith(root+path.sep)&&fs.existsSync(filename)&&fs.statSync(filename).isFile()){
@@ -34,6 +36,38 @@ const server = http.createServer((req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_AGENT_ONLY){
+      await page.locator('.rail-btn[data-rail-tab=ai]').click();await page.waitForFunction(()=>document.body.classList.contains('ai-workspace-open'));await page.evaluate(()=>State.selectElement(null));
+      const send=async(text,plan)=>{agentPlans.push(plan);await page.locator('#ai-input').fill(text);await page.locator('#ai-send-btn').click();await page.waitForFunction(()=>!document.getElementById('ai-send-btn').disabled);return page.locator('.ai-message--assistant').last().textContent();};
+      const edit=actions=>({mode:'edit',actions});
+      assert.match(await send('Change the background to green',edit([{tool:'set_page_background',color:'#008000'}])),/Done/);
+      assert.equal(await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Page background').fill),'#008000');
+      await send('Put a green button in the bottom-left corner',edit([{tool:'create_element',ref:'button',type:'button',props:{label:'Green button',text:'Shop now',fill:'#008000',width:160,height:48},anchor:'bottom-left',margin:24}]));
+      let button=await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Green button'));assert.equal(button.x,24);assert.equal(button.y,828);assert.equal(button.children[0].text,'Shop now');
+      await send('Move that button to the top-right corner',edit([{tool:'move_element',target:{last:true},anchor:'top-right',margin:24}]));
+      button=await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Green button'));assert.equal(button.x,1256);assert.equal(button.y,24);
+      await send('Add a big rectangle with a small one inside',edit([{tool:'create_element',ref:'outer',type:'rect',props:{label:'Outer',x:100,y:100,width:400,height:300,fill:'#ded4f0'}},{tool:'create_element',ref:'inner',type:'rect',props:{label:'Inner',x:30,y:30,width:80,height:60,fill:'#7253c9'},parent:'outer'}]));
+      let outer=await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Outer'));assert.equal(outer.type,'frame');assert.equal(outer.children[0].label,'Inner');
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>Object.values(State.peekElements()).some(n=>n.label==='Outer')),false,'nested request is one actual editor undo');
+      await page.locator('#btn-redo').click();assert.ok(await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Outer').children.length===1));
+      await send('Make the background white',edit([{tool:'set_page_background',color:'#ffffff'}]));
+      await send('Make the heading green',edit([{tool:'update_element',target:{id},props:{fill:'#008000'}}]));
+      assert.equal(await page.evaluate(id=>State.getElement(id).textColor,id),'#008000','requested text ink survives the actual renderer');
+      const greenPixels=await page.evaluate(id=>{const el=document.querySelector('#canvas-surface [data-element-id="'+id+'"]'),canvas=document.getElementById('canvas-overlay'),a=el.getBoundingClientRect(),b=canvas.getBoundingClientRect(),scale=canvas.width/b.width,x=Math.max(0,Math.floor((a.x-b.x)*scale)),y=Math.max(0,Math.floor((a.y-b.y)*scale)),w=Math.min(canvas.width-x,Math.ceil(a.width*scale)),h=Math.min(canvas.height-y,Math.ceil(a.height*scale));if(w<=0||h<=0)return 0;const pixels=canvas.getContext('2d').getImageData(x,y,w,h).data;let count=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>100&&pixels[i+1]>80&&pixels[i+1]>pixels[i]*2&&pixels[i+1]>pixels[i+2]*2)count++;return count;},id);assert.ok(greenPixels>10,'the canvas paints green text pixels');
+      agentPlans.push(edit([{tool:'search_assets',query:'astronaut'}]));
+      await send('Add a photo from our online library',edit([{tool:'create_element',ref:'library-photo',type:'image',props:{label:'Library photo',src:'/scripts/fixtures/studio-subject-astronaut.png',x:600,y:200,width:180,height:240}}]));
+      assert.equal(await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Library photo').assetCredit.meta.creator),'Test artist');
+      const original=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      const question=await send('Put it at the left right corner',{mode:'clarify',message:'Do you mean the bottom-left or bottom-right corner?',actions:[]});assert.match(question,/bottom-left/);assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original);
+      const design=n=>({mode:'design',actions:[{tool:'replace_page',width:1440,height:1200,background:'#ffffff',elements:Array.from({length:9},(_,i)=>({ref:'p'+i,type:i%2?'rect':'text',props:{label:'Part '+i,text:'Direction '+n,x:(i*137+n*97)%1100,y:(i*113+n*61)%950,width:100+n*25,height:40+n*14,fill:i%2?'#ece5f8':'#27232d'}}))}]});
+      for(let i=1;i<=3;i++)assert.match(await send('Freestyle another website design',design(i)),/new editable composition/);
+      agentPlans.push(design(1));assert.match(await send('Another one, different from before',design(4)),/new editable composition/);
+      assert.ok(agentRequests.some(r=>{try{return JSON.parse(r.messages.at(-1).content).retry?.includes('repeats');}catch(_){return false;}}),'repeated fourth design is retried');
+      await page.evaluate(()=>{State.set('rawPageHtml','<!doctype html><html><body><h1 id="title">Original</h1></body></html>');State.selectElement(null);});
+      await send('Make the page background green',edit([{tool:'set_page_background',color:'#008000'}]));assert.match(await page.evaluate(()=>State.get('rawPageHtml')),/background(?:-color)?: rgb\(0, 128, 0\)/);
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>State.get('rawPageHtml')),'<!doctype html><html><body><h1 id="title">Original</h1></body></html>');
+      assert.deepEqual(errors,[]);console.log('Canvas agent browser: live chat actions without selection, button placement/follow-up, true nesting, actual undo/redo, clarification without mutation, four freestyle designs with retry, live HTML background and undo passed');return;
+    }
     if(process.env.WEBWORKS_AI_ONLY){
       await page.locator('.rail-btn[data-rail-tab=ai]').click();
       await page.waitForFunction(()=>document.body.classList.contains('ai-workspace-open'));

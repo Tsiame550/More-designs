@@ -996,6 +996,7 @@ const CanvasFeatures = (() => {
     }
     try {
       _toast('Generating layout…');
+      if (globalThis.AICanvasAgent) { const result = await AICanvasAgent.execute('Create an original editable layout: ' + brief.trim(), { history: AI.conversationMessages ? AI.conversationMessages(brief.trim()) : [] }); _toast(result.message); return; }
       const elements = await AI.generateLayout(brief.trim());
       if (!elements || !elements.length) { _toast('No layout returned'); return; }
       State.pushHistory?.();

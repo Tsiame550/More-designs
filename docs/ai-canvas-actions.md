@@ -1,0 +1,23 @@
+# More AI canvas actions
+
+Chat now calls `AICanvasAgent` before the legacy keyword router. The model receives the active page, nested element IDs and geometry, styles, selection, conversation, recent successful targets, and recent design signatures. Selection is optional. The same route handles the Design with AI and Different design controls; screenshot reconstruction retains its dedicated vision path.
+
+The model returns a validated JSON plan with `mode` (`chat`, `clarify`, `edit`, or `design`) and tool actions. Available actions create, update, move, and nest native elements, change page background, replace the active page with a new composition, and search More Library. Buttons are editable frames containing text. The executor translates anchors into page or parent coordinates and preserves actual parent/child relationships. It resolves unique IDs, exact labels/text, or the recent target and asks for clarification when a reference is missing or ambiguous.
+
+Live HTML supports background, element/style/text updates, creation, movement, and nesting through selectors. Edits operate on a detached DOM and preserve the existing document. A new full-page composition is native editable canvas content. Other pages are not replaced. The planner's current tool set targets the active page; multi-page site generation and screenshot reconstruction remain separate workflows.
+
+Plans are staged on a copy. Locked layers, invalid properties, bad geometry, unsafe URL schemes, nesting cycles, and ambiguous targets prevent any commit. New images must load before committing, and Library credits are retained. If the page changes while the request or photo loading is pending, the plan is discarded. One history entry covers the whole edit. The executor checks the rendered state against an immutable expected result and rolls back if they differ. Requested text ink is preserved instead of silently changed by automatic contrast repair.
+
+Successful edit reports are generated from verified tool receipts, not the model's past-tense claims. Provider, validation, or resource errors leave the prior canvas in place. Undo/redo uses the editor's normal history and saving uses normal dirty state.
+
+## Freestyle design
+
+The model chooses the composition rather than cycling through `RECIPES`, `REDESIGN_LAYOUTS`, or template fallback pages. Its prompt includes recent geometry, the brief, available assets, and a unique request nonce. Structural signatures ignore wording and colors. A candidate that substantially repeats the current/recent structure is sent back for a different composition, up to three rejected candidates. If the model continues to repeat itself, the existing design is kept and an error is reported. This bounds requests without introducing a fixed design cycle. It cannot guarantee artistic quality from a particular model.
+
+## Verification
+
+- `npm run test:ai-agent`: isolated validation, follow-up references, atomic failure, stale work, verification rollback, and repetition tests; actual browser chat/edit/undo, text paint, Library resources, and HTML checks.
+- `npm run test:ai-workspace`: chat UI, conversation continuity, mobile view switching, and normal editor transitions.
+- `node scripts/test-ai-memory.js` and `node scripts/test-ai-design.js`: existing memory and design checks.
+
+Browser/model regression tests use controlled AI responses. Evaluate creative quality against the configured live provider using several briefs and repeated redesign requests; a passing fixture verifies execution and repetition protection, not subjective model quality.

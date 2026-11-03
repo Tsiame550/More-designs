@@ -878,7 +878,7 @@ Design guidelines to follow:
       <div class="ai-messages" id="ai-messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
         <div class="ai-message ai-message--assistant">
           <div class="ai-message-bubble">
-            Tell me what you want to make, or select a layer to refine. You can review changes before applying them.
+            Tell me what to create or change. I can work on the whole page, find an object by its name, or use your selection. Every edit can be undone.
           </div>
         </div>
       </div>
@@ -985,7 +985,7 @@ Design guidelines to follow:
       if (!text.trim() && images.length) text = 'Recreate this website screenshot as editable elements.';
       if (!text.trim()) return;
       if (_syncMemory()) _restoreConversation();
-      if (typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text) && AIDesign.infer(text, AIDesign.context()) === 'generate') clearHistory();
+      if (typeof AICanvasAgent === 'undefined' && typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text) && AIDesign.infer(text, AIDesign.context()) === 'generate') clearHistory();
       input.value = '';
       input.style.height = '';
       _hideChips();
@@ -994,6 +994,16 @@ Design guidelines to follow:
       sendBtn.disabled = true;
       clearBtn.disabled = true;
       try {
+        if (typeof AICanvasAgent !== 'undefined' && !(typeof AIDesign !== 'undefined' && AIDesign.screenshotIntent && AIDesign.screenshotIntent(text, images.length))) {
+          // A follow-up adopts the visible preview; do not revert it after the new edit.
+          _liveBuild = null; _showProposal(null);
+          const assets = _media.length ? await _readyMedia(msg => _setThinking(thinking, msg)) : [];
+          const result = await AICanvasAgent.execute(text, { assets, exploration:_exploreMode, history: conversationMessages(text), onStatus: msg => _setThinking(thinking, msg) });
+          thinking.remove(); _showProposal(null);
+          _appendMessage(result.message, 'assistant'); _paintContext();
+          if (result.replaced) { _brief = result.brief || text; _saveMemory(); }
+          return;
+        }
         const ctx = (typeof AIDesign !== 'undefined') ? AIDesign.context() : { kind: 'page', elements: [] };
         const fresh = typeof AIDesign !== 'undefined' && AIDesign.isFreshCreate && AIDesign.isFreshCreate(text);
         const action = (typeof AIDesign !== 'undefined') ? AIDesign.infer(text, ctx) : 'ask';
@@ -1204,6 +1214,7 @@ Design guidelines to follow:
               : 'Create a landing page for a luxury watch company.';
           return;
         }
+        if (typeof AICanvasAgent !== 'undefined' && ['generate','make-like','style'].includes(id)) { await _send(typed); return; }
         btn.disabled = true;
         const thinking = _appendThinking();
         try {
@@ -1570,6 +1581,12 @@ Design guidelines to follow:
     const sendBtn = document.getElementById('ai-send-btn');
     if (sendBtn) sendBtn.disabled = true;
     try {
+      if (typeof AICanvasAgent !== 'undefined') {
+        _liveBuild = null; _showProposal(null);
+        const request = 'Create a completely different design for this brief. Keep its purpose, but freestyle a new composition: ' + brief;
+        const result = await AICanvasAgent.execute(request, { history: conversationMessages(request), onStatus: msg => _setThinking(thinking, msg) });
+        thinking.remove(); _showProposal(null); _appendMessage(result.message, 'assistant'); _paintContext(); return;
+      }
       const ctx = AIDesign.context();
       // Snapshot before live-build clears the canvas — Different design must avoid this composition.
       const priorEls = (ctx.elements || []).slice();

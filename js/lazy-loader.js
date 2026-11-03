@@ -37,6 +37,7 @@ const LazyLoader = (() => {
     await loadScript('js/ai-design.js');
     await loadScript('js/ai-design-normalize.js');
     await loadScript('js/ai-design-ir.js');
+    await loadScript('js/ai-canvas-agent.js');
     await loadScript('js/ai.js');
     if (typeof AI !== 'undefined' && !AI._lazyInited) {
       AI.init();

@@ -259,6 +259,8 @@ const CanvasOverlay = (function () {
 
   function _readableTextColor(el) {
     const current = el.textColor || '#111827';
+    // Explicit tool edits preserve the requested ink; do not silently recolor them.
+    if (el.preserveTextColor) return current;
     const bg = _fillBehind(el);
     if (_contrast(current, bg) >= 1.6) return current;
     const next = _ink(bg);
@@ -1408,7 +1410,7 @@ const CanvasOverlay = (function () {
     let changed = false;
     fixes.forEach(function (fix) {
       const el = elements[fix.id];
-      if (!el) return;
+      if (!el || el.preserveTextColor) return;
       const override = bp && bp !== 'desktop' && el.responsive && el.responsive[bp];
       if (override && override.textColor) {
         if (override.textColor === fix.textColor) return;

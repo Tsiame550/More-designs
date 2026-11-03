@@ -56,6 +56,7 @@
     "render:studio-art": "node scripts/render-studio-art-pack.js",
     "test:studio-chrome": "node scripts/test-studio-chrome.js",
     "test:studio-e2e": "node scripts/test-studio-e2e.js",
+    "test:ai-agent": "node scripts/test-ai-canvas-agent.js && WEBWORKS_AGENT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:ai-workspace": "WEBWORKS_AI_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-shell": "node scripts/test-webworks-shell.js",
     "test:canvas-topbar": "node scripts/test-canvas-topbar-chrome.js",
