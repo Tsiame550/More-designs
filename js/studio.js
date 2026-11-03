@@ -167,6 +167,7 @@
     $('tool-lock').onclick = () => { block.locked = !block.locked; commit(); };
   }
   function renderProps() {
+    if (workbench) workbench.rememberSections();
     const page = currentPage(), block = selectedBlock();
     const hasSelection = !!block;
     document.querySelector('.studio-body').classList.toggle('has-selection', hasSelection);
@@ -240,10 +241,22 @@
       } catch (error) { status(error.message); }
     });
   }
+  const pagePreviews = new Map();
+  function renderPageList() {
+    const pages=doc?doc.pages:[],ids=new Set(pages.map(page=>page.id)),shared=doc?JSON.stringify([doc.masters,doc.textStyles,doc.savedTextStyles,doc.customFonts]):'';
+    for(const [id,entry] of pagePreviews)if(!ids.has(id)){entry.node.remove();pagePreviews.delete(id);}
+    pages.forEach((page,index)=>{
+      const signature=JSON.stringify(page)+shared;let entry=pagePreviews.get(page.id);
+      if(!entry){const node=document.createElement('button');node.dataset.page=page.id;entry={node,signature:null};pagePreviews.set(page.id,entry);}
+      if(entry.signature!==signature){entry.node.innerHTML='<span class="page-index">'+(index+1)+'</span>'+previewMarkup(page,doc,48,56);entry.signature=signature;}
+      entry.node.querySelector('.page-index').textContent=index+1;entry.node.title=page.name;entry.node.setAttribute('aria-label','Page '+(index+1)+': '+page.name);entry.node.setAttribute('aria-current',String(page.id===pageId));
+      if($('page-list').children[index]!==entry.node)$('page-list').insertBefore(entry.node,$('page-list').children[index]||null);
+    });
+  }
+  $('page-list').addEventListener('click',event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render();fit();});
   function render() {
     renderCanvas(); renderProps(); renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
-    $('page-list').innerHTML = doc ? doc.pages.map((page, i) => '<button data-page="' + esc(page.id) + '" aria-label="Page ' + (i + 1) + ': ' + esc(page.name) + '" title="' + esc(page.name) + '" aria-current="' + (page.id === pageId) + '"><span class="page-index">' + (i + 1) + '</span>' + previewMarkup(page, doc, 48, 56) + '</button>').join('') : '';
-    $('page-list').querySelectorAll('button').forEach(button => button.onclick = () => { pageId = button.dataset.page; selected = []; render(); fit(); });
+    renderPageList();
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
     $('btn-export').disabled = !doc || exporting;
   }
@@ -362,7 +375,7 @@
       $('doc-title').value = file.name || 'Untitled design';
       let cached = null; try { cached = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null'); } catch (_) { status('A damaged local draft was skipped. The saved design is intact.'); }
       if (!options.serverOnly && cached && await MoreDialog.confirm('Restore your unsaved local design?')) { doc = StudioData.normalizeDocument(cached.doc); pageId = doc.pages[0].id; $('doc-title').value = cached.name; dirty = true; conflicted = cached.revision !== revision; }
-      history = []; historyIndex = -1; pushHistory(); bindCanvas(); render(); fit(); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
+      history = []; historyIndex = -1; pushHistory(); bindCanvas(); if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed'); render(); fit(); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
       if (window.moreLoad) moreLoad.done();
       if (conflicted && workbench) workbench.conflict();
     } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: () => load(id) }); }
@@ -480,7 +493,13 @@
     replaceDocument(draft.doc); $('doc-title').value = draft.name || $('doc-title').value;
     if (conflicted && workbench) workbench.conflict();
   }
-  workbench = StudioWorkbench.mount({ document: () => doc, page: currentPage, selection: () => currentPage() ? currentPage().blocks.filter(block => selected.includes(block.id)) : [], ids: () => selected.slice(), fileId: () => fileId, status, request, patch, commit, render, fit, save, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft,
+  async function createFromWorkflow(data,name) {
+    if(!token)throw new Error('Sign in from the dashboard to save a campaign.');
+    if(dirty&&!await save())throw new Error('Finish saving the current design before creating another.');
+    const result=await(await request('/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'studio',name:name||'Campaign',data})})).json();
+    location.hash='file='+encodeURIComponent(result.file.id);await load(result.file.id,{serverOnly:true});return result.file.id;
+  }
+  workbench = StudioWorkbench.mount({ document: () => doc, page: currentPage, selection: () => currentPage() ? currentPage().blocks.filter(block => selected.includes(block.id)) : [], ids: () => selected.slice(), fileId: () => fileId, status, request, patch, commit, render, fit, save, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: () => zoom, setZoom,
     select: (ids, id) => { if (id) pageId = id; selected = ids; },
     reloadServer: () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });

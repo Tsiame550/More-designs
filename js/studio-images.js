@@ -95,6 +95,8 @@
     return parts.join(';');
   }
 
+  function compositeWrap(b, html) { return global.StudioComposite ? StudioComposite.wrapImage(b, html) : html; }
+
   function renderImageHtml(b) {
     const rb = resolveImage(b);
     if (!rb.src) return esc(rb.text || 'Image');
@@ -108,10 +110,10 @@
       cropStyle,
     ].filter(Boolean).join(';');
     if (rb.crop) {
-      return '<div class="img-crop-wrap" style="width:100%;height:100%;overflow:hidden;position:relative">' +
-        '<img src="' + esc(rb.src) + '" alt="" style="' + imgStyle + '"/></div>';
+      return compositeWrap(b, '<div class="img-crop-wrap" style="width:100%;height:100%;overflow:hidden;position:relative">' +
+        '<img src="' + esc(rb.src) + '" alt="" style="' + imgStyle + '"/></div>');
     }
-    return '<img src="' + esc(rb.src) + '" alt="" style="' + imgStyle + '"/>';
+    return compositeWrap(b, '<img src="' + esc(rb.src) + '" alt="" style="' + imgStyle + '"/>');
   }
 
   function loadImage(src) {

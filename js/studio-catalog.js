@@ -10,8 +10,12 @@
     poster: { label: 'Poster · A3', width: 1123, height: 1587 },
     banner: { label: 'Landscape banner', width: 1920, height: 1080 },
   };
+  const Campaign = global.StudioCampaign || (typeof require === 'function' ? require('./studio-campaign') : null);
   const TEMPLATES = [
     { id: 'blank', label: 'Blank canvas', desc: 'Your idea, your layout.', format: 'square', category: 'Blank', color: '#ece9e3' },
+    { id: 'product-campaign', label: 'Everyday essentials', desc: 'A layered product campaign with coordinated formats.', format: 'square', category: 'Campaigns', color: '#f0e7d8' },
+    { id: 'event-campaign', label: 'After-hours campaign', desc: 'A complete event identity with editable artwork.', format: 'square', category: 'Campaigns', color: '#24254c' },
+    { id: 'service-campaign', label: 'Time for yourself', desc: 'A calm, coordinated services campaign.', format: 'square', category: 'Campaigns', color: '#e9efe9' },
     { id: 'promotion', label: 'Make an announcement', desc: 'A bold offer, launch, or update.', format: 'square', category: 'Social', color: '#d9f362' },
     { id: 'event', label: 'Bring people together', desc: 'An editable event flyer.', format: 'flyer', category: 'Flyers', color: '#d9c8f5' },
     { id: 'menu', label: 'Put it on the menu', desc: 'Clear sections and easy-to-update items.', format: 'a4', category: 'Menus', color: '#f5e8d6' },
@@ -28,6 +32,7 @@
     { id: 'service-list', label: 'Your services, clearly', desc: 'An elegant price list with structured service rows.', format: 'a4', category: 'Price lists', color: '#eef2ec' },
   ];
   function create(id, format) {
+    if (Campaign && ['product-campaign','event-campaign','service-campaign'].includes(id)) return Campaign.createFamily(id, format || 'square');
     const template = TEMPLATES.find(t => t.id === id) || TEMPLATES[0];
     const formatId = FORMATS[format] ? format : template.format;
     const size = FORMATS[formatId];

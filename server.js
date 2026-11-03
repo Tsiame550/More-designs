@@ -273,6 +273,7 @@ async function start() {
   // ── Static frontend ───────────────────────────────────────────────────────
   // Public font files also load in exported documents with an opaque origin.
   app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads'), { setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
+  app.use('/vendor/studio-onnx/1.22.0', express.static(require('path').resolve(__dirname, 'node_modules/onnxruntime-web/dist'), { maxAge: '1y', immutable: true }));
   app.use(express.static(FRONTEND_DIR, { index: false }));
 
   // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)

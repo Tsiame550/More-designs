@@ -1,0 +1,50 @@
+name: Studio marketing workflows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'studio.html'
+      - 'js/studio-*.js'
+      - 'js/more-library.js'
+      - 'css/studio.css'
+      - 'src/lib/mediaLibrary.js'
+      - 'scripts/test-studio-*.js'
+      - 'scripts/fixtures/studio-*'
+      - 'models/studio/**'
+      - 'package*.json'
+      - '.github/workflows/studio-workflows.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:studio-workflows && npm run test:studio-library
+      - name: Editor and marketing tasks
+        run: node scripts/test-studio-workbench-browser.js
+        env:
+          STUDIO_TEST_BROWSER: ${{ matrix.browser }}
+          STUDIO_MARKETING: '1'
+          STUDIO_TRACE: test-results/trace-${{ matrix.browser }}.zip
+      - name: Touch workflow
+        if: matrix.browser == 'chromium'
+        run: npm run test:studio-mobile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

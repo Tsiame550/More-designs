@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { chromium } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
 const catalog = require('../js/studio-catalog');
 const root = path.resolve(__dirname, '..');
 const files = new Map(), assets = new Map(), kits = [], versions = new Map();
@@ -11,6 +11,7 @@ const initial = catalog.create('blank'); initial.pages[0].width = 600; initial.p
 initial.pages[0].blocks = ['a','b','c'].map((id, index) => ({ id, type: 'headline', layerName: id.toUpperCase(), text: ['Alpha','Beta','Gamma'][index], x: [40,170,340][index], y: 60, width: 90, height: 42, fontSize: 20, fontWeight: 400, fontFamily: 'Arial, sans-serif', lineHeight: 1.2, color: '#20211e', zIndex: index + 1 }));
 files.set('project', { id: 'project', name: 'Workbench test', kind: 'studio', data: initial, revision: 1 });
 let sequence = 0, forceConflict = false;
+const mediaRequests=[];const mediaSvg=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#d9c8ae"/><circle cx="300" cy="280" r="120" fill="#7b9180"/></svg>');
 const copy = value => JSON.parse(JSON.stringify(value));
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -18,13 +19,17 @@ const server = http.createServer(async (req, res) => {
   const json = value => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value)); };
   const body = async () => { let value = ''; for await (const chunk of req) value += chunk; return value ? JSON.parse(value) : {}; };
   if (req.method === 'OPTIONS') { res.end(); return; }
+  if(url.pathname==='/media/categories'){json({categories:[{id:'photos',label:'Photos'},{id:'icons',label:'Icons'},{id:'textures',label:'Textures'},{id:'backgrounds',label:'Backgrounds'},{id:'videos',label:'Videos'}]});return;}
+  if(url.pathname==='/media/items'){mediaRequests.push(req.url);if(url.searchParams.get('q')==='fail'){res.statusCode=503;json({error:'Library is temporarily unavailable'});return;}const category=url.searchParams.get('category')||'photos';json({page:1,hasMore:false,items:[{id:'sample-'+category,name:category==='textures'?'Linen texture':'Reference artwork',category,width:600,height:800,credit:'More Library / Test artist',meta:{sourceUrl:'https://example.test/original',license:'cc0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},src:'/media/file/'+category+'/sample'}]});return;}
+  if(url.pathname.startsWith('/media/file/')){mediaRequests.push(req.url);res.setHeader('Content-Type','image/svg+xml');res.end(mediaSvg);return;}
+  if(url.pathname==='/assets'&&req.method==='GET'){json({assets:[...assets.entries()].filter(([,a])=>a.mime.startsWith('image/')).map(([src,a])=>({id:src,name:a.name||'Uploaded image',url:'http://127.0.0.1:'+server.address().port+src,mime_type:a.mime}))});return;}
   if (assets.has(url.pathname)) { const asset = assets.get(url.pathname); res.setHeader('Content-Type', asset.mime); res.end(asset.bytes); return; }
   if (url.pathname === '/assets' && req.method === 'POST') {
     const chunks = []; for await (const chunk of req) chunks.push(chunk); const value = Buffer.concat(chunks), start = value.indexOf(Buffer.from('\r\n\r\n')) + 4;
     const boundary = /boundary=(.+)/.exec(req.headers['content-type'])[1], end = value.lastIndexOf(Buffer.from('\r\n--' + boundary));
     const header = value.subarray(0, start).toString(), mime = /Content-Type: ([^\r\n]+)/i.exec(header)?.[1] || 'application/octet-stream';
     const ext = /filename="([^"]+)"/.exec(header)?.[1].split('.').pop() || 'png'; const key = '/fixture-assets/' + (++sequence) + '.' + ext;
-    assets.set(key, { mime, bytes: value.subarray(start, end) }); json({ asset: { id: String(sequence), url: 'http://127.0.0.1:' + server.address().port + key } }); return;
+    assets.set(key, { mime, bytes: value.subarray(start, end), name:/filename="([^"]+)"/.exec(header)?.[1]||'Upload' }); json({ asset: { id: String(sequence), url: 'http://127.0.0.1:' + server.address().port + key } }); return;
   }
   if (url.pathname === '/library') {
     if (req.method === 'POST') { const value = await body(), item = { ...value, id: 'kit-' + (++sequence) }; kits.push(item); json({ item }); }
@@ -48,16 +53,18 @@ const server = http.createServer(async (req, res) => {
     json({ file: { ...file, updated_at: new Date().toISOString() }, revision: file.revision }); return;
   }
   if (url.pathname === '/files' && req.method === 'POST') { const file = { ...await body(), id: 'copy-' + (++sequence), revision: 1 }; files.set(file.id, file); json({ file }); return; }
-  const filename = path.resolve(root, '.' + decodeURIComponent(url.pathname));
-  if (filename.startsWith(root + path.sep) && fs.existsSync(filename) && fs.statSync(filename).isFile()) { res.setHeader('Content-Type', ({ '.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml' })[path.extname(filename)] || 'application/octet-stream'); res.end(fs.readFileSync(filename)); return; }
+  const filename = url.pathname.startsWith('/vendor/studio-onnx/1.22.0/') ? path.join(root,'node_modules/onnxruntime-web/dist',path.basename(url.pathname)) : path.resolve(root, '.' + decodeURIComponent(url.pathname));
+  if (filename.startsWith(root + path.sep) && fs.existsSync(filename) && fs.statSync(filename).isFile()) { res.setHeader('Content-Type', ({ '.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.mjs':'application/javascript','.wasm':'application/wasm' })[path.extname(filename)] || 'application/octet-stream'); res.end(fs.readFileSync(filename)); return; }
   json({ user: { id: 'test-user', name: 'Feature Test', plan: 'pro' }, assets: [], files: [] });
 });
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const origin = 'http://127.0.0.1:' + server.address().port;
+  if(process.env.STUDIO_MARKETING_ONLY){assets.set('/fixture-assets/brand.svg',{mime:'image/svg+xml',bytes:mediaSvg,name:'Brand logo'});assets.set('/fixture-assets/guide-font.ttf',{mime:'font/ttf',bytes:fs.readFileSync('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),name:'Guided font'});kits.push({id:'guided-kit',kind:'studio-brand-kit',name:'Saved brand',payload:{brand:{name:'Saved brand',color:'#7253c9',font:'"StudioGuidedFixture", sans-serif',logo:origin+'/fixture-assets/brand.svg'},fonts:[{id:'guide-font',family:'StudioGuidedFixture',label:'Guided font',stack:'"StudioGuidedFixture", sans-serif',dataUrl:origin+'/fixture-assets/guide-font.ttf'}]}});}
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined), args: ['--no-sandbox'] });
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const engine=process.env.STUDIO_TEST_BROWSER||'chromium';browser = await ({chromium,firefox,webkit}[engine]).launch(engine==='chromium'?{headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--no-sandbox']}:{headless:true});
+    const context = await browser.newContext(process.env.STUDIO_MOBILE?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}:{viewport:{width:1440,height:1000}});
+    if(process.env.STUDIO_TRACE){fs.mkdirSync(path.dirname(process.env.STUDIO_TRACE),{recursive:true});await context.tracing.start({screenshots:true,snapshots:true,sources:true});}
     await context.addInitScript(() => { try { localStorage.setItem('more_api_token', 'isolated-workbench-test'); } catch (_) {} });
     await context.route('**/*', async route => { const url = new URL(route.request().url()); if (url.hostname === 'localhost' && url.port === '3001') await route.continue({ url: origin + url.pathname + url.search }); else if (url.origin === origin || ['data:','blob:'].includes(url.protocol)) await route.continue(); else await route.abort(); });
     const page = await context.newPage(); page.setDefaultTimeout(15000); const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -65,6 +72,12 @@ const server = http.createServer(async (req, res) => {
     const waitSaved = () => page.waitForFunction(() => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(node => parseFloat(node.style.left));
+    if(process.env.STUDIO_MOBILE){
+      const a=page.locator('#page-stage [data-id="a"]'),rect=await a.boundingBox(),startX=rect.x+rect.width/2,startY=rect.y+rect.height/2,before=await x('a');const cdp=await context.newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:startX,y:startY}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:startX+24,y:startY+20}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await waitSaved();assert.ok(await x('a')>before,'real touch input drags artwork');await page.locator('#btn-undo').click();await waitSaved();assert.equal(await x('a'),before);
+      await page.locator('#btn-close-properties').click();await page.locator('[data-tab="templates"]').click();await page.locator('#workflow-start-guide').click();const guide=page.getByRole('dialog',{name:'Create a marketing campaign'});assert.ok(await guide.isVisible());const bounds=await guide.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=391);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,'phone layout has no horizontal document overflow');await guide.locator('[data-guide-next]').tap();await guide.locator('[data-guide-headline]').fill('Touch friendly');await guide.locator('[data-guide-back]').tap();await guide.locator('[data-guide-next]').tap();assert.equal(await guide.locator('[data-guide-headline]').inputValue(),'Touch friendly');if(process.env.STUDIO_MOBILE_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_MOBILE_SCREENSHOT});assert.deepEqual(errors,[]);console.log('Mobile: real touch drag/undo, responsive guide, preserved fields, and viewport bounds passed');return;
+    }
+    let recoveryId='project';
+    if(!process.env.STUDIO_MARKETING_ONLY){
     await selectLayer('a'); await selectLayer('b', true); await selectLayer('c', true);
     await page.locator('#studio-align-reference').selectOption('page'); await page.locator('[data-studio-align="left"]').click();
     assert.equal(await x('a'), 0); assert.equal(await x('c'), 0); await page.locator('#btn-undo').click();
@@ -97,6 +110,72 @@ const server = http.createServer(async (req, res) => {
     await page.waitForFunction(src => document.querySelector('#page-stage .block.selected img')?.getAttribute('src') !== src, unchangedSource);
     await waitSaved(); assert.notEqual(files.get('project').data.pages[0].blocks.find(block => block.type === 'image').src, unchangedSource);
     console.log('Workbench: photo crop, zoom, masks and background removal work');
+    // Contextual compositing, saved source preservation, and host undo/redo.
+    await page.locator('[data-creative-blend]').locator('..').locator('..').locator('summary').click();
+    await page.locator('[data-creative-blend]').selectOption('multiply');
+    await page.locator('[data-effect="shadow"]').check();
+    await page.locator('[data-creative="softness"]').fill('24'); await page.locator('[data-creative="softness"]').dispatchEvent('change');
+    await page.locator('[data-flip="flipX"]').click(); await waitSaved();
+    let creativePhoto=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id);
+    assert.equal(creativePhoto.blendMode,'multiply'); assert.equal(creativePhoto.creativeEffects.softness,24); assert.equal(creativePhoto.flipX,true);
+    // Opening/closing a details section rerenders only after an actual edit.
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    await page.locator('[data-edit-mask]').click();
+    let maskDialog=page.getByRole('dialog',{name:'Edit layer mask'});
+    let brushRect=await maskDialog.locator('.creative-mask-overlay').boundingBox();
+    await page.mouse.move(brushRect.x+brushRect.width*.3,brushRect.y+brushRect.height*.5);await page.mouse.down();await page.mouse.move(brushRect.x+brushRect.width*.7,brushRect.y+brushRect.height*.5,{steps:5});await page.mouse.up();
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('1 mask edits'));
+    await maskDialog.locator('[data-mask-undo]').click();assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('0 mask edits'));
+    await maskDialog.locator('[data-mask-redo]').click();assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('1 mask edits'));
+    await maskDialog.locator('[data-close]').click();await waitSaved();assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined);
+    await page.locator('[data-edit-mask]').click();maskDialog=page.getByRole('dialog',{name:'Edit layer mask'});
+    await maskDialog.locator('[data-mask-hidden]').click();
+    await maskDialog.locator('[data-mask-tool]').selectOption('polygon'); await maskDialog.locator('[data-mask-action]').selectOption('reveal');
+    const overlay=maskDialog.locator('.creative-mask-overlay'), rect=await overlay.boundingBox();
+    for(const [x,y] of [[.2,.2],[.8,.2],[.5,.8]]) await page.mouse.click(rect.x+rect.width*x,rect.y+rect.height*y);
+    await maskDialog.locator('[data-mask-finish]').click();
+    await maskDialog.locator('[data-mask-feather]').fill('3'); await maskDialog.locator('[data-mask-feather]').dispatchEvent('input');
+    await maskDialog.locator('[data-mask-apply]').click(); await waitSaved();
+    creativePhoto=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id);
+    assert.equal(creativePhoto.layerMask.strokes.length,1); assert.equal(creativePhoto.layerMask.baseHidden,true); assert.equal(creativePhoto.layerMask.feather,3);
+    const preservedSource=creativePhoto.src;
+    await page.locator('#btn-undo').click(); assert.equal(await page.locator('#page-stage .studio-composite-mask').count(),0);
+    await page.locator('#btn-redo').click(); await page.locator('#page-stage .studio-composite-mask').waitFor();
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    await page.locator('[data-text-mask-open]').click();
+    const textMaskDialog=page.getByRole('dialog',{name:'Image inside text'});
+    await textMaskDialog.locator('[data-text-mask]').fill('GLOW'); await textMaskDialog.locator('[data-text-mask-apply]').click(); await textMaskDialog.waitFor({state:'detached'}); await waitSaved();
+    creativePhoto=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id);
+    assert.equal(creativePhoto.textMask.text,'GLOW'); assert.ok(creativePhoto.textMask.dataUrl.startsWith('data:image/png')); assert.equal(creativePhoto.layerMask,null); assert.equal(creativePhoto.src,preservedSource);
+    await page.reload(); await page.locator('#page-stage .studio-composite-mask').waitFor();
+    await selectLayer(photo.id); await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    await page.locator('[data-inplace-copy]').click(); await waitSaved();
+    const imageCopies=files.get('project').data.pages[0].blocks.filter(block=>block.type==='image'); assert.equal(imageCopies.length,2); assert.equal(imageCopies[0].x,imageCopies[1].x); assert.equal(imageCopies[0].y,imageCopies[1].y); assert.equal(imageCopies[1].textMask.text,'GLOW');
+    if(process.env.STUDIO_CREATIVE_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_CREATIVE_SCREENSHOT});
+    console.log('Creative: blend modes, effects, polygon masks, image-filled text, in-place copies, undo/redo and reload passed');
+    // Real model-backed subject selection, editable refinement, quick composition and matching.
+    const subjectId=imageCopies[1].id,previousPhotoSource=imageCopies[1].src;
+    await page.locator('#studio-replace-file').setInputFiles(path.join(root,'scripts/fixtures/studio-subject-astronaut.png'));
+    await page.waitForFunction(src=>{const img=document.querySelector('#page-stage .block.selected img');return img&&img.src!==src&&img.naturalWidth===512;},previousPhotoSource);await waitSaved();
+    await page.locator('#studio-select-subject').click();await page.locator('[data-subject-cancel]').click();await page.getByRole('dialog',{name:'Select subject'}).waitFor({state:'detached'});assert.equal(files.get('project').data.pages[0].blocks.find(b=>b.id===subjectId).layerMask,null);
+    await page.locator('#studio-select-subject').click();
+    await page.getByRole('dialog',{name:'Select subject'}).waitFor({state:'detached',timeout:60000});await waitSaved();
+    let subjectPhoto=files.get('project').data.pages[0].blocks.find(b=>b.id===subjectId);assert.equal(subjectPhoto.layerMask.subject.model,'u2netp-1');const subjectSource=subjectPhoto.src;
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>node.open=true);await page.locator('[data-edit-mask]').click();
+    maskDialog=page.getByRole('dialog',{name:'Edit layer mask'});await maskDialog.locator('.creative-edge-controls summary').click();await maskDialog.locator('[data-edge-shift]').fill('-10');await maskDialog.locator('[data-edge-refine]').click();await page.waitForFunction(()=>document.querySelector('[data-edge-refine]')?.disabled===false);await maskDialog.locator('[data-mask-apply]').click();await waitSaved();
+    assert.equal(files.get('project').data.pages[0].blocks.find(b=>b.id===subjectId).layerMask.subject.shift,-10);
+    await page.locator('[data-quick-shadow]').locator('..').evaluate(node=>node.open=true);await page.locator('[data-quick-shadow]').click();await page.locator('[data-quick-text]').selectOption('a');await page.locator('[data-quick-behind]').click();await waitSaved();
+    subjectPhoto=files.get('project').data.pages[0].blocks.find(b=>b.id===subjectId);assert.equal(subjectPhoto.creativeEffects.y,18);assert.ok(subjectPhoto.zIndex<files.get('project').data.pages[0].blocks.find(b=>b.id==='a').zIndex);
+    await page.locator('[data-photo-reset]').locator('..').evaluate(node=>node.open=true);await page.locator('[data-photo-preset]').selectOption('warm');await page.locator('[data-creative="exposure"]').fill('.4');await page.locator('[data-creative="exposure"]').dispatchEvent('change');await waitSaved();assert.equal(files.get('project').data.pages[0].blocks.find(b=>b.id===subjectId).photoAdjustments.exposure,.4);
+    await page.locator('[data-photo-match]').click();await page.waitForFunction(()=>document.getElementById('save-status').textContent.includes('Reference matched'));await waitSaved();
+    subjectPhoto=files.get('project').data.pages[0].blocks.find(b=>b.id===subjectId);assert.equal(subjectPhoto.src,subjectSource);assert.ok(Number.isFinite(subjectPhoto.photoAdjustments.temperature));assert.deepEqual(Object.keys(subjectPhoto.photoAdjustments).sort(),['contrast','exposure','saturation','temperature','tint']);
+    await page.locator('#btn-undo').click();await page.locator('#btn-redo').click();await waitSaved();
+    await page.locator('[data-clear-effects]').locator('..').evaluate(node=>node.open=true);await page.locator('[data-clear-effects]').click();
+    await page.locator('[data-tab="elements"]').click();await page.locator('#btn-add-shape').click();await waitSaved();const frameId=files.get('project').data.pages[0].blocks.filter(b=>b.type==='shape').at(-1).id;
+    for(const [key,value] of Object.entries({x:85,y:80,width:100,height:60})){const input=page.locator('[data-prop="'+key+'"]');await input.evaluate(node=>node.closest('details').open=true);await input.fill(String(value));await input.dispatchEvent('change');}
+    await selectLayer(subjectId);await page.locator('[data-quick-shadow]').locator('..').evaluate(node=>node.open=true);await page.locator('[data-quick-frame]').selectOption(frameId);await page.locator('[data-quick-breakout]').click();await waitSaved();
+    const breakoutPage=files.get('project').data.pages[0],framed=breakoutPage.blocks.find(b=>b.layerName==='Framed photo');assert.ok(framed);assert.equal(framed.src,subjectSource);assert.equal(breakoutPage.blocks.find(b=>b.id===frameId).fill,'transparent');assert.ok(breakoutPage.blocks.find(b=>b.id===subjectId).zIndex>framed.zIndex);assert.ok(framed.layerMask.strokes[0].polygon);
+    console.log('Campaign tools: real subject selection/refinement, replace photo, behind-text, product shadow, nondestructive matching and undo passed');
     await page.locator('[data-tab="resize"]').click(); await page.locator('#resize-width').fill('900'); await page.locator('#resize-height').fill('1600'); await page.locator('#studio-adapt-mode').selectOption('reflow'); await page.locator('#studio-adapt-copy').click(); await waitSaved();
     assert.equal(files.get('project').data.pages.length,2); assert.equal(files.get('project').data.pages[1].height,1600);
     console.log('Workbench: adapted format creates a copy and preserves the original');
@@ -119,10 +198,43 @@ const server = http.createServer(async (req, res) => {
     const originalName=files.get(newId).name; await page.locator('[data-conflict-copy]').click(); await page.locator('[data-studio-conflict]').waitFor({state:'detached'}); assert.notEqual(new URLSearchParams(page.url().split('#')[1]).get('file'),newId); assert.equal(files.get(newId).name,originalName);
     console.log('Workbench: conflict recovery saves a copy without overwriting the newer file');
     await context.setOffline(true); await page.locator('#doc-title').fill('Offline edit'); await page.locator('#doc-title').dispatchEvent('change'); assert.ok((await page.locator('#save-status').textContent()).includes('Offline'));
-    const recoveryId=new URLSearchParams(page.url().split('#')[1]).get('file'); assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('studio-draft:'+id)).name,recoveryId),'Offline edit');
+    recoveryId=new URLSearchParams(page.url().split('#')[1]).get('file'); assert.equal(await page.evaluate(id=>JSON.parse(localStorage.getItem('studio-draft:'+id)).name,recoveryId),'Offline edit');
     await context.setOffline(false); await waitSaved(); assert.equal(files.get(recoveryId).name,'Offline edit');
     console.log('Workbench: offline drafts survive locally and save after reconnect');
+    await page.locator('[data-tab="templates"]').click();await page.locator('#template-list [data-template="product-campaign"]').click();await waitSaved();
+    await page.locator('[data-tab="resize"]').click();const beforeCampaign=files.get(recoveryId).data.pages.length;await page.locator('#studio-create-campaign').click();await waitSaved();
+    const campaignPages=files.get(recoveryId).data.pages.slice(beforeCampaign);assert.equal(campaignPages.length,3);assert.ok(campaignPages.some(p=>p.height===1920));assert.ok(campaignPages.some(p=>p.width===559));assert.equal(new Set(campaignPages.map(p=>p.id)).size,3);assert.ok(campaignPages.every(p=>p.blocks.some(b=>b.campaignRole==='hero')));
+    console.log('Campaign layouts: coordinated post/story/flyer preserve editable artwork and unique IDs');
+    }
+    if(process.env.STUDIO_MARKETING){
+      await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const auditSection=async selector=>{const violations=await page.evaluate(async s=>{const result=await axe.run(document.querySelector(s),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return result.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}));},selector);assert.deepEqual(violations,[],selector+' accessibility');};
+
+      await page.locator('[data-tab="templates"]').click();await page.locator('#workflow-start-guide').click();let guided=page.getByRole('dialog',{name:'Create a marketing campaign'});
+      await guided.locator('[data-guide-kind]').selectOption('event');await guided.locator('[data-guide-name]').fill('Guided launch');await guided.locator('[data-guide-next]').click();await guided.locator('[data-guide-headline]').fill('A night\nworth sharing.');await guided.locator('[data-guide-price]').fill('R150');
+      await guided.locator('[data-guide-media]').locator('..').locator('summary').click();await guided.locator('[data-media-grid] button').first().click();await guided.locator('[data-media-use]').click();await guided.locator('[data-guide-photo]').waitFor();await auditSection('.workflow-guide');
+      await guided.locator('[data-guide-next]').click();await guided.locator('[data-guide-kit]').selectOption(kits[0].id);await guided.locator('[data-guide-next]').click();await guided.locator('[data-guide-back]').click();await guided.locator('[data-guide-back]').click();assert.equal(await guided.locator('[data-guide-headline]').inputValue(),'A night\nworth sharing.');await guided.locator('[data-guide-next]').click();await guided.locator('[data-guide-next]').click();
+      await auditSection('.workflow-guide');
+      for(let i=0;i<12;i++){await page.keyboard.press('Tab');assert.equal(await guided.evaluate(el=>el.contains(document.activeElement)),true,'native guide traps keyboard focus');}
+      await guided.locator('[data-guide-next]').click();await guided.waitFor({state:'detached'});await waitSaved();const guidedId=new URLSearchParams(page.url().split('#')[1]).get('file');recoveryId=guidedId;const guidedDoc=files.get(guidedId).data;assert.equal(guidedDoc.pages.length,3);assert.ok(guidedDoc.pages.every(p=>p.blocks.some(b=>b.campaignRole==='logo')));assert.ok(guidedDoc.pages.every(p=>p.blocks.find(b=>b.campaignRole==='hero').assetCredit.provider==='More Library / Test artist'));assert.ok(mediaRequests.some(path=>path.startsWith('/media/items')));
+      const first=guidedDoc.pages[0],second=guidedDoc.pages[1],third=guidedDoc.pages[2];await page.locator('#page-list [data-page="'+second.id+'"]').click();await selectLayer(second.blocks.find(b=>b.campaignRole==='headline').id);await page.locator('#prop-lock').evaluate(node=>node.closest('details').open=true);await page.locator('#prop-lock').click();await waitSaved();await page.locator('#page-list [data-page="'+first.id+'"]').click();await page.locator('[data-tab="resize"]').click();
+      const before=copy(files.get(guidedId).data);await page.locator('#workflow-edit-campaign').click();const sync=page.getByRole('dialog',{name:'Edit campaign formats'});await sync.locator('[data-sync-enable="headline"]').check();await sync.locator('[data-sync-copy="headline"]').fill('Now booking.');await sync.locator('[data-sync-enable="price"]').check();await sync.locator('[data-sync-copy="price"]').fill('R99');await sync.locator('[data-sync-brand-enable]').check();await sync.locator('[data-sync-color]').fill('#234731');await sync.locator('[data-sync-page="'+third.id+'"]').uncheck();await sync.locator('[data-sync-preview]').click();assert.ok((await sync.locator('[data-sync-review]').textContent()).includes('1 locked'));await auditSection('dialog[open]');assert.equal(JSON.stringify(files.get(guidedId).data),JSON.stringify(before),'preview does not write changes');await sync.locator('[data-sync-apply]').click();await sync.waitFor({state:'detached'});await waitSaved();const updated=files.get(guidedId).data;assert.equal(updated.pages[0].blocks.find(b=>b.campaignRole==='headline').text,'Now booking.');assert.equal(updated.pages[1].blocks.find(b=>b.campaignRole==='headline').text,'A night\nworth sharing.');assert.equal(JSON.stringify(updated.pages[2]),JSON.stringify(before.pages[2]));await page.locator('#btn-undo').click();await waitSaved();assert.equal(JSON.stringify(files.get(guidedId).data),JSON.stringify(before));await page.locator('#btn-redo').click();await waitSaved();
+      await page.locator('[data-tab="library"]').click();const lib=page.locator('#workflow-library-browser');await lib.locator('[data-media-shelf]').selectOption('textures');await lib.locator('[data-media-grid] button').first().click();await lib.locator('[data-media-save]').click();await page.waitForFunction(()=>document.querySelector('#workflow-library-browser [data-media-status]').textContent.includes('Saved to'));assert.ok(kits.some(i=>i.kind==='studio-media'));await page.locator('#workflow-placement').selectOption('background');await lib.locator('[data-media-use]').click();await page.waitForFunction(()=>document.querySelector('#workflow-library-browser [data-media-status]').textContent==='Asset ready.');await waitSaved();assert.ok(files.get(guidedId).data.pages[0].blocks.some(b=>b.layerName==='Linen texture'&&b.zIndex===0));
+      await lib.locator('[data-media-search]').fill('fail');await lib.locator('[data-media-retry]').waitFor();await lib.locator('[data-media-search]').fill('');await lib.locator('[data-media-grid] button').first().waitFor();await lib.locator('[data-media-source]').selectOption('uploads');await lib.locator('[data-media-grid] button').first().waitFor();assert.ok(await lib.locator('[data-media-grid] button').count());await lib.locator('[data-media-source]').selectOption('saved');await lib.locator('[data-media-grid] button').first().click();await page.locator('#workflow-placement').selectOption('add');const fetches=mediaRequests.filter(path=>path.startsWith('/media/file')).length;await lib.locator('[data-media-use]').click();await page.waitForFunction(()=>document.querySelector('#workflow-library-browser [data-media-status]').textContent==='Asset ready.');await waitSaved();assert.equal(mediaRequests.filter(path=>path.startsWith('/media/file')).length,fetches,'saved assets use owned snapshots rather than downloading from the online shelf again');
+      await auditSection('[data-panel="library"]');await page.locator('[data-tab="templates"]').click();await page.locator('#workflow-start-guide').click();guided=page.getByRole('dialog',{name:'Create a marketing campaign'});await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const audit=await page.evaluate(async()=>{const result=await axe.run(document.querySelector('.workflow-guide'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return result.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}));});assert.deepEqual(audit,[]);await page.keyboard.press('Escape');await guided.waitFor({state:'detached'});assert.equal(await page.locator('#workflow-start-guide').evaluate(el=>el===document.activeElement),true);
+      if(process.env.STUDIO_MARKETING_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_MARKETING_SCREENSHOT});console.log('Marketing: guided creation with More Library and brand kit, reviewed campaign updates, locked/unchecked formats, undo, reusable uploads/assets, error recovery and keyboard/accessibility passed ('+engine+')');
+    }
+    if(process.env.STUDIO_STRESS){
+      const stressPng=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=4096;const ctx=c.getContext('2d'),g=ctx.createLinearGradient(0,0,4096,4096);g.addColorStop(0,'#c9b9aa');g.addColorStop(1,'#495c52');ctx.fillStyle=g;ctx.fillRect(0,0,4096,4096);return c.toDataURL();});
+      assets.set('/fixture-assets/stress.png',{mime:'image/png',bytes:Buffer.from(stressPng.split(',')[1],'base64')});
+      const heavy=copy(files.get(recoveryId).data);heavy.pages=Array.from({length:20},(_,i)=>({id:'stress-'+i,name:'Stress '+(i+1),width:1080,height:1080,background:'#fff',blocks:Array.from({length:200},(_,j)=>({id:'stress-'+i+'-'+j,type:j%10===0?'image':j%3===0?'headline':'shape',shapeKind:'rect',text:'Layer '+j,src:j%10===0?origin+'/fixture-assets/stress.png':undefined,x:20+(j%10)*100,y:20+Math.floor(j/10)*50,width:80,height:40,fontSize:12,fontFamily:'Arial, sans-serif',color:'#222',fill:'#e7e2da',zIndex:j+1,sourceWidth:4096,sourceHeight:4096}))}));files.get(recoveryId).data=heavy;
+      const started=Date.now();await page.reload();await page.locator('#page-stage .block[data-id="stress-0-1"]').waitFor();await page.waitForFunction(()=>document.querySelectorAll('#page-list>button').length===20);const loadMs=Date.now()-started;
+      await selectLayer('stress-0-1');await page.evaluate(()=>document.activeElement.blur());const before=await x('stress-0-1'),editStart=Date.now();await page.keyboard.press('ArrowRight');await page.waitForFunction(value=>parseFloat(document.querySelector('#page-stage [data-id="stress-0-1"]').style.left)===value,before+1);const editMs=Date.now()-editStart;await waitSaved();
+      assert.ok(loadMs<12000,'20-page / 4,000-layer project should load within the smoke-test budget');assert.ok(editMs<3000,'ordinary edits stay responsive in the stress document');
+      // Unchanged page previews keep their DOM nodes and decoded images across edits.
+      const thumb=await page.locator('#page-list button[data-page="stress-19"] .preview-inner').elementHandle();await page.keyboard.press('ArrowRight');assert.equal(await thumb.evaluate(node=>node.isConnected),true);
+      console.log('Performance: 20 pages, 4,000 layers and a shared 4K photo; load '+loadMs+' ms, edit '+editMs+' ms; unchanged previews reused');
+    }
     assert.deepEqual(errors,[]);
     if(process.env.STUDIO_WORKBENCH_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_WORKBENCH_SCREENSHOT});
-  } finally { if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve)); }
+  } finally { if(browser&&process.env.STUDIO_TRACE){const ctx=browser.contexts()[0];if(ctx)await ctx.tracing.stop({path:process.env.STUDIO_TRACE});}if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve)); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

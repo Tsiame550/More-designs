@@ -91,11 +91,14 @@
         if (state.hidden || block.type === 'group') return;
         const label = block.layerName || (block.text || block.type).slice(0, 35);
         if (block.x < 0 || block.y < 0 || block.x + block.width > page.width + 1 || block.y + block.height > page.height + 1) issues.push({ page: page.id, block: block.id, code: 'outside', message: 'Page ' + (index + 1) + ': ' + label + ' extends beyond the canvas.' });
-        if (block.type === 'image' && block.src && block.sourceWidth && block.sourceHeight) {
+        if (block.type === 'image' && block.src && !block.sourceVector && block.sourceWidth && block.sourceHeight) {
           const crop = block.crop || { w: 1, h: 1 };
           const ppi = Math.min(block.sourceWidth * crop.w / block.width * 96, block.sourceHeight * crop.h / block.height * 96);
           if (ppi < 150) issues.push({ page: page.id, block: block.id, code: 'resolution', message: 'Page ' + (index + 1) + ': ' + label + ' is about ' + Math.round(ppi) + ' ppi; use a larger photo for print.' });
         }
+        const subject=block.layerMask&&block.layerMask.subject;
+        if(!block.maskDisabled&&subject&&subject.alphaWidth){const crop=block.crop||{w:1,h:1};const ppi=Math.min(subject.alphaWidth*crop.w/block.width*96,subject.alphaHeight*crop.h/block.height*96);if(ppi<120)issues.push({page:page.id,block:block.id,code:'mask-resolution',message:'Page '+(index+1)+': subject-mask detail may look soft at print size. Review the edges at export size.'});}
+        if(!block.maskDisabled&&block.textMask&&block.textMask.width&&block.textMask.width<block.width)issues.push({page:page.id,block:block.id,code:'mask-resolution',message:'Page '+(index+1)+': reapply the text mask at this larger size for sharper lettering.'});
         if (block.menuTable && block.height < (block.tableData || []).length * (block.menuRowHeight || 68)) issues.push({ page: page.id, block: block.id, code: 'overflow', message: 'Page ' + (index + 1) + ': menu rows do not fit their frame.' });
       });
     });

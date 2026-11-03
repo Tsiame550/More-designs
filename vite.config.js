@@ -78,6 +78,7 @@ export default defineConfig(({ mode }) => ({
     port: 3000,
     open: false,
     hmr: true,
+    proxy: { '/vendor/studio-onnx': 'http://localhost:3001' },
   },
 
   resolve: {

@@ -115,22 +115,28 @@
     b = normalizeShapeBlock(b);
     const w = b.width || 1;
     const h = b.height || 1;
-    const fill = b.shapeKind === 'line' ? 'none' : esc(b.fill || '#E5E7EB');
+    const gradient = b.gradientFill;
+    const validColor = value => /^#[\da-f]{6}$/i.test(value || '') ? value : '#7253c9';
+    const gradientId = 'sg_' + String(b.id || 'shape').replace(/[^a-z0-9]/gi,'') + (gradient ? validColor(gradient.from).slice(1) + validColor(gradient.to).slice(1) + String(Number(gradient.angle)||0).replace(/[^0-9]/g,'') : '');
+    const angle = ((Number(gradient && gradient.angle)||0)-90)*Math.PI/180;
+    const dx = Math.cos(angle)*50, dy = Math.sin(angle)*50;
+    const defs = gradient ? '<defs><linearGradient id="'+gradientId+'" x1="'+(50-dx)+'%" y1="'+(50-dy)+'%" x2="'+(50+dx)+'%" y2="'+(50+dy)+'%"><stop stop-color="'+validColor(gradient.from)+'"/><stop offset="1" stop-color="'+validColor(gradient.to)+'"/></linearGradient></defs>' : '';
+    const fill = b.shapeKind === 'line' ? 'none' : (gradient ? 'url(#'+gradientId+')' : esc(b.fill || '#E5E7EB'));
     const stroke = esc(b.stroke || 'transparent');
     const sw = b.strokeWidth != null ? b.strokeWidth : 0;
 
     if (b.shapeKind === 'rect') {
       const r = b.borderRadius || 0;
-      return '<svg class="shape-svg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
-        '<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/></svg>';
+      return '<svg class="shape-svg" width="100%" height="100%" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+        defs + '<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/></svg>';
     }
 
     const d = getSvgPath(b);
     if (!d) {
-      return '<svg class="shape-svg" viewBox="0 0 ' + w + ' ' + h + '"><rect width="100%" height="100%" fill="' + fill + '"/></svg>';
+      return '<svg class="shape-svg" width="100%" height="100%" viewBox="0 0 ' + w + ' ' + h + '">' + defs + '<rect width="100%" height="100%" fill="' + fill + '"/></svg>';
     }
-    return '<svg class="shape-svg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
-      '<path d="' + esc(d) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"' +
+    return '<svg class="shape-svg" width="100%" height="100%" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+      defs + '<path d="' + esc(d) + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"' +
       (b.shapeKind === 'line' || (b.shapeKind === 'path' && !b.pathData) ? ' stroke-linecap="round" stroke-linejoin="round" fill="none"' : '') +
       '/></svg>';
   }

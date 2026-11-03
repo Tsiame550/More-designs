@@ -28,6 +28,7 @@
         : 'linear-gradient(to bottom, rgba(255,255,255,0.12), rgba(255,255,255,0.72))';
       parts.push('background:' + scrim, 'padding:8px 10px', 'box-sizing:border-box');
     }
+    if (global.StudioComposite) parts.push(StudioComposite.effectCss(b));
     return parts.join(';');
   }
 
@@ -114,7 +115,7 @@
     if (rb.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (rb.fontSize || 10) + 'px;';
     if (rb.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (rb.fontSize || 10) + 'px;';
     const clip = (rb.textShadowBlur || rb.textStrokeWidth) ? 'overflow:visible' : 'overflow:hidden';
-    return '<div' + dropClass + ' style="' + base + ';' + esc(textBlockCss(rb, doc)) + ';' + textExtra + 'white-space:pre-wrap;' + clip + '">' + inner + '</div>';
+    return '<div' + dropClass + ' style="' + base + ';' + esc(textBlockCss(rb, doc)) + ';' + textExtra + 'white-space:' + (rb.textNoWrap ? 'nowrap' : 'pre-wrap') + ';' + clip + '">' + inner + '</div>';
   }
 
   function cropMarksSvg(w, h, bleed) {
@@ -231,7 +232,7 @@
       const resolved = global.StudioData ? StudioData.resolveBlockProps(b, doc || {}) : b;
       return blockHtml(resolved, doc, p);
     }).join('');
-    return '<div class="studio-page" style="position:relative;width:' + w + 'px;height:' + h + 'px;background:' + esc(p.background || '#fff') + ';overflow:hidden;margin:0 auto">' +
+    return '<div class="studio-page" style="isolation:isolate;position:relative;width:' + w + 'px;height:' + h + 'px;background:' + esc(p.background || '#fff') + ';overflow:hidden;margin:0 auto">' +
       blocks + '</div>';
   }
 

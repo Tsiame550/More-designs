@@ -623,6 +623,7 @@ async function openverseSearch(query, page, limit) {
       id: id,
       name: subjectLabel(photo.title, query),
       credit: 'Openverse / ' + (photo.creator || 'Openverse'),
+      meta: { sourceUrl: photo.foreign_landing_url || '', creator: photo.creator || '', creatorUrl: photo.creator_url || '', license: photo.license || '', licenseVersion: photo.license_version || '', licenseUrl: photo.license_url || '', attribution: photo.attribution || '' },
       width: photo.width || 1200,
       height: photo.height || 800,
     };

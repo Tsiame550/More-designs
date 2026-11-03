@@ -71,10 +71,11 @@
     return [
       'left:' + rb.x + 'px', 'top:' + rb.y + 'px',
       'width:' + rb.width + 'px', 'height:' + rb.height + 'px',
+      !['image','shape','divider','table','chart','barcode','group'].includes(rb.type) ? 'white-space:pre-wrap' : '',
       typo,
-      'background:' + (scrim || rb.fill || 'transparent'),
+      'background:' + (rb.type === 'shape' || rb.type === 'image' && rb.src && !rb.smartFill ? 'transparent' : (scrim || rb.fill || 'transparent')),
       scrim ? 'padding:8px 10px;box-sizing:border-box' : '',
-      rot, opacity, z, radius, wrapPad, imgExtra, layerExtra, blendExtra,
+      rot, opacity, z, radius, wrapPad, imgExtra, layerExtra, blendExtra, global.StudioComposite ? StudioComposite.effectCss(rb) : '',
     ].join(';');
   }
 
@@ -501,10 +502,10 @@
       node.style.width = w + 'px';
       node.style.height = blk.height + 'px';
       if (blk.rotation) {
-        node.style.transform = 'rotate(' + blk.rotation + 'deg)';
+        node.style.transform = global.StudioComposite ? StudioComposite.transform(blk) : 'rotate(' + blk.rotation + 'deg)';
         node.style.transformOrigin = 'center center';
       } else {
-        node.style.transform = '';
+        node.style.transform = global.StudioComposite ? StudioComposite.transform(blk) : '';
       }
     }
 

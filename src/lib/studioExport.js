@@ -6,6 +6,7 @@
 const StudioLayers = require('../../js/studio-layers');
 
 const StudioFeatures = require('../../js/studio-features');
+const StudioComposite = require('../../js/studio-composite');
 const StudioShapes = require('../../js/studio-shapes');
 
 const MoreEan = require('../../js/ean13.js');
@@ -89,6 +90,7 @@ function blockStyle(b) {
       : 'linear-gradient(to bottom, rgba(255,255,255,0.12), rgba(255,255,255,0.72))';
     parts.push('background:' + scrim, 'padding:8px 10px', 'box-sizing:border-box');
   }
+  parts.push(StudioComposite.effectCss(b));
   return parts.join(';');
 }
 
@@ -268,10 +270,10 @@ function renderImageInner(b) {
     cropImgStyle(b.crop),
   ].filter(Boolean).join(';');
   if (b.crop) {
-    return '<div class="img-crop-wrap" style="width:100%;height:100%;overflow:hidden;position:relative">' +
-      '<img src="' + esc(b.src) + '" alt="" style="' + imgStyle + '"/></div>';
+    return StudioComposite.wrapImage(b, '<div class="img-crop-wrap" style="width:100%;height:100%;overflow:hidden;position:relative">' +
+      '<img src="' + esc(b.src) + '" alt="" style="' + imgStyle + '"/></div>');
   }
-  return '<img src="' + esc(b.src) + '" alt="" style="' + imgStyle + '"/>';
+  return StudioComposite.wrapImage(b, '<img src="' + esc(b.src) + '" alt="" style="' + imgStyle + '"/>');
 }
 
 function blockHtml(b, page) {
@@ -362,7 +364,7 @@ function blockHtml(b, page) {
   if (b.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (b.fontSize || 10) + 'px;';
   if (b.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (b.fontSize || 10) + 'px;';
   const clip = (b.textShadowBlur || b.textStrokeWidth) ? 'overflow:visible' : 'overflow:hidden';
-  return '<div' + dropClass + spotAttr(b) + ' style="' + base + ';' + esc(textBlockCss(b)) + ';' + textExtra + 'white-space:pre-wrap;' + clip + '">' + inner + '</div>';
+  return '<div' + dropClass + spotAttr(b) + ' style="' + base + ';' + esc(textBlockCss(b)) + ';' + textExtra + 'white-space:' + (b.textNoWrap ? 'nowrap' : 'pre-wrap') + ';' + clip + '">' + inner + '</div>';
 }
 
 function pageHtml(p, doc) {
@@ -371,7 +373,7 @@ function pageHtml(p, doc) {
   const blocks = getEffectiveBlocks(p, doc).map(function (b) {
     return blockHtml(resolveBlockProps(b, doc), p);
   }).join('');
-  return '<div class="studio-page" style="position:relative;width:' + w + 'px;height:' + h + 'px;background:' + esc(p.background || '#fff') + ';overflow:hidden;margin:0 auto">' +
+  return '<div class="studio-page" style="isolation:isolate;position:relative;width:' + w + 'px;height:' + h + 'px;background:' + esc(p.background || '#fff') + ';overflow:hidden;margin:0 auto">' +
     blocks + '</div>';
 }
 

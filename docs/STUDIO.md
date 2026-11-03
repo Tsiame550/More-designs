@@ -33,6 +33,10 @@ The new workspace has no issue, newsroom, newspaper, archive, or edition-publish
 npm run test:studio
 npm run test:studio-chrome
 npm run test:studio-workbench
+npm run test:studio-composite
+npm run test:studio-subject
+npm run test:studio-campaign
+npm run test:studio-performance
 npm run test:studio-layers-browser
 npm run test:photolab-selection
 npm run test:photolab-embedded
@@ -45,7 +49,7 @@ Raster/PDF export needs Playwright Chromium. The renderer uses `PLAYWRIGHT_CHROM
 
 ## Production tools
 
-- Fifteen editable starter templates include retail, events, brand, menus, service pricing, and a three-page carousel. New built-in templates are added to existing server catalogs without replacing admin edits.
+- Eighteen editable starter templates include retail, events, brand, menus, service pricing, and a three-page carousel. New built-in templates are added to existing server catalogs without replacing admin edits.
 - Smart guides and snapping, page/selection alignment, and equal-gap distribution respect locked layers. Undo preserves arrangement changes.
 - Text tools include font previews, uploaded WOFF/WOFF2/TTF/OTF fonts (8 MB maximum), reusable styles, and measured overflow warnings. Font assets are reused in saved brand kits and embedded in PDF output.
 - Photo tools offer nondestructive drag-to-reposition cropping, zoom, shape masks, and background removal. Background removal uses color keying and works best on solid backdrops; PhotoLab supports selected-area refinement.
@@ -58,3 +62,53 @@ Raster/PDF export needs Playwright Chromium. The renderer uses `PLAYWRIGHT_CHROM
 Templates are starter layouts, and collaborative conflict merging is not implemented. Local drafts depend on browser storage; use named versions or JSON backups for durable independent recovery.
 
 `node scripts/test-studio-production-api.js` additionally validates real authenticated exports, decoded PNG alpha, ZIP pages, embedded PDF fonts, mixed page sizes, print boxes, brand kits, and versions. It requires a running backend connected to the same disposable PostgreSQL database with a name starting `studio_production_check_`, configured `ASSET_BASE_URL`, Chromium, and `pdffonts`. Never target a user database.
+
+## Complex compositions
+
+Select a photo and expand **Layer mask** to hide or reveal parts of it with a brush or polygon. Brush size, edge feathering, undo/redo strokes, reveal/hide-all, and an original-image comparison are available in the focused mask dialog. Apply commits one host undo step; closing the dialog discards its edits. Masks can be disabled temporarily, removed, or reopened. Source pixels are preserved. Masks use layer-relative coordinates so they scale with resized frames.
+
+**Image inside text** creates a text-shaped mask with an editable text/font/weight recipe. The alpha mask is stored as PNG at up to 2048 pixels on its longest side for consistent export font appearance; resizing a small frame very large may require reapplying the text mask. A text mask replaces a brush mask and vice versa. Crop/reposition remains available underneath either mask.
+
+**Duplicate in place** preserves alignment so designers can keep one photo behind typography and mask another copy above it, or reveal a subject beyond a frame. Copies are independent layers. Use the layer controls to order them.
+
+Expand **Creative effects** for blend modes, alpha-aware soft shadows, glow, blur, horizontal/vertical flipping, and skew. Text has an additional outline/outline-only section; shapes have a two-color directional gradient. These settings remain editable and use the shared renderer in the editor, HTML, PNG/JPG, and PDF output. Selection outlines and handles remain editor chrome.
+
+The light workspace and compact UI remain unchanged, with advanced sections collapsed until opened. Perspective warping, linked adjustment layers, and a Photoshop-equivalent raster engine are not implemented.
+
+## Assisted marketing workflows
+
+**Select subject** runs the bundled U²-NetP model on the user's device in a dedicated CPU/WASM worker. It loads the local ONNX runtime and 4.5 MB model only when requested, needs no external AI keys, and sends no photo to an AI service. Main-thread image processing is bounded to 1024 pixels for edge guidance. Cancel closes the task and terminates inference; failures leave the photo and mask unchanged and offer manual masking. Model sessions expire after a minute of inactivity and the selection cache holds three sources. See `models/studio/README.md` for provenance, checksum, and license. The Express server serves the pinned runtime from `/vendor/studio-onnx/1.22.0/`; Vite proxies that path to the local backend.
+
+The selection becomes a reversible alpha mask over the original photo and stays aligned when its crop or fit changes. **Layer mask → Refine subject edges** offers source-guided edge smoothing and shrink/expand controls, plus Hide/Reveal brushes and a zoomable, scrollable preview for hair, fabric, and product detail. Fine or low-contrast edges can need manual correction; the small foreground model selects the salient subject rather than identifying each person separately. Print checks flag masks enlarged beyond their useful detail.
+
+**Quick design actions** offers Place behind text, Break out of frame, and Add product shadow. Behind-text operates within the same layer group. Breakout needs an enabled subject mask and an overlapping, unrotated rectangle/ellipse: it creates an independently editable framed photo below a border and leaves the foreground subject above it. The frame becomes an outline, and host undo restores the entire action. Reset flip/skew/rotation first. Shadows remain editable effects.
+
+**Color & lighting** provides reversible exposure, temperature, tint, contrast, saturation, ready-made looks, and reference-photo matching. Temperature/tint use RGB channel gains rather than hue rotation; matching uses the same math as the shared renderer. Matching samples visible cropped/masked pixels, proposes tonal/color settings, and leaves source pixels intact. It provides a starting point, not physical relighting or guaranteed colorimetric equivalence. Reset or undo any result. **Replace photo** keeps frame geometry and clears source-specific crop/masks so an old cutout cannot affect a new photo.
+
+Three layered campaign families—product, event, and service—include original replaceable vector illustrations. **Resize → Campaign formats** creates matching social, portrait, story, flyer, A4, poster, or landscape pages. These families have native compositions for each aspect ratio and preserve edited copy, fonts, color, and image sources. Additional user artwork is retained proportionally. Other designs use proportional fit. Generated pages are independent, editable copies; later changes do not automatically synchronize. Review Checks after custom edits.
+
+Page thumbnails update by page identity and content signature; unchanged pages retain their DOM and decoded images. Mask previews paint at animation-frame cadence and cache stable SVG masks by revision. Editor and exports preserve the same deliberate text line breaks. Browser stress checks cover 20 pages, 4,000 layers, and a shared 4096×4096 image; their timing budgets are smoke checks on the test machine, not a promise for every device.
+
+Validation includes real bundled-model inference on a public-domain NASA photo, main-thread responsiveness, alpha rendered through SVG masks, guided refinement, quick actions, independent source preservation, native typography fit across all campaign formats, save/reload/undo, offline/conflict recovery, and subject/lighting pixel agreement between PNG and rasterized PDF. Production checks require `pdftoppm` as well as `pdffonts` and use a guarded disposable database only.
+
+## Guided creation and the existing online library
+
+Templates now offers **Create a marketing campaign**. The four-step guide covers purpose (product ad, event flyer, or social campaign), copy/price/photo, a saved brand kit or manual branding, and matching formats with previews. Back preserves entered fields. Selected custom fonts load before text is fitted to each initial frame. Brand colors use readable text/button contrasts against the solid template background; image backgrounds and later free-form edits still need visual review. The resulting pages are ordinary editable Studio layers and share a campaign group.
+
+**Library** uses the existing `MoreLibrary` client and `/media/categories`, `/media/items`, and `/media/file` services, plus the existing authenticated `/assets` and `/library` endpoints. There is no second media backend. Visual shelves include photos, icons, textures, patterns, backgrounds, shapes, and other still artwork. Video and font/palette-pairing shelves stay in the full Library, since this picker places still artwork. Search, shelf selection, paging, selection credit, retry states, and account uploads are available in the editor and guide.
+
+Online assets are fetched through More Library and uploaded once into account asset storage before placement. This gives designs stable owned snapshots. **Save to my assets** stores reusable metadata under the existing `studio-media` library kind. Saved and uploaded assets reuse their owned source instead of downloading the provider file again. Placement supports a new layer, replacement of an unlocked photo, or a background behind artwork. Replacement clears crop and source-specific masks while preserving frame geometry. Stale selections/projects are rejected after async preparation.
+
+Imported layers retain source/creator/license metadata when supplied by the online provider. Inspect **Asset source & credit** or download a source-credit text file from Download. Generated library assets retain their provider credit. These records preserve available attribution; they do not replace the provider's license terms.
+
+## Reviewed campaign-wide updates
+
+**Resize → Edit matching formats** updates headline, description, price, call to action, image, or branding in a selected subset of the current campaign group. Preview lists affected layers, skipped locks, and missing fields; applying is disabled until a review exists. Changing inputs invalidates that review. Stale or newly locked targets reject the whole update before mutation. One host undo step restores all applied changes. Other campaign groups and unchecked pages keep their artwork.
+
+The **Campaign field** inspector can assign matching roles to custom text, image, or button-background layers. A page can use one layer for each role. Guided and native campaign templates already assign these roles. Generated format copies remain independent by default; changes propagate only through the reviewed campaign action.
+
+## Interaction and release evidence
+
+The design canvas is keyboard-focusable with instructions for arrow-key movement. Native feature dialogs trap Tab and restore focus to the invoking control. Touch/pen input bridges to the existing selection/drag/resize history logic, double-tap supports inline editing, and space-drag pans the workspace. Phone layouts start with the sidebar collapsed for loaded designs; form sizes, touch targets and reduced-motion rules adapt to the device.
+
+See [STUDIO_VALIDATION.md](STUDIO_VALIDATION.md) for automated checks, known environment restrictions, and the participant-study protocol. Automated task checks are not human usability research or universal browser certification. A dedicated GitHub Actions workflow runs the editor tasks for Chromium, Firefox and WebKit with trace artifacts when those browsers are available in CI.
