@@ -121,12 +121,12 @@
   function customFontFaceCss(doc) {
     if (!doc || !doc.customFonts || !doc.customFonts.length) return '';
     return doc.customFonts.map(function (f) {
-      return '@font-face{font-family:"' + f.label.replace(/"/g, '') + '";src:url("' + f.dataUrl + '");font-display:swap;}';
+      return '@font-face{font-family:"' + (f.family || f.label).replace(/"/g, '') + '";src:url("' + f.dataUrl + '");font-display:swap;}';
     }).join('\n');
   }
 
   function injectCustomFonts(doc) {
-    if (!doc || !doc.customFonts || !global.document) return;
+    if (!doc || !global.document) return;
     let style = global.document.getElementById('studio-custom-fonts');
     if (!style) {
       style = global.document.createElement('style');

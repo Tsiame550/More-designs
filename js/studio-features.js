@@ -1,0 +1,107 @@
+/* Shared Studio layout, production checks, and contextual feature workspace. */
+(function (global) {
+  'use strict';
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const escape = value => String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const textTypes = new Set(['headline','body','caption','subhead','masthead','deck','kicker','byline','credit','pullquote','sidebar','folio','pagenum','dateline']);
+  function bounds(block) {
+    const angle = (Number(block.rotation) || 0) * Math.PI / 180;
+    const width = Math.abs(block.width * Math.cos(angle)) + Math.abs(block.height * Math.sin(angle));
+    const height = Math.abs(block.width * Math.sin(angle)) + Math.abs(block.height * Math.cos(angle));
+    return { x: block.x + block.width / 2 - width / 2, y: block.y + block.height / 2 - height / 2, width, height };
+  }
+  function selectedRoots(page, ids) {
+    const set = new Set(ids), byId = new Map(page.blocks.map(block => [block.id, block]));
+    return page.blocks.filter(block => {
+      if (!set.has(block.id)) return false;
+      const visited = new Set(); let parent = byId.get(block.parentId);
+      while (parent && !visited.has(parent.id)) { if (set.has(parent.id)) return false; visited.add(parent.id); parent = byId.get(parent.parentId); }
+      return true;
+    });
+  }
+  function movable(page, block) {
+    if (!global.StudioLayers) return !block.locked;
+    return !StudioLayers.descendants(page, [block.id]).some(child => StudioLayers.layerState(page, child).locked);
+  }
+  function translate(page, block, dx, dy) {
+    const items = global.StudioLayers ? StudioLayers.descendants(page, [block.id]) : [block];
+    items.forEach(item => { item.x += dx; item.y += dy; });
+  }
+  function align(page, ids, mode, reference) {
+    const blocks = selectedRoots(page, ids).filter(block => movable(page, block));
+    if (!blocks.length) return false;
+    const boxes = blocks.map(bounds);
+    const target = reference === 'page' || blocks.length === 1 ? { x: 0, y: 0, width: page.width, height: page.height }
+      : { x: Math.min(...boxes.map(b => b.x)), y: Math.min(...boxes.map(b => b.y)), width: Math.max(...boxes.map(b => b.x + b.width)) - Math.min(...boxes.map(b => b.x)), height: Math.max(...boxes.map(b => b.y + b.height)) - Math.min(...boxes.map(b => b.y)) };
+    blocks.forEach(block => {
+      const b = bounds(block); let dx = 0, dy = 0;
+      if (mode === 'left') dx = target.x - b.x;
+      if (mode === 'center') dx = target.x + target.width / 2 - b.x - b.width / 2;
+      if (mode === 'right') dx = target.x + target.width - b.x - b.width;
+      if (mode === 'top') dy = target.y - b.y;
+      if (mode === 'middle') dy = target.y + target.height / 2 - b.y - b.height / 2;
+      if (mode === 'bottom') dy = target.y + target.height - b.y - b.height;
+      translate(page, block, dx, dy);
+    });
+    return true;
+  }
+  function distribute(page, ids, axis) {
+    const blocks = selectedRoots(page, ids).filter(block => movable(page, block));
+    if (blocks.length < 3) return false;
+    const position = axis === 'y' ? 'y' : 'x', size = axis === 'y' ? 'height' : 'width';
+    blocks.sort((a, b) => bounds(a)[position] - bounds(b)[position]);
+    const first = bounds(blocks[0]), last = bounds(blocks[blocks.length - 1]);
+    const gap = (last[position] + last[size] - first[position] - blocks.reduce((sum, block) => sum + bounds(block)[size], 0)) / (blocks.length - 1);
+    let cursor = first[position];
+    blocks.forEach(block => { const b = bounds(block), delta = cursor - b[position]; translate(page, block, position === 'x' ? delta : 0, position === 'y' ? delta : 0); cursor += b[size] + gap; });
+    return true;
+  }
+  function adaptPage(page, width, height, mode) {
+    if (!(width >= 40 && height >= 40 && width <= 8192 && height <= 8192)) throw new Error('Choose a canvas between 40 and 8192 px.');
+    const output = clone(page), sx = width / page.width, sy = height / page.height;
+    const uniform = Math.min(sx, sy), xScale = mode === 'reflow' ? sx : uniform, yScale = mode === 'reflow' ? sy : uniform;
+    const ox = mode === 'reflow' ? 0 : (width - page.width * uniform) / 2, oy = mode === 'reflow' ? 0 : (height - page.height * uniform) / 2;
+    output.width = width; output.height = height;
+    output.blocks.forEach(block => {
+      const background = Math.abs(block.x) < 2 && Math.abs(block.y) < 2 && block.width >= page.width - 2 && block.height >= page.height - 2;
+      block.x = block.x * xScale + ox; block.y = block.y * yScale + oy; block.width *= xScale; block.height *= yScale;
+      if (background && ['shape','image','divider'].includes(block.type)) { block.x = 0; block.y = 0; block.width = width; block.height = height; }
+      ['fontSize','letterSpacing','strokeWidth','borderRadius','menuRowHeight'].forEach(key => { if (Number.isFinite(block[key])) block[key] *= uniform; });
+    });
+    return output;
+  }
+  function coverCrop(block, sourceWidth, sourceHeight, zoom, panX, panY) {
+    const frameRatio = block.width / block.height, imageRatio = sourceWidth / sourceHeight;
+    const z = Math.max(1, Math.min(5, Number(zoom) || 1));
+    const w = Math.min(1, frameRatio / imageRatio) / z, h = Math.min(1, imageRatio / frameRatio) / z;
+    return { x: (1 - w) * Math.max(0, Math.min(1, panX)), y: (1 - h) * Math.max(0, Math.min(1, panY)), w, h };
+  }
+  function menuRows(text) {
+    return String(text).split(/\r?\n/).filter(line => line.trim()).slice(0, 100).map(line => { const [name = '', description = '', price = ''] = line.split('|').map(value => value.trim()); return [name, description, price]; });
+  }
+  function menuHtml(block) {
+    const rows = block.tableData || [], rowHeight = block.menuRowHeight || 68, size = block.fontSize || 22;
+    return '<div class="studio-menu-rows" style="width:100%;font-family:' + escape(block.fontFamily || 'Arial, sans-serif') + ';font-size:' + size + 'px;color:' + escape(block.color || '#20211e') + '">' + rows.map(row => '<div style="height:' + rowHeight + 'px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;border-bottom:1px solid currentColor;padding:10px 0;box-sizing:border-box"><div style="min-width:0"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escape(row[0]) + '</strong><span style="font-size:.68em;opacity:.7;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px">' + escape(row[1]) + '</span></div><strong style="text-align:right;white-space:nowrap">' + escape(row[2]) + '</strong></div>').join('') + '</div>';
+  }
+  function productionChecks(doc) {
+    const issues = [];
+    (doc.pages || []).forEach((page, index) => {
+      (page.blocks || []).forEach(block => {
+        const state = global.StudioLayers ? StudioLayers.layerState(page, block) : { hidden: block.layerHidden };
+        if (state.hidden || block.type === 'group') return;
+        const label = block.layerName || (block.text || block.type).slice(0, 35);
+        if (block.x < 0 || block.y < 0 || block.x + block.width > page.width + 1 || block.y + block.height > page.height + 1) issues.push({ page: page.id, block: block.id, code: 'outside', message: 'Page ' + (index + 1) + ': ' + label + ' extends beyond the canvas.' });
+        if (block.type === 'image' && block.src && block.sourceWidth && block.sourceHeight) {
+          const crop = block.crop || { w: 1, h: 1 };
+          const ppi = Math.min(block.sourceWidth * crop.w / block.width * 96, block.sourceHeight * crop.h / block.height * 96);
+          if (ppi < 150) issues.push({ page: page.id, block: block.id, code: 'resolution', message: 'Page ' + (index + 1) + ': ' + label + ' is about ' + Math.round(ppi) + ' ppi; use a larger photo for print.' });
+        }
+        if (block.menuTable && block.height < (block.tableData || []).length * (block.menuRowHeight || 68)) issues.push({ page: page.id, block: block.id, code: 'overflow', message: 'Page ' + (index + 1) + ': menu rows do not fit their frame.' });
+      });
+    });
+    return issues;
+  }
+  const api = { clone, bounds, selectedRoots, align, distribute, adaptPage, coverCrop, menuRows, menuHtml, productionChecks, textTypes, escape };
+  global.StudioFeatures = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

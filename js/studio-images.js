@@ -89,6 +89,8 @@
     const shadow = imageShadowCss(rb);
     if (shadow) parts.push('box-shadow:' + shadow);
     if (rb.borderRadius > 0) parts.push('border-radius:' + rb.borderRadius + 'px');
+    const clip = maskClip(rb.imageMask);
+    if (clip) parts.push('clip-path:' + clip);
     if (rb.smartFill && rb.fill) parts.push('background:' + rb.fill);
     return parts.join(';');
   }
@@ -102,7 +104,7 @@
     const imgStyle = [
       'object-fit:' + esc(rb.objectFit || 'cover'),
       filter ? 'filter:' + filter : '',
-      clip ? 'clip-path:' + clip : '',
+
       cropStyle,
     ].filter(Boolean).join(';');
     if (rb.crop) {

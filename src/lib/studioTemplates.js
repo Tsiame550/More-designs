@@ -1,5 +1,5 @@
 /**
- * studioTemplates.js — Studio magazine template definitions (server)
+ * studioTemplates.js — Studio design template definitions (server)
  */
 
 'use strict';
@@ -9,7 +9,7 @@ const EDITORIAL_PACK = [];
 const BUILTIN_TEMPLATES = catalog.TEMPLATES.map(function (template, index) {
   return { slug: template.id, name: template.label, description: template.desc, category: template.category, format: template.format, theme: 'classic', publication_mode: 'design', pages: [{ name: 'Design 1', preset: null }], featured: index > 0, sort_order: index, content: { images: {}, text: {}, document: catalog.create(template.id) } };
 });
-const VALID_CATEGORIES = ['Blank', 'Flyers', 'Menus', 'Price lists', 'Social', 'Posters', 'Banners'];
+const VALID_CATEGORIES = [...new Set(catalog.TEMPLATES.map(template => template.category).concat(['Banners']))];
 const VALID_FORMATS = Object.keys(catalog.FORMATS).concat(['letter', 'a3', 'custom']);
 const VALID_MODES = ['design'];
 

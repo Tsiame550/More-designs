@@ -61,6 +61,7 @@
   }
 
   function blockHtml(b, doc, page) {
+    if (b.menuTable && global.StudioFeatures) return '<div style="' + blockStyle(b) + ';overflow:hidden">' + StudioFeatures.menuHtml(b) + '</div>';
     if (b.layerHidden || b.type === 'group') return '';
     const base = blockStyle(b);
     const dropClass = b.dropcap ? ' class="dropcap"' : '';
@@ -113,7 +114,7 @@
     if (rb.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (rb.fontSize || 10) + 'px;';
     if (rb.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (rb.fontSize || 10) + 'px;';
     const clip = (rb.textShadowBlur || rb.textStrokeWidth) ? 'overflow:visible' : 'overflow:hidden';
-    return '<div' + dropClass + ' style="' + base + ';' + textBlockCss(rb, doc) + ';' + textExtra + 'white-space:pre-wrap;' + clip + '">' + inner + '</div>';
+    return '<div' + dropClass + ' style="' + base + ';' + esc(textBlockCss(rb, doc)) + ';' + textExtra + 'white-space:pre-wrap;' + clip + '">' + inner + '</div>';
   }
 
   function cropMarksSvg(w, h, bleed) {

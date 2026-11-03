@@ -27,7 +27,7 @@ async function resolveShare(token) {
     if (expired) return { expired: true };
   }
   const file = await db.get('SELECT * FROM files WHERE id = ?', [share.file_id]);
-  if (!file || file.hidden) return null;
+  if (!file || file.hidden || file.deleted_at) return null;
   return { share, file };
 }
 
@@ -120,6 +120,12 @@ function buildStaticSiteZip(doc, title, base, opts) {
 }
 
 // Raster export for social sharing. All access checks match the PDF route.
+function selectedPages(doc, query) {
+  const ids = query.pages ? String(query.pages).split(',').filter(Boolean) : query.page ? [String(query.page)] : [];
+  if (!ids.length) return doc.pages;
+  if (ids.some(id => !doc.pages.some(page => page.id === id))) throw new Error('A selected design page was not found');
+  return doc.pages.filter(page => ids.includes(page.id));
+}
 router.get('/image', requireAuth, async (req, res) => {
   let browser;
   try {
@@ -127,24 +133,35 @@ router.get('/image', requireAuth, async (req, res) => {
     if (!file) return res.status(404).json({ error: 'File not found' });
     const doc = unwrapStudioDoc(await readCanvas(file.id));
     if (!doc) return res.status(400).json({ error: 'Not a Studio design' });
-    const selected = req.query.page ? doc.pages.find(page => page.id === req.query.page) : doc.pages[0];
-    if (!selected) return res.status(404).json({ error: 'Design page not found' });
-    if (!(selected.width > 0 && selected.height > 0 && selected.width <= 8192 && selected.height <= 8192)) return res.status(400).json({ error: 'Image dimensions must be between 1 and 8192 pixels' });
+    let pages;
+    try { pages = selectedPages(doc, req.query); } catch (error) { return res.status(404).json({ error: error.message }); }
+    if (!req.query.pages && !req.query.page) pages = [pages[0]];
+    const scale = Math.max(1, Math.min(3, Number(req.query.scale) || 1));
+    if (!pages.length || pages.length > 50) return res.status(400).json({ error: 'Choose between 1 and 50 pages' });
+    if (pages.some(page => !(page.width > 0 && page.height > 0 && page.width * scale <= 8192 && page.height * scale <= 8192))) return res.status(400).json({ error: 'Output dimensions must be between 1 and 8192 pixels' });
+    if (pages.reduce((sum, page) => sum + page.width * page.height * scale * scale, 0) > 100000000) return res.status(400).json({ error: 'Choose fewer pages or a smaller image scale for this export' });
     const type = req.query.format === 'jpg' || req.query.format === 'jpeg' ? 'jpeg' : 'png';
+    const transparent = type === 'png' && req.query.transparent === '1';
     const { chromium } = require('playwright');
     browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) });
-    const page = await browser.newPage({ viewport: { width: Math.ceil(selected.width), height: Math.ceil(selected.height) }, deviceScaleFactor: 1 });
-    await page.setContent(buildDocumentHtml(Object.assign({}, doc, { pages: [selected] }), file.name, baseUrl(req)), { waitUntil: 'networkidle' });
-    await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
-    const image = await page.locator('.studio-page').screenshot({ type, omitBackground: type === 'png', quality: type === 'jpeg' ? 94 : undefined });
-    res.type(type === 'jpeg' ? 'image/jpeg' : 'image/png');
-    res.setHeader('Content-Disposition', 'attachment; filename="design.' + (type === 'jpeg' ? 'jpg' : 'png') + '"');
-    return res.send(image);
+    const zip = pages.length > 1 ? new AdmZip() : null;
+    let image;
+    for (let index = 0; index < pages.length; index++) {
+      const selected = Object.assign({}, pages[index], transparent ? { background: 'transparent' } : {});
+      const page = await browser.newPage({ viewport: { width: Math.ceil(selected.width), height: Math.ceil(selected.height) }, deviceScaleFactor: scale });
+      await page.setContent(buildDocumentHtml(Object.assign({}, doc, { pages: [selected] }), file.name, baseUrl(req)), { waitUntil: 'networkidle' });
+      if (transparent) await page.addStyleTag({ content: 'html,body,.studio-wrap{background:transparent!important}' });
+      await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
+      image = await page.locator('.studio-page').screenshot({ type, omitBackground: transparent, quality: type === 'jpeg' ? 94 : undefined });
+      await page.close();
+      if (zip) zip.addFile('page-' + (index + 1) + '.' + (type === 'jpeg' ? 'jpg' : 'png'), image);
+    }
+    res.type(zip ? 'application/zip' : type === 'jpeg' ? 'image/jpeg' : 'image/png');
+    res.setHeader('Content-Disposition', 'attachment; filename="design.' + (zip ? 'zip' : type === 'jpeg' ? 'jpg' : 'png') + '"');
+    return res.send(zip ? zip.toBuffer() : image);
   } catch (error) {
     return res.status(500).json({ error: 'Image export failed: ' + error.message });
-  } finally {
-    if (browser) await browser.close();
-  }
+  } finally { if (browser) await browser.close(); }
 });
 
 // GET /files/:id/export/preview — authenticated HTML preview
@@ -164,14 +181,15 @@ router.get('/pdf', requireAuth, async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
-  const doc = unwrapStudioDoc(raw);
+  let doc = unwrapStudioDoc(raw);
   if (!isStudio(raw)) return res.status(400).json({ error: 'Not a Studio document' });
 
+  try { doc = Object.assign({}, doc, { pages: selectedPages(doc, req.query) }); } catch (error) { return res.status(404).json({ error: error.message }); }
   const marks = req.query.marks === '1';
   const impose = req.query.impose === '2up' || req.query.impose === 'booklet' ? req.query.impose : '';
   const preset = req.query.preset || (doc.printExport && doc.printExport.preset) || '';
   const subset = req.query.subset !== '0';
-  const bleed = doc.bleedSize != null ? doc.bleedSize : 9;
+  const bleed = req.query.bleed != null ? Math.max(0, Math.min(96, Number(req.query.bleed) || 0)) : doc.bleedSize != null ? doc.bleedSize : 9;
   const creep = Math.max(0, parseFloat(req.query.creep) || (doc.pressPackage && doc.pressPackage.creep) || 0);
   const pdfx = req.query.pdfx === '1a' || req.query.pdfx === '4'
     ? req.query.pdfx
@@ -205,7 +223,7 @@ router.get('/pdf', requireAuth, async (req, res) => {
     type: 'studio.pdf',
     userId: req.user.id,
     fileId: file.id,
-    payload: { marks, impose, preset, subset, creep, pdfx },
+    payload: { marks, impose, preset, subset, creep, pdfx, bleed, pageIds: doc.pages.map(page => page.id) },
   });
 
   if (jobsLib.inlineEnabled()) {

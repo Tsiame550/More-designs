@@ -5,6 +5,9 @@
 
 const StudioLayers = require('../../js/studio-layers');
 
+const StudioFeatures = require('../../js/studio-features');
+const StudioShapes = require('../../js/studio-shapes');
+
 const MoreEan = require('../../js/ean13.js');
 
 function esc(s) {
@@ -132,7 +135,7 @@ function customFontFaceCss(doc, subset) {
   if (subset) {
     const used = collectUsedFontFamilies(doc);
     fonts = doc.customFonts.filter(function (f) {
-      const label = f.label || '';
+      const label = f.family || f.label || '';
       return Object.keys(used).some(function (fam) {
         return fam === label || fam.indexOf(label) >= 0 || label.indexOf(fam) >= 0;
       });
@@ -140,7 +143,7 @@ function customFontFaceCss(doc, subset) {
   }
   return fonts.map(function (f) {
     if (!f.dataUrl) return '';
-    return '@font-face{font-family:"' + String(f.label).replace(/"/g, '') + '";src:url("' + f.dataUrl + '");font-display:swap;}';
+    return '@font-face{font-family:"' + String(f.family || f.label).replace(/"/g, '') + '";src:url("' + f.dataUrl + '");font-display:swap;}';
   }).filter(Boolean).join('\n');
 }
 
@@ -261,7 +264,7 @@ function renderImageInner(b) {
   const imgStyle = [
     'object-fit:' + esc(b.objectFit || 'cover'),
     filter ? 'filter:' + filter : '',
-    clip ? 'clip-path:' + clip : '',
+
     cropImgStyle(b.crop),
   ].filter(Boolean).join(';');
   if (b.crop) {
@@ -280,7 +283,7 @@ function blockHtml(b, page) {
       MoreEan.renderSvg(b.barcodeValue, { format: b.barcodeFormat }) + '</div>';
   }
   if (b.type === 'image' && b.src) {
-    const extra = imageExtraStyle(b);
+    const extra = imageExtraStyle(b) + (b.imageMask && IMAGE_MASK_CLIPS[b.imageMask] ? ';clip-path:' + IMAGE_MASK_CLIPS[b.imageMask] : '');
     return '<div class="studio-img-block"' + spotAttr(b) + ' style="' + base + ';' + extra + ';overflow:hidden">' +
       renderImageInner(b) + '</div>';
   }
@@ -290,7 +293,9 @@ function blockHtml(b, page) {
     }
     return '';
   }
-  if (b.type === 'divider' || b.type === 'shape') {
+  if (b.type === 'shape') return '<div style="' + base + ';overflow:visible">' + StudioShapes.renderShapeSvg(b) + '</div>';
+  if (b.menuTable) return '<div style="' + base + ';overflow:hidden">' + StudioFeatures.menuHtml(b) + '</div>';
+  if (b.type === 'divider') {
     return '<div style="' + base + ';background:' + esc(b.fill || '#D1D5DB') + '"></div>';
   }
   if (b.type === 'table' && Array.isArray(b.tableData)) {
@@ -357,7 +362,7 @@ function blockHtml(b, page) {
   if (b.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (b.fontSize || 10) + 'px;';
   if (b.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (b.fontSize || 10) + 'px;';
   const clip = (b.textShadowBlur || b.textStrokeWidth) ? 'overflow:visible' : 'overflow:hidden';
-  return '<div' + dropClass + spotAttr(b) + ' style="' + base + ';' + textBlockCss(b) + ';' + textExtra + 'white-space:pre-wrap;' + clip + '">' + inner + '</div>';
+  return '<div' + dropClass + spotAttr(b) + ' style="' + base + ';' + esc(textBlockCss(b)) + ';' + textExtra + 'white-space:pre-wrap;' + clip + '">' + inner + '</div>';
 }
 
 function pageHtml(p, doc) {
@@ -568,8 +573,12 @@ function buildPrintPageHtml(p, doc, bleed, baseUrl) {
       return b;
     });
   }
-  const inner = pageHtml(pg, doc).replace('class="studio-page"', 'class="studio-page studio-trim"');
-  return '<div class="studio-print-sheet" style="position:relative;width:' + W + 'px;height:' + H + 'px;background:#fff;margin:0 auto">' +
+  pg.blocks = (pg.blocks || []).map(block => {
+    if (['shape','image','divider'].includes(block.type) && Math.abs(block.x) < 2 && Math.abs(block.y) < 2 && block.width >= w - 2 && block.height >= h - 2) return Object.assign({}, block, { x: -bleed, y: -bleed, width: w + bleed * 2, height: h + bleed * 2 });
+    return block;
+  });
+  const inner = pageHtml(pg, doc).replace('overflow:hidden', 'overflow:visible').replace('class="studio-page"', 'class="studio-page studio-trim"');
+  return '<div class="studio-print-sheet" style="position:relative;width:' + W + 'px;height:' + H + 'px;background:' + esc(p.background || '#fff') + ';overflow:hidden;margin:0 auto">' +
     '<div style="position:absolute;left:' + bleed + 'px;top:' + bleed + 'px">' + inner + '</div>' +
     cropMarksSvg(w, h, bleed) + '</div>';
 }

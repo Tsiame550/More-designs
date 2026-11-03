@@ -9,7 +9,7 @@
   let doc = null, shell = null, fileId = '', pageId = '', selected = [], revision = 1, zoom = 1;
   let history = [], historyIndex = -1, timer = null, saving = false, dirty = false, conflicted = false;
   let chosenFormat = 'square', chosenTemplate = 'blank', binding = null;
-  let activeTab = 'templates', templateCategory = 'All', exporting = false;
+  let activeTab = 'templates', templateCategory = 'All', exporting = false, workbench = null, activeSave = null, draftStorageFailed = false;
   const currentPage = () => doc && doc.pages.find(page => page.id === pageId);
   const selectedBlock = () => currentPage() && currentPage().blocks.find(block => block.id === selected[0]);
   function status(message) { $('save-status').textContent = message; }
@@ -23,7 +23,7 @@
   }
   function rememberDraft() {
     if (!fileId || !doc || !dirty) return;
-    try { localStorage.setItem('studio-draft:' + fileId, JSON.stringify({ doc, revision, name: $('doc-title').value })); } catch (_) {}
+    try { localStorage.setItem('studio-draft:' + fileId, JSON.stringify({ doc, revision, name: $('doc-title').value })); draftStorageFailed = false; } catch (_) { draftStorageFailed = true; status('Recovery storage full. Download a backup from History.'); }
   }
   function pushHistory() {
     const value = JSON.stringify(doc);
@@ -33,22 +33,28 @@
     historyIndex = history.length - 1;
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = true;
   }
-  function scheduleSave() { dirty = true; rememberDraft(); clearTimeout(timer); if (!conflicted) { status('Saving…'); timer = setTimeout(save, 900); } }
-  async function save() {
+  function scheduleSave() { dirty = true; rememberDraft(); clearTimeout(timer); if (!conflicted) { if (!draftStorageFailed) status(navigator.onLine === false ? 'Offline · draft kept in this browser' : 'Saving…'); if (navigator.onLine !== false) timer = setTimeout(save, 900); } }
+  function save() {
+    if (activeSave) return activeSave.then(result => result && dirty && !conflicted ? save() : result);
+    activeSave = performSave().finally(() => { activeSave = null; });
+    return activeSave;
+  }
+  async function performSave() {
     if (!fileId || !doc || conflicted) return false;
     if (saving) return false;
     saving = true;
     const serialized = JSON.stringify(doc), name = $('doc-title').value.trim() || 'Untitled design';
+    if (!$('doc-title').value.trim()) $('doc-title').value = name;
     const payload = shell ? Object.assign({}, shell, { canvas: JSON.parse(serialized) }) : JSON.parse(serialized);
     try {
       const response = await request('/files/' + encodeURIComponent(fileId), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Canvas-Revision': String(revision) }, body: JSON.stringify({ data: payload, name, revision }) });
       const result = await response.json(); revision = result.revision || (result.file && result.file.revision) || revision + 1;
       if (JSON.stringify(doc) === serialized && $('doc-title').value.trim() === name) {
-        dirty = false; localStorage.removeItem('studio-draft:' + fileId); status('Saved');
+        dirty = false; try { localStorage.removeItem('studio-draft:' + fileId); } catch (_) {} status('Saved');
       } else scheduleSave();
       return true;
     } catch (error) {
-      if (error.status === 409) { conflicted = true; status('Newer version exists. Your draft is kept locally. Reload to review.'); }
+      if (error.status === 409) { conflicted = true; rememberDraft(); status('Newer version exists. Your draft is kept locally.'); if (workbench) workbench.conflict(); }
       else status('Could not save. Your draft is kept locally.');
       return false;
     } finally { saving = false; }
@@ -96,9 +102,9 @@
     if (binding) binding.destroy();
     binding = StudioEditor.attachStage({
       stageEl: $('page-stage'), getPage: currentPage, getPages: () => [currentPage()], getDoc: () => doc,
-      getSelectedIds: () => selected, getSelectedId: () => selected[0], getZoom: () => zoom, getSnapEnabled: () => false,
+      getSelectedIds: () => selected, getSelectedId: () => selected[0], getZoom: () => zoom, getSnapEnabled: () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: () => 1,
       isPageEditLocked: () => false, getTool: () => 'select',
-      onSelect: (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); },
+      onSelect: (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
       onHistoryPush: pushHistory, onDragEnd: commit,
       onBlockChange: (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
     });
@@ -204,7 +210,9 @@
     const block = selectedBlock(); if (!block) return;
     if (StudioLayers.layerState(currentPage(), block).locked) { status('Unlock this layer before editing'); renderProps(); return; }
     if ((properties.width != null && properties.width < 1) || (properties.height != null && properties.height < 1)) return;
-    StudioLayers.transformGroup(currentPage(), block, properties); Object.assign(block, properties); commit();
+    const styleKeys = ['fontFamily','fontSize','fontWeight','fontStyle','color','fill','opacity','lineHeight','letterSpacing'];
+    const targets = Object.keys(properties).every(key => styleKeys.includes(key)) ? currentPage().blocks.filter(item => selected.includes(item.id) && !StudioLayers.layerState(currentPage(), item).locked && (textBlock(block) ? textBlock(item) : item.type === block.type)) : [block];
+    targets.forEach(item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); }); commit();
   }
   function previewMarkup(page, document, width, height) {
     const scale = Math.min(width / page.width, height / page.height);
@@ -233,7 +241,7 @@
     });
   }
   function render() {
-    renderCanvas(); renderProps(); renderLayers(); syncDesignPanels();
+    renderCanvas(); renderProps(); renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
     $('page-list').innerHTML = doc ? doc.pages.map((page, i) => '<button data-page="' + esc(page.id) + '" aria-label="Page ' + (i + 1) + ': ' + esc(page.name) + '" title="' + esc(page.name) + '" aria-current="' + (page.id === pageId) + '"><span class="page-index">' + (i + 1) + '</span>' + previewMarkup(page, doc, 48, 56) + '</button>').join('') : '';
     $('page-list').querySelectorAll('button').forEach(button => button.onclick = () => { pageId = button.dataset.page; selected = []; render(); fit(); });
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
@@ -279,7 +287,7 @@
       await PhotoLabHandoff.open({ src: original, fileId: block.photolabFile || '', name: block.layerName || 'Photo', embedded: true, returnTo: 'studio', returnFile: fileId, returnTarget: block.id, returnHref: 'studio.html#file=' + encodeURIComponent(fileId), onApply: result => {
         const target = doc.pages.flatMap(page => page.blocks).find(b => b.id === block.id);
         if (!target || target.src !== original) throw new Error('This photo changed. Reopen it to edit the current version.');
-        target.src = result.poster || result.src; target.photolabFile = result.photoFile; target.crop = null; commit();
+        target.src = result.poster || result.src; target.photolabFile = result.photoFile; target.crop = null; if (result.width) target.sourceWidth = result.width; if (result.height) target.sourceHeight = result.height; commit();
       } });
     } catch (error) { status(error.message); }
   }
@@ -291,7 +299,7 @@
       const result = await (await request('/assets', { method: 'POST', body: form })).json();
       const img = await moreImageOps.loadImage(result.asset.url);
       const width = Math.min(currentPage().width * .7, img.naturalWidth);
-      const block = StudioData.createBlock('image', { src: result.asset.url, x: 60, y: 60, width, height: width * img.naturalHeight / img.naturalWidth, zIndex: StudioData.nextZIndex(currentPage()) });
+      const block = StudioData.createBlock('image', { src: result.asset.url, x: 60, y: 60, width, height: width * img.naturalHeight / img.naturalWidth, sourceWidth: img.naturalWidth, sourceHeight: img.naturalHeight, zIndex: StudioData.nextZIndex(currentPage()) });
       currentPage().blocks.push(block); selected = [block.id]; commit();
     } catch (error) { renderProps(); status(error.message); }
   }
@@ -335,13 +343,15 @@
     document.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
     if (tab === 'layers') renderLayers();
     syncDesignPanels();
+    if (workbench) workbench.render();
   }
   function resizeCanvas(width, height) {
     if (!doc) { showNew(); return; }
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 40 || height < 40 || width > 8192 || height > 8192) { status('Choose dimensions between 40 and 8192 pixels.'); return; }
     currentPage().width = Math.round(width); currentPage().height = Math.round(height); commit(); fit();
   }
-  async function load(id) {
+  async function load(id, options) {
+    options = options || {};
     if (window.moreLoad) moreLoad.boot(null, 'Opening design…');
     try {
       const result = await (await request('/files/' + encodeURIComponent(id))).json();
@@ -350,10 +360,11 @@
       if (!doc || !Array.isArray(doc.pages) || !doc.pages.length) throw new Error('This file is not a Studio design');
       doc.product = 'studio'; fileId = id; revision = file.revision || 1; pageId = doc.pages[0].id; selected = []; conflicted = false; dirty = false;
       $('doc-title').value = file.name || 'Untitled design';
-      const cached = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null');
-      if (cached && await MoreDialog.confirm('Restore your unsaved local design?')) { doc = StudioData.normalizeDocument(cached.doc); pageId = doc.pages[0].id; $('doc-title').value = cached.name; dirty = true; }
+      let cached = null; try { cached = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null'); } catch (_) { status('A damaged local draft was skipped. The saved design is intact.'); }
+      if (!options.serverOnly && cached && await MoreDialog.confirm('Restore your unsaved local design?')) { doc = StudioData.normalizeDocument(cached.doc); pageId = doc.pages[0].id; $('doc-title').value = cached.name; dirty = true; conflicted = cached.revision !== revision; }
       history = []; historyIndex = -1; pushHistory(); bindCanvas(); render(); fit(); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
       if (window.moreLoad) moreLoad.done();
+      if (conflicted && workbench) workbench.conflict();
     } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: () => load(id) }); }
   }
   async function exportDesign(format) {
@@ -363,12 +374,17 @@
     status('Preparing download…');
     try {
       if (dirty && !await save()) throw new Error('Save this design before exporting');
+      const settings = workbench ? workbench.exportSettings() : { ids: [pageId], scale: 1, transparent: false, bleed: 0 };
+      const checks = workbench ? await workbench.checks() : [];
+      if (checks.length && !await MoreDialog.confirm(checks.length + ' design check(s) need review, including possible text overflow, off-canvas artwork, or low-resolution photos. Export anyway?')) { status('Export cancelled. Open Checks to review.'); return; }
+      const filtered = Object.assign({}, doc, { pages: doc.pages.filter(page => settings.ids.includes(page.id)) });
       let blob;
-      if (format.toLowerCase() === 'html') blob = new Blob([StudioExport.buildDocumentHtml(doc, $('doc-title').value, location.origin)], { type: 'text/html' });
-      else if (format.toLowerCase() === 'pdf') blob = await (await request('/files/' + fileId + '/export/pdf?sync=1')).blob();
-      else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await (await request('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + '&page=' + encodeURIComponent(pageId))).blob();
+      const query = '&pages=' + encodeURIComponent(settings.ids.join(','));
+      if (format.toLowerCase() === 'html') blob = new Blob([StudioExport.buildDocumentHtml(filtered, $('doc-title').value, location.origin)], { type: 'text/html' });
+      else if (format.toLowerCase() === 'pdf') blob = await (await request('/files/' + fileId + '/export/pdf?sync=1' + query + (settings.bleed ? '&marks=1&bleed=' + settings.bleed : ''))).blob();
+      else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await (await request('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + query + '&scale=' + settings.scale + (settings.transparent ? '&transparent=1' : ''))).blob();
       else throw new Error('Choose png, jpg, pdf, or html');
-      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + '.' + format.toLowerCase(); link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); status('Export ready');
+      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + '.' + (blob.type.includes('zip') ? 'zip' : format.toLowerCase()); link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); status('Export ready');
     } catch (error) { status(error.message); }
     finally { exporting = false; $('btn-export').disabled = !doc; }
   }
@@ -388,7 +404,7 @@
   $('btn-export').onclick = event => { event.stopPropagation(); const open = $('download-menu').hidden; $('download-menu').hidden = !open; $('btn-export').setAttribute('aria-expanded', String(open)); $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); };
   document.querySelectorAll('[data-export]').forEach(button => button.onclick = () => exportDesign(button.dataset.export));
   $('download-menu').addEventListener('keydown', event => {
-    if (['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); const items = [...$('download-menu').querySelectorAll('button')].filter(button => button.offsetParent !== null); const index = items.indexOf(document.activeElement); items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+    if (!event.target.closest('input,select,textarea') && ['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); const items = [...$('download-menu').querySelectorAll('button')].filter(button => button.offsetParent !== null); const index = items.indexOf(document.activeElement); items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
   });
   document.addEventListener('click', event => { if (!event.target.closest('.download-wrap')) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('download-menu').hidden) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); $('btn-export').focus(); } });
@@ -425,7 +441,7 @@
   $('btn-brand-apply').onclick = () => {
     const block = selectedBlock(); if (!block) { status('Select a text or shape layer to apply your brand.'); return; }
     const brand = doc.brand || {};
-    if (textBlock(block)) patch({ color: brand.color || '#7253c9', fontFamily: brand.font || 'Arial, sans-serif' });
+    if (textBlock(block) || block.menuTable) patch({ color: brand.color || '#7253c9', fontFamily: brand.font || 'Arial, sans-serif' });
     else if (['shape','divider'].includes(block.type)) patch({ fill: brand.color || '#7253c9' });
     else status('Brand colors apply to text and shapes.');
   };
@@ -438,7 +454,37 @@
     $('btn-profile').textContent = (user.name || user.email || '?').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
     if (user.avatar_url) { const image = new Image(); image.alt = ''; image.src = user.avatar_url; $('btn-profile').replaceChildren(image); }
   }).catch(() => {});
-  window.addEventListener('beforeunload', rememberDraft);
+  window.addEventListener('beforeunload', event => { rememberDraft(); if (dirty && draftStorageFailed) { event.preventDefault(); event.returnValue = ''; } });
+  async function saveCopy() {
+    if (!doc) return;
+    const name = ($('doc-title').value || 'Design') + ' · recovered copy';
+    const copy = JSON.parse(JSON.stringify(doc));
+    const result = await (await request('/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'studio', name, data: copy }) })).json();
+    const previous = fileId;
+    clearTimeout(timer); dirty = false; conflicted = false;
+    location.hash = 'file=' + encodeURIComponent(result.file.id);
+    await load(result.file.id, { serverOnly: true });
+    status('Recovered copy saved. The original file was preserved.');
+    return previous;
+  }
+  function replaceDocument(next) {
+    if (!next || !Array.isArray(next.pages) || !next.pages.length) throw new Error('This backup has no design pages.');
+    doc = StudioData.normalizeDocument(JSON.parse(JSON.stringify(next))); doc.product = 'studio';
+    pageId = doc.pages[0].id; selected = []; commit(); fit();
+  }
+  async function recoverDraft() {
+    let draft; try { draft = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null'); } catch (_) {}
+    if (!draft || !draft.doc) { status('No local recovery draft for this file.'); return; }
+    if (!await MoreDialog.confirm('Restore the local draft? You can undo the restore. If the server version changed, save your work as a copy.')) return;
+    conflicted = draft.revision !== revision;
+    replaceDocument(draft.doc); $('doc-title').value = draft.name || $('doc-title').value;
+    if (conflicted && workbench) workbench.conflict();
+  }
+  workbench = StudioWorkbench.mount({ document: () => doc, page: currentPage, selection: () => currentPage() ? currentPage().blocks.filter(block => selected.includes(block.id)) : [], ids: () => selected.slice(), fileId: () => fileId, status, request, patch, commit, render, fit, save, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft,
+    select: (ids, id) => { if (id) pageId = id; selected = ids; },
+    reloadServer: () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
+  });
+  window.addEventListener('online', () => { if (dirty && !conflicted) save(); });
   templates(); render();
   const match = location.hash.match(/file=([^&]+)/); if (match) load(decodeURIComponent(match[1]));
 })();

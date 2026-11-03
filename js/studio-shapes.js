@@ -276,4 +276,5 @@
     acceptsText: acceptsText,
     pointsToPath: pointsToPath,
   };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.StudioShapes;
 })(typeof window !== 'undefined' ? window : globalThis);

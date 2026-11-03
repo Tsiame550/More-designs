@@ -33,14 +33,15 @@ async function handleStudioPdf(job) {
   if (!file) throw new Error('File not found');
 
   const raw = await readCanvas(file.id);
-  const doc = unwrapStudioDoc(raw);
+  let doc = unwrapStudioDoc(raw);
   if (!doc) throw new Error('Not a Studio document');
+  if (Array.isArray(payload.pageIds)) { doc = Object.assign({}, doc, { pages: doc.pages.filter(page => payload.pageIds.includes(page.id)) }); if (!doc.pages.length) throw new Error('Selected pages no longer exist'); }
 
   const marks = !!payload.marks;
   const impose = payload.impose === '2up' || payload.impose === 'booklet' ? payload.impose : '';
   const preset = payload.preset || (doc.printExport && doc.printExport.preset) || '';
   const subset = payload.subset !== false && payload.subset !== '0';
-  const bleed = doc.bleedSize != null ? doc.bleedSize : 9;
+  const bleed = payload.bleed != null ? payload.bleed : doc.bleedSize != null ? doc.bleedSize : 9;
   const creep = Math.max(0, Number(payload.creep) || (doc.pressPackage && doc.pressPackage.creep) || 0);
   const pdfx = payload.pdfx === '1a' || payload.pdfx === '4' ? payload.pdfx : '';
   const base = publicBase();

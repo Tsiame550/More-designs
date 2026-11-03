@@ -153,10 +153,11 @@
   }
 
   function renderTableHtml(b) {
+    if (b.menuTable && global.StudioFeatures) return StudioFeatures.menuHtml(b);
     if (global.StudioPrint && StudioPrint.renderTableHtml) {
       return StudioPrint.renderTableHtml(b);
     }
-    return '<table><tr><td>Table</td></tr></table>';
+    return '<table style="width:100%;height:100%;border-collapse:collapse;font-size:' + (b.fontSize || 16) + 'px">' + (b.tableData || []).map(row => '<tr>' + row.map(cell => '<td style="padding:6px;border:1px solid #ddd">' + esc(cell) + '</td>').join('') + '</tr>').join('') + '</table>';
   }
 
   function epubHtmlForBlock(b) {

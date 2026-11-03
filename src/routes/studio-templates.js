@@ -109,10 +109,10 @@ async function updateTemplateFromPack(id, tpl, { published, ts }) {
 
 /** Draft copies of the design templates — admin must publish / send to the user library. */
 async function ensureSeeded() {
-  const count = await db.get(`SELECT COUNT(*) AS n FROM studio_templates`);
-  if (count && Number(count.n) > 0) return;
+  const existing = new Set((await db.all('SELECT slug FROM studio_templates')).map(row => row.slug));
   const ts = now();
   for (const tpl of BUILTIN_TEMPLATES) {
+    if (existing.has(tpl.slug)) continue;
     await insertTemplate(tpl, { published: true, ts });
   }
 }

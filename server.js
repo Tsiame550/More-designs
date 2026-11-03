@@ -271,6 +271,8 @@ async function start() {
   app.get('/app.html', serveApp);
 
   // ── Static frontend ───────────────────────────────────────────────────────
+  // Public font files also load in exported documents with an opaque origin.
+  app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads'), { setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
   app.use(express.static(FRONTEND_DIR, { index: false }));
 
   // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)
@@ -434,7 +436,6 @@ async function start() {
   app.use('/files/:id/export', studioExportRoutes);
   app.use('/assets', assetsRoutes);
   app.use('/media', mediaLibraryRoutes);
-  app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads')));
   app.use('/files/:id/shares', sharesRoutes);
   app.use('/files/:id/editions', editionsRoutes);
   app.use('/shared', sharedRoutes);

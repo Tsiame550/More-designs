@@ -25,12 +25,30 @@ async function renderPdfRaw(html, doc, opts) {
         const first = doc.pages[0] || { width: 816, height: 1056 };
         return { width: first.width + bleed * 2, height: first.height + bleed * 2 };
       })();
+    await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
+    if (!opts.impose) {
+      const dimensions = doc.pages.map(design => ({ width: design.width + bleed * 2, height: design.height + bleed * 2 }));
+      const rules = dimensions.map((dimension, index) => '@page studio_page_' + index + '{size:' + dimension.width + 'px ' + dimension.height + 'px;margin:0}').join('');
+      await page.addStyleTag({ content: rules + '.studio-page:last-child,.studio-print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}' });
+      await page.evaluate(() => { const sheets = document.querySelectorAll('.studio-print-sheet'); const pages = sheets.length ? sheets : document.querySelectorAll('.studio-page'); pages.forEach((element, index) => { element.style.page = 'studio_page_' + index; element.style.breakAfter = index === pages.length - 1 ? 'auto' : 'page'; element.style.flexShrink = '0'; }); });
+    }
     const pdf = await page.pdf({
       printBackground: true,
+      preferCSSPageSize: !opts.impose,
       width: size.width + 'px',
       height: size.height + 'px',
       margin: { top: 0, right: 0, bottom: 0, left: 0 },
     });
+    if (opts.marks && !opts.impose) {
+      const { PDFDocument } = require('pdf-lib');
+      const output = await PDFDocument.load(pdf);
+      output.getPages().forEach((sheet, index) => {
+        const design = doc.pages[index] || doc.pages[0], inset = bleed * .75;
+        sheet.setBleedBox(0, 0, sheet.getWidth(), sheet.getHeight());
+        sheet.setTrimBox(inset, inset, design.width * .75, design.height * .75);
+      });
+      return Buffer.from(await output.save());
+    }
     return pdf;
   } finally {
     await browser.close();
