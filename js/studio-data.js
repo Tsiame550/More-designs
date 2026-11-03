@@ -500,7 +500,8 @@
         if (!b.templateSlot) return;
         const img = images[b.templateSlot];
         if (b.type === 'image' && img) {
-          if (img.src) b.src = img.src;
+          if (img.src && img.src!==b.src) {b.src=img.src;b.assetCredit={name:b.layerName||'Template photograph',provider:img.credit||'Admin-supplied image',meta:img.meta||{generation:img.generation||'Unspecified'}};}
+          if(img.width)b.sourceWidth=img.width;if(img.height)b.sourceHeight=img.height;
           if (img.credit && b.type === 'image') {
             b.layerLabel = img.credit;
           }
@@ -517,12 +518,11 @@
   }
 
   function cloneFreshDocument(src) {
-    const doc = JSON.parse(JSON.stringify(src));
-    doc.product = 'studio';
-    (doc.pages || []).forEach(function (p) {
-      p.id = uid('page');
-      (p.blocks || []).forEach(function (b) { b.id = uid('blk'); });
-    });
+    const doc=JSON.parse(JSON.stringify(src)),ids=new Map(),groups=new Map(),styles=new Map();doc.product='studio';
+    (doc.textStyles||[]).forEach(style=>{styles.set(style.id,uid('style'));style.id=styles.get(style.id);});
+    const scopes=(doc.pages||[]).concat(doc.masters||[]);
+    scopes.forEach(p=>{ids.set(p.id,uid('page'));(p.blocks||[]).forEach(b=>ids.set(b.id,uid('blk')));if(p.campaignGroup&&!groups.has(p.campaignGroup))groups.set(p.campaignGroup,uid('campaign'));});
+    scopes.forEach(p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(b=>{b.id=ids.get(b.id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev'].forEach(key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
     return normalizeDocument(doc);
   }
 
@@ -643,15 +643,7 @@
   }
 
   function clonePage(source) {
-    const p = JSON.parse(JSON.stringify(source));
-    p.id = uid('page');
-    p.name = (source.name || 'Page') + ' copy';
-    p.blocks = (p.blocks || []).map(function (b) {
-      const c = JSON.parse(JSON.stringify(b));
-      c.id = uid('blk');
-      return c;
-    });
-    return p;
+    const doc=cloneFreshDocument({product:'studio',version:1,pages:[source],masters:[],textStyles:[]});const p=doc.pages[0];p.name=(source.name||'Page')+' copy';if(source.campaignGroup)p.campaignGroup=source.campaignGroup;return p;
   }
 
   function cloneBlock(source, offset) {

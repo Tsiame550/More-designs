@@ -29,7 +29,7 @@ for (const [id, format] of Object.entries(catalog.FORMATS)) {
   const doc = catalog.create('blank', id);
   assert.equal(doc.pages[0].width, format.width); assert.equal(doc.pages[0].height, format.height); checks++;
 }
-assert.deepEqual(new Set(templates.BUILTIN_TEMPLATES.map(t => t.slug)), new Set(catalog.TEMPLATES.map(t => t.id)));
+assert.equal(templates.BUILTIN_TEMPLATES.length,4);assert.ok(templates.BUILTIN_TEMPLATES.every(t=>t.content.document.pages[0].blocks.some(b=>b.type==='image'&&b.src.startsWith('/template-assets/studio-art/'))));
 assert.ok(templates.BUILTIN_TEMPLATES.every(t => t.publication_mode === 'design' && t.content.document.product === 'studio'));
 console.log('Studio: ' + checks + ' template/format scenarios, editable exports, unique clones, and general design metadata passed');
 
@@ -42,3 +42,8 @@ assert.ok(migration.isRetiredPath('/' + migration.LEGACY_KIND + '.html'));
 assert.ok(migration.isRetiredPath('/' + migration.LEGACY_KIND + '/templates'));
 assert.ok(!migration.isRetiredPath('/studio.html'));
 console.log('Studio compatibility: retired entry points and saved-document identity normalization passed');
+
+const grouped={product:'studio',format:'square',version:1,pages:[{id:'p',name:'Group',width:500,height:500,masterId:'m',blocks:[{id:'g',type:'group',x:0,y:0,width:200,height:200},{id:'t',type:'headline',text:'Grouped',parentId:'g',textStyleId:'s',x:10,y:10,width:150,height:80}]}],masters:[{id:'m',name:'Master',blocks:[{id:'mb',type:'shape',x:0,y:0,width:20,height:20}]}],textStyles:[{id:'s',name:'Title',fontSize:30}]};
+const fresh=data.createDocumentFromTemplate({document:grouped});assert.notEqual(fresh.pages[0].id,'p');assert.equal(fresh.pages[0].blocks.find(b=>b.type==='headline').parentId,fresh.pages[0].blocks.find(b=>b.type==='group').id);assert.equal(fresh.pages[0].masterId,fresh.masters[0].id);assert.equal(fresh.pages[0].blocks.find(b=>b.type==='headline').textStyleId,fresh.textStyles[0].id);assert.equal(grouped.pages[0].blocks[1].parentId,'g');
+const pageCopy=data.clonePage(grouped.pages[0]);assert.equal(pageCopy.blocks[1].parentId,pageCopy.blocks[0].id);assert.equal(pageCopy.blocks[1].textStyleId,'s');
+console.log('Template cloning: grouped layers, master references and text styles survive fresh IDs without mutating the source');

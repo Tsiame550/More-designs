@@ -1,5 +1,5 @@
 /**
- * routes/studio-templates.js — Studio magazine templates (admin + public)
+ * routes/studio-templates.js — Studio design templates (admin + public)
  */
 
 'use strict';
@@ -13,11 +13,13 @@ const db = require('../lib/db');
 const { requireAuth } = require('../middleware/auth');
 const {
   BUILTIN_TEMPLATES,
+  publicationError,
   parsePages,
   parseContent,
   validateTemplatePayload,
   toClientTemplate,
 } = require('../lib/studioTemplates');
+const {renderCover}=require('../lib/studioTemplatePreview');
 const objectStorage = require('../lib/objectStorage');
 
 const adminRouter = Router();
@@ -107,43 +109,21 @@ async function updateTemplateFromPack(id, tpl, { published, ts }) {
   );
 }
 
-/** Draft copies of the design templates — admin must publish / send to the user library. */
-async function ensureSeeded() {
-  const existing = new Set((await db.all('SELECT slug FROM studio_templates')).map(row => row.slug));
-  const ts = now();
-  for (const tpl of BUILTIN_TEMPLATES) {
-    if (existing.has(tpl.slug)) continue;
-    await insertTemplate(tpl, { published: true, ts });
+/** Import only missing art-pack drafts. Never overwrite admin edits or publish implicitly. */
+async function importArtPack() {
+  const ts=now();let created=0,skipped=0;
+  for(const tpl of BUILTIN_TEMPLATES){
+    const existing=await db.get('SELECT id FROM studio_templates WHERE slug = ?',[tpl.slug]);
+    if(existing){skipped++;continue;}
+    await insertTemplate(tpl,{published:false,ts});created++;
   }
-}
-
-/**
- * Upsert the general design template catalog.
- * publish=true sends them to Studio (users only see published rows).
- */
-async function upsertDesignTemplates({ publish }) {
-  const ts = now();
-  let created = 0;
-  let updated = 0;
-  for (const tpl of BUILTIN_TEMPLATES) {
-    const existing = await db.get(`SELECT * FROM studio_templates WHERE slug = ?`, [tpl.slug]);
-    if (!existing) {
-      await insertTemplate(tpl, { published: !!publish, ts });
-      created += 1;
-    } else {
-      const nextPublished = publish ? 1 : (existing.published ? 1 : 0);
-      await updateTemplateFromPack(existing.id, tpl, { published: !!nextPublished, ts });
-      updated += 1;
-    }
-  }
-  return { created, updated, published: !!publish };
+  return {created,skipped};
 }
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 
 adminRouter.get('/', async (_req, res) => {
   try {
-    await ensureSeeded();
     const rows = await db.all(
       `SELECT * FROM studio_templates ORDER BY sort_order ASC, name ASC`
     );
@@ -156,13 +136,13 @@ adminRouter.get('/', async (_req, res) => {
 
 adminRouter.post('/seed-designs', async (req, res) => {
   try {
-    const result = await upsertDesignTemplates({ publish: req.body && req.body.publish !== false });
+    const result = await importArtPack();
     const rows = await db.all(
       `SELECT * FROM studio_templates ORDER BY sort_order ASC, name ASC`
     );
     res.json({
       ok: true,
-      message: 'Editorial pack sent to the Studio template library.',
+      message: 'Photo-art drafts imported. Review each design, then publish it from Admin.',
       ...result,
       templates: rows.map(toClientTemplate),
     });
@@ -172,6 +152,11 @@ adminRouter.post('/seed-designs', async (req, res) => {
   }
 });
 
+adminRouter.post('/retire-starters',async(_req,res)=>{
+  const slugs=require('../../js/studio-catalog').TEMPLATES.map(t=>t.id),placeholders=slugs.map(()=>'?').join(',');
+  try{const rows=await db.all(`SELECT id FROM studio_templates WHERE published = 1 AND slug IN (${placeholders})`,slugs);await db.run(`UPDATE studio_templates SET published = 0, updated_at = ? WHERE slug IN (${placeholders})`,[now(),...slugs]);res.json({unpublished:rows.length});}catch(error){res.status(500).json({error:'Could not move old starters to drafts.'});}
+});
+
 adminRouter.post('/', async (req, res) => {
   if (!validateTemplatePayload(req.body, res)) return;
   const body = req.body;
@@ -179,6 +164,7 @@ adminRouter.post('/', async (req, res) => {
   const id = uuidv4();
   const content = parseContent(body.content || { images: body.images, text: body.text, document: body.document });
   try {
+    const preview=body.published?await renderCover(content,req.protocol+'://'+req.get('host')):(body.preview_url||'').trim();
     await db.run(
       `INSERT INTO studio_templates
          (id, slug, name, description, category, format, theme, publication_mode,
@@ -193,7 +179,7 @@ adminRouter.post('/', async (req, res) => {
         body.format || 'letter',
         body.theme || 'classic',
         body.publication_mode || 'design',
-        (body.preview_url || '').trim(),
+        preview,
         JSON.stringify(parsePages(body.pages)),
         JSON.stringify(content),
         body.featured ? 1 : 0,
@@ -223,6 +209,7 @@ adminRouter.put('/:id', async (req, res) => {
 
   const content = parseContent(body.content || { images: body.images, text: body.text, document: body.document });
   try {
+    const preview=body.published?await renderCover(content,req.protocol+'://'+req.get('host')):(body.preview_url||'').trim();
     await db.run(
       `UPDATE studio_templates SET
          slug = ?, name = ?, description = ?, category = ?, format = ?, theme = ?,
@@ -237,7 +224,7 @@ adminRouter.put('/:id', async (req, res) => {
         body.format || 'letter',
         body.theme || 'classic',
         body.publication_mode || 'design',
-        (body.preview_url || '').trim(),
+        preview,
         JSON.stringify(parsePages(body.pages)),
         JSON.stringify(content),
         body.featured ? 1 : 0,
@@ -259,11 +246,11 @@ adminRouter.put('/:id', async (req, res) => {
 });
 
 adminRouter.post('/:id/toggle-publish', async (req, res) => {
-  const row = await db.get(`SELECT published FROM studio_templates WHERE id = ?`, [req.params.id]);
+  const row = await db.get(`SELECT * FROM studio_templates WHERE id = ?`, [req.params.id]);
   if (!row) return res.status(404).json({ error: 'Template not found' });
   const next = row.published ? 0 : 1;
-  await db.run(`UPDATE studio_templates SET published = ?, updated_at = ? WHERE id = ?`, [next, now(), req.params.id]);
-  res.json({ published: !!next });
+  if(next){const error=publicationError(parseContent(row.content_json));if(error)return res.status(400).json({error});}
+  try{const preview=next?await renderCover(parseContent(row.content_json),req.protocol+'://'+req.get('host')):row.preview_url;await db.run(`UPDATE studio_templates SET published = ?, preview_url = ?, updated_at = ? WHERE id = ?`, [next,preview,now(),req.params.id]);res.json({published:!!next,preview_url:preview});}catch(error){res.status(422).json({error:'Could not render this design. Check its photos and fonts before publishing.'});}
 });
 
 adminRouter.delete('/:id', async (req, res) => {
@@ -288,22 +275,13 @@ adminRouter.post('/:id/slot-image', upload.single('file'), async (req, res) => {
 
   const url = objectStorage.publicUrl(req.file.filename);
   const credit = (req.body.credit || '').trim();
+  let sourceMeta={generation:'Unspecified'};try{if(req.body.source_meta){if(req.body.source_meta.length>8192)throw new Error('large');sourceMeta=JSON.parse(req.body.source_meta);}}catch(_){return res.status(400).json({error:'Invalid photo source metadata.'});}
   const content = parseContent(row.content_json);
   if (!content.images) content.images = {};
-  content.images[slot] = Object.assign({}, content.images[slot] || {}, { src: url });
+  content.images[slot] = Object.assign({}, content.images[slot] || {}, { src: url, credit: credit||'Admin-supplied image; source credit not provided', meta:sourceMeta });
   if (credit) content.images[slot].credit = credit;
 
-  if (slot === 'cover-hero' && !row.preview_url) {
-    await db.run(
-      `UPDATE studio_templates SET content_json = ?, preview_url = ?, updated_at = ? WHERE id = ?`,
-      [JSON.stringify(content), url, now(), id]
-    );
-  } else {
-    await db.run(
-      `UPDATE studio_templates SET content_json = ?, updated_at = ? WHERE id = ?`,
-      [JSON.stringify(content), now(), id]
-    );
-  }
+  await db.run(`UPDATE studio_templates SET content_json = ?, published = 0, updated_at = ? WHERE id = ?`,[JSON.stringify(content),now(),id]);
 
   const updated = await db.get(`SELECT * FROM studio_templates WHERE id = ?`, [id]);
   res.json({ template: toClientTemplate(updated), url: url });
@@ -313,7 +291,6 @@ adminRouter.post('/:id/slot-image', upload.single('file'), async (req, res) => {
 
 publicRouter.get('/', async (_req, res) => {
   try {
-    await ensureSeeded();
     const rows = await db.all(
       `SELECT * FROM studio_templates WHERE published = 1 ORDER BY sort_order ASC, name ASC`
     );
@@ -331,7 +308,7 @@ publicRouter.get('/', async (_req, res) => {
           publication_mode: t.publication_mode,
           preview_url: t.preview_url,
           pages: t.pages,
-          preview_url: t.preview_url,
+          marketing_purpose: t.document && t.document.marketingPurpose || '',
           featured: t.featured,
           sort_order: t.sort_order,
         };
@@ -345,7 +322,6 @@ publicRouter.get('/', async (_req, res) => {
 
 publicRouter.get('/:slugOrId', async (req, res) => {
   try {
-    await ensureSeeded();
     const key = req.params.slugOrId;
     const row = await db.get(
       `SELECT * FROM studio_templates WHERE published = 1 AND (slug = ? OR id = ?)`,

@@ -28,6 +28,7 @@ participant_id,experience,task,completed,seconds,help_count,ease_1_to_7,observed
 ## Automated coverage
 
 - `npm run test:studio-library`: real generated-shelf routes plus a deterministic photo-provider credit/license contract.
+- `npm run test:studio-admin-templates`: isolated database and actual admin/Studio UI path for draft import, publication, cover rendering, library replacement, unpublish and independent user copies. Requires the guarded template-test database.
 - `npm run test:studio-workflows`: guided drafts, role-based updates, group isolation, locked layers, geometry, and atomic stale-review rejection.
 - `npm run test:studio-marketing`: actual browser creation with the existing More Library API contract, uploads, saved account assets, brand kits, campaign preview/apply/undo, retry states, keyboard trapping, and axe WCAG checks. External photo-provider responses use deterministic fixtures in this test.
 - `npm run test:studio-mobile`: a 390×844 touch viewport, real touch drag and undo, responsive dialog bounds, and preserved wizard fields.

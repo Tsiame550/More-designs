@@ -11,7 +11,7 @@ The left rail opens Templates, Text, Elements, Uploads, Brand, Resize, Layers, o
 ## Workflow
 
 1. Create a social post, portrait post, story, flyer, A4 menu/price list, poster, banner, or custom-sized design.
-2. Start blank or add an editable template. Templates add a new page rather than overwrite current work.
+2. Start blank or choose an admin-published template. All template pages are added as independent editable copies with fresh IDs; existing work is preserved.
 3. Add text, shapes, and photos. Edit on the canvas or in Design details. Group, reorder, hide, lock, duplicate, copy/paste, and search layers.
 4. Select a photo and choose **Edit photo · PhotoLab** for embedded image editing and selected-area adjustments.
 5. Save automatically, or use Ctrl/Cmd+S. Export the current, selected, or all pages as PNG/JPG or PDF, or download HTML. Multiple raster pages download as a ZIP.
@@ -49,7 +49,7 @@ Raster/PDF export needs Playwright Chromium. The renderer uses `PLAYWRIGHT_CHROM
 
 ## Production tools
 
-- Eighteen editable starter templates include retail, events, brand, menus, service pricing, and a three-page carousel. New built-in templates are added to existing server catalogs without replacing admin edits.
+- The user template shelf comes only from the published admin catalog. The Photo Art pack contains four photo-based compositions that are imported as drafts. Legacy layout helpers remain internal compatibility utilities and are never a browser fallback catalog.
 - Smart guides and snapping, page/selection alignment, and equal-gap distribution respect locked layers. Undo preserves arrangement changes.
 - Text tools include font previews, uploaded WOFF/WOFF2/TTF/OTF fonts (8 MB maximum), reusable styles, and measured overflow warnings. Font assets are reused in saved brand kits and embedded in PDF output.
 - Photo tools offer nondestructive drag-to-reposition cropping, zoom, shape masks, and background removal. Background removal uses color keying and works best on solid backdrops; PhotoLab supports selected-area refinement.
@@ -112,3 +112,21 @@ The **Campaign field** inspector can assign matching roles to custom text, image
 The design canvas is keyboard-focusable with instructions for arrow-key movement. Native feature dialogs trap Tab and restore focus to the invoking control. Touch/pen input bridges to the existing selection/drag/resize history logic, double-tap supports inline editing, and space-drag pans the workspace. Phone layouts start with the sidebar collapsed for loaded designs; form sizes, touch targets and reduced-motion rules adapt to the device.
 
 See [STUDIO_VALIDATION.md](STUDIO_VALIDATION.md) for automated checks, known environment restrictions, and the participant-study protocol. Automated task checks are not human usability research or universal browser certification. A dedicated GitHub Actions workflow runs the editor tasks for Chromium, Firefox and WebKit with trace artifacts when those browsers are available in CI.
+
+## Admin-controlled photographic templates
+
+Studio loads `/studio/templates` and fetches the published detail again before applying a design. It never populates the shelf from `StudioCatalog.TEMPLATES`. Empty catalogs and API failures show only the blank-canvas option, with an empty/error/retry message. Guided creation also requires an admin-published design; it does not silently use a built-in illustration template. No template read or application startup writes database records.
+
+In **Admin → Studio templates**:
+
+1. Choose **Import photo-art pack as drafts**. Import is idempotent: existing designs, edits, and publish states are preserved. The legacy `seed-designs` endpoint now imports drafts even if an old caller sends `publish: true`.
+2. Review the actual layered composition, copy and source information. Four designs are supplied: Kinetic / Flow, Afterlight / New voices, Arc / Everyday essentials, and Sol / Golden hour.
+3. Use **More Library** or **Upload photo** to replace a source, or open an editing copy in Studio for full layer/mask/type work. Save there, return to Admin, and **Load saved artwork** using its file ID. JSON backup import is also supported.
+4. Save and explicitly publish from Admin. Publishing validates editable pages, unique layer IDs, group structure and fonts, and renders a cover from the saved design. Missing images/fonts stop publication. A single flattened image does not qualify as an editable template.
+5. Unpublish to remove a design from the user shelf. Existing user copies remain independent. **Move old starters to drafts** hides the previous starter catalog without deleting artwork or user projects. Photo-slot uploads put a template back into draft state until reviewed and republished.
+
+The supplied photographic cutouts are generated assets depicting fictional models and unbranded products. They are labelled in admin/source metadata and documented in `template-assets/studio-art/README.md`; they are not presented as real-person shoots or licensed stock photos. Administrators can replace them with their own or appropriately licensed photography. Source images, typography, gradients, masks, atmospheric layers and shadows are independent editable components. Layout-space masks can be retained across template image replacement; subject-specific masks are reset.
+
+Published copies preserve parent/group, master and text-style references while receiving fresh IDs. Fonts and masters merge into the current design; all pages are retained. Export uses the document origin for relative template assets and sizes photos to their frames, matching editor object-fit behavior.
+
+`npm run test:studio-admin-templates` exercises the real admin UI functions, authenticated draft import/edit/publish, cover rendering, More Library photo-slot upload, ordinary-user rejection, empty/error/published shelf states, Studio application, idempotent import, old-starter retirement and unpublish with independent user copies. It requires a disposable PostgreSQL database whose name starts `studio_template_check_` and the runtime JWT secret. It resets only that guarded test database's template records. `npm run render:studio-art` rebuilds the supplied preview PNGs from their layered documents.

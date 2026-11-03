@@ -339,7 +339,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 .login-badge--magic{background:var(--amber-dim);color:var(--amber-text)}
 </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
-</head>
+<style>.studio-admin-art{position:relative;overflow:hidden;pointer-events:none;font-family:Arial,sans-serif}.studio-admin-art .block{position:absolute;box-sizing:border-box;white-space:pre-wrap}.studio-admin-art .page-bg{position:absolute;inset:0}.studio-admin-art img{width:100%;height:100%;display:block}.studio-admin-art .block.shape .shape-svg{width:100%;height:100%;display:block}.tpl-card-thumb{position:relative;overflow:hidden;min-height:230px}</style></head>
 <body>
 
 <!-- ── AUTH SCREEN ── -->
@@ -673,11 +673,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
         <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px">
           <div>
             <div class="page-title">Studio templates</div>
-            <p class="page-sub" style="margin-bottom:0">Real magazines, newspapers, and longform articles — with photography and copy — live here first. Send the pack to Studio only from this page.</p>
+            <p class="page-sub" style="margin-bottom:0">Art-directed marketing designs with photography, editable layers, masks, and typography. Import or create drafts here, review the artwork, then publish to Studio.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-subtle" onclick="openStudioTplModal()">+ New template</button>
-            <button class="btn btn-accent" onclick="sendStudioDesignTemplates()">Send design templates to Studio</button>
+            <button class="btn btn-accent" onclick="sendStudioDesignTemplates()">Import photo-art pack as drafts</button><button class="btn btn-subtle" onclick="retireStudioStarters()">Move old starters to drafts</button>
           </div>
         </div>
         <div class="card">
@@ -1522,10 +1522,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
   </div>
 </div>
 
-<script src="/js/dialogs.js"></script>
-<script src="/js/studio-catalog.js"></script>
-<script src="/js/studio-data.js"></script>
-<script src="/js/studio-editor.js"></script>
+<script src="/js/dialogs.js"></script><script src="/js/more-library.js"></script>
+<script src="/js/studio-composite.js"></script><script src="/js/studio-features.js"></script><script src="/js/studio-campaign.js"></script><script src="/js/studio-catalog.js"></script><script src="/js/studio-data.js"></script><script src="/js/studio-layers.js"></script><script src="/js/studio-shapes.js"></script><script src="/js/studio-images.js"></script><script src="/js/studio-typography.js"></script><script src="/js/studio-dataviz.js"></script><script src="/js/studio-editor.js"></script>
 <script>
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
@@ -2562,7 +2560,7 @@ async function deleteTpl(id){
 // ── STUDIO TEMPLATES ──
 let _allStudioTpl = [];
 let _editingStudioTplId = null;
-let _megTplDraft = null;
+let _studioTplDraft = null;
 
 async function loadStudioTemplates(){
   try{
@@ -2581,21 +2579,22 @@ function renderStudioTemplates(){
   const el = document.getElementById('studio-templates-list');
   if(!el) return;
   if(!_allStudioTpl.length){ el.innerHTML='<div class="empty">No Studio templates yet.</div>'; return; }
-  el.innerHTML = `<div class="tpl-grid">${_allStudioTpl.map(megTplCard).join('')}</div>`;
+  StudioTypography.injectCustomFonts({customFonts:_allStudioTpl.flatMap(t=>t.document?.customFonts||[])});
+  el.innerHTML = `<div class="tpl-grid">${_allStudioTpl.map(studioTplCard).join('')}</div>`;
 }
 
-function megTplCard(t){
-  const thumb = t.preview_url
-    ? `<img class="tpl-card-thumb-img" src="${esc(t.preview_url)}" alt="">`
-    : `<div class="tpl-card-thumb-empty"><span>📰</span><span>No cover photo</span></div>`;
-  const imgCount = t.images ? Object.keys(t.images).filter(k=>t.images[k]&&t.images[k].src).length : 0;
+function studioTplCard(t){
+  const doc=t.document,first=doc?.pages?.[0];
+  const thumb=first?`<div class="studio-admin-art" style="position:absolute;width:${first.width}px;height:${first.height}px;background:${esc(first.background||'#fff')};left:50%;top:50%;transform:translate(-50%,-50%) scale(${Math.min(280/first.width,230/first.height)});transform-origin:center">${StudioEditor.renderPageInner(StudioData.createDocumentFromTemplate({document:doc,images:t.images,text:t.text}).pages[0],{doc,preview:true})}</div>`:t.preview_url?`<img class="tpl-card-thumb-img" src="${esc(t.preview_url)}" alt="">`:'<div class="tpl-card-thumb-empty">Attach an editable design</div>';
+  const generated=Object.values(t.images||{}).some(image=>/generated/i.test(image.credit||''));
+  const imgCount=(t.document?.pages||[]).reduce((n,p)=>n+p.blocks.filter(b=>b.type==='image'&&b.src).length,0);
   const pageCount = (t.document && t.document.pages && t.document.pages.length) || (t.pages||[]).length;
   return `<div class="tpl-card">
     <div class="tpl-card-thumb" onclick="editStudioTpl('${esc(t.id)}')">${thumb}</div>
     <div class="tpl-card-body">
       <div class="tpl-card-meta">
         <span class="badge ${t.published?'badge-green':'badge-gray'}">${t.published?'In Studio':'Admin draft'}</span>
-        <span class="badge badge-blue">${esc(t.category)}</span>
+        <span class="badge badge-blue">${esc(t.category)}</span>${generated?'<span class="badge badge-gray">Generated photo source</span>':''}
       </div>
       <div class="tpl-card-name">${esc(t.name)}</div>
       <div class="tpl-card-desc">${esc(t.description||'')} · ${pageCount} pages · ${imgCount} photos</div>
@@ -2609,7 +2608,7 @@ function megTplCard(t){
 
 function openStudioTplModal(){
   _editingStudioTplId = null;
-  _megTplDraft = {
+  _studioTplDraft = {
     slug: 'new-template',
     name: 'New template',
     description: '',
@@ -2617,7 +2616,8 @@ function openStudioTplModal(){
     format: 'square',
     theme: 'classic',
     publication_mode: 'design',
-    pages: [{ name: 'Cover', preset: 'cover' }, { name: 'Feature', preset: 'article' }],
+    document: StudioCatalog.create('blank'),
+    pages: [{ name: 'Design 1', preset: null }],
     images: {},
     text: {},
     featured: false,
@@ -2632,9 +2632,9 @@ function editStudioTpl(id){
   const t = _allStudioTpl.find(x=>x.id===id);
   if(!t) return;
   _editingStudioTplId = id;
-  _megTplDraft = JSON.parse(JSON.stringify(t));
-  if(!_megTplDraft.images) _megTplDraft.images = {};
-  if(!_megTplDraft.text) _megTplDraft.text = {};
+  _studioTplDraft = JSON.parse(JSON.stringify(t));
+  if(!_studioTplDraft.images) _studioTplDraft.images = {};
+  if(!_studioTplDraft.text) _studioTplDraft.text = {};
   renderStudioTplModal();
   document.getElementById('studio-tpl-modal-backdrop').classList.add('open');
 }
@@ -2644,8 +2644,9 @@ function closeStudioTplModal(){
 }
 
 function renderStudioTplModal(){
-  const d = _megTplDraft;
+  const d = _studioTplDraft;
   if(!d) return;
+  document.getElementById('studio-tpl-source-info').textContent=d.document?.artDirection?.sourceImagery||'Imported artwork. Review source credits before publishing.';
   document.getElementById('studio-tpl-modal-title').textContent = _editingStudioTplId ? 'Edit Studio template' : 'New Studio template';
   document.getElementById('studio-tpl-name').value = d.name || '';
   document.getElementById('studio-tpl-slug').value = d.slug || '';
@@ -2666,10 +2667,7 @@ function renderStudioTplModal(){
   pagesEl.innerHTML = (d.pages||[]).map((pg,i)=>`
     <div class="studio-tpl-page-row">
       <input class="form-input" data-page-name="${i}" value="${esc(pg.name)}" placeholder="Page name"/>
-      <select class="form-input" data-page-preset="${i}">
-        <option value="">Blank</option>
-        ${typeof StudioData!=='undefined'?StudioData.PAGE_PRESETS.filter(p=>p.id).map(p=>`<option value="${p.id}" ${pg.preset===p.id?'selected':''}>${esc(p.label)}</option>`).join(''):''}
-      </select>
+      <span class="page-sub">Editable design page</span>
       <button type="button" class="btn-icon danger" onclick="removeStudioTplPage(${i})" title="Remove page">×</button>
     </div>`).join('') || '<p class="page-sub">No pages — add one below.</p>';
 
@@ -2681,8 +2679,8 @@ function renderStudioTplModal(){
   const slots = (d.document && d.document.pages && typeof StudioData.enumerateSlotsFromDoc === 'function')
     ? StudioData.enumerateSlotsFromDoc(d.document)
     : StudioData.enumerateTemplateSlots(d.pages, d.format);
-  const rows = slots.images.map(function(s){
-    const cur = (d.images && d.images[s.slot]) || {};
+  const rows = slots.images.filter(s=>/^[a-z0-9_.:-]{1,80}$/i.test(s.slot)).map(function(s){
+    const cur = (d.images && d.images[s.slot]) || {src:d.document?.pages?.[s.pageIndex]?.blocks?.find(b=>b.id===s.blockId)?.src};
     const src = cur.src || '';
     return `<div class="studio-tpl-slot">
       <div class="studio-tpl-slot-head"><strong>${esc(s.label)}</strong><span>${esc(s.page)}</span></div>
@@ -2690,7 +2688,7 @@ function renderStudioTplModal(){
         <div class="studio-tpl-slot-preview">${src?`<img src="${esc(src)}" alt="">`:'<span class="studio-tpl-slot-empty">No image</span>'}</div>
         <div class="studio-tpl-slot-actions">
           <input type="file" accept="image/*" id="studio-tpl-file-${esc(s.slot)}" style="display:none" onchange="uploadStudioTplSlot('${esc(s.slot)}',this)"/>
-          <button type="button" class="btn btn-accent" onclick="document.getElementById('studio-tpl-file-${esc(s.slot)}').click()">Upload photo</button>
+          <button type="button" class="btn btn-accent" onclick="document.getElementById('studio-tpl-file-${esc(s.slot)}').click()">Upload photo</button><button type="button" class="btn btn-subtle" onclick="chooseStudioTplLibrary('${esc(s.slot)}')">More Library</button>
           <input class="form-input" placeholder="Photo credit" value="${esc(cur.credit||'')}" onchange="setStudioTplCredit('${esc(s.slot)}',this.value)"/>
         </div>
       </div>
@@ -2718,49 +2716,59 @@ function renderStudioTplModal(){
     });
     const page = doc.pages && doc.pages[0];
     if(page){
-      previewEl.innerHTML = StudioEditor.renderPageInner(page, { preview: true });
+      StudioTypography.injectCustomFonts(doc);previewEl.className='studio-admin-art';previewEl.innerHTML=StudioEditor.renderPageInner(page,{doc,preview:true});previewEl.style.background=page.background||'#fff';
       previewEl.style.width = (page.width||816)+'px';
       previewEl.style.height = (page.height||1056)+'px';
-      previewEl.style.transform = 'scale(0.22)';
+      previewEl.style.transform='scale('+Math.min(180/page.width,232/page.height)+')';
       previewEl.style.transformOrigin = 'top left';
     }
   }
 }
 
 function addStudioTplPage(){
-  if(!_megTplDraft.pages) _megTplDraft.pages = [];
-  _megTplDraft.pages.push({ name: 'New page', preset: 'article' });
+  collectStudioTplPages();
+  if(!_studioTplDraft.pages) _studioTplDraft.pages = [];
+  _studioTplDraft.pages.push({ name: 'New page', preset: null });
+  if(_studioTplDraft.document){const page=StudioData.clonePage(_studioTplDraft.document.pages[0]||StudioCatalog.create('blank').pages[0]);page.blocks=[];page.name='New page';_studioTplDraft.document.pages.push(page);}
   renderStudioTplModal();
 }
 
 function removeStudioTplPage(i){
-  _megTplDraft.pages.splice(i, 1);
+  collectStudioTplPages();
+  _studioTplDraft.pages.splice(i, 1);
+  if(_studioTplDraft.document)_studioTplDraft.document.pages.splice(i,1);
   renderStudioTplModal();
 }
 
 function collectStudioTplPages(){
+  if(_studioTplDraft){[['name','name'],['slug','slug'],['description','description'],['category','category'],['format','format'],['theme','theme']].forEach(([key,id])=>{const el=document.getElementById('studio-tpl-'+id);if(el)_studioTplDraft[key]=el.value;});}
   document.querySelectorAll('[data-page-name]').forEach(function(inp){
     const i = parseInt(inp.getAttribute('data-page-name'), 10);
     const presetEl = document.querySelector('[data-page-preset="'+i+'"]');
-    if(_megTplDraft.pages[i]){
-      _megTplDraft.pages[i].name = inp.value.trim() || 'Page';
-      _megTplDraft.pages[i].preset = presetEl ? (presetEl.value || null) : null;
+    if(_studioTplDraft.pages[i]){
+      _studioTplDraft.pages[i].name = inp.value.trim() || 'Page';
+      _studioTplDraft.pages[i].preset = null;
+      if(_studioTplDraft.document?.pages[i])_studioTplDraft.document.pages[i].name=_studioTplDraft.pages[i].name;
     }
   });
 }
 
 function setStudioTplCredit(slot, credit){
-  if(!_megTplDraft.images) _megTplDraft.images = {};
-  if(!_megTplDraft.images[slot]) _megTplDraft.images[slot] = {};
-  _megTplDraft.images[slot].credit = credit;
+  if(!_studioTplDraft.images) _studioTplDraft.images = {};
+  if(!_studioTplDraft.images[slot]) _studioTplDraft.images[slot] = {};
+  _studioTplDraft.images[slot].credit = credit;
 }
 
 function setStudioTplText(slot, text){
-  if(!_megTplDraft.text) _megTplDraft.text = {};
-  _megTplDraft.text[slot] = { text: text };
+  if(!_studioTplDraft.text) _studioTplDraft.text = {};
+  _studioTplDraft.text[slot] = { text: text };
 }
 
-async function uploadStudioTplSlot(slot, input){
+function chooseStudioTplLibrary(slot){
+  const draft=_studioTplDraft;
+  MoreLibrary.open({category:'photos',onPick:async item=>{const file=await MoreLibrary.toFile(item);if(_studioTplDraft!==draft||!document.getElementById('studio-tpl-modal-backdrop').classList.contains('open'))throw new Error('The template changed. Choose the photograph again.');await uploadStudioTplSlot(slot,{files:[file],value:''},item);}});
+}
+async function uploadStudioTplSlot(slot, input, libraryItem){
   const file = input.files && input.files[0];
   input.value = '';
   if(!file) return;
@@ -2773,18 +2781,20 @@ async function uploadStudioTplSlot(slot, input){
   fd.append('file', file);
   fd.append('slot', slot);
   const creditEl = document.querySelector(`[onchange*="setStudioTplCredit('${slot}'"]`);
+  if(libraryItem){fd.append('source_meta',JSON.stringify(libraryItem.meta||{}));if(creditEl)creditEl.value=libraryItem.credit||'More Library';}
+  if(!libraryItem&&creditEl&&/generated/i.test(creditEl.value))creditEl.value='';
   if(creditEl && creditEl.value) fd.append('credit', creditEl.value);
   try{
     toast('Uploading…');
     const r = await fetch(API_BASE + '/admin/studio-templates/' + _editingStudioTplId + '/slot-image', {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + _token },
+      headers: Object.fromEntries(Object.entries(adminHeaders()).filter(([key])=>key!=='Content-Type')),
       body: fd,
     });
     const data = await r.json();
     if(!r.ok) throw new Error(data.error || 'Upload failed');
-    _megTplDraft = data.template;
-    toast('Photo uploaded.','success');
+    _studioTplDraft = data.template;
+    toast('Photo uploaded as a draft. Review and publish the updated composition.','success');
     renderStudioTplModal();
     await loadStudioTemplates();
   }catch(e){ toast(e.message,'error'); }
@@ -2801,10 +2811,10 @@ async function saveStudioTpl(silent){
     theme: document.getElementById('studio-tpl-theme').value,
     publication_mode: document.getElementById('studio-tpl-mode').value,
     preview_url: document.getElementById('studio-tpl-preview-url').value.trim(),
-    pages: _megTplDraft.pages,
-    images: _megTplDraft.images || {},
-    text: _megTplDraft.text || {},
-    document: _megTplDraft.document || null,
+    pages: _studioTplDraft.pages,
+    images: _studioTplDraft.images || {},
+    text: _studioTplDraft.text || {},
+    document: _studioTplDraft.document || null,
     featured: document.getElementById('studio-tpl-featured').checked,
     published: document.getElementById('studio-tpl-published').checked,
     sort_order: parseInt(document.getElementById('studio-tpl-sort').value, 10) || 0,
@@ -2818,7 +2828,7 @@ async function saveStudioTpl(silent){
       data = await api('POST', '/admin/studio-templates', payload);
       _editingStudioTplId = data.template.id;
     }
-    _megTplDraft = data.template;
+    _studioTplDraft = data.template;
     if(!silent){ toast('Template saved.','success'); closeStudioTplModal(); }
     await loadStudioTemplates();
   }catch(e){ if(!silent) toast(e.message,'error'); }
@@ -2833,6 +2843,7 @@ async function toggleStudioTplPublish(id){
 }
 
 function importStudioTplDocument(){
+  collectStudioTplPages();
   const raw = (document.getElementById('studio-tpl-import-json')||{}).value;
   if(!raw || !raw.trim()){ toast('Paste exported Studio JSON first.','error'); return; }
   let parsed;
@@ -2842,28 +2853,39 @@ function importStudioTplDocument(){
   if(parsed.data && parsed.data.product === 'studio') doc = parsed.data;
   if(parsed.canvas && parsed.canvas.product === 'studio') doc = parsed.canvas;
   if(!doc || doc.product !== 'studio' || !Array.isArray(doc.pages) || !doc.pages.length){
-    toast('JSON must be a Studio edition with pages.','error');
+    toast('JSON must be an editable Studio design with pages.','error');
     return;
   }
-  _megTplDraft.document = doc;
-  _megTplDraft.pages = doc.pages.map(function(p){ return { name: p.name || 'Page', preset: p.preset || null }; });
-  if(doc.format) _megTplDraft.format = doc.format;
-  if(doc.theme) _megTplDraft.theme = doc.theme;
-  if(doc.publicationMode) _megTplDraft.publication_mode = doc.publicationMode;
-  toast('Edition attached. Save, then publish to send it to Studio.','success');
+  _studioTplDraft.document = doc;
+  _studioTplDraft.pages = doc.pages.map(function(p){ return { name: p.name || 'Page', preset: p.preset || null }; });
+  if(doc.format) _studioTplDraft.format = doc.format;
+  if(doc.theme) _studioTplDraft.theme = doc.theme;
+  _studioTplDraft.publication_mode='design';
+  toast('Layered design attached. Save and review it, then publish to Studio.','success');
   renderStudioTplModal();
 }
 
+async function openStudioTplEditingCopy(){
+  try{const doc=StudioData.createDocumentFromTemplate({document:_studioTplDraft.document,images:_studioTplDraft.images,text:_studioTplDraft.text});const result=await api('POST','/files',{kind:'studio',name:(_studioTplDraft.name||'Template')+' · editing copy',data:doc});document.getElementById('studio-tpl-working-file').value=result.file.id;window.open('studio.html#file='+encodeURIComponent(result.file.id),'_blank','noopener');toast('Editing copy created. Save in Studio, then load it here.','success');}catch(error){toast(error.message,'error');}
+}
+async function loadStudioTplWorkingFile(){
+  collectStudioTplPages();
+  try{const id=document.getElementById('studio-tpl-working-file').value.trim();if(!id)throw new Error('Enter the Studio file ID first.');const result=await api('GET','/files/'+encodeURIComponent(id));const doc=result.file?.data?.canvas||result.file?.data;if(!doc||doc.product!=='studio'||!doc.pages?.length)throw new Error('This file is not a Studio design.');_studioTplDraft.document=doc;_studioTplDraft.pages=doc.pages.map(p=>({name:p.name||'Design'}));_studioTplDraft.images={};_studioTplDraft.text={};renderStudioTplModal();toast('Saved artwork loaded. Review and save the template.','success');}catch(error){toast(error.message,'error');}
+}
+async function retireStudioStarters(){
+  if(!await MoreDialog.confirm('Move templates from the old starter catalog to admin drafts? Their artwork and existing user projects stay intact. You can republish individual designs later.'))return;
+  try{const result=await api('POST','/admin/studio-templates/retire-starters',{});await loadStudioTemplates();toast(result.unpublished+' old starters moved to drafts.','success');}catch(error){toast(error.message,'error');}
+}
 async function sendStudioDesignTemplates(){
-  if(!await MoreDialog.confirm('Send the full magazine, newspaper, and article pack to Studio? Users will see these as new-issue templates.')) return;
+  if(!await MoreDialog.confirm('Import four photographic art templates as admin drafts? Existing designs stay unchanged. Review and publish each one when ready.'))return;
   try{
-    toast('Sending design templates…');
-    const data = await api('POST', '/admin/studio-templates/seed-designs', { publish: true });
+    toast('Importing photo-art drafts…');
+    const data = await api('POST', '/admin/studio-templates/seed-designs', { publish: false });
     _allStudioTpl = data && data.templates ? data.templates : _allStudioTpl;
     const badge = document.getElementById('badge-studio-tpl');
     if(badge) badge.textContent = _allStudioTpl.filter(t=>t.published).length;
     renderStudioTemplates();
-    toast(data.message || 'Pack sent to Studio.','success');
+    toast(data.message || 'Photo-art drafts imported.','success');
   }catch(e){ toast(e.message,'error'); }
 }
 
@@ -4802,10 +4824,10 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
         <div class="form-row"><div class="form-label">Slug</div><input class="form-input" id="studio-tpl-slug" placeholder="feature-issue"/></div>
         <div class="form-row" style="grid-column:1/-1"><div class="form-label">Description</div><input class="form-input" id="studio-tpl-description"/></div>
         <div class="form-row"><div class="form-label">Category</div>
-          <select class="form-input" id="studio-tpl-category"><option>Social</option><option>Flyers</option><option>Menus</option><option>Price lists</option><option>Posters</option><option>Banners</option><option>Blank</option></select>
+          <select class="form-input" id="studio-tpl-category"><option>Social</option><option>Flyers</option><option>Menus</option><option>Price lists</option><option>Posters</option><option>Banners</option><option>Retail</option><option>Events</option><option>Brand</option><option>Campaigns</option><option>Blank</option></select>
         </div>
         <div class="form-row"><div class="form-label">Format</div>
-          <select class="form-input" id="studio-tpl-format"><option value="square">Social post</option><option value="portrait">Portrait post</option><option value="story">Story</option><option value="flyer">Flyer</option><option value="a4">A4</option><option value="poster">Poster</option><option value="banner">Banner</option></select>
+          <select class="form-input" id="studio-tpl-format"><option value="square">Social post</option><option value="portrait">Portrait post</option><option value="story">Story</option><option value="flyer">Flyer</option><option value="a4">A4</option><option value="poster">Poster</option><option value="banner">Banner</option><option value="custom">Custom dimensions</option></select>
         </div>
         <div class="form-row"><div class="form-label">Theme</div>
           <select class="form-input" id="studio-tpl-theme"><option value="classic">Classic</option><option value="noir">Noir</option><option value="warm">Warm</option><option value="ocean">Ocean</option><option value="neon">Neon</option></select>
@@ -4813,7 +4835,7 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
         <div class="form-row"><div class="form-label">Publication mode</div>
           <select class="form-input" id="studio-tpl-mode"><option value="design">Design</option></select>
         </div>
-        <div class="form-row"><div class="form-label">Cover preview URL</div><input class="form-input" id="studio-tpl-preview-url" placeholder="Auto-set when cover photo uploaded"/></div>
+        <div class="form-row"><div class="form-label">Cover URL · rendered when published</div><input class="form-input" id="studio-tpl-preview-url" readonly/></div>
         <div class="form-row"><div class="form-label">Sort order</div><input class="form-input" id="studio-tpl-sort" type="number" value="0"/></div>
         <div class="form-row" style="display:flex;gap:16px;align-items:center">
           <label><input type="checkbox" id="studio-tpl-featured"/> Featured</label>
@@ -4827,17 +4849,18 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
             <button type="button" class="btn btn-subtle" onclick="addStudioTplPage()">+ Add page</button>
           </div>
           <div id="studio-tpl-pages" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px"></div>
-          <strong style="font-size:13px;display:block;margin-bottom:8px">Import finished edition (JSON)</strong>
-          <p class="page-sub" style="margin:0 0 8px">Paste a Studio File → Export JSON. That becomes the template users open — not an empty preset.</p>
-          <textarea class="form-input" id="studio-tpl-import-json" rows="4" placeholder='{"product":"studio","pages":[...]}'></textarea>
-          <button type="button" class="btn btn-subtle" style="margin:8px 0 16px" onclick="importStudioTplDocument()">Use this edition as the template</button>
+          <strong style="font-size:13px;display:block;margin-bottom:8px">Import finished Studio design (JSON)</strong>
+          <p class="page-sub" style="margin:0 0 8px">Paste a Studio design backup, or load a saved Studio file below. The complete layered artwork becomes the template.</p>
+          <textarea class="form-input" id="studio-tpl-import-json" aria-label="Studio design JSON" rows="4" placeholder='{"product":"studio","pages":[...]}'></textarea>
+          <button type="button" class="btn btn-subtle" style="margin:8px 0 16px" onclick="importStudioTplDocument()">Use this design as the template</button>
+          <div style="margin:8px 0 20px"><label class="form-label" for="studio-tpl-working-file">Saved Studio file ID</label><input class="form-input" id="studio-tpl-working-file" placeholder="File ID from the Studio URL"><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn btn-subtle" onclick="openStudioTplEditingCopy()">Open an editing copy in Studio</button><button type="button" class="btn btn-subtle" onclick="loadStudioTplWorkingFile()">Load saved artwork</button></div><p class="page-sub">Edit and save in Studio, then return here to load the artwork. Publishing is controlled here.</p></div>
           <strong style="font-size:13px;display:block;margin-bottom:8px">Photo slots</strong>
           <div id="studio-tpl-slots" class="studio-tpl-slots-grid"></div>
           <strong style="font-size:13px;display:block;margin:16px 0 8px">Editable text</strong>
           <div id="studio-tpl-text-slots"></div>
         </div>
         <div>
-          <strong style="font-size:13px;display:block;margin-bottom:8px">Cover preview</strong>
+          <strong style="font-size:13px;display:block;margin-bottom:8px">Composition preview</strong><p id="studio-tpl-source-info" class="page-sub"></p>
           <div style="width:180px;height:232px;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)">
             <div id="studio-tpl-doc-preview"></div>
           </div>

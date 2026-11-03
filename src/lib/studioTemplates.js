@@ -6,10 +6,8 @@
 
 const catalog = require('../../js/studio-catalog');
 const EDITORIAL_PACK = [];
-const BUILTIN_TEMPLATES = catalog.TEMPLATES.map(function (template, index) {
-  return { slug: template.id, name: template.label, description: template.desc, category: template.category, format: template.format, theme: 'classic', publication_mode: 'design', pages: [{ name: 'Design 1', preset: null }], featured: index > 0, sort_order: index, content: { images: {}, text: {}, document: catalog.create(template.id) } };
-});
-const VALID_CATEGORIES = [...new Set(catalog.TEMPLATES.map(template => template.category).concat(['Banners']))];
+const BUILTIN_TEMPLATES = require('../data/studio-art-pack');
+const VALID_CATEGORIES = [...new Set(catalog.TEMPLATES.map(template => template.category).concat(['Banners','Campaigns','Events','Retail','Brand']))];
 const VALID_FORMATS = Object.keys(catalog.FORMATS).concat(['letter', 'a3', 'custom']);
 const VALID_MODES = ['design'];
 
@@ -43,10 +41,10 @@ function parseRow(row) {
     slug: row.slug,
     name: row.name,
     description: row.description || '',
-    category: row.category || 'Magazine',
+    category: row.category || 'Social',
     format: row.format || 'letter',
     theme: row.theme || 'classic',
-    publication_mode: row.publication_mode || 'magazine',
+    publication_mode: row.publication_mode || 'design',
     preview_url: row.preview_url || '',
     pages: parsePages(row.pages_json),
     content: parseContent(row.content_json),
@@ -98,7 +96,27 @@ function validateTemplatePayload(body, res) {
       return false;
     }
   }
+  const design=parseContent(body.content||{document:body.document}).document;
+  if(design?.pages?.some(page=>page.blocks?.some(b=>b.templateSlot&&!/^[a-z0-9_.:-]{1,80}$/i.test(b.templateSlot)))){res.status(400).json({error:'Template slot names may contain letters, numbers, dots, colons, underscores and hyphens.'});return false;}
+  if (body.published) {
+    const error = publicationError(parseContent(body.content || {document:body.document,images:body.images,text:body.text}));
+    if(error){res.status(400).json({error});return false;}
+  }
   return true;
+}
+function publicationError(content) {
+  const doc=content&&content.document;
+  if(!doc||doc.product!=='studio'||!Array.isArray(doc.pages)||!doc.pages.length)return 'Attach an editable Studio design before publishing.';
+  if(doc.pages.length>50)return 'A template can contain at most 50 pages.';
+  const ids=new Set();let layers=0;
+  for(const f of doc.customFonts||[]){if(!/^[a-z0-9 _-]{1,100}$/i.test(f.family||f.label||'')||typeof f.dataUrl!=='string'||/[<>"'{}]/.test(f.dataUrl)||!(/^(https?:\/\/|\/(?!\/)|data:(font\/|application\/))/i.test(f.dataUrl)))return 'Use valid font asset URLs and plain font family names.';}
+  for(const page of doc.pages.concat(doc.masters||[])){if((doc.pages.includes(page)&&(!Number.isFinite(page.width)||!Number.isFinite(page.height)||page.width<40||page.height<40||page.width>8192||page.height>8192))||!Array.isArray(page.blocks))return 'Every page needs valid dimensions and editable layers.';
+    const byId=new Map(page.blocks.map(b=>[b.id,b]));for(const b of page.blocks){let parent=b.parentId;const seen=new Set([b.id]);while(parent){const group=byId.get(parent);if(!group||group.type!=='group')return 'Layer groups must exist on their own page.';if(seen.has(parent))return 'Layer groups cannot contain cycles.';seen.add(parent);parent=group.parentId;}}
+    for(const b of page.blocks){layers++;if(!b.id||ids.has(b.id))return 'Template layer IDs must be unique.';ids.add(b.id);if(!Number.isFinite(b.x)||!Number.isFinite(b.y)||!Number.isFinite(b.width)||!Number.isFinite(b.height)||b.width<=0||b.height<=0)return 'Every layer needs valid position and size.';}
+  }
+  if(layers>5000)return 'A template can contain at most 5000 layers.';
+  if(layers<2)return 'Publish a layered composition, not a flattened cover image.';
+  return '';
 }
 
 function toClientTemplate(row) {
@@ -128,6 +146,7 @@ function toClientTemplate(row) {
 
 module.exports = {
   BUILTIN_TEMPLATES,
+  publicationError,
   EDITORIAL_PACK,
   VALID_CATEGORIES,
   VALID_FORMATS,

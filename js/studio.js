@@ -8,7 +8,7 @@
   const token = localStorage.getItem('more_api_token') || '';
   let doc = null, shell = null, fileId = '', pageId = '', selected = [], revision = 1, zoom = 1;
   let history = [], historyIndex = -1, timer = null, saving = false, dirty = false, conflicted = false;
-  let chosenFormat = 'square', chosenTemplate = 'blank', binding = null;
+  let chosenFormat = 'square', chosenTemplate = 'blank', binding = null, publishedTemplates = [], templateListLoaded = false, openingDesign = false;
   let activeTab = 'templates', templateCategory = 'All', exporting = false, workbench = null, activeSave = null, draftStorageFailed = false;
   const currentPage = () => doc && doc.pages.find(page => page.id === pageId);
   const selectedBlock = () => currentPage() && currentPage().blocks.find(block => block.id === selected[0]);
@@ -316,37 +316,48 @@
       currentPage().blocks.push(block); selected = [block.id]; commit();
     } catch (error) { renderProps(); status(error.message); }
   }
-  function showNew() { $('new-design-status').textContent = ''; $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.format === chosenFormat))); $('new-design-dialog').showModal(); }
+  function showNew() { $('new-design-status').textContent = chosenTemplate==='blank'?'':'This template keeps its designed dimensions. Use Resize after opening it.';$('format-list').querySelectorAll('button').forEach(node=>node.disabled=chosenTemplate!=='blank'); $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.format === chosenFormat))); $('new-design-dialog').showModal(); }
   async function createDesign() {
     if (!token) { $('new-design-status').textContent = 'Sign in from the dashboard to save a design.'; return; }
     $('btn-create').disabled = true;
     try {
       if (dirty && !await save()) throw new Error('Finish saving the current design before creating another.');
-      const data = StudioCatalog.create(chosenTemplate, chosenFormat), name = $('new-design-name').value.trim() || 'Untitled design';
+      const data = chosenTemplate==='blank'?StudioCatalog.create('blank',chosenFormat):StudioTemplateLibrary.instantiate(await StudioTemplateLibrary.get(chosenTemplate)), name = $('new-design-name').value.trim() || 'Untitled design';
       const result = await (await request('/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'studio', name, data }) })).json();
       $('new-design-dialog').close(); location.hash = 'file=' + encodeURIComponent(result.file.id); await load(result.file.id);
     } catch (error) { $('new-design-status').textContent = error.message; }
     finally { $('btn-create').disabled = false; }
   }
+  async function loadPublishedTemplates(){
+    $('template-library-status').textContent='Loading published templates…';$('template-library-retry').hidden=true;
+    try{publishedTemplates=await StudioTemplateLibrary.list();templateListLoaded=true;$('template-library-status').textContent=publishedTemplates.length?'':'No published templates yet. Start blank, or ask your administrator to publish designs.';templates();}
+    catch(error){publishedTemplates=[];templateListLoaded=false;$('template-library-status').textContent=error.message+' You can still start blank.';$('template-library-retry').hidden=false;templates();}
+  }
   function templates() {
-    const query = $('template-search').value.toLowerCase();
-    const categories = ['All', ...new Set(StudioCatalog.TEMPLATES.map(template => template.category).filter(category => category !== 'Blank'))];
-    $('template-filters').innerHTML = categories.map(category => '<button data-category="' + esc(category) + '" aria-pressed="' + (templateCategory === category) + '">' + esc(category) + '</button>').join('');
-    $('template-filters').querySelectorAll('button').forEach(button => button.onclick = () => { templateCategory = button.dataset.category; templates(); });
-    const items = StudioCatalog.TEMPLATES.filter(template => (templateCategory === 'All' || templateCategory === template.category) && (template.label + template.category + template.desc).toLowerCase().includes(query));
-    $('template-count').textContent = items.length + ' designs';
-    $('template-list').innerHTML = items.map(template => {
-      const document = StudioCatalog.create(template.id), page = document.pages[0];
-      return '<button class="template-card" data-template="' + template.id + '" title="' + esc(template.desc) + '"><div class="template-art">' + (template.id === 'blank' ? '<span class="blank-preview">+</span>' : previewMarkup(page, document, 108, 137)) + '</div><div class="template-copy"><strong>' + esc(template.label) + '</strong><small>' + esc(template.category) + '</small></div></button>';
-    }).join('') || '<p class="empty-panel">No templates match. Try another search.</p>';
-    $('template-list').querySelectorAll('button').forEach(button => button.onclick = async () => {
-      const template = StudioCatalog.create(button.dataset.template);
-      if (!doc) { chosenTemplate = button.dataset.template; chosenFormat = template.format; showNew(); return; }
-      const page = StudioData.clonePage(template.pages[0]); page.name = StudioCatalog.TEMPLATES.find(template => template.id === button.dataset.template).category + ' ' + (doc.pages.length + 1);
-      doc.pages.push(page); pageId = page.id; selected = []; commit(); fit();
-      if (matchMedia('(max-width:650px)').matches) document.querySelector('.studio-body').classList.add('panel-collapsed');
+    const query=$('template-search').value.toLowerCase(),blank={id:'blank',name:'Blank canvas',category:'Blank',description:'Start a design from scratch.'};
+    const categories=['All',...new Set(publishedTemplates.map(t=>t.category))];
+    if(!categories.includes(templateCategory))templateCategory='All';
+    $('template-filters').innerHTML=categories.map(category=>'<button data-category="'+esc(category)+'" aria-pressed="'+(templateCategory===category)+'">'+esc(category)+'</button>').join('');
+    $('template-filters').querySelectorAll('button').forEach(button=>button.onclick=()=>{templateCategory=button.dataset.category;templates();});
+    const items=[blank,...publishedTemplates].filter(t=>(templateCategory==='All'||templateCategory===t.category)&&(t.name+t.category+(t.description||'')).toLowerCase().includes(query));
+    $('template-count').textContent=publishedTemplates.length+' published designs';
+    $('template-list').innerHTML=items.map(t=>'<button class="template-card" '+(openingDesign?'disabled ':'')+'data-template="'+esc(t.id)+'" title="'+esc(t.description||'')+'"><div class="template-art">'+(t.id==='blank'?'<span class="blank-preview">+</span>':t.preview_url?'<img loading="lazy" src="'+esc(t.preview_url)+'" alt="'+esc(t.name)+' preview" style="width:100%;height:100%;object-fit:contain">':'<span class="blank-preview" style="font-size:12px">'+esc(t.name)+'</span>')+'</div><div class="template-copy"><strong>'+esc(t.name)+'</strong><small>'+esc(t.category)+'</small></div></button>').join('')||'<p class="empty-panel">No published designs match this search.</p>';
+    $('template-list').querySelectorAll('button').forEach(button=>button.onclick=async()=>{
+      const id=button.dataset.template;
+      if(id==='blank'){chosenTemplate='blank';chosenFormat='square';showNew();return;}
+      button.disabled=true;
+      try{
+        const record=await StudioTemplateLibrary.get(id);
+        if(!doc){chosenTemplate=id;chosenFormat=record.format||'square';$('new-design-name').value=record.name;showNew();return;}
+        const template=StudioTemplateLibrary.instantiate(record),added=template.pages;
+        doc.masters=(doc.masters||[]).concat(template.masters||[]);doc.textStyles=(doc.textStyles||[]).concat(template.textStyles||[]);
+        doc.customFonts=(doc.customFonts||[]).concat((template.customFonts||[]).filter(font=>!(doc.customFonts||[]).some(old=>(old.family||old.label)===(font.family||font.label))));
+        added.forEach(page=>{page.name=record.name+' · '+page.name;doc.pages.push(page);});pageId=added[0].id;selected=[];commit();fit();
+        if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed');
+      }catch(error){status(error.message);}finally{if(button.isConnected)button.disabled=false;}
     });
   }
+  $('template-library-retry').onclick=loadPublishedTemplates;
   function showPanel(tab) {
     const body = document.querySelector('.studio-body');
     if (activeTab === tab && matchMedia('(max-width:650px)').matches) body.classList.toggle('panel-collapsed');
@@ -355,6 +366,7 @@
     document.querySelectorAll('[data-tab]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.tab === tab)); });
     document.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
     if (tab === 'layers') renderLayers();
+    if(tab==='templates'&&templateListLoaded)loadPublishedTemplates();
     syncDesignPanels();
     if (workbench) workbench.render();
   }
@@ -364,7 +376,7 @@
     currentPage().width = Math.round(width); currentPage().height = Math.round(height); commit(); fit();
   }
   async function load(id, options) {
-    options = options || {};
+    options = options || {};openingDesign=true;templates();
     if (window.moreLoad) moreLoad.boot(null, 'Opening design…');
     try {
       const result = await (await request('/files/' + encodeURIComponent(id))).json();
@@ -379,6 +391,7 @@
       if (window.moreLoad) moreLoad.done();
       if (conflicted && workbench) workbench.conflict();
     } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: () => load(id) }); }
+    finally{openingDesign=false;templates();}
   }
   async function exportDesign(format) {
     if (!doc || exporting || !['png','jpg','pdf','html'].includes(format)) return;
@@ -401,7 +414,7 @@
     } catch (error) { status(error.message); }
     finally { exporting = false; $('btn-export').disabled = !doc; }
   }
-  $('btn-create').onclick = createDesign; $('btn-start').onclick = $('btn-new').onclick = showNew;
+  $('btn-create').onclick = createDesign; $('btn-start').onclick = $('btn-new').onclick = ()=>{chosenTemplate='blank';showNew();};
   $('format-list').innerHTML = Object.entries(StudioCatalog.FORMATS).map(([id, f]) => '<button type="button" data-format="' + id + '" aria-pressed="' + (id === chosenFormat) + '">' + esc(f.label) + '<small>' + f.width + ' × ' + f.height + ' px</small></button>').join('');
   $('format-list').querySelectorAll('button').forEach(button => button.onclick = () => { chosenFormat = button.dataset.format; $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node === button))); });
   document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => showPanel(button.dataset.tab));
@@ -504,6 +517,6 @@
     reloadServer: () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });
   window.addEventListener('online', () => { if (dirty && !conflicted) save(); });
-  templates(); render();
+  templates(); render(); loadPublishedTemplates();
   const match = location.hash.match(/file=([^&]+)/); if (match) load(decodeURIComponent(match[1]));
 })();

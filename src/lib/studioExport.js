@@ -264,6 +264,7 @@ function renderImageInner(b) {
   const filter = imageFilterCss(b);
   const clip = b.imageMask && IMAGE_MASK_CLIPS[b.imageMask] ? IMAGE_MASK_CLIPS[b.imageMask] : '';
   const imgStyle = [
+    'width:100%;height:100%;display:block',
     'object-fit:' + esc(b.objectFit || 'cover'),
     filter ? 'filter:' + filter : '',
 
@@ -392,7 +393,7 @@ function buildDocumentHtml(doc, title, baseUrl) {
     return pageHtml(pg, doc);
   }).join('\n');
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
-    '<title>' + esc(title || 'Magazine') + '</title>' +
+    (base ? '<base href="'+esc(base)+'">' : '') + '<title>' + esc(title || 'Magazine') + '</title>' +
     '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">' +
     '<style>' + customFontFaceCss(doc) +
     '*{box-sizing:border-box;margin:0;padding:0}body{background:#e5e5e5;font-family:Geist,system-ui,sans-serif}' +
@@ -539,7 +540,7 @@ function buildImposedPrintDocumentHtml(doc, title, baseUrl, opts) {
   const subset = opts.subset !== false && (!doc.printExport || doc.printExport.subsetFonts !== false);
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
     buildPrintMetadataHead(preset, title) +
-    '<title>' + esc(title || 'Magazine') + ' — Print (' + esc(impose) + ')</title>' +
+    (base ? '<base href="'+esc(base)+'">' : '') + '<title>' + esc(title || 'Magazine') + ' — Print (' + esc(impose) + ')</title>' +
     '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">' +
     '<style>' + customFontFaceCss(doc, subset) +
     '*{box-sizing:border-box;margin:0;padding:0}body{background:#fff;font-family:Geist,system-ui,sans-serif}' +
@@ -599,7 +600,7 @@ function buildPrintDocumentHtml(doc, title, baseUrl, opts) {
   }).join('\n');
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
     buildPrintMetadataHead(preset, title) +
-    '<title>' + esc(title || 'Magazine') + ' — Print</title>' +
+    (base ? '<base href="'+esc(base)+'">' : '') + '<title>' + esc(title || 'Magazine') + ' — Print</title>' +
     '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">' +
     '<style>' + customFontFaceCss(doc, subset) +
     '*{box-sizing:border-box;margin:0;padding:0}body{background:#fff;font-family:Geist,system-ui,sans-serif}' +

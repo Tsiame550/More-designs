@@ -39,6 +39,7 @@ const server = http.createServer(async (req, res) => {
     }
     json({ file, revision: file.revision }); return;
   }
+  if(url.pathname==='/studio/templates'||url.pathname.startsWith('/studio/templates/')){const catalog=require('../js/studio-catalog');const rows=catalog.TEMPLATES.filter(t=>t.id!=='blank').map(t=>({id:t.id,slug:t.id,name:t.label,category:t.category,description:t.desc,format:t.format,published:true,marketing_purpose:t.id==='product-campaign'?'product':t.id==='event-campaign'?'event':'social',document:catalog.create(t.id),images:{},text:{}}));if(url.pathname==='/studio/templates')json({templates:rows.map(({document,...item})=>item)});else{const t=rows.find(t=>t.id===decodeURIComponent(url.pathname.split('/').pop()));if(!t){res.statusCode=404;json({error:'Template not published'});}else json({template:t});}return;}
   if (url.pathname === '/assets' && req.method === 'POST') {
     const chunks = []; for await (const part of req) chunks.push(part);
     const body = Buffer.concat(chunks);
