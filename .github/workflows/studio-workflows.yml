@@ -8,6 +8,10 @@ on:
       - 'js/more-library.js'
       - 'css/studio.css'
       - 'src/lib/mediaLibrary.js'
+      - 'src/lib/studio*.js'
+      - 'src/routes/studio*.js'
+      - 'src/data/studio-*.js'
+      - 'template-assets/studio-art/**'
       - 'scripts/test-studio-*.js'
       - 'scripts/fixtures/studio-*'
       - 'models/studio/**'
@@ -48,3 +52,28 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  publishing:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: npx playwright install chromium
+      - run: npm run test:studio-publishing
+      - name: Expanded artwork PNG and PDF checks
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          npm run test:studio-outside-export

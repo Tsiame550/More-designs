@@ -9,6 +9,7 @@ const StudioFeatures = require('../../js/studio-features');
 const StudioComposite = require('../../js/studio-composite');
 const StudioTextMaterials = require('../../js/studio-text-materials');
 const StudioShapes = require('../../js/studio-shapes');
+const {paintPadding}=require('./studioExportBounds');
 
 const MoreEan = require('../../js/ean13.js');
 
@@ -374,7 +375,10 @@ function pageHtml(p, doc) {
   const w = p.width || 816;
   const h = p.height || 1056;
   const blocks = getEffectiveBlocks(p, doc).map(function (b) {
-    return blockHtml(resolveBlockProps(b, doc), p);
+    const resolved=resolveBlockProps(b,doc),html=blockHtml(resolved,p);
+    if(!html||resolved.opacity===0)return html;
+    if(resolved.type==='shape'&&resolved.fill==='transparent'&&!resolved.gradientFill&&(!resolved.strokeWidth||resolved.stroke==='transparent')&&!resolved.text)return html;
+    return html.replace(/^<div/, '<div data-studio-export-block="'+esc(resolved.id||'block')+'" data-studio-export-pad="'+paintPadding(resolved)+'"');
   }).join('');
   return '<div class="studio-page" style="isolation:isolate;position:relative;width:' + w + 'px;height:' + h + 'px;background:' + esc(p.background || '#fff') + ';overflow:hidden;margin:0 auto">' +
     blocks + '</div>';

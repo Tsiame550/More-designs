@@ -19,7 +19,8 @@ const {
   validateTemplatePayload,
   toClientTemplate,
 } = require('../lib/studioTemplates');
-const {renderCover}=require('../lib/studioTemplatePreview');
+const {renderCover,coverFailureResponse}=require('../lib/studioTemplatePreview');
+function sendCoverFailure(res,error){const response=coverFailureResponse(error);if(!response)return false;const detail=String(error.cause?.message||error.message).replace(/https?:\/\/[^\s]+/g,value=>{try{const u=new URL(value);return u.origin+u.pathname;}catch(_){return '[URL]';}}).slice(0,1500);console.error('[studio-templates] '+error.code+': '+detail);res.status(response.status).json(response.body);return true;}
 const objectStorage = require('../lib/objectStorage');
 
 const adminRouter = Router();
@@ -192,6 +193,7 @@ adminRouter.post('/', async (req, res) => {
     const row = await db.get(`SELECT * FROM studio_templates WHERE id = ?`, [id]);
     res.status(201).json({ template: toClientTemplate(row) });
   } catch (e) {
+    if(sendCoverFailure(res,e))return;
     if (String(e.message || '').includes('UNIQUE')) {
       return res.status(409).json({ error: 'Slug already exists' });
     }
@@ -237,6 +239,7 @@ adminRouter.put('/:id', async (req, res) => {
     const row = await db.get(`SELECT * FROM studio_templates WHERE id = ?`, [id]);
     res.json({ template: toClientTemplate(row) });
   } catch (e) {
+    if(sendCoverFailure(res,e))return;
     if (String(e.message || '').includes('UNIQUE')) {
       return res.status(409).json({ error: 'Slug already exists' });
     }
@@ -250,7 +253,7 @@ adminRouter.post('/:id/toggle-publish', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Template not found' });
   const next = row.published ? 0 : 1;
   if(next){const error=publicationError(parseContent(row.content_json));if(error)return res.status(400).json({error});}
-  try{const preview=next?await renderCover(parseContent(row.content_json),req.protocol+'://'+req.get('host')):row.preview_url;await db.run(`UPDATE studio_templates SET published = ?, preview_url = ?, updated_at = ? WHERE id = ?`, [next,preview,now(),req.params.id]);res.json({published:!!next,preview_url:preview});}catch(error){res.status(422).json({error:'Could not render this design. Check its photos and fonts before publishing.'});}
+  try{const preview=next?await renderCover(parseContent(row.content_json),req.protocol+'://'+req.get('host')):row.preview_url;await db.run(`UPDATE studio_templates SET published = ?, preview_url = ?, updated_at = ? WHERE id = ?`, [next,preview,now(),req.params.id]);res.json({published:!!next,preview_url:preview});}catch(error){if(sendCoverFailure(res,error))return;console.error('[studio-templates] publish failed:',error.code||error.name);res.status(500).json({error:'Could not save the template publication. Check the server logs and retry.'});}
 });
 
 adminRouter.delete('/:id', async (req, res) => {

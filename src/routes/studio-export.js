@@ -13,6 +13,8 @@ const { unwrapStudioDoc } = require('../lib/studioCanvas');
 const db = require('../lib/db');
 const { buildDocumentHtml, buildPrintDocumentHtml, buildReaderDocumentHtml, buildEpubChapterHtml, buildStaticSiteFiles, esc } = require('../lib/studioExport');
 const { renderPdf } = require('../lib/studioPdfRender');
+const { launchStudioBrowser } = require('../lib/studioBrowser');
+const { outsideOptions,expandExportPages } = require('../lib/studioExportBounds');
 const { buildPressPackageZip, buildRipTicketServer } = require('../lib/studioPressPackage');
 const jobsLib = require('../lib/jobs');
 const { runJobById } = require('../jobs/runInline');
@@ -142,17 +144,19 @@ router.get('/image', requireAuth, async (req, res) => {
     if (pages.reduce((sum, page) => sum + page.width * page.height * scale * scale, 0) > 100000000) return res.status(400).json({ error: 'Choose fewer pages or a smaller image scale for this export' });
     const type = req.query.format === 'jpg' || req.query.format === 'jpeg' ? 'jpeg' : 'png';
     const transparent = type === 'png' && req.query.transparent === '1';
-    const { chromium } = require('playwright');
-    browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) });
+    let outside;try{outside=outsideOptions(req.query);}catch(error){return res.status(400).json({error:error.message});}
+    browser = await launchStudioBrowser();
     const zip = pages.length > 1 ? new AdmZip() : null;
-    let image;
+    let image,expandedPixels=0;
     for (let index = 0; index < pages.length; index++) {
       const selected = Object.assign({}, pages[index], transparent ? { background: 'transparent' } : {});
       const page = await browser.newPage({ viewport: { width: Math.ceil(selected.width), height: Math.ceil(selected.height) }, deviceScaleFactor: scale });
       await page.setContent(buildDocumentHtml(Object.assign({}, doc, { pages: [selected] }), file.name, baseUrl(req)), { waitUntil: 'networkidle' });
-      if (transparent) await page.addStyleTag({ content: 'html,body,.studio-wrap{background:transparent!important}' });
+      if (transparent||outside.outside&&outside.outsideBackground==='transparent') await page.addStyleTag({ content: 'html,body,.studio-wrap{background:transparent!important}' });
       await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
-      image = await page.locator('.studio-page').screenshot({ type, omitBackground: transparent, quality: type === 'jpeg' ? 94 : undefined });
+      if(outside.outside){let plans;try{plans=await expandExportPages(page,Object.assign({},outside,{scale}));}catch(error){return res.status(400).json({error:error.message});}expandedPixels+=plans[0].width*plans[0].height*scale*scale;if(expandedPixels>100000000)return res.status(400).json({error:'Choose fewer pages or a smaller scale for the expanded export.'});}
+      if(type==='jpeg'&&outside.outside&&outside.outsideBackground==='transparent')await page.addStyleTag({content:'.studio-page{background:#ffffff!important}'});
+      image = await page.locator('.studio-page').screenshot({ type, omitBackground: type==='png'&&(transparent||outside.outside&&outside.outsideBackground==='transparent'), quality: type === 'jpeg' ? 94 : undefined });
       await page.close();
       if (zip) zip.addFile('page-' + (index + 1) + '.' + (type === 'jpeg' ? 'jpg' : 'png'), image);
     }
@@ -195,17 +199,20 @@ router.get('/pdf', requireAuth, async (req, res) => {
     ? req.query.pdfx
     : (req.query.pdfx === '1' ? '1a' : '');
   const sync = req.query.sync === '1' || req.query.sync === 'true';
+  let outside;try{outside=outsideOptions(req.query);}catch(error){return res.status(400).json({error:error.message});}
+  if(outside.outside&&(marks||impose||pdfx||req.query.preset))return res.status(400).json({error:'Expanded-artwork PDF cannot be combined with bleed marks, imposition or a print preset. Export it as a standard PDF.'});
 
   if (sync) {
     const exportOpts = { bleed: bleed, preset: preset, subset: subset, impose: impose, creep: creep };
-    const html = marks || impose || preset
+    const html = !outside.outside&&(marks || impose || preset)
       ? buildPrintDocumentHtml(doc, file.name, baseUrl(req), Object.assign({ marks: marks }, exportOpts))
       : buildDocumentHtml(doc, file.name, baseUrl(req));
     const pdf = await renderPdf(html, doc, {
+      ...outside,
       marks: marks || !!impose,
       bleed: bleed,
       impose: impose,
-      pdfx: pdfx || undefined,
+      pdfx: outside.outside?false:pdfx || undefined,
       forcePdfx: !!pdfx,
       title: file.name,
     });
@@ -223,7 +230,7 @@ router.get('/pdf', requireAuth, async (req, res) => {
     type: 'studio.pdf',
     userId: req.user.id,
     fileId: file.id,
-    payload: { marks, impose, preset, subset, creep, pdfx, bleed, pageIds: doc.pages.map(page => page.id) },
+    payload: { marks, impose, preset:outside.outside?'':preset, subset, creep, pdfx, bleed, ...outside, pageIds: doc.pages.map(page => page.id) },
   });
 
   if (jobsLib.inlineEnabled()) {

@@ -406,7 +406,7 @@
       if (checks.length && !await MoreDialog.confirm(checks.length + ' design check(s) need review, including possible text overflow, off-canvas artwork, or low-resolution photos. Export anyway?')) { status('Export cancelled. Open Checks to review.'); return; }
       const filtered = Object.assign({}, doc, { pages: doc.pages.filter(page => settings.ids.includes(page.id)) });
       let blob;
-      const query = '&pages=' + encodeURIComponent(settings.ids.join(','));
+      const query = '&pages=' + encodeURIComponent(settings.ids.join(','))+(settings.outside?'&outside=1&outsideBackground='+encodeURIComponent(settings.outsideBackground)+'&outsideColor='+encodeURIComponent(settings.outsideColor)+'&outsidePadding='+settings.outsidePadding:'');
       if (format.toLowerCase() === 'html') blob = new Blob([StudioExport.buildDocumentHtml(filtered, $('doc-title').value, location.origin)], { type: 'text/html' });
       else if (format.toLowerCase() === 'pdf') blob = await (await request('/files/' + fileId + '/export/pdf?sync=1' + query + (settings.bleed ? '&marks=1&bleed=' + settings.bleed : ''))).blob();
       else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await (await request('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + query + '&scale=' + settings.scale + (settings.transparent ? '&transparent=1' : ''))).blob();

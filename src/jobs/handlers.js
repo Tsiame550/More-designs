@@ -15,6 +15,7 @@ const {
   buildPrintDocumentHtml,
 } = require('../lib/studioExport');
 const { renderPdf } = require('../lib/studioPdfRender');
+const {outsideOptions}=require('../lib/studioExportBounds');
 const objectStorage = require('../lib/objectStorage');
 const { executeDeploy } = require('../lib/deployEngine');
 const { publishZip } = require('../lib/moreHost');
@@ -45,16 +46,18 @@ async function handleStudioPdf(job) {
   const creep = Math.max(0, Number(payload.creep) || (doc.pressPackage && doc.pressPackage.creep) || 0);
   const pdfx = payload.pdfx === '1a' || payload.pdfx === '4' ? payload.pdfx : '';
   const base = publicBase();
+  const outside=outsideOptions(payload);if(outside.outside&&(marks||impose||pdfx))throw Error('Expanded artwork cannot be combined with crop marks or imposition.');
   const exportOpts = { bleed, preset, subset, impose, creep };
-  const html = marks || impose || preset
+  const html = !outside.outside&&(marks || impose || preset)
     ? buildPrintDocumentHtml(doc, file.name, base, Object.assign({ marks }, exportOpts))
     : buildDocumentHtml(doc, file.name, base);
 
   const pdf = await renderPdf(html, doc, {
+    ...outside,
     marks: marks || !!impose,
     bleed,
     impose,
-    pdfx: pdfx || undefined,
+    pdfx: outside.outside?false:pdfx || undefined,
     forcePdfx: !!pdfx,
     title: file.name,
   });

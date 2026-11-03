@@ -6,28 +6,31 @@
 'use strict';
 
 const { imposedSheetSize } = require('./studioExport');
-const fs = require('fs');
+const { launchStudioBrowser } = require('./studioBrowser');
+const {expandExportPages}=require('./studioExportBounds');
 
 const { applyPdfxIntent } = require('./studioPdfx');
 
 async function renderPdfRaw(html, doc, opts) {
   opts = opts || {};
+  if(opts.outside&&(opts.marks||opts.impose))throw Error('Expanded artwork cannot be combined with crop marks or imposition.');
   let playwright;
   try { playwright = require('playwright'); } catch (_) { return null; }
-  const browser = await playwright.chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined) });
+  const browser = await launchStudioBrowser({chromium:playwright.chromium});
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: 'networkidle' });
     const bleed = opts.marks ? (opts.bleed || 9) : 0;
-    const size = opts.impose
+    let size = opts.impose
       ? imposedSheetSize(doc, opts.impose, bleed)
       : (function () {
         const first = doc.pages[0] || { width: 816, height: 1056 };
         return { width: first.width + bleed * 2, height: first.height + bleed * 2 };
       })();
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
+    const expanded=await expandExportPages(page,opts);if(expanded)size={width:expanded[0].width,height:expanded[0].height};
     if (!opts.impose) {
-      const dimensions = doc.pages.map(design => ({ width: design.width + bleed * 2, height: design.height + bleed * 2 }));
+      const dimensions = expanded||doc.pages.map(design => ({ width: design.width + bleed * 2, height: design.height + bleed * 2 }));
       const rules = dimensions.map((dimension, index) => '@page studio_page_' + index + '{size:' + dimension.width + 'px ' + dimension.height + 'px;margin:0}').join('');
       await page.addStyleTag({ content: rules + '.studio-page:last-child,.studio-print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}' });
       await page.evaluate(() => { const sheets = document.querySelectorAll('.studio-print-sheet'); const pages = sheets.length ? sheets : document.querySelectorAll('.studio-page'); pages.forEach((element, index) => { element.style.page = 'studio_page_' + index; element.style.breakAfter = index === pages.length - 1 ? 'auto' : 'page'; element.style.flexShrink = '0'; }); });
@@ -57,6 +60,7 @@ async function renderPdfRaw(html, doc, opts) {
 
 function wantsPdfx(doc, opts) {
   opts = opts || {};
+  if(opts.outside)return false;
   if (opts.pdfx === false || opts.pdfxIntent === false) return false;
   if (opts.pdfx || opts.pdfxIntent || opts.forcePdfx) return true;
   const pe = doc && doc.printExport;

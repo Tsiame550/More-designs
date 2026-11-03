@@ -45,7 +45,7 @@ npm run build
 
 Browser checks cover real workspace selection, groups, clipboard, locking, resize, undo/redo, autosave/reload, story creation, editable menu templates, and embedded PhotoLab in both Studio and Webworks. They use isolated in-memory APIs. PNG/JPG/PDF endpoints and legacy-file normalization were also checked against a separate disposable PostgreSQL database.
 
-Raster/PDF export needs Playwright Chromium. The renderer uses `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, installed `/usr/bin/chromium`, or the Playwright browser. Dimensions for raster export are limited to 8192 px per axis.
+Raster/PDF export needs Playwright Chromium. The renderer detects an explicitly configured executable, Playwright Chromium, and installed Chrome/Edge/Chromium on Windows, macOS and Linux. Run `npm run setup:studio-renderer` to install the bundled browser and `npm run check:studio-renderer` to verify readiness. Dimensions for raster export are limited to 8192 px per axis.
 
 ## Production tools
 
@@ -155,3 +155,27 @@ Subject-mask refinement adds edge contrast and black, white and warm-neutral rev
 Guided campaigns offer **Preserve composition** and **Reflow** adaptation, both with previews. Clipping references, adjustment targets and linked-copy identities survive fresh template/page IDs. Review masks and overlaps after reflow before export.
 
 Run `test:studio-compositing` for linked masks/geometry, group-lock protection, cloning, source-preserving adjustments, exported clipping pixels, color-key alpha and generated-lettering contracts. The actual workbench browser test covers the new controls, AI-unavailable state, fixture-based generation/placement and source-preserving undo. The runnable human-study materials are in `docs/research/STUDIO_PILOT_KIT.md`; human sessions remain pending.
+
+
+## Publishing renderer setup and failures
+
+Playwright is a production dependency because template publication, raster export and PDF rendering need its runtime. After installing dependencies, run `npm run check:studio-renderer`. The shared launcher tries `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, the bundled Playwright browser, PATH candidates and standard Chrome/Edge install locations. An invalid configured executable can fall back to another working candidate. Windows does not require `/usr/bin/chromium` or a manually entered Linux path.
+
+If no browser is installed, run `npm run setup:studio-renderer` and restart the server. On Linux, missing system libraries may also require `npx playwright install-deps chromium`. An optional `STUDIO_RENDER_BASE_URL` can specify a reachable internal HTTP(S) app origin for cover images and fonts when a reverse proxy's public origin is not reachable from the renderer.
+
+Unchanged bundled photo-art templates can still publish when no usable browser is available: the renderer stores their shipped pre-rendered cover through the normal asset-storage adapter. This fallback requires an exact canonical match to the bundled content and matching SHA-256 values for the cover, all source images and custom fonts in `template-assets/studio-art/covers-manifest.json`. Changed artwork, photo overrides or modified files cannot reuse it. Metadata changes outside the artwork do not invalidate the cover. `npm run render:studio-art` rebuilds the cover manifest after rendering the collections. Custom or edited artwork needs a working browser to generate its actual cover.
+
+Publishing now returns distinct errors for an unavailable browser, an invalid render origin, missing images, failed fonts, render timeouts, screenshot failure and cover-storage failure. The same errors reach create/update-and-publish and the Publish toggle. Failed renders never change draft publication state. Query strings are omitted from photo errors, and known error causes are logged on the server for diagnosis. No automatic publication is introduced.
+
+`npm run test:studio-publishing` verifies browser candidate selection including Windows paths, invalid-executable fallback, every packaged cover, stale content and changed-asset rejection, explicit storage/browser/image/font failures, real cover rendering, and the actual Publish route with a database fixture. It verifies a failed render leaves the draft untouched and a successful publication returns a fetchable stored cover. Windows and Linux CI jobs are configured; local execution in this cloud workspace verifies Linux only.
+
+
+## Download artwork outside the page
+
+In **Download → Pages & output**, enable **Include artwork outside page** for PNG, JPG or standard PDF. The exporter measures visible rendered layer frames and transforms, includes conservative space for shadows/glow/strokes and optional extra padding, and expands only the temporary export canvas. Original page dimensions and saved layer positions remain unchanged. Negative coordinates, rotations/skews, linked copies, reflections and mask intersections remain in their existing composition.
+
+**Outside-page background** controls the added space: transparent, match the original page background, or a chosen color. The original page remains a separate background rectangle. Leave **Transparent PNG background** unchecked when you want that rectangle retained behind a floating object; checking it also removes the original page color. JPG uses white for transparent outside areas. PDF retains the artwork and its depth appearance but viewers display transparent page areas as white paper. These are flat visual exports, not rotatable 3D models.
+
+The setting applies per selected page, including multi-page PDF or ZIP image exports. Expanded PDF pages can have different output dimensions. Crop marks, imposition and print/PDF-X presets cannot be combined with expanded artwork; the UI makes the bleed checkbox mutually exclusive, and the API rejects explicit incompatible options. HTML retains normal page bounds. Image output remains limited to 8192 pixels per axis at the chosen scale and a 100-million-pixel total budget; very distant artwork must be moved closer or exported at a smaller scale. Transparent source margins and masked frames can leave conservative extra space in the result.
+
+`npm run test:studio-outside-export` verifies normal output dimensions remain unchanged, expanded PNG pixels retain negative-position artwork and shadows, original/background colors and alpha are correct, exported PDF pixels retain the same off-page content, differently sized expanded PDF pages render correctly, limits reject extreme positions, and the document is not mutated. The PDF pixel check requires Poppler's `pdftoppm`. The workbench browser task covers background/padding controls, bleed exclusion and the actual expanded download query.

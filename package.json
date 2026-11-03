@@ -65,7 +65,11 @@
     "test:ci": "npm run test:geometry && npm run test:scripts && npm run test:billing && npm run test:schema && npm run test:api-contract && npm run test:marketing && npm run test:template-nav && npm run test:features && npm run test:auto-responsive && npm run test:canvas && npm run test:canvas-zoom && npm run test:spine && npm run test:codebridge && npm run test:writer && npm run test:brand-kits && npm run test:studio && npm run test:studio-chrome && npm run test:canvas-topbar && npm run test:history-perf && npm run test:sel-chrome && npm run test:image-autosave && npm run test:community && npm run test:media && npm run test:e2e",
     "test:ci:full": "npm run test:ci && npm run test:e2e:install && node scripts/test-boolean-e2e.js --required",
     "test:studio-text-materials": "node scripts/test-studio-text-materials.js",
-    "test:studio-compositing": "node scripts/test-studio-compositing.js"
+    "test:studio-compositing": "node scripts/test-studio-compositing.js",
+    "setup:studio-renderer": "playwright install chromium",
+    "check:studio-renderer": "node scripts/check-studio-renderer.js",
+    "test:studio-publishing": "node scripts/test-studio-publishing.js",
+    "test:studio-outside-export": "node scripts/test-studio-outside-export.js"
   },
   "keywords": [],
   "author": "",
@@ -90,12 +94,12 @@
     "pg": "^8.13.3",
     "redis": "^4.7.1",
     "uuid": "^14.0.0",
-    "ws": "^8.20.0"
+    "ws": "^8.20.0",
+    "playwright": "^1.61.1"
   },
   "devDependencies": {
     "@vitejs/plugin-legacy": "^8.0.1",
     "axe-core": "4.10.3",
-    "playwright": "^1.61.1",
     "sql.js": "^1.12.0",
     "vite": "^8.0.10"
   }
