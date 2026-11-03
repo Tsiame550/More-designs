@@ -6,6 +6,7 @@
   const styleKeys = ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','color','align'];
   function mount(app) {
     const $ = id => document.getElementById(id);
+    let exportPreferenceFile=null,exportOutsideTouched=false;
     let frame = 0, issues = [], versionsFile = '', kitsLoaded = false, kits = [], cropDialog = null;
     const imageSizes = new Map(), expandedSections = new Set();
     function rememberSections() { $('props').querySelectorAll('details[data-studio-extension]').forEach(node => { const title = node.querySelector('summary').textContent; if (node.open) expandedSections.add(title); else expandedSections.delete(title); }); }
@@ -234,7 +235,19 @@
         } catch (error) { element.querySelector('[role=status]').textContent = error.message; }
       };
     }
+    function rememberOutside(value){try{localStorage.setItem('studio-export-outside:'+app.fileId(),value?'include':'crop');}catch(_){} }
+    function setOutsideExport(value,remember){$('studio-export-outside').checked=value;$('studio-export-outside-controls').hidden=!value;if(value)$('studio-export-bleed').checked=false;if(remember){exportOutsideTouched=true;rememberOutside(value);}updateOutsideNote();}
+    function exportPageIds(){return $('studio-export-scope').value==='all'?doc().pages.map(p=>p.id):$('studio-export-scope').value==='selected'?[...$('studio-export-page-list').querySelectorAll('input:checked')].map(n=>n.value):[app.page().id];}
+    function updateOutsideNote(){if(!doc()||!global.StudioExportPolicy)return;const file=app.fileId();if(file!==exportPreferenceFile){exportPreferenceFile=file;let pref=null;try{pref=localStorage.getItem('studio-export-outside:'+file);}catch(_){}exportOutsideTouched=!!pref;$('studio-export-outside').checked=pref==='include';}
+      const off=StudioExportPolicy.offPageArtwork(doc(),exportPageIds()).length>0;if(!exportOutsideTouched)$('studio-export-outside').checked=off;
+      const note=$('studio-export-outside-note');note.hidden=!off;const message=$('studio-export-outside').checked?'Artwork extends outside the page. Full artwork export keeps it.':'Artwork extends outside the page. Page-only export will crop it.';if(note.textContent!==message)note.textContent=message;$('studio-export-outside-controls').hidden=!$('studio-export-outside').checked;
+    }
+    async function reviewExportBounds(settings,format){if(format==='html'||settings.outside||format==='pdf'&&settings.bleed||!global.StudioExportPolicy||!StudioExportPolicy.offPageArtwork(doc(),settings.ids).length)return true;
+      const element=dialog('Keep the full artwork?','<p class="panel-note">Some objects extend outside the page. A page-only download will cut them off.</p><div class="feature-dialog-actions"><button data-export-keep class="primary">Include full artwork</button><button data-export-crop>Crop to page</button><button data-export-cancel>Cancel</button></div>');
+      return new Promise(resolve=>{let result=false;element.addEventListener('close',()=>resolve(result),{once:true});element.querySelector('[data-export-keep]').onclick=()=>{setOutsideExport(true,true);settings.outside=true;settings.bleed=0;result=true;element.close();};element.querySelector('[data-export-crop]').onclick=()=>{settings.cropReviewed=true;result=true;element.close();};element.querySelector('[data-export-cancel]').onclick=()=>element.close();});
+    }
     function exportSettings() {
+      updateOutsideNote();
       const ids = $('studio-export-scope').value === 'all' ? doc().pages.map(page => page.id) : $('studio-export-scope').value === 'selected' ? [...$('studio-export-page-list').querySelectorAll('input:checked')].map(input => input.value) : [app.page().id];
       if (!ids.length) throw new Error('Choose at least one page to export.');
       if($('studio-export-outside').checked&&(!Number.isFinite(Number($('studio-export-outside-padding').value))||Number($('studio-export-outside-padding').value)<0||Number($('studio-export-outside-padding').value)>200))throw new Error('Choose extra space between 0 and 200 pixels.');
@@ -247,6 +260,7 @@
         const checked = new Set([...$('studio-export-page-list').querySelectorAll('input:checked')].map(input => input.value));
         $('studio-export-page-list').innerHTML = doc().pages.map((page, index) => '<label><input type="checkbox" value="' + esc(page.id) + '"' + (checked.has(page.id) || !checked.size && page.id === app.page().id ? ' checked' : '') + '> ' + (index + 1) + ' · ' + esc(page.name) + '</label>').join('');
       }
+      updateOutsideNote();
       const snap = !doc().editorSettings || doc().editorSettings.snap !== false;
       $('studio-snap-toggle').setAttribute('aria-pressed', String(snap));
       rememberSections();
@@ -278,11 +292,13 @@
     document.querySelector('.studio-sidebar').insertAdjacentHTML('beforeend', '<section data-panel="history" hidden><div class="panel-heading"><h2>History &amp; recovery</h2></div><div class="studio-extra-section"><label class="field">Version name<input id="studio-version-name" placeholder="Ready for review"></label><button id="studio-save-version">Save named version</button><button id="studio-refresh-versions">Refresh versions</button><div id="studio-versions-list"></div><h3>Local recovery</h3><button id="studio-recover-draft">Review local draft</button><button id="studio-download-backup">Download design backup</button><p class="panel-note">Unsaved edits stay in this browser. Named versions are saved to your account when supported by your plan.</p></div></section>');
     document.querySelector('[data-tab="history"]').onclick = () => app.panel('history');
     $('canvas-label').insertAdjacentHTML('afterend', '<div class="studio-production-tools"><button id="studio-snap-toggle" title="Snap to smart guides" aria-pressed="true">Snap</button><button id="studio-checks">Checks</button></div>');
-    $('download-menu').insertAdjacentHTML('beforeend', '<details class="studio-export-options"><summary>Pages &amp; output</summary><label class="field">Pages<select id="studio-export-scope"><option value="current">Current page</option><option value="all">All pages</option><option value="selected">Selected pages</option></select></label><div id="studio-export-page-list" hidden></div><label class="field">Image size<select id="studio-export-scale"><option value="1">1× · original size</option><option value="2">2× · high resolution</option><option value="3">3× · high resolution</option></select></label><label><input id="studio-export-transparent" type="checkbox"> Transparent PNG background</label><label><input id="studio-export-outside" type="checkbox"> Include artwork outside page</label><div id="studio-export-outside-controls" hidden><p class="panel-note">Keeps floating objects, overlaps and shadows in PNG, JPG and PDF downloads. Your saved page size stays unchanged.</p><label class="field">Outside-page background<select id="studio-export-outside-background"><option value="transparent">Transparent · PNG / PDF</option><option value="page">Match page background</option><option value="custom">Choose a color</option></select></label><label class="field" id="studio-export-outside-color-field" hidden>Outside color<input id="studio-export-outside-color" type="color" value="#ffffff"></label><label class="field">Extra space · px<input id="studio-export-outside-padding" type="number" min="0" max="200" value="16"></label><p class="panel-note">Outside background affects only added space. The transparent PNG checkbox also removes the page color. JPG uses white for transparent areas; PDF shows white paper. HTML keeps the original bounds.</p></div><label><input id="studio-export-bleed" type="checkbox"> PDF bleed and crop marks</label><label class="field">Bleed · mm<input id="studio-export-bleed-size" type="number" min="1" max="10" value="3"></label></details>');
-    $('studio-export-outside').onchange=()=>{$('studio-export-outside-controls').hidden=!$('studio-export-outside').checked;if($('studio-export-outside').checked)$('studio-export-bleed').checked=false;};
-    $('studio-export-bleed').onchange=()=>{if($('studio-export-bleed').checked){$('studio-export-outside').checked=false;$('studio-export-outside-controls').hidden=true;}};
+    $('download-menu').insertAdjacentHTML('beforeend', '<details class="studio-export-options"><summary>Pages &amp; output</summary><label class="field">Pages<select id="studio-export-scope"><option value="current">Current page</option><option value="all">All pages</option><option value="selected">Selected pages</option></select></label><div id="studio-export-page-list" hidden></div><label class="field">Image size<select id="studio-export-scale"><option value="1">1× · original size</option><option value="2">2× · high resolution</option><option value="3">3× · high resolution</option></select></label><label><input id="studio-export-transparent" type="checkbox"> Transparent PNG background</label><div id="studio-export-outside-controls" hidden><p class="panel-note">Keeps floating objects, overlaps and shadows in PNG, JPG and PDF downloads. Your saved page size stays unchanged.</p><label class="field">Outside-page background<select id="studio-export-outside-background"><option value="transparent">Transparent · PNG / PDF</option><option value="page">Match page background</option><option value="custom">Choose a color</option></select></label><label class="field" id="studio-export-outside-color-field" hidden>Outside color<input id="studio-export-outside-color" type="color" value="#ffffff"></label><label class="field">Extra space · px<input id="studio-export-outside-padding" type="number" min="0" max="200" value="16"></label><p class="panel-note">Outside background affects only added space. The transparent PNG checkbox also removes the page color. JPG uses white for transparent areas; PDF shows white paper. HTML keeps the original bounds.</p></div><label><input id="studio-export-bleed" type="checkbox"> PDF bleed and crop marks</label><label class="field">Bleed · mm<input id="studio-export-bleed-size" type="number" min="1" max="10" value="3"></label></details>');
+    $('download-menu').querySelector('strong').insertAdjacentHTML('afterend','<div class="studio-export-full-art"><label><input id="studio-export-outside" type="checkbox"> Include artwork outside page</label><p id="studio-export-outside-note" class="panel-note" role="status" hidden>Artwork extends outside the page. Full artwork export is enabled to keep it.</p></div>');
+    $('studio-export-outside').onchange=()=>setOutsideExport($('studio-export-outside').checked,true);
+    $('studio-export-bleed').onchange=()=>{if($('studio-export-bleed').checked){$('studio-export-outside').checked=false;$('studio-export-outside-controls').hidden=true;exportOutsideTouched=true;rememberOutside(false);updateOutsideNote();}};
+    $('studio-export-page-list').onchange=updateOutsideNote;
     $('studio-export-outside-background').onchange=()=>{$('studio-export-outside-color-field').hidden=$('studio-export-outside-background').value!=='custom';};
-    $('studio-export-scope').onchange = event => { $('studio-export-page-list').hidden = event.target.value !== 'selected'; };
+    $('studio-export-scope').onchange = event => { $('studio-export-page-list').hidden = event.target.value !== 'selected';updateOutsideNote(); };
     $('studio-checks').onclick = showChecks;
     $('studio-snap-toggle').onclick = () => { if (!doc()) return; doc().editorSettings = Object.assign({}, doc().editorSettings, { snap: doc().editorSettings && doc().editorSettings.snap === false }); app.commit(); };
     $('studio-upload-font').onclick = () => { if (doc()) $('studio-font-file').click(); else app.status('Open a design before uploading a font.'); };
@@ -329,7 +345,7 @@
     $('studio-download-backup').onclick = () => {
       if (!doc()) return; const blob = new Blob([JSON.stringify(doc(), null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'studio-design-backup.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     };
-    return { render, rememberSections, conflict, exportSettings, checks: allChecks };
+    return { render, rememberSections, conflict, exportSettings,reviewExportBounds, checks: allChecks };
   }
   global.StudioWorkbench = { mount };
 })(typeof window !== 'undefined' ? window : globalThis);

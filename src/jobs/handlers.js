@@ -63,7 +63,7 @@ async function handleStudioPdf(job) {
   });
   if (!pdf) throw new Error('PDF engine unavailable (install Playwright chromium)');
 
-  const suffix = pdfx ? '-pdfx' + pdfx : (impose ? '-' + impose : (marks ? '-print' : ''));
+  const suffix = outside.outside?'-full-artwork':pdfx ? '-pdfx' + pdfx : (impose ? '-' + impose : (marks ? '-print' : ''));
   const filename = (file.name || 'magazine').replace(/[^\w\-]+/g, '-').toLowerCase() + suffix + '.pdf';
   const key = `jobs/${job.id}/${filename}`;
   const stored = await objectStorage.putBuffer(pdf, key, 'application/pdf');

@@ -122,6 +122,7 @@ function buildStaticSiteZip(doc, title, base, opts) {
 }
 
 // Raster export for social sharing. All access checks match the PDF route.
+function markExportBounds(res,outside){res.setHeader('X-Studio-Export-Bounds',outside?'expanded':'page');const headers=new Set(String(res.getHeader('Access-Control-Expose-Headers')||'').split(',').map(s=>s.trim()).filter(Boolean));headers.add('X-Studio-Export-Bounds');headers.add('Content-Disposition');res.setHeader('Access-Control-Expose-Headers',[...headers].join(', '));}
 function selectedPages(doc, query) {
   const ids = query.pages ? String(query.pages).split(',').filter(Boolean) : query.page ? [String(query.page)] : [];
   if (!ids.length) return doc.pages;
@@ -160,8 +161,9 @@ router.get('/image', requireAuth, async (req, res) => {
       await page.close();
       if (zip) zip.addFile('page-' + (index + 1) + '.' + (type === 'jpeg' ? 'jpg' : 'png'), image);
     }
+    markExportBounds(res,outside.outside);
     res.type(zip ? 'application/zip' : type === 'jpeg' ? 'image/jpeg' : 'image/png');
-    res.setHeader('Content-Disposition', 'attachment; filename="design.' + (zip ? 'zip' : type === 'jpeg' ? 'jpg' : 'png') + '"');
+    res.setHeader('Content-Disposition', 'attachment; filename="design'+(outside.outside?'-full-artwork':'')+'.' + (zip ? 'zip' : type === 'jpeg' ? 'jpg' : 'png') + '"');
     return res.send(zip ? zip.toBuffer() : image);
   } catch (error) {
     return res.status(500).json({ error: 'Image export failed: ' + error.message });
@@ -217,10 +219,11 @@ router.get('/pdf', requireAuth, async (req, res) => {
       title: file.name,
     });
     if (!pdf) return res.status(503).json({ error: 'PDF engine unavailable (install Playwright chromium)' });
-    const suffix = pdfx
+    const suffix = outside.outside?'-full-artwork':pdfx
       ? '-pdfx' + pdfx
       : (impose ? '-' + impose : (marks ? '-print' : ''));
     const name = (file.name || 'magazine').replace(/[^\w\-]+/g, '-').toLowerCase() + suffix + '.pdf';
+    markExportBounds(res,outside.outside);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
     return res.send(pdf);

@@ -402,17 +402,19 @@
     try {
       if (dirty && !await save()) throw new Error('Save this design before exporting');
       const settings = workbench ? workbench.exportSettings() : { ids: [pageId], scale: 1, transparent: false, bleed: 0 };
-      const checks = workbench ? await workbench.checks() : [];
-      if (checks.length && !await MoreDialog.confirm(checks.length + ' design check(s) need review, including possible text overflow, off-canvas artwork, or low-resolution photos. Export anyway?')) { status('Export cancelled. Open Checks to review.'); return; }
+      if(workbench&&!await workbench.reviewExportBounds(settings,format.toLowerCase())){status('Export cancelled');return;}
+      const checks = (workbench ? await workbench.checks() : []).filter(check=>(!check.page||settings.ids.includes(check.page)||check.code==='font')&&!((settings.outside||settings.cropReviewed)&&check.code==='outside'));
+      if (checks.length && !await MoreDialog.confirm(checks.length + ' design check(s) need review. Continue with this download?')) { status('Export cancelled. Open Checks to review.'); return; }
       const filtered = Object.assign({}, doc, { pages: doc.pages.filter(page => settings.ids.includes(page.id)) });
       let blob;
       const query = '&pages=' + encodeURIComponent(settings.ids.join(','))+(settings.outside?'&outside=1&outsideBackground='+encodeURIComponent(settings.outsideBackground)+'&outsideColor='+encodeURIComponent(settings.outsideColor)+'&outsidePadding='+settings.outsidePadding:'');
+      const exportBlob=async path=>{const response=await request(path);if(settings.outside&&response.headers.get('X-Studio-Export-Bounds')!=='expanded')throw Object.assign(new Error('The server did not apply full-artwork export. Restart the updated server and reload Studio, then try again.'),{code:'STUDIO_EXPORT_NOT_EXPANDED'});return response.blob();};
       if (format.toLowerCase() === 'html') blob = new Blob([StudioExport.buildDocumentHtml(filtered, $('doc-title').value, location.origin)], { type: 'text/html' });
-      else if (format.toLowerCase() === 'pdf') blob = await (await request('/files/' + fileId + '/export/pdf?sync=1' + query + (settings.bleed ? '&marks=1&bleed=' + settings.bleed : ''))).blob();
-      else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await (await request('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + query + '&scale=' + settings.scale + (settings.transparent ? '&transparent=1' : ''))).blob();
+      else if (format.toLowerCase() === 'pdf') blob = await exportBlob('/files/' + fileId + '/export/pdf?sync=1' + query + (settings.bleed ? '&marks=1&bleed=' + settings.bleed : ''));
+      else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await exportBlob('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + query + '&scale=' + settings.scale + (settings.transparent ? '&transparent=1' : ''));
       else throw new Error('Choose png, jpg, pdf, or html');
-      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + '.' + (blob.type.includes('zip') ? 'zip' : format.toLowerCase()); link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); status('Export ready');
-    } catch (error) { status(error.message); }
+      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + (settings.outside&&format!=='html'?'-full-artwork':'') + '.' + (blob.type.includes('zip') ? 'zip' : format.toLowerCase()); link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); status(settings.outside&&format!=='html'?'Export ready · full artwork':'Export ready');
+    } catch (error) { status(error.message);if(error.code==='STUDIO_EXPORT_NOT_EXPANDED')await MoreDialog.alert(error.message,{title:'Update the export server'}); }
     finally { exporting = false; $('btn-export').disabled = !doc; }
   }
   $('btn-create').onclick = createDesign; $('btn-start').onclick = $('btn-new').onclick = ()=>{chosenTemplate='blank';showNew();};

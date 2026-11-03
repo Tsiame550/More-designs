@@ -7,15 +7,7 @@ function outsideOptions(query={}){
  if(!Number.isFinite(outsidePadding)||outsidePadding<0||outsidePadding>200)throw Error('Outside-page padding must be between 0 and 200 pixels.');
  return {outside:true,outsideBackground,outsideColor,outsidePadding};
 }
-function paintPadding(b){
- const num=(v,max=1000)=>Math.max(0,Math.min(max,Number(v)||0)),e=b.creativeEffects||{};
- let pad=num(b.strokeWidth,200)/2+num(b.textStrokeWidth,200)+num(b.textShadowBlur,200)*3+Math.max(Math.abs(Number(b.textShadowX)||0),Math.abs(Number(b.textShadowY)||0));
- pad+=num(b.shadowBlur,200)*3+Math.max(Math.abs(Number(b.shadowX)||0),Math.abs(Number(b.shadowY)||0))+num(e.blur,100)*3;
- if(e.shadow)pad+=num(e.softness,150)*3+Math.max(Math.abs(Number(e.x)||0),Math.abs(Number(e.y)||0));
- if(e.glow)pad+=num(e.glowSize,100)*3;
- if(b.textMaterial){const size=(Number(b.fontSize)||64)/80,depth=num(b.textMaterial.depth==null?3:b.textMaterial.depth,12);pad+=(depth*2.5+(depth&&['neon-cyan','neon-pink','fire'].includes(b.textMaterial.id)?(4+depth)*3:0)+1)*size;}
- return Math.ceil(Math.min(pad,2000));
-}
+const {paintPadding}=require('../../js/studio-export-policy');
 /* Measure rendered transforms first, then expand only the temporary export DOM. */
 async function expandExportPages(tab,options={}){
  if(!options.outside)return null;
