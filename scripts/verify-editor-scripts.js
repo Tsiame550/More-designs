@@ -25,7 +25,8 @@ if (html.split(marker).length !== 2) {
 
 const hardcoded = [...html.matchAll(/<script\s+src="\/?js\/[^"]+"/g)]
   .map(m => m[0])
-  .filter(s => !/error-handler\.js/.test(s));
+  // Mobile routing must run in the head, before the editor boots.
+  .filter(s => !/(?:error-handler|mobile-shell)\.js/.test(s));
 if (hardcoded.length) {
   console.error('app.html still hardcodes editor scripts:');
   hardcoded.forEach(s => console.error('  -', s));

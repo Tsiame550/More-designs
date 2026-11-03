@@ -84,4 +84,5 @@ module.exports = [
   'js/auto-responsive.js',
   'js/canvas-features.js',
   'js/library-publish.js',
+  'js/webworks-shell.js',
 ];

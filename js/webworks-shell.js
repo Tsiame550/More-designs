@@ -1,0 +1,186 @@
+/* Canvas-first Webworks shell. Relocate live controls; keep editor IDs and handlers. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  function icon(name) {
+    const paths = {
+      home: '<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>',
+      focus: '<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>',
+      settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="white"/><circle cx="15" cy="17" r="3" fill="white"/>',
+    };
+    return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' + paths[name] + '</svg>';
+  }
+  function make(tag, className, html) {
+    const node = document.createElement(tag); node.className = className;
+    if (html) node.innerHTML = html;
+    return node;
+  }
+  function move(id, parent) { const node = $(id); if (node) parent.appendChild(node); return node; }
+  function disclosure(label, id) {
+    const node = make('details', 'ww-disclosure', '<summary>' + label + '</summary><div class="ww-popover"></div>');
+    node.id = id; return node;
+  }
+  function mount() {
+    if (!$('topbar') || document.body.classList.contains('webworks-shell')) return;
+    document.body.classList.add('webworks-shell');
+    const header = $('topbar'), workspace = $('canvas-wrapper');
+    const bar = make('div', 'ww-canvas-bar'); bar.id = 'ww-canvas-bar'; bar.setAttribute('aria-label', 'Workspace tools');
+    workspace.prepend(bar);
+    const left = document.querySelector('.tb-left'); bar.appendChild(left);
+    const draw = left.querySelector('[aria-label="Draw tools"]');
+    const insert = disclosure('+ Insert', 'ww-insert');
+    left.insertBefore(insert, draw); move('tool-select', left); insert.lastElementChild.appendChild(draw);
+    left.querySelectorAll('button[data-tool]').forEach(button => {
+      if (button.id !== 'tool-select' && !draw.contains(button)) draw.appendChild(button);
+    });
+    draw.querySelectorAll('button[data-tool]').forEach(button => {
+      if (button.closest('#tb-pen-dropdown')) return;
+      const label = (button.title || button.dataset.tool).replace(/\s*\([^)]*\)/g, '');
+      button.setAttribute('aria-label', label);
+      button.appendChild(make('span', 'ww-tool-label', label));
+    });
+    draw.addEventListener('click', event => { if (event.target.closest('button[data-tool]')) insert.open = false; });
+    left.insertBefore($('tool-select'), insert);
+
+    const identity = make('div', 'ww-identity');
+    const brand = make('a', 'ww-brand', '<img src="/img/more-logo.svg?v=cube-1" alt="More"><span>Webworks</span>');
+    brand.href = 'dashboard.html#design'; brand.setAttribute('aria-label', 'More dashboard');
+    identity.appendChild(brand); move('tb-center', identity);
+    const sync = document.querySelector('.status-sync'); if (sync) identity.appendChild(sync);
+    const devices = make('div', 'ww-device-slot'); devices.id = 'ww-device-slot';
+    const actions = make('div', 'ww-header-actions');
+    header.prepend(identity, devices, actions);
+    move('preview-btn-group', actions);
+    // Keep export options attached to their original group.
+    const exportGroup = document.querySelector('.btn-export-group');
+    if (exportGroup) { exportGroup.prepend($('btn-export')); actions.appendChild(exportGroup); }
+    const home = move('tb-dashboard', actions);
+    if (home) { home.innerHTML = icon('home'); home.setAttribute('aria-label', 'Dashboard'); }
+    const avatar = $('rail-avatar-btn'); if (avatar) actions.appendChild(avatar.parentElement);
+
+    const modes = document.querySelector('.view-mode-group'); actions.prepend(modes);
+    const history = make('div', 'ww-history'); history.id = 'ww-history'; move('btn-undo', history); move('btn-redo', history); bar.appendChild(history);
+    const responsive = disclosure('Responsive settings', 'ww-responsive-options'); bar.appendChild(responsive);
+    const project = disclosure('Project tools', 'ww-project-options'); bar.appendChild(project);
+    ['btn-share','btn-add-library','btn-browse-library','view-proto','view-split','btn-grid','btn-rulers','btn-snap','btn-group','btn-ungroup','stb-frame-preset'].forEach(id => move(id, project.lastElementChild));
+    const focus = make('button', 'ww-icon', icon('focus')); focus.id = 'ww-focus'; focus.title = 'Focus mode'; focus.setAttribute('aria-label', 'Enter focus mode'); focus.setAttribute('aria-pressed', 'false');
+    focus.onclick = () => { const active = document.body.classList.toggle('ww-focus'); focus.setAttribute('aria-pressed', String(active)); focus.setAttribute('aria-label', active ? 'Exit focus mode' : 'Enter focus mode'); window.dispatchEvent(new Event('resize')); };
+    const inspector = make('button', 'ww-icon', icon('settings')); inspector.id = 'ww-inspector-toggle'; inspector.setAttribute('aria-label', 'Toggle inspector'); inspector.title = 'Layer settings';
+    inspector.onclick = () => {
+      const visible = $('panel-right').getBoundingClientRect().width > 0;
+      document.body.classList.toggle('ww-inspector-hidden', visible);
+      document.body.classList.toggle('ww-manual-inspector', !visible);
+      if (!visible) { document.body.classList.remove('panel-right-collapsed'); $('panel-right').classList.remove('collapsed'); }
+      syncSelection(); window.dispatchEvent(new Event('resize'));
+    };
+    bar.append(inspector, focus);
+    const zoom = make('div', 'ww-zoom'); zoom.setAttribute('aria-label', 'Canvas zoom');
+    ['btn-zoom-out','zoom-display','btn-zoom-in'].forEach(id => move(id, zoom));
+    $('statusbar').appendChild(zoom);
+
+    // A single responsive switch uses the actual breakpoint chips and listeners.
+    function attachBreakpoints() {
+      const bp = $('breakpoint-bar'); if (!bp) return false;
+      if (bp.parentElement !== devices) devices.appendChild(bp);
+      const tools = bp.querySelector('.bp-tools'); if (tools) responsive.lastElementChild.appendChild(tools);
+      bp.querySelectorAll('.bp-chip').forEach(chip => {
+        const name = chip.dataset.bp;
+        chip.setAttribute('aria-label', name.charAt(0).toUpperCase() + name.slice(1) + ' breakpoint');
+        chip.setAttribute('aria-pressed', String(chip.classList.contains('active')));
+      });
+      if ($('bp-auto-fit') && window.moreSwitchRailTab) window.moreSwitchRailTab('pages');
+      return !!$('bp-auto-fit');
+    }
+    const bpObserver = new MutationObserver(() => { if (attachBreakpoints()) bpObserver.disconnect(); });
+    if (!attachBreakpoints()) bpObserver.observe(document.body, { childList: true, subtree: true });
+
+    const tabs = make('div', 'ww-inspector-tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Inspector settings');
+    ['Layout','Style','Advanced'].forEach((name, index) => {
+      const button = make('button', '', name); button.type = 'button'; button.dataset.inspectorGroup = name.toLowerCase(); button.setAttribute('aria-pressed', String(index === 0));
+      button.onclick = () => { document.body.dataset.inspectorGroup = button.dataset.inspectorGroup; tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button))); };
+      tabs.appendChild(button);
+    });
+    document.body.dataset.inspectorGroup = 'layout';
+    document.querySelector('.prop-element-header').after(tabs);
+    const styleSections = new Set(['fill','border','shadow','typography','motion']);
+    const advancedSections = new Set(['component','interactions','codegen','quickcode','pen','constraints']);
+    document.querySelectorAll('#panel-properties > .prop-section').forEach(section => {
+      const key = section.id.replace('prop-section-', '');
+      section.dataset.wwGroup = styleSections.has(key) ? 'style' : advancedSections.has(key) ? 'advanced' : 'layout';
+    });
+    // Live HTML has its own contextual inspector; preserve all of its controls.
+    function syncSelection() {
+      const selected = State.get('selectedElementId') || (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.getSelection());
+      document.body.classList.toggle('ww-no-selection', !selected);
+      document.body.classList.toggle('ww-code-view', ['code','split'].includes(State.get('viewMode')) || State.get('panelTab') === 'code');
+      document.body.classList.toggle('ww-live-html', typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.isPassthrough());
+      inspector.setAttribute('aria-expanded', String(!document.body.classList.contains('ww-inspector-hidden') && (!!selected || document.body.classList.contains('ww-code-view') || document.body.classList.contains('ww-manual-inspector'))));
+      $('breakpoint-bar')?.querySelectorAll('.bp-chip').forEach(chip => chip.setAttribute('aria-pressed', String(chip.classList.contains('active'))));
+    }
+    State.on('selectedElementId', () => { document.body.classList.remove('ww-inspector-hidden'); syncSelection(); });
+    State.on('activeBreakpointId', () => requestAnimationFrame(syncSelection));
+    State.on('rawPageHtml', syncSelection);
+    State.on('panelTab', syncSelection);
+    State.on('viewMode', () => { document.body.classList.remove('ww-focus'); focus.setAttribute('aria-pressed', 'false'); focus.setAttribute('aria-label', 'Enter focus mode'); syncSelection(); });
+    window.addEventListener('message', () => requestAnimationFrame(syncSelection));
+    const nameObserver = new MutationObserver(syncSelection);
+    nameObserver.observe($('prop-el-name'), { childList: true, characterData: true, subtree: true });
+    syncSelection();
+    // Essential shell icons remain visible if the optional icon CDN is unavailable.
+    if (typeof lucide === 'undefined') {
+      const paths = {
+        'files':'M7 3h10v14H7zM3 7v14h10',
+        'panel-top':'M3 4h18v16H3zM3 9h18',
+        'images':'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4',
+        'layers-2':'m12 3 10 6-10 6L2 9zM2 14l10 6 10-6',
+        'boxes':'m12 3 8 5-8 5-8-5zM4 8v9l8 5 8-5V8M12 13v9',
+        'swatch-book':'M4 3h7v18H4zM11 7h6v14h-6M17 12h4v9h-4',
+        'wand-2':'m4 20 13-13 3 3L7 23zM5 3v5M2 6h6M17 1v4M15 3h4',
+        'puzzle':'M3 3h6a3 3 0 0 1 6 0h6v6a3 3 0 0 0 0 6v6h-6a3 3 0 0 0-6 0H3v-6a3 3 0 0 0 0-6z',
+        'settings':'M4 7h16M4 17h16M9 4v6M15 14v6',
+        'circle-help':'M9 8a3 3 0 1 1 4 3v3M12 17h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',
+        'mouse-pointer-2':'m4 3 6 17 3-7 7-3z',
+        'square-dashed':'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5',
+        'square':'M4 4h16v16H4z', 'circle':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
+        'type':'M4 5h16M12 5v15M8 20h8',
+        'pen-tool':'m4 3 14 5 3 10-5 3-9-5zM4 3l9 10M10 16l6-6',
+        'image':'M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5',
+        'sparkles':'m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3z',
+        'component':'m12 2 5 5-5 5-5-5zM2 12l5-5 5 5-5 5zM12 12l5-5 5 5-5 5zM7 17l5-5 5 5-5 5z',
+        'search':'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M15 15l6 6',
+        'layout-panel-left':'M3 4h18v16H3zM9 4v16', 'code-2':'m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18',
+        'undo-2':'M3 5v6h6M3 11a8 8 0 1 1 4 9', 'redo-2':'M21 5v6h-6M21 11a8 8 0 1 0-4 9',
+        'minus':'M4 12h16', 'plus':'M4 12h16M12 4v16',
+      };
+      function refreshShellIcons() {
+        document.querySelectorAll('i[data-lucide]').forEach(node => {
+          const d = paths[node.dataset.lucide]; if (!d) return;
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          for (const attr of node.attributes) svg.setAttribute(attr.name, attr.value);
+          svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '1.6'); svg.setAttribute('aria-hidden', 'true');
+          svg.innerHTML = '<path d="' + d + '"/>'; node.replaceWith(svg);
+        });
+      }
+      if (!window.Icons) window.Icons = { refresh: refreshShellIcons };
+      refreshShellIcons();
+    }
+    if (window.moreSwitchRailTab) window.moreSwitchRailTab('pages');
+    document.querySelectorAll('.sidebar-panel-header').forEach(heading => {
+      const close = make('button', 'ww-panel-close', '×'); close.setAttribute('aria-label', 'Close navigation panel');
+      close.onclick = () => { const active = document.querySelector('.rail-btn.active'); if (active) active.click(); };
+      heading.appendChild(close);
+    });
+    // Prefer Pages, Insert, Assets, then advanced navigation, without duplicating buttons.
+    const rail = document.querySelector('.rail-top');
+    ['pages','templates','assets','layers','components','styles','ai','plugins'].forEach(tab => { const button = rail.querySelector('[data-rail-tab="' + tab + '"]'); if (button) rail.appendChild(button); });
+    document.addEventListener('click', event => {
+      document.querySelectorAll('.ww-disclosure[open]').forEach(menu => { if (!menu.contains(event.target)) menu.open = false; });
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const menu = document.querySelector('.ww-disclosure[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();

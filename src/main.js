@@ -27,6 +27,7 @@ import '../css/pages.css';
 import '../css/ui-clean.css';
 import '../css/canvas-features.css';
 import '../css/canvas-preview.css';
+import '../css/webworks-shell.css';
 
 // ─── JS (all files concatenated into one shared scope) ───────────
 import 'virtual:more-scripts';
