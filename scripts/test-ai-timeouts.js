@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const names = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'AI_PROVIDER_TIMEOUT_MS', 'AI_REQUEST_TIMEOUT_MS', 'AI_PROVIDER_COOLDOWN_MS'];
+const names = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'AI_PROVIDER_TIMEOUT_MS', 'AI_REQUEST_TIMEOUT_MS', 'AI_PROVIDER_COOLDOWN_MS', 'GROQ_MAX_OUTPUT_TOKENS'];
 const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
 const originalFetch = global.fetch;
 function router() {
@@ -96,6 +96,15 @@ const success = () => ({ ok: true, json: async () => ({ choices: [{ message: { c
   await assert.rejects(ai.complete(request), error => error.status === 401);
   assert.strictEqual(count, 1, 'authentication failures are not hidden by fallback');
   console.log('Authentication failure semantics preserved');
+
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_MAX_OUTPUT_TOKENS;
+  const budgets=[];global.fetch=async(_url,opts)=>{const body=JSON.parse(opts.body);budgets.push(body.max_tokens);assert.match(JSON.stringify(body.messages),/COMPLETE response/);return success();};
+  ai=router();await ai.complete({...request,max_tokens:8192});
+  process.env.GROQ_MAX_OUTPUT_TOKENS='700';await ai.complete({...request,max_tokens:8192});
+  await ai.complete({...request,max_tokens:100});
+  assert.deepStrictEqual(budgets,[900,700,100]);
+  console.log('Groq account output cap, configuration and smaller caller budgets passed');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   global.fetch = originalFetch;
   for (const name of names) {

@@ -208,7 +208,9 @@ async function completeGemini(opts) {
 
 async function completeGroq(opts) {
   const key = String(process.env.GROQ_API_KEY || '').trim();
-  const mapped = mapOpenAiMessages(opts.system, opts.messages);
+  const maxTokens = Math.max(1, Math.floor(Math.min(Number(opts.max_tokens) || 2048, duration('GROQ_MAX_OUTPUT_TOKENS', 900), 8192)));
+  const compact = '\nResponse budget: '+maxTokens+' tokens. Return a concise, COMPLETE response. For JSON tool plans use compact JSON, omit defaults and explanatory prose, and use a small number of essential elements. Never truncate a plan.';
+  const mapped = mapOpenAiMessages((opts.system || '') + compact, opts.messages);
   if (!mapped.messages.length) {
     const err = new Error('messages array is required');
     err.status = 400;
@@ -229,7 +231,7 @@ async function completeGroq(opts) {
     body: JSON.stringify({
       model: GROQ_MODEL,
       messages: mapped.messages,
-      max_tokens: Math.min(Number(opts.max_tokens) || 2048, 8192),
+      max_tokens: maxTokens,
       temperature: 0.7,
     }),
   });
