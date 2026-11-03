@@ -105,6 +105,20 @@ const success = () => ({ ok: true, json: async () => ({ choices: [{ message: { c
   await ai.complete({...request,max_tokens:100});
   assert.deepStrictEqual(budgets,[900,700,100]);
   console.log('Groq account output cap, configuration and smaller caller budgets passed');
+
+  process.env.AI_REQUEST_TIMEOUT_MS='2000';process.env.AI_PROVIDER_TIMEOUT_MS='300';
+  ai=router();let rateCalls=0;const started=Date.now();
+  global.fetch=async()=>++rateCalls===1?{ok:false,status:429,json:async()=>({error:{message:'Rate limit reached. Please try again in 0.01s.'}})}:success();
+  await ai.complete(request);assert.equal(rateCalls,2);assert.ok(Date.now()-started>=100,'honors retry delay with margin');
+  ai=router();rateCalls=0;global.fetch=async()=>{rateCalls++;return {ok:false,status:429,json:async()=>({error:{message:'Expected output tokens exceed limit. Please try again in 0.01s.'}})};};
+  await assert.rejects(ai.complete(request),e=>e.code==='AI_QUOTA');assert.equal(rateCalls,1,'oversized requests are not retried');
+  ai=router();rateCalls=0;global.fetch=async()=>{rateCalls++;return {ok:false,status:429,json:async()=>({error:{message:'Please try again in 0.01s.'}})};};
+  await assert.rejects(ai.complete(request),e=>e.code==='AI_QUOTA');assert.equal(rateCalls,2,'at most one rate-limit retry');
+  ai=router();let active=0,peak=0;
+  global.fetch=async()=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,10));active--;return success();};
+  await Promise.all([ai.complete(request),ai.complete(request),ai.complete(request)]);assert.equal(peak,1,'requests are serialized');
+  console.log('Provider delay, oversized-request exclusion, bounded retries and serialized queue passed');
+
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   global.fetch = originalFetch;
   for (const name of names) {

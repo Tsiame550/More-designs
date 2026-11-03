@@ -41,6 +41,19 @@ async function withDeadline(run, ms) {
   finally { clearTimeout(timer); }
 }
 
+// Retry only explicit, short rate-limit windows, never billing or oversized requests.
+function retryDelay(upstream, message) {
+  if (/expected output tokens exceed|requested.*exceed|insufficient|payment required|credit balance/i.test(message)) return null;
+  const header = upstream.headers?.get?.('retry-after');
+  if (header) {
+    const seconds = Number(header);
+    const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
+    if (Number.isFinite(ms) && ms >= 0) return ms + 100;
+  }
+  const match = /try again in\s+([\d.]+)\s*(ms|s|seconds?|minutes?|m)\b/i.exec(message);
+  return match ? Number(match[1]) * (/^m(?!s)/i.test(match[2]) ? 60000 : match[2] === 'ms' ? 1 : 1000) + 100 : null;
+}
+
 function geminiConfigured() {
   return !!String(process.env.GEMINI_API_KEY || '').trim();
 }
@@ -193,7 +206,7 @@ async function completeGemini(opts) {
     const msg = (data.error && data.error.message) || ('Gemini error ' + upstream.status);
     const err = new Error(msg);
     err.status = upstream.status === 429 ? 429 : (upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
-    if (upstream.status === 429) err.code = 'AI_QUOTA';
+    if (upstream.status === 429) { err.code = 'AI_QUOTA'; err.retryAfterMs = retryDelay(upstream, msg); }
     throw err;
   }
   const text = textFromGemini(data);
@@ -240,7 +253,7 @@ async function completeGroq(opts) {
     const msg = (data.error && data.error.message) || ('Groq error ' + upstream.status);
     const err = new Error(msg);
     err.status = upstream.status === 429 ? 429 : (upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
-    if (upstream.status === 429) err.code = 'AI_QUOTA';
+    if (upstream.status === 429) { err.code = 'AI_QUOTA'; err.retryAfterMs = retryDelay(upstream, msg); }
     throw err;
   }
   const text = String(textFromOpenAi(data) || '').trim();
@@ -252,7 +265,7 @@ async function completeGroq(opts) {
   return { text: text, model: GROQ_MODEL, provider: 'groq', finish_reason: data.choices && data.choices[0] && data.choices[0].finish_reason };
 }
 
-async function complete(opts) {
+async function completeNow(opts, deadline) {
   opts = opts || {};
   const mapped = mapOpenAiMessages(opts.system, opts.messages);
   const chain = providerChain(mapped.sawImage);
@@ -263,7 +276,7 @@ async function complete(opts) {
   }
   let lastErr = null;
   const failures = [];
-  const deadline = Date.now() + duration('AI_REQUEST_TIMEOUT_MS', 45000);
+  const retried = new Set();
   for (let i = 0; i < chain.length; i++) {
     const name = chain[i];
     if ((unavailableUntil.get(name) || 0) > Date.now()) { failures.push(failureReasons.get(name) || name + ": cooling down"); continue; }
@@ -279,6 +292,15 @@ async function complete(opts) {
     } catch (err) {
       lastErr = err;
       if (!isRetryable(err)) throw err;
+      const delay = err.retryAfterMs;
+      if (err.status === 429 && delay != null && !retried.has(name) && delay <= duration('AI_RATE_LIMIT_MAX_WAIT_MS', 10000) && Date.now() + delay + 1000 < deadline) {
+        retried.add(name);
+        unavailableUntil.set(name, Date.now() + delay);
+        console.warn('[aiRouter] ' + name + ' rate-limited; waiting ' + Math.ceil(delay / 1000) + 's before one retry');
+        await new Promise(resolve => setTimeout(resolve, delay));
+        i--; continue;
+      }
+
       const summary = failureSummary(name, err); failures.push(summary); failureReasons.set(name, summary);
       if (isRetryable(err)) unavailableUntil.set(name, Date.now() + duration('AI_PROVIDER_COOLDOWN_MS', 60000));
       const more = i < chain.length - 1 && isRetryable(err);
@@ -287,6 +309,21 @@ async function complete(opts) {
     }
   }
   throw unavailableError(lastErr, failures);
+}
+
+// One in-flight text/design request per server process, bounded by its original deadline.
+let queue = Promise.resolve();
+let queued = 0;
+function complete(opts) {
+  if (queued >= 8) return Promise.reject(Object.assign(new Error('AI has several requests waiting. Please try again shortly.'), {status:429,code:'AI_QUEUE_FULL'}));
+  const deadline = Date.now() + duration('AI_REQUEST_TIMEOUT_MS', 45000);
+  queued++;
+  const result = queue.then(() => {
+    if (Date.now() >= deadline) throw Object.assign(new Error('AI request expired while waiting. Please try again shortly.'), {status:504,code:'AI_TIMEOUT'});
+    return completeNow(opts, deadline);
+  });
+  queue = result.catch(() => {}).finally(() => { queued--; });
+  return result;
 }
 
 async function generateImage(opts) {
