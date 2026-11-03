@@ -10,6 +10,12 @@ Plans are staged on a copy. Locked layers, invalid properties, bad geometry, uns
 
 Successful edit reports are generated from verified tool receipts, not the model's past-tense claims. Provider, validation, or resource errors leave the prior canvas in place. Undo/redo uses the editor's normal history and saving uses normal dirty state.
 
+## Incomplete-plan recovery
+
+Complete flat element lists are normalized into native tool actions. Malformed JSON, missing actions, output truncation, and invalid plan properties receive up to two model repair requests with validation feedback. Partial plans never reach the canvas. Provider failures, locked objects, and ambiguous targets still stop without changing the page. Provider completion metadata identifies output truncation; the Groq response ceiling now matches the agent’s 8192-token request.
+
+Login designs can use native email/password inputs and textareas. Nested form controls mount in the live canvas alongside the 2D overlay and export as HTML controls. This creates the editable interface; connecting authentication still requires an application backend.
+
 ## Freestyle design
 
 The model chooses the composition rather than cycling through `RECIPES`, `REDESIGN_LAYOUTS`, or template fallback pages. Its prompt includes recent geometry, the brief, available assets, and a unique request nonce. Structural signatures ignore wording and colors. A candidate that substantially repeats the current/recent structure is sent back for a different composition, up to three rejected candidates. If the model continues to repeat itself, the existing design is kept and an error is reported. This bounds requests without introducing a fixed design cycle. It cannot guarantee artistic quality from a particular model.

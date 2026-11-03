@@ -1235,6 +1235,9 @@ const Canvas = (function () {
       return; // image: skip text rendering
     }
 
+    // Nested form controls use the same renderer as top-level controls.
+    if (window.Forms && Forms.isFormType(child.type)) { Forms.renderFormElement(childDom, child); return; }
+
     // Text
     if (child.text) {
       childDom.style.display        = 'flex';
@@ -1500,6 +1503,19 @@ const Canvas = (function () {
       }
       inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;clip-path:none !important;opacity:1 !important;';
       inner.innerHTML = '';
+      // The 2D overlay skips form controls. Mount their live DOM even inside cards/groups.
+      if (window.Forms && el.children && el.children.length) {
+        const containsForms = children => (children || []).some(child => Forms.isFormType(child.type) || containsForms(child.children));
+        const mountForms = (host, children) => (children || []).forEach(child => {
+          if (child.visible === false || (!Forms.isFormType(child.type) && !containsForms(child.children))) return;
+          const box = document.createElement('div'); box.dataset.childId = child.id;
+          Object.assign(box.style, { position:'absolute', left:(child.x||0)+'px', top:(child.y||0)+'px', width:child.width+'px', height:child.height+'px', transform:'rotate('+(child.rotation||0)+'deg)', transformOrigin:'center', opacity:String((child.opacity??100)/100), pointerEvents:'none' });
+          host.appendChild(box);
+          if (Forms.isFormType(child.type)) { const content=document.createElement('div');box.appendChild(content);Forms.mountOnCanvas(content,child,State.get('viewMode')==='proto'); }
+          else mountForms(box,child.children);
+        });
+        mountForms(inner, el.children);
+      }
       const inPenEdit = State.get('tool') === 'pen-edit'
         && State.get('selectedElementId') === el.id
         && el.type === 'pen';

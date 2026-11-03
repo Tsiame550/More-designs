@@ -81,7 +81,7 @@ router.post('/messages', optionalAuth, requireAiAccess, async (req, res) => {
 
   try {
     const out = await aiRouter.complete({ system: system, messages: messages, max_tokens: max_tokens });
-    res.json({ text: out.text, model: out.model, provider: out.provider });
+    res.json({ text: out.text, model: out.model, provider: out.provider, finish_reason: out.finish_reason });
   } catch (err) {
     console.error('[ai] Proxy failed:', err.message);
     res.status(err.status || 502).json({ error: err.message || 'AI proxy request failed', code: err.code });

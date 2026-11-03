@@ -190,7 +190,7 @@ async function completeGemini(opts) {
     err.status = 502;
     throw err;
   }
-  return { text: text, model: model, provider: 'gemini' };
+  return { text: text, model: model, provider: 'gemini', finish_reason: data.candidates && data.candidates[0] && data.candidates[0].finishReason };
 }
 
 async function completeGroq(opts) {
@@ -216,7 +216,7 @@ async function completeGroq(opts) {
     body: JSON.stringify({
       model: GROQ_MODEL,
       messages: mapped.messages,
-      max_tokens: Math.min(Number(opts.max_tokens) || 2048, 4096),
+      max_tokens: Math.min(Number(opts.max_tokens) || 2048, 8192),
       temperature: 0.7,
     }),
   });
@@ -234,7 +234,7 @@ async function completeGroq(opts) {
     err.status = 502;
     throw err;
   }
-  return { text: text, model: GROQ_MODEL, provider: 'groq' };
+  return { text: text, model: GROQ_MODEL, provider: 'groq', finish_reason: data.choices && data.choices[0] && data.choices[0].finish_reason };
 }
 
 async function complete(opts) {
