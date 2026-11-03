@@ -44,6 +44,13 @@ const success = () => ({ ok: true, json: async () => ({ choices: [{ message: { c
 
   ai = router();
   global.fetch = async url => url.includes('googleapis')
+    ? { ok:false,status:429,json:async()=>({error:{message:'Check billing credit balance'}}) }
+    : new Promise(()=>{});
+  await assert.rejects(ai.complete(request),error=>error.code==='AI_TIMEOUT' && /gemini: billing or credit limit/.test(error.message) && /groq: request timed out/.test(error.message));
+  console.log('Mixed billing and timeout failures retain both provider reasons');
+
+  ai = router();
+  global.fetch = async url => url.includes('googleapis')
     ? { ok: true, json: () => new Promise(() => {}) }
     : success();
   assert.strictEqual((await ai.complete(request)).provider, 'groq', 'deadline includes stalled response bodies');

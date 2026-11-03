@@ -9,6 +9,19 @@ const cloudflareAi = require('./cloudflareAi');
 const GEMINI_MODEL = process.env.GEMINI_AI_MODEL || 'gemini-3.8-flash';
 const GROQ_MODEL = process.env.GROQ_AI_MODEL || 'qwen/qwen3.8-27b';
 const unavailableUntil = new Map();
+const failureReasons = new Map();
+function failureSummary(name, error) {
+  const message = String(error.message || "");
+  const reason = /billing|credit|payment|balance|spend limit/i.test(message) ? "billing or credit limit"
+    : error.status === 429 || error.code === "AI_QUOTA" ? "quota or rate limit"
+    : error.code === "AI_TIMEOUT" ? "request timed out"
+    : /high demand|overload/i.test(message) ? "high demand" : "temporarily unavailable";
+  return name + ": " + reason;
+}
+function unavailableError(error, failures) {
+  const result = Object.assign(new Error("AI could not complete this request. " + [...new Set(failures)].join("; ") + ". Your design is unchanged. Check provider billing/quota if listed, or retry shortly."), { status: error?.status || 503, code: error?.code || "AI_UNAVAILABLE" });
+  return result;
+}
 function duration(name, fallback) {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0 ? value : fallback;
@@ -247,10 +260,11 @@ async function complete(opts) {
     throw err;
   }
   let lastErr = null;
+  const failures = [];
   const deadline = Date.now() + duration('AI_REQUEST_TIMEOUT_MS', 45000);
   for (let i = 0; i < chain.length; i++) {
     const name = chain[i];
-    if ((unavailableUntil.get(name) || 0) > Date.now()) continue;
+    if ((unavailableUntil.get(name) || 0) > Date.now()) { failures.push(failureReasons.get(name) || name + ": cooling down"); continue; }
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
     try {
@@ -262,13 +276,15 @@ async function complete(opts) {
       }, Math.min(remaining, duration('AI_PROVIDER_TIMEOUT_MS', 15000)));
     } catch (err) {
       lastErr = err;
+      if (!isRetryable(err)) throw err;
+      const summary = failureSummary(name, err); failures.push(summary); failureReasons.set(name, summary);
       if (isRetryable(err)) unavailableUntil.set(name, Date.now() + duration('AI_PROVIDER_COOLDOWN_MS', 60000));
       const more = i < chain.length - 1 && isRetryable(err);
-      if (!more) throw err;
+      if (!more) throw unavailableError(err, failures);
       console.warn('[aiRouter] ' + name + ' failed (' + (err.message || err.status) + '), trying next…');
     }
   }
-  throw lastErr || Object.assign(new Error('AI providers are temporarily busy. Please try again in a minute.'), { status: 503, code: 'AI_UNAVAILABLE' });
+  throw unavailableError(lastErr, failures);
 }
 
 async function generateImage(opts) {
