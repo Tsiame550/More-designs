@@ -9,6 +9,10 @@ const root = path.resolve(__dirname, '..');
 const files = new Map(), assets = new Map(), kits = [], versions = new Map();
 const initial = catalog.create('blank'); initial.pages[0].width = 600; initial.pages[0].height = 600;
 initial.pages[0].blocks = ['a','b','c'].map((id, index) => ({ id, type: 'headline', layerName: id.toUpperCase(), text: ['Alpha','Beta','Gamma'][index], x: [40,170,340][index], y: 60, width: 90, height: 42, fontSize: 20, fontWeight: 400, fontFamily: 'Arial, sans-serif', lineHeight: 1.2, color: '#20211e', zIndex: index + 1 }));
+if(process.env.STUDIO_TYPING_ONLY){
+  for(let i=0;i<120;i++)initial.pages[0].blocks.push({...initial.pages[0].blocks[0],id:'extra-'+i,text:'Supporting copy '+i,y:220+i*45});
+  for(let i=1;i<6;i++)initial.pages.push(JSON.parse(JSON.stringify({...initial.pages[0],id:'page-'+i})));
+}
 files.set('project', { id: 'project', name: 'Workbench test', kind: 'studio', data: initial, revision: 1 });
 let sequence = 0, forceConflict = false,aiImageEnabled=false;const generatedRequests=[];
 const mediaRequests=[];const mediaSvg=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#d9c8ae"/><circle cx="300" cy="280" r="120" fill="#7b9180"/></svg>');
@@ -75,6 +79,35 @@ const server = http.createServer(async (req, res) => {
     const waitSaved = () => page.waitForFunction(() => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(node => parseFloat(node.style.left));
+    if(process.env.STUDIO_TYPING_ONLY){
+      await selectLayer('a');
+      const field=page.locator('#prop-text');await field.focus();
+      await page.evaluate(()=>{window.typingField=document.querySelector('#prop-text');window.typingNeighbor=document.querySelector('#page-stage [data-id="b"]');});
+      await field.fill('Immediate text');
+      await page.waitForFunction(()=>document.querySelector('#page-stage [data-id="a"]').textContent.includes('Immediate text'));
+      assert.equal(await page.evaluate(()=>document.activeElement===window.typingField&&window.typingNeighbor===document.querySelector('#page-stage [data-id="b"]')),true,'typing retains focus and other canvas layers');
+      await field.pressSequentially(' updates',{delay:15});
+      await page.waitForFunction(()=>document.querySelector('#page-stage [data-id="a"]').textContent.includes('Immediate text updates'));
+      await field.blur();await waitSaved();
+      const savedText=()=>files.get('project').data.pages[0].blocks.find(b=>b.id==='a').text;
+      assert.equal(savedText(),'Immediate text updates');
+      await page.locator('#btn-undo').click();await waitSaved();assert.equal(savedText(),'Alpha');
+      await page.locator('#btn-redo').click();await waitSaved();assert.equal(savedText(),'Immediate text updates');
+      await selectLayer('a');await page.locator('#prop-text').focus();
+      await page.evaluate(()=>{const f=document.querySelector('#prop-text');f.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));f.value='日本語';f.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));});
+      assert.equal(await page.locator('#page-stage [data-id="a"]').textContent(),'Immediate text updates');
+      await page.evaluate(()=>document.querySelector('#prop-text').dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
+      await page.waitForFunction(()=>document.querySelector('#page-stage [data-id="a"]').textContent.includes('日本語'));
+      await page.locator('#prop-text').press('Control+s');await waitSaved();assert.equal(savedText(),'日本語');
+      await page.locator('#page-stage [data-id="a"]').dblclick();
+      await page.locator('.inline-editor').fill('Cancelled');await page.locator('.inline-editor').press('Escape');
+      assert.equal(await page.locator('#page-stage [data-id="a"]').textContent(),'日本語');
+      await page.locator('#page-stage [data-id="a"]').dblclick();
+      await page.locator('.inline-editor').fill('Inline saved');await page.locator('.inline-editor').press('Control+Enter');await waitSaved();assert.equal(savedText(),'Inline saved');
+      await page.locator('#btn-undo').click();await waitSaved();assert.equal(savedText(),'日本語','inline typing creates one undo step');
+      await page.reload();await page.locator('#page-stage [data-id="a"]').waitFor();assert.equal(await page.locator('#page-stage [data-id="a"]').textContent(),'日本語');
+      assert.deepEqual(errors,[]);console.log('Typing: live canvas updates in a 738-layer document, retained focus and neighboring nodes, grouped undo/redo, IME composition, immediate save, inline cancel/commit and reload passed');return;
+    }
     if(process.env.STUDIO_MOBILE){
       const a=page.locator('#page-stage [data-id="a"]'),rect=await a.boundingBox(),startX=rect.x+rect.width/2,startY=rect.y+rect.height/2,before=await x('a');const cdp=await context.newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:startX,y:startY}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:startX+24,y:startY+20}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await waitSaved();assert.ok(await x('a')>before,'real touch input drags artwork');await page.locator('#btn-undo').click();await waitSaved();assert.equal(await x('a'),before);
       await page.locator('#btn-close-properties').click();await page.locator('[data-tab="templates"]').click();await page.locator('#workflow-start-guide').click();const guide=page.getByRole('dialog',{name:'Create a marketing campaign'});assert.ok(await guide.isVisible());const bounds=await guide.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=391);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,'phone layout has no horizontal document overflow');await guide.locator('[data-guide-next]').tap();await guide.locator('[data-guide-headline]').fill('Touch friendly');await guide.locator('[data-guide-back]').tap();await guide.locator('[data-guide-next]').tap();assert.equal(await guide.locator('[data-guide-headline]').inputValue(),'Touch friendly');if(process.env.STUDIO_MOBILE_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_MOBILE_SCREENSHOT});assert.deepEqual(errors,[]);console.log('Mobile: real touch drag/undo, responsive guide, preserved fields, and viewport bounds passed');return;

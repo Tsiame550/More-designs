@@ -921,13 +921,31 @@
       startInlineEdit(node, b);
     }
 
+    let finishInline=null;
+    function updateTextBlock(blk) {
+      const old = nodeById.get(blk.id) || [...stageEl.querySelectorAll('.block')].find(n => n.dataset.id === blk.id);
+      if (!old) return;
+      const template = document.createElement('template');
+      template.innerHTML = renderBlockHtml(blk, {
+        doc: config.getDoc ? config.getDoc() : null, page: getPage(),
+        selectedIds: getSelectedIds(), selectedId: getSelectedIds()[0],
+      });
+      const next = template.content.firstElementChild;
+      if (!next) return;
+      old.replaceWith(next); nodeById.set(blk.id, next);
+      next.addEventListener('mousedown', onBlockMouseDown);
+      next.addEventListener('dblclick', onBlockDblClick);
+    }
     function startInlineEdit(node, b) {
+      if(finishInline)finishInline(true);
+      let finished=false;
       const overlay = document.createElement('div');
       overlay.className = 'inline-editor';
       overlay.contentEditable = 'true';
       overlay.spellcheck = b.spellCheck !== false;
       overlay.textContent = b.text || '';
       overlay.style.cssText = node.style.cssText;
+      if(global.StudioTextMaterials&&StudioTextMaterials.settings(b)){overlay.style.cssText+=';'+StudioTextMaterials.css(b);overlay.style.caretColor=b.color&&b.color!=='transparent'?b.color:'#27262b';}
       overlay.style.border = '2px solid var(--accent,#000000)';
       overlay.style.outline = 'none';
       overlay.style.cursor = 'text';
@@ -950,16 +968,17 @@
       sel.addRange(range);
 
       function finish(save) {
+        if(finished)return;finished=true;finishInline=null;
         const text = overlay.innerText;
-        overlay.remove();
-        node.style.visibility = '';
-        if (save) {
-          b.text = text;
-          if (config.onHistoryPush) config.onHistoryPush();
-          config.onBlockChange && config.onBlockChange(b, true);
+        overlay.remove();node.style.visibility = '';
+        if (save&&text!==String(b.text||'')) {
+          if(config.onTextCommit)config.onTextCommit(b,text);
+          else{b.text=text;if(config.onHistoryPush)config.onHistoryPush();config.onBlockChange&&config.onBlockChange(b,true);}
         }
       }
+      finishInline=finish;
       overlay.addEventListener('keydown', function (ev) {
+        if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='s'){ev.preventDefault();finish(true);if(config.onSave)config.onSave();}
         if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
         if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); finish(true); }
         ev.stopPropagation();
@@ -982,6 +1001,7 @@
     return {
       bindBlocks: bindBlocks,
       syncSelection: syncSelectionChrome,
+      updateTextBlock,finishEditing:save=>{if(finishInline)finishInline(save);},
       destroy: function () {
         stageEl.removeEventListener('mousedown', onStageMouseDown);
         if (guidesEl) guidesEl.remove();

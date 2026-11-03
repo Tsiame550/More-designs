@@ -7,6 +7,7 @@
   function mount(app) {
     const $ = id => document.getElementById(id);
     let exportPreferenceFile=null,exportOutsideTouched=false;
+    let checkTimer=null;
     let frame = 0, issues = [], versionsFile = '', kitsLoaded = false, kits = [], cropDialog = null;
     const imageSizes = new Map(), expandedSections = new Set();
     function rememberSections() { $('props').querySelectorAll('details[data-studio-extension]').forEach(node => { const title = node.querySelector('summary').textContent; if (node.open) expandedSections.add(title); else expandedSections.delete(title); }); }
@@ -153,8 +154,8 @@
       host.remove(); return found;
     }
     function scheduleChecks() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
+      clearTimeout(checkTimer);cancelAnimationFrame(frame);
+      checkTimer=setTimeout(()=>{if(document.activeElement?.matches('#prop-text,.inline-editor'))return;frame = requestAnimationFrame(() => {
         if (!doc()) return;
         issues = F.productionChecks(doc()).concat(measureText(doc(), false));
         $('studio-checks').textContent = issues.length ? issues.length + (issues.length === 1 ? ' check' : ' checks') : 'Checks';
@@ -164,7 +165,7 @@
           const node = [...document.querySelectorAll('#page-stage .block')].find(node => node.dataset.id === issue.block);
           if (node) { const badge = document.createElement('button'); badge.className = 'studio-overflow-warning'; badge.textContent = 'Text overflow'; badge.title = 'Increase the frame size or reduce the font size'; badge.onclick = event => { event.stopPropagation(); app.select([issue.block]); app.render(); }; node.appendChild(badge); }
         });
-      });
+      });},250);
     }
     async function allChecks() {
       if (!doc()) return [];
@@ -345,7 +346,7 @@
     $('studio-download-backup').onclick = () => {
       if (!doc()) return; const blob = new Blob([JSON.stringify(doc(), null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'studio-design-backup.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     };
-    return { render, rememberSections, conflict, exportSettings,reviewExportBounds, checks: allChecks };
+    return { render, rememberSections, conflict, exportSettings,reviewExportBounds,textChanged:scheduleChecks, checks: allChecks };
   }
   global.StudioWorkbench = { mount };
 })(typeof window !== 'undefined' ? window : globalThis);

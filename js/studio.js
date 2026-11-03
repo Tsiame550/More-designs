@@ -21,6 +21,50 @@
     }
     return response;
   }
+  // Keep keystrokes local to one layer; snapshot and save only after a pause.
+  let textEdit = null, textEditTimer = null, textPaintFrame = null, textSettleTimer = null;
+  const textPaints = new Map();
+  function paintTextChanges() {
+    if (textPaintFrame) { cancelAnimationFrame(textPaintFrame); textPaintFrame = null; }
+    for (const item of textPaints.values()) {
+      if (item.doc === doc && item.page === currentPage() && binding) binding.updateTextBlock(item.block);
+    }
+    textPaints.clear();
+  }
+  function settleTextChanges() {
+    clearTimeout(textSettleTimer);
+    textSettleTimer = setTimeout(() => {
+      if (textEdit) return;
+      renderPageList(); renderLayers();
+      if (workbench) workbench.textChanged();
+    }, 100);
+  }
+  function flushTextEdit() {
+    clearTimeout(textEditTimer); textEditTimer = null; paintTextChanges();
+    if (!textEdit) return;
+    const edit = textEdit; textEdit = null;
+    if (edit.doc !== doc || !edit.page.blocks.includes(edit.block)) return;
+    pushHistory(); scheduleSave(); settleTextChanges();
+  }
+  function previewText(block, value) {
+    const page = currentPage();
+    if (!page || !page.blocks.includes(block) || StudioLayers.layerState(page, block).locked || block.text === value) return;
+    if (textEdit && textEdit.block !== block) flushTextEdit();
+    if (!textEdit) textEdit = { doc, page, block };
+    block.text = value; dirty = true; clearTimeout(timer); clearTimeout(textSettleTimer);
+    status(navigator.onLine === false ? 'Offline · draft kept in this browser' : 'Editing text…');
+    textPaints.set(block.id, { doc, page, block });
+    if (!textPaintFrame) textPaintFrame = requestAnimationFrame(paintTextChanges);
+    const field = $('prop-text');
+    if (field && field.dataset.blockId === block.id && field !== document.activeElement) field.value = value;
+    clearTimeout(textEditTimer); textEditTimer = setTimeout(flushTextEdit, 600);
+  }
+  function flushActiveText() {
+    if (binding?.finishEditing) binding.finishEditing(true);
+    const field = $('prop-text'), block = selectedBlock();
+    if (field === document.activeElement && block && field?.dataset.blockId === block.id) previewText(block, field.value);
+    flushTextEdit();
+  }
   function rememberDraft() {
     if (!fileId || !doc || !dirty) return;
     try { localStorage.setItem('studio-draft:' + fileId, JSON.stringify({ doc, revision, name: $('doc-title').value })); draftStorageFailed = false; } catch (_) { draftStorageFailed = true; status('Recovery storage full. Download a backup from History.'); }
@@ -35,6 +79,7 @@
   }
   function scheduleSave() { dirty = true; rememberDraft(); clearTimeout(timer); if (!conflicted) { if (!draftStorageFailed) status(navigator.onLine === false ? 'Offline · draft kept in this browser' : 'Saving…'); if (navigator.onLine !== false) timer = setTimeout(save, 900); } }
   function save() {
+    flushActiveText();
     if (activeSave) return activeSave.then(result => result && dirty && !conflicted ? save() : result);
     activeSave = performSave().finally(() => { activeSave = null; });
     return activeSave;
@@ -61,11 +106,13 @@
   }
   function commit() {
     if (!doc) return;
+    flushActiveText();
     let blockedLink=false;if(window.StudioCompositing)doc.pages.forEach(page=>{if(StudioCompositing.sync(page,page===currentPage()?selected:[]))blockedLink=true;});
     doc.pages.forEach(StudioLayers.syncGroupBounds);
     pushHistory(); render(); scheduleSave();if(blockedLink)status('Unlock all linked copies to move them. Photos stayed aligned.');
   }
   function undo(direction) {
+    flushActiveText();
     const next = historyIndex + direction;
     if (next < 0 || next >= history.length) return;
     historyIndex = next; doc = JSON.parse(history[next]);
@@ -106,7 +153,8 @@
       getSelectedIds: () => selected, getSelectedId: () => selected[0], getZoom: () => zoom, getSnapEnabled: () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: () => 1,
       isPageEditLocked: () => false, getTool: () => 'select',
       onSelect: (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
-      onHistoryPush: pushHistory, onDragEnd: commit,
+      onHistoryPush: pushHistory, onDragEnd: commit,onSave:save,
+      onTextCommit:(block,text)=>{previewText(block,text);flushTextEdit();},
       onBlockChange: (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
     });
   }
@@ -188,7 +236,15 @@
       '<details class="property-section"><summary>Position &amp; size</summary><div class="field-row">' + field('X', 'x', Math.round(block.x)) + field('Y', 'y', Math.round(block.y)) + field('Width', 'width', Math.round(block.width)) + field('Height', 'height', Math.round(block.height)) + '</div></details>' +
       '<details class="property-section"><summary>Layer details</summary>' + field('Layer name', 'layerName', StudioLayers.layerDisplayName(block, StudioData.blockLabel), 'text') + '<div class="property-actions"><button id="prop-duplicate">Duplicate</button><button id="prop-delete">Delete</button><button id="prop-lock">' + (block.locked ? 'Unlock' : 'Lock') + '</button></div></details>';
     $('props').querySelectorAll('input,textarea').forEach(input => { input.disabled = state.locked; });
-    const text = $('prop-text'); if (text) text.addEventListener('change', () => patch({ text: text.value }));
+    const text = $('prop-text'); if (text) {
+      text.dataset.blockId=block.id;let composing=false;
+      text.addEventListener('input',event=>{if(!composing&&!event.isComposing)previewText(block,text.value);});
+      text.addEventListener('compositionstart',()=>{composing=true;clearTimeout(textEditTimer);clearTimeout(timer);});
+      text.addEventListener('compositionend',()=>{composing=false;previewText(block,text.value);});
+      text.addEventListener('change',()=>{previewText(block,text.value);flushTextEdit();});
+      text.addEventListener('blur',()=>{previewText(block,text.value);flushTextEdit();settleTextChanges();});
+      text.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save();}});
+    }
     $('props').querySelectorAll('[data-prop]').forEach(input => input.addEventListener('change', () => {
       const key = input.dataset.prop;
       let value = ['number', 'range'].includes(input.type) ? Number(input.value) : input.value;
@@ -256,6 +312,7 @@
   }
   $('page-list').addEventListener('click',event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render();fit();});
   function render() {
+    flushActiveText();
     renderCanvas(); renderProps(); renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
     renderPageList();
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
@@ -377,6 +434,7 @@
     currentPage().width = Math.round(width); currentPage().height = Math.round(height); commit(); fit();
   }
   async function load(id, options) {
+    flushActiveText();
     options = options || {};openingDesign=true;templates();
     if (window.moreLoad) moreLoad.boot(null, 'Opening design…');
     try {
@@ -497,6 +555,7 @@
     return previous;
   }
   function replaceDocument(next) {
+    flushActiveText();
     if (!next || !Array.isArray(next.pages) || !next.pages.length) throw new Error('This backup has no design pages.');
     doc = StudioData.normalizeDocument(JSON.parse(JSON.stringify(next))); doc.product = 'studio';
     pageId = doc.pages[0].id; selected = []; commit(); fit();
@@ -519,6 +578,8 @@
     select: (ids, id) => { if (id) pageId = id; selected = ids; },
     reloadServer: () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });
+  window.addEventListener('pagehide',flushActiveText);
+  window.addEventListener('beforeunload',flushActiveText);
   window.addEventListener('online', () => { if (dirty && !conflicted) save(); });
   templates(); render(); loadPublishedTemplates();
   const match = location.hash.match(/file=([^&]+)/); if (match) load(decodeURIComponent(match[1]));
