@@ -202,10 +202,12 @@
 
   function effectiveBlocks(blocks) {
     const page = { blocks: blocks };
-    return blocks.map(function (b) {
+    const resolved=blocks.map(function (b) {
       const state = layerState(page, b);
       return Object.assign({}, b, { layerHidden: state.hidden, locked: state.locked });
     });
+    const compositor=global.StudioCompositing||(typeof require==='function'?require('./studio-compositing'):null);
+    return compositor?compositor.resolve(resolved):resolved;
   }
 
   function reindexZ(page) {

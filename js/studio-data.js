@@ -522,7 +522,7 @@
     (doc.textStyles||[]).forEach(style=>{styles.set(style.id,uid('style'));style.id=styles.get(style.id);});
     const scopes=(doc.pages||[]).concat(doc.masters||[]);
     scopes.forEach(p=>{ids.set(p.id,uid('page'));(p.blocks||[]).forEach(b=>ids.set(b.id,uid('blk')));if(p.campaignGroup&&!groups.has(p.campaignGroup))groups.set(p.campaignGroup,uid('campaign'));});
-    scopes.forEach(p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(b=>{b.id=ids.get(b.id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev'].forEach(key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
+    scopes.forEach(p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(b=>{b.id=ids.get(b.id);if(b.photoLink?.id){const key='photo:'+b.photoLink.id;if(!groups.has(key))groups.set(key,uid('photo-link'));b.photoLink.id=groups.get(key);}if(b.generatedText?.sourceLayerId)b.generatedText.sourceLayerId=ids.get(b.generatedText.sourceLayerId)||null;if(b.adjustmentTargets)b.adjustmentTargets=b.adjustmentTargets.map(id=>ids.get(id)||id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev','clipTo'].forEach(key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
     return normalizeDocument(doc);
   }
 
@@ -649,6 +649,8 @@
   function cloneBlock(source, offset) {
     const c = JSON.parse(JSON.stringify(source));
     c.id = uid('blk');
+    delete c.photoLink;
+    delete c._clipMask;
     c.x = (c.x || 0) + (offset && offset.x != null ? offset.x : 16);
     c.y = (c.y || 0) + (offset && offset.y != null ? offset.y : 16);
     return c;
@@ -973,6 +975,7 @@
           blocks.push(Object.assign({}, mb, {
             id: 'master-' + mb.id,
             parentId: mb.parentId ? 'master-' + mb.parentId : null,
+          clipTo:mb.clipTo?'master-'+mb.clipTo:null,adjustmentTargets:(mb.adjustmentTargets||[]).map(id=>'master-'+id),
             fromMaster: true,
             locked: true,
             zIndex: (mb.zIndex || 1) - 100,

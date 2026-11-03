@@ -61,8 +61,9 @@
   }
   function commit() {
     if (!doc) return;
+    let blockedLink=false;if(window.StudioCompositing)doc.pages.forEach(page=>{if(StudioCompositing.sync(page,page===currentPage()?selected:[]))blockedLink=true;});
     doc.pages.forEach(StudioLayers.syncGroupBounds);
-    pushHistory(); render(); scheduleSave();
+    pushHistory(); render(); scheduleSave();if(blockedLink)status('Unlock all linked copies to move them. Photos stayed aligned.');
   }
   function undo(direction) {
     const next = historyIndex + direction;

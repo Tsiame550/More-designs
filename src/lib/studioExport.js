@@ -61,6 +61,7 @@ function getEffectiveBlocks(page, doc) {
         blocks.push(Object.assign({}, mb, {
           id: 'master-' + mb.id,
           parentId: mb.parentId ? 'master-' + mb.parentId : null,
+          clipTo:mb.clipTo?'master-'+mb.clipTo:null,adjustmentTargets:(mb.adjustmentTargets||[]).map(id=>'master-'+id),
           fromMaster: true,
           zIndex: (mb.zIndex || 1) - 100,
         }));

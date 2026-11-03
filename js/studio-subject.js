@@ -41,10 +41,15 @@
   const result={dataUrl,originalDataUrl:dataUrl,width:image.naturalWidth,height:image.naturalHeight,alphaWidth:w,alphaHeight:h,model:'u2netp-1',radius:4,shift:0};
   cache.set(src,result);while(cache.size>3)cache.delete(cache.keys().next().value);return structuredClone(result);
  }
- async function refine(src,mask,radius,shift){
+ async function refine(src,mask,radius,shift,contrast=0){
   const [image,matte]=await Promise.all([moreImageOps.loadImage(src),moreImageOps.loadImage(mask.originalDataUrl||mask.dataUrl)]),w=matte.naturalWidth,h=matte.naturalHeight;
   const c=canvas(w,h),ctx=c.getContext('2d');ctx.drawImage(matte,0,0);const data=ctx.getImageData(0,0,w,h).data,alpha=new Uint8ClampedArray(w*h);for(let i=0;i<alpha.length;i++)alpha[i]=data[i*4+3];ctx.clearRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);const rgba=ctx.getImageData(0,0,w,h).data;
-  return Object.assign({},mask,{radius,shift,dataUrl:alphaCanvas(guided(rgba,alpha,w,h,radius,shift),w,h).toDataURL('image/png')});
+  const refined=guided(rgba,alpha,w,h,radius,shift),strength=Math.max(0,Math.min(100,Number(contrast)||0));
+  if(strength)for(let i=0;i<refined.length;i++)refined[i]=255*Math.max(0,Math.min(1,(refined[i]/255-.5)*(1+strength/100*3)+.5));
+  return Object.assign({},mask,{radius,shift,contrast:strength,dataUrl:alphaCanvas(refined,w,h).toDataURL('image/png')});
  }
- g.StudioSubject={select,refine,cancel:stop,guided};
+ async function colorMask(src,color,tolerance=35,softness=35){
+  if(!/^#[a-f0-9]{6}$/i.test(color))throw Error('Choose a background color.');const image=await moreImageOps.loadImage(src),scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight)),w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale)),c=canvas(w,h),ctx=c.getContext('2d');ctx.drawImage(image,0,0,w,h);const rgba=ctx.getImageData(0,0,w,h).data,rgb=color.slice(1).match(/../g).map(v=>parseInt(v,16)),alpha=new Uint8ClampedArray(w*h);tolerance=Math.max(0,Math.min(255,Number(tolerance)||0));softness=Math.max(1,Math.min(200,Number(softness)||1));for(let i=0;i<alpha.length;i++){const d=Math.sqrt(rgb.reduce((sum,v,k)=>sum+(v-rgba[i*4+k])**2,0));alpha[i]=rgba[i*4+3]?255*Math.max(0,Math.min(1,(d-tolerance)/softness)):0;}const dataUrl=alphaCanvas(alpha,w,h).toDataURL('image/png');return {dataUrl,originalDataUrl:dataUrl,width:image.naturalWidth,height:image.naturalHeight,alphaWidth:w,alphaHeight:h,model:'color-key',color,tolerance,softness};
+ }
+ g.StudioSubject={select,refine,colorMask,cancel:stop,guided};
 })(typeof window!=='undefined'?window:globalThis);

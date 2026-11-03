@@ -73,7 +73,7 @@
   function wrapImage(b, html) {
     html=colorDefs(b)+html;
     const url = maskUrl(b);
-    return url ? '<div class="studio-composite-mask" style="position:relative;width:100%;height:100%;mask-image:url(&quot;' + esc(url) + '&quot;);-webkit-mask-image:url(&quot;' + esc(url) + '&quot;);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat">' + html + '</div>' : html;
+    [url,b._clipMask].filter(Boolean).forEach(mask=>{html='<div class="studio-composite-mask" style="position:relative;width:100%;height:100%;mask-image:url(&quot;'+esc(mask)+'&quot;);-webkit-mask-image:url(&quot;'+esc(mask)+'&quot;);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat">'+html+'</div>';});return html;
   }
   const api = { num, esc, color, modes, transform, photoGains, adjustPixel, photoFilter, effectCss, maskSvg, maskUrl, wrapImage };
   g.StudioComposite = api; if (typeof module !== 'undefined') module.exports = api;
