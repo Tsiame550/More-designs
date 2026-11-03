@@ -106,15 +106,16 @@
       return '<div style="' + base + '">' + StudioTypography.renderTextContent(rb, doc, []) + '</div>';
     }
     const pageBlocks = page && page.blocks ? page.blocks : [];
-    const inner = rb.textWrap && global.StudioTypography
+    let inner = rb.textWrap && global.StudioTypography
       ? StudioTypography.renderTextContent(rb, doc, pageBlocks)
       : (global.StudioTypography
         ? StudioTypography.formatParagraphs(rb.text, rb.paragraphSpacing, esc)
         : esc(rb.text || ''));
+    if(!rb.textWrap&&global.StudioTextMaterials)inner=StudioTextMaterials.wrap(rb,inner);
     let textExtra = '';
     if (rb.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (rb.fontSize || 10) + 'px;';
     if (rb.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (rb.fontSize || 10) + 'px;';
-    const clip = (rb.textShadowBlur || rb.textStrokeWidth) ? 'overflow:visible' : 'overflow:hidden';
+    const clip = (rb.textShadowBlur || rb.textStrokeWidth || rb.textMaterial) ? 'overflow:visible' : 'overflow:hidden';
     return '<div' + dropClass + ' style="' + base + ';' + esc(textBlockCss(rb, doc)) + ';' + textExtra + 'white-space:' + (rb.textNoWrap ? 'nowrap' : 'pre-wrap') + ';' + clip + '">' + inner + '</div>';
   }
 

@@ -303,7 +303,8 @@
     if (rb.textOnPath) return renderTextOnPath(rb);
     const exclusions = wrapExclusionsHtml(rb, pageBlocks);
     const inner = formatParagraphs(rb.text, rb.paragraphSpacing, esc);
-    return '<div class="text-flow">' + exclusions + inner + '</div>';
+    const html='<div class="text-flow">' + exclusions + inner + '</div>';
+    return global.StudioTextMaterials?StudioTextMaterials.wrap(rb,html):html;
   }
 
   function applyFontPairing(doc, pairingId, page) {

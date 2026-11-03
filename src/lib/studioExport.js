@@ -7,6 +7,7 @@ const StudioLayers = require('../../js/studio-layers');
 
 const StudioFeatures = require('../../js/studio-features');
 const StudioComposite = require('../../js/studio-composite');
+const StudioTextMaterials = require('../../js/studio-text-materials');
 const StudioShapes = require('../../js/studio-shapes');
 
 const MoreEan = require('../../js/ean13.js');
@@ -360,11 +361,11 @@ function blockHtml(b, page) {
       '<textPath href="#' + pid + '">' + esc(b.text || '') + '</textPath></text></svg>';
     return '<div style="' + base + '">' + svg + '</div>';
   }
-  const inner = formatParagraphs(b.text, b.paragraphSpacing);
+  const inner = StudioTextMaterials.wrap(b,formatParagraphs(b.text, b.paragraphSpacing));
   let textExtra = '';
   if (b.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (b.fontSize || 10) + 'px;';
   if (b.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (b.fontSize || 10) + 'px;';
-  const clip = (b.textShadowBlur || b.textStrokeWidth) ? 'overflow:visible' : 'overflow:hidden';
+  const clip = (b.textShadowBlur || b.textStrokeWidth || b.textMaterial) ? 'overflow:visible' : 'overflow:hidden';
   return '<div' + dropClass + spotAttr(b) + ' style="' + base + ';' + esc(textBlockCss(b)) + ';' + textExtra + 'white-space:' + (b.textNoWrap ? 'nowrap' : 'pre-wrap') + ';' + clip + '">' + inner + '</div>';
 }
 

@@ -30,3 +30,14 @@ Four additional art-directed templates demonstrate the actual saved masking feat
 - **Aero / Reflected future**: a floating performance shoe and mirrored reflection shaped by gradient fading, partial mask density, and a soft, low-opacity hide stroke.
 
 These designs reuse the generated source photography from Volumes 01 and 02, with the same provenance. Every mask, photo, shape, headline and effect stays editable. Select a photographic layer and open **Layer mask → Edit brush / polygon mask** to inspect the reveal strokes, inversion, density, feathering and fade settings. The reflection uses a vertical flip; its fade direction follows that transform. Administrators import these as missing drafts through the same action, review the complete artwork and demonstration copy, then explicitly publish.
+
+## Volume 04 / Signature campaigns
+
+Four additional campaigns introduce freshly generated source imagery:
+
+- **Rouge / Silk after dark**: ruby fragrance glass, silk and cherries, cap/masthead intersections, an editable bottle monogram, fine halo and blush studio atmosphere.
+- **Muse / Cobalt couture**: a fictional model in sculptural cobalt satin, large live editorial type and feathered foreground reveal bands.
+- **Stack / Double trouble**: a detailed double-smash food hero, warm layered lighting, native rotated price badge and oversized campaign type.
+- **Frequency / Silver silence**: silver headphones, midnight studio lighting and separate editable vector orbit arcs behind and in front of the product.
+
+`perfume.png`, `fashion.png`, `burger.png` and `headphones.png` are original AI-generated source photographs, preserved as returned by image generation, with transparent backgrounds. The model, products, brand names, offers and prices are fictional demonstration material for administrator review. Their generated provenance is recorded in each photographic layer. Typography and composition are authored in Studio's native document format; no poster text is baked into these sources. The same admin action imports missing designs as drafts and preserves all existing edits and publication states.

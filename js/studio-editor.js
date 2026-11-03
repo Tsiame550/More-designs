@@ -97,7 +97,7 @@
     if (b.hasOverflow) c += ' has-overflow';
     if (b.jumpMarker) c += ' jump-marker';
     if (b.adSlot) c += ' ad-slot';
-    if (rb.textShadowBlur || rb.textStrokeWidth) c += ' type-halo';
+    if (rb.textShadowBlur || rb.textStrokeWidth || rb.textMaterial) c += ' type-halo';
     return c.trim();
   }
 

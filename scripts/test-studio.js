@@ -29,7 +29,7 @@ for (const [id, format] of Object.entries(catalog.FORMATS)) {
   const doc = catalog.create('blank', id);
   assert.equal(doc.pages[0].width, format.width); assert.equal(doc.pages[0].height, format.height); checks++;
 }
-assert.equal(templates.BUILTIN_TEMPLATES.length,11);assert.ok(templates.BUILTIN_TEMPLATES.every(t=>t.content.document.pages[0].blocks.some(b=>b.type==='image'&&b.src.startsWith('/template-assets/studio-art/'))));
+assert.equal(templates.BUILTIN_TEMPLATES.length,15);assert.ok(templates.BUILTIN_TEMPLATES.every(t=>t.content.document.pages[0].blocks.some(b=>b.type==='image'&&b.src.startsWith('/template-assets/studio-art/'))));
 assert.ok(templates.BUILTIN_TEMPLATES.every(t => t.publication_mode === 'design' && t.content.document.product === 'studio'));
 for (const t of templates.BUILTIN_TEMPLATES) {
   assert.equal(templates.publicationError(t.content), '', t.slug + ' satisfies publication rules');
@@ -52,13 +52,19 @@ for (const t of templates.BUILTIN_TEMPLATES) {
 }
 assert.deepEqual(templates.BUILTIN_TEMPLATES.slice(4,7).map(t=>t.content.document.pages.length),[2,2,2]);
 assert.equal(templates.BUILTIN_TEMPLATES[4].content.document.pages[1].height,1920);
-const maskPack=templates.BUILTIN_TEMPLATES.slice(7);assert.equal(maskPack.length,4);
+const maskPack=templates.BUILTIN_TEMPLATES.slice(7,11);assert.equal(maskPack.length,4);
 assert.ok(maskPack.every(t=>t.content.document.pages[0].blocks.some(b=>b.layerMask)));
 assert.ok(maskPack[0].content.document.pages[0].blocks.some(b=>b.layerMask?.baseHidden&&b.layerMask.strokes.length===2));
 assert.ok(maskPack[1].content.document.pages[0].blocks.some(b=>b.layerMask?.inverted));
 assert.ok(maskPack[2].content.document.pages[0].blocks.some(b=>b.layerMask?.fade==='down'));
 assert.ok(maskPack[3].content.document.pages[0].blocks.some(b=>b.flipY&&b.layerMask?.strokes.some(s=>s.opacity<1&&s.softness>0)));
 
+const signature=templates.BUILTIN_TEMPLATES.slice(11);assert.equal(signature.length,4);
+assert.equal(new Set(signature.map(t=>t.content.images.hero.src)).size,4,'signature campaigns each have a fresh source photograph');
+assert.ok(signature.every(t=>t.content.document.artDirection.collection.includes('Signature')));
+assert.ok(signature.slice(0,2).every(t=>t.content.document.pages[0].blocks.some(b=>b.layerMask?.baseHidden)));
+assert.ok(signature[2].content.document.pages[0].blocks.some(b=>b.campaignRole==='price'&&b.rotation));
+assert.ok(signature[3].content.document.pages[0].blocks.some(b=>b.shapeKind==='path'&&b.pathData));
 console.log('Studio: ' + checks + ' template/format scenarios, editable exports, unique clones, and general design metadata passed');
 
 const migration = require('../src/lib/legacyStudioMigration');
