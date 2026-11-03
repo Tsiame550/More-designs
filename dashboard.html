@@ -210,8 +210,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 <script src="/js/mobile-shell.js"></script>
 </head>
 <body>
-<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Preparing More">
-  <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
+<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-busy="true" aria-label="Preparing More">
+  <div class="more-boot-content">
+    <span class="more-boot-pendulum" aria-hidden="true"><img src="/img/more-favicon.svg?v=cube-1" width="56" height="56" alt="" draggable="false"></span>
+    <span class="more-boot-caption">Opening your workspace…</span>
+  </div>
 </div>
 
 <!-- TOPBAR -->
