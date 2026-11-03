@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>More</title>
+<title>More — Create websites and standout designs</title>
 <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/landing.css">
 
 <link rel="stylesheet" href="/css/loading.css" />
 <link rel="stylesheet" href="/css/brand-logo.css">
+<link rel="stylesheet" href="/css/landing-refresh.css">
 <script src="/js/brand-logo.js"></script>
 </head>
-<body>
+<body class="landing-refresh">
+<a class="skip-link" href="#main-content">Skip to content</a>
 <div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Loading More"></div>
 <script>
   (function () {
@@ -29,19 +29,19 @@
 </script>
 <div class="page-wrap">
 
-<nav id="nav">
-  <div class="nav-logo">
-    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
-  </div>
-  <div class="nav-center">
-    <span class="nav-link" onclick="scrollTo('features')">Product</span>
-    <span class="nav-link" onclick="scrollTo('pricing')">Pricing</span>
-    <a class="nav-link" href="login.html?mode=signin&redirect=community.html">Library</a>
+<nav id="nav" aria-label="Main navigation">
+  <a class="nav-logo" href="/" aria-label="More home"><img src="/img/more-logo.svg?v=cube-1" alt="More" width="96" height="32"></a>
+  <div class="nav-center" id="nav-links">
+    <a class="nav-link" href="#features">Product</a>
+    <a class="nav-link" href="templates.html">Templates</a>
+    <a class="nav-link" href="pricing.html">Pricing</a>
+    <a class="nav-link mobile-account-link" id="mobile-account-link" href="login.html?mode=signin">Sign in</a>
   </div>
   <div class="nav-actions" id="nav-actions">
     <a href="login.html?mode=signin" class="btn-ghost">Sign in</a>
-    <a href="login.html?mode=signup" class="btn-primary">Get started</a>
+    <a href="login.html?mode=signup" class="btn-primary">Get started <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
   </div>
+  <button id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="nav-links"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </nav>
 
 <div id="ann-bar">
@@ -52,132 +52,49 @@
 
 <div id="ad-slot-top-banner" style="display:none;padding-top:calc(58px + var(--ann-offset,0px))"></div>
 
-<section id="hero-section">
-  <div class="hero-grid">
-    <div class="hero-copy">
-      <div class="hero-eyebrow">
-        <span class="hero-dot"></span>
-        <span id="hero-eyebrow-text">Design-to-ship platform</span>
-      </div>
-      <h1 id="hero-title">Design it.<br><em>Ship it. Own it.</em></h1>
-      <p id="hero-subtitle" class="hero-sub">
-        Design in the canvas, export code you can merge, and deploy to a live URL — without locking your site to our hosting.
-      </p>
-      <div class="hero-actions">
-        <a href="login.html?mode=signup" class="btn-hero">Start free</a>
-        <a href="login.html?mode=signin" class="btn-outline">Sign in</a>
-      </div>
-      <div class="hero-trust">
-        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Ownable HTML, CSS &amp; React</span>
-        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Deploy in one session</span>
-        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Print &amp; social designs in Studio</span>
-      </div>
+<main id="main-content">
+<section id="hero-section" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <div class="hero-eyebrow"><span class="hero-dot"></span><span id="hero-eyebrow-text">A little idea. A lot of possibility.</span></div>
+    <h1 id="hero-title">Make something<br>worth putting out there.</h1>
+    <p id="hero-subtitle" class="hero-sub">Your next website. Your next campaign. Create both in one workspace, with the freedom to make every detail yours.</p>
+    <div class="hero-actions">
+      <a href="login.html?mode=signup" class="btn-hero">Start creating <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
+      <a href="#features" class="btn-outline">Explore More <span aria-hidden="true">↓</span></a>
     </div>
-    <div class="hero-visual">
-      <div class="hero-media-glow" aria-hidden="true"></div>
-      <div class="hero-media-frame">
-        <div class="hero-media-chrome">
-          <i></i><i></i><i></i>
-          <span>More</span>
-        </div>
-        <div class="hero-media-body" id="hero-media-body">
-          <div id="ad-slot-hero-media"></div>
-          <div class="hero-preview-fallback" id="hero-preview-fallback">
-            <div class="hero-preview-bar w60"></div>
-            <div class="hero-preview-bar w40"></div>
-            <div class="hero-preview-canvas">
-              <svg viewBox="0 0 48 48"><rect x="6" y="8" width="36" height="28" rx="3"/><path d="M14 20h20M14 26h14M14 32h8"/></svg>
-            </div>
-          </div>
-        </div>
+    <p class="hero-footnote">Start with a free account. Bring your ideas.</p>
+  </div>
+  <div class="creation-showcase" aria-label="Examples of websites and graphics you can create with More">
+    <div class="showcase-toolbar"><span class="showcase-brand"><img src="/img/more-favicon.svg?v=cube-1" alt="" width="18" height="18"> A space for your ideas</span><span class="showcase-status"><i></i> Made with More</span></div>
+    <div class="showcase-board">
+      <div class="website-example">
+        <div class="example-browser"><span class="browser-dots" aria-hidden="true">● ● ●</span><span>northstudio.design</span><svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></div>
+        <div class="example-site-nav"><strong>NORTH STUDIO</strong><span>Spaces &nbsp; About &nbsp; Contact</span></div>
+        <div class="example-site-content"><div><span class="example-kicker">ARCHITECTURE &amp; LIVING</span><h2>Room for<br>something new.</h2><p>Thoughtful spaces.<br>Everyday possibilities.</p><span class="example-site-button">Explore our spaces <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></span></div><img src="/img/landing/retreat.webp" width="1024" height="1536" alt="Sunlit terracotta archway beside a quiet pool" fetchpriority="high"></div>
       </div>
+      <figure class="poster-example poster-flow"><img src="/img/landing/kinetic-flow-preview.webp" width="1080" height="1620" alt="Expressive dance poster combining bold typography with a cutout photograph" fetchpriority="high"><figcaption><span class="example-dot"></span> Studio / Editorial</figcaption></figure>
+      <figure class="poster-example poster-glow"><img src="/img/landing/sol-golden-hour-preview.webp" width="1080" height="1350" alt="Golden skincare campaign with product photography and layered type"><figcaption><span class="example-dot"></span> Studio / Campaigns</figcaption></figure>
+      <div class="showcase-note"><span aria-hidden="true">✦</span> One idea. So many ways to make it.</div>
     </div>
   </div>
+  <div class="product-lineup"><span>One workspace. More possibilities.</span><div><strong>Webworks</strong><span>Websites</span></div><div><strong>Studio</strong><span>Graphic design</span></div><div><strong>PhotoLab</strong><span>Photo editing</span></div></div>
 </section>
-
 <div id="ad-slot-post-hero" style="display:none"></div>
-
-<div class="stat-strip">
-  <div class="stat-item">
-    <div class="stat-num" id="stat-users">—</div>
-    <div class="stat-desc">Registered users</div>
-  </div>
-  <div class="stat-item">
-    <div class="stat-num" id="stat-files">—</div>
-    <div class="stat-desc">Files created</div>
-  </div>
-  <div class="stat-item">
-    <div class="stat-num" id="stat-countries">40+</div>
-    <div class="stat-desc">Countries</div>
-  </div>
-</div>
-
 <div id="ad-slot-mid" style="display:none"></div>
-
-<section class="band" id="features">
-  <div class="pillars">
-    <article class="pillar">
-      <h3>Code you own</h3>
-      <p>Export semantic HTML, CSS tokens, and React that developers can merge — not a locked mockup.</p>
-    </article>
-    <article class="pillar">
-      <h3>Deploy built in</h3>
-      <p>Save to the cloud, ship to Netlify, Vercel, or FTP, and get a live URL in the same session.</p>
-    </article>
-    <article class="pillar">
-      <h3>Beyond the screen</h3>
-    
-    </article>
+<section class="landing-section" id="features" aria-labelledby="features-title">
+  <div class="section-intro"><div><span class="section-kicker">MEET YOUR CREATIVE WORKSPACE</span><h2 id="features-title">Less switching tools.<br>More making things.</h2></div><p>Go from a first thought to something ready to share. Everything you need, with room to go further.</p></div>
+  <div class="product-grid">
+    <article class="product-card webworks-card"><div class="product-card-copy"><span class="product-number">01 / WEBWORKS</span><h3>A website that feels like you.</h3><p>Design visually, check every screen size, and export code you own.</p><a href="login.html?mode=signup&redirect=dashboard.html">Explore Webworks <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a></div><div class="product-visual website-visual" aria-hidden="true"><div class="mini-nav">NORTH STUDIO <span>Our spaces</span></div><img src="/img/landing/retreat.webp" alt="" loading="lazy" width="1024" height="1536"><span class="mini-website-heading">Good spaces.<br>Better days.</span></div></article>
+    <article class="product-card studio-card"><div class="product-card-copy"><span class="product-number">02 / STUDIO</span><h3>Give your next idea an audience.</h3><p>Make flyers, menus, social posts, and layered campaigns that stand out.</p><a href="login.html?mode=signup&redirect=dashboard.html">Explore Studio <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a></div><div class="product-visual studio-visual"><img src="/img/landing/afterlight-portrait-preview.webp" width="1080" height="1350" alt="Red portrait campaign with dramatic creative overlaps" loading="lazy"><img src="/img/landing/arc-essentials-preview.webp" width="1080" height="1350" alt="Minimal handbag promotion with photographic product details" loading="lazy"></div></article>
+    <article class="product-card library-card"><div class="product-card-copy"><span class="product-number">03 / MORE LIBRARY</span><h3>A head start, whenever you need it.</h3><p>Find templates, photos, and creative assets. Spend more time making them yours.</p><a href="login.html?mode=signin&redirect=community.html">Browse the library <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a></div><div class="product-visual library-visual"><img src="/img/landing/ritual-coffee-preview.webp" width="1080" height="1350" alt="Coffee campaign template from the creative collection" loading="lazy"><img src="/img/landing/aero-reflected-future-preview.webp" width="1080" height="1350" alt="Colorful sneaker campaign template" loading="lazy"></div></article>
   </div>
 </section>
-
-<div id="ad-slot-between" style="display:none"></div>
-<div id="ad-slot-pre-pricing" style="display:none"></div>
-<div id="public-templates-grid" class="templates-grid" hidden></div>
-<div id="testimonials" hidden></div>
-
-<section class="band" id="pricing">
-  <div class="pricing-grid">
-    <div class="pricing-card">
-      <div class="pricing-tier">Free</div>
-      <div class="pricing-price"><sup>$</sup>0</div>
-      <div class="pricing-cadence">forever</div>
-      <div class="pricing-desc">For prototyping and side projects. No credit card.</div>
-      <a href="login.html?mode=signup" class="pricing-btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Get started</a>
-      <div class="pricing-features">
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> 3 design projects</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> HTML and CSS export</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Cloud autosave</div>
-      </div>
-    </div>
-    <div class="pricing-card featured">
-      <div class="pricing-tier">Pro</div>
-      <div class="pricing-price"><sup>$</sup>12</div>
-      <div class="pricing-cadence">per month, billed annually</div>
-      <div class="pricing-desc">For professionals who design and ship every day.</div>
-      <a href="login.html?mode=signup" class="pricing-btn primary" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Start 14-day trial</a>
-      <div class="pricing-features">
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Unlimited projects</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> HTML, CSS, and React export</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Deploy to your own infra</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Version history</div>
-      </div>
-    </div>
-    <div class="pricing-card">
-      <div class="pricing-tier">Team</div>
-      <div class="pricing-price"><sup>$</sup>29</div>
-      <div class="pricing-cadence">per month, billed annually</div>
-      <div class="pricing-desc">For agencies and small teams that ship together.</div>
-      <button class="pricing-btn" onclick="window.location.href='mailto:hello@more.app?subject=Team%20Plan%20Enquiry'">Contact sales</button>
-      <div class="pricing-features">
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Everything in Pro</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Up to 10 members</div>
-        <div class="pricing-feature"><span class="pricing-check">&#x2713;</span> Shared libraries</div>
-      </div>
-    </div>
-  </div>
-</section>
-
+<section class="landing-section workflow-section" aria-labelledby="workflow-title"><div class="section-intro"><div><span class="section-kicker">FROM IDEA TO OUT THERE</span><h2 id="workflow-title">A simple way to make more.</h2></div></div><div class="workflow-grid"><div><span>01</span><h3>Find your starting point.</h3><p>Choose a template or start with a blank canvas.</p></div><div><span>02</span><h3>Make it your own.</h3><p>Add your photos, your words, and your finishing touches.</p></div><div><span>03</span><h3>Put it out there.</h3><p>Download your designs or export your website. Your work goes with you.</p></div></div></section>
+<section id="hero-promo" class="landing-promo" aria-label="Featured from More" hidden><div class="hero-media-body"><div id="ad-slot-hero-media"></div><div id="hero-preview-fallback" hidden></div></div></section>
+<div id="ad-slot-between" style="display:none"></div><div id="ad-slot-pre-pricing" style="display:none"></div>
+<div id="public-templates-grid" class="templates-grid" hidden></div><div id="testimonials" hidden></div>
+<section class="landing-section final-cta" id="pricing" aria-labelledby="cta-title"><span class="section-kicker">YOUR NEXT IDEA STARTS HERE</span><h2 id="cta-title">Go on. Make more.</h2><p>Start with a free account. Find your flow, then choose the plan that fits.</p><div class="hero-actions"><a href="login.html?mode=signup" class="btn-hero">Get started <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a><a href="pricing.html" class="btn-outline">View plans</a></div></section>
+</main>
 <footer>
   <div>
     <div class="footer-logo">
@@ -190,7 +107,7 @@
     <a class="footer-link" href="terms.html">Terms</a>
     <a class="footer-link" href="docs.html">Docs</a>
     <a class="footer-link" href="pricing.html">Pricing</a>
-    <a class="footer-link" href="admin.html">Admin</a>
+    <a class="footer-link" href="login.html?mode=signin&redirect=community.html">Library</a>
   </div>
 </footer>
 
@@ -276,6 +193,14 @@ const API_BASE = (function(){
     }
   }catch{}
 })();
+
+// Mobile navigation stays keyboard accessible.
+const navToggle = document.getElementById('nav-toggle');
+function closeNavigation() { document.getElementById('nav').classList.remove('is-open'); navToggle.setAttribute('aria-expanded', 'false'); navToggle.setAttribute('aria-label', 'Open navigation'); }
+navToggle.addEventListener('click', () => { const open = document.getElementById('nav').classList.toggle('is-open'); navToggle.setAttribute('aria-expanded', String(open)); navToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation'); });
+document.querySelectorAll('#nav-links a').forEach(link => link.addEventListener('click', closeNavigation));
+document.addEventListener('keydown', event => { if(event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') { closeNavigation(); navToggle.focus(); } });
+document.addEventListener('click', event => { if(!document.getElementById('nav').contains(event.target)) closeNavigation(); });
 
 // ── NAV SCROLL ──
 const nav = document.getElementById('nav');
@@ -445,6 +370,8 @@ function renderHeroMedia(ad) {
 
   slot.innerHTML = '';
   fallback.style.display = 'none';
+  const promo = document.getElementById('hero-promo');
+  if (promo) promo.hidden = false;
 
   if (ad.type === 'video') {
   const wrap = document.createElement('div');
@@ -474,6 +401,7 @@ function renderHeroMedia(ad) {
     slot.appendChild(inner);
   } else {
     fallback.style.display = '';
+    if (promo) promo.hidden = true;
     return;
   }
 }
@@ -719,58 +647,18 @@ async function loadAnnouncements(){
     } else {
       dismissBtn.style.display = '';
     }
-    document.getElementById('hero-section').style.paddingTop = `calc(58px + 42px + 32px)`;
+    document.body.classList.add('has-announcement');
     dismissBtn.onclick = async ()=>{
       bar.style.transition = 'opacity 220ms ease';
       bar.style.opacity = '0';
       setTimeout(()=>{ bar.classList.remove('visible'); bar.style.opacity=''; }, 240);
-      document.getElementById('hero-section').style.paddingTop = '';
+      document.body.classList.remove('has-announcement');
       localStorage.setItem(dismissKey, '1');
       if(token && ann.id){
         try{ await fetch(`${API_BASE}/announcements/${ann.id}/dismiss`,{method:'POST',headers:{Authorization:`Bearer ${token}`}}); }catch{}
       }
     };
   } catch {}
-}
-
-// ── LOAD LIVE STATS ──
-function applyPublicStats(d){
-  function fmt(n){ if(n>=1000) return (n/1000).toFixed(1).replace(/\.0$/,'')+'k'; return String(n); }
-  if(d.users != null) document.getElementById('stat-users').textContent = fmt(d.users);
-  if(d.files != null) document.getElementById('stat-files').textContent = fmt(d.files);
-  if(d.countries != null) {
-    const cEl = document.getElementById('stat-countries');
-    if (cEl) cEl.textContent = d.countries > 0 ? String(d.countries) : '—';
-  }
-}
-
-async function fetchPublicStats(){
-  const urls = [`${API_BASE}/stats/public`, '/uploads/public-stats.json'];
-  for (const url of urls) {
-    try {
-      const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-      if (!r.ok) continue;
-      const d = await r.json();
-      if (d && (d.users != null || d.files != null)) return d;
-    } catch {}
-  }
-  return null;
-}
-
-async function loadStats(){
-  ['stat-users','stat-files'].forEach(function(id) {
-    var el = document.getElementById(id);
-    if (el) el.innerHTML = '<span class="sv-skel" style="display:inline-block;width:48px;height:22px;border-radius:4px"></span>';
-  });
-  const d = await fetchPublicStats();
-  if (d) {
-    applyPublicStats(d);
-    return;
-  }
-  ['stat-users','stat-files'].forEach(function(id){
-    var el = document.getElementById(id);
-    if (el) el.textContent = '—';
-  });
 }
 
 async function loadPublicTemplates() {
@@ -832,9 +720,11 @@ async function checkSession(){
       const actions = document.getElementById('nav-actions');
       if(actions && user){
         const name = user.name || user.email || 'Account';
+        const safeName = document.createElement('span'); safeName.textContent = name;
+        document.getElementById('mobile-account-link').href = 'dashboard.html';
+        document.getElementById('mobile-account-link').textContent = 'Your workspace';
         actions.innerHTML = `
-          <a href="community.html" style="font-size:13px;color:var(--text-secondary);text-decoration:none;padding:6px 10px">Library</a>
-          <a href="dashboard.html" style="font-size:13px;color:var(--text-secondary);text-decoration:none;padding:6px 10px">${name}</a>
+          <a href="dashboard.html" style="font-size:13px;color:var(--text-secondary);text-decoration:none;padding:6px 10px">${safeName.innerHTML}</a>
           <a href="dashboard.html" style="background:var(--accent);color:#fff;font-size:13px;font-weight:500;padding:6px 18px;border-radius:var(--r-sm);display:inline-block;text-decoration:none">Open More</a>
         `;
       }
@@ -860,7 +750,6 @@ async function checkSession(){
 // ── INIT ──
 checkSession();
 loadAnnouncements();
-loadStats();
 loadAdvertisements();
 loadPublicTemplates();
 </script>

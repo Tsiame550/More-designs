@@ -7,8 +7,8 @@ const MARKETING_PAGES = {
   landing: {
     file: 'index.html',
     path: '/',
-    title: 'more — Design to Production',
-    description: 'Design in the browser, ship real HTML/CSS. Templates, live preview, responsive breakpoints, and one-click deploy — from canvas to production.',
+    title: 'More — Create websites and standout designs',
+    description: 'Create websites, marketing graphics, and photo edits in one creative workspace. Explore Webworks, Studio, PhotoLab, and More Library. Start with a free account.',
     ogType: 'website',
     index: true,
     priority: 1.0,
