@@ -9,12 +9,12 @@ const fs = require('fs');
 const os = require('os');
 const db = require('../lib/db');
 const { readCanvas } = require('../lib/canvas');
-const { unwrapMegstudioDoc } = require('../lib/megstudioCanvas');
+const { unwrapStudioDoc } = require('../lib/studioCanvas');
 const {
   buildDocumentHtml,
   buildPrintDocumentHtml,
-} = require('../lib/megstudioExport');
-const { renderPdf } = require('../lib/megstudioPdfRender');
+} = require('../lib/studioExport');
+const { renderPdf } = require('../lib/studioPdfRender');
 const objectStorage = require('../lib/objectStorage');
 const { executeDeploy } = require('../lib/deployEngine');
 const { publishZip } = require('../lib/moreHost');
@@ -24,7 +24,7 @@ function publicBase() {
     .replace(/\/$/, '');
 }
 
-async function handleMegstudioPdf(job) {
+async function handleStudioPdf(job) {
   const payload = job.payload || {};
   const fileId = job.file_id || payload.fileId;
   if (!fileId) throw new Error('file_id required');
@@ -33,8 +33,8 @@ async function handleMegstudioPdf(job) {
   if (!file) throw new Error('File not found');
 
   const raw = await readCanvas(file.id);
-  const doc = unwrapMegstudioDoc(raw);
-  if (!doc) throw new Error('Not a Megstudio document');
+  const doc = unwrapStudioDoc(raw);
+  if (!doc) throw new Error('Not a Studio document');
 
   const marks = !!payload.marks;
   const impose = payload.impose === '2up' || payload.impose === 'booklet' ? payload.impose : '';
@@ -131,7 +131,7 @@ async function handleDeploymore(job) {
 }
 
 const HANDLERS = {
-  'megstudio.pdf': handleMegstudioPdf,
+  'studio.pdf': handleStudioPdf,
   'deploy.provider': handleDeployProvider,
   'deploy.more': handleDeploymore,
 };
@@ -145,7 +145,7 @@ async function runHandler(job) {
 module.exports = {
   HANDLERS,
   runHandler,
-  handleMegstudioPdf,
+  handleStudioPdf,
   handleDeployProvider,
   handleDeploymore,
 };

@@ -189,7 +189,7 @@ body.more-phone .tool-tabs{display:none !important}
 body.more-phone .topbar-brand-name{display:none}
 body.more-phone .btn-new{display:inline-flex}
 body.more-phone .topbar-right .btn-new{display:none}
-body.more-phone .megstudio-body .btn-new{
+body.more-phone .studio-body .btn-new{
   display:inline-flex;
   height:36px;
   padding:0 14px;
@@ -201,25 +201,25 @@ body.more-phone .main{
   max-width:560px;
   margin:0 auto;
 }
-body.more-phone .megstudio-hero{
+body.more-phone .studio-hero{
   padding:8px 0 16px;
   border-bottom:none;
   background:transparent;
 }
-body.more-phone .megstudio-hero h1{
+body.more-phone .studio-hero h1{
   font-size:26px;
   font-weight:600;
   letter-spacing:-.03em;
   margin:0 0 6px;
 }
-body.more-phone .megstudio-hero p{
+body.more-phone .studio-hero p{
   font-size:14px;
   line-height:1.5;
   color:var(--phone-muted);
   max-width:36ch;
   margin:0;
 }
-body.more-phone .megstudio-body{padding:0 0 24px}
+body.more-phone .studio-body{padding:0 0 24px}
 body.more-phone .sec-header{
   margin:8px 0 12px;
   align-items:center;

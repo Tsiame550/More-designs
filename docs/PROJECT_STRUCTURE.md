@@ -30,7 +30,7 @@ more/
 │
 ├── press/                 # Press / publication mini-app
 ├── readly/                # Readly reader mini-app
-└── megstudio.html         # MegStudio editorial tool entry
+└── studio.html         # General marketing design workspace
 ```
 
 HTML pages stay at the **repo root** on purpose — `server.js` and marketing routes expect paths like `/app.html`, `/pricing.html`.
@@ -52,7 +52,7 @@ Core editor loop:
 | Spine (shared brand/signals) | `more-spine.js` + `/spine` API (`src/lib/spine.js`) |
 | Import | `html-import-rich.js`, `template-images.js` |
 
-MegStudio, PhotoLab, and Readly have their own `megstudio-*.js`, `photolab.js` modules loaded from dedicated HTML entry points.
+Studio, PhotoLab, and Readly have their own `studio-*.js`, `photolab.js` modules loaded from dedicated HTML entry points.
 
 Vendor bundles: `js/vendor/` (e.g. martinez for booleans).
 
@@ -121,8 +121,8 @@ These are listed in `.gitignore`.
 | Folder / HTML | Product |
 |---------------|---------|
 | `app.html` + `js/` | Web design canvas (main editor) |
-| `megstudio.html` | MegStudio — editorial / print |
-| `megstudio.html` | MegStudio |
+| `studio.html` | Studio — print and social designs |
+| `studio.html` | Studio |
 | `photolab.html` | PhotoLab |
 | `press/` | Press publications |
 | `readly/` | Readly reader |

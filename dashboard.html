@@ -71,18 +71,18 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 
 /* TOOL PANELS */
 .tool-panel{display:none;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:14px;flex:1;text-align:center;padding:40px}
-.tool-panel.megstudio-workspace,.tool-panel.tool-workspace{align-items:stretch;justify-content:flex-start;text-align:left;padding:0;overflow-y:auto;background:var(--bg);display:none;flex:1;flex-direction:column}
-.megstudio-hero{padding:28px 32px 8px;border-bottom:1px solid var(--border);background:#FFFFFF}
-.megstudio-hero h1{font-family:var(--serif);font-size:28px;font-weight:300;letter-spacing:-.5px;margin-bottom:6px;color:var(--text-primary)}
-.megstudio-hero p{font-size:14px;color:var(--text-secondary);max-width:520px;line-height:1.6}
-.megstudio-body{padding:24px 32px 40px}
+.tool-panel.studio-workspace,.tool-panel.tool-workspace{align-items:stretch;justify-content:flex-start;text-align:left;padding:0;overflow-y:auto;background:var(--bg);display:none;flex:1;flex-direction:column}
+.studio-hero{padding:28px 32px 8px;border-bottom:1px solid var(--border);background:#FFFFFF}
+.studio-hero h1{font-family:var(--serif);font-size:28px;font-weight:300;letter-spacing:-.5px;margin-bottom:6px;color:var(--text-primary)}
+.studio-hero p{font-size:14px;color:var(--text-secondary);max-width:520px;line-height:1.6}
+.studio-body{padding:24px 32px 40px}
 
 /* Writer home — same black / purple / white shell */
 body.tool-writer .btn-new{background:var(--accent);color:#FFFFFF}
 body.tool-writer .btn-new:hover{opacity:1;background:var(--accent-hover)}
 body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accent)}
 #view-writer.tool-workspace{background:#FFFFFF}
-#view-writer .megstudio-hero{background:#FFFFFF;border-bottom-color:var(--border)}
+#view-writer .studio-hero{background:#FFFFFF;border-bottom-color:var(--border)}
 #view-writer .sec-title{color:var(--accent)}
 #view-writer .file-card{background:#FFFFFF;border-color:rgba(0,0,0,0.22)}
 #view-writer .file-card:hover{border-color:var(--accent);box-shadow:var(--shadow-md)}
@@ -92,28 +92,17 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 #view-writer .card-new:hover{border-color:var(--accent-hover);background:var(--accent-dim)}
 #view-writer .card-new:hover .cn-label,#view-writer .card-new:hover .cn-icon{color:var(--accent-hover)}
 #view-writer .cn-icon,#view-writer .cn-label{color:var(--accent)}
-#files-loading,#meg-files-loading{margin-bottom:32px}
+#files-loading,#studio-files-loading{margin-bottom:32px}
 
-.meg-tmpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:28px}
-.meg-tmpl{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition)}
-.meg-tmpl:hover{box-shadow:var(--shadow-md);border-color:#CCCCCC}
-.meg-tmpl h3{font-size:14px;font-weight:600;margin-bottom:4px}
-.meg-tmpl p{font-size:12px;color:var(--text-tertiary);line-height:1.5}
-.meg-tmpl-icon{width:40px;height:40px;border-radius:10px;background:#F3E5F5;display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:#000000}
-.meg-tmpl-cover{height:72px;border-radius:8px;background-size:cover;background-position:center;margin:-4px -4px 10px;background-color:#E5E7EB}
-.meg-card-thumb{width:100%;height:100%;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;background:#fff}
-.meg-thumb-inner{transform:scale(.16);transform-origin:top center;pointer-events:none;width:816px;height:1056px}
-.meg-archive-groups{display:flex;flex-direction:column;gap:14px}
-.meg-archive-group{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px}
-.meg-archive-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-tertiary);margin-bottom:8px}
-.meg-archive-item{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;font:inherit;font-size:13px;padding:6px 4px;border-radius:6px;cursor:pointer;text-align:left}
-.meg-archive-item:hover{background:var(--surface-2)}
-.meg-archive-item small{color:var(--text-tertiary);font-size:11px}
-.meg-published-groups{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
-.meg-published-item{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
-.meg-published-item strong{font-size:13px;display:block;margin-bottom:4px}
-.meg-published-item a{font-size:11px;color:var(--accent);word-break:break-all}
-.meg-published-meta{font-size:11px;color:var(--text-tertiary);white-space:nowrap}
+.studio-tmpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:28px}
+.studio-tmpl{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition)}
+.studio-tmpl:hover{box-shadow:var(--shadow-md);border-color:#CCCCCC}
+.studio-tmpl h3{font-size:14px;font-weight:600;margin-bottom:4px}
+.studio-tmpl p{font-size:12px;color:var(--text-tertiary);line-height:1.5}
+.studio-tmpl-icon{width:40px;height:40px;border-radius:10px;background:#F3E5F5;display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:#000000}
+.studio-tmpl-cover{height:72px;border-radius:8px;background-size:cover;background-position:center;margin:-4px -4px 10px;background-color:#E5E7EB}
+.studio-card-thumb{width:100%;height:100%;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;background:#fff}
+.studio-thumb-inner{transform:scale(.16);transform-origin:top center;pointer-events:none;width:816px;height:1056px}
 .tp-icon{width:72px;height:72px;border-radius:20px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
 .tp-title{font-family:var(--serif);font-size:30px;font-weight:300;letter-spacing:-0.5px}
 .tp-sub{font-size:14px;color:var(--text-secondary);max-width:360px;line-height:1.7}
@@ -240,9 +229,9 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="4" width="14" height="10" rx="2"/><circle cx="8" cy="9" r="2.5"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
       Photolab
     </button>
-    <button class="tool-tab" onclick="switchTool('megstudio',this)">
+    <button class="tool-tab" onclick="switchTool('studio',this)">
       <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12L5 5l3.5 5 2.5-3.5L14 12"/></svg>
-      Megstudio
+      Studio
     </button>
     <button class="tool-tab" onclick="switchTool('writer',this)">
       <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3M5 8h6M5 11h4"/></svg>
@@ -418,11 +407,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- PHOTOLAB -->
     <div id="view-photolab" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Photolab</h1>
         <p>Adjust photos and short videos — brightness, contrast, color, blur, rotate, and trim.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Your photo projects</span>
           <button class="btn-new" onclick="createToolFile('photolab','Untitled photo',this)">+ New project</button></div>
         <div class="file-grid" id="photolab-grid" style="display:none"></div>
@@ -432,11 +421,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- WRITER (+ Forms — FormBuilder lives under Writer, not a separate tool) -->
     <div id="view-writer" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Writer</h1>
-        <p>Documents, fillable fields, and Forms — brand kits, cloud files, and the same account as Design and MegStudio.</p>
+        <p>Documents, fillable fields, and Forms — brand kits, cloud files, and the same account as Design and Studio.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Your documents</span>
           <button class="btn-new" onclick="createToolFile('writer','Untitled document',this)">+ New document</button></div>
         <div class="file-grid" id="writer-grid" style="display:none"></div>
@@ -450,50 +439,44 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       </div>
     </div>
 
-    <!-- MEGSTUDIO — Magazine workspace -->
-    <div id="view-megstudio" class="tool-panel megstudio-workspace">
-      <div class="megstudio-hero">
-        <h1>Megstudio</h1>
-        <p>Multi-page layouts, typography, print export, and Readly publishing.</p>
+    <!-- STUDIO — Magazine workspace -->
+    <div id="view-studio" class="tool-panel studio-workspace">
+      <div class="studio-hero">
+        <h1>Studio</h1>
+        <p>Flyers, menus, price lists, posters, and social content. Make it yours.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header" style="margin-bottom:12px">
           <span class="sec-title">Start from a template</span>
-          <button class="btn-new" onclick="openNewMegazine()">
+          <button class="btn-new" onclick="openNewStudioDesign()">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
-            New magazine
+            New design
           </button>
         </div>
-        <div class="meg-tmpl-grid" id="meg-tmpl-grid"></div>
+        <div class="studio-tmpl-grid" id="studio-tmpl-grid"></div>
 
-        <div class="sec-header" id="meg-published-header" style="display:none;margin-top:28px"><span class="sec-title">Published editions</span></div>
-        <div id="meg-published-list" class="meg-published-groups" style="display:none"></div>
-
-        <div class="sec-header" id="meg-archive-header" style="display:none;margin-top:28px"><span class="sec-title">Issue archive</span></div>
-        <div id="meg-archive-groups" class="meg-archive-groups" style="display:none;margin-bottom:20px"></div>
-
-        <div class="sec-header"><span class="sec-title" id="meg-section-label">Your magazines</span></div>
-        <div id="meg-files-loading" style="display:none" aria-label="Loading magazines"></div>
-        <div class="file-grid" id="meg-files-grid" style="display:none"></div>
-        <div class="empty" id="meg-files-empty" style="display:none">
+        <div class="sec-header"><span class="sec-title" id="studio-section-label">Your designs</span></div>
+        <div id="studio-files-loading" style="display:none" aria-label="Loading designs"></div>
+        <div class="file-grid" id="studio-files-grid" style="display:none"></div>
+        <div class="empty" id="studio-files-empty" style="display:none">
           <div class="empty-icon">📰</div>
-          <div class="empty-title">No magazines yet</div>
-          <div class="empty-sub">Pick a template above or create a blank magazine to open the editor.</div>
-          <button class="btn-new" onclick="openNewMegazine()" style="margin-top:8px">New magazine</button>
+          <div class="empty-title">No designs yet</div>
+          <div class="empty-sub">Pick a template above or create a blank design to open the editor.</div>
+          <button class="btn-new" onclick="openNewStudioDesign()" style="margin-top:8px">New design</button>
         </div>
       </div>
     </div>
 
     <!-- LIBRARY -->
     <div id="view-library" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Your components</h1>
         <p>Private snippets and assets for your account. Public work lives in the Community Library.</p>
         <p style="margin-top:14px">
           <a class="btn-new" href="community.html" style="text-decoration:none;display:inline-flex">Open Community Library</a>
         </p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Saved components</span>
           <button class="btn-new" onclick="libraryAddItem()">+ Save component</button></div>
         <div id="library-items" class="file-grid" style="margin-bottom:28px"></div>
@@ -506,11 +489,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- CODEBRIDGE -->
     <div id="view-codebridge" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Codebridge</h1>
         <p>Live HTML, CSS, and JavaScript editor with instant preview and export.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Your snippets</span>
           <button class="btn-new" onclick="createToolFile('codebridge','Untitled snippet',this)">+ New snippet</button></div>
         <div class="file-grid" id="codebridge-grid" style="display:none"></div>
@@ -531,15 +514,15 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 </div>
 
 <!-- NEW FILE MODAL -->
-<div class="modal-bg" id="meg-modal-bg" onclick="if(event.target===this)closeMegModal()">
+<div class="modal-bg" id="studio-modal-bg" onclick="if(event.target===this)closeStudioModal()">
   <div class="modal" style="max-width:420px">
-    <div class="modal-title">New magazine</div>
+    <div class="modal-title">New design</div>
     <div class="modal-sub">Name your issue and pick a starting template. You can refine cover, TOC, and folios in the editor.</div>
-    <input class="modal-input" type="text" id="meg-new-name" placeholder="Untitled magazine" maxlength="120" />
-    <select class="modal-input" id="meg-new-template" style="height:38px"></select>
+    <input class="modal-input" type="text" id="studio-new-name" placeholder="Untitled design" maxlength="120" />
+    <select class="modal-input" id="studio-new-template" style="height:38px"></select>
     <div class="modal-actions">
-      <button class="btn-ghost" type="button" onclick="closeMegModal()">Cancel</button>
-      <button class="btn-primary" type="button" onclick="submitNewMegazine(this)">Create</button>
+      <button class="btn-ghost" type="button" onclick="closeStudioModal()">Cancel</button>
+      <button class="btn-primary" type="button" onclick="submitNewStudioDesign(this)">Create</button>
     </div>
   </div>
 </div>
@@ -566,9 +549,10 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 <script src="/js/account-pages.js"></script>
 <script src="/js/more-spine.js"></script>
 
-<script src="/js/megstudio-data.js?v=cover-templates"></script>
-<script src="/js/megstudio-publish.js"></script>
-<script src="/js/megstudio-editor.js"></script>
+<script src="/js/studio-catalog.js"></script>
+<script src="/js/studio-data.js"></script>
+
+<script src="/js/studio-editor.js"></script>
 <script>
 // ── CONFIG ──
 const API=(typeof moreApiBase==='function'?moreApiBase():null)||(()=>{
@@ -650,7 +634,7 @@ async function init(){
     paintHubLoadings();
     await loadFiles();
     buildTemplates();
-    buildMegTemplates();
+    buildStudioTemplates();
     fetchUnreadCount();
   } catch(e){
     if (e && (e.name === 'AbortError' || e.name === 'TimeoutError')) {
@@ -703,7 +687,7 @@ async function loadFiles(){
     if(on.indexOf('photolab')>=0) renderToolFiles('photolab');
     else if(on.indexOf('codebridge')>=0) renderToolFiles('codebridge');
     else if(on.indexOf('writer')>=0){ renderToolFiles('writer'); renderToolFiles('formbuilder'); }
-    else if(on.indexOf('megstudio')>=0) renderMegFiles();
+    else if(on.indexOf('studio')>=0) renderStudioFiles();
     else if(on.indexOf('library')>=0) renderLibraryWorkspace();
   } catch(e){
     FILES_FAIL=true;
@@ -712,7 +696,7 @@ async function loadFiles(){
 }
 
 function paintHubFails(msg, retry){
-  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','meg-files-loading','library-items','library-assets'].forEach(function(id){
+  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','studio-files-loading','library-items','library-assets'].forEach(function(id){
     const el=document.getElementById(id);
     if(!el) return;
     el.style.display=el.classList.contains('file-grid')?'grid':'block';
@@ -723,9 +707,9 @@ function paintHubFails(msg, retry){
     const empty=document.getElementById(k+'-empty');
     if(empty) empty.style.display='none';
   });
-  const megEmpty=document.getElementById('meg-files-empty');
+  const megEmpty=document.getElementById('studio-files-empty');
   if(megEmpty) megEmpty.style.display='none';
-  const megGrid=document.getElementById('meg-files-grid');
+  const megGrid=document.getElementById('studio-files-grid');
   if(megGrid) megGrid.style.display='none';
   const filesEmpty=document.getElementById('files-empty');
   if(filesEmpty) filesEmpty.style.display='none';
@@ -805,7 +789,7 @@ function renderTeamFiles(files){
 }
 
 function renderFiles(files){
-    const designOnly=(files||FILES).filter(f=>!['megstudio','photolab','codebridge','writer','formbuilder'].includes(f.kind||'design'));
+    const designOnly=(files||FILES).filter(f=>!['studio','photolab','codebridge','writer','formbuilder'].includes(f.kind||'design'));
   document.getElementById('files-loading').style.display='none';
   const grid=document.getElementById('files-grid');
   const empty=document.getElementById('files-empty');
@@ -903,13 +887,13 @@ function paintHubLoadings(){
     if(empty) empty.style.display='none';
     showHubSkel(document.getElementById(k+'-grid'),4);
   });
-  const megLoad=document.getElementById('meg-files-loading');
-  const megGrid=document.getElementById('meg-files-grid');
-  const megEmpty=document.getElementById('meg-files-empty');
+  const megLoad=document.getElementById('studio-files-loading');
+  const megGrid=document.getElementById('studio-files-grid');
+  const megEmpty=document.getElementById('studio-files-empty');
   if(megGrid) megGrid.style.display='none';
   if(megEmpty) megEmpty.style.display='none';
   showHubSkel(megLoad,4);
-  const megTmpl=document.getElementById('meg-tmpl-grid');
+  const megTmpl=document.getElementById('studio-tmpl-grid');
   if(megTmpl && !megTmpl.dataset.ready && typeof LoadingUI!=='undefined'){
     LoadingUI.show(megTmpl, LoadingUI.templateGrid(3));
   }
@@ -920,7 +904,7 @@ function paintHubLoadings(){
 function applyHashTool(){
   let tool=(window.location.hash||'').replace('#','');
   if(tool==='formbuilder') tool='writer';
-  if(tool==='flowmap') tool='megstudio';
+  if(tool==='flowmap') tool='studio';
   if(tool==='home') tool='design';
   if(TOOLS.includes(tool)&&tool!=='design'){
     const tab=document.querySelector('.tool-tab[data-phone-tool="'+tool+'"]')
@@ -929,10 +913,10 @@ function applyHashTool(){
   }
 }
 
-const TOOLS=['design','photolab','megstudio','writer','library','codebridge','photo'];
-const TOOL_KINDS=['megstudio','photolab','codebridge','writer','formbuilder'];
-const TOOL_PAGES={photolab:'photolab.html',codebridge:'codebridge.html',megstudio:'megstudio.html',writer:'writer.html',formbuilder:'formbuilder.html'};
-const TOOL_ICONS={photolab:'📷',codebridge:'⌨',megstudio:'📰',writer:'📄',formbuilder:'📋',photo:'🖼'};
+const TOOLS=['design','photolab','studio','writer','library','codebridge','photo'];
+const TOOL_KINDS=['studio','photolab','codebridge','writer','formbuilder'];
+const TOOL_PAGES={photolab:'photolab.html',codebridge:'codebridge.html',studio:'studio.html',writer:'writer.html',formbuilder:'formbuilder.html'};
+const TOOL_ICONS={photolab:'📷',codebridge:'⌨',studio:'📰',writer:'📄',formbuilder:'📋',photo:'🖼'};
 
 function toolFiles(kind){
   return FILES.filter(f=>(f.kind||'design')===kind);
@@ -957,7 +941,7 @@ function switchTool(tool,el){
     const spineTool = tool==='library' ? 'design' : tool;
     moreSpine.init({ tool: spineTool });
   }
-  if(tool==='megstudio'){ renderMegFiles(); loadMegPublishedEditions(); }
+  if(tool==='studio'){ renderStudioFiles(); }
   else if(tool==='photolab') renderToolFiles('photolab');
   else if(tool==='writer'){ renderToolFiles('writer'); renderToolFiles('formbuilder'); }
   else if(tool==='codebridge') renderToolFiles('codebridge');
@@ -1030,9 +1014,9 @@ async function renderLibraryWorkspace(){
     ]);
     const lib=libR.ok?(await libR.json()).items||[]:[];
     const assets=astR.ok?(await astR.json()).assets||[]:[];
-    itemsEl.innerHTML=lib.length?lib.map(i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${i.kind==='megstudio-block'||i.payload&&i.payload.block?`<button class="btn-new" style="margin:8px" onclick="libraryInsertMegBlock('${esc(i.id)}')">Use in Megstudio</button>`:''}</div>`).join('')
-      :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No saved components — save blocks from Megstudio or add one here.</div></div>';
-    assetsEl.innerHTML=assets.length?assets.map(a=>`<div class="file-card"><div class="file-thumb" onclick="libraryUseAsset('${esc(a.url)}','${esc(a.name||'Photo')}')"><img src="${esc(a.url)}" style="width:100%;height:100%;object-fit:cover;cursor:pointer" loading="lazy" title="Insert in Megstudio"/></div><div class="file-info"><div class="file-name">${esc(a.name)}</div><div class="file-meta">${Math.round((a.size||0)/1024)} KB · <a href="#" onclick="libraryUseAsset('${esc(a.url)}','Photo: ${esc(a.name||'Library')}');return false">→ Megstudio</a></div></div></div>`).join('')
+    itemsEl.innerHTML=lib.length?lib.map(i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${i.kind==='studio-block'||i.payload&&i.payload.block?`<button class="btn-new" style="margin:8px" onclick="libraryInsertStudioBlock('${esc(i.id)}')">Use in Studio</button>`:''}</div>`).join('')
+      :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No saved components — save blocks from Studio or add one here.</div></div>';
+    assetsEl.innerHTML=assets.length?assets.map(a=>`<div class="file-card"><div class="file-thumb" onclick="libraryUseAsset('${esc(a.url)}','${esc(a.name||'Photo')}')"><img src="${esc(a.url)}" style="width:100%;height:100%;object-fit:cover;cursor:pointer" loading="lazy" title="Insert in Studio"/></div><div class="file-info"><div class="file-name">${esc(a.name)}</div><div class="file-meta">${Math.round((a.size||0)/1024)} KB · <a href="#" onclick="libraryUseAsset('${esc(a.url)}','Photo: ${esc(a.name||'Library')}');return false">→ Studio</a></div></div></div>`).join('')
       :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No images uploaded yet.</div></div>';
   }catch(e){
     const msg=window.moreLoad?moreLoad.say('Couldn’t load library'):'Couldn’t load library. Try again.';
@@ -1046,32 +1030,32 @@ async function renderLibraryWorkspace(){
 async function libraryAddItem(){
   const name=await MoreDialog.prompt('Component name');
   if(!name) return;
-  fetch(`${API}/library`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name,kind:'megstudio-block',payload:{block:{type:'body',text:'Library snippet — edit in Megstudio',fontSize:15,width:320,height:120}}})})
+  fetch(`${API}/library`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name,kind:'studio-block',payload:{block:{type:'body',text:'Library snippet — edit in Studio',fontSize:15,width:320,height:120}}})})
     .then(r=>r.ok?renderLibraryWorkspace():Promise.reject()).catch(()=>toast('Failed to save'));
 }
 
 async function libraryUseAsset(url,credit){
-  sessionStorage.setItem('more_meg_insert',JSON.stringify({url,credit:credit||'Photo: Library'}));
-  const mags=megFiles();
-  if(mags.length===1){ window.location.href='megstudio.html#file='+mags[0].id+''; return; }
-  if(!mags.length){ toast('Create a magazine first, then click the asset again'); return; }
+  sessionStorage.setItem('more_studio_insert',JSON.stringify({url,credit:credit||'Photo: Library'}));
+  const mags=studioFiles();
+  if(mags.length===1){ window.location.href='studio.html#file='+mags[0].id+''; return; }
+  if(!mags.length){ toast('Create a design first, then click the asset again'); return; }
   const list=mags.map((m,i)=>(i+1)+'. '+m.name).join('\n');
-  const pick=await MoreDialog.prompt('Open magazine to insert image (number):\n'+list);
+  const pick=await MoreDialog.prompt('Open design to insert image (number):\n'+list);
   if(!pick) return;
   const idx=parseInt(pick,10)-1;
-  if(mags[idx]) window.location.href='megstudio.html#file='+mags[idx].id+'';
+  if(mags[idx]) window.location.href='studio.html#file='+mags[idx].id+'';
 }
 
-async function libraryInsertMegBlock(itemId){
+async function libraryInsertStudioBlock(itemId){
   try{
     const r=await fetch(`${API}/library`,{headers:{Authorization:`Bearer ${TOKEN}`}});
     if(!r.ok) throw new Error();
     const item=(await r.json()).items.find(i=>i.id===itemId);
     if(!item||!item.payload||!item.payload.block){ toast('Invalid library item'); return; }
-    sessionStorage.setItem('more_meg_block',JSON.stringify(item.payload.block));
-    const mags=megFiles();
-    if(!mags.length){ toast('Create a magazine first'); return; }
-    window.location.href='megstudio.html#file='+(mags[0].id)+'';
+    sessionStorage.setItem('more_studio_block',JSON.stringify(item.payload.block));
+    const mags=studioFiles();
+    if(!mags.length){ toast('Create a design first'); return; }
+    window.location.href='studio.html#file='+(mags[0].id)+'';
   }catch(e){ toast('Could not load library item'); }
 }
 
@@ -1090,45 +1074,38 @@ function libraryUpload(){
   inp.click();
 }
 
-// ── MEGSTUDIO ──
-function megFiles(){ return FILES.filter(f=>['megstudio','flowmap'].includes(f.kind||'design')); }
+// ── STUDIO ──
+function studioFiles(){ return FILES.filter(f=>['studio','flowmap'].includes(f.kind||'design')); }
 
-function buildMegTemplates(){
-  const grid=document.getElementById('meg-tmpl-grid');
-  if(!grid||typeof MegstudioData==='undefined') return;
-  loadMegstudioTemplateCards(grid);
+function buildStudioTemplates(){
+  const grid=document.getElementById('studio-tmpl-grid');
+  if(!grid||typeof StudioData==='undefined') return;
+  loadStudioTemplateCards(grid);
 }
 
-let _megApiTemplates = null;
+let _studioApiTemplates = null;
 
-async function loadMegstudioTemplateCards(grid){
+async function loadStudioTemplateCards(grid){
   if(typeof LoadingUI!=='undefined') LoadingUI.show(grid, LoadingUI.templateGrid(3));
   else grid.innerHTML='<div class="sv-loading" role="status">Loading templates…</div>';
-  try{
-    const r=await fetch(`${API}/megstudio/templates`,{headers:{Authorization:`Bearer ${TOKEN}`}});
-    if(r.ok){
-      const d=await r.json();
-      _megApiTemplates=d.templates||[];
-    }
-  }catch(_){}
   grid.dataset.ready='1';
-  const list=_megApiTemplates&&_megApiTemplates.length?_megApiTemplates.map(function(t){
+  const list=_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(function(t){
     return { id:t.slug, apiId:t.id, label:t.name, desc:t.description, preview_url:t.preview_url, featured:t.featured };
-  }):MegstudioData.TEMPLATES.map(function(t){ return { id:t.id, label:t.label, desc:t.desc }; });
+  }):StudioData.TEMPLATES.map(function(t){ return { id:t.id, label:t.label, desc:t.desc }; });
   grid.innerHTML=list.map(t=>`
-    <div class="meg-tmpl" onclick="createMegazine('${esc(t.id)}',null,'${t.apiId?esc(t.apiId):''}',this)">
-      ${t.preview_url?`<div class="meg-tmpl-cover" style="background-image:url('${esc(t.preview_url)}')"></div>`:''}
-      <div class="meg-tmpl-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 14L6 5l4 5 3-4 5 8"/><path d="M1 17h18"/></svg></div>
+    <div class="studio-tmpl" onclick="createStudioDesign('${esc(t.id)}',null,'${t.apiId?esc(t.apiId):''}',this)">
+      ${t.preview_url?`<div class="studio-tmpl-cover" style="background-image:url('${esc(t.preview_url)}')"></div>`:''}
+      <div class="studio-tmpl-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 14L6 5l4 5 3-4 5 8"/><path d="M1 17h18"/></svg></div>
       <h3>${esc(t.label)}</h3>
       <p>${esc(t.desc)}</p>
     </div>`).join('');
 }
 
-function renderMegFiles(){
-  const list=megFiles();
-  const loading=document.getElementById('meg-files-loading');
-  const grid=document.getElementById('meg-files-grid');
-  const empty=document.getElementById('meg-files-empty');
+function renderStudioFiles(){
+  const list=studioFiles();
+  const loading=document.getElementById('studio-files-loading');
+  const grid=document.getElementById('studio-files-grid');
+  const empty=document.getElementById('studio-files-empty');
   if(FILES_FAIL){
     if(grid) grid.style.display='none';
     if(empty) empty.style.display='none';
@@ -1153,43 +1130,20 @@ function renderMegFiles(){
   if(empty) empty.style.display='none';
   if(grid){
     grid.style.display='grid';
-    grid.innerHTML=`<div class="card-new" onclick="openNewMegazine()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New magazine</span></div>`
+    grid.innerHTML=`<div class="card-new" onclick="openNewStudioDesign()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New design</span></div>`
       +list.map(f=>{
         const ago=timeAgo(f.updated_at||f.created_at);
-        return `<div class="file-card" data-meg-id="${f.id}" ondblclick="openMegFile('${f.id}')">
-          <div class="file-thumb"><div class="meg-card-thumb"><div class="meg-thumb-inner" data-meg-thumb="${f.id}"></div></div></div>
+        return `<div class="file-card" data-studio-id="${f.id}" ondblclick="openStudioFile('${f.id}')">
+          <div class="file-thumb"><div class="studio-card-thumb"><div class="studio-thumb-inner" data-studio-thumb="${f.id}"></div></div></div>
           <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${ago}</div></div>
         </div>`;
       }).join('');
-    enrichMegThumbs(list);
+    enrichStudioThumbs(list);
   }
 }
 
-async function loadMegPublishedEditions(){
-  const header=document.getElementById('meg-published-header');
-  const listEl=document.getElementById('meg-published-list');
-  if(!header||!listEl) return;
-  try{
-    const r=await fetch(`${API}/editions/mine`,{headers:{Authorization:`Bearer ${TOKEN}`}});
-    if(!r.ok){ header.style.display='none'; listEl.style.display='none'; return; }
-    const d=await r.json();
-    const editions=(d.editions||[]).slice(0,12);
-    if(!editions.length){ header.style.display='none'; listEl.style.display='none'; listEl.innerHTML=''; return; }
-    header.style.display='flex';
-    listEl.style.display='flex';
-    listEl.innerHTML=editions.map(e=>`<div class="meg-published-item">
-      <div><strong>${esc(e.title||e.edition_slug)}</strong>
-      <a href="${esc(e.hosted_url||e.reader_url||'#')}" target="_blank" rel="noopener">${esc(e.hosted_url||e.reader_url||'')}</a></div>
-      <div class="meg-published-meta">${e.view_count||0} views · ${timeAgo(e.published_at)}</div>
-    </div>`).join('');
-  }catch(_){
-    header.style.display='none';
-    listEl.style.display='none';
-  }
-}
-
-async function enrichMegThumbs(list){
-  if(typeof MegstudioEditor==='undefined') return;
+async function enrichStudioThumbs(list){
+  if(typeof StudioEditor==='undefined') return;
   const archiveMeta={};
   for(const f of list.slice(0,16)){
     try{
@@ -1199,82 +1153,54 @@ async function enrichMegThumbs(list){
       const raw=d.file.data||{};
       const canvasDoc=raw.canvas&&raw.canvas.pages?raw.canvas:raw;
       const page=canvasDoc.pages&&canvasDoc.pages[0];
-      const el=document.querySelector('[data-meg-thumb="'+f.id+'"]');
+      const el=document.querySelector('[data-studio-thumb="'+f.id+'"]');
       if(page&&el){
         el.style.width=(page.width||816)+'px';
         el.style.height=(page.height||1056)+'px';
-        el.innerHTML=MegstudioEditor.renderPageInner(page,{preview:true});
+        el.innerHTML=StudioEditor.renderPageInner(page,{preview:true});
       }
-      if(canvasDoc&&typeof MegstudioPublish!=='undefined'){
-        archiveMeta[f.id]=MegstudioPublish.issueArchiveKey(canvasDoc);
-      }
+
     }catch(_){}
   }
-  renderMegArchive(list,archiveMeta);
+
 }
 
-function renderMegArchive(list,metaMap){
-  const header=document.getElementById('meg-archive-header');
-  const groupsEl=document.getElementById('meg-archive-groups');
-  if(!header||!groupsEl||typeof MegstudioPublish==='undefined'||list.length<2){
-    if(header) header.style.display='none';
-    if(groupsEl){ groupsEl.style.display='none'; groupsEl.innerHTML=''; }
-    return;
-  }
-  const items=list.map(f=>({id:f.id,name:f.name,updated_at:f.updated_at||f.created_at,archiveKey:(metaMap&&metaMap[f.id])||'Uncategorized'}));
-  const groups=MegstudioPublish.groupFilesForArchive(items);
-  const keys=Object.keys(groups).filter(k=>groups[k]&&groups[k].length);
-  const showArchive=keys.length>1||(keys.length===1&&keys[0]!=='Uncategorized'&&groups[keys[0]].length>1);
-  if(!showArchive){
-    header.style.display='none';
-    groupsEl.style.display='none';
-    groupsEl.innerHTML='';
-    return;
-  }
-  header.style.display='flex';
-  groupsEl.style.display='flex';
-  groupsEl.innerHTML=keys.map(k=>{
-    const rows=groups[k].map(f=>'<button type="button" class="meg-archive-item" onclick="openMegFile(\''+f.id+'\')"><span>'+esc(f.name)+'</span><small>'+timeAgo(f.updated_at)+'</small></button>').join('');
-    return '<div class="meg-archive-group"><div class="meg-archive-label">'+esc(k)+'</div>'+rows+'</div>';
-  }).join('');
-}
+function openStudioFile(id){ window.location.href='studio.html#file='+id; }
 
-function openMegFile(id){ window.location.href='megstudio.html#file='+id; }
-
-function openNewMegazine(){
-  const sel=document.getElementById('meg-new-template');
-  const name=document.getElementById('meg-new-name');
+function openNewStudioDesign(){
+  const sel=document.getElementById('studio-new-template');
+  const name=document.getElementById('studio-new-name');
   if(sel){
-    const opts=(_megApiTemplates&&_megApiTemplates.length?_megApiTemplates.map(t=>({id:t.slug,apiId:t.id,label:t.name})):((typeof MegstudioData!=='undefined')?MegstudioData.TEMPLATES.map(t=>({id:t.id,apiId:'',label:t.label})):[]));
+    const opts=(_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(t=>({id:t.slug,apiId:t.id,label:t.name})):((typeof StudioData!=='undefined')?StudioData.TEMPLATES.map(t=>({id:t.id,apiId:'',label:t.label})):[]));
     sel.innerHTML=opts.map(t=>`<option value="${esc(t.id)}" data-api-id="${esc(t.apiId||'')}">${esc(t.label)}</option>`).join('');
-    sel.value=opts[0]?opts[0].id:'feature';
+    sel.value=opts[0]?opts[0].id:'blank';
   }
-  if(name) name.value='Untitled magazine';
-  document.getElementById('meg-modal-bg').classList.add('open');
+  if(name) name.value='Untitled design';
+  document.getElementById('studio-modal-bg').classList.add('open');
   setTimeout(()=>name&&name.focus(),80);
 }
-function closeMegModal(){ document.getElementById('meg-modal-bg').classList.remove('open'); }
-function submitNewMegazine(btn){
-  const name=(document.getElementById('meg-new-name').value||'').trim()||'Untitled magazine';
-  const sel=document.getElementById('meg-new-template');
-  const templateId=sel?sel.value||'feature':'feature';
+function closeStudioModal(){ document.getElementById('studio-modal-bg').classList.remove('open'); }
+function submitNewStudioDesign(btn){
+  const name=(document.getElementById('studio-new-name').value||'').trim()||'Untitled design';
+  const sel=document.getElementById('studio-new-template');
+  const templateId=sel?sel.value||'blank':'blank';
   const apiId=sel&&sel.selectedOptions[0]?sel.selectedOptions[0].getAttribute('data-api-id')||'':'';
-  closeMegModal();
-  createMegazine(templateId,name,apiId||null,btn);
+  closeStudioModal();
+  createStudioDesign(templateId,name,apiId||null,btn);
 }
 
-async function createMegazine(templateId,name,apiTemplateId,btn){
-  if(typeof MegstudioData==='undefined'){ toast('Megstudio not loaded'); return; }
+async function createStudioDesign(templateId,name,apiTemplateId,btn){
+  if(typeof StudioData==='undefined'){ toast('Studio not loaded'); return; }
   if(window.moreLoad) moreLoad.action(btn,true,'Creating…');
   let canvas;
   if(apiTemplateId){
     try{
-      const r=await fetch(`${API}/megstudio/templates/${encodeURIComponent(apiTemplateId)}`,{headers:{Authorization:`Bearer ${TOKEN}`}});
+      const r=await fetch(`${API}/studio/templates/${encodeURIComponent(apiTemplateId)}`,{headers:{Authorization:`Bearer ${TOKEN}`}});
       if(r.ok){
         const d=await r.json();
         const tpl=d.template;
         if(tpl){
-          canvas=MegstudioData.createDocumentFromTemplate({
+          canvas=StudioData.createDocumentFromTemplate({
             pages:tpl.pages,
             format:tpl.format,
             theme:tpl.theme,
@@ -1287,28 +1213,28 @@ async function createMegazine(templateId,name,apiTemplateId,btn){
       }
     }catch(_){}
   }
-  if(!canvas) canvas=MegstudioData.createDocument(templateId||'feature');
+  if(!canvas) canvas=StudioData.createDocument(templateId||'blank');
   canvas.onboardingComplete=false;
   const data=canvas;
-  const label=name||'Untitled magazine';
+  const label=name||'Untitled design';
   try{
-    const r=await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:label,kind:'megstudio',data})});
+    const r=await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:label,kind:'studio',data})});
     if(!r.ok){
       const err=await parseApiError(r);
       if(err.code==='FILE_LIMIT'){
-        const existing=megFiles();
+        const existing=studioFiles();
         if(existing.length){
-          toast(err.message+' Opening your latest magazine.');
-          setTimeout(()=>openMegFile(existing[0].id),600);
+          toast(err.message+' Opening your latest design.');
+          setTimeout(()=>openStudioFile(existing[0].id),600);
           return;
         }
       }
-      if(!fileLimitToast(err,'magazine')) toast(window.moreLoad?moreLoad.say(err.message||'Couldn’t create magazine'):'Couldn’t create magazine. Try again.');
+      if(!fileLimitToast(err,'design')) toast(window.moreLoad?moreLoad.say(err.message||'Couldn’t create design'):'Couldn’t create design. Try again.');
       return;
     }
     const d=await r.json();
-    window.location.href='megstudio.html#file='+d.file.id;
-  }catch(e){ toast(window.moreLoad?moreLoad.say('Couldn’t create magazine'):'Couldn’t create magazine. Try again.'); }
+    window.location.href='studio.html#file='+d.file.id;
+  }catch(e){ toast(window.moreLoad?moreLoad.say('Couldn’t create design'):'Couldn’t create design. Try again.'); }
   finally{ if(window.moreLoad) moreLoad.action(btn,false); }
 }
 
@@ -1316,8 +1242,8 @@ async function createMegazine(templateId,name,apiTemplateId,btn){
 function openFile(id){
   const f=FILES.find(x=>x.id===id);
   const kind=f&&f.kind;
-  if(kind==='megstudio'){ window.location.href='megstudio.html#file='+id; return; }
-  if(kind==='flowmap'){ window.location.href='megstudio.html#file='+id; return; }
+  if(kind==='studio'){ window.location.href='studio.html#file='+id; return; }
+  if(kind==='flowmap'){ window.location.href='studio.html#file='+id; return; }
   if(kind==='photolab'){ openToolFile('photolab', id); return; }
   if(kind==='writer'){ openToolFile('writer', id); return; }
   if(kind==='formbuilder'){ openToolFile('formbuilder', id); return; }
@@ -1373,12 +1299,12 @@ function ctxOpen(){
   if(!CTX_ID) return;
   const f=FILES.find(x=>x.id===CTX_ID);
   const kind=f&&f.kind;
-  if(kind==='flowmap'){ window.location.href='megstudio.html#file='+CTX_ID; return; }
+  if(kind==='flowmap'){ window.location.href='studio.html#file='+CTX_ID; return; }
   else if(kind==='photolab') openToolFile('photolab', CTX_ID);
   else if(kind==='writer') openToolFile('writer', CTX_ID);
   else if(kind==='formbuilder') openToolFile('formbuilder', CTX_ID);
   else if(kind==='codebridge') openToolFile('codebridge', CTX_ID);
-  else if(kind==='megstudio') openMegFile(CTX_ID);
+  else if(kind==='studio') openStudioFile(CTX_ID);
   else openFile(CTX_ID);
 }
 async function ctxRename(){

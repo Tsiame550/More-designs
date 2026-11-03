@@ -357,8 +357,8 @@ assert.strictEqual(pdfHead, '%PDF-');
 const design = WriterExport.toDesign(dExp);
 assert.ok(design.pages.length >= 1);
 assert.ok(Object.keys(design.pages[0].elements).length >= 1);
-const mag = WriterExport.toMegstudio(dExp);
-assert.strictEqual(mag.product, 'megstudio');
+const mag = WriterExport.toStudio(dExp);
+assert.strictEqual(mag.product, 'studio');
 assert.ok(mag.pages[0].blocks.length >= 1);
 const pubZip = WriterExport.toSiteZip(dExp);
 assert.ok(pubZip && (pubZip.size > 20 || pubZip.byteLength > 20));
@@ -420,8 +420,8 @@ WriterModel.insertAfter(dMedia, dMedia.content[0].id, WriterModel.chartBlock({ t
 const designMedia = WriterExport.toDesign(dMedia);
 const designEls = Object.values(designMedia.pages[0].elements);
 assert.ok(designEls.some(function (el) { return el.type === 'image' && el.src; }), 'Design gets image media');
-const megMedia = WriterExport.toMegstudio(dMedia);
-assert.ok(megMedia.pages[0].blocks.some(function (b) { return b.type === 'image' && b.src; }), 'MegStudio gets image frames');
+const megMedia = WriterExport.toStudio(dMedia);
+assert.ok(megMedia.pages[0].blocks.some(function (b) { return b.type === 'image' && b.src; }), 'Studio gets image frames');
 const mdMedia = WriterExport.toMarkdown(dMedia);
 assert.ok(mdMedia.indexOf('<!-- stamp:') >= 0);
 assert.ok(mdMedia.indexOf('<!-- signature:') >= 0);
@@ -847,7 +847,7 @@ assert.ok(loadUi.indexOf('function failInline') >= 0 && loadUi.indexOf('function
 [
   ['writer.html', 'js/writer.js', 'Opening document'],
   ['photolab.html', 'js/photolab.js', 'Opening photo'],
-  ['megstudio.html', 'js/megstudio.js', 'Opening magazine'],
+  ['studio.html', 'js/studio.js', 'Opening design'],
   ['formbuilder.html', 'js/formbuilder.js', 'Opening form'],
   ['codebridge.html', 'js/codebridge.js', 'Opening snippet'],
 ].forEach(function (row) {
@@ -867,18 +867,18 @@ assert.ok(wrPane.indexOf('moreLoad.pane') >= 0, 'Writer rail panes use moreLoad.
 assert.ok(wrPane.indexOf('Loading kits…') >= 0);
 assert.ok(wrPane.indexOf('Loading images…') >= 0 && wrPane.indexOf('Loading versions…') >= 0);
 assert.ok(wrPane.indexOf('Loading comments…') >= 0);
-assert.ok(fs.readFileSync(path.join(__dirname, '../js/megstudio.js'), 'utf8').indexOf('moreLoad.pane') >= 0);
+assert.ok(fs.readFileSync(path.join(__dirname, '../js/studio.js'), 'utf8').indexOf('moreLoad.pane') >= 0);
 assert.ok(fs.readFileSync(path.join(__dirname, '../js/more-spine.js'), 'utf8').indexOf('moreLoad.pane') >= 0);
 assert.ok(wrPane.indexOf('moreLoad.action') >= 0, 'Writer share/publish/import use moreLoad.action');
 assert.ok(dash.indexOf('moreLoad.action') >= 0 && dash.indexOf("createToolFile('writer'") >= 0, 'Dashboard create uses moreLoad.action');
 assert.ok(fs.readFileSync(path.join(__dirname, '../js/formbuilder.js'), 'utf8').indexOf('moreLoad.action') >= 0, 'FormBuilder publish uses moreLoad.action');
 assert.ok(fs.readFileSync(path.join(__dirname, '../js/photolab.js'), 'utf8').indexOf('moreLoad.action') >= 0, 'PhotoLab import/save uses moreLoad.action');
-assert.ok(fs.readFileSync(path.join(__dirname, '../js/megstudio-publish-desk.js'), 'utf8').indexOf('moreLoad.action') >= 0, 'MegStudio publish uses moreLoad.action');
+assert.ok(fs.readFileSync(path.join(__dirname, '../js/studio.js'), 'utf8').includes('exportDesign'), 'Studio provides general design exports');
 assert.ok(fs.readFileSync(path.join(__dirname, '../js/library-publish.js'), 'utf8').indexOf('moreLoad.action') >= 0, 'Library publish uses moreLoad.action');
 assert.ok(wrPane.indexOf('moreLoad.failInline') >= 0, 'Writer panes show fail + Try again');
 assert.ok(dash.indexOf('function paintHubFails') >= 0 && dash.indexOf('FILES_FAIL') >= 0, 'Dashboard file load fail is not an empty state');
 assert.ok(dash.indexOf('Couldn’t load your files') >= 0);
-assert.ok(fs.readFileSync(path.join(__dirname, '../js/megstudio.js'), 'utf8').indexOf('moreLoad.failInline') >= 0);
+assert.ok(fs.readFileSync(path.join(__dirname, '../js/studio.js'), 'utf8').indexOf('moreLoad.failInline') >= 0);
 assert.ok(fs.readFileSync(path.join(__dirname, '../js/more-spine.js'), 'utf8').indexOf('moreLoad.failInline') >= 0);
 assert.ok(dash.indexOf("formbuilder:'formbuilder.html'") >= 0 || dash.indexOf('formbuilder:"formbuilder.html"') >= 0);
 assert.ok(dash.indexOf("createToolFile('formbuilder'") >= 0);

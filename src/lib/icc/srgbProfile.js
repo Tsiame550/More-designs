@@ -38,7 +38,7 @@ function curvIdentity() {
 function buildMinimalSrgbIcc() {
   const tags = [];
   // desc
-  tags.push(tag('desc', textType('sRGB IEC61966-2.1 (MegStudio proxy)')));
+  tags.push(tag('desc', textType('sRGB IEC61966-2.1 (Studio proxy)')));
   // rXYZ gXYZ bXYZ — sRGB primaries in PCS XYZ
   tags.push(tag('rXYZ', Buffer.concat([Buffer.from('XYZ '), u32(0), xyzNumber(0.4361, 0.2225, 0.0139)])));
   tags.push(tag('gXYZ', Buffer.concat([Buffer.from('XYZ '), u32(0), xyzNumber(0.3851, 0.7169, 0.0971)])));
@@ -53,7 +53,7 @@ function buildMinimalSrgbIcc() {
   tags.push(tag('cprt', Buffer.concat([
     Buffer.from('text'),
     u32(0),
-    Buffer.from('MegStudio Phase 6\0', 'ascii'),
+    Buffer.from('Studio Phase 6\0', 'ascii'),
   ])));
 
   const tagCount = tags.length;

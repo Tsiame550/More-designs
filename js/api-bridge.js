@@ -303,8 +303,8 @@ const ApiBridge = (() => {
   // ── File operations ─────────────────────────────────────────────────────────
 
   const NON_DESIGN_EDITORS = {
-    megstudio: 'megstudio.html',
-    flowmap: 'megstudio.html',
+    studio: 'studio.html',
+    flowmap: 'studio.html',
     photolab: 'photolab.html',
     codebridge: 'codebridge.html',
     writer: 'writer.html',
@@ -322,10 +322,10 @@ const ApiBridge = (() => {
     let editor = NON_DESIGN_EDITORS[kind] || null;
     const data = file.data || {};
     if (!editor) {
-      if (data.product === 'flowmap') editor = 'megstudio.html';
-      else if (data.product === 'megstudio' || data.publicationMode
+      if (data.product === 'flowmap') editor = 'studio.html';
+      else if (data.product === 'studio' || data.publicationMode
         || (Array.isArray(data.pages) && data.pages[0] && Array.isArray(data.pages[0].blocks))) {
-        editor = 'megstudio.html';
+        editor = 'studio.html';
       }
     }
     if (!editor) return false;
@@ -553,7 +553,7 @@ const ApiBridge = (() => {
     // No design file — create one from whatever is on canvas
     try {
       const name = State?.get?.('fileName') || 'Untitled';
-      // Avoid carrying MegStudio defaults into a new design file
+      // Avoid carrying Studio defaults into a new design file
       const safeName = /magazine|edition|newsletter|newspaper/i.test(name) ? 'Untitled' : name;
       const { file } = await API.files.create(safeName, null);
       _updateFileUI(file.id, file.name, file.revision != null ? file.revision : 1);

@@ -259,7 +259,7 @@ const Deploy = (() => {
   }
 
   /**
-   * Deploy a prebuilt ZIP blob to a provider (MegStudio editions, settings upload, etc.).
+   * Deploy a prebuilt ZIP blob to a provider (Studio editions, settings upload, etc.).
    * @param {string} provider netlify|vercel|ftp|github|cloudflare|more
    * @param {Blob|File} zipBlob
    * @param {{ format?: string, scope?: string, fileId?: string, logId?: string }} [options]

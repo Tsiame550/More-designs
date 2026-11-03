@@ -43,7 +43,7 @@ const WriterCommand = (() => {
     { id: 'export-pdf', title: 'Export PDF', group: 'Ship', slash: 'pdf' },
     { id: 'export-docx', title: 'Export DOCX', group: 'Ship', slash: 'docx' },
     { id: 'send-design', title: 'Send to Design', group: 'Ship', slash: 'design' },
-    { id: 'send-megstudio', title: 'Send to MegStudio', group: 'Ship', slash: 'meg' },
+    { id: 'send-studio', title: 'Send to Studio', group: 'Ship', slash: 'meg' },
     { id: 'focus', title: 'Focus mode', group: 'View', keys: 'Ctrl+\\', slash: 'focus' },
     { id: 'select-all', title: 'Select all', group: 'Edit', keys: 'Ctrl+A', slash: 'select' },
     { id: 'delete', title: 'Delete', group: 'Edit', keys: 'Del', slash: 'delete' },

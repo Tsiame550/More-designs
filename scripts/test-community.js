@@ -448,7 +448,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     const profileSrc = fs.readFileSync(path.join(root, 'profile.html'), 'utf8');
     ok('profile has username field', profileSrc.includes('field-username'));
 
-    console.log('\n6) discovery + MegStudio→Readly');
+    console.log('\n6) discovery + Studio→Readly');
     ok('meta exposes 7d window', constants.TRENDING_WINDOW_DAYS === 7);
     ok('meta public trending_window_days', constants.publicMeta().trending_window_days === 7);
 
@@ -521,17 +521,17 @@ console.log('\n4) live DB + Use/Remix E2E');
         (portfolio.data.creations || []).every((c) => c.is_portfolio)
     );
 
-    // MegStudio source_type Use opens megstudio.html
+    // Studio source_type Use opens studio.html
     const megFileId = uuidv4();
     createdFileIds.push(megFileId);
     await db.run(
       `INSERT INTO files (id, owner_id, name, kind, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-      [megFileId, userA.id, 'Meg Source', 'megstudio', ts, ts]
+      [megFileId, userA.id, 'Meg Source', 'studio', ts, ts]
     );
     const megId = uuidv4();
     creationIds.push(megId);
     const megSnap = storage.writeSnapshot(megId, {
-      product: 'megstudio',
+      product: 'studio',
       version: 3,
       pages: [{ id: 'p1', name: 'Cover', blocks: [] }],
       issue: { publication: 'E2E Mag' },
@@ -546,7 +546,7 @@ console.log('\n4) live DB + Use/Remix E2E');
         created_at, updated_at, published_at
       ) VALUES (?,?,?,?,?,?,?,?,?,?,1,1,0,0,0,'public','published',NULL,0,0,0,0,0,0,?,?,?)`,
       [
-        megId, userA.id, 'megstudio', megFileId, megSnap,
+        megId, userA.id, 'studio', megFileId, megSnap,
         'Meg Template ' + stamp, '', '', 'Magazine', '[]',
         ts, ts, ts,
       ]
@@ -555,20 +555,16 @@ console.log('\n4) live DB + Use/Remix E2E');
       token: tokenB,
       body: {},
     });
-    ok('megstudio use 201', megUse.status === 201);
+    ok('studio use 201', megUse.status === 201);
     ok(
-      'megstudio use opens megstudio.html',
-      megUse.data.open === `megstudio.html#file=${megUse.data.file.id}`
+      'studio use opens studio.html',
+      megUse.data.open === `studio.html#file=${megUse.data.file.id}`
     );
     if (megUse.data.file && megUse.data.file.id) createdFileIds.push(megUse.data.file.id);
 
-    const deskSrc = fs.readFileSync(path.join(root, 'js/megstudio-publish-desk.js'), 'utf8');
-    ok('publish desk ships to Readly', deskSrc.includes('Publish to Readly') && deskSrc.includes('publishToReadly'));
-    ok('publish success opens Readly', deskSrc.includes('global.open(dest'));
-    const megHtml = fs.readFileSync(path.join(root, 'megstudio.html'), 'utf8');
-    ok('chrome Publish to Readly', megHtml.includes('Publish to Readly'));
-    const pubSrc = fs.readFileSync(path.join(root, 'js/megstudio-publish.js'), 'utf8');
-    ok('legacy publish routes to desk', pubSrc.includes('MegstudioPublishDesk.openPublishDesk'));
+    const studioHtml = fs.readFileSync(path.join(root, 'studio.html'), 'utf8');
+    ok('Studio offers general design export', studioHtml.includes('id="btn-export"'));
+    ok('Studio does not expose edition publishing', !studioHtml.includes('Publish to Readly'));
 
     console.log('\n7) hardening — rate limits, admin remove, payload');
     ok('rate limit actions cover writes',

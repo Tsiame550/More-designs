@@ -409,10 +409,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
         Templates
         <span class="nav-badge" id="badge-templates">0</span>
       </div>
-      <div class="nav-item" data-page="megstudio-templates" onclick="switchPage('megstudio-templates',this)">
+      <div class="nav-item" data-page="studio-templates" onclick="switchPage('studio-templates',this)">
         <svg viewBox="0 0 18 18"><rect x="2" y="3" width="14" height="12" rx="1.5"/><path d="M5 7h8M5 10h5"/></svg>
-        Megstudio
-        <span class="nav-badge" id="badge-megstudio-tpl">0</span>
+        Studio
+        <span class="nav-badge" id="badge-studio-tpl">0</span>
       </div>
       <div class="nav-section-label" style="margin-top:8px">Platform</div>
       <div class="nav-item" data-page="users" onclick="switchPage('users',this)">
@@ -668,20 +668,20 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
         </div>
       </div>
 
-      <!-- ── MEGSTUDIO TEMPLATES ── -->
-      <div class="page" id="page-megstudio-templates">
+      <!-- ── STUDIO TEMPLATES ── -->
+      <div class="page" id="page-studio-templates">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px">
           <div>
-            <div class="page-title">Megstudio templates</div>
-            <p class="page-sub" style="margin-bottom:0">Real magazines, newspapers, and longform articles — with photography and copy — live here first. Send the pack to MegStudio only from this page.</p>
+            <div class="page-title">Studio templates</div>
+            <p class="page-sub" style="margin-bottom:0">Real magazines, newspapers, and longform articles — with photography and copy — live here first. Send the pack to Studio only from this page.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-subtle" onclick="openMegTplModal()">+ New template</button>
-            <button class="btn btn-accent" onclick="sendMegEditorialPack()">Send editorial pack to MegStudio</button>
+            <button class="btn btn-subtle" onclick="openStudioTplModal()">+ New template</button>
+            <button class="btn btn-accent" onclick="sendStudioDesignTemplates()">Send design templates to Studio</button>
           </div>
         </div>
         <div class="card">
-          <div class="card-body" id="megstudio-templates-list"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+          <div class="card-body" id="studio-templates-list"><div class="loading"><div class="spinner"></div>Loading...</div></div>
         </div>
       </div>
 
@@ -1523,8 +1523,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 </div>
 
 <script src="/js/dialogs.js"></script>
-<script src="/js/megstudio-data.js"></script>
-<script src="/js/megstudio-editor.js"></script>
+<script src="/js/studio-catalog.js"></script>
+<script src="/js/studio-data.js"></script>
+<script src="/js/studio-editor.js"></script>
 <script>
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
@@ -1750,7 +1751,7 @@ tryRestoreSession();
 
 // ── LOAD ALL ──
 async function loadAll(){
-  await Promise.allSettled([loadAnnouncements(),loadAds(),loadTemplates(),loadMegstudioTemplates(),loadUsers(),loadTeams(),loadCrossTeamFiles(),loadContentFiles(),loadAnalytics()]);
+  await Promise.allSettled([loadAnnouncements(),loadAds(),loadTemplates(),loadStudioTemplates(),loadUsers(),loadTeams(),loadCrossTeamFiles(),loadContentFiles(),loadAnalytics()]);
   initDashDatePickers();
   renderRoadmap();
 }
@@ -1954,7 +1955,7 @@ function switchPage(name, el){
   if(name==='announcements') renderAnnouncements();
   if(name==='advertisements') renderAds();
   if(name==='templates') renderTemplates();
-  if(name==='megstudio-templates') renderMegstudioTemplates();
+  if(name==='studio-templates') renderStudioTemplates();
   if(name==='users') { loadUsers(); applyRoleUi(); }
   if(name==='teams') { loadTeams(); loadCrossTeamFiles(); applyRoleUi(); }
   if(name==='content') { loadContentFiles(); applyRoleUi(); }
@@ -2558,29 +2559,29 @@ async function deleteTpl(id){
   catch(e){ toast(e.message,'error'); }
 }
 
-// ── MEGSTUDIO TEMPLATES ──
-let _allMegTpl = [];
-let _editingMegTplId = null;
+// ── STUDIO TEMPLATES ──
+let _allStudioTpl = [];
+let _editingStudioTplId = null;
 let _megTplDraft = null;
 
-async function loadMegstudioTemplates(){
+async function loadStudioTemplates(){
   try{
-    const d = await api('GET','/admin/megstudio-templates');
-    _allMegTpl = d && d.templates ? d.templates : [];
-    const badge = document.getElementById('badge-megstudio-tpl');
-    if(badge) badge.textContent = _allMegTpl.filter(t=>t.published).length;
-    renderMegstudioTemplates();
+    const d = await api('GET','/admin/studio-templates');
+    _allStudioTpl = d && d.templates ? d.templates : [];
+    const badge = document.getElementById('badge-studio-tpl');
+    if(badge) badge.textContent = _allStudioTpl.filter(t=>t.published).length;
+    renderStudioTemplates();
   }catch(e){
-    const el=document.getElementById('megstudio-templates-list');
+    const el=document.getElementById('studio-templates-list');
     if(el) el.innerHTML=`<div class="empty">Failed to load: ${esc(e.message)}</div>`;
   }
 }
 
-function renderMegstudioTemplates(){
-  const el = document.getElementById('megstudio-templates-list');
+function renderStudioTemplates(){
+  const el = document.getElementById('studio-templates-list');
   if(!el) return;
-  if(!_allMegTpl.length){ el.innerHTML='<div class="empty">No Megstudio templates yet.</div>'; return; }
-  el.innerHTML = `<div class="tpl-grid">${_allMegTpl.map(megTplCard).join('')}</div>`;
+  if(!_allStudioTpl.length){ el.innerHTML='<div class="empty">No Studio templates yet.</div>'; return; }
+  el.innerHTML = `<div class="tpl-grid">${_allStudioTpl.map(megTplCard).join('')}</div>`;
 }
 
 function megTplCard(t){
@@ -2590,32 +2591,32 @@ function megTplCard(t){
   const imgCount = t.images ? Object.keys(t.images).filter(k=>t.images[k]&&t.images[k].src).length : 0;
   const pageCount = (t.document && t.document.pages && t.document.pages.length) || (t.pages||[]).length;
   return `<div class="tpl-card">
-    <div class="tpl-card-thumb" onclick="editMegTpl('${esc(t.id)}')">${thumb}</div>
+    <div class="tpl-card-thumb" onclick="editStudioTpl('${esc(t.id)}')">${thumb}</div>
     <div class="tpl-card-body">
       <div class="tpl-card-meta">
-        <span class="badge ${t.published?'badge-green':'badge-gray'}">${t.published?'In MegStudio':'Admin draft'}</span>
+        <span class="badge ${t.published?'badge-green':'badge-gray'}">${t.published?'In Studio':'Admin draft'}</span>
         <span class="badge badge-blue">${esc(t.category)}</span>
       </div>
       <div class="tpl-card-name">${esc(t.name)}</div>
       <div class="tpl-card-desc">${esc(t.description||'')} · ${pageCount} pages · ${imgCount} photos</div>
       <div class="tpl-card-actions">
-        <button class="btn ${t.published?'btn-subtle':'btn-accent'}" onclick="toggleMegTplPublish('${esc(t.id)}')">${t.published?'Unpublish':'Publish'}</button>
-        <button class="btn btn-subtle" onclick="editMegTpl('${esc(t.id)}')">Edit &amp; photos</button>
+        <button class="btn ${t.published?'btn-subtle':'btn-accent'}" onclick="toggleStudioTplPublish('${esc(t.id)}')">${t.published?'Unpublish':'Publish'}</button>
+        <button class="btn btn-subtle" onclick="editStudioTpl('${esc(t.id)}')">Edit &amp; photos</button>
       </div>
     </div>
   </div>`;
 }
 
-function openMegTplModal(){
-  _editingMegTplId = null;
+function openStudioTplModal(){
+  _editingStudioTplId = null;
   _megTplDraft = {
     slug: 'new-template',
     name: 'New template',
     description: '',
-    category: 'Magazine',
-    format: 'letter',
+    category: 'Social',
+    format: 'square',
     theme: 'classic',
-    publication_mode: 'magazine',
+    publication_mode: 'design',
     pages: [{ name: 'Cover', preset: 'cover' }, { name: 'Feature', preset: 'article' }],
     images: {},
     text: {},
@@ -2623,90 +2624,90 @@ function openMegTplModal(){
     published: false,
     sort_order: 100,
   };
-  renderMegTplModal();
-  document.getElementById('megtpl-modal-backdrop').classList.add('open');
+  renderStudioTplModal();
+  document.getElementById('studio-tpl-modal-backdrop').classList.add('open');
 }
 
-function editMegTpl(id){
-  const t = _allMegTpl.find(x=>x.id===id);
+function editStudioTpl(id){
+  const t = _allStudioTpl.find(x=>x.id===id);
   if(!t) return;
-  _editingMegTplId = id;
+  _editingStudioTplId = id;
   _megTplDraft = JSON.parse(JSON.stringify(t));
   if(!_megTplDraft.images) _megTplDraft.images = {};
   if(!_megTplDraft.text) _megTplDraft.text = {};
-  renderMegTplModal();
-  document.getElementById('megtpl-modal-backdrop').classList.add('open');
+  renderStudioTplModal();
+  document.getElementById('studio-tpl-modal-backdrop').classList.add('open');
 }
 
-function closeMegTplModal(){
-  document.getElementById('megtpl-modal-backdrop').classList.remove('open');
+function closeStudioTplModal(){
+  document.getElementById('studio-tpl-modal-backdrop').classList.remove('open');
 }
 
-function renderMegTplModal(){
+function renderStudioTplModal(){
   const d = _megTplDraft;
   if(!d) return;
-  document.getElementById('megtpl-modal-title').textContent = _editingMegTplId ? 'Edit Megstudio template' : 'New Megstudio template';
-  document.getElementById('megtpl-name').value = d.name || '';
-  document.getElementById('megtpl-slug').value = d.slug || '';
-  document.getElementById('megtpl-description').value = d.description || '';
-  document.getElementById('megtpl-category').value = d.category || 'Magazine';
-  document.getElementById('megtpl-format').value = d.format || 'letter';
-  document.getElementById('megtpl-theme').value = d.theme || 'classic';
-  document.getElementById('megtpl-mode').value = d.publication_mode || 'magazine';
-  document.getElementById('megtpl-featured').checked = !!d.featured;
-  document.getElementById('megtpl-published').checked = !!d.published;
-  document.getElementById('megtpl-sort').value = d.sort_order || 0;
-  document.getElementById('megtpl-preview-url').value = d.preview_url || '';
+  document.getElementById('studio-tpl-modal-title').textContent = _editingStudioTplId ? 'Edit Studio template' : 'New Studio template';
+  document.getElementById('studio-tpl-name').value = d.name || '';
+  document.getElementById('studio-tpl-slug').value = d.slug || '';
+  document.getElementById('studio-tpl-description').value = d.description || '';
+  document.getElementById('studio-tpl-category').value = d.category || 'Social';
+  document.getElementById('studio-tpl-format').value = d.format || 'square';
+  document.getElementById('studio-tpl-theme').value = d.theme || 'classic';
+  document.getElementById('studio-tpl-mode').value = d.publication_mode || 'design';
+  document.getElementById('studio-tpl-featured').checked = !!d.featured;
+  document.getElementById('studio-tpl-published').checked = !!d.published;
+  document.getElementById('studio-tpl-sort').value = d.sort_order || 0;
+  document.getElementById('studio-tpl-preview-url').value = d.preview_url || '';
 
-  const pagesEl = document.getElementById('megtpl-pages');
-  const presets = typeof MegstudioData !== 'undefined'
-    ? MegstudioData.PAGE_PRESETS.filter(p=>p.id).map(p=>`<option value="${p.id}" ${(d.pages||[]).some(pg=>pg.preset===p.id)?'':'disabled'}>${esc(p.label)}</option>`).join('')
+  const pagesEl = document.getElementById('studio-tpl-pages');
+  const presets = typeof StudioData !== 'undefined'
+    ? StudioData.PAGE_PRESETS.filter(p=>p.id).map(p=>`<option value="${p.id}" ${(d.pages||[]).some(pg=>pg.preset===p.id)?'':'disabled'}>${esc(p.label)}</option>`).join('')
     : '';
   pagesEl.innerHTML = (d.pages||[]).map((pg,i)=>`
-    <div class="megtpl-page-row">
+    <div class="studio-tpl-page-row">
       <input class="form-input" data-page-name="${i}" value="${esc(pg.name)}" placeholder="Page name"/>
       <select class="form-input" data-page-preset="${i}">
         <option value="">Blank</option>
-        ${typeof MegstudioData!=='undefined'?MegstudioData.PAGE_PRESETS.filter(p=>p.id).map(p=>`<option value="${p.id}" ${pg.preset===p.id?'selected':''}>${esc(p.label)}</option>`).join(''):''}
+        ${typeof StudioData!=='undefined'?StudioData.PAGE_PRESETS.filter(p=>p.id).map(p=>`<option value="${p.id}" ${pg.preset===p.id?'selected':''}>${esc(p.label)}</option>`).join(''):''}
       </select>
-      <button type="button" class="btn-icon danger" onclick="removeMegTplPage(${i})" title="Remove page">×</button>
+      <button type="button" class="btn-icon danger" onclick="removeStudioTplPage(${i})" title="Remove page">×</button>
     </div>`).join('') || '<p class="page-sub">No pages — add one below.</p>';
 
-  const slotsEl = document.getElementById('megtpl-slots');
-  if(typeof MegstudioData==='undefined'){
-    slotsEl.innerHTML = '<p class="page-sub">Megstudio editor scripts required for slot preview.</p>';
+  const slotsEl = document.getElementById('studio-tpl-slots');
+  if(typeof StudioData==='undefined'){
+    slotsEl.innerHTML = '<p class="page-sub">Studio editor scripts required for slot preview.</p>';
     return;
   }
-  const slots = (d.document && d.document.pages && typeof MegstudioData.enumerateSlotsFromDoc === 'function')
-    ? MegstudioData.enumerateSlotsFromDoc(d.document)
-    : MegstudioData.enumerateTemplateSlots(d.pages, d.format);
+  const slots = (d.document && d.document.pages && typeof StudioData.enumerateSlotsFromDoc === 'function')
+    ? StudioData.enumerateSlotsFromDoc(d.document)
+    : StudioData.enumerateTemplateSlots(d.pages, d.format);
   const rows = slots.images.map(function(s){
     const cur = (d.images && d.images[s.slot]) || {};
     const src = cur.src || '';
-    return `<div class="megtpl-slot">
-      <div class="megtpl-slot-head"><strong>${esc(s.label)}</strong><span>${esc(s.page)}</span></div>
-      <div class="megtpl-slot-body">
-        <div class="megtpl-slot-preview">${src?`<img src="${esc(src)}" alt="">`:'<span class="megtpl-slot-empty">No image</span>'}</div>
-        <div class="megtpl-slot-actions">
-          <input type="file" accept="image/*" id="megtpl-file-${esc(s.slot)}" style="display:none" onchange="uploadMegTplSlot('${esc(s.slot)}',this)"/>
-          <button type="button" class="btn btn-accent" onclick="document.getElementById('megtpl-file-${esc(s.slot)}').click()">Upload photo</button>
-          <input class="form-input" placeholder="Photo credit" value="${esc(cur.credit||'')}" onchange="setMegTplCredit('${esc(s.slot)}',this.value)"/>
+    return `<div class="studio-tpl-slot">
+      <div class="studio-tpl-slot-head"><strong>${esc(s.label)}</strong><span>${esc(s.page)}</span></div>
+      <div class="studio-tpl-slot-body">
+        <div class="studio-tpl-slot-preview">${src?`<img src="${esc(src)}" alt="">`:'<span class="studio-tpl-slot-empty">No image</span>'}</div>
+        <div class="studio-tpl-slot-actions">
+          <input type="file" accept="image/*" id="studio-tpl-file-${esc(s.slot)}" style="display:none" onchange="uploadStudioTplSlot('${esc(s.slot)}',this)"/>
+          <button type="button" class="btn btn-accent" onclick="document.getElementById('studio-tpl-file-${esc(s.slot)}').click()">Upload photo</button>
+          <input class="form-input" placeholder="Photo credit" value="${esc(cur.credit||'')}" onchange="setStudioTplCredit('${esc(s.slot)}',this.value)"/>
         </div>
       </div>
     </div>`;
   }).join('');
   slotsEl.innerHTML = rows || '<p class="page-sub">This layout has no image slots. Add pages with cover, photo, or gallery presets.</p>';
 
-  const textEl = document.getElementById('megtpl-text-slots');
+  const textEl = document.getElementById('studio-tpl-text-slots');
   textEl.innerHTML = slots.text.slice(0, 8).map(function(s){
     const cur = (d.text && d.text[s.slot]) || {};
     return `<div class="form-group"><label>${esc(s.label)} <span style="color:var(--text-tertiary)">(${esc(s.page)})</span></label>
-      <textarea class="form-input" rows="2" onchange="setMegTplText('${esc(s.slot)}',this.value)">${esc(cur.text!=null?cur.text:(s.defaultText||''))}</textarea></div>`;
+      <textarea class="form-input" rows="2" onchange="setStudioTplText('${esc(s.slot)}',this.value)">${esc(cur.text!=null?cur.text:(s.defaultText||''))}</textarea></div>`;
   }).join('');
 
-  const previewEl = document.getElementById('megtpl-doc-preview');
-  if(previewEl && typeof MegstudioEditor !== 'undefined'){
-    const doc = MegstudioData.createDocumentFromTemplate({
+  const previewEl = document.getElementById('studio-tpl-doc-preview');
+  if(previewEl && typeof StudioEditor !== 'undefined'){
+    const doc = StudioData.createDocumentFromTemplate({
       pages: d.pages,
       format: d.format,
       theme: d.theme,
@@ -2717,7 +2718,7 @@ function renderMegTplModal(){
     });
     const page = doc.pages && doc.pages[0];
     if(page){
-      previewEl.innerHTML = MegstudioEditor.renderPageInner(page, { preview: true });
+      previewEl.innerHTML = StudioEditor.renderPageInner(page, { preview: true });
       previewEl.style.width = (page.width||816)+'px';
       previewEl.style.height = (page.height||1056)+'px';
       previewEl.style.transform = 'scale(0.22)';
@@ -2726,18 +2727,18 @@ function renderMegTplModal(){
   }
 }
 
-function addMegTplPage(){
+function addStudioTplPage(){
   if(!_megTplDraft.pages) _megTplDraft.pages = [];
   _megTplDraft.pages.push({ name: 'New page', preset: 'article' });
-  renderMegTplModal();
+  renderStudioTplModal();
 }
 
-function removeMegTplPage(i){
+function removeStudioTplPage(i){
   _megTplDraft.pages.splice(i, 1);
-  renderMegTplModal();
+  renderStudioTplModal();
 }
 
-function collectMegTplPages(){
+function collectStudioTplPages(){
   document.querySelectorAll('[data-page-name]').forEach(function(inp){
     const i = parseInt(inp.getAttribute('data-page-name'), 10);
     const presetEl = document.querySelector('[data-page-preset="'+i+'"]');
@@ -2748,34 +2749,34 @@ function collectMegTplPages(){
   });
 }
 
-function setMegTplCredit(slot, credit){
+function setStudioTplCredit(slot, credit){
   if(!_megTplDraft.images) _megTplDraft.images = {};
   if(!_megTplDraft.images[slot]) _megTplDraft.images[slot] = {};
   _megTplDraft.images[slot].credit = credit;
 }
 
-function setMegTplText(slot, text){
+function setStudioTplText(slot, text){
   if(!_megTplDraft.text) _megTplDraft.text = {};
   _megTplDraft.text[slot] = { text: text };
 }
 
-async function uploadMegTplSlot(slot, input){
+async function uploadStudioTplSlot(slot, input){
   const file = input.files && input.files[0];
   input.value = '';
   if(!file) return;
-  collectMegTplPages();
-  if(!_editingMegTplId){
-    await saveMegTpl(true);
-    if(!_editingMegTplId) return;
+  collectStudioTplPages();
+  if(!_editingStudioTplId){
+    await saveStudioTpl(true);
+    if(!_editingStudioTplId) return;
   }
   const fd = new FormData();
   fd.append('file', file);
   fd.append('slot', slot);
-  const creditEl = document.querySelector(`[onchange*="setMegTplCredit('${slot}'"]`);
+  const creditEl = document.querySelector(`[onchange*="setStudioTplCredit('${slot}'"]`);
   if(creditEl && creditEl.value) fd.append('credit', creditEl.value);
   try{
     toast('Uploading…');
-    const r = await fetch(API_BASE + '/admin/megstudio-templates/' + _editingMegTplId + '/slot-image', {
+    const r = await fetch(API_BASE + '/admin/studio-templates/' + _editingStudioTplId + '/slot-image', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + _token },
       body: fd,
@@ -2784,64 +2785,64 @@ async function uploadMegTplSlot(slot, input){
     if(!r.ok) throw new Error(data.error || 'Upload failed');
     _megTplDraft = data.template;
     toast('Photo uploaded.','success');
-    renderMegTplModal();
-    await loadMegstudioTemplates();
+    renderStudioTplModal();
+    await loadStudioTemplates();
   }catch(e){ toast(e.message,'error'); }
 }
 
-async function saveMegTpl(silent){
-  collectMegTplPages();
+async function saveStudioTpl(silent){
+  collectStudioTplPages();
   const payload = {
-    slug: document.getElementById('megtpl-slug').value.trim(),
-    name: document.getElementById('megtpl-name').value.trim(),
-    description: document.getElementById('megtpl-description').value.trim(),
-    category: document.getElementById('megtpl-category').value,
-    format: document.getElementById('megtpl-format').value,
-    theme: document.getElementById('megtpl-theme').value,
-    publication_mode: document.getElementById('megtpl-mode').value,
-    preview_url: document.getElementById('megtpl-preview-url').value.trim(),
+    slug: document.getElementById('studio-tpl-slug').value.trim(),
+    name: document.getElementById('studio-tpl-name').value.trim(),
+    description: document.getElementById('studio-tpl-description').value.trim(),
+    category: document.getElementById('studio-tpl-category').value,
+    format: document.getElementById('studio-tpl-format').value,
+    theme: document.getElementById('studio-tpl-theme').value,
+    publication_mode: document.getElementById('studio-tpl-mode').value,
+    preview_url: document.getElementById('studio-tpl-preview-url').value.trim(),
     pages: _megTplDraft.pages,
     images: _megTplDraft.images || {},
     text: _megTplDraft.text || {},
     document: _megTplDraft.document || null,
-    featured: document.getElementById('megtpl-featured').checked,
-    published: document.getElementById('megtpl-published').checked,
-    sort_order: parseInt(document.getElementById('megtpl-sort').value, 10) || 0,
+    featured: document.getElementById('studio-tpl-featured').checked,
+    published: document.getElementById('studio-tpl-published').checked,
+    sort_order: parseInt(document.getElementById('studio-tpl-sort').value, 10) || 0,
   };
   if(!payload.name || !payload.slug){ if(!silent) toast('Name and slug are required.','error'); return; }
   try{
     let data;
-    if(_editingMegTplId){
-      data = await api('PUT', '/admin/megstudio-templates/' + _editingMegTplId, payload);
+    if(_editingStudioTplId){
+      data = await api('PUT', '/admin/studio-templates/' + _editingStudioTplId, payload);
     } else {
-      data = await api('POST', '/admin/megstudio-templates', payload);
-      _editingMegTplId = data.template.id;
+      data = await api('POST', '/admin/studio-templates', payload);
+      _editingStudioTplId = data.template.id;
     }
     _megTplDraft = data.template;
-    if(!silent){ toast('Template saved.','success'); closeMegTplModal(); }
-    await loadMegstudioTemplates();
+    if(!silent){ toast('Template saved.','success'); closeStudioTplModal(); }
+    await loadStudioTemplates();
   }catch(e){ if(!silent) toast(e.message,'error'); }
 }
 
-async function toggleMegTplPublish(id){
+async function toggleStudioTplPublish(id){
   try{
-    await api('POST', '/admin/megstudio-templates/' + id + '/toggle-publish');
+    await api('POST', '/admin/studio-templates/' + id + '/toggle-publish');
     toast('Status updated.');
-    await loadMegstudioTemplates();
+    await loadStudioTemplates();
   }catch(e){ toast(e.message,'error'); }
 }
 
-function importMegTplDocument(){
-  const raw = (document.getElementById('megtpl-import-json')||{}).value;
-  if(!raw || !raw.trim()){ toast('Paste exported MegStudio JSON first.','error'); return; }
+function importStudioTplDocument(){
+  const raw = (document.getElementById('studio-tpl-import-json')||{}).value;
+  if(!raw || !raw.trim()){ toast('Paste exported Studio JSON first.','error'); return; }
   let parsed;
   try{ parsed = JSON.parse(raw); }catch(e){ toast('Invalid JSON.','error'); return; }
   let doc = parsed;
   if(parsed.product === 'flowmap' && parsed.canvas) doc = parsed.canvas;
-  if(parsed.data && parsed.data.product === 'megstudio') doc = parsed.data;
-  if(parsed.canvas && parsed.canvas.product === 'megstudio') doc = parsed.canvas;
-  if(!doc || doc.product !== 'megstudio' || !Array.isArray(doc.pages) || !doc.pages.length){
-    toast('JSON must be a MegStudio edition with pages.','error');
+  if(parsed.data && parsed.data.product === 'studio') doc = parsed.data;
+  if(parsed.canvas && parsed.canvas.product === 'studio') doc = parsed.canvas;
+  if(!doc || doc.product !== 'studio' || !Array.isArray(doc.pages) || !doc.pages.length){
+    toast('JSON must be a Studio edition with pages.','error');
     return;
   }
   _megTplDraft.document = doc;
@@ -2849,20 +2850,20 @@ function importMegTplDocument(){
   if(doc.format) _megTplDraft.format = doc.format;
   if(doc.theme) _megTplDraft.theme = doc.theme;
   if(doc.publicationMode) _megTplDraft.publication_mode = doc.publicationMode;
-  toast('Edition attached. Save, then publish to send it to MegStudio.','success');
-  renderMegTplModal();
+  toast('Edition attached. Save, then publish to send it to Studio.','success');
+  renderStudioTplModal();
 }
 
-async function sendMegEditorialPack(){
-  if(!await MoreDialog.confirm('Send the full magazine, newspaper, and article pack to MegStudio? Users will see these as new-issue templates.')) return;
+async function sendStudioDesignTemplates(){
+  if(!await MoreDialog.confirm('Send the full magazine, newspaper, and article pack to Studio? Users will see these as new-issue templates.')) return;
   try{
-    toast('Sending editorial pack…');
-    const data = await api('POST', '/admin/megstudio-templates/seed-editorial', { publish: true });
-    _allMegTpl = data && data.templates ? data.templates : _allMegTpl;
-    const badge = document.getElementById('badge-megstudio-tpl');
-    if(badge) badge.textContent = _allMegTpl.filter(t=>t.published).length;
-    renderMegstudioTemplates();
-    toast(data.message || 'Pack sent to MegStudio.','success');
+    toast('Sending design templates…');
+    const data = await api('POST', '/admin/studio-templates/seed-designs', { publish: true });
+    _allStudioTpl = data && data.templates ? data.templates : _allStudioTpl;
+    const badge = document.getElementById('badge-studio-tpl');
+    if(badge) badge.textContent = _allStudioTpl.filter(t=>t.published).length;
+    renderStudioTemplates();
+    toast(data.message || 'Pack sent to Studio.','success');
   }catch(e){ toast(e.message,'error'); }
 }
 
@@ -4788,64 +4789,64 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
   </div>
 </div>
 
-<!-- ── MEGSTUDIO TEMPLATE MODAL ── -->
-<div class="modal-backdrop" id="megtpl-modal-backdrop" onclick="handleBackdropClick(event,'megtpl-modal-backdrop')">
+<!-- ── STUDIO TEMPLATE MODAL ── -->
+<div class="modal-backdrop" id="studio-tpl-modal-backdrop" onclick="handleBackdropClick(event,'studio-tpl-modal-backdrop')">
   <div class="modal" style="width:min(920px,96vw);max-height:92vh;overflow:hidden;display:flex;flex-direction:column">
     <div class="modal-header">
-      <div class="modal-title" id="megtpl-modal-title">Megstudio template</div>
-      <button class="btn-icon" onclick="closeMegTplModal()">✕</button>
+      <div class="modal-title" id="studio-tpl-modal-title">Studio template</div>
+      <button class="btn-icon" onclick="closeStudioTplModal()">✕</button>
     </div>
     <div class="modal-body" style="overflow-y:auto;flex:1;padding:20px 24px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-        <div class="form-row"><div class="form-label">Name</div><input class="form-input" id="megtpl-name"/></div>
-        <div class="form-row"><div class="form-label">Slug</div><input class="form-input" id="megtpl-slug" placeholder="feature-issue"/></div>
-        <div class="form-row" style="grid-column:1/-1"><div class="form-label">Description</div><input class="form-input" id="megtpl-description"/></div>
+        <div class="form-row"><div class="form-label">Name</div><input class="form-input" id="studio-tpl-name"/></div>
+        <div class="form-row"><div class="form-label">Slug</div><input class="form-input" id="studio-tpl-slug" placeholder="feature-issue"/></div>
+        <div class="form-row" style="grid-column:1/-1"><div class="form-label">Description</div><input class="form-input" id="studio-tpl-description"/></div>
         <div class="form-row"><div class="form-label">Category</div>
-          <select class="form-input" id="megtpl-category"><option>Magazine</option><option>Newspaper</option><option>Newsletter</option><option>Portfolio</option><option>Zine</option><option>Article</option></select>
+          <select class="form-input" id="studio-tpl-category"><option>Social</option><option>Flyers</option><option>Menus</option><option>Price lists</option><option>Posters</option><option>Banners</option><option>Blank</option></select>
         </div>
         <div class="form-row"><div class="form-label">Format</div>
-          <select class="form-input" id="megtpl-format"><option value="letter">US Letter</option><option value="a4">A4</option><option value="tabloid">Tabloid</option><option value="news">Newspaper</option></select>
+          <select class="form-input" id="studio-tpl-format"><option value="square">Social post</option><option value="portrait">Portrait post</option><option value="story">Story</option><option value="flyer">Flyer</option><option value="a4">A4</option><option value="poster">Poster</option><option value="banner">Banner</option></select>
         </div>
         <div class="form-row"><div class="form-label">Theme</div>
-          <select class="form-input" id="megtpl-theme"><option value="classic">Classic</option><option value="noir">Noir</option><option value="warm">Warm</option><option value="ocean">Ocean</option><option value="neon">Neon</option></select>
+          <select class="form-input" id="studio-tpl-theme"><option value="classic">Classic</option><option value="noir">Noir</option><option value="warm">Warm</option><option value="ocean">Ocean</option><option value="neon">Neon</option></select>
         </div>
         <div class="form-row"><div class="form-label">Publication mode</div>
-          <select class="form-input" id="megtpl-mode"><option value="magazine">Magazine</option><option value="newspaper">Newspaper</option><option value="newsletter">Newsletter</option></select>
+          <select class="form-input" id="studio-tpl-mode"><option value="design">Design</option></select>
         </div>
-        <div class="form-row"><div class="form-label">Cover preview URL</div><input class="form-input" id="megtpl-preview-url" placeholder="Auto-set when cover photo uploaded"/></div>
-        <div class="form-row"><div class="form-label">Sort order</div><input class="form-input" id="megtpl-sort" type="number" value="0"/></div>
+        <div class="form-row"><div class="form-label">Cover preview URL</div><input class="form-input" id="studio-tpl-preview-url" placeholder="Auto-set when cover photo uploaded"/></div>
+        <div class="form-row"><div class="form-label">Sort order</div><input class="form-input" id="studio-tpl-sort" type="number" value="0"/></div>
         <div class="form-row" style="display:flex;gap:16px;align-items:center">
-          <label><input type="checkbox" id="megtpl-featured"/> Featured</label>
-          <label><input type="checkbox" id="megtpl-published"/> Published</label>
+          <label><input type="checkbox" id="studio-tpl-featured"/> Featured</label>
+          <label><input type="checkbox" id="studio-tpl-published"/> Published</label>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 280px;gap:20px">
         <div>
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
             <strong style="font-size:13px">Pages</strong>
-            <button type="button" class="btn btn-subtle" onclick="addMegTplPage()">+ Add page</button>
+            <button type="button" class="btn btn-subtle" onclick="addStudioTplPage()">+ Add page</button>
           </div>
-          <div id="megtpl-pages" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px"></div>
+          <div id="studio-tpl-pages" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px"></div>
           <strong style="font-size:13px;display:block;margin-bottom:8px">Import finished edition (JSON)</strong>
-          <p class="page-sub" style="margin:0 0 8px">Paste a MegStudio File → Export JSON. That becomes the template users open — not an empty preset.</p>
-          <textarea class="form-input" id="megtpl-import-json" rows="4" placeholder='{"product":"megstudio","pages":[...]}'></textarea>
-          <button type="button" class="btn btn-subtle" style="margin:8px 0 16px" onclick="importMegTplDocument()">Use this edition as the template</button>
+          <p class="page-sub" style="margin:0 0 8px">Paste a Studio File → Export JSON. That becomes the template users open — not an empty preset.</p>
+          <textarea class="form-input" id="studio-tpl-import-json" rows="4" placeholder='{"product":"studio","pages":[...]}'></textarea>
+          <button type="button" class="btn btn-subtle" style="margin:8px 0 16px" onclick="importStudioTplDocument()">Use this edition as the template</button>
           <strong style="font-size:13px;display:block;margin-bottom:8px">Photo slots</strong>
-          <div id="megtpl-slots" class="megtpl-slots-grid"></div>
+          <div id="studio-tpl-slots" class="studio-tpl-slots-grid"></div>
           <strong style="font-size:13px;display:block;margin:16px 0 8px">Editable text</strong>
-          <div id="megtpl-text-slots"></div>
+          <div id="studio-tpl-text-slots"></div>
         </div>
         <div>
           <strong style="font-size:13px;display:block;margin-bottom:8px">Cover preview</strong>
           <div style="width:180px;height:232px;overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)">
-            <div id="megtpl-doc-preview"></div>
+            <div id="studio-tpl-doc-preview"></div>
           </div>
         </div>
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-subtle" onclick="closeMegTplModal()">Cancel</button>
-      <button class="btn btn-accent" onclick="saveMegTpl()">Save template</button>
+      <button class="btn btn-subtle" onclick="closeStudioTplModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="saveStudioTpl()">Save template</button>
     </div>
   </div>
 </div>
@@ -4870,15 +4871,15 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
 .tpl-card-desc{font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:10px}
 .tpl-card-actions{display:flex;align-items:center;gap:6px}
 .tpl-card-actions .btn{font-size:11.5px;padding:4px 10px}
-.megtpl-page-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
-.megtpl-slots-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.megtpl-slot{border:1px solid var(--border-md);border-radius:var(--r-md);overflow:hidden;background:var(--surface)}
-.megtpl-slot-head{display:flex;justify-content:space-between;padding:8px 10px;font-size:11px;background:var(--surface-2);border-bottom:1px solid var(--border)}
-.megtpl-slot-body{padding:10px}
-.megtpl-slot-preview{height:100px;background:#111;border-radius:4px;overflow:hidden;margin-bottom:8px;display:flex;align-items:center;justify-content:center}
-.megtpl-slot-preview img{width:100%;height:100%;object-fit:cover}
-.megtpl-slot-empty{color:#888;font-size:11px}
-.megtpl-slot-actions{display:flex;flex-direction:column;gap:6px}
+.studio-tpl-page-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
+.studio-tpl-slots-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.studio-tpl-slot{border:1px solid var(--border-md);border-radius:var(--r-md);overflow:hidden;background:var(--surface)}
+.studio-tpl-slot-head{display:flex;justify-content:space-between;padding:8px 10px;font-size:11px;background:var(--surface-2);border-bottom:1px solid var(--border)}
+.studio-tpl-slot-body{padding:10px}
+.studio-tpl-slot-preview{height:100px;background:#111;border-radius:4px;overflow:hidden;margin-bottom:8px;display:flex;align-items:center;justify-content:center}
+.studio-tpl-slot-preview img{width:100%;height:100%;object-fit:cover}
+.studio-tpl-slot-empty{color:#888;font-size:11px}
+.studio-tpl-slot-actions{display:flex;flex-direction:column;gap:6px}
 </style>
 
 </body>

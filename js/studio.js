@@ -1,0 +1,444 @@
+/* Studio — a general canvas for print and social designs. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = StudioEditor.esc;
+  const icons = {"home": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/></svg>", "grid": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/></svg>", "text": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5h16M12 5v15M8 20h8M4 5v3M20 5v3\"/></svg>", "shapes": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7 3 4 7H3z\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><circle cx=\"17\" cy=\"16\" r=\"5\"/></svg>", "image": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"3\"/><circle cx=\"8\" cy=\"8\" r=\"1.5\"/><path d=\"m3 17 5-5 4 4 4-5 5 6\"/></svg>", "brand": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a5 5 0 0 0 0-10z\"/><circle cx=\"7\" cy=\"10\" r=\".5\"/><circle cx=\"11\" cy=\"7\" r=\".5\"/><circle cx=\"16\" cy=\"7\" r=\".5\"/></svg>", "resize": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6\"/></svg>", "layers": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 3 10 6-10 6L2 9zM2 13l10 6 10-6M2 17l10 6 10-6\"/></svg>", "download": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5\"/></svg>", "undo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12\"/></svg>", "redo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12\"/></svg>", "plus": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v16M4 12h16\"/></svg>", "profile": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/></svg>", "copy": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"2\"/><path d=\"M16 4H5a1 1 0 0 0-1 1v11\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7\"/></svg>", "lock": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"11\" rx=\"2\"/><path d=\"M8 10V6a4 4 0 0 1 8 0v4\"/></svg>", "up": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 15 6-6 6 6\"/></svg>", "down": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>"};
+  const api = typeof moreApiBase === 'function' ? moreApiBase() : location.origin;
+  const token = localStorage.getItem('more_api_token') || '';
+  let doc = null, shell = null, fileId = '', pageId = '', selected = [], revision = 1, zoom = 1;
+  let history = [], historyIndex = -1, timer = null, saving = false, dirty = false, conflicted = false;
+  let chosenFormat = 'square', chosenTemplate = 'blank', binding = null;
+  let activeTab = 'templates', templateCategory = 'All', exporting = false;
+  const currentPage = () => doc && doc.pages.find(page => page.id === pageId);
+  const selectedBlock = () => currentPage() && currentPage().blocks.find(block => block.id === selected[0]);
+  function status(message) { $('save-status').textContent = message; }
+  async function request(path, options) {
+    const response = await fetch(api + path, Object.assign({}, options, { headers: Object.assign({ Authorization: 'Bearer ' + token }, options && options.headers) }));
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw Object.assign(new Error(error.error || 'Could not complete the request'), { status: response.status });
+    }
+    return response;
+  }
+  function rememberDraft() {
+    if (!fileId || !doc || !dirty) return;
+    try { localStorage.setItem('studio-draft:' + fileId, JSON.stringify({ doc, revision, name: $('doc-title').value })); } catch (_) {}
+  }
+  function pushHistory() {
+    const value = JSON.stringify(doc);
+    if (history[historyIndex] === value) return;
+    history = history.slice(0, historyIndex + 1); history.push(value);
+    if (history.length > 60) history.shift();
+    historyIndex = history.length - 1;
+    $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = true;
+  }
+  function scheduleSave() { dirty = true; rememberDraft(); clearTimeout(timer); if (!conflicted) { status('Saving…'); timer = setTimeout(save, 900); } }
+  async function save() {
+    if (!fileId || !doc || conflicted) return false;
+    if (saving) return false;
+    saving = true;
+    const serialized = JSON.stringify(doc), name = $('doc-title').value.trim() || 'Untitled design';
+    const payload = shell ? Object.assign({}, shell, { canvas: JSON.parse(serialized) }) : JSON.parse(serialized);
+    try {
+      const response = await request('/files/' + encodeURIComponent(fileId), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Canvas-Revision': String(revision) }, body: JSON.stringify({ data: payload, name, revision }) });
+      const result = await response.json(); revision = result.revision || (result.file && result.file.revision) || revision + 1;
+      if (JSON.stringify(doc) === serialized && $('doc-title').value.trim() === name) {
+        dirty = false; localStorage.removeItem('studio-draft:' + fileId); status('Saved');
+      } else scheduleSave();
+      return true;
+    } catch (error) {
+      if (error.status === 409) { conflicted = true; status('Newer version exists. Your draft is kept locally. Reload to review.'); }
+      else status('Could not save. Your draft is kept locally.');
+      return false;
+    } finally { saving = false; }
+  }
+  function commit() {
+    if (!doc) return;
+    doc.pages.forEach(StudioLayers.syncGroupBounds);
+    pushHistory(); render(); scheduleSave();
+  }
+  function undo(direction) {
+    const next = historyIndex + direction;
+    if (next < 0 || next >= history.length) return;
+    historyIndex = next; doc = JSON.parse(history[next]);
+    if (!currentPage()) pageId = doc.pages[0].id;
+    selected = selected.filter(id => currentPage().blocks.some(b => b.id === id));
+    render(); scheduleSave();
+    $('btn-undo').disabled = next <= 0; $('btn-redo').disabled = next >= history.length - 1;
+  }
+  function choose(id, additive) {
+    if (Array.isArray(id)) selected = id;
+    else if (!id) selected = [];
+    else if (additive) selected = selected.includes(id) ? selected.filter(value => value !== id) : selected.concat(id);
+    else selected = [id];
+  }
+  function setZoom(value) { zoom = Math.max(.1, Math.min(4, value)); renderCanvas(); }
+  function fit() {
+    const page = currentPage(); if (!page) return;
+    zoom = Math.max(.1, Math.min(1, ($('canvas-scroll').clientWidth - 92) / page.width, ($('canvas-scroll').clientHeight - 92) / page.height)); renderCanvas();
+  }
+  function renderCanvas() {
+    const page = currentPage();
+    $('empty-canvas').hidden = !!page; $('stage-wrap').hidden = !page;
+    if (!page) return;
+    $('page-stage').style.width = page.width + 'px'; $('page-stage').style.height = page.height + 'px';
+    $('page-stage').style.transform = 'scale(' + zoom + ')';
+    $('stage-wrap').style.width = page.width * zoom + 'px'; $('stage-wrap').style.height = page.height * zoom + 'px';
+    $('page-stage').innerHTML = StudioEditor.renderPageInner(page, { doc, selectedIds: selected, selectedId: selected[0] });
+    if (binding) binding.bindBlocks();
+    $('zoom-label').textContent = Math.round(zoom * 100) + '%';
+    $('canvas-label').textContent = page.name + ' · ' + Math.round(page.width) + ' × ' + Math.round(page.height);
+    const formatName = Object.values(StudioCatalog.FORMATS).find(format => format.width === page.width && format.height === page.height);
+    $('format-badge').textContent = (formatName ? formatName.label : 'Custom') + ' · ' + Math.round(page.width) + ' × ' + Math.round(page.height);
+  }
+  function bindCanvas() {
+    if (binding) binding.destroy();
+    binding = StudioEditor.attachStage({
+      stageEl: $('page-stage'), getPage: currentPage, getPages: () => [currentPage()], getDoc: () => doc,
+      getSelectedIds: () => selected, getSelectedId: () => selected[0], getZoom: () => zoom, getSnapEnabled: () => false,
+      isPageEditLocked: () => false, getTool: () => 'select',
+      onSelect: (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); },
+      onHistoryPush: pushHistory, onDragEnd: commit,
+      onBlockChange: (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
+    });
+  }
+  function renderLayers() {
+    const page = currentPage();
+    if (!page) { $('layer-list').innerHTML = ''; return; }
+    const active = document.activeElement, oldRow = active && active.closest && active.closest('.layer-item');
+    const focusId = oldRow && oldRow.dataset.id, action = active && active.dataset.layer;
+    $('layer-list').innerHTML = StudioLayers.renderLayerListHtml(page, { selectedIds: selected, search: $('sb-search').value, blockLabelFn: StudioData.blockLabel });
+    StudioLayers.bindLayerList($('layer-list'), page, {
+      onSelect: (id, additive) => { choose(id, additive); render(); }, onCommit: commit,
+      prompt: (label, value) => MoreDialog.prompt(label, value),
+      nestSelectionUnder: id => { selected.forEach(child => StudioLayers.nestUnder(child, id, page)); commit(); },
+      openVersions: block => StudioLayers.openVersionModal(block, id => { StudioLayers.restoreLayerVersion(block, id); commit(); }),
+    });
+    if (focusId) {
+      const row = [...$('layer-list').querySelectorAll('.layer-item')].find(node => node.dataset.id === focusId);
+      if (row) { const control = [...row.querySelectorAll('[data-layer]')].find(node => node.dataset.layer === action); (control && !control.disabled ? control : row).focus({ preventScroll: true }); }
+    }
+  }
+  function field(label, key, value, type) { return '<label class="field">' + esc(label) + '<input data-prop="' + key + '" type="' + (type || 'number') + '" value="' + esc(value) + '"></label>'; }
+  function rangeField(label, key, value, min, max, step) {
+    return '<label class="field"><span class="field-label">' + esc(label) + '<output>' + esc(value) + '</output></span><input data-prop="' + key + '" type="range" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + value + '"></label>';
+  }
+  function textBlock(block) { return block && !['image', 'shape', 'divider', 'group', 'table', 'chart'].includes(block.type); }
+  function renderSelectionTools(block, locked) {
+    const toolbar = $('selection-toolbar');
+    toolbar.hidden = !block;
+    if (!block) { toolbar.innerHTML = ''; return; }
+    const type = textBlock(block) ? 'text' : block.type;
+    let content = '';
+    if (type === 'text') {
+      content = '<select id="tool-font" aria-label="Font family"><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="Courier New, monospace">Courier New</option></select><input id="tool-font-size" type="number" min="4" max="600" aria-label="Font size" value="' + (block.fontSize || 28) + '"><span class="tool-divider"></span><button data-style="bold" aria-label="Bold" title="Bold" aria-pressed="' + (Number(block.fontWeight) >= 600) + '"><b>B</b></button><button data-style="italic" aria-label="Italic" title="Italic" aria-pressed="' + (block.fontStyle === 'italic') + '"><i>I</i></button><span class="tool-divider"></span>' +
+        ['left', 'center', 'right'].map(align => '<button data-text-align="' + align + '" aria-label="Align text ' + align + '" title="Align text ' + align + '" aria-pressed="' + ((block.align || 'left') === align) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16M4 11h16M4 17h16M' + (align === 'left' ? '4' : align === 'center' ? '7' : '10') + ' 8h10M' + (align === 'left' ? '4' : align === 'center' ? '7' : '10') + ' 14h10"/></svg></button>').join('') +
+        '<input id="tool-color" type="color" aria-label="Text color" title="Text color" value="' + (/^#[\da-f]{6}$/i.test(block.color) ? block.color : '#20211e') + '">';
+    } else if (type === 'shape' || type === 'divider') {
+      content = '<input id="tool-fill" type="color" aria-label="Shape fill" title="Shape fill" value="' + (/^#[\da-f]{6}$/i.test(block.fill) ? block.fill : '#7253c9') + '">';
+    } else if (type === 'image') {
+      content = '<button id="tool-photo">' + icons.image + ' Edit photo</button><select id="tool-image-fit" aria-label="Image fit"><option value="cover">Fill frame</option><option value="contain">Fit image</option><option value="fill">Stretch</option></select>';
+    } else content = '<span class="selection-type">' + esc(type === 'group' ? 'Group' : 'Selection') + '</span>';
+    toolbar.innerHTML = content + '<span class="tool-divider"></span><button data-arrange="up" aria-label="Bring forward" title="Bring forward">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
+    toolbar.querySelectorAll('button,input,select').forEach(node => { if (node.id !== 'tool-lock') node.disabled = locked; });
+    const font = $('tool-font');
+    if (font) {
+      if (![...font.options].some(option => option.value === block.fontFamily)) font.add(new Option(block.fontFamily || 'Arial', block.fontFamily || 'Arial, sans-serif'));
+      font.value = block.fontFamily || 'Arial, sans-serif';
+      font.onchange = () => patch({ fontFamily: font.value });
+      $('tool-font-size').onchange = event => { const size = Number(event.target.value); if (size >= 4 && size <= 600) patch({ fontSize: size }); };
+      $('tool-color').onchange = event => patch({ color: event.target.value });
+    }
+    toolbar.querySelectorAll('[data-style]').forEach(button => button.onclick = () => patch(button.dataset.style === 'bold' ? { fontWeight: Number(block.fontWeight) >= 600 ? 400 : 700 } : { fontStyle: block.fontStyle === 'italic' ? 'normal' : 'italic' }));
+    toolbar.querySelectorAll('[data-text-align]').forEach(button => button.onclick = () => patch({ align: button.dataset.textAlign }));
+    if ($('tool-fill')) $('tool-fill').onchange = event => patch({ fill: event.target.value });
+    if ($('tool-photo')) $('tool-photo').onclick = () => editPhoto(block);
+    if ($('tool-image-fit')) { $('tool-image-fit').value = block.objectFit || 'cover'; $('tool-image-fit').onchange = event => patch({ objectFit: event.target.value }); }
+    toolbar.querySelectorAll('[data-arrange]').forEach(button => button.onclick = () => arrange(button.dataset.arrange));
+    $('tool-duplicate').onclick = duplicate; $('tool-delete').onclick = remove;
+    $('tool-lock').disabled = locked && !block.locked;
+    $('tool-lock').onclick = () => { block.locked = !block.locked; commit(); };
+  }
+  function renderProps() {
+    const page = currentPage(), block = selectedBlock();
+    const hasSelection = !!block;
+    document.querySelector('.studio-body').classList.toggle('has-selection', hasSelection);
+    document.querySelector('.studio-properties').hidden = !hasSelection;
+    const state = block ? StudioLayers.layerState(page, block) : null;
+    renderSelectionTools(block, state && state.locked);
+    if (!block) { $('props').innerHTML = ''; return; }
+    const isText = textBlock(block), isShape = ['shape', 'divider'].includes(block.type);
+    $('properties-title').textContent = isText ? 'Text properties' : block.type === 'image' ? 'Photo properties' : isShape ? 'Shape properties' : 'Group properties';
+    $('props').innerHTML =
+      (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
+      (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) : '') +
+      (block.type === 'image' ? '<button id="prop-img-photolab" class="primary photo-action">' + icons.image + ' Edit in PhotoLab</button><p class="property-status">Select an area, adjust color, or refine your photo.</p>' : '') +
+      (isShape ? '<div class="field-row">' + field('Outline width', 'strokeWidth', block.strokeWidth || 0) + field('Outline color', 'stroke', /^#[\da-f]{6}$/i.test(block.stroke) ? block.stroke : '#20211e', 'color') + '</div>' + (block.shapeKind === 'rect' || block.type === 'divider' ? field('Corner radius', 'borderRadius', block.borderRadius || 0) : '') : '') +
+      rangeField('Opacity', 'opacity', Math.round((block.opacity == null ? 1 : block.opacity) * 100), 0, 100) +
+      (block.type !== 'group' ? rangeField('Rotation', 'rotation', Math.round(block.rotation || 0), -180, 180) : '') +
+      '<details class="property-section"><summary>Position &amp; size</summary><div class="field-row">' + field('X', 'x', Math.round(block.x)) + field('Y', 'y', Math.round(block.y)) + field('Width', 'width', Math.round(block.width)) + field('Height', 'height', Math.round(block.height)) + '</div></details>' +
+      '<details class="property-section"><summary>Layer details</summary>' + field('Layer name', 'layerName', StudioLayers.layerDisplayName(block, StudioData.blockLabel), 'text') + '<div class="property-actions"><button id="prop-duplicate">Duplicate</button><button id="prop-delete">Delete</button><button id="prop-lock">' + (block.locked ? 'Unlock' : 'Lock') + '</button></div></details>';
+    $('props').querySelectorAll('input,textarea').forEach(input => { input.disabled = state.locked; });
+    const text = $('prop-text'); if (text) text.addEventListener('change', () => patch({ text: text.value }));
+    $('props').querySelectorAll('[data-prop]').forEach(input => input.addEventListener('change', () => {
+      const key = input.dataset.prop;
+      let value = ['number', 'range'].includes(input.type) ? Number(input.value) : input.value;
+      if (typeof value === 'number' && !Number.isFinite(value)) return;
+      if (key === 'opacity') value /= 100;
+      patch({ [key]: value });
+    }));
+    if ($('prop-img-photolab')) { $('prop-img-photolab').disabled = state.locked; $('prop-img-photolab').onclick = () => editPhoto(block); }
+    $('prop-duplicate').disabled = $('prop-delete').disabled = state.locked;
+    $('prop-duplicate').onclick = duplicate; $('prop-delete').onclick = remove;
+    $('prop-lock').disabled = state.locked && !block.locked;
+    $('prop-lock').onclick = () => { block.locked = !block.locked; commit(); };
+  }
+  function arrange(direction) {
+    const page = currentPage(), block = selectedBlock(); if (!page || !block) return;
+    const siblings = page.blocks.filter(b => (b.parentId || null) === (block.parentId || null)).sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+    const target = siblings[siblings.indexOf(block) + (direction === 'up' ? 1 : -1)];
+    if (target && StudioLayers.reorderLayer(page, block.id, target.id, direction === 'up' ? 'after' : 'before')) commit();
+  }
+  function patch(properties) {
+    const block = selectedBlock(); if (!block) return;
+    if (StudioLayers.layerState(currentPage(), block).locked) { status('Unlock this layer before editing'); renderProps(); return; }
+    if ((properties.width != null && properties.width < 1) || (properties.height != null && properties.height < 1)) return;
+    StudioLayers.transformGroup(currentPage(), block, properties); Object.assign(block, properties); commit();
+  }
+  function previewMarkup(page, document, width, height) {
+    const scale = Math.min(width / page.width, height / page.height);
+    return '<div class="preview-inner" style="width:' + page.width + 'px;height:' + page.height + 'px;transform:translate(-50%,-50%) scale(' + scale + ')">' + StudioEditor.renderPageInner(page, { doc: document, preview: true }) + '</div>';
+  }
+  function syncDesignPanels() {
+    const page = currentPage();
+    if (!page) return;
+    if (document.activeElement !== $('resize-width')) $('resize-width').value = Math.round(page.width);
+    if (document.activeElement !== $('resize-height')) $('resize-height').value = Math.round(page.height);
+    if (document.activeElement !== $('canvas-background')) $('canvas-background').value = /^#[\da-f]{6}$/i.test(page.background) ? page.background : '#ffffff';
+    const brand = doc.brand || {};
+    if (document.activeElement !== $('brand-name')) $('brand-name').value = brand.name || '';
+    if (document.activeElement !== $('brand-color')) $('brand-color').value = brand.color || '#7253c9';
+    if (document.activeElement !== $('brand-font')) $('brand-font').value = brand.font || 'Arial, sans-serif';
+    $('btn-brand-apply').disabled = !selectedBlock() || StudioLayers.layerState(page, selectedBlock()).locked;
+    const sources = [...new Set(doc.pages.flatMap(item => item.blocks).filter(block => block.type === 'image' && block.src).map(block => block.src))];
+    $('upload-list').innerHTML = sources.map((src, index) => '<button data-upload-index="' + index + '" title="Add photo to canvas"><img src="' + esc(src) + '" alt="Uploaded photo"></button>').join('');
+    $('upload-list').querySelectorAll('button').forEach(button => button.onclick = async () => {
+      const src = sources[Number(button.dataset.uploadIndex)];
+      try {
+        const image = await moreImageOps.loadImage(src), width = Math.min(page.width * .7, image.naturalWidth);
+        const block = StudioData.createBlock('image', { src, x: 60, y: 60, width, height: width * image.naturalHeight / image.naturalWidth, zIndex: StudioData.nextZIndex(page) });
+        page.blocks.push(block); selected = [block.id]; commit();
+      } catch (error) { status(error.message); }
+    });
+  }
+  function render() {
+    renderCanvas(); renderProps(); renderLayers(); syncDesignPanels();
+    $('page-list').innerHTML = doc ? doc.pages.map((page, i) => '<button data-page="' + esc(page.id) + '" aria-label="Page ' + (i + 1) + ': ' + esc(page.name) + '" title="' + esc(page.name) + '" aria-current="' + (page.id === pageId) + '"><span class="page-index">' + (i + 1) + '</span>' + previewMarkup(page, doc, 48, 56) + '</button>').join('') : '';
+    $('page-list').querySelectorAll('button').forEach(button => button.onclick = () => { pageId = button.dataset.page; selected = []; render(); fit(); });
+    $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
+    $('btn-export').disabled = !doc || exporting;
+  }
+  function insert(type) {
+    const page = currentPage(); if (!page) { showNew(); return; }
+    const block = StudioData.createBlock(type, { x: page.margin || 60, y: page.margin || 60, width: Math.min(page.width * .7, 600), height: type === 'body' ? 160 : 100, text: type === 'headline' ? 'Your headline' : type === 'body' ? 'Write something worth sharing.' : '', fontSize: type === 'headline' ? 64 : 28, color: '#20211e', fill: type === 'shape' ? '#bfa8e8' : 'transparent', zIndex: StudioData.nextZIndex(page) });
+    page.blocks.push(block); selected = [block.id]; commit();
+  }
+  function duplicate() {
+    if (!doc || !selected.length) return;
+    selected = StudioLayers.duplicateLayers(currentPage(), selected, StudioData.cloneBlock); commit();
+  }
+  let clipboard = null;
+  function copy() {
+    if (!doc || !selected.length) return;
+    const blocks = JSON.parse(JSON.stringify(StudioLayers.descendants(currentPage(), selected)));
+    const ids = new Set(blocks.map(b => b.id));
+    blocks.forEach(b => { if (!ids.has(b.parentId)) { b.parentId = null; b.groupId = null; } });
+    clipboard = { blocks, roots: selected.slice() };
+  }
+  function paste() {
+    if (!doc || !clipboard) return;
+    const source = { blocks: JSON.parse(JSON.stringify(clipboard.blocks)) };
+    const originals = new Set(source.blocks.map(b => b.id));
+    selected = StudioLayers.duplicateLayers(source, clipboard.roots, StudioData.cloneBlock);
+    source.blocks.filter(b => !originals.has(b.id)).forEach(b => { b.zIndex = StudioData.nextZIndex(currentPage()); currentPage().blocks.push(b); });
+    StudioLayers.reindexZ(currentPage()); commit();
+  }
+  function remove() {
+    const page = currentPage(); if (!page || !selected.length) return;
+    const targets = StudioLayers.descendants(page, selected), removeIds = new Set();
+    targets.forEach(block => { if (!StudioLayers.layerState(page, block).locked) removeIds.add(block.id); });
+    targets.forEach(block => { if (removeIds.has(block.id)) return; let parent = block.parentId; const seen = new Set(); while (parent && !seen.has(parent)) { seen.add(parent); removeIds.delete(parent); const b = page.blocks.find(x => x.id === parent); parent = b && b.parentId; } });
+    if (!removeIds.size) return;
+    page.blocks = page.blocks.filter(block => !removeIds.has(block.id)); selected = []; commit();
+  }
+  async function editPhoto(block) {
+    if (StudioLayers.layerState(currentPage(), block).locked) { status('Unlock this photo before editing'); return; }
+    const original = block.src;
+    try {
+      await PhotoLabHandoff.open({ src: original, fileId: block.photolabFile || '', name: block.layerName || 'Photo', embedded: true, returnTo: 'studio', returnFile: fileId, returnTarget: block.id, returnHref: 'studio.html#file=' + encodeURIComponent(fileId), onApply: result => {
+        const target = doc.pages.flatMap(page => page.blocks).find(b => b.id === block.id);
+        if (!target || target.src !== original) throw new Error('This photo changed. Reopen it to edit the current version.');
+        target.src = result.poster || result.src; target.photolabFile = result.photoFile; target.crop = null; commit();
+      } });
+    } catch (error) { status(error.message); }
+  }
+  async function upload(file) {
+    if (!file || !currentPage()) return;
+    try {
+      status('Uploading photo…');
+      const form = new FormData(); form.append('file', file);
+      const result = await (await request('/assets', { method: 'POST', body: form })).json();
+      const img = await moreImageOps.loadImage(result.asset.url);
+      const width = Math.min(currentPage().width * .7, img.naturalWidth);
+      const block = StudioData.createBlock('image', { src: result.asset.url, x: 60, y: 60, width, height: width * img.naturalHeight / img.naturalWidth, zIndex: StudioData.nextZIndex(currentPage()) });
+      currentPage().blocks.push(block); selected = [block.id]; commit();
+    } catch (error) { renderProps(); status(error.message); }
+  }
+  function showNew() { $('new-design-status').textContent = ''; $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.format === chosenFormat))); $('new-design-dialog').showModal(); }
+  async function createDesign() {
+    if (!token) { $('new-design-status').textContent = 'Sign in from the dashboard to save a design.'; return; }
+    $('btn-create').disabled = true;
+    try {
+      if (dirty && !await save()) throw new Error('Finish saving the current design before creating another.');
+      const data = StudioCatalog.create(chosenTemplate, chosenFormat), name = $('new-design-name').value.trim() || 'Untitled design';
+      const result = await (await request('/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'studio', name, data }) })).json();
+      $('new-design-dialog').close(); location.hash = 'file=' + encodeURIComponent(result.file.id); await load(result.file.id);
+    } catch (error) { $('new-design-status').textContent = error.message; }
+    finally { $('btn-create').disabled = false; }
+  }
+  function templates() {
+    const query = $('template-search').value.toLowerCase();
+    const categories = ['All', ...new Set(StudioCatalog.TEMPLATES.map(template => template.category).filter(category => category !== 'Blank'))];
+    $('template-filters').innerHTML = categories.map(category => '<button data-category="' + esc(category) + '" aria-pressed="' + (templateCategory === category) + '">' + esc(category) + '</button>').join('');
+    $('template-filters').querySelectorAll('button').forEach(button => button.onclick = () => { templateCategory = button.dataset.category; templates(); });
+    const items = StudioCatalog.TEMPLATES.filter(template => (templateCategory === 'All' || templateCategory === template.category) && (template.label + template.category + template.desc).toLowerCase().includes(query));
+    $('template-count').textContent = items.length + ' designs';
+    $('template-list').innerHTML = items.map(template => {
+      const document = StudioCatalog.create(template.id), page = document.pages[0];
+      return '<button class="template-card" data-template="' + template.id + '" title="' + esc(template.desc) + '"><div class="template-art">' + (template.id === 'blank' ? '<span class="blank-preview">+</span>' : previewMarkup(page, document, 108, 137)) + '</div><div class="template-copy"><strong>' + esc(template.label) + '</strong><small>' + esc(template.category) + '</small></div></button>';
+    }).join('') || '<p class="empty-panel">No templates match. Try another search.</p>';
+    $('template-list').querySelectorAll('button').forEach(button => button.onclick = async () => {
+      const template = StudioCatalog.create(button.dataset.template);
+      if (!doc) { chosenTemplate = button.dataset.template; chosenFormat = template.format; showNew(); return; }
+      const page = StudioData.clonePage(template.pages[0]); page.name = StudioCatalog.TEMPLATES.find(template => template.id === button.dataset.template).category + ' ' + (doc.pages.length + 1);
+      doc.pages.push(page); pageId = page.id; selected = []; commit(); fit();
+      if (matchMedia('(max-width:650px)').matches) document.querySelector('.studio-body').classList.add('panel-collapsed');
+    });
+  }
+  function showPanel(tab) {
+    const body = document.querySelector('.studio-body');
+    if (activeTab === tab && matchMedia('(max-width:650px)').matches) body.classList.toggle('panel-collapsed');
+    else body.classList.remove('panel-collapsed');
+    activeTab = tab;
+    document.querySelectorAll('[data-tab]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.tab === tab)); });
+    document.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
+    if (tab === 'layers') renderLayers();
+    syncDesignPanels();
+  }
+  function resizeCanvas(width, height) {
+    if (!doc) { showNew(); return; }
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 40 || height < 40 || width > 8192 || height > 8192) { status('Choose dimensions between 40 and 8192 pixels.'); return; }
+    currentPage().width = Math.round(width); currentPage().height = Math.round(height); commit(); fit();
+  }
+  async function load(id) {
+    if (window.moreLoad) moreLoad.boot(null, 'Opening design…');
+    try {
+      const result = await (await request('/files/' + encodeURIComponent(id))).json();
+      const file = result.file; shell = file.data && file.data.canvas ? file.data : null;
+      doc = StudioData.normalizeDocument(shell ? shell.canvas : file.data);
+      if (!doc || !Array.isArray(doc.pages) || !doc.pages.length) throw new Error('This file is not a Studio design');
+      doc.product = 'studio'; fileId = id; revision = file.revision || 1; pageId = doc.pages[0].id; selected = []; conflicted = false; dirty = false;
+      $('doc-title').value = file.name || 'Untitled design';
+      const cached = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null');
+      if (cached && await MoreDialog.confirm('Restore your unsaved local design?')) { doc = StudioData.normalizeDocument(cached.doc); pageId = doc.pages[0].id; $('doc-title').value = cached.name; dirty = true; }
+      history = []; historyIndex = -1; pushHistory(); bindCanvas(); render(); fit(); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
+      if (window.moreLoad) moreLoad.done();
+    } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: () => load(id) }); }
+  }
+  async function exportDesign(format) {
+    if (!doc || exporting || !['png','jpg','pdf','html'].includes(format)) return;
+    exporting = true; $('btn-export').disabled = true;
+    $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false');
+    status('Preparing download…');
+    try {
+      if (dirty && !await save()) throw new Error('Save this design before exporting');
+      let blob;
+      if (format.toLowerCase() === 'html') blob = new Blob([StudioExport.buildDocumentHtml(doc, $('doc-title').value, location.origin)], { type: 'text/html' });
+      else if (format.toLowerCase() === 'pdf') blob = await (await request('/files/' + fileId + '/export/pdf?sync=1')).blob();
+      else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await (await request('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + '&page=' + encodeURIComponent(pageId))).blob();
+      else throw new Error('Choose png, jpg, pdf, or html');
+      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + '.' + format.toLowerCase(); link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); status('Export ready');
+    } catch (error) { status(error.message); }
+    finally { exporting = false; $('btn-export').disabled = !doc; }
+  }
+  $('btn-create').onclick = createDesign; $('btn-start').onclick = $('btn-new').onclick = showNew;
+  $('format-list').innerHTML = Object.entries(StudioCatalog.FORMATS).map(([id, f]) => '<button type="button" data-format="' + id + '" aria-pressed="' + (id === chosenFormat) + '">' + esc(f.label) + '<small>' + f.width + ' × ' + f.height + ' px</small></button>').join('');
+  $('format-list').querySelectorAll('button').forEach(button => button.onclick = () => { chosenFormat = button.dataset.format; $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node === button))); });
+  document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => showPanel(button.dataset.tab));
+  $('template-search').oninput = templates; $('sb-search').oninput = renderLayers;
+  $('btn-add-heading').onclick = () => insert('headline'); $('btn-add-text').onclick = () => insert('body'); $('btn-add-shape').onclick = () => insert('shape');
+  $('btn-add-image').onclick = () => { if (!doc) showNew(); else $('image-upload').click(); };
+  $('image-upload').onchange = event => { upload(event.target.files[0]); event.target.value = ''; };
+  $('btn-add-page').onclick = () => { if (!doc) { showNew(); return; } const page = StudioData.clonePage(currentPage()); page.blocks = []; page.name = 'Design ' + (doc.pages.length + 1); doc.pages.push(page); pageId = page.id; selected = []; commit(); fit(); };
+  $('btn-layer-group').onclick = () => { if (!doc) return; const group = StudioLayers.createGroupFromBlocks(currentPage(), selected, StudioData.createBlock); if (group) { selected = [group.id]; commit(); } };
+  $('btn-layer-ungroup').onclick = () => { if (doc) { selected = StudioData.ungroupBlocks(currentPage(), selected); commit(); } };
+  $('btn-duplicate').onclick = duplicate; $('btn-undo').onclick = () => undo(-1); $('btn-redo').onclick = () => undo(1);
+  $('btn-fit').onclick = fit; $('btn-zoom-in').onclick = () => setZoom(zoom * 1.2); $('btn-zoom-out').onclick = () => setZoom(zoom / 1.2);
+  $('btn-export').onclick = event => { event.stopPropagation(); const open = $('download-menu').hidden; $('download-menu').hidden = !open; $('btn-export').setAttribute('aria-expanded', String(open)); $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); };
+  document.querySelectorAll('[data-export]').forEach(button => button.onclick = () => exportDesign(button.dataset.export));
+  $('download-menu').addEventListener('keydown', event => {
+    if (['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); const items = [...$('download-menu').querySelectorAll('button')].filter(button => button.offsetParent !== null); const index = items.indexOf(document.activeElement); items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('.download-wrap')) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('download-menu').hidden) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); $('btn-export').focus(); } });
+  $('doc-title').onchange = () => { if (doc) scheduleSave(); };
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.target.closest('[role=menu]') || event.target.closest('dialog') || document.querySelector('dialog[open]')) return;
+    const typing = event.target.closest('input,textarea,select,[contenteditable=true]');
+    if (typing) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(event.shiftKey ? 1 : -1); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') { event.preventDefault(); copy(); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') { event.preventDefault(); paste(); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'g') { event.preventDefault(); $(event.shiftKey ? 'btn-layer-ungroup' : 'btn-layer-group').click(); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') { event.preventDefault(); undo(1); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicate(); return; }
+    if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); remove(); return; }
+    if (doc && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+      event.preventDefault(); const amount = event.shiftKey ? 10 : 1;
+      StudioLayers.descendants(currentPage(), selected).forEach(block => { if (StudioLayers.layerState(currentPage(), block).locked) return; block.x += event.key === 'ArrowRight' ? amount : event.key === 'ArrowLeft' ? -amount : 0; block.y += event.key === 'ArrowDown' ? amount : event.key === 'ArrowUp' ? -amount : 0; }); commit();
+    }
+  });
+  $('btn-close-properties').onclick = () => { selected = []; render(); };
+  $('format-badge').onclick = () => showPanel('resize');
+  $('resize-presets').innerHTML = Object.entries(StudioCatalog.FORMATS).map(([id, format]) => '<button data-resize="' + id + '"><span>' + esc(format.label) + '</span><small>' + format.width + ' × ' + format.height + '</small></button>').join('');
+  $('resize-presets').querySelectorAll('button').forEach(button => button.onclick = () => { const format = StudioCatalog.FORMATS[button.dataset.resize]; resizeCanvas(format.width, format.height); });
+  $('canvas-background').onchange = event => { if (!doc) return; currentPage().background = event.target.value; commit(); };
+  $('btn-resize').onclick = () => resizeCanvas(Number($('resize-width').value), Number($('resize-height').value));
+  document.querySelectorAll('[data-shape]').forEach(button => button.onclick = () => {
+    if (!doc) { showNew(); return; }
+    const block = StudioData.createBlock('shape', { shapeKind: button.dataset.shape, x: 60, y: 60, width: 220, height: button.dataset.shape === 'line' ? 8 : 220, fill: '#bfa8e8', stroke: button.dataset.shape === 'line' ? '#7253c9' : 'transparent', strokeWidth: button.dataset.shape === 'line' ? 3 : 0, zIndex: StudioData.nextZIndex(currentPage()) });
+    currentPage().blocks.push(block); selected = [block.id]; commit();
+  });
+  ['brand-name','brand-color','brand-font'].forEach(id => { $(id).onchange = () => { if (!doc) { status('Create or open a design to save your brand.'); return; } doc.brand = Object.assign({}, doc.brand, { name: $('brand-name').value, color: $('brand-color').value, font: $('brand-font').value }); commit(); }; });
+  $('btn-brand-apply').onclick = () => {
+    const block = selectedBlock(); if (!block) { status('Select a text or shape layer to apply your brand.'); return; }
+    const brand = doc.brand || {};
+    if (textBlock(block)) patch({ color: brand.color || '#7253c9', fontFamily: brand.font || 'Arial, sans-serif' });
+    else if (['shape','divider'].includes(block.type)) patch({ fill: brand.color || '#7253c9' });
+    else status('Brand colors apply to text and shapes.');
+  };
+  $('btn-profile').onclick = event => { event.stopPropagation(); $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); const open = $('profile-menu').hidden; $('profile-menu').hidden = !open; $('btn-profile').setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', event => { if (!event.target.closest('.profile-wrap')) { $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('profile-menu').hidden) { $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); $('btn-profile').focus(); } });
+  if (token) request('/auth/me').then(response => response.json()).then(result => {
+    const user = result.user; if (!user) return;
+    $('profile-name').textContent = user.name || user.email || 'Your account';
+    $('btn-profile').textContent = (user.name || user.email || '?').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+    if (user.avatar_url) { const image = new Image(); image.alt = ''; image.src = user.avatar_url; $('btn-profile').replaceChildren(image); }
+  }).catch(() => {});
+  window.addEventListener('beforeunload', rememberDraft);
+  templates(); render();
+  const match = location.hash.match(/file=([^&]+)/); if (match) load(decodeURIComponent(match[1]));
+})();

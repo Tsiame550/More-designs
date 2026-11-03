@@ -1,6 +1,6 @@
-# PhotoLab inside Megstudio and Webworks
+# PhotoLab inside Studio and Webworks
 
-Megstudio: select an image and choose **Edit photo · PhotoLab** in its properties, or use **Edit in PhotoLab** from the image context menu.
+Studio: select an image and choose **Edit photo · PhotoLab** in its properties, or use **Edit in PhotoLab** from the image context menu.
 
 Webworks: right-click an image and choose **Edit in PhotoLab**.
 

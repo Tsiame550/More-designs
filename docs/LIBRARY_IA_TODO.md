@@ -35,7 +35,7 @@
 
 - [x] **Creation** — published post (preview, metadata, snapshot, rules)
 - [x] **Creator** — real profile `/u/:username` from `users` fields
-- [x] **Source** — private Design file / MegStudio doc / asset / brand kit
+- [x] **Source** — private Design file / Studio doc / asset / brand kit
 - [x] **Publication type** — Showcase | Template | Remix | Asset | Portfolio
 - [x] **Category** (one) + **style tags** (many)
 
@@ -69,7 +69,7 @@
 - [x] Creation detail — preview, type CTAs, comments, creator chip
 - [x] Creator profile — `/u/:username` creations grid
 - [x] My Library — my published / pending / unpublish
-- [x] Publish sheet — from Design; MegStudio Publish → Readly
+- [x] Publish sheet — from Design; Studio Publish → Readly
 - [x] Nav naming: **Library** (community) vs **Components** (private store) vs **Templates** (first-party kits)
 
 ---

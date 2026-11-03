@@ -67,8 +67,8 @@
     const html = await res.text();
     return {
       html: html,
-      publication: res.headers.get('X-Megstudio-Publication'),
-      editionId: res.headers.get('X-Megstudio-Edition'),
+      publication: res.headers.get('X-Studio-Publication'),
+      editionId: res.headers.get('X-Studio-Edition'),
     };
   }
 

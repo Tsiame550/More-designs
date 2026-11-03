@@ -41,7 +41,7 @@ const WriterTemplates = (() => {
       { id: 'contract', name: 'Contract / SOW', blurb: 'Headings and checkboxes you can send to FormBuilder.' },
       { id: 'notes', name: 'Meeting notes', blurb: 'Attendees, agenda, decisions, and actions.' },
       { id: 'press', name: 'Press release', blurb: 'Headline, dateline, and quote block.' },
-      { id: 'editorial', name: 'Editorial brief', blurb: 'Edition brief for MegStudio handoff.' },
+      { id: 'editorial', name: 'Editorial brief', blurb: 'Edition brief for Studio handoff.' },
       { id: 'onboarding', name: 'Onboarding form', blurb: 'Field heavy intake. One click to FormBuilder.' },
       { id: 'report', name: 'One page report', blurb: 'Finding, evidence, and recommendation.' },
     ];
@@ -214,8 +214,8 @@ const WriterTemplates = (() => {
       return pack('Press release', [
         m.headingBlock(3, 'FOR IMMEDIATE RELEASE'),
         m.headingBlock(1, 'more Writer ships documents you own'),
-        { id: 'pr-d', type: 'paragraph', styleId: 'normal', text: 'CITY — September 10, 2026 — more today opened Writer, a document workspace on the same Spine as Design and MegStudio.', marks: [] },
-        { id: 'pr-b', type: 'paragraph', styleId: 'normal', text: 'Teams can write, stamp, sign, and export DOCX, PDF, and HTML, then send copy into Design or MegStudio without leaving the account.', marks: [] },
+        { id: 'pr-d', type: 'paragraph', styleId: 'normal', text: 'CITY — September 10, 2026 — more today opened Writer, a document workspace on the same Spine as Design and Studio.', marks: [] },
+        { id: 'pr-b', type: 'paragraph', styleId: 'normal', text: 'Teams can write, stamp, sign, and export DOCX, PDF, and HTML, then send copy into Design or Studio without leaving the account.', marks: [] },
         m.headingBlock(2, 'Quote'),
         { id: 'pr-q', type: 'paragraph', styleId: 'normal', text: '“Design it. Ship it. Own it. Writer is the last mile for the words that go with the site.”', marks: [] },
         { id: 'pr-c', type: 'paragraph', styleId: 'normal', text: 'Media contact: press@more.app', marks: [] },
@@ -233,7 +233,7 @@ const WriterTemplates = (() => {
         m.listItemBlock(false, 'Well: case study with pull quotes'),
         m.listItemBlock(false, 'Back: template pack checklist'),
         m.headingBlock(2, 'Handoff'),
-        { id: 'e-h', type: 'paragraph', styleId: 'normal', text: 'Send this brief to MegStudio when art direction is locked.', marks: [] },
+        { id: 'e-h', type: 'paragraph', styleId: 'normal', text: 'Send this brief to Studio when art direction is locked.', marks: [] },
       ]);
     }
     if (id === 'onboarding') {

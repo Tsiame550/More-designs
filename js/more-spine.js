@@ -8,7 +8,7 @@
   'use strict';
 
   const TOOLS = {
-    design: 1, megstudio: 1, photolab: 1, branding: 1, motion: 1,
+    design: 1, studio: 1, photolab: 1, branding: 1, motion: 1,
     backend: 1, writer: 1, text: 1, flowmap: 1, codebridge: 1, formbuilder: 1,
   };
 
@@ -35,7 +35,7 @@
   const LS_RESUME = 'more_resume_v1';
   const TOOL_EDITOR = {
     design: 'app.html',
-    megstudio: 'megstudio.html',
+    studio: 'studio.html',
     photolab: 'photolab.html',
     writer: 'writer.html',
     formbuilder: 'formbuilder.html',

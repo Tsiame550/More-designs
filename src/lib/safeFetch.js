@@ -65,7 +65,7 @@ async function safeFetch(rawUrl, opts) {
   try {
     const res = await fetch(url, {
       method: opts?.method || 'GET',
-      headers: opts?.headers || { 'User-Agent': 'MegstudioWireBot/1.0' },
+      headers: opts?.headers || { 'User-Agent': 'StudioWireBot/1.0' },
       signal: controller.signal,
       redirect: 'follow',
     });

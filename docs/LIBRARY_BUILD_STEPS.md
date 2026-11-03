@@ -2,7 +2,7 @@
 
 **Principle:** Ship the **closed loop** first (publish ? see it ? Use), then add social gravity, then polish. Every step must leave something demoable. No big-bang UI.
 
-**Constraints (locked):** auth-only · Design + MegStudio publish · `/community` API · Components ? Library · no ratings · no guest browse.
+**Constraints (locked):** auth-only · Design + Studio template reuse · `/community` API · Components ? Library · no ratings · no guest browse.
 
 ---
 
@@ -15,7 +15,7 @@
 5. **One page shell first** ? `community.html` with hash routes (`#/`, `#/c/:id`, `#/u/:user`, `#/me`) before splitting files.
 6. **Counters denormalized** ? update counts in the same transaction as like/save; no live COUNT(*) on feed.
 7. **Snapshot to disk** for large JSON; DB holds metadata + `snapshot_path` (faster queries).
-8. **Stop rules** ? if a step blocks >1 day, cut scope (e.g. MegStudio publish ? Design-only until Design Use works).
+8. **Stop rules** ? if a step blocks >1 day, cut scope (e.g. Studio template reuse ? Design-only until Design Use works).
 
 ```text
 Loop v0 (must work before social):
@@ -106,7 +106,7 @@ File: `src/routes/community.js` ? mount `/community` ? **all routes `requireAuth
 
 **Done when:** Real Design file appears in Library feed with preview.
 
-**Stop rule:** Do not start MegStudio publish until this works end-to-end.
+**Stop rule:** Do not start Studio template reuse until this works end-to-end.
 
 **Still next:** none ? Steps 0?10 complete.
 
@@ -121,7 +121,7 @@ File: `src/routes/community.js` ? mount `/community` ? **all routes `requireAuth
 - [x] `POST /community/creations/:id/use` ? requires `is_template`
 - [x] `POST /community/creations/:id/remix` ? requires `is_remixable`; attribution on new file `community.remixed_from_*`; re-publish carries `remixed_from_id`
 - [x] Create `files` row from snapshot; respect free-plan file limits
-- [x] Redirect `app.html#file=<id>` (MegStudio ? `megstudio.html` by `source_type`)
+- [x] Redirect `app.html#file=<id>` (Studio ? `studio.html` by `source_type`)
 - [x] Detail CTAs: Use / Remix (hide if flags false)
 - [x] Bump counters + `creation_uses` row
 - [x] Client: `API.community.use` / `remix`
@@ -165,22 +165,9 @@ File: `src/routes/community.js` ? mount `/community` ? **all routes `requireAuth
 
 ---
 
-## STEP 8 ? MegStudio publish (½?1 day)
+## STEP 8 - Studio design templates
 
-**Status: DONE ? directed to Readly (not Design Library)**
-
-**Rule:** MegStudio **Publish** ships editions to **Readly**. Do not mirror Design's "Add to Library" as the MegStudio publish path.
-
-- [x] Publish chrome / desk / tools labeled **Publish to Readly**
-- [x] Primary CTA ? `MegstudioPublishDesk.publishToReadly` ? `POST /files/:id/editions/publish`
-- [x] On success: open Readly reader/hub URL (`hosted_url` / `reader_url` / `hub_url`)
-- [x] Legacy publish modal / "Publish web edition" tool redirects to the Readly desk
-- [x] Optional customer deploy (Netlify/Vercel/FTP) remains secondary on the desk
-- [x] Library Use/Remix for `source_type: megstudio` still opens `megstudio.html#file=?` when a meg creation exists
-
-**Done when:** Publish in MegStudio lands on Readly. ?
-
----
+Studio is the general marketing design workspace. Use/Remix opens editable Studio designs. Its interface exports PNG, JPG, PDF, and HTML; it does not expose edition publishing. See STUDIO.md.
 
 ## STEP 9 ? Discovery strength (½ day)
 
@@ -229,7 +216,7 @@ Can overlap after Step 2:
   · Username prompt UI while publish modal builds
 
 Only after Step 5:
-  · Social (6), Profiles (7), MegStudio (8), Trending (9), Harden (10)
+  · Social (6), Profiles (7), Studio (8), Trending (9), Harden (10)
 ```
 
 ---
@@ -247,7 +234,7 @@ Must all be true:
 7. Components still intact  
 8. Smoke script passes  
 
-Nice-to-have in same release: MegStudio publish, Trending, Saved tab.
+Nice-to-have in same release: Studio template reuse, Trending, Saved tab.
 
 ---
 
@@ -272,7 +259,7 @@ Nice-to-have in same release: MegStudio publish, Trending, Saved tab.
 | 4 | 5 Use/Remix + demo loop |
 | 5 | 6 Social |
 | 6 | 7 Profiles + My Library |
-| 7 | 8 MegStudio + 9 Trending + 10 Harden |
+| 7 | 8 Studio + 9 Trending + 10 Harden |
 
 Adjust length; **do not reorder** past Step 5.
 
@@ -293,6 +280,6 @@ Adjust length; **do not reorder** past Step 5.
 | 7. Components still intact | Pass (`library.html` private store + Library link) |
 | 8. Smoke script | Pass ? `npm run test:community` (**126** assertions) |
 
-Also: `test:megstudio-chrome` script restored in `package.json`; PRIMARY_ACTIONS label lock updated to **Publish to Readly**.
+Also: `test:studio-chrome` script restored in `package.json`; PRIMARY_ACTIONS label lock updated to **Export**.
 
 Visual MVP (light paper + one blue accent): feed, detail, Use?editor verified in browser.

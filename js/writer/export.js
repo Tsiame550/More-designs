@@ -1,5 +1,5 @@
 /**
- * writer/export.js — HTML, DOCX, PDF, and one-way Design / MegStudio / FormBuilder handoff.
+ * writer/export.js — HTML, DOCX, PDF, and one-way Design / Studio / FormBuilder handoff.
  */
 const WriterExport = (() => {
   'use strict';
@@ -937,7 +937,7 @@ const WriterExport = (() => {
       label + '</text></svg>';
   }
 
-  /** Sync data URL for figures / generated SVG media (Design, MegStudio, site pack). */
+  /** Sync data URL for figures / generated SVG media (Design, Studio, site pack). */
   function mediaDataUrl(block, doc) {
     if (!block) return '';
     if ((block.type === 'figure' || block.type === 'signature') && block.src) return block.src;
@@ -2722,7 +2722,7 @@ const WriterExport = (() => {
     return new Blob([bytes], { type: 'application/zip' });
   }
 
-  function toMegstudio(doc) {
+  function toStudio(doc) {
     const setup = doc.pageSetup || { width: 816, height: 1056 };
     const layout = (typeof WriterLayout !== 'undefined' && WriterLayout.paginate)
       ? WriterLayout.paginate(doc)
@@ -2797,7 +2797,7 @@ const WriterExport = (() => {
       };
     });
     return {
-      product: 'megstudio',
+      product: 'studio',
       version: 1,
       format: (setup.size === 'a4') ? 'a4' : 'letter',
       pages: pages,
@@ -2825,7 +2825,7 @@ const WriterExport = (() => {
   }
 
   return {
-    titleOf, slug, toHtml, toDocx, toDocxAsync, toPdf, toPdfAsync, pdfPlan, pdfBox, collectRasters, toDesign, toMegstudio, toFormBuilder, toSiteZip, siteFiles, toMarkdown, download,
+    titleOf, slug, toHtml, toDocx, toDocxAsync, toPdf, toPdfAsync, pdfPlan, pdfBox, collectRasters, toDesign, toStudio, toFormBuilder, toSiteZip, siteFiles, toMarkdown, download,
     toCss, sheetsHtml, bodyHtml, pageTokens, tokenMap, zipStore, crc32,
   };
 })();

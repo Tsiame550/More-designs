@@ -1,8 +1,10 @@
 /**
- * editions.js — Megstudio hosted editions (DB snapshots + entitlements)
+ * editions.js — Studio hosted editions (DB snapshots + entitlements)
  */
 
 'use strict';
+
+const { normalizeStoredDesign } = require('./legacyStudioMigration');
 
 const fs = require('fs');
 const path = require('path');
@@ -10,9 +12,9 @@ const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 
 const db = require('./db');
-const { issueArchiveKey } = require('./megstudioExport');
+const { issueArchiveKey } = require('./studioExport');
 const { hasEditionGrant } = require('./entitlements');
-const { unwrapMegstudioDoc } = require('./megstudioCanvas');
+const { unwrapStudioDoc } = require('./studioCanvas');
 
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
@@ -48,18 +50,18 @@ function legacySnapshotPath(editionId) {
 
 async function writeSnapshot(editionId, canvas) {
   const json = JSON.stringify(canvas);
-  await db.run(`UPDATE megstudio_editions SET snapshot_data = ?, updated_at = ? WHERE id = ?`, [json, now(), editionId]);
+  await db.run(`UPDATE publication_editions SET snapshot_data = ?, updated_at = ? WHERE id = ?`, [json, now(), editionId]);
 }
 
 async function readSnapshot(editionId) {
-  const row = await db.get(`SELECT snapshot_data FROM megstudio_editions WHERE id = ?`, [editionId]);
+  const row = await db.get(`SELECT snapshot_data FROM publication_editions WHERE id = ?`, [editionId]);
   if (row && row.snapshot_data) {
-    try { return JSON.parse(row.snapshot_data); } catch (_) { /* fall through */ }
+    try { return normalizeStoredDesign(JSON.parse(row.snapshot_data)); } catch (_) { /* fall through */ }
   }
   const fp = legacySnapshotPath(editionId);
   if (fs.existsSync(fp)) {
     try {
-      const data = JSON.parse(fs.readFileSync(fp, 'utf8'));
+      const data = normalizeStoredDesign(JSON.parse(fs.readFileSync(fp, 'utf8')));
       await writeSnapshot(editionId, data);
       try { fs.unlinkSync(fp); } catch (_) {}
       return data;
@@ -89,7 +91,7 @@ async function uniqueEditionSlug(publicationSlug, baseSlug) {
   // eslint-disable-next-line no-constant-condition
   while (true) {
     const row = await db.get(
-      `SELECT id FROM megstudio_editions WHERE publication_slug = ? AND edition_slug = ?`,
+      `SELECT id FROM publication_editions WHERE publication_slug = ? AND edition_slug = ?`,
       [publicationSlug, slug]
     );
     if (!row) return slug;
@@ -167,7 +169,7 @@ async function checkEditionAccess(edition, req, opts) {
 
 async function loadSubscriberCodes(publicationSlug) {
   return db.all(
-    `SELECT * FROM megstudio_subscriber_codes
+    `SELECT * FROM publication_subscriber_codes
      WHERE publication_slug = ? AND revoked = 0`,
     [publicationSlug]
   );
@@ -175,7 +177,7 @@ async function loadSubscriberCodes(publicationSlug) {
 
 async function findEditionBySlugs(publicationSlug, editionSlug) {
   return db.get(
-    `SELECT * FROM megstudio_editions
+    `SELECT * FROM publication_editions
      WHERE publication_slug = ? AND edition_slug = ? AND status = 'published'`,
     [publicationSlug, editionSlug]
   );
@@ -183,7 +185,7 @@ async function findEditionBySlugs(publicationSlug, editionSlug) {
 
 async function findLatestEditionForShare(shareId) {
   return db.get(
-    `SELECT * FROM megstudio_editions
+    `SELECT * FROM publication_editions
      WHERE share_id = ? AND status = 'published'
      ORDER BY published_at DESC LIMIT 1`,
     [shareId]
@@ -193,7 +195,7 @@ async function findLatestEditionForShare(shareId) {
 async function bumpEditionViews(editionId) {
   const ts = now();
   await db.run(
-    `UPDATE megstudio_editions SET view_count = view_count + 1, updated_at = ? WHERE id = ?`,
+    `UPDATE publication_editions SET view_count = view_count + 1, updated_at = ? WHERE id = ?`,
     [ts, editionId]
   );
 }
@@ -217,9 +219,9 @@ async function findOrCreateReaderShare(fileId) {
 }
 
 async function publishEdition({ file, canvas, req, fileName }) {
-  canvas = unwrapMegstudioDoc(canvas);
+  canvas = unwrapStudioDoc(canvas);
   if (!canvas) {
-    throw new Error('Only Megstudio documents can be published');
+    throw new Error('Only Studio documents can be published');
   }
 
   const dist = canvas.distribution || {};
@@ -279,7 +281,7 @@ async function publishEdition({ file, canvas, req, fileName }) {
   editionRow.hub_url = urls.hub_url;
 
   await db.run(
-    `INSERT INTO megstudio_editions (
+    `INSERT INTO publication_editions (
       id, file_id, owner_id, share_id, publication_slug, edition_slug, status, title,
       archive_key, access_tier, access_code_hash, stripe_price_cents, view_count,
       published_at, reader_url, hosted_url, feed_url, newsletter_subject, snapshot_data, created_at, updated_at
@@ -304,7 +306,7 @@ async function publishEdition({ file, canvas, req, fileName }) {
 async function getEditionAnalytics(fileId, ownerId) {
   const editions = await db.all(
     `SELECT id, title, publication_slug, edition_slug, view_count, published_at, reader_url, hosted_url
-     FROM megstudio_editions WHERE file_id = ? AND owner_id = ? ORDER BY published_at DESC`,
+     FROM publication_editions WHERE file_id = ? AND owner_id = ? ORDER BY published_at DESC`,
     [fileId, ownerId]
   );
 

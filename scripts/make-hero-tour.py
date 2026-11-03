@@ -13,7 +13,7 @@ HOLD = 3.2
 ORDER = [
     "hero-dashboard.png",
     "hero-app.png",
-    "hero-megstudio.png",
+    "hero-studio.png",
     "hero-writer-hub.png",
 ]
 

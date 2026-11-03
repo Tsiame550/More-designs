@@ -7,6 +7,7 @@
 const path = require('path');
 const fs = require('fs');
 const db = require('./db');
+const { normalizeStoredDesign } = require('./legacyStudioMigration');
 
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
@@ -19,7 +20,7 @@ function legacyPath(fileId) {
 function readLegacyDisk(fileId) {
   const fp = legacyPath(fileId);
   if (!fs.existsSync(fp)) return null;
-  try { return JSON.parse(fs.readFileSync(fp, 'utf8')); }
+  try { return normalizeStoredDesign(JSON.parse(fs.readFileSync(fp, 'utf8'))); }
   catch { return null; }
 }
 
@@ -30,7 +31,7 @@ async function getCanvasMeta(fileId) {
   );
   if (!row) return null;
   let data = null;
-  try { data = JSON.parse(row.data); } catch (_) { data = null; }
+  try { data = normalizeStoredDesign(JSON.parse(row.data)); } catch (_) { data = null; }
   if (!data) return null;
   return { data, revision: row.revision || 1, updated_at: row.updated_at };
 }

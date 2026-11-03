@@ -62,7 +62,7 @@ test('file limit for pro is unlimited', () => {
 
 test('tool kinds are separate from design', () => {
   const { isToolKind, TOOL_KINDS } = require('../src/lib/planLimits');
-  assert.strictEqual(isToolKind('megstudio'), true);
+  assert.strictEqual(isToolKind('studio'), true);
   assert.strictEqual(isToolKind('design'), false);
   assert.ok(TOOL_KINDS.includes('photolab'));
   assert.ok(TOOL_KINDS.includes('writer'));

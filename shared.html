@@ -365,7 +365,7 @@ function renderViewer(data) {
   const share = data.share || {};
   const access = data.can_edit ? 'edit' : (share.role || 'view');
   const canvas = file.data || null;
-  const isMeg = canvas && canvas.product === 'megstudio';
+  const isMeg = canvas && canvas.product === 'studio';
   const isWriter = canvas && canvas.product === 'writer';
 
   document.getElementById('topbarFileName').textContent = file.name || 'Untitled';
@@ -491,9 +491,9 @@ async function duplicateFile() {
     setTimeout(() => {
       const kind = file.kind || '';
       if (kind === 'writer') window.location.href = `writer.html#file=${file.id}`;
-      else if (kind === 'megstudio') window.location.href = `megstudio.html#file=${file.id}`;
+      else if (kind === 'studio') window.location.href = `studio.html#file=${file.id}`;
       else if (kind === 'photolab') window.location.href = `photolab.html#file=${file.id}`;
-      else if (kind === 'flowmap') window.location.href = `megstudio.html#file=${file.id}`;
+      else if (kind === 'flowmap') window.location.href = `studio.html#file=${file.id}`;
       else if (kind === 'codebridge') window.location.href = `codebridge.html#file=${file.id}`;
       else window.location.href = `app.html?file=${file.id}`;
     }, 1000);

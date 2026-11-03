@@ -1106,7 +1106,7 @@ body.writer-focus .main{background:transparent}
 .book-starter-grid button:hover{border-color:#61795b;background:#f1f3eb}
 .book-starter-grid strong{font:20px Georgia,serif}
 .book-starter-grid span{font-size:12px;line-height:1.5;color:#787d70}
-.writer-books #btn-forms,.writer-books #nav-forms,.writer-books [data-tab=mailings],.writer-books [data-export=formbuilder],.writer-books [data-export=design],.writer-books [data-export=megstudio],.writer-books [data-export=publish],.writer-books [data-export=open-live],.writer-books [data-export=copy-live]{display:none}
+.writer-books #btn-forms,.writer-books #nav-forms,.writer-books [data-tab=mailings],.writer-books [data-export=formbuilder],.writer-books [data-export=design],.writer-books [data-export=studio],.writer-books [data-export=publish],.writer-books [data-export=open-live],.writer-books [data-export=copy-live]{display:none}
 .writer-books .wr-search{flex-basis:160px;max-width:160px}
 .writer-books .doc-title{max-width:20vw}
 body.book-sidebar-closed .book-sidebar,body.wr-focus .book-sidebar,body.wr-print-preview .book-sidebar,body.writer-print-preview .book-sidebar{display:none}

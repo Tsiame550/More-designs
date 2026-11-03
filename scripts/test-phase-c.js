@@ -25,7 +25,7 @@ const adminAuthSrc = fs.readFileSync(path.join(root, 'src/lib/adminAuth.js'), 'u
 const communityRl = fs.readFileSync(path.join(root, 'src/lib/communityRateLimit.js'), 'utf8');
 const adminSec = fs.readFileSync(path.join(root, 'src/middleware/adminSecurity.js'), 'utf8');
 const serverSrc = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-const megSrc = fs.readFileSync(path.join(root, 'src/routes/megstudio-templates.js'), 'utf8');
+const megSrc = fs.readFileSync(path.join(root, 'src/routes/studio-templates.js'), 'utf8');
 const adsSrc = fs.readFileSync(path.join(root, 'src/routes/advertisements.js'), 'utf8');
 const lbDoc = fs.readFileSync(path.join(root, 'docs/LB.md'), 'utf8');
 
@@ -38,7 +38,7 @@ test('community rate limit uses rateLimitStore', () => communityRl.includes('rat
 test('admin security uses shared buckets', () => adminSec.includes("bucketPrefix: 'admin:login'"));
 test('server trusts proxy when configured', () => serverSrc.includes("trust proxy"));
 test('GET /ready exists', () => serverSrc.includes("app.get('/ready'"));
-test('megstudio templates use objectStorage', () => megSrc.includes('objectStorage.putFile'));
+test('studio templates use objectStorage', () => megSrc.includes('objectStorage.putFile'));
 test('advertisements use objectStorage', () => adsSrc.includes('objectStorage.putFile'));
 test('LB doc covers sticky /ws', () => lbDoc.includes('Sticky sessions for `/ws`') || lbDoc.includes('sticky'));
 

@@ -10,7 +10,7 @@
  *
  * Message types (from client):
  *   { type: 'join', fileId, token }
- *   { type: 'cursor' | 'delta' | 'megstudio-doc' | 'presence' | 'ping', ... }
+ *   { type: 'cursor' | 'delta' | 'studio-doc' | 'presence' | 'ping', ... }
  */
 
 'use strict';
@@ -181,7 +181,7 @@ class WsRelay {
 
       case 'cursor':
       case 'delta':
-      case 'megstudio-doc':
+      case 'studio-doc':
       case 'presence': {
         if (!ws._fileId || !ws._userId) return;
         this._broadcastExcept(ws._fileId, ws._userId, {

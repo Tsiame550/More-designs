@@ -85,7 +85,7 @@ async function loadByToken(token, code) {
   if (res.status === 402) return { needCode: true };
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const html = await res.text();
-  return { html: html, pub: res.headers.get('X-Megstudio-Publication') };
+  return { html: html, pub: res.headers.get('X-Studio-Publication') };
 }
 async function loadByEdition(edition, code) {
   let url = API_BASE + '/e/' + encodeURIComponent(edition.pub) + '/' + encodeURIComponent(edition.slug) + '/read';
@@ -98,7 +98,7 @@ async function loadByEdition(edition, code) {
   if (res.status === 402) return { needCode: true };
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const html = await res.text();
-  return { html: html, pub: res.headers.get('X-Megstudio-Publication') };
+  return { html: html, pub: res.headers.get('X-Studio-Publication') };
 }
 function showReader(result) {
   const frame = document.getElementById('readerFrame');

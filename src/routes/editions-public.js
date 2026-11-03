@@ -25,7 +25,7 @@ const {
   buildReaderDocumentHtml,
   buildRssFeed,
   readerAccessDeniedHtml,
-} = require('../lib/megstudioExport');
+} = require('../lib/studioExport');
 
 const router = express.Router();
 
@@ -37,7 +37,7 @@ router.get('/catalog', async (_req, res) => {
             COUNT(*)::int AS edition_count,
             MAX(published_at) AS latest_published_at,
             COALESCE(SUM(view_count), 0)::int AS total_views
-     FROM megstudio_editions
+     FROM publication_editions
      WHERE status = 'published'
      GROUP BY publication_slug
      ORDER BY MAX(published_at) DESC
@@ -66,7 +66,7 @@ router.get('/catalog', async (_req, res) => {
 
 router.get('/mine', requireAuth, async (req, res) => {
   const rows = await db.all(
-    `SELECT e.* FROM megstudio_editions e
+    `SELECT e.* FROM publication_editions e
      WHERE e.owner_id = ? AND e.status = 'published'
      ORDER BY e.published_at DESC LIMIT 100`,
     [req.user.id]
@@ -82,7 +82,7 @@ router.get('/:publicationSlug', async (req, res) => {
 
   const rows = await db.all(
     `SELECT id, publication_slug, edition_slug, title, archive_key, published_at, hosted_url, reader_url, view_count
-     FROM megstudio_editions
+     FROM publication_editions
      WHERE publication_slug = ? AND status = 'published'
      ORDER BY published_at DESC`,
     [pub]
@@ -154,8 +154,8 @@ hostedRouter.get('/:publicationSlug/:editionSlug/read', async (req, res) => {
   await bumpEditionViews(edition.id);
 
   const pub = canvas.mastheadText || (canvas.issue && canvas.issue.publication) || file?.name || 'Publication';
-  res.setHeader('X-Megstudio-Publication', pub);
-  res.setHeader('X-Megstudio-Edition', edition.id);
+  res.setHeader('X-Studio-Publication', pub);
+  res.setHeader('X-Studio-Edition', edition.id);
   res.type('html').send(buildReaderDocumentHtml(canvas, file?.name || edition.title, base));
 });
 

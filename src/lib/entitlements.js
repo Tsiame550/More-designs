@@ -24,7 +24,7 @@ function generateGrantToken() {
 
 async function createGrantForEdition({ editionId, stripeSessionId, purchaserEmail }) {
   const existing = stripeSessionId
-    ? await db.get(`SELECT * FROM megstudio_reader_grants WHERE stripe_session_id = ?`, [stripeSessionId])
+    ? await db.get(`SELECT * FROM publication_reader_grants WHERE stripe_session_id = ?`, [stripeSessionId])
     : null;
   if (existing) {
     return { id: existing.id, grant_token: existing.grant_token, edition_id: existing.edition_id };
@@ -34,7 +34,7 @@ async function createGrantForEdition({ editionId, stripeSessionId, purchaserEmai
   const grantToken = generateGrantToken();
   const ts = now();
   await db.run(
-    `INSERT INTO megstudio_reader_grants (id, edition_id, grant_token, grant_token_hash, stripe_session_id, purchaser_email, created_at)
+    `INSERT INTO publication_reader_grants (id, edition_id, grant_token, grant_token_hash, stripe_session_id, purchaser_email, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [id, editionId, grantToken, hashToken(grantToken), stripeSessionId || null, purchaserEmail || null, ts]
   );
@@ -44,7 +44,7 @@ async function createGrantForEdition({ editionId, stripeSessionId, purchaserEmai
 async function findGrantByToken(token, editionId) {
   if (!token) return null;
   return db.get(
-    `SELECT * FROM megstudio_reader_grants WHERE edition_id = ? AND grant_token_hash = ?`,
+    `SELECT * FROM publication_reader_grants WHERE edition_id = ? AND grant_token_hash = ?`,
     [editionId, hashToken(token)]
   );
 }

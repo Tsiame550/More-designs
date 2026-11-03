@@ -70,7 +70,7 @@
       <div class="hero-trust">
         <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Ownable HTML, CSS &amp; React</span>
         <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Deploy in one session</span>
-        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Editorial &amp; print via MegStudio</span>
+        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Print &amp; social designs in Studio</span>
       </div>
     </div>
     <div class="hero-visual">
@@ -786,13 +786,13 @@ async function loadPublicTemplates() {
     const items = (data.templates || []).slice(0, 6);
     if (!items.length) {
       grid.innerHTML = [
-        { name: 'Daily newspaper', category: 'Megstudio', description: 'Front page + sports + opinion + classifieds', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
-        { name: 'Feature magazine', category: 'Megstudio', description: 'Cover, contents, feature article, photo spread', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
+        { name: 'Event flyer', category: 'Studio', description: 'A bold flyer for your next event', href: 'login.html?mode=signup&redirect=dashboard.html%23studio' },
+        { name: 'Social promotion', category: 'Studio', description: 'An editable offer or announcement', href: 'login.html?mode=signup&redirect=dashboard.html%23studio' },
         { name: 'Northline — SaaS Analytics', category: 'SaaS', description: '5-page product site: landing, product, pricing, signup, dashboard', href: 'login.html?mode=signup&redirect=templates.html' },
         { name: 'Landing page', category: 'Design', description: 'Hero, features, and CTA sections', href: 'login.html?mode=signup' },
         { name: 'Portfolio', category: 'Design', description: 'Showcase work with gallery layouts', href: 'login.html?mode=signup' },
-        { name: 'Newsletter', category: 'Megstudio', description: 'Multi-page digest layout', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
-        { name: 'Magazine starter', category: 'MegStudio', description: 'Editorial layouts ready to ship', href: 'login.html?mode=signup&redirect=dashboard.html%23megstudio' },
+        { name: 'Menu', category: 'Studio', description: 'Easy-to-update items and prices', href: 'login.html?mode=signup&redirect=dashboard.html%23studio' },
+        { name: 'Price list', category: 'Studio', description: 'Clear services and prices, ready to share', href: 'login.html?mode=signup&redirect=dashboard.html%23studio' },
       ].map(t => `<a class="template-card reveal" href="${t.href}" style="text-decoration:none;color:inherit">
         <div class="template-card-preview"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
         <div class="template-card-body"><div class="template-card-cat">${t.category}</div><div class="template-card-name">${t.name}</div><div class="template-card-desc">${t.description}</div></div></a>`).join('');

@@ -39,7 +39,7 @@
     const res = await fetch(url, FETCH_OPTS);
     if (res.status === 402) return { needCode: true };
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return { html: await res.text(), pub: res.headers.get('X-Megstudio-Publication') };
+    return { html: await res.text(), pub: res.headers.get('X-Studio-Publication') };
   }
 
   async function loadEdition(pub, editionSlug, code) {
@@ -52,7 +52,7 @@
     const res = await fetch(url, Object.assign({ headers: C.grantHeaders(pub, editionSlug) }, FETCH_OPTS));
     if (res.status === 402) return { needCode: true };
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return { html: await res.text(), pub: res.headers.get('X-Megstudio-Publication') };
+    return { html: await res.text(), pub: res.headers.get('X-Studio-Publication') };
   }
 
   function showReader(result, edition) {

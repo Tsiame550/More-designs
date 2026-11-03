@@ -30,8 +30,8 @@ const PLAN_META = {
   },
 };
 
-/** Tool workspaces (Megstudio, Photolab, etc.) have their own file cap on free tier. */
-const TOOL_KINDS = ['megstudio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
+/** Tool workspaces (Studio, Photolab, etc.) have their own file cap on free tier. */
+const TOOL_KINDS = ['studio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
 
 function isToolKind(kind) {
   return TOOL_KINDS.includes(kind);
@@ -76,7 +76,7 @@ async function assertCanCreateFile(userId, plan, kind = 'design') {
   if (count < limit) return { ok: true };
 
   const scopeLabel = isToolKind(fileKind)
-    ? (fileKind === 'megstudio' ? 'magazine' : fileKind === 'writer' ? 'Writer document' : fileKind === 'formbuilder' ? 'form' : fileKind) + (limit === 1 ? '' : 's')
+    ? (fileKind === 'studio' ? 'Studio design' : fileKind === 'writer' ? 'Writer document' : fileKind === 'formbuilder' ? 'form' : fileKind) + (limit === 1 ? '' : 's')
     : 'design project' + (limit === 1 ? '' : 's');
 
   return {

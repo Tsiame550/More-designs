@@ -4,7 +4,7 @@
  *   npm run worker
  *   node src/worker.js
  *
- * Requires DATABASE_URL (same as API). Processes megstudio.pdf + deploy.* jobs.
+ * Requires DATABASE_URL (same as API). Processes studio.pdf + deploy.* jobs.
  */
 
 'use strict';

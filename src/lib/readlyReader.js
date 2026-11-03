@@ -165,7 +165,7 @@ async function upsertProgress(userId, pub, editionSlug, data) {
 async function getProgressItem(userId, editionId) {
   const row = await db.get(
     `SELECT p.*, e.title AS edition_title FROM readly_reading_progress p
-     LEFT JOIN megstudio_editions e ON e.id = p.edition_id
+     LEFT JOIN publication_editions e ON e.id = p.edition_id
      WHERE p.user_id = ? AND p.edition_id = ?`,
     [userId, editionId]
   );
@@ -175,7 +175,7 @@ async function getProgressItem(userId, editionId) {
 async function getContinueReading(userId, limit) {
   const rows = await db.all(
     `SELECT p.*, e.title AS edition_title FROM readly_reading_progress p
-     LEFT JOIN megstudio_editions e ON e.id = p.edition_id
+     LEFT JOIN publication_editions e ON e.id = p.edition_id
      WHERE p.user_id = ? AND (p.completed_at IS NULL OR p.progress_pct < 0.98)
      ORDER BY p.updated_at DESC LIMIT ?`,
     [userId, limit || 12]
@@ -198,7 +198,7 @@ async function recordHistory(userId, edition, opts) {
 async function getHistory(userId, limit) {
   const rows = await db.all(
     `SELECT h.*, e.title AS edition_title FROM readly_read_history h
-     LEFT JOIN megstudio_editions e ON e.id = h.edition_id
+     LEFT JOIN publication_editions e ON e.id = h.edition_id
      WHERE h.user_id = ? ORDER BY h.read_at DESC LIMIT ?`,
     [userId, limit || 50]
   );
@@ -218,7 +218,7 @@ async function getHistory(userId, limit) {
 async function getSaves(userId) {
   const rows = await db.all(
     `SELECT s.*, e.title AS edition_title FROM readly_saves s
-     LEFT JOIN megstudio_editions e ON e.id = s.edition_id
+     LEFT JOIN publication_editions e ON e.id = s.edition_id
      WHERE s.user_id = ? ORDER BY s.created_at DESC`,
     [userId]
   );
@@ -390,7 +390,7 @@ function normalizeSearch(q) {
 async function searchEditions(opts) {
   opts = opts || {};
   const q = normalizeSearch(opts.query);
-  let sql = `SELECT e.* FROM megstudio_editions e WHERE e.status = 'published'`;
+  let sql = `SELECT e.* FROM publication_editions e WHERE e.status = 'published'`;
   const params = [];
 
   if (opts.period === 'today') {
@@ -446,7 +446,7 @@ async function getCatalogPublications() {
   const rows = await db.all(
     `SELECT publication_slug, COUNT(*)::int AS edition_count, MAX(published_at) AS latest_published_at,
             COALESCE(SUM(view_count), 0)::int AS total_views
-     FROM megstudio_editions WHERE status = 'published'
+     FROM publication_editions WHERE status = 'published'
      GROUP BY publication_slug ORDER BY MAX(published_at) DESC LIMIT 200`
   );
   const pubs = [];

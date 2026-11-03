@@ -284,5 +284,5 @@ body:not(.is-clip) .clip-only{display:none !important}
   .search{max-width:240px}
 }
 
-/* PhotoLab is also an in-place feature of Megstudio and Webworks. */
+/* PhotoLab is also an in-place feature of Studio and Webworks. */
 .pl-is-embedded .topbar .brand,.pl-is-embedded .app-nav,.pl-is-embedded .topbar .search{display:none}

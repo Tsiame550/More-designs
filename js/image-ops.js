@@ -1,5 +1,5 @@
 /**
- * image-ops.js — Shared crop / background remove for PhotoLab (and MegStudio-compatible API).
+ * image-ops.js — Shared crop / background remove for PhotoLab (and Studio-compatible API).
  */
 (function (global) {
   'use strict';

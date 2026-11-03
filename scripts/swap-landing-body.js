@@ -52,7 +52,7 @@ const body = `<body>
       <div class="hero-trust">
         <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Ownable HTML, CSS &amp; React</span>
         <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Deploy in one session</span>
-        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Editorial &amp; print via MegStudio</span>
+        <span><svg viewBox="0 0 16 16"><path d="M3 8l3 3 7-7"/></svg> Editorial &amp; print via Studio</span>
       </div>
     </div>
     <div class="hero-visual">
@@ -108,7 +108,7 @@ const body = `<body>
     </article>
     <article class="pillar">
       <h3>Beyond the screen</h3>
-      <p>MegStudio covers editorial, print, and editions — the last mile Figma and Canva leave unfinished.</p>
+      <p>Studio covers editorial, print, and editions — the last mile Figma and Canva leave unfinished.</p>
     </article>
   </div>
 </section>

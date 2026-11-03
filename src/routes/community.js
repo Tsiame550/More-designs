@@ -204,11 +204,11 @@ async function assertSourceAccess(userId, sourceType, sourceId) {
     return { ok: false, status: 404, error: 'Source file not found' };
   }
   const kind = file.kind || 'design';
-  if (sourceType === 'design_file' && kind === 'megstudio') {
-    return { ok: false, status: 400, error: 'source_type design_file does not match megstudio file' };
+  if (sourceType === 'design_file' && kind === 'studio') {
+    return { ok: false, status: 400, error: 'source_type design_file does not match studio file' };
   }
-  if (sourceType === 'megstudio' && kind !== 'megstudio') {
-    return { ok: false, status: 400, error: 'source_type megstudio requires a megstudio file' };
+  if (sourceType === 'studio' && kind !== 'studio') {
+    return { ok: false, status: 400, error: 'source_type studio requires a studio file' };
   }
   if (file.owner_id === userId) return { ok: true, file, isOwner: true };
 
@@ -974,7 +974,7 @@ async function materializeFromCreation(req, res, action) {
     return res.status(400).json({ error: 'Creation is not remixable' });
   }
 
-  const kind = row.source_type === 'megstudio' ? 'megstudio' : 'design';
+  const kind = row.source_type === 'studio' ? 'studio' : 'design';
   const user = await db.get(`SELECT plan FROM users WHERE id = ?`, [req.user.id]);
   const limitCheck = await assertCanCreateFile(req.user.id, user?.plan, kind);
   if (!limitCheck.ok) {
@@ -1022,7 +1022,7 @@ async function materializeFromCreation(req, res, action) {
   }
 
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [id]);
-  const open = kind === 'megstudio' ? `megstudio.html#file=${id}` : `app.html#file=${id}`;
+  const open = kind === 'studio' ? `studio.html#file=${id}` : `app.html#file=${id}`;
   res.status(201).json({
     file: {
       id: file.id,

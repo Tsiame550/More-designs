@@ -616,7 +616,7 @@
       }
       if (r.file && r.file.id) {
         const kind = r.file.kind || 'design';
-        window.location.href = (kind === 'megstudio' ? 'megstudio.html' : 'app.html') + '#file=' + r.file.id;
+        window.location.href = (kind === 'studio' ? 'studio.html' : 'app.html') + '#file=' + r.file.id;
         return;
       }
       AP.toast('Created, but open URL missing');

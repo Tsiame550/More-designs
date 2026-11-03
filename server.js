@@ -35,7 +35,7 @@ const notificationsRoutes  = require('./src/routes/notifications');
 const { publicRouter: announcementsPublicRouter, adminRouter: announcementsAdminRouter } = require('./src/routes/announcements');
 const { publicRouter: advertisementsPublicRouter, adminRouter: advertisementsAdminRouter } = require('./src/routes/advertisements');
 const { publicRouter: templatesPublicRouter, adminRouter: templatesAdminRouter } = require('./src/routes/templates');
-const { publicRouter: megstudioTemplatesPublicRouter, adminRouter: megstudioTemplatesAdminRouter } = require('./src/routes/megstudio-templates');
+const { publicRouter: studioTemplatesPublicRouter, adminRouter: studioTemplatesAdminRouter } = require('./src/routes/studio-templates');
 const { publicRouter: billingPublicRouter, authedRouter: billingAuthedRouter, handleStripeWebhook } = require('./src/routes/billing');
 const deployRoutes = require('./src/routes/deploy');
 const jobsRoutes = require('./src/routes/jobs');
@@ -56,7 +56,7 @@ const readlyReaderRoutes = require('./src/routes/readly-reader');
   const libraryRoutes = require('./src/routes/library');
   const communityRoutes = require('./src/routes/community');
   const spineRoutes = require('./src/routes/spine');
-  const megstudioExportRoutes = require('./src/routes/megstudio-export');
+  const studioExportRoutes = require('./src/routes/studio-export');
 const { resolveSiteFile, getSiteDir, SITES_DIR } = require('./src/lib/moreHost');
 const {
   MARKETING_PAGES,
@@ -87,6 +87,10 @@ async function start() {
 
   // ── App ───────────────────────────────────────────────────────────────────
   const app = express();
+  app.use((req, res, next) => {
+    if (require('./src/lib/legacyStudioMigration').isRetiredPath(req.path)) return res.sendStatus(404);
+    next();
+  });
 
   // Behind LB / reverse proxy: trust X-Forwarded-* so req.ip and rate limits work
   const trustProxy = process.env.TRUST_PROXY;
@@ -278,7 +282,7 @@ async function start() {
     return next();
   });
   app.use('/templates', templatesPublicRouter);
-  app.use('/megstudio/templates', megstudioTemplatesPublicRouter);
+  app.use('/studio/templates', studioTemplatesPublicRouter);
   app.use('/support', supportRoutes);
   app.use('/reader', readlyReaderRoutes);
   app.get('/library', (req, res, next) => {
@@ -427,7 +431,7 @@ async function start() {
   // ── Auth routes ───────────────────────────────────────────────────────────
   app.use('/auth', authRoutes);
   app.use('/files', filesRoutes);
-  app.use('/files/:id/export', megstudioExportRoutes);
+  app.use('/files/:id/export', studioExportRoutes);
   app.use('/assets', assetsRoutes);
   app.use('/media', mediaLibraryRoutes);
   app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads')));
@@ -465,7 +469,7 @@ async function start() {
   app.use('/admin/announcements', announcementsAdminRouter);
   app.use('/admin/advertisements', advertisementsAdminRouter);
   app.use('/admin/templates', templatesAdminRouter);
-  app.use('/admin/megstudio-templates', megstudioTemplatesAdminRouter);
+  app.use('/admin/studio-templates', studioTemplatesAdminRouter);
   app.use('/admin/security', adminSecurityRoutes);
   app.use(billingPublicRouter);
   app.use('/billing', billingAuthedRouter);

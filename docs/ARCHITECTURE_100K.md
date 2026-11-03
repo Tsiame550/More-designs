@@ -1,7 +1,7 @@
 # more — Architecture Report: Scaling Toward 100,000 Concurrent Users
 
-**Status:** Phase F landed (load-smoke harness + cost guardrails; **100k concurrent not claimed**)  
-**Date:** 2026-09-11  
+**Status:** Phase F landed (load-smoke harness + cost guardrails; **100k concurrent not claimed**)
+**Date:** 2026-09-11
 **Scope:** Architecture + measurement foundation. Phases B–F code/docs in-repo (see §24–§30).
 
 ---
@@ -30,7 +30,7 @@ This is a **scalability architecture** requirement — not a mandate to provisio
 ## 1. Current Architecture
 
 ```
-Browser (app.html / writer / megstudio / …)
+Browser (app.html / writer / studio / …)
   ├── CanvasOverlay + DOM hit-targets (local interaction)
   ├── IndexedDB autosave (local-store.js / writer drafts)
   ├── HTTPS → Express (server.js)  [SINGLE PROCESS]
@@ -55,7 +55,7 @@ Persistence
 | DB | `pg.Pool`, default max **10** | `src/lib/db.js` |
 | Canvas store | Full JSON in `file_canvas` | `src/lib/canvas.js` |
 | Collab | PeerJS/BroadcastChannel + optional cloud WS relay | `js/sync.js`, `src/lib/wsRelay.js` |
-| Jobs | None (sync export/AI/deploy) | `megstudio-export.js`, `ai.js`, `deploy.js` |
+| Jobs | None (sync export/AI/deploy) | `studio-export.js`, `ai.js`, `deploy.js` |
 | Rate limits | In-memory Maps | `auth.js`, `communityRateLimit.js` |
 
 **Verdict:** Good product modularity (routes/libs), **not** horizontally scalable as deployed.
@@ -76,15 +76,15 @@ Persistence
 - Block document: `src/lib/writerDocument.js` — `content[]`, styles, citations, page setup.
 - Not a canvas graph.
 
-### 2.3 MegStudio (`product: megstudio`)
+### 2.3 Studio (`product: studio`)
 
-- Issue/pages/`blocks[]` absolute layout — `js/megstudio-data.js`.
+- Issue/pages/`blocks[]` absolute layout — `js/studio-data.js`.
 - Validated separately on save.
 
 ### 2.4 Relational metadata
 
-**`files`:** id, owner_id, name, kind, thumbnail, timestamps, trash/moderation fields.  
-**`file_canvas`:** file_id, **data TEXT (full document)**, revision, updated_at.  
+**`files`:** id, owner_id, name, kind, thumbnail, timestamps, trash/moderation fields.
+**`file_canvas`:** file_id, **data TEXT (full document)**, revision, updated_at.
 **Also:** users, sessions, assets, teams/team_files, versions (meta + disk JSON), shares, editions, community, billing-related tables.
 
 ### 2.5 Recommendation (do not change lightly)
@@ -140,7 +140,7 @@ Edit → immediate UI
 | Hosted sites | `HOSTED_SITES_DIR` / `uploads/sites` |
 | Community / editions | under `FILES_DIR` |
 
-**No S3/R2.** API instances are **not replaceable** without shared disk or object storage.  
+**No S3/R2.** API instances are **not replaceable** without shared disk or object storage.
 **Security:** `/uploads` is unauthenticated — security by obscurity of filenames.
 
 ---
@@ -159,11 +159,11 @@ Edit → immediate UI
 
 **Gaps to fix in Phase B+ (security, not only scale):**
 
-1. Public `/uploads` without authz  
-2. Public simulation reports by UUID  
-3. Team roles coarse (no viewer vs editor on teams)  
-4. Editions owner-only vs team canvas access inconsistency  
-5. Design cloud save often without revision → weaker conflict handling  
+1. Public `/uploads` without authz
+2. Public simulation reports by UUID
+3. Team roles coarse (no viewer vs editor on teams)
+4. Editions owner-only vs team canvas access inconsistency
+5. Design cloud save often without revision → weaker conflict handling
 
 **Never trust client `owner_id` / plan claims** — already generally enforced; keep that discipline.
 
@@ -191,15 +191,15 @@ Body limit: **10mb** JSON — matches full-doc saves; becomes a liability at sca
 
 **Do not** move drag/layout to the server. **Do not** rewrite to WebGL for 100k users.
 
-Writer / MegStudio similarly edit locally and sync asynchronously — preserve that.
+Writer / Studio similarly edit locally and sync asynchronously — preserve that.
 
 ---
 
 ## 9. Current Local Persistence
 
-- Design: IndexedDB `more_local_v1` + optional localStorage mirror  
-- Writer: `more_writer:{fileId}`  
-- MegStudio: draft cache  
+- Design: IndexedDB `more_local_v1` + optional localStorage mirror
+- Writer: `more_writer:{fileId}`
+- Studio: draft cache
 
 **Reusable.** Needs: clearer sync queue, batch IDs, conflict UX, offline banner, crash recovery merge rules.
 
@@ -225,33 +225,33 @@ Writer / MegStudio similarly edit locally and sync asynchronously — preserve t
 
 ### Reuse (keep)
 
-- Express route modularity (evolve into modules, not 20 services)  
-- Postgres + `pg` helpers  
-- JWT session revocation model  
-- Browser-first canvas / writer editing  
-- IndexedDB local store  
-- Server-side AI proxy  
-- Plan limits / entitlements concepts  
-- `documentSchema` / writer / megstudio validators  
+- Express route modularity (evolve into modules, not 20 services)
+- Postgres + `pg` helpers
+- JWT session revocation model
+- Browser-first canvas / writer editing
+- IndexedDB local store
+- Server-side AI proxy
+- Plan limits / entitlements concepts
+- `documentSchema` / writer / studio validators
 - Collab *protocol ideas* in `sync.js` (for later multiplayer; not required now)
 
 ### Change (Phase B+)
 
-- Save protocol → batched, idempotent, versioned (ops and/or compact snapshots)  
-- Blob storage → object store + signed URLs + CDN  
-- Deploy shape → N API replicas behind LB  
-- Rate limits → shared store when multi-instance  
-- Heavy work → job queue + workers  
-- Design client → send revision / handle 409  
-- Uploads → authorized access  
+- Save protocol → batched, idempotent, versioned (ops and/or compact snapshots)
+- Blob storage → object store + signed URLs + CDN
+- Deploy shape → N API replicas behind LB
+- Rate limits → shared store when multi-instance
+- Heavy work → job queue + workers
+- Design client → send revision / handle 409
+- Uploads → authorized access
 
 ### Do not touch (for this program)
 
-- Canvas interaction loop (drag/paint must stay local)  
-- ~500-element product wedge (don’t chase Figma-scale files for scale)  
-- Premature CRDT/multiplayer  
-- Premature Kubernetes / service mesh / multi-cloud  
-- Blindly splitting every route into a microservice  
+- Canvas interaction loop (drag/paint must stay local)
+- ~500-element product wedge (don’t chase Figma-scale files for scale)
+- Premature CRDT/multiplayer
+- Premature Kubernetes / service mesh / multi-cloud
+- Blindly splitting every route into a microservice
 
 ---
 
@@ -319,12 +319,12 @@ Split processes only when metrics justify (e.g. PDF workers vs API).
 
 ## 14. Scaling Bottlenecks
 
-1. **Full-document PUT** → DB write + 10mb JSON parse  
-2. **Local disk affinity** → cannot add API nodes safely  
-3. **Single Node event loop** sharing WS + export + AI  
-4. **Pool size 10** under parallel saves  
-5. **Unauthenticated asset bandwidth** through origin  
-6. **Sync megstudio-export / deploy / AI** blocking workers  
+1. **Full-document PUT** → DB write + 10mb JSON parse
+2. **Local disk affinity** → cannot add API nodes safely
+3. **Single Node event loop** sharing WS + export + AI
+4. **Pool size 10** under parallel saves
+5. **Unauthenticated asset bandwidth** through origin
+6. **Sync studio-export / deploy / AI** blocking workers
 
 Client FPS at ~500 els is **not** the concurrency bottleneck.
 
@@ -383,14 +383,14 @@ Client FPS at ~500 els is **not** the concurrency bottleneck.
 
 ## 18. Migration Plan (zero drama)
 
-1. **Instrument** current save size, frequency, 409 rate, pool wait.  
-2. **Introduce object storage** beside disk; dual-write new uploads; backfill.  
-3. **Add sync protocol** (batch_id, base_version) behind flag; keep full PUT fallback.  
-4. **Move snapshots** to object storage; `file_canvas` holds pointer + small tip or op log.  
-5. **Run 2nd API instance** behind LB (after blobs not on local disk).  
-6. **Shared rate limits** when N&gt;1.  
-7. **Extract workers** for first painful sync job (likely PDF or AI).  
-8. **Deprecate** local `file-data` / public raw `/uploads`.  
+1. **Instrument** current save size, frequency, 409 rate, pool wait.
+2. **Introduce object storage** beside disk; dual-write new uploads; backfill.
+3. **Add sync protocol** (batch_id, base_version) behind flag; keep full PUT fallback.
+4. **Move snapshots** to object storage; `file_canvas` holds pointer + small tip or op log.
+5. **Run 2nd API instance** behind LB (after blobs not on local disk).
+6. **Shared rate limits** when N&gt;1.
+7. **Extract workers** for first painful sync job (likely PDF or AI).
+8. **Deprecate** local `file-data` / public raw `/uploads`.
 9. **Load-test** each major milestone before calling capacity.
 
 Rollback: feature flags; keep old PUT path until sync path proven.
@@ -401,10 +401,10 @@ Rollback: feature flags; keep old PUT path until sync path proven.
 
 Assumptions for illustration (must be replaced by load-test data):
 
-- Concurrent = open editors, not RPS  
-- ~0.5–2 save batches/user/minute while active  
-- Avg project tip 200KB–2MB; assets on object storage  
-- 40% idle  
+- Concurrent = open editors, not RPS
+- ~0.5–2 save batches/user/minute while active
+- Avg project tip 200KB–2MB; assets on object storage
+- 40% idle
 
 | Concurrent | API instances (est.) | DB | Object storage | Workers | Notes |
 |------------|----------------------|-----|----------------|---------|-------|
@@ -419,27 +419,27 @@ Assumptions for illustration (must be replaced by load-test data):
 
 ## 20. Observability (required before “we support 100k”)
 
-- App: RPS, errors, p50/p95/p99, CPU, mem  
-- DB: query latency, pool saturation, slow queries, locks  
-- Storage: upload/download errors, bytes  
-- Queue: depth, job latency, retries  
-- Client: project open time, save ack, sync failures  
-- Structured logs: `request_id`, `user_id`, `project_id`, `job_id` — no secrets/tokens/passwords  
+- App: RPS, errors, p50/p95/p99, CPU, mem
+- DB: query latency, pool saturation, slow queries, locks
+- Storage: upload/download errors, bytes
+- Queue: depth, job latency, retries
+- Client: project open time, save ack, sync failures
+- Structured logs: `request_id`, `user_id`, `project_id`, `job_id` — no secrets/tokens/passwords
 
 ---
 
 ## 21. Writer / Tool Isolation Notes
 
-- Same infrastructure philosophy for Writer, Design, MegStudio, PhotoLab.  
-- Code-split so opening Writer does not download entire Design app.  
-- Library: paginate / search / lazy thumbnails / CDN — never load full library into RAM.  
+- Same infrastructure philosophy for Writer, Design, Studio, PhotoLab.
+- Code-split so opening Writer does not download entire Design app.
+- Library: paginate / search / lazy thumbnails / CDN — never load full library into RAM.
 
 ---
 
 ## 22. Future Multiplayer
 
-**Out of scope** for 100k independent users.  
-Persistence should remain versioned and batch-oriented so a collaboration layer can sit later without rewriting ownership/metadata.  
+**Out of scope** for 100k independent users.
+Persistence should remain versioned and batch-oriented so a collaboration layer can sit later without rewriting ownership/metadata.
 **Do not implement CRDTs now.**
 
 ---
@@ -463,11 +463,11 @@ Persistence should remain versioned and batch-oriented so a collaboration layer 
 
 **Phase F delivered:**
 
-1. Load smoke harness: `npm run test:load-smoke` / `scripts/load-smoke-phase-f.js`  
-2. Ramp plan + checklist: [`docs/LOAD_TEST.md`](LOAD_TEST.md)  
-3. Cost/blast-radius map: [`docs/COST_CAPS.md`](COST_CAPS.md)  
-4. Save p50/p95/p99 on `/ready` + `/health/saves`  
-5. Soft AI request cap (`AI_RATE_MAX`)  
+1. Load smoke harness: `npm run test:load-smoke` / `scripts/load-smoke-phase-f.js`
+2. Ramp plan + checklist: [`docs/LOAD_TEST.md`](LOAD_TEST.md)
+3. Cost/blast-radius map: [`docs/COST_CAPS.md`](COST_CAPS.md)
+4. Save p50/p95/p99 on `/ready` + `/health/saves`
+5. Soft AI request cap (`AI_RATE_MAX`)
 
 **Explicit:** do **not** claim 100k concurrent until G6 soak in `LOAD_TEST.md` passes.
 
@@ -508,7 +508,7 @@ Persistence should remain versioned and batch-oriented so a collaboration layer 
 | Admin 2FA DB | `src/lib/adminAuth.js` + `admin_2fa_challenges` |
 | LB checklist | `docs/LB.md` |
 | Readiness | `GET /ready` in `server.js` |
-| More objectStorage | `megstudio-templates.js`, `advertisements.js` |
+| More objectStorage | `studio-templates.js`, `advertisements.js` |
 | Smoke test | `scripts/test-phase-c.js` |
 
 ---

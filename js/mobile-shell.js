@@ -2,7 +2,7 @@
  * mobile-shell.js — Phone companion shell for More.
  *
  * Phone: clean access to Writer, Photo, Photolab, Codebridge (+ account pages).
- * Excluded canvases: Design (app), Megstudio, Formbuilder editor, Present.
+ * Excluded canvases: Design (app), Studio, Formbuilder editor, Present.
  * Tablet / desktop: unchanged.
  */
 (function (global) {
@@ -11,10 +11,10 @@
   var PHONE_MAX = 700;
   var CANVAS_PAGES = {
     'app.html': 'design',
-    'megstudio.html': 'megstudio',
+    'studio.html': 'studio',
     'formbuilder.html': 'forms',
     'present.html': 'present',
-    'flowmap.html': 'megstudio'
+    'flowmap.html': 'studio'
   };
 
   var ALLOWED_EDITORS = {
@@ -127,7 +127,7 @@
 
   function stripCanvasLinks() {
     if (!global.document) return;
-    var nodes = global.document.querySelectorAll('a[href="app.html"], a[href="megstudio.html"], a[href*="megstudio.html"], a[href="formbuilder.html"], a[href="present.html"]');
+    var nodes = global.document.querySelectorAll('a[href="app.html"], a[href="formbuilder.html"], a[href="present.html"]');
     for (var i = 0; i < nodes.length; i++) {
       var a = nodes[i];
       a.setAttribute('hidden', '');
@@ -143,7 +143,7 @@
       if (!canvas) return;
       var labels = {
         design: 'Design canvas',
-        megstudio: 'Megstudio',
+        studio: 'Studio',
         forms: 'Form builder canvas',
         present: 'Present canvas'
       };
@@ -205,14 +205,13 @@
     for (var i = 0; i < tabs.length; i++) {
       var tab = tabs[i];
       var onclick = tab.getAttribute('onclick') || '';
-      var keep = /switchTool\('(photolab|writer|codebridge)'/.test(onclick) ||
+      var keep = /switchTool\('(photolab|writer|codebridge|studio)'/.test(onclick) ||
         /switchTool\('photo'/.test(onclick);
       var isWebworks = /app\.html/.test(onclick) || /Webworks/i.test(tab.textContent || '');
-      var isMeg = /switchTool\('megstudio'/.test(onclick);
       var isLib = /switchTool\('library'/.test(onclick);
       var isDesign = /switchTool\('design'/.test(onclick);
-      if (isWebworks || isMeg || isLib || isDesign || !keep) {
-        if (!/switchTool\('(photolab|writer|codebridge|photo)'/.test(onclick)) {
+      if (isWebworks || isLib || isDesign || !keep) {
+        if (!/switchTool\('(photolab|writer|codebridge|photo|studio)'/.test(onclick)) {
           tab.setAttribute('hidden', '');
           tab.classList.add('more-phone-hide');
         }
@@ -244,7 +243,7 @@
     // Hide forms block under Writer on phone (canvas-adjacent)
     var writerView = doc.getElementById('view-writer');
     if (writerView) {
-      var kids = writerView.querySelectorAll('.megstudio-body .sec-header, .megstudio-body > p, #formbuilder-grid, #formbuilder-empty');
+      var kids = writerView.querySelectorAll('.studio-body .sec-header, .studio-body > p, #formbuilder-grid, #formbuilder-empty');
       for (var k = 0; k < kids.length; k++) {
         var node = kids[k];
         var title = (node.textContent || '').trim();
@@ -256,8 +255,8 @@
       }
     }
 
-    // Hide megstudio + library panels entirely on phone shell
-    ['view-megstudio', 'view-library'].forEach(function (id) {
+    // The library remains desktop-only; Studio supports responsive design editing.
+    ['view-library'].forEach(function (id) {
       var v = doc.getElementById(id);
       if (v) v.classList.add('more-phone-hide');
     });
@@ -269,8 +268,8 @@
   function setHero(viewId, title, lede) {
     var view = global.document.getElementById(viewId);
     if (!view) return;
-    var h = view.querySelector('.megstudio-hero h1');
-    var p = view.querySelector('.megstudio-hero p');
+    var h = view.querySelector('.studio-hero h1');
+    var p = view.querySelector('.studio-hero p');
     if (h) h.textContent = title;
     if (p) p.textContent = lede;
   }
@@ -310,11 +309,11 @@
     view.className = 'tool-panel tool-workspace';
     view.style.display = 'none';
     view.innerHTML =
-      '<div class="megstudio-hero">' +
+      '<div class="studio-hero">' +
         '<h1>Photo</h1>' +
         '<p>Your images in one place. Open any photo in Photolab to edit.</p>' +
       '</div>' +
-      '<div class="megstudio-body">' +
+      '<div class="studio-body">' +
         '<div class="sec-header"><span class="sec-title">Your photos</span>' +
           '<button type="button" class="btn-new" id="more-phone-photo-upload">+ Upload</button></div>' +
         '<div class="file-grid" id="photo-grid"></div>' +
@@ -455,7 +454,7 @@
     if (typeof global.switchTool !== 'function' || global.switchTool._morePhone) return;
     var orig = global.switchTool;
     global.switchTool = function (tool, el) {
-      if (tool === 'megstudio' || tool === 'library' || tool === 'design') {
+      if (tool === 'library' || tool === 'design') {
         if (tool === 'design') {
           showHomeOnly();
           if (el && el.classList) {
@@ -497,7 +496,7 @@
           updateDock('home');
           return;
         }
-        if (tool === 'design' || tool === 'megstudio' || tool === 'library') {
+        if (tool === 'design' || tool === 'library') {
           showHomeOnly();
           updateDock('home');
           try { global.history.replaceState({}, '', 'dashboard.html'); } catch (_) { /* ignore */ }
@@ -512,7 +511,7 @@
   }
 
   function showHomeOnly() {
-    var ids = ['design', 'photolab', 'writer', 'codebridge', 'photo', 'megstudio', 'library'];
+    var ids = ['design', 'photolab', 'writer', 'codebridge', 'photo', 'studio', 'library'];
     ids.forEach(function (id) {
       var v = global.document.getElementById('view-' + id);
       if (!v) return;
@@ -529,7 +528,7 @@
   }
 
   function showPhotoOnly(el) {
-    var ids = ['design', 'photolab', 'writer', 'codebridge', 'photo', 'megstudio', 'library'];
+    var ids = ['design', 'photolab', 'writer', 'codebridge', 'photo', 'studio', 'library'];
     ids.forEach(function (id) {
       var v = global.document.getElementById('view-' + id);
       if (!v) return;

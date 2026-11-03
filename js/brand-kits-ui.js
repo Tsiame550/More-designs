@@ -88,7 +88,7 @@
   function _normalizeKit(kit) {
     if (!kit) return null;
     const colors = Object.assign({}, kit.colors || {});
-    // MegStudio aliases → design keys
+    // Studio aliases → design keys
     if (!colors.accent && colors.accent == null) { /* keep */ }
     if (!colors.surface && colors.pageBg) colors.surface = colors.pageBg;
     if (!colors.text && (colors.headline || colors.body)) colors.text = colors.headline || colors.body;
@@ -120,7 +120,7 @@
         text: colors['--color-text-primary'] || '#111827',
         textSecondary: colors['--color-text-secondary'] || '#6B7280',
         border: colors['--color-border'] || '#E5E7EB',
-        // MegStudio-compatible mirrors
+        // Studio-compatible mirrors
         pageBg: colors['--color-surface'] || '#FFFFFF',
         headline: colors['--color-text-primary'] || '#111827',
         body: colors['--color-text-secondary'] || '#6B7280',
@@ -360,7 +360,7 @@
       if (v && !/^#|^rgb/i.test(v) && /^[0-9a-fA-F]{3,8}$/.test(v)) v = '#' + v;
       if (v) colors[k] = v;
     });
-    // Keep MegStudio-friendly mirrors
+    // Keep Studio-friendly mirrors
     if (colors.surface) colors.pageBg = colors.surface;
     if (colors.text) colors.headline = colors.text;
     if (colors.textSecondary) colors.body = colors.textSecondary;

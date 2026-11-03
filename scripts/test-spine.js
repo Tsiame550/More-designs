@@ -8,7 +8,7 @@ const path = require('path');
 const spine = require(path.join(__dirname, '../src/lib/spine.js'));
 
 console.log('1) seven ecosystem tools registered…');
-['design', 'megstudio', 'photolab', 'branding', 'motion', 'backend', 'text', 'writer'].forEach(function (id) {
+['design', 'studio', 'photolab', 'branding', 'motion', 'backend', 'text', 'writer'].forEach(function (id) {
   assert.ok(spine.TOOLS[id], 'missing tool ' + id);
 });
 assert.strictEqual(spine.TOOLS.flowmap.live, false);

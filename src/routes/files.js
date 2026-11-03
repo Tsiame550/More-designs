@@ -82,13 +82,13 @@ async function getAccessibleFile(fileId, userId, res) {
 // ── Validate canvas payload ────────────────────────────────────────────────────
 // FIX #7: Reject obviously malformed canvas payloads before writing to disk.
 
-function validateMegstudio(data, res) {
+function validateStudio(data, res) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     res.status(400).json({ error: 'data must be a JSON object' });
     return false;
   }
-  if (data.product !== 'megstudio') {
-    res.status(400).json({ error: 'data.product must be "megstudio"' });
+  if (data.product !== 'studio') {
+    res.status(400).json({ error: 'data.product must be "studio"' });
     return false;
   }
   if (!Array.isArray(data.pages) || data.pages.length === 0) {
@@ -105,7 +105,7 @@ function validateMegstudio(data, res) {
       return false;
     }
     if (!Array.isArray(page.blocks)) {
-      res.status(400).json({ error: 'Each megstudio page must have a blocks array' });
+      res.status(400).json({ error: 'Each studio page must have a blocks array' });
       return false;
     }
   }
@@ -146,11 +146,11 @@ function validateFlowmap(data, res) {
     }
   }
   if (data.canvas != null) {
-    if (data.canvas.product !== 'megstudio') {
-      res.status(400).json({ error: 'data.canvas.product must be "megstudio" when present' });
+    if (data.canvas.product !== 'studio') {
+      res.status(400).json({ error: 'data.canvas.product must be "studio" when present' });
       return false;
     }
-    return validateMegstudio(data.canvas, res);
+    return validateStudio(data.canvas, res);
   }
   return true;
 }
@@ -174,8 +174,8 @@ function validateToolProduct(data, product, res) {
 }
 
 function validateCanvas(data, res) {
-  if (data?.product === 'megstudio') {
-    return validateMegstudio(data, res);
+  if (data?.product === 'studio') {
+    return validateStudio(data, res);
   }
   if (data?.product === 'photolab' || data?.product === 'flowmap' || data?.product === 'codebridge' || data?.product === 'writer' || data?.product === 'formbuilder') {
     return validateToolProduct(data, data.product, res);
@@ -233,7 +233,7 @@ router.post('/', async (req, res) => {
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'name is required' });
   }
-  const TOOL_KINDS = ['megstudio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
+  const TOOL_KINDS = ['studio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
   const fileKind = TOOL_KINDS.includes(kind) ? kind : 'design';
 
   const user = await db.get(`SELECT plan FROM users WHERE id = ?`, [req.user.id]);
@@ -257,27 +257,15 @@ router.post('/', async (req, res) => {
 
   let canvas = data;
   if (!canvas) {
-    if (fileKind === 'megstudio') {
-      canvas = {
-        product: 'megstudio',
-        version: 1,
-        format: 'letter',
-        pages: [{
-          id: uuidv4(),
-          name: 'Cover',
-          width: 816,
-          height: 1056,
-          background: '#1a1a2e',
-          blocks: [],
-        }],
-      };
+    if (fileKind === 'studio') {
+      canvas = require('../../js/studio-catalog').create('blank');
     } else if (fileKind === 'photolab') {
       canvas = { product: 'photolab', version: 1, src: '', filters: { brightness: 100, contrast: 100, saturation: 100, blur: 0, grayscale: 0, rotate: 0, flipH: false, flipV: false } };
     } else if (fileKind === 'flowmap') {
       canvas = {
         product: 'flowmap',
         version: 2,
-        pipeline: 'megstudio',
+        pipeline: 'studio',
         viewport: { panX: 0, panY: 0, zoom: 1 },
         nodes: [],
         edges: [],
@@ -308,9 +296,9 @@ router.post('/', async (req, res) => {
       canvas = { pages: [{ id: uuidv4(), name: 'Page 1', nodes: [] }], version: 1 };
     }
   }
-  if (fileKind === 'megstudio') {
-    if (!validateMegstudio(canvas, res)) return;
-  } else if (TOOL_KINDS.includes(fileKind) && fileKind !== 'megstudio') {
+  if (fileKind === 'studio') {
+    if (!validateStudio(canvas, res)) return;
+  } else if (TOOL_KINDS.includes(fileKind) && fileKind !== 'studio') {
     if (!validateToolProduct(canvas, fileKind, res)) return;
   } else if (!validateCanvas(canvas, res)) {
     return;

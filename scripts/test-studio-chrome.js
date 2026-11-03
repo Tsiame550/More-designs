@@ -1,0 +1,15 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'studio.html'), 'utf8');
+for (const id of ['template-list','format-list','page-stage','layer-list','props','btn-export','btn-add-page','image-upload']) assert.ok(html.includes('id="' + id + '"'), id);
+assert.ok(html.includes('flyers') || html.includes('Flyers'));
+assert.ok(!/Publish to Readly|Newspaper|Newsletter|Issue archive|publication-mode/.test(html));
+for (const src of html.matchAll(/(?:src|href)="\/(js|css)\/([^"?]+)/g)) assert.ok(fs.existsSync(path.join(root, src[1], src[2])), 'asset exists: ' + src[0]);
+const dash = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8');
+assert.ok(dash.includes("switchTool('studio'"));
+assert.ok(dash.includes('Flyers, menus, price lists, posters, and social content'));
+assert.ok(!dash.includes('New magazine'));
+console.log('Studio chrome: general design entry points, assets, formats, layers and export passed');

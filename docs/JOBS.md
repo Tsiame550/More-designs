@@ -22,7 +22,7 @@ JOBS_INLINE=1 npm run server
 
 | Type | Trigger | Result |
 |------|---------|--------|
-| `megstudio.pdf` | `GET /files/:id/export/pdf` (default async) | Artifact via `GET /jobs/:id/download` |
+| `studio.pdf` | `GET /files/:id/export/pdf` (default async) | Artifact via `GET /jobs/:id/download` |
 | `deploy.provider` | `POST /deploy/{netlify\|vercel\|ftp\|github\|cloudflare}` | `result.url` |
 | `deploy.more` | `POST /deploy/more` | `result.url` |
 

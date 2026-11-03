@@ -18,14 +18,14 @@ alwaysApply: true
 1. **Code is the product** — export devs can merge; tokens → CSS; booleans in export
 2. **Deploy is built-in** — cloud save → deploy → live URL in one session
 3. **Real multi-page sites** — pages, slugs, nav; works in canvas, preview, open-in-browser
-4. **MegStudio wedge** — editorial/print/editions where Figma/Canva/Webflow are weak
+4. **Studio wedge** — editorial/print/editions where Figma/Canva/Webflow are weak
 5. **Agency speed** — production templates, time-to-live, honest scope (~500 elements)
 
 ## When building or reviewing work
 
 **Do:**
 - Ask: does this shorten design → live URL?
-- Prefer export quality, deploy flows, template bundles, MegStudio publish paths
+- Prefer export quality, deploy flows, template bundles, Studio publish paths
 - Keep HTML passthrough + `codegen.js` + `deploy.js` + `template-nav.js` first-class
 - Target buyers: agencies, founders, editorial teams, dev-friendly small teams
 

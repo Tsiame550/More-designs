@@ -3,6 +3,8 @@
  */
 'use strict';
 
+const { normalizeStoredDesign } = require('./legacyStudioMigration');
+
 const fs = require('fs');
 const path = require('path');
 
@@ -44,7 +46,7 @@ function readSnapshot(relOrId) {
   }
   if (!fs.existsSync(fp)) return null;
   try {
-    return JSON.parse(fs.readFileSync(fp, 'utf8'));
+    return normalizeStoredDesign(JSON.parse(fs.readFileSync(fp, 'utf8')));
   } catch {
     return null;
   }

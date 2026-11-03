@@ -19,7 +19,7 @@ const CATEGORIES = [
   'Other',
 ];
 
-const SOURCE_TYPES = ['design_file', 'megstudio'];
+const SOURCE_TYPES = ['design_file', 'studio'];
 
 const VISIBILITIES = ['public', 'unlisted'];
 
@@ -72,7 +72,7 @@ function validatePublishBody(body) {
   }
   const source_type = String(body.source_type || '').trim();
   if (!SOURCE_TYPES.includes(source_type)) {
-    return { ok: false, error: 'source_type must be design_file or megstudio' };
+    return { ok: false, error: 'source_type must be design_file or studio' };
   }
   const source_id = String(body.source_id || '').trim();
   if (!source_id) {

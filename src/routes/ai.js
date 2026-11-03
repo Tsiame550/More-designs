@@ -1,6 +1,6 @@
 /**
  * ai.js — more Backend
- * Writer, MegStudio, and app.html call /ai/messages. Tokens stay on the server.
+ * Writer, Studio, and app.html call /ai/messages. Tokens stay on the server.
  * Providers: Gemini (preferred) → Groq → Cloudflare Workers AI.
  */
 

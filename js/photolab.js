@@ -2096,7 +2096,7 @@
   function returnLabel(ctx) {
     if (!ctx) return 'Done / Return';
     if (ctx.returnTo === 'writer') return 'Done / Return to Writer';
-    if (ctx.returnTo === 'megstudio') return 'Done / Return to MegStudio';
+    if (ctx.returnTo === 'studio') return 'Done / Return to Studio';
     if (ctx.returnTo === 'design') return 'Done / Return to Design';
     if (ctx.returnTo === 'formbuilder') return 'Done / Return to FormBuilder';
     return 'Done / Return';

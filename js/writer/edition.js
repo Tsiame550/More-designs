@@ -1,7 +1,7 @@
 /**
  * writer/edition.js — Cover, article, and back matter as linked pages
  * sharing one master (header, footer, page numbers). Editorial wedge
- * with MegStudio. Scope stays honest: about 500 blocks.
+ * with Studio. Scope stays honest: about 500 blocks.
  */
 const WriterEdition = (() => {
   'use strict';

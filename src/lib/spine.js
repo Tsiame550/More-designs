@@ -3,14 +3,14 @@
  *
  * Not a user-facing product. Tools call these helpers so brand kits,
  * assets refs, and usage signals (frequent colors, fonts) follow the
- * account across Design, MegStudio, PhotoLab, and future surfaces.
+ * account across Design, Studio, PhotoLab, and future surfaces.
  */
 'use strict';
 
 /** Seven ecosystem tools (+ current live extras). live = has an HTML entry today. */
 const TOOLS = {
   design:   { id: 'design',   label: 'Canvas',   live: true,  fileKind: 'design' },
-  megstudio:{ id: 'megstudio',label: 'MegStudio',live: true,  fileKind: 'megstudio' },
+  studio:{ id: 'studio',label: 'Studio',live: true,  fileKind: 'studio' },
   photolab: { id: 'photolab', label: 'PhotoLab', live: true,  fileKind: 'photolab' },
   branding: { id: 'branding', label: 'Branding', live: false, fileKind: 'branding' },
   motion:   { id: 'motion',   label: 'Motion',   live: false, fileKind: 'motion' },

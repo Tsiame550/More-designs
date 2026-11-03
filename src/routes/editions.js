@@ -1,5 +1,5 @@
 /**
- * routes/editions.js — Megstudio edition publish API (Phase 11)
+ * routes/editions.js — Studio edition publish API (Phase 11)
  *
  * GET    /files/:id/editions              — list editions
  * POST   /files/:id/editions/publish      — publish hosted edition snapshot
@@ -21,7 +21,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../lib/db');
 const { requireAuth } = require('../middleware/auth');
 const { readCanvas, writeCanvas } = require('../lib/canvas');
-const { unwrapMegstudioDoc } = require('../lib/megstudioCanvas');
+const { unwrapStudioDoc } = require('../lib/studioCanvas');
 const { sendShareLinkEmail } = require('../lib/mailer');
 const {
   now,
@@ -34,7 +34,7 @@ const {
   findEditionBySlugs,
   readSnapshot,
 } = require('../lib/editions');
-const { buildNewsletterHtml } = require('../lib/megstudioNewsletter');
+const { buildNewsletterHtml } = require('../lib/studioNewsletter');
 const { safeFetch } = require('../lib/safeFetch');
 
 const router = express.Router({ mergeParams: true });
@@ -55,7 +55,7 @@ router.get('/', async (req, res) => {
   if (!file) return;
 
   const rows = await db.all(
-    `SELECT * FROM megstudio_editions WHERE file_id = ? ORDER BY published_at DESC`,
+    `SELECT * FROM publication_editions WHERE file_id = ? ORDER BY published_at DESC`,
     [file.id]
   );
   res.json({ editions: rows.map(formatEdition) });
@@ -69,8 +69,8 @@ router.post('/publish', async (req, res) => {
 
   const stored = await readCanvas(file.id);
   if (!stored) return res.status(400).json({ error: 'File data not found' });
-  const mag = unwrapMegstudioDoc(stored);
-  if (!mag) return res.status(400).json({ error: 'Only Megstudio documents can be published' });
+  const mag = unwrapStudioDoc(stored);
+  if (!mag) return res.status(400).json({ error: 'Only Studio documents can be published' });
 
   try {
     const result = await publishEdition({
@@ -116,12 +116,12 @@ router.post('/newsletter', async (req, res) => {
   let edition = null;
   if (editionId) {
     edition = await db.get(
-      `SELECT * FROM megstudio_editions WHERE id = ? AND file_id = ?`,
+      `SELECT * FROM publication_editions WHERE id = ? AND file_id = ?`,
       [editionId, file.id]
     );
   } else {
     edition = await db.get(
-      `SELECT * FROM megstudio_editions WHERE file_id = ? ORDER BY published_at DESC LIMIT 1`,
+      `SELECT * FROM publication_editions WHERE file_id = ? ORDER BY published_at DESC LIMIT 1`,
       [file.id]
     );
   }
@@ -134,7 +134,7 @@ router.post('/newsletter', async (req, res) => {
   const html = buildNewsletterHtml(canvas, readerUrl);
   const subj = subject || edition.newsletter_subject || file.name || 'New issue';
 
-  await sendShareLinkEmail(String(to).trim(), req.user.name || 'Megstudio', subj, readerUrl, {
+  await sendShareLinkEmail(String(to).trim(), req.user.name || 'Studio', subj, readerUrl, {
     htmlOverride: html,
     subjectOverride: subj,
   });
@@ -153,7 +153,7 @@ router.get('/subscriber-codes', async (req, res) => {
 
   const rows = await db.all(
     `SELECT id, publication_slug, code_label, revoked, created_at
-     FROM megstudio_subscriber_codes WHERE owner_id = ? AND publication_slug = ?
+     FROM publication_subscriber_codes WHERE owner_id = ? AND publication_slug = ?
      ORDER BY created_at DESC`,
     [req.user.id, pubSlug]
   );
@@ -172,7 +172,7 @@ router.post('/subscriber-codes', async (req, res) => {
   const ts = now();
 
   await db.run(
-    `INSERT INTO megstudio_subscriber_codes (id, owner_id, publication_slug, code_hash, code_label, revoked, created_at)
+    `INSERT INTO publication_subscriber_codes (id, owner_id, publication_slug, code_hash, code_label, revoked, created_at)
      VALUES (?, ?, ?, ?, ?, 0, ?)`,
     [id, req.user.id, pubSlug, hashAccessCode(plainCode), label, ts]
   );
@@ -190,7 +190,7 @@ router.delete('/subscriber-codes/:codeId', async (req, res) => {
   if (!file) return;
 
   await db.run(
-    `UPDATE megstudio_subscriber_codes SET revoked = 1 WHERE id = ? AND owner_id = ?`,
+    `UPDATE publication_subscriber_codes SET revoked = 1 WHERE id = ? AND owner_id = ?`,
     [req.params.codeId, req.user.id]
   );
   res.json({ ok: true });
@@ -209,8 +209,8 @@ router.post('/checkout', async (req, res) => {
 
   const { edition_id: editionId } = req.body || {};
   let edition = editionId
-    ? await db.get(`SELECT * FROM megstudio_editions WHERE id = ? AND file_id = ?`, [editionId, file.id])
-    : await db.get(`SELECT * FROM megstudio_editions WHERE file_id = ? ORDER BY published_at DESC LIMIT 1`, [file.id]);
+    ? await db.get(`SELECT * FROM publication_editions WHERE id = ? AND file_id = ?`, [editionId, file.id])
+    : await db.get(`SELECT * FROM publication_editions WHERE file_id = ? ORDER BY published_at DESC LIMIT 1`, [file.id]);
 
   if (!edition) return res.status(400).json({ error: 'Publish an edition first' });
   if (edition.access_tier !== 'paid' || !edition.stripe_price_cents) {
@@ -219,7 +219,7 @@ router.post('/checkout', async (req, res) => {
 
   const origin = process.env.APP_ORIGIN || 'http://localhost:3001';
   const successUrl = `${origin}/readly/read/${encodeURIComponent(edition.publication_slug)}/${encodeURIComponent(edition.edition_slug)}?session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl = `${origin}/dashboard.html#megstudio`;
+  const cancelUrl = `${origin}/dashboard.html#studio`;
 
   const params = new URLSearchParams({
     mode: 'payment',
@@ -259,7 +259,7 @@ router.get('/schedules', async (req, res) => {
   if (!file) return;
 
   const rows = await db.all(
-    `SELECT * FROM megstudio_edition_schedules WHERE file_id = ? ORDER BY created_at DESC`,
+    `SELECT * FROM publication_edition_schedules WHERE file_id = ? ORDER BY created_at DESC`,
     [file.id]
   );
   res.json({
@@ -291,7 +291,7 @@ router.post('/schedules', async (req, res) => {
   const id = uuidv4();
   const ts = now();
   await db.run(
-    `INSERT INTO megstudio_edition_schedules (
+    `INSERT INTO publication_edition_schedules (
       id, file_id, owner_id, slot, template_action, scheduled_at, last_run_at, enabled, config, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
@@ -305,7 +305,7 @@ router.post('/schedules', async (req, res) => {
     ]
   );
 
-  const row = await db.get(`SELECT * FROM megstudio_edition_schedules WHERE id = ?`, [id]);
+  const row = await db.get(`SELECT * FROM publication_edition_schedules WHERE id = ?`, [id]);
   res.status(201).json({ schedule: row });
 });
 
@@ -314,14 +314,14 @@ router.post('/schedules/:scheduleId/run', async (req, res) => {
   if (!file) return;
 
   const schedule = await db.get(
-    `SELECT * FROM megstudio_edition_schedules WHERE id = ? AND file_id = ?`,
+    `SELECT * FROM publication_edition_schedules WHERE id = ? AND file_id = ?`,
     [req.params.scheduleId, file.id]
   );
   if (!schedule) return res.status(404).json({ error: 'Schedule not found' });
 
-  let canvas = unwrapMegstudioDoc(await readCanvas(file.id));
+  let canvas = unwrapStudioDoc(await readCanvas(file.id));
   if (!canvas) {
-    return res.status(400).json({ error: 'Not a Megstudio file' });
+    return res.status(400).json({ error: 'Not a Studio file' });
   }
 
   let config = {};
@@ -384,7 +384,7 @@ router.post('/schedules/:scheduleId/run', async (req, res) => {
 
   const ts = now();
   await db.run(
-    `UPDATE megstudio_edition_schedules SET last_run_at = ?, updated_at = ? WHERE id = ?`,
+    `UPDATE publication_edition_schedules SET last_run_at = ?, updated_at = ? WHERE id = ?`,
     [ts, ts, schedule.id]
   );
 
@@ -396,7 +396,7 @@ router.delete('/schedules/:scheduleId', async (req, res) => {
   if (!file) return;
 
   await db.run(
-    `DELETE FROM megstudio_edition_schedules WHERE id = ? AND file_id = ?`,
+    `DELETE FROM publication_edition_schedules WHERE id = ? AND file_id = ?`,
     [req.params.scheduleId, file.id]
   );
   res.json({ ok: true });

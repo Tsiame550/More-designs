@@ -787,8 +787,8 @@
         openForms();
         return;
       }
-      if (kind === 'megstudio') {
-        await sendToMegstudio();
+      if (kind === 'studio') {
+        await sendToStudio();
         return;
       }
       if (kind === 'design') {
@@ -878,17 +878,17 @@
       : ('formbuilder.html#' + writer);
   }
 
-  async function sendToMegstudio() {
-    if (!doc || typeof WriterExport === 'undefined' || !WriterExport.toMegstudio) {
-      setStatus('MegStudio export unavailable');
+  async function sendToStudio() {
+    if (!doc || typeof WriterExport === 'undefined' || !WriterExport.toStudio) {
+      setStatus('Studio export unavailable');
       return;
     }
-    const envelope = WriterExport.toMegstudio(doc);
+    const envelope = WriterExport.toStudio(doc);
     let bridge = null;
     try { bridge = JSON.parse(localStorage.getItem('more-newsroom-bridge') || ''); } catch (_) {}
     if (bridge && bridge.articleId) {
       pushNewsroomBridgeReturn();
-      setStatus('Story updated — return to MegStudio to refresh the spread');
+      setStatus('Story updated — return to Studio to refresh the spread');
       return;
     }
     if (!fileId) {
@@ -901,17 +901,17 @@
         headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: (fileName || 'Story') + ' edition',
-          kind: 'megstudio',
+          kind: 'studio',
           data: envelope,
         }),
       });
       const data = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(data.error || 'Could not create edition');
       const id = (data.file && data.file.id) || data.id;
-      setStatus('Opened in MegStudio');
-      if (id) location.href = 'megstudio.html#file=' + encodeURIComponent(id);
+      setStatus('Opened in Studio');
+      if (id) location.href = 'studio.html#file=' + encodeURIComponent(id);
     } catch (err) {
-      setStatus(err.message || 'MegStudio handoff failed');
+      setStatus(err.message || 'Studio handoff failed');
     }
   }
 

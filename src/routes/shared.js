@@ -11,7 +11,7 @@ const db = require('../lib/db');
 const { recordEvent } = require('../lib/analytics');
 const { requireAuth } = require('../middleware/auth');
 const { readCanvas, writeCanvas: writeCanvasLib } = require('../lib/canvas');
-const { unwrapMegstudioDoc } = require('../lib/megstudioCanvas');
+const { unwrapStudioDoc } = require('../lib/studioCanvas');
 const { assertCanCreateFile } = require('../lib/planLimits');
 
 const router = express.Router();
@@ -46,7 +46,7 @@ function validateCanvas(data, res) {
   if (data.pages.length === 0) {
     res.status(400).json({ error: 'data.pages must contain at least one page' }); return false;
   }
-  if (data.product === 'megstudio') {
+  if (data.product === 'studio') {
     for (const page of data.pages) {
       if (!page || typeof page !== 'object') {
         res.status(400).json({ error: 'Each page must be an object' }); return false;
@@ -155,16 +155,16 @@ const {
   buildRssFeed,
   readerAccessDeniedHtml,
   checkReaderAccess,
-} = require('../lib/megstudioExport');
-const megExport = require('./megstudio-export');
+} = require('../lib/studioExport');
+const megExport = require('./studio-export');
 
 router.get('/:token/preview', async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
-  const canvas = unwrapMegstudioDoc(await readCanvas(file.id));
+  const canvas = unwrapStudioDoc(await readCanvas(file.id));
   if (!canvas) {
-    return res.status(400).json({ error: 'Preview only available for Megstudio files' });
+    return res.status(400).json({ error: 'Preview only available for Studio files' });
   }
   const base = (process.env.MAGIC_LINK_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   res.type('html').send(buildDocumentHtml(canvas, file.name, base));
@@ -179,10 +179,10 @@ router.get('/:token/read', async (req, res) => {
   const edition = await editionsLib.findLatestEditionForShare(share.id);
   const canvas = edition
     ? await editionsLib.readSnapshot(edition.id)
-    : unwrapMegstudioDoc(await readCanvas(file.id));
+    : unwrapStudioDoc(await readCanvas(file.id));
 
   if (!canvas) {
-    return res.status(400).json({ error: 'Reader edition only available for Megstudio files' });
+    return res.status(400).json({ error: 'Reader edition only available for Studio files' });
   }
 
   const subs = edition
@@ -218,8 +218,8 @@ router.get('/:token/read', async (req, res) => {
     await editionsLib.bumpEditionViews(edition.id);
   }
 
-  res.setHeader('X-Megstudio-Publication', pub);
-  if (edition) res.setHeader('X-Megstudio-Edition', edition.id);
+  res.setHeader('X-Studio-Publication', pub);
+  if (edition) res.setHeader('X-Studio-Edition', edition.id);
   res.type('html').send(buildReaderDocumentHtml(canvas, file.name, base));
 });
 
@@ -232,9 +232,9 @@ router.get('/:token/feed', async (req, res) => {
   const edition = await editionsLib.findLatestEditionForShare(share.id);
   const canvas = edition
     ? await editionsLib.readSnapshot(edition.id)
-    : unwrapMegstudioDoc(await readCanvas(file.id));
+    : unwrapStudioDoc(await readCanvas(file.id));
   if (!canvas) {
-    return res.status(400).json({ error: 'RSS feed only available for Megstudio files' });
+    return res.status(400).json({ error: 'RSS feed only available for Studio files' });
   }
   const base = (process.env.MAGIC_LINK_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   const readerUrl = edition && edition.hosted_url
@@ -252,9 +252,9 @@ router.get('/:token/pdf', async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
-  const canvas = unwrapMegstudioDoc(await readCanvas(file.id));
+  const canvas = unwrapStudioDoc(await readCanvas(file.id));
   if (!canvas) {
-    return res.status(400).json({ error: 'PDF only available for Megstudio files' });
+    return res.status(400).json({ error: 'PDF only available for Studio files' });
   }
   const base = (process.env.MAGIC_LINK_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   const html = buildDocumentHtml(canvas, file.name, base);
@@ -269,9 +269,9 @@ router.get('/:token/epub', async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
-  const canvas = unwrapMegstudioDoc(await readCanvas(file.id));
+  const canvas = unwrapStudioDoc(await readCanvas(file.id));
   if (!canvas) {
-    return res.status(400).json({ error: 'EPUB only available for Megstudio files' });
+    return res.status(400).json({ error: 'EPUB only available for Studio files' });
   }
   const base = (process.env.MAGIC_LINK_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   const { buffer, filename } = megExport.buildEpubZip(canvas, file.name, base);
