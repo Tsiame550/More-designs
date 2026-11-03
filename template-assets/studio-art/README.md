@@ -1,4 +1,4 @@
-# Photo Art / Volume 01
+# More Studio / Photo Art collections
 
 Four art-directed, editable marketing compositions: Kinetic / Flow, Afterlight / New voices, Arc / Everyday essentials, and Sol / Golden hour.
 
@@ -7,3 +7,26 @@ The photographic source assets were generated specifically for this project. The
 The original generated PNG assets are preserved without retouching. Preview images are rendered from the editable design documents, not used as flattened template artwork. The display font is DejaVu Sans Condensed Bold; its license is included in FONT-LICENSE.txt.
 
 This pack is not auto-published or injected by a public request. Import it as drafts from **Admin → Studio templates**, inspect previews and copy, then explicitly publish individual designs.
+
+## Volume 02 / Showcase
+
+Three new template sets contain six native editable pages:
+
+- **Velocity / Built for motion**: 1080×1350 product launch and 1080×1920 story, floating blue/lime runner, editable orbital vector, shadow, display headline, price and CTA.
+- **Ritual / The slow morning**: 1080×1350 café promotion and matching menu; individual menu names/prices, offer badge, realistic latte/croissant source image and warm editorial type.
+- **Still / Somewhere slower**: 1080×1350 hospitality campaign and editorial companion, full-bleed and cropped architectural imagery, serif headlines, caption panels and measured whitespace.
+
+`sneaker.png`, `coffee.png` and `retreat.png` are AI-generated source photographs created for these templates. The sneaker is an unbranded fictional product and the retreat is a fictional location. Names, prices and offers are demonstration copy for administrators to review. The sneaker and coffee retain source transparency. No generated typography is baked into the source photos. Source files remain separate from the native artwork.
+
+The same **Import photo-art pack as drafts** action adds missing Volume 02 sets without overwriting existing templates. Publish only after reviewing both pages and replacing demonstration copy as needed. Each additional page has a `-page-2-preview.png` rendered preview alongside its cover.
+
+## Volume 03 / Masks and overlaps
+
+Four additional art-directed templates demonstrate the actual saved masking features:
+
+- **Pulse / Woven motion**: two aligned dancer layers woven around native oversized lettering using feathered reveal bands.
+- **Noir / Beyond the frame**: a portrait breaking out of its fine frame with complementary normal/inverted masks and a faint masked atmospheric duplicate.
+- **Horizon / The soft escape**: full-bleed architecture gradually fades into a forest-green canvas through an editable directional mask.
+- **Aero / Reflected future**: a floating performance shoe and mirrored reflection shaped by gradient fading, partial mask density, and a soft, low-opacity hide stroke.
+
+These designs reuse the generated source photography from Volumes 01 and 02, with the same provenance. Every mask, photo, shape, headline and effect stays editable. Select a photographic layer and open **Layer mask → Edit brush / polygon mask** to inspect the reveal strokes, inversion, density, feathering and fade settings. The reflection uses a vertical flip; its fade direction follows that transform. Administrators import these as missing drafts through the same action, review the complete artwork and demonstration copy, then explicitly publish.

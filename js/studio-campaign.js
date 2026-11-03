@@ -21,6 +21,15 @@
   const items=siblings(page,b).filter(item=>item!==b);items.splice(items.indexOf(frame),0,base);items.push(b);order(items);page.blocks.push(base);return base;
  }
  function productShadow(b){b.creativeEffects=Object.assign({},b.creativeEffects,{shadow:true,x:0,y:18,softness:22,color:'#00000055'});return b;}
+ function weave(page,b,textId,cloneBlock){
+  const text=page.blocks.find(item=>item.id===textId);
+  if(!page.blocks.includes(b)||b.type!=='image'||!b.src||!text||!F.textTypes.has(text.type)||locked(page,b)||locked(page,text)||(text.parentId||null)!==(b.parentId||null))throw new Error('Choose an unlocked photo and text layer in the same group.');
+  if(![b.x,b.y,b.width,b.height,text.x,text.y,text.width,text.height].every(Number.isFinite)||b.x+b.width<=text.x||text.x+text.width<=b.x||b.y+b.height<=text.y||text.y+text.height<=b.y)throw new Error('Move the photo and text so they overlap first.');
+  const front=cloneBlock(b);
+  Object.assign(front,{x:b.x,y:b.y,parentId:b.parentId,layerName:'Overlap foreground · reveal with mask',campaignRole:null,textMask:null,maskDisabled:false,layerMask:{coordinateSpace:'layout',width:b.width,height:b.height,baseHidden:true,strokes:[],feather:0,revision:1}});
+  const items=siblings(page,b).filter(item=>item!==b),index=items.indexOf(text);items.splice(index,0,b);items.splice(index+2,0,front);order(items);
+  page.blocks.push(front);return front;
+ }
  function illustration(family){
   const body=family==='product'?'<ellipse cx="200" cy="578" rx="110" ry="12" fill="#1f2019" opacity=".15"/><rect x="152" y="48" width="96" height="65" rx="13" fill="#443d2e"/><rect x="105" y="106" width="190" height="466" rx="48" fill="#f2bf68"/><rect x="116" y="120" width="22" height="420" rx="11" fill="#fff6d3" opacity=".25"/><text x="200" y="270" text-anchor="middle" font-family="Georgia,serif" font-size="48" fill="#332d22">FORM</text><path d="M150 320Q200 280 250 320Q200 365 150 320" fill="#7e853e"/><text x="200" y="400" text-anchor="middle" font-family="Arial" font-size="18" fill="#332d22">DAILY RITUAL</text><text x="200" y="439" text-anchor="middle" font-family="Arial" font-size="14" fill="#332d22">BOTANICAL BODY CARE</text>':family==='event'?'<circle cx="200" cy="220" r="130" fill="#eea85f"/><path d="M120 560L155 330L245 330L285 560" fill="#e9e1d1"/><circle cx="200" cy="245" r="65" fill="#27254e"/><path d="M165 302L65 145M235 302L335 145" stroke="#e9e1d1" stroke-width="32" stroke-linecap="round"/><circle cx="200" cy="245" r="18" fill="#eea85f"/>':'<rect x="72" y="90" width="256" height="440" rx="30" fill="#f8f3e7"/><circle cx="200" cy="220" r="70" fill="#f1bfa1"/><path d="M110 440Q200 270 290 440" fill="#70887d"/><path d="M100 470H300" stroke="#254637" stroke-width="3"/>';
   return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="620" viewBox="0 0 400 620">'+body+'</svg>');
@@ -50,5 +59,5 @@
   // Keep additional user artwork, fitted proportionally, instead of discarding it.
   const nativeRoles=new Set(next.blocks.map(b=>b.campaignRole));const extras=F.adaptPage(page,f.width,f.height,'fit').blocks.filter(b=>!b.campaignRole||!nativeRoles.has(b.campaignRole));extras.forEach((b,i)=>{b.zIndex=next.blocks.length+i+1;next.blocks.push(b);});return next;
  }
- const api={formats,behindText,breakout,productShadow,createFamily,variant};g.StudioCampaign=api;if(typeof module!=='undefined')module.exports=api;
+ const api={formats,behindText,breakout,weave,productShadow,createFamily,variant};g.StudioCampaign=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

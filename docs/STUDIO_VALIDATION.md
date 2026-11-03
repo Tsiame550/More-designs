@@ -11,7 +11,7 @@ Recruit at least three people who regularly make simple promotions and three mar
 | Create a product ad | Complete guided setup with More Library or an uploaded photo and a saved brand kit; create post/story/flyer | Time, wrong turns, requests for help, copy/brand accuracy |
 | Reuse an asset | Find a texture or icon, save it, and place its saved copy in another design | Search terms, source-switching confusion, reuse success |
 | Update a campaign | Change price and headline in two formats; leave the third unchanged and one headline locked | Whether preview/skipped-layer wording is understood; no unexpected changes |
-| Make an advanced composition | Select a subject, refine its edges, create a frame breakout, and adjust lighting | Result quality, control discoverability, reversible editing |
+| Make an advanced composition | Select a subject, refine its edges, weave it through text, create a frame breakout, and adjust lighting | Result quality, control discoverability, reversible editing |
 | Recover an experiment | Undo/redo a campaign update; recover an offline draft after reconnect | Confidence, data loss, visible save/error status |
 | Export | Review checks, export selected formats, and identify source credits | Correct pages, legibility, output settings and credit discoverability |
 

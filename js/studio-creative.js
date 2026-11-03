@@ -11,18 +11,20 @@
     }
     const field = (label,key,value,min,max) => '<label class="field">' + label + '<input data-creative="' + key + '" type="number" min="' + min + '" max="' + max + '" value="' + value + '"></label>';
     function maskEditor(b) {
+      if(!available(b))return;
       const targetDoc = app.document(), targetPage = app.page();
-      const original = JSON.stringify(b.layerMask || null);
+      const original = JSON.stringify(b.layerMask || null), signature=JSON.stringify(b);
       let mask = b.layerMask ? JSON.parse(original) : { width:b.width, height:b.height, strokes:[], feather:0, baseHidden:false };
       let pending = [], active = null, redo = [], paintFrame = 0;
       if(mask.subject) mask.revision=(mask.revision||0)+1;
-      const valid = () => app.document() === targetDoc && app.page() === targetPage && available(b) && JSON.stringify(b.layerMask || null) === original;
-      const el = helpers.dialog('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Use Polygon to trace a subject; close it with Finish polygon.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo stroke</button><button data-mask-redo>Redo stroke</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
+      const valid = () => app.document() === targetDoc && app.page() === targetPage && available(b) && JSON.stringify(b) === signature;
+      const el = helpers.dialog('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Use Polygon to trace a subject; close it with Finish polygon.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo stroke</button><button data-mask-redo>Redo stroke</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
       el.classList.add('creative-mask-dialog');
       if(mask.subject){
         el.querySelector('.creative-mask-stage').insertAdjacentHTML('beforebegin','<details class="creative-edge-controls"><summary>Refine subject edges</summary><div class="creative-mask-toolbar"><label class="field">Edge radius<input data-edge-radius type="number" min="1" max="16" value="'+(mask.subject.radius||4)+'"></label><label class="field">Shrink / expand<input data-edge-shift type="range" min="-30" max="30" value="'+(mask.subject.shift||0)+'"></label><button data-edge-refine>Refine edges</button></div><p class="panel-note">Aligns soft alpha edges to photo detail. Use Hide / Reveal brushes to correct hair and fabric against the checkerboard.</p></details>');
         el.querySelector('[data-edge-refine]').onclick=async event=>{event.target.disabled=true;el.querySelector('[data-mask-apply]').disabled=true;try{const refined=await StudioSubject.refine(b.src,mask.subject,C.num(el.querySelector('[data-edge-radius]').value,1,16,4),C.num(el.querySelector('[data-edge-shift]').value,-30,30));if(!el.isConnected)return;mask.subject=refined;paint();}catch(error){el.querySelector('[data-mask-status]').textContent=error.message;}finally{if(el.isConnected){event.target.disabled=!mask.subject;el.querySelector('[data-mask-apply]').disabled=false;}}};
       }
+      el.querySelector('[data-mask-fade]').value=mask.fade||'';
       const stage = el.querySelector('.creative-mask-stage'), art = el.querySelector('.creative-mask-art'), overlay = el.querySelector('svg');
       stage.style.aspectRatio = b.width + '/' + b.height;
       const baseWidth=Math.min(650,480*b.width/b.height),viewport=document.createElement('div');viewport.className='creative-mask-viewport';stage.before(viewport);viewport.appendChild(stage);stage.style.maxWidth='none';stage.style.maxHeight='none';stage.style.width=baseWidth+'px';
@@ -32,30 +34,43 @@
       function paint() {
         mask.revision=(mask.revision||0)+1;
         const url = C.maskUrl(Object.assign({},b,{ layerMask:mask, maskDisabled:false, textMask:null }));
-        art.style.maskImage = el.querySelector('[data-mask-original]').checked ? 'none' : 'url("' + url + '")';
+        const maskView=el.querySelector('[data-mask-view]').value==='mask',originalView=el.querySelector('[data-mask-original]').checked;
+        art.classList.toggle('creative-mask-matte',maskView&&!originalView);
+        art.style.maskImage = originalView ? 'none' : 'url("' + url + '")';
         art.style.webkitMaskImage = art.style.maskImage;
         overlay.innerHTML = pending.length ? '<polyline points="' + pending.map(p => p[0] * 1000 + ',' + p[1] * 1000).join(' ') + '" fill="none" stroke="#7253c9" stroke-width="3" vector-effect="non-scaling-stroke"/>' : '';
+        if(active?.selection)overlay.innerHTML='<polygon points="'+selectionPoints(active).map(p=>p[0]*1000+','+p[1]*1000).join(' ')+'" fill="#7253c922" stroke="#7253c9" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+        el.querySelector('[data-mask-invert]').setAttribute('aria-pressed',String(!!mask.inverted));
         const edgeButton=el.querySelector('[data-edge-refine]');if(edgeButton&&!mask.subject)edgeButton.disabled=true;
-        el.querySelector('[data-mask-status]').textContent = mask.strokes.length + ' mask edits · original photo preserved';
+        el.querySelector('[data-mask-status]').textContent = mask.strokes.length + ' mask edits · '+(mask.inverted?'inverted · ':'')+'original photo preserved';
       }
       function point(e) { const r = overlay.getBoundingClientRect(); return [C.num((e.clientX-r.left)/r.width,0,1), C.num((e.clientY-r.top)/r.height,0,1)]; }
-      const reveal = () => el.querySelector('[data-mask-action]').value === 'reveal';
+      function selectionPoints(s){const [x,y]=s.start,[xx,yy]=s.end;if(s.selection==='ellipse')return Array.from({length:64},(_,i)=>{const a=i/64*Math.PI*2;return [(x+xx)/2+Math.cos(a)*Math.abs(xx-x)/2,(y+yy)/2+Math.sin(a)*Math.abs(yy-y)/2];});return [[x,y],[xx,y],[xx,yy],[x,yy]];}
+      const reveal = () => (el.querySelector('[data-mask-action]').value === 'reveal') !== !!mask.inverted;
       overlay.onpointerdown = e => {
         e.preventDefault();
+        if(e.button!==0||active)return;
         if (el.querySelector('[data-mask-tool]').value === 'polygon') { pending.push(point(e)); paint(); return; }
         if (mask.strokes.length >= 1000) return;
-        redo = []; active = { points:[point(e)], size:Number(el.querySelector('[data-mask-size]').value), reveal:reveal() };
+        const tool=el.querySelector('[data-mask-tool]').value;
+        if(tool==='rectangle'||tool==='ellipse'){active={selection:tool,start:point(e),end:point(e),reveal:reveal()};overlay.setPointerCapture(e.pointerId);paint();return;}
+        redo = []; active = { points:[point(e)], size:Number(el.querySelector('[data-mask-size]').value), opacity:Number(el.querySelector('[data-mask-opacity]').value)/100, softness:(1-Number(el.querySelector('[data-mask-hardness]').value)/100)*Number(el.querySelector('[data-mask-size]').value)*.25, reveal:reveal() };
         mask.strokes.push(active); overlay.setPointerCapture(e.pointerId); paint();
       };
-      overlay.onpointermove = e => { if (!active || active.points.length >= 4000) return; active.points.push(point(e)); if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;paint();}); };
-      overlay.onpointerup = overlay.onpointercancel = () => { active = null;cancelAnimationFrame(paintFrame);paintFrame=0;paint(); };
+      overlay.onpointermove = e => { if (!active) return; if(active.selection)active.end=point(e);else {if(active.points.length>=4000)return;active.points.push(point(e));} if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;paint();}); };
+      overlay.onpointerup = () => {if(active?.selection&&Math.abs(active.end[0]-active.start[0])>.002&&Math.abs(active.end[1]-active.start[1])>.002){mask.strokes.push({polygon:true,points:selectionPoints(active),reveal:active.reveal});redo=[];}active=null;cancelAnimationFrame(paintFrame);paintFrame=0;paint();};
+      overlay.onpointercancel=()=>{if(active&&!active.selection)mask.strokes.pop();active=null;cancelAnimationFrame(paintFrame);paintFrame=0;paint();};
       el.addEventListener('close',()=>cancelAnimationFrame(paintFrame),{once:true});
-      el.querySelector('[data-mask-finish]').onclick = () => { if (pending.length < 3) { el.querySelector('[data-mask-status]').textContent = 'Place at least three polygon points.'; return; } mask.strokes.push({ polygon:true, points:pending, reveal:reveal() }); pending = []; redo = []; paint(); };
+      el.querySelector('[data-mask-finish]').onclick = () => { if (pending.length < 3) { el.querySelector('[data-mask-status]').textContent = 'Place at least three polygon points.'; return; } if(mask.strokes.length>=1000)return;mask.strokes.push({ polygon:true, points:pending, reveal:reveal() }); pending = []; redo = []; paint(); };
       el.querySelector('[data-mask-undo]').onclick = () => { if (pending.length) pending.pop(); else if (mask.strokes.length) redo.push(mask.strokes.pop()); paint(); };
       el.querySelector('[data-mask-redo]').onclick = () => { if (redo.length) mask.strokes.push(redo.pop()); paint(); };
       el.querySelector('[data-mask-feather]').oninput = e => { mask.feather = C.num(e.target.value,0,100); paint(); };
-      ['visible','hidden'].forEach(key => el.querySelector('[data-mask-' + key + ']').onclick = () => { mask.baseHidden = key === 'hidden'; mask.subject = null; mask.strokes = []; pending = []; redo = []; paint(); });
+      ['visible','hidden'].forEach(key => el.querySelector('[data-mask-' + key + ']').onclick = () => { mask.baseHidden = key === 'hidden'; mask.inverted=false;mask.fade='';el.querySelector('[data-mask-fade]').value='';mask.subject = null; mask.strokes = []; pending = []; redo = []; paint(); });
       el.querySelector('[data-mask-original]').onchange = paint;
+      el.querySelector('[data-mask-view]').onchange=paint;
+      el.querySelector('[data-mask-invert]').onclick=()=>{mask.inverted=!mask.inverted;paint();};
+      el.querySelector('[data-mask-density]').oninput=e=>{mask.density=C.num(e.target.value,0,100,100)/100;paint();};
+      el.querySelector('[data-mask-fade]').onchange=e=>{mask.fade=e.target.value;paint();};
       el.querySelector('[data-mask-apply]').onclick = () => {
         if (pending.length) { el.querySelector('[data-mask-status]').textContent = 'Finish the polygon before applying.'; return; }
         if (!valid()) { el.querySelector('[data-mask-status]').textContent = 'The layer changed. Reopen the mask editor.'; return; }
@@ -101,12 +116,13 @@
     function quickActions(b) {
       const same=app.page().blocks.filter(item=>(item.parentId||null)===(b.parentId||null)&&!StudioLayers.layerState(app.page(),item).locked);
       const texts=same.filter(item=>StudioFeatures.textTypes.has(item.type)),frames=same.filter(item=>item.type==='shape'&&['rect','ellipse'].includes(item.shapeKind));
-      const el=section('Quick design actions','<label class="field">Text layer<select data-quick-text>'+texts.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.layerName||String(item.text).slice(0,35))+'</option>').join('')+'</select></label><button data-quick-behind>Place behind text</button><label class="field">Frame layer<select data-quick-frame>'+frames.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.layerName||item.shapeKind)+'</option>').join('')+'</select></label><button data-quick-breakout>Break out of frame</button><button data-quick-shadow>Add product shadow</button><p class="panel-note">Breakout uses a subject mask and keeps the framed photo plus foreground as separate editable layers.</p>');
+      const el=section('Quick design actions','<label class="field">Text layer<select data-quick-text>'+texts.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.layerName||String(item.text).slice(0,35))+'</option>').join('')+'</select></label><button data-quick-behind>Place behind text</button><button data-quick-weave>Weave through text</button><label class="field">Frame layer<select data-quick-frame>'+frames.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.layerName||item.shapeKind)+'</option>').join('')+'</select></label><button data-quick-breakout>Break out of frame</button><button data-quick-shadow>Add product shadow</button><p class="panel-note">Weave creates aligned copies below and above the text. Reveal only the foreground parts you want to cross the letters. Breakout keeps the framed photo and subject editable.</p>');
       function run(fn){try{if(!available(b))return;fn();app.commit();}catch(error){app.status(error.message);}}
-      el.querySelector('[data-quick-behind]').disabled=!texts.length;
+      el.querySelector('[data-quick-behind]').disabled=el.querySelector('[data-quick-weave]').disabled=!texts.length;
       el.querySelector('[data-quick-breakout]').disabled=!frames.length;
       el.querySelector('[data-quick-behind]').onclick=()=>run(()=>StudioCampaign.behindText(app.page(),b,el.querySelector('[data-quick-text]').value));
       el.querySelector('[data-quick-breakout]').onclick=()=>run(()=>StudioCampaign.breakout(app.page(),b,el.querySelector('[data-quick-frame]').value,StudioData.cloneBlock));
+      el.querySelector('[data-quick-weave]').onclick=()=>{try{if(!available(b))return;const front=StudioCampaign.weave(app.page(),b,el.querySelector('[data-quick-text]').value,StudioData.cloneBlock);app.select([front.id]);app.commit();maskEditor(front);const dialog=document.querySelector('.creative-mask-dialog');if(dialog)dialog.querySelector('[data-mask-action]').value='reveal';app.status('Reveal foreground parts that cross the letters. Both photo copies remain editable.');}catch(error){app.status(error.message);}};
       el.querySelector('[data-quick-shadow]').onclick=()=>run(()=>StudioCampaign.productShadow(b));
       if(!available(b))el.querySelectorAll('button,select').forEach(node=>node.disabled=true);
     }

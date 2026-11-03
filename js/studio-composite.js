@@ -43,13 +43,21 @@
       }
       seed='<image x="'+(-cx/cw*w)+'" y="'+(-cy/ch*h)+'" width="'+(w/cw)+'" height="'+(h/ch)+'" preserveAspectRatio="none" href="'+subject.dataUrl+'"/>';
     }
-    const shapes = (mask.strokes || []).slice(0,1000).map(s => {
+    let brushDefs='';
+    const shapes = (mask.strokes || []).slice(0,1000).map((s,index) => {
       const pts = (s.points || []).slice(0,4000).map(p => num(p[0],0,1) * w + ',' + num(p[1],0,1) * h);
       if (!pts.length) return '';
       const ink = s.reveal ? 'white' : 'black';
-      return s.polygon ? '<polygon points="' + pts.join(' ') + '" fill="' + ink + '"/>' : '<polyline points="' + pts.concat(pts.length === 1 ? pts : []).join(' ') + '" fill="none" stroke="' + ink + '" stroke-width="' + num(s.size,1,2000,30) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+      const softness=num(s.softness,0,150),attrs=' opacity="'+num(s.opacity,0,1,1)+'"'+(softness?' filter="url(#brush-'+index+')"':'');
+      if(softness)brushDefs+='<filter id="brush-'+index+'" filterUnits="userSpaceOnUse" x="'+(-w)+'" y="'+(-h)+'" width="'+(w*3)+'" height="'+(h*3)+'"><feGaussianBlur stdDeviation="'+softness+'"/></filter>';
+      return s.polygon ? '<polygon'+attrs+' points="' + pts.join(' ') + '" fill="' + ink + '"/>' : '<polyline'+attrs+' points="' + pts.concat(pts.length === 1 ? pts : []).join(' ') + '" fill="none" stroke="' + ink + '" stroke-width="' + num(s.size,1,2000,30) + '" stroke-linecap="round" stroke-linejoin="round"/>';
     }).join('');
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><defs><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + num(mask.feather,0,100) + '"/></filter><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="' + w + '" height="' + h + '" style="mask-type:luminance"><g' + (mask.feather ? ' filter="url(#soft)"' : '') + '><rect width="100%" height="100%" fill="' + (mask.baseHidden || subject ? 'black' : 'white') + '"/>' + seed + shapes + '</g></mask></defs><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
+    const directions={right:[0,0,1,0],left:[1,0,0,0],down:[0,0,0,1],up:[0,1,0,0]},direction=directions[mask.fade],density=num(mask.density,0,1,1),slope=mask.inverted?-density:density,intercept=mask.inverted?1:1-density;
+    let artwork='<rect width="100%" height="100%" fill="'+(mask.baseHidden||subject?'black':'white')+'"/>'+seed+shapes;
+    const fadeDef=direction?'<linearGradient id="fade" x1="'+direction[0]+'" y1="'+direction[1]+'" x2="'+direction[2]+'" y2="'+direction[3]+'"><stop offset="0" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="fade-mask" style="mask-type:luminance"><rect width="100%" height="100%" fill="url(#fade)"/></mask>':'';
+    if(direction)artwork='<rect width="100%" height="100%" fill="black"/><g mask="url(#fade-mask)">'+artwork+'</g>';
+    const levels='<feComponentTransfer>'+['R','G','B'].map(channel=>'<feFunc'+channel+' type="linear" slope="'+slope+'" intercept="'+intercept+'"/>').join('')+'</feComponentTransfer>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><defs>'+brushDefs+fadeDef+'<filter id="soft" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="'+num(mask.feather,0,100)+'"/>'+levels+'</filter><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'" style="mask-type:luminance"><g filter="url(#soft)">'+artwork+'</g></mask></defs><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
   }
   const maskCache = new WeakMap();
   function maskUrl(b) {

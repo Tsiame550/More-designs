@@ -29,8 +29,36 @@ for (const [id, format] of Object.entries(catalog.FORMATS)) {
   const doc = catalog.create('blank', id);
   assert.equal(doc.pages[0].width, format.width); assert.equal(doc.pages[0].height, format.height); checks++;
 }
-assert.equal(templates.BUILTIN_TEMPLATES.length,4);assert.ok(templates.BUILTIN_TEMPLATES.every(t=>t.content.document.pages[0].blocks.some(b=>b.type==='image'&&b.src.startsWith('/template-assets/studio-art/'))));
+assert.equal(templates.BUILTIN_TEMPLATES.length,11);assert.ok(templates.BUILTIN_TEMPLATES.every(t=>t.content.document.pages[0].blocks.some(b=>b.type==='image'&&b.src.startsWith('/template-assets/studio-art/'))));
 assert.ok(templates.BUILTIN_TEMPLATES.every(t => t.publication_mode === 'design' && t.content.document.product === 'studio'));
+for (const t of templates.BUILTIN_TEMPLATES) {
+  assert.equal(templates.publicationError(t.content), '', t.slug + ' satisfies publication rules');
+  const doc=t.content.document, copy=data.createDocumentFromTemplate(t.content);
+  assert.equal(copy.pages.length,doc.pages.length);
+  doc.pages.forEach((p,i)=>p.blocks.forEach((b,j)=>{if(b.layerMask)assert.deepEqual(copy.pages[i].blocks[j].layerMask,b.layerMask,'cloning preserves all mask settings and strokes');}));
+  const oldIds=new Set(doc.pages.flatMap(p=>[p.id,...p.blocks.map(b=>b.id)]));
+  const newIds=copy.pages.flatMap(p=>[p.id,...p.blocks.map(b=>b.id)]);
+  assert.equal(new Set(newIds).size,newIds.length);
+  assert.ok(newIds.every(id=>!oldIds.has(id)));
+  for(const page of doc.pages){
+    assert.ok(page.blocks.filter(b=>b.text).length>=4, 'copy remains native editable text');
+    for(const b of page.blocks.filter(b=>b.type==='image')){
+      const buffer=require('fs').readFileSync(require('path').join(__dirname,'..',b.src));
+      assert.equal(buffer.readUInt32BE(16),b.sourceWidth);
+      assert.equal(buffer.readUInt32BE(20),b.sourceHeight);
+      assert.ok(b.assetCredit.meta.generation.includes('generated'));
+    }
+  }
+}
+assert.deepEqual(templates.BUILTIN_TEMPLATES.slice(4,7).map(t=>t.content.document.pages.length),[2,2,2]);
+assert.equal(templates.BUILTIN_TEMPLATES[4].content.document.pages[1].height,1920);
+const maskPack=templates.BUILTIN_TEMPLATES.slice(7);assert.equal(maskPack.length,4);
+assert.ok(maskPack.every(t=>t.content.document.pages[0].blocks.some(b=>b.layerMask)));
+assert.ok(maskPack[0].content.document.pages[0].blocks.some(b=>b.layerMask?.baseHidden&&b.layerMask.strokes.length===2));
+assert.ok(maskPack[1].content.document.pages[0].blocks.some(b=>b.layerMask?.inverted));
+assert.ok(maskPack[2].content.document.pages[0].blocks.some(b=>b.layerMask?.fade==='down'));
+assert.ok(maskPack[3].content.document.pages[0].blocks.some(b=>b.flipY&&b.layerMask?.strokes.some(s=>s.opacity<1&&s.softness>0)));
+
 console.log('Studio: ' + checks + ' template/format scenarios, editable exports, unique clones, and general design metadata passed');
 
 const migration = require('../src/lib/legacyStudioMigration');
