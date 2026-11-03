@@ -215,10 +215,18 @@
     $('tool-lock').disabled = locked && !block.locked;
     $('tool-lock').onclick = () => { block.locked = !block.locked; commit(); };
   }
+  const expandedPropertySections = new Set();
   function renderProps() {
+    $('props').querySelectorAll('details:not([data-studio-extension])').forEach(section => {
+      const name = section.querySelector('summary').textContent;
+      if (section.open) expandedPropertySections.add(name); else expandedPropertySections.delete(name);
+    });
     if (workbench) workbench.rememberSections();
     const page = currentPage(), block = selectedBlock();
     const hasSelection = !!block;
+    $('btn-toggle-properties').hidden = !hasSelection;
+    if (!hasSelection) document.querySelector('.studio-body').classList.remove('properties-open');
+    syncShellControls();
     document.querySelector('.studio-body').classList.toggle('has-selection', hasSelection);
     document.querySelector('.studio-properties').hidden = !hasSelection;
     const state = block ? StudioLayers.layerState(page, block) : null;
@@ -228,13 +236,14 @@
     $('properties-title').textContent = isText ? 'Text properties' : block.type === 'image' ? 'Photo properties' : isShape ? 'Shape properties' : 'Group properties';
     $('props').innerHTML =
       (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
-      (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) : '') +
+      (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + '<details class="property-section"><summary>Typography</summary>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) + '</details>' : '') +
       (block.type === 'image' ? '<button id="prop-img-photolab" class="primary photo-action">' + icons.image + ' Edit in PhotoLab</button><p class="property-status">Select an area, adjust color, or refine your photo.</p>' : '') +
       (isShape ? '<div class="field-row">' + field('Outline width', 'strokeWidth', block.strokeWidth || 0) + field('Outline color', 'stroke', /^#[\da-f]{6}$/i.test(block.stroke) ? block.stroke : '#20211e', 'color') + '</div>' + (block.shapeKind === 'rect' || block.type === 'divider' ? field('Corner radius', 'borderRadius', block.borderRadius || 0) : '') : '') +
-      rangeField('Opacity', 'opacity', Math.round((block.opacity == null ? 1 : block.opacity) * 100), 0, 100) +
+      '<details class="property-section"><summary>Appearance</summary>' + rangeField('Opacity', 'opacity', Math.round((block.opacity == null ? 1 : block.opacity) * 100), 0, 100) +
       (block.type !== 'group' ? rangeField('Rotation', 'rotation', Math.round(block.rotation || 0), -180, 180) : '') +
-      '<details class="property-section"><summary>Position &amp; size</summary><div class="field-row">' + field('X', 'x', Math.round(block.x)) + field('Y', 'y', Math.round(block.y)) + field('Width', 'width', Math.round(block.width)) + field('Height', 'height', Math.round(block.height)) + '</div></details>' +
+      '</details><details class="property-section"><summary>Position &amp; size</summary><div class="field-row">' + field('X', 'x', Math.round(block.x)) + field('Y', 'y', Math.round(block.y)) + field('Width', 'width', Math.round(block.width)) + field('Height', 'height', Math.round(block.height)) + '</div></details>' +
       '<details class="property-section"><summary>Layer details</summary>' + field('Layer name', 'layerName', StudioLayers.layerDisplayName(block, StudioData.blockLabel), 'text') + '<div class="property-actions"><button id="prop-duplicate">Duplicate</button><button id="prop-delete">Delete</button><button id="prop-lock">' + (block.locked ? 'Unlock' : 'Lock') + '</button></div></details>';
+    $('props').querySelectorAll('details').forEach(section => { section.open = expandedPropertySections.has(section.querySelector('summary').textContent); });
     $('props').querySelectorAll('input,textarea').forEach(input => { input.disabled = state.locked; });
     const text = $('prop-text'); if (text) {
       text.dataset.blockId=block.id;let composing=false;
@@ -313,6 +322,7 @@
   $('page-list').addEventListener('click',event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render();fit();});
   function render() {
     flushActiveText();
+    syncShellControls();
     renderCanvas(); renderProps(); renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
     renderPageList();
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
@@ -418,8 +428,10 @@
   $('template-library-retry').onclick=loadPublishedTemplates;
   function showPanel(tab) {
     const body = document.querySelector('.studio-body');
+    body.classList.remove('focus-mode');
     if (activeTab === tab && matchMedia('(max-width:650px)').matches) body.classList.toggle('panel-collapsed');
     else body.classList.remove('panel-collapsed');
+    syncShellControls();
     activeTab = tab;
     document.querySelectorAll('[data-tab]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.tab === tab)); });
     document.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
@@ -578,6 +590,44 @@
     select: (ids, id) => { if (id) pageId = id; selected = ids; },
     reloadServer: () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });
+  function syncShellControls() {
+    const body = document.querySelector('.studio-body');
+    const collapsed = body.classList.contains('panel-collapsed') || body.classList.contains('focus-mode');
+    $('btn-toggle-panel').setAttribute('aria-expanded', String(!collapsed));
+    $('btn-toggle-panel').setAttribute('aria-label', collapsed ? 'Show tool panel' : 'Hide tool panel');
+    const propertiesOpen = body.classList.contains('properties-open');
+    $('btn-toggle-properties').setAttribute('aria-expanded', String(propertiesOpen));
+    $('btn-toggle-properties').setAttribute('aria-label', propertiesOpen ? 'Hide layer settings' : 'Show layer settings');
+    const focused = body.classList.contains('focus-mode');
+    $('btn-focus-canvas').setAttribute('aria-pressed', String(focused));
+    $('btn-focus-canvas').setAttribute('aria-label', focused ? 'Exit focus mode' : 'Enter focus mode');
+  }
+  $('btn-toggle-panel').onclick = () => {
+    const body = document.querySelector('.studio-body');
+    if (body.classList.contains('focus-mode')) { body.classList.remove('focus-mode', 'panel-collapsed'); }
+    else body.classList.toggle('panel-collapsed');
+    syncShellControls(); requestAnimationFrame(fit);
+  };
+  $('btn-toggle-properties').onclick = () => {
+    document.querySelector('.studio-body').classList.toggle('properties-open'); syncShellControls();
+  };
+  $('btn-focus-canvas').onclick = () => {
+    document.querySelector('.studio-body').classList.toggle('focus-mode');
+    syncShellControls(); requestAnimationFrame(fit);
+  };
+  document.querySelectorAll('.studio-sidebar .panel-heading').forEach(heading => {
+    const close = document.createElement('button');
+    close.className = 'icon-button panel-close'; close.textContent = '×';
+    close.setAttribute('aria-label', 'Close tool panel'); close.title = 'Close panel';
+    close.onclick = () => { document.querySelector('.studio-body').classList.add('panel-collapsed'); syncShellControls(); $('btn-toggle-panel').focus(); requestAnimationFrame(fit); };
+    heading.appendChild(close);
+  });
+  // Keep creation tools together and document management at the foot of the rail.
+  const rail = document.querySelector('.studio-rail');
+  ['templates','text','elements','library','uploads','brand','layers','resize','history'].forEach(tab => {
+    const button = rail.querySelector('[data-tab="' + tab + '"]'); if (button) rail.appendChild(button);
+  });
+  syncShellControls();
   window.addEventListener('pagehide',flushActiveText);
   window.addEventListener('beforeunload',flushActiveText);
   window.addEventListener('online', () => { if (dirty && !conflicted) save(); });

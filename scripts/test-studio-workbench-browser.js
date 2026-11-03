@@ -30,7 +30,7 @@ const server = http.createServer(async (req, res) => {
   if(url.pathname.startsWith('/media/file/')){mediaRequests.push(req.url);res.setHeader('Content-Type','image/svg+xml');res.end(mediaSvg);return;}
   if(url.pathname==='/assets'&&req.method==='GET'){json({assets:[...assets.entries()].filter(([,a])=>a.mime.startsWith('image/')).map(([src,a])=>({id:src,name:a.name||'Uploaded image',url:'http://127.0.0.1:'+server.address().port+src,mime_type:a.mime}))});return;}
   if (assets.has(url.pathname)) { const asset = assets.get(url.pathname); res.setHeader('Content-Type', asset.mime); res.end(asset.bytes); return; }
-  if(url.pathname==='/studio/templates'||url.pathname.startsWith('/studio/templates/')){const catalog=require('../js/studio-catalog');const rows=catalog.TEMPLATES.filter(t=>t.id!=='blank').map(t=>({id:t.id,slug:t.id,name:t.label,category:t.category,description:t.desc,format:t.format,published:true,marketing_purpose:t.id==='product-campaign'?'product':t.id==='event-campaign'?'event':'social',document:catalog.create(t.id),images:{},text:{}}));if(url.pathname==='/studio/templates')json({templates:rows.map(({document,...item})=>item)});else{const t=rows.find(t=>t.id===decodeURIComponent(url.pathname.split('/').pop()));if(!t){res.statusCode=404;json({error:'Template not published'});}else json({template:t});}return;}
+  if(url.pathname==='/studio/templates'||url.pathname.startsWith('/studio/templates/')){const catalog=require('../js/studio-catalog');const rows=catalog.TEMPLATES.filter(t=>t.id!=='blank').map(t=>({id:t.id,slug:t.id,name:t.label,category:t.category,description:t.desc,format:t.format,published:true,marketing_purpose:t.id==='product-campaign'?'product':t.id==='event-campaign'?'event':'social',document:catalog.create(t.id),images:{},text:{}}));if(process.env.STUDIO_SHELL_ONLY)rows.unshift(...require('../src/data/studio-art-pack').map(t=>({id:t.slug,slug:t.slug,name:t.name,category:t.category,preview_url:t.preview_url,document:t.content.document,images:t.content.images,text:t.content.text})));if(url.pathname==='/studio/templates')json({templates:rows.map(({document,...item})=>item)});else{const t=rows.find(t=>t.id===decodeURIComponent(url.pathname.split('/').pop()));if(!t){res.statusCode=404;json({error:'Template not published'});}else json({template:t});}return;}
   if (url.pathname === '/assets' && req.method === 'POST') {
     const chunks = []; for await (const chunk of req) chunks.push(chunk); const value = Buffer.concat(chunks), start = value.indexOf(Buffer.from('\r\n\r\n')) + 4;
     const boundary = /boundary=(.+)/.exec(req.headers['content-type'])[1], end = value.lastIndexOf(Buffer.from('\r\n--' + boundary));
@@ -79,6 +79,52 @@ const server = http.createServer(async (req, res) => {
     const waitSaved = () => page.waitForFunction(() => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(node => parseFloat(node.style.left));
+    if(process.env.STUDIO_SHELL_ONLY){
+      await selectLayer('a');
+      assert.ok(await page.locator('#prop-text').isVisible(),'content is immediately editable');
+      assert.equal(await page.locator('[data-prop="opacity"]').isVisible(),false,'secondary settings start collapsed');
+      await page.locator('#props summary').filter({hasText:'Appearance'}).click();
+      await page.locator('[data-prop="opacity"]').fill('75');await page.locator('[data-prop="opacity"]').dispatchEvent('change');await waitSaved();
+      assert.equal(files.get('project').data.pages[0].blocks.find(b=>b.id==='a').opacity,.75);
+      assert.equal(await page.locator('#workspace-status #studio-checks').count(),1,'checks have their own status area');
+      const normalWidth=await page.locator('.studio-workspace').evaluate(n=>n.clientWidth);
+      await page.locator('#btn-toggle-panel').click();
+      assert.equal(await page.locator('.studio-sidebar').isVisible(),false);
+      assert.ok(await page.locator('.studio-workspace').evaluate(n=>n.clientWidth)>normalWidth,'collapsing tools returns room to canvas');
+      await page.locator('#btn-toggle-panel').click();assert.ok(await page.locator('.studio-sidebar').isVisible());
+      await page.locator('#btn-focus-canvas').focus();await page.keyboard.press('Enter');
+      assert.equal(await page.locator('.studio-properties').isVisible(),false);
+      assert.equal(await page.locator('.studio-sidebar').isVisible(),false);
+      assert.equal(await page.locator('#btn-focus-canvas').getAttribute('aria-pressed'),'true');
+      await page.locator('#btn-focus-canvas').press('Enter');assert.ok(await page.locator('.studio-properties').isVisible());
+      await page.locator('[data-tab="text"]').click();
+      await page.locator('.studio-sidebar section:not([hidden]) .panel-close').click();
+      assert.equal(await page.locator('#btn-toggle-panel').getAttribute('aria-expanded'),'false');
+      await page.locator('[data-tab="templates"]').click();assert.ok(await page.locator('.studio-sidebar').isVisible());
+      for(const width of [1440,1280,900,768,390]){
+        await page.setViewportSize({width,height:900});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'no horizontal page overflow at '+width);
+        assert.equal(await page.locator('.canvas-toolbar').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'context tools wrap at '+width);
+      }
+      assert.equal(await page.locator('.studio-properties').isVisible(),false,'mobile leaves the canvas visible until settings are requested');
+      await page.locator('.studio-sidebar section:not([hidden]) .panel-close').click();
+      await page.locator('#btn-toggle-properties').click();assert.ok(await page.locator('.studio-properties').isVisible());
+      await page.locator('#btn-toggle-properties').click();assert.equal(await page.locator('.studio-properties').isVisible(),false);
+      await page.setViewportSize({width:1440,height:1000});
+      await page.locator('[data-tab="templates"]').click();
+      if(process.env.STUDIO_SHELL_SCREENSHOTS){
+        const dir=process.env.STUDIO_SHELL_SCREENSHOTS;fs.mkdirSync(dir,{recursive:true});
+        const artwork=require('../src/data/studio-art-pack')[0];files.get('project').data=copy(artwork.content.document);files.get('project').name='Kinetic / Movement campaign';
+        await page.reload();await page.locator('#page-stage .block').first().waitFor();
+        await selectLayer(artwork.content.document.pages[0].blocks.find(b=>b.text==='F\nL\nO\nW').id);await page.locator('[data-tab="templates"]').click();
+        await page.screenshot({path:path.join(dir,'studio-desktop.png')});
+        await page.locator('#btn-focus-canvas').click();await page.screenshot({path:path.join(dir,'studio-focus.png')});
+        await page.locator('#btn-focus-canvas').click();await page.setViewportSize({width:390,height:844});
+        if(await page.locator('.studio-sidebar').isVisible())await page.locator('.studio-sidebar section:not([hidden]) .panel-close').click();
+        await page.screenshot({path:path.join(dir,'studio-mobile.png')});
+      }
+      assert.deepEqual(errors,[]);console.log('Studio shell: contextual settings, saved edits, panel collapse, keyboard focus mode, reopening tools and responsive toolbar at five viewport sizes passed');return;
+    }
     if(process.env.STUDIO_TYPING_ONLY){
       await selectLayer('a');
       const field=page.locator('#prop-text');await field.focus();
