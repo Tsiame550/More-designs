@@ -7,8 +7,11 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
 const server = http.createServer((req,res)=>{
   const url = new URL(req.url,'http://localhost');
-  res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Access-Control-Allow-Headers','*');
+  res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
+  if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{ai:true}}));return;}
+  if(url.pathname==='/ai/messages'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({text:JSON.stringify({action:'suggest',message:'Try a clearer headline and more breathing room around the main section.'})}));return;}
+
   const filename = path.resolve(root,'.'+decodeURIComponent(url.pathname));
   if(filename.startsWith(root+path.sep)&&fs.existsSync(filename)&&fs.statSync(filename).isFile()){
     res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'})[path.extname(filename)]||'application/octet-stream');
@@ -31,6 +34,37 @@ const server = http.createServer((req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_AI_ONLY){
+      await page.locator('.rail-btn[data-rail-tab=ai]').click();
+      await page.waitForFunction(()=>document.body.classList.contains('ai-workspace-open'));
+      const canvas=await page.locator('#canvas-wrapper').boundingBox(),chat=await page.locator('#ai-assistant-panel').boundingBox();
+      assert.ok(canvas.x+canvas.width<=chat.x+1,'canvas and chat occupy separate columns');
+      assert.ok(chat.width>=340&&canvas.width>600);assert.ok(Math.abs(canvas.height-chat.height)<2);
+      assert.equal(await page.locator('#sidebar-left').isVisible(),false);assert.equal(await page.locator('#panel-right').isVisible(),false);
+      assert.equal(await page.locator('#ai-actions').isVisible(),false,'advanced actions are disclosed on demand');
+      await page.locator('.ai-tools-disclosure summary').click();assert.ok(await page.locator('#ai-actions').isVisible());
+      await page.locator('.ai-tools-disclosure summary').click();
+      await page.locator('#ai-input').fill('How can I improve the visual hierarchy?');await page.locator('#ai-send-btn').click();
+      await page.locator('.ai-message--assistant').filter({hasText:'Try a clearer headline'}).waitFor();
+      assert.equal(await page.locator('#ai-input').isEnabled(),true);
+      const messageCount=await page.locator('.ai-message').count();
+      await page.locator('#ai-close-btn').click();assert.ok(await page.locator('#sidebar-left').isVisible());assert.ok(await page.locator('#panel-right').isVisible());
+      await page.locator('.rail-btn[data-rail-tab=ai]').click();assert.equal(await page.locator('.ai-message').count(),messageCount,'conversation persists after leaving AI workspace');
+      await page.locator('#ai-clear-btn').click();assert.equal(await page.locator('.ai-message').count(),1);
+      if(process.env.WEBWORKS_SCREENSHOTS){fs.mkdirSync(process.env.WEBWORKS_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.WEBWORKS_SCREENSHOTS,'ai-workspace-desktop.png')});}
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await page.locator('#ai-workspace-views').isVisible());assert.ok(await page.locator('#ai-assistant-panel').isVisible());assert.equal(await page.locator('#canvas-wrapper').isVisible(),false);
+      await page.locator('[data-ai-view=canvas]').click();assert.ok(await page.locator('#canvas-wrapper').isVisible());assert.equal(await page.locator('#ai-assistant-panel').isVisible(),false);
+      await page.locator('[data-ai-view=chat]').click();assert.ok(await page.locator('#ai-input').isVisible());
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      const input=await page.locator('#ai-input').boundingBox();assert.ok(input.y+input.height<=844,'composer remains visible on phones');
+      if(process.env.WEBWORKS_SCREENSHOTS)await page.screenshot({path:path.join(process.env.WEBWORKS_SCREENSHOTS,'ai-workspace-mobile.png')});
+      await page.locator('#ai-close-btn').click();await page.setViewportSize({width:1440,height:1000});
+      await page.locator('#view-code').click();await page.locator('.rail-btn[data-rail-tab=ai]').click();
+      assert.equal(await page.evaluate(()=>State.get('viewMode')),'design','AI opens alongside a visible canvas even from Code view');
+      await page.locator('#view-code').click();assert.equal(await page.locator('#ai-assistant-panel').isVisible(),false,'switching to Code exits AI workspace');
+      assert.deepEqual(errors,[]);console.log('AI workspace: two separate columns, contextual tools, real send/response, persistent chat, clear/close, phone views, pinned composer and Code transitions passed');return;
+    }
     await page.locator('#ww-inspector-toggle[aria-expanded="true"]').waitFor();
     assert.ok(await page.locator('#panel-right').isVisible());
     assert.ok(await page.locator('#prop-section-content').isVisible());

@@ -4,7 +4,7 @@
  * Three roles:
  *  1. SILENT CLEANUP  — intercepts raw codegen output, returns production-ready code
  *  2. SCREENSHOT→CANVAS — vision analysis of a screenshot → real canvas elements
- *  3. DESIGN ASSISTANT  — floating chat panel, natural language → canvas elements + suggestions
+ *  3. DESIGN ASSISTANT  — canvas and chat workspace, natural language → canvas elements + suggestions
  */
 
 const AI = (function () {
@@ -847,22 +847,24 @@ Design guidelines to follow:
   function conversationScope() { _syncMemory(); return _memoryKey; }
 
   // ─────────────────────────────────────────────
-  // UI — Floating Assistant Panel
+  // UI — Docked Assistant Workspace
   // ─────────────────────────────────────────────
   function _buildAssistantPanel() {
     const panel = document.createElement('div');
     panel.id = 'ai-assistant-panel';
+    panel.setAttribute('role', 'complementary');
+    panel.setAttribute('aria-label', 'AI chat');
     panel.innerHTML = `
       <div class="ai-panel-header">
         <div class="ai-panel-title">
-          <div class="ai-orb"></div>
-          <span>More AI</span>
+          <img class="ai-brand-mark" src="/img/more-favicon.svg?v=cube-1" width="20" height="20" alt="">
+          <div><span>More AI</span><small>Create alongside your canvas</small></div>
         </div>
         <div class="ai-panel-actions">
-          <button class="ai-icon-btn" id="ai-clear-btn" title="Clear chat">
+          <button class="ai-icon-btn" id="ai-clear-btn" title="Clear chat" aria-label="Clear chat">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
           </button>
-          <button class="ai-icon-btn" id="ai-close-btn" title="Close">
+          <button class="ai-icon-btn" id="ai-close-btn" title="Back to editor" aria-label="Back to editor">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -871,12 +873,12 @@ Design guidelines to follow:
         <div class="ai-context-kicker" id="ai-context-kicker">Nothing selected</div>
         <div class="ai-context-title" id="ai-context-title">Design with AI</div>
       </div>
-      <div class="ai-actions" id="ai-actions"></div>
+      <details class="ai-tools-disclosure"><summary>Design tools <span>Style, pages &amp; more</span></summary><div class="ai-actions" id="ai-actions"></div></details>
       <div class="ai-proposal hidden" id="ai-proposal"></div>
-      <div class="ai-messages" id="ai-messages">
+      <div class="ai-messages" id="ai-messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
         <div class="ai-message ai-message--assistant">
           <div class="ai-message-bubble">
-            Design as usual. Select something and More AI will match that selection. Nothing changes until you apply it, and undo brings the original back.
+            Tell me what you want to make, or select a layer to refine. You can review changes before applying them.
           </div>
         </div>
       </div>
@@ -888,18 +890,19 @@ Design guidelines to follow:
       </div>
       <div class="ai-attachments hidden" id="ai-attachments"></div>
       <div class="ai-input-row" id="ai-input-row">
-        <button type="button" class="ai-attach-btn" id="ai-attach-btn" title="Add your own photos or videos for the AI to use">
+        <button type="button" class="ai-attach-btn" id="ai-attach-btn" aria-label="Attach photos or videos" title="Add your own photos or videos for the AI to use">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
         </button>
         <input type="file" id="ai-attach-input" accept="image/*,video/*" multiple hidden />
-        <textarea class="ai-input" id="ai-input" placeholder="Describe the page, or what should change…" rows="1"></textarea>
-        <button class="ai-send-btn" id="ai-send-btn">
+        <textarea class="ai-input" id="ai-input" placeholder="Describe what you want to create or change…" aria-label="Message More AI" rows="2"></textarea>
+        <button class="ai-send-btn" id="ai-send-btn" aria-label="Send message">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         </button>
       </div>
     `;
     panel.classList.add('hidden'); // start hidden — user opens it manually
-    document.body.appendChild(panel);
+    (document.getElementById('app-body') || document.body).appendChild(panel);
+    _buildWorkspaceViews();
     _bindAssistantPanel(panel);
   }
 
@@ -1142,7 +1145,7 @@ Design guidelines to follow:
       _showChips();
     });
 
-    closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+    closeBtn.addEventListener('click', () => setAssistantOpen(false));
 
     chips.forEach(chip => {
       chip.addEventListener('click', () => _send(chip.getAttribute('data-prompt') || chip.textContent));
@@ -1175,7 +1178,7 @@ Design guidelines to follow:
         if (id === 'screenshot') {
           _screenshotArmed = true;
           const panel = document.getElementById('ai-assistant-panel');
-          if (panel) panel.classList.remove('hidden');
+          if (panel) setAssistantOpen(true);
           _appendMessage('Choose the website screenshot. I will rebuild it as editable text, shapes, and photos.', 'assistant');
           const picker = document.getElementById('ai-attach-input');
           if (picker) picker.click();
@@ -1481,7 +1484,7 @@ Design guidelines to follow:
         status.classList.add('ai-import-status--success');
         if (typeof _showProposal === 'function') _showProposal(elements);
         const panel = document.getElementById('ai-assistant-panel');
-        if (panel) panel.classList.remove('hidden');
+        if (panel) setAssistantOpen(true);
       } catch (e) {
         status.textContent = '✗ Import failed: ' + (e.message || 'Unknown error');
         status.classList.add('ai-import-status--error');
@@ -2541,9 +2544,47 @@ Design guidelines to follow:
     }
   }
 
+  function _buildWorkspaceViews() {
+    const body = document.getElementById('app-body');
+    if (!body || document.getElementById('ai-workspace-views')) return;
+    const views = document.createElement('div'); views.id = 'ai-workspace-views';
+    views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'AI workspace view');
+    views.innerHTML = '<button type="button" data-ai-view="canvas" aria-controls="canvas-wrapper" aria-pressed="false">Canvas</button><button type="button" data-ai-view="chat" aria-controls="ai-assistant-panel" aria-pressed="true">AI chat</button>';
+    views.addEventListener('click', event => {
+      const button = event.target.closest('[data-ai-view]'); if (!button) return;
+      document.body.dataset.aiView = button.dataset.aiView;
+      views.querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node === button)));
+      window.dispatchEvent(new Event('resize'));
+      if (button.dataset.aiView === 'canvas' && typeof Canvas !== 'undefined') requestAnimationFrame(() => Canvas.zoomToFit());
+    });
+    body.prepend(views);
+  }
+
+  function setAssistantOpen(open) {
+    const panel = document.getElementById('ai-assistant-panel'); if (!panel) return;
+    const wasOpen = !panel.classList.contains('hidden');
+    if (open && typeof State !== 'undefined' && ['code','split'].includes(State.get('viewMode')) && typeof Panel !== 'undefined') Panel.setViewMode('design');
+    panel.classList.toggle('hidden', !open);
+    document.body.classList.toggle('ai-workspace-open', !!open && !!document.getElementById('app-body'));
+    if (open && !wasOpen) {
+      document.body.dataset.aiView = 'chat';
+      document.querySelectorAll('[data-ai-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.aiView === 'chat')));
+    }
+    const trigger = document.getElementById('ai-trigger-btn');
+    if (trigger) trigger.setAttribute('aria-expanded', String(!!open));
+    const rail = document.querySelector('[data-rail-tab="ai"]');
+    if (rail) rail.classList.toggle('active', !!open);
+    window.dispatchEvent(new Event('resize'));
+    if (open && !wasOpen) requestAnimationFrame(() => {
+      if (typeof Canvas !== 'undefined' && !matchMedia('(max-width:760px)').matches) Canvas.zoomToFit();
+      document.getElementById('ai-input')?.focus({ preventScroll: true });
+    });
+    if (!open && wasOpen && rail) rail.focus({ preventScroll: true });
+  }
+
   function toggleAssistant() {
     const panel = document.getElementById('ai-assistant-panel');
-    if (panel) panel.classList.toggle('hidden');
+    if (panel) setAssistantOpen(panel.classList.contains('hidden'));
   }
 
   function openScreenshotTool() {
@@ -2562,10 +2603,11 @@ Design guidelines to follow:
     _buildTriggerButton();
     if (typeof State !== 'undefined' && State.on) {
       State.on('selectedElementId', _paintContext);
+      State.on('viewMode', () => { if (['code','split'].includes(State.get('viewMode'))) setAssistantOpen(false); });
     }
   }
 
-  return { init, cleanCode, chat, generateLayout, openScreenshotTool, toggleAssistant, clearHistory, conversationMessages, conversationScope };
+  return { init, cleanCode, chat, generateLayout, openScreenshotTool, toggleAssistant, setAssistantOpen, clearHistory, conversationMessages, conversationScope };
 
 })();
 
