@@ -8,8 +8,8 @@
 Return JSON only: {"mode":"edit"|"design"|"chat"|"clarify", "message":"...", "brief":"the current design goal and constraints when designing", "actions":[...]}. For edit/design, actions MUST be a nonempty array of complete tool calls; message alone is never a design. For advice use chat with no actions. Keep plans compact enough to finish: omit default-valued properties and redundant copy. Ask a concise question only for genuine ambiguity (such as 'left right corner' or several equally plausible targets). Do not require selection when the request names a page, shape to create, or identifiable object. Resolve references such as 'that button' using recentResults, element IDs/names/text, and conversation; selection is optional context, not a prerequisite. Don't silently choose among multiple matches.
 A valid minimal edit is {"mode":"edit","actions":[{"tool":"set_page_background","color":"#008000"}]}. For a design, put the editable elements inside a replace_page action. Do not return a promise to create the page in place of the actual elements.
 Available tools (all coordinates are pixels):
-{"tool":"search_assets","query":"photo subject"} looks up real photos in More Library. Use this alone in actions before planning a design that needs new photography. The results will arrive in LIVE_CONTEXT.assets; use their exact URLs. Never invent a photo URL.
-{"tool":"create_element","ref":"unique-local-name","type":"button"|"rect"|"frame"|"text"|"ellipse"|"image"|"form-input"|"form-textarea","props":{...},"parent":"local-ref or existing ID, optional","anchor":"top-left"|"top-right"|"bottom-left"|"bottom-right"|"center","margin":24}. props include label,text,fill,textColor,x,y,width,height,fontSize,fontFamily,fontWeight,lineHeight,borderRadius,opacity,src,placeholder,inputType,name,required. Use form-input with inputType email/password for login fields; these are editable form controls, not text imitations. Use sensible complete defaults. A button is an editable frame containing its text. A container with a smaller shape inside must be genuinely nested, not merely overlapping. Children use coordinates relative to their parent.
+{"tool":"search_assets","query":"photo subject"} looks up real photos in More Library. Use this alone in actions before planning a design that needs new photography. The results will arrive in LIVE_CONTEXT.assets; use their exact URLs. Never invent a photo URL. If LIVE_CONTEXT.assetSearch.available is false, do not search again: complete the requested design with existing assets, typography and shapes.
+{"tool":"create_element","ref":"unique-local-name","type":"button"|"rect"|"frame"|"text"|"ellipse"|"image"|"form-input"|"form-textarea","props":{...},"parent":"local-ref or existing ID, optional","anchor":"top-left"|"top-right"|"bottom-left"|"bottom-right"|"center","margin":24}. props include label,text,fill,textColor,x,y,width,height,fontSize,fontFamily,fontWeight,lineHeight,borderRadius,opacity,src,placeholder,inputType,name,required. Use form-input with inputType email/password for login fields; these are editable form controls, not text imitations. Use sensible complete defaults. Keep child coordinates relative to their parent and list parents before children. A button is an editable frame containing its text. A container with a smaller shape inside must be genuinely nested, not merely overlapping. Children use coordinates relative to their parent.
 {"tool":"update_element","target":{"id":"exact ID"}|{"label":"exact label"}|{"text":"exact text"}|{"last":true},"props":{...}}
 {"tool":"move_element","target":{...},"x":number,"y":number} or anchor and margin.
 {"tool":"nest_elements","target":{...},"parent":{...}} preserves position relative to its new parent and must stay within it.
@@ -22,6 +22,15 @@ For a fresh design or 'try another/different design', use mode design and replac
   function normalizePlan(value) {
     if(!value||typeof value!=='object')return value;
     const plan=copy(value);
+    function flatten(elements,parent,prefix='part') {
+      return elements.flatMap((raw,index)=>{
+        if(!raw||typeof raw!=='object')return [raw];
+        const ref=raw.ref||raw.id||prefix+'-'+index;
+        const node={...raw,ref,...(parent&&!raw.parent&&!raw.parentId?{parent}:{})};delete node.children;
+        return [node,...(Array.isArray(raw.children)?flatten(raw.children,ref,ref):[])];
+      });
+    }
+    if(Array.isArray(plan.elements))plan.elements=flatten(plan.elements);
     function element(raw,index){
       if(!raw||typeof raw!=='object')return raw;
       const type=raw.type==='input'?'form-input':raw.type==='textarea'?'form-textarea':raw.type;
@@ -33,7 +42,7 @@ For a fresh design or 'try another/different design', use mode design and replac
     }
     if(Array.isArray(plan.actions))plan.actions=plan.actions.map((action,index)=>{
       if(!action||typeof action!=='object')return action;
-      if(action.tool==='replace_page'&&Array.isArray(action.elements))return {...action,elements:action.elements.map(element)};
+      if(action.tool==='replace_page'&&Array.isArray(action.elements))return {...action,elements:flatten(action.elements).map(element)};
       if(action.tool==='create_element')return {...action,...element(action,index)};
       return action;
     });
@@ -212,20 +221,33 @@ For a fresh design or 'try another/different design', use mode design and replac
     for(let attempt=0;attempt<6;attempt++){
       options.onStatus?.(repairs?'Finishing the edit plan…':attempt?'Trying a different composition…':'Understanding your request…');
       prepared=null;let plan;
-      try{plan=normalizePlan(await ask(prompt,live,options.history,retry));if(!plan||typeof plan!=='object')throw planError('Return a JSON object containing the complete actions.');}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('I could not finish a usable edit after retrying. Your work is unchanged.');retry={validationError:error.message,instruction:'Return the complete JSON tool plan for the original request. Use nonempty actions; omit unnecessary details to fit the response budget.'};continue;}
+      try{plan=normalizePlan(await ask(prompt,live,options.history,retry));if(!plan||typeof plan!=='object')throw planError('Return a JSON object containing the complete actions.');}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('The AI could not complete the plan: '+error.message+' Your work is unchanged.');retry={validationError:error.message,instruction:'Return the complete JSON tool plan for the original request. Use nonempty actions; omit unnecessary details to fit the response budget.'};continue;}
       if(Array.isArray(plan.actions)&&plan.actions.length&&plan.actions.every(a=>a&&a.tool==='search_assets')){
-        if(++lookups>2)throw new Error('The asset search did not finish. Your design was kept.');
-        const base=typeof moreApiBase==='function'?moreApiBase():(global._more_API_BASE||location.origin);
-        for(const action of plan.actions.slice(0,2)){if(typeof action.query!=='string'||!action.query.trim()||action.query.length>200)throw new Error('The image search was invalid. Your design was kept.');options.onStatus?.('Finding photos in More Library…');const response=await fetch(base+'/media/items?category=photos&q='+encodeURIComponent(action.query),{credentials:'include',headers:{Authorization:'Bearer '+(localStorage.getItem('more_api_token')||'')},signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error('More Library could not load photos. Your design was kept.');const data=await response.json();live.assets=live.assets.concat((data.items||[]).slice(0,8).filter(n=>typeof(n.src||n.url)==='string').map(n=>({src:n.src||n.url,label:n.name||'Library photo',credit:{name:n.name,provider:'More Library',meta:n.meta||{}}})));}
-        retry='Photo search finished. Use these real asset URLs and return the complete edit or design plan now.';continue;
+        if(++lookups>2){live.assetSearch={available:false,reason:'Search budget exhausted'};retry='Do not search again. Complete the original design using existing assets, typography and shapes; do not invent photo URLs.';continue;}
+        let added=0,failed=false;
+        for(const action of plan.actions.slice(0,2)){
+          if(typeof action.query!=='string'||!action.query.trim()||action.query.length>200){failed=true;continue;}
+          options.onStatus?.('Finding photos in More Library…');
+          try {
+            // The shared Library is served by this app, independently of the AI API host.
+            const response=await fetch('/media/items?category=photos&limit=8&q='+encodeURIComponent(action.query),{credentials:'include',signal:AbortSignal.timeout(10000)});
+            if(!response.ok)throw new Error('Library HTTP '+response.status);
+            const data=await response.json();
+            const assets=(data.items||[]).slice(0,8).filter(n=>typeof(n.src||n.url)==='string').map(n=>({src:n.src||n.url,label:n.name||'Library photo',credit:{name:n.name,provider:'More Library',meta:n.meta||{}}}));
+            live.assets=live.assets.concat(assets);added+=assets.length;
+          } catch(error){failed=true;console.warn('[AI canvas] Library search unavailable:',error.message);}
+        }
+        live.assetSearch={available:added>0,failed};
+        retry=added?'Photo search finished. Use the supplied real asset URLs and return the complete design plan now.':'Photo search is unavailable or has no matches. Finish the original design with existing assets, typography and shapes. Do not search again or invent URLs. Mention that photos can be added later.';
+        continue;
       }
-      try{prepared=prepare(plan,snap);}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('I could not finish a usable edit after retrying. Your work is unchanged.');retry={validationError:error.message,previousResponse:JSON.stringify(plan).slice(0,6000),instruction:'Repair the plan, not the design brief. Return complete JSON actions. Creation does not need selection. Do not claim completion without actions.'};continue;}
+      try{prepared=prepare(plan,snap);}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('The AI could not complete the plan: '+error.message+' Your work is unchanged.');retry={validationError:error.message,previousResponse:JSON.stringify(plan).slice(0,6000),instruction:'Repair the plan, not the design brief. Return complete JSON actions. Creation does not need selection. Do not claim completion without actions.'};continue;}
       prepared.brief=typeof plan.brief==='string'?plan.brief.slice(0,8000):prompt;
       if(prepared.draft&&!prepared.draft.html)walk(prepared.draft.elements).forEach(({node})=>{const asset=live.assets.find(a=>a.src===node.src);if(asset?.credit)node.assetCredit=asset.credit;});
       if(prepared.replaced&&previous.some(s=>similarity(s,prepared.signature)>.82)){retry='The geometry repeats an earlier design. Choose a different composition, spacing, hierarchy and section arrangement. Keep the brief. Rejected signature: '+JSON.stringify(prepared.signature);prepared=null;if(++duplicates>=3)break;continue;}
       break;
     }
-    if(!prepared)throw new Error('The model repeated an earlier layout. Your current design was kept. Ask for another direction or try again.');
+    if(!prepared)throw new Error(duplicates?'The model repeated an earlier layout. Your current design was kept. Ask for another direction or try again.':'The AI did not finish its tool plan within the request budget. Your current design was kept.');
     if(!prepared.changed)return prepared;
     if(fingerprint(snapshot())!==fingerprint(snap))throw new Error('The canvas changed while I was planning. Nothing was applied; please try again.');
     const priorSources=new Set(snap.html?[...htmlDocument(snap.html).querySelectorAll('img')].map(n=>n.getAttribute('src')):walk(snap.elements).map(r=>r.node.src).filter(Boolean));
