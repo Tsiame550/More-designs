@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const names = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'AI_PROVIDER_TIMEOUT_MS', 'AI_REQUEST_TIMEOUT_MS', 'AI_PROVIDER_COOLDOWN_MS', 'GROQ_MAX_OUTPUT_TOKENS'];
+const names = ['AI_ENABLE_GROQ','GEMINI_API_KEY', 'GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'AI_PROVIDER_TIMEOUT_MS', 'AI_REQUEST_TIMEOUT_MS', 'AI_PROVIDER_COOLDOWN_MS', 'GROQ_MAX_OUTPUT_TOKENS'];
 const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
 const originalFetch = global.fetch;
 function router() {
@@ -10,6 +10,7 @@ function router() {
 const request = { messages: [{ role: 'user', content: 'Design a login page' }] };
 const success = () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'Ready' } }] }) });
 (async () => {
+  process.env.AI_ENABLE_GROQ = '1';
   process.env.GEMINI_API_KEY = 'test';
   process.env.GROQ_API_KEY = 'test';
   delete process.env.CLOUDFLARE_ACCOUNT_ID;

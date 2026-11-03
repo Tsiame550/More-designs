@@ -1,6 +1,6 @@
 /**
  * aiRouter.js — Multi-provider AI for More.
- * Order: Gemini (creative + vision) → Groq (speed) → Cloudflare (fallback + images).
+ * Order: Gemini → Cloudflare. Groq is opt-in for accounts with adequate quota.
  */
 'use strict';
 
@@ -59,7 +59,7 @@ function geminiConfigured() {
 }
 
 function groqConfigured() {
-  return !!String(process.env.GROQ_API_KEY || '').trim();
+  return process.env.AI_ENABLE_GROQ === '1' && !!String(process.env.GROQ_API_KEY || '').trim();
 }
 
 function configured() {
@@ -68,28 +68,28 @@ function configured() {
 
 function activeProvider() {
   if (geminiConfigured()) return 'gemini';
-  if (groqConfigured()) return 'groq';
   if (cloudflareAi.configured()) return 'cloudflare';
+  if (groqConfigured()) return 'groq';
   return '';
 }
 
 function textModel() {
   if (geminiConfigured()) return GEMINI_MODEL;
-  if (groqConfigured()) return GROQ_MODEL;
   if (cloudflareAi.configured()) return cloudflareAi.TEXT_MODEL;
+  if (groqConfigured()) return GROQ_MODEL;
   return null;
 }
 
 function missingConfigError() {
-  return 'AI is not configured. Set GEMINI_API_KEY (recommended), or GROQ_API_KEY, or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN.';
+  return 'AI is not configured. Set GEMINI_API_KEY, or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN. Groq is disabled by default; existing Groq keys alone no longer enable AI.';
 }
 
 function providerChain(needsVision) {
   const chain = [];
   if (geminiConfigured()) chain.push('gemini');
   // Groq text is fast; skip for vision (no reliable free vision path here).
-  if (groqConfigured() && !needsVision) chain.push('groq');
   if (cloudflareAi.configured()) chain.push('cloudflare');
+  if (groqConfigured() && !needsVision) chain.push('groq');
   return chain;
 }
 

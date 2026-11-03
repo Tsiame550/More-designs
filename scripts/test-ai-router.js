@@ -9,6 +9,7 @@ const assert = require('assert');
 const router = require('../src/lib/aiRouter');
 
 const saved = {
+  AI_ENABLE_GROQ: process.env.AI_ENABLE_GROQ,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
   GROQ_API_KEY: process.env.GROQ_API_KEY,
   CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
@@ -60,8 +61,9 @@ test('textFromGemini reads candidates', function () {
   }), 'hello');
 });
 
-test('provider chain prefers Gemini then Groq then Cloudflare', function () {
+test('provider chain defaults to Gemini then Cloudflare despite existing Groq key', function () {
   setEnv({
+    AI_ENABLE_GROQ: '0',
     GEMINI_API_KEY: 'g',
     GROQ_API_KEY: 'r',
     CLOUDFLARE_ACCOUNT_ID: 'a',
@@ -71,7 +73,7 @@ test('provider chain prefers Gemini then Groq then Cloudflare', function () {
   delete require.cache[require.resolve('../src/lib/aiRouter')];
   delete require.cache[require.resolve('../src/lib/cloudflareAi')];
   const fresh = require('../src/lib/aiRouter');
-  assert.deepStrictEqual(fresh.providerChain(false), ['gemini', 'groq', 'cloudflare']);
+  assert.deepStrictEqual(fresh.providerChain(false), ['gemini', 'cloudflare']);
   assert.deepStrictEqual(fresh.providerChain(true), ['gemini', 'cloudflare']);
   assert.strictEqual(fresh.activeProvider(), 'gemini');
   restore();
@@ -79,8 +81,9 @@ test('provider chain prefers Gemini then Groq then Cloudflare', function () {
   delete require.cache[require.resolve('../src/lib/cloudflareAi')];
 });
 
-test('missing Gemini still uses Groq before Cloudflare', function () {
+test('missing Gemini uses Cloudflare and ignores disabled Groq', function () {
   setEnv({
+    AI_ENABLE_GROQ: '0',
     GEMINI_API_KEY: '',
     GROQ_API_KEY: 'r',
     CLOUDFLARE_ACCOUNT_ID: 'a',
@@ -89,8 +92,8 @@ test('missing Gemini still uses Groq before Cloudflare', function () {
   delete require.cache[require.resolve('../src/lib/aiRouter')];
   delete require.cache[require.resolve('../src/lib/cloudflareAi')];
   const fresh = require('../src/lib/aiRouter');
-  assert.deepStrictEqual(fresh.providerChain(false), ['groq', 'cloudflare']);
-  assert.strictEqual(fresh.activeProvider(), 'groq');
+  assert.deepStrictEqual(fresh.providerChain(false), ['cloudflare']);
+  assert.strictEqual(fresh.activeProvider(), 'cloudflare');
   restore();
   delete require.cache[require.resolve('../src/lib/aiRouter')];
   delete require.cache[require.resolve('../src/lib/cloudflareAi')];
