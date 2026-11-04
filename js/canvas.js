@@ -587,7 +587,7 @@ const Canvas = (function () {
   const SNAP_PROXIMITY = 600;
 
   function _snapToElements(x, y, w, h, excludeIds) {
-    if (!State.get('snapEnabled')) return { x, y };
+    if (!State.get('snapEnabled')) { _clearGuides(); return { x, y }; }
 
     const elements = State.peekElements();
     // Use spatial index — only checks elements in nearby grid buckets (~O(local))
@@ -603,15 +603,17 @@ const Canvas = (function () {
 
     let snapX = x, snapY = y;
     let guideV = null, guideH = null;
-    let bestDX = GUIDE_THRESH + 1, bestDY = GUIDE_THRESH + 1;
+    const threshold = GUIDE_THRESH / Math.max(0.01, currentZoom / 100);
+    let bestDX = Infinity, bestDY = Infinity;
 
     const mLeft   = x,     mRight  = x + w,     mCX = x + w / 2;
     const mTop    = y,     mBottom = y + h,       mCY = y + h / 2;
 
-    let closestH = null; // {id, dist, side} for distance labels when Alt held
+    let closestH = null; // {id, dist, side} for distance labels when Shift held
 
-    others.forEach(id => {
-      const o = elements[id];
+    const boxes = others.map(id => elements[id]);
+    boxes.unshift({ x: 0, y: 0, width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, _artboard: true });
+    boxes.forEach(o => {
       const oLeft = o.x, oRight = o.x + o.width, oCX = o.x + o.width / 2;
       const oTop  = o.y, oBottom = o.y + o.height, oCY = o.y + o.height / 2;
 
@@ -624,7 +626,7 @@ const Canvas = (function () {
       ];
       vCandidates.forEach(c => {
         const d = Math.abs(c.my - c.other);
-        if (d < bestDX) { bestDX = d; snapX = x + (c.other - c.my); guideV = c.guide; }
+        if (d <= threshold && d < bestDX) { bestDX = d; snapX = x + (c.other - c.my); guideV = c.guide; }
       });
 
       const hCandidates = [
@@ -636,29 +638,29 @@ const Canvas = (function () {
       ];
       hCandidates.forEach(c => {
         const d = Math.abs(c.my - c.other);
-        if (d < bestDY) { bestDY = d; snapY = y + (c.other - c.my); guideH = c.guide; }
+        if (d <= threshold && d < bestDY) { bestDY = d; snapY = y + (c.other - c.my); guideH = c.guide; }
       });
 
-      // Distance measurement: nearest element when Alt is held
-      if (_shiftHeld) {
+      // Distance measurement: nearest element when Shift is held
+      if (_shiftHeld && !o._artboard) {
         // Gap to the right
         if (oLeft > mRight) {
           const gap = oLeft - mRight;
-          if (!closestH || gap < closestH.gap) closestH = { id, gap, fromX: mRight, toX: oLeft, atY: mCY };
+          if (!closestH || gap < closestH.gap) closestH = { id: o.id, gap, fromX: mRight, toX: oLeft, atY: mCY };
         }
         // Gap to the left
         if (oRight < mLeft) {
           const gap = mLeft - oRight;
-          if (!closestH || gap < closestH.gap) closestH = { id, gap, fromX: oRight, toX: mLeft, atY: mCY };
+          if (!closestH || gap < closestH.gap) closestH = { id: o.id, gap, fromX: oRight, toX: mLeft, atY: mCY };
         }
       }
     });
 
     _clearGuides();
-    if (guideV !== null && bestDX <= GUIDE_THRESH) _drawGuide('v', guideV);
-    if (guideH !== null && bestDY <= GUIDE_THRESH) _drawGuide('h', guideH);
+    if (guideV !== null && bestDX <= threshold) _drawGuide('v', guideV);
+    if (guideH !== null && bestDY <= threshold) _drawGuide('h', guideH);
 
-    // Distance labels (Alt held = show spacing)
+    // Distance labels (Shift held = show spacing)
     if (_shiftHeld && closestH) {
       // Draw a measurement line
       const lx = (closestH.fromX + closestH.toX) / 2;
@@ -2519,7 +2521,7 @@ const Canvas = (function () {
         return;
       }
 
-      selectElement(this.dataset.elementId);
+      if (!State.getSelectedIds().includes(this.dataset.elementId)) selectElement(this.dataset.elementId);
       const elCheck = State.getElement(this.dataset.elementId);
       if (elCheck && elCheck.locked) return; // locked — no drag
       startDrag(e, this);
@@ -2593,7 +2595,7 @@ const Canvas = (function () {
     dragGroupOrig = {};
     State.getSelectedIds().forEach(id => {
       const sEl = State.getElement(id);
-      if (sEl) {
+      if (sEl && !sEl.locked) {
         const r = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
           ? CanvasFeatures.getResolvedLayout(sEl) : sEl;
         dragGroupOrig[id] = { x: r.x, y: r.y };
@@ -4327,12 +4329,13 @@ const Canvas = (function () {
       // Compute raw snapped position for the primary element
       const primaryOrig = dragGroupOrig[dragElId];
       const primaryEl   = State.getElement(dragElId);
-      let rawX = snap(primaryOrig.x + dx);
-      let rawY = snap(primaryOrig.y + dy);
+      let rawX = e.altKey ? primaryOrig.x + dx : snap(primaryOrig.x + dx);
+      let rawY = e.altKey ? primaryOrig.y + dy : snap(primaryOrig.y + dy);
+      if (e.altKey) _clearGuides();
 
       // Smart element-to-element snapping (only for primary element)
       const excludeIds  = Object.keys(dragGroupOrig);
-      const snapped     = _snapToElements(
+      const snapped     = e.altKey ? { x: rawX, y: rawY } : _snapToElements(
         rawX, rawY,
         primaryEl ? primaryEl.width  : 0,
         primaryEl ? primaryEl.height : 0,
@@ -4341,17 +4344,20 @@ const Canvas = (function () {
       const snapOffsetX = snapped.x - rawX;
       const snapOffsetY = snapped.y - rawY;
 
-      // Move every element in the drag group, applying the same snap offset
+      // Use one translation for the selection: independently rounding/clamping each
+      // layer changes spacing, especially when their origins are off the grid.
+      let moveX = rawX + snapOffsetX - primaryOrig.x;
+      let moveY = rawY + snapOffsetY - primaryOrig.y;
+      Object.keys(dragGroupOrig).forEach(id => {
+        const orig = dragGroupOrig[id], el = State.getElement(id);
+        if (!el) return;
+        const clamped = _clampPosition(orig.x + moveX, orig.y + moveY, el.width, el.height, el.rotation);
+        moveX = clamped.x - orig.x; moveY = clamped.y - orig.y;
+      });
+      if (Math.abs(moveX - (snapped.x - primaryOrig.x)) > 0.01 || Math.abs(moveY - (snapped.y - primaryOrig.y)) > 0.01) _clearGuides();
       Object.keys(dragGroupOrig).forEach(id => {
         const orig = dragGroupOrig[id];
-        const el   = State.getElement(id);
-        let x      = snap(orig.x + dx) + snapOffsetX;
-        let y      = snap(orig.y + dy) + snapOffsetY;
-        if (el) {
-          const clamped = _clampPosition(x, y, el.width, el.height, el.rotation);
-          x = clamped.x;
-          y = clamped.y;
-        }
+        const x = orig.x + moveX, y = orig.y + moveY;
         State.updateElementSilent(id, { x, y });
         const dom  = _elDomMap.get(id)  // O(1) cache;
         if (dom) {

@@ -38,6 +38,41 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_SNAPPING_ONLY){
+      const ids=await page.evaluate(()=>{
+        State.set('elements',{});State.set('layerOrder',[]);State.set('snapEnabled',true);State.set('tool','select');
+        const a=State.addElement({type:'rect',x:101,y:100,width:80,height:60,fill:'#4466aa'});
+        const b=State.addElement({type:'rect',x:244,y:211,width:80,height:60,fill:'#66aa44'});
+        const locked=State.addElement({type:'rect',x:444,y:311,width:80,height:60,locked:true});
+        Canvas.renderAll();Canvas.setZoom(50);State.setSelectedIds([a.id,b.id,locked.id]);return {a:a.id,b:b.id,locked:locked.id};
+      });
+      async function drag(id,dx,dy,alt=false){
+        const node=page.locator('.canvas-element[data-element-id="'+id+'"]');await node.scrollIntoViewIfNeeded();const box=await node.boundingBox();
+        const zoom=await page.evaluate(()=>Canvas.getZoom()/100);
+        if(alt)await page.keyboard.down('Alt');
+        await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+dx*zoom,box.y+box.height/2+dy*zoom,{steps:4});
+        const guides=await page.locator('.snap-guide').count();await page.mouse.up();if(alt)await page.keyboard.up('Alt');return guides;
+      }
+      const before=await page.evaluate(()=>State.get('history').past.length);
+      await drag(ids.a,17,19);
+      const moved=await page.evaluate(ids=>({a:State.getElement(ids.a),b:State.getElement(ids.b),locked:State.getElement(ids.locked),history:State.get('history').past.length}),ids);
+      assert.equal(moved.b.x-moved.a.x,143);assert.equal(moved.b.y-moved.a.y,111);assert.equal(moved.locked.x,444);assert.equal(moved.locked.y,311);assert.equal(moved.history,before+1);
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(id=>State.getElement(id).x,ids.a),101);
+      await page.evaluate(id=>Canvas.selectElement(id),ids.a);await drag(ids.a,13,17,true);
+      const free=await page.evaluate(id=>({x:State.getElement(id).x,y:State.getElement(id).y}),ids.a);assert.ok(Math.abs(free.x-114)<2.1);assert.ok(Math.abs(free.y-117)<2.1);assert.notEqual(free.x%8,0);
+      await page.evaluate(()=>State.undo());
+      // At 50%, a 7-canvas-pixel difference is within the five-screen-pixel guide radius.
+      await page.evaluate(id=>{State.updateElementSilent(id,{x:580,y:100,width:80,height:60});Canvas.renderAll();Canvas.selectElement(id);},ids.a);
+      const guides=await drag(ids.a,91,33);assert.ok(guides>0);assert.equal(await page.evaluate(id=>State.getElement(id).x,ids.a),680);
+      assert.equal(await page.locator('.snap-guide').count(),0,'guides clear after release');
+      await page.evaluate(id=>{State.updateElementSilent(id,{x:580,y:100});Canvas.renderAll();Canvas.selectElement(id);Canvas.setZoom(100);},ids.a);
+      await drag(ids.a,91,33);assert.equal(await page.evaluate(id=>State.getElement(id).x,ids.a),672,'outside guide radius at 100%');
+
+      // Alt also bypasses the artboard center guide.
+      await page.evaluate(id=>{State.updateElementSilent(id,{x:580,y:100});Canvas.renderAll();Canvas.selectElement(id);},ids.a);
+      assert.equal(await drag(ids.a,91,33,true),0);assert.ok(Math.abs(await page.evaluate(id=>State.getElement(id).x,ids.a)-671)<2.1);
+      assert.deepEqual(errors,[]);console.log('Snapping: group spacing, locked selection, undo, Alt bypass, artboard center and zoom-aware guide radius passed');return;
+    }
     if(process.env.WEBWORKS_LABELS_ONLY){
       const setup=await page.evaluate(()=>{
         const field=State.addElement({type:'form-input',label:'Email',name:'label_email',inputType:'email',required:true,x:100,y:100,width:300,height:44});
