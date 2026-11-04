@@ -70,6 +70,7 @@ function textFromResult(result) {
   if (!result) return '';
   if (typeof result === 'string') return result;
   if (typeof result.response === 'string') return result.response;
+  if (result.response && typeof result.response === 'object') return JSON.stringify(result.response);
   if (typeof result.description === 'string') return result.description;
   const nested = textFromContent(result.content);
   if (nested) return nested;
@@ -178,6 +179,7 @@ async function complete(opts) {
   if (mapped.sawImage) await acceptModelAgreement(model, opts.signal);
   const input = {
     messages: mapped.messages,
+    ...(opts.response_format?.type==='json_object'?{response_format:{type:'json_object'}}:{}),
     max_tokens: Math.min(Number(opts.max_tokens) || 2048, mapped.sawImage ? 8192 : 4096),
   };
   let result = await run(model, input, opts.signal);
@@ -188,7 +190,8 @@ async function complete(opts) {
     result = await run(model, input, opts.signal);
     text = textFromResult(result).trim();
   }
-  return { text: text, model: model, provider: 'cloudflare' };
+  if(!text)throw Object.assign(new Error('Cloudflare returned an empty response.'),{status:502});
+  return { text: text, model: model, provider: 'cloudflare', finish_reason: result.finish_reason || result.choices?.[0]?.finish_reason || (result.truncated ? 'length' : undefined) };
 }
 
 async function generateImage(opts) {

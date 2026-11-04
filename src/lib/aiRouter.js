@@ -186,6 +186,7 @@ async function completeGemini(opts) {
   // gemini-3.x spends output budget on "thoughts" unless thinking is disabled.
   mapped.body.generationConfig = {
     maxOutputTokens: max,
+    ...(opts.response_format?.type==='json_object'?{responseMimeType:'application/json'}:{}),
     thinkingConfig: { thinkingBudget: 0 },
   };
   if (!mapped.body.system_instruction) delete mapped.body.system_instruction;
@@ -245,6 +246,7 @@ async function completeGroq(opts) {
       model: GROQ_MODEL,
       messages: mapped.messages,
       max_tokens: maxTokens,
+      ...(opts.response_format?.type==='json_object'?{response_format:{type:'json_object'}}:{}),
       temperature: 0.7,
     }),
   });

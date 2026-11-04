@@ -58,6 +58,7 @@
     "test:studio-e2e": "node scripts/test-studio-e2e.js",
     "eval:ai": "node scripts/eval-webworks-ai.js",
     "eval:ai:check": "node scripts/eval-webworks-ai.js --self-test",
+    "test:ai-json": "node scripts/test-ai-json-output.js",
     "test:ai-agent": "node scripts/test-ai-canvas-agent.js && WEBWORKS_AGENT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:ai-workspace": "WEBWORKS_AI_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-precision": "WEBWORKS_PRECISION_ONLY=1 node scripts/test-webworks-shell.js",

@@ -217,15 +217,32 @@ For a fresh design or 'try another/different design', use mode design and replac
     return {draft:Object.assign({},snap,{html:'<!DOCTYPE html>\n'+doc.documentElement.outerHTML}),results,replaced:false,message:'Done — '+receipts.join('; ')+'.',changed:true};
   }
 
+  function parsePlanText(value) {
+    const raw=String(value||'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'');
+    try {const plan=JSON.parse(raw);if(plan&&typeof plan==='object'&&!Array.isArray(plan))return plan;}catch(_){}
+    // Extract a complete object without treating braces inside quoted copy as delimiters.
+    let start=-1,depth=0,quoted=false,escaped=false;
+    for(let i=0;i<raw.length;i++){
+      const char=raw[i];
+      if(start<0){if(char==='{'){start=i;depth=1;quoted=false;escaped=false;}continue;}
+      if(quoted){if(escaped)escaped=false;else if(char==='\\')escaped=true;else if(char==='"')quoted=false;continue;}
+      if(char==='"')quoted=true;else if(char==='{')depth++;else if(char==='}'&&--depth===0){
+        try{const plan=JSON.parse(raw.slice(start,i+1));if(plan&&typeof plan.mode==='string')return plan;}catch(_){}
+        start=-1;
+      }
+    }
+    throw planError(depth?'The AI response ended before its JSON plan was complete.':'The AI response was not a valid JSON tool plan.');
+  }
+
   async function ask(prompt,live,history,retry) {
     const base=typeof moreApiBase==='function'?moreApiBase():(global._more_API_BASE||location.origin);
     const token=localStorage.getItem('more_api_token');const content=JSON.stringify({request:prompt,LIVE_CONTEXT:live,retry:retry||null});
     const messages=(history||[]).slice(-12).filter(m=>['user','assistant'].includes(m.role)&&typeof m.content==='string').map(m=>({role:m.role,content:m.content.slice(0,6000)}));
     if(messages.at(-1)?.role==='user')messages.pop();messages.push({role:'user',content});
-    const response=await fetch(base+'/ai/messages',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},signal:AbortSignal.timeout(60000),body:JSON.stringify({system,max_tokens:8192,messages})});
+    const response=await fetch(base+'/ai/messages',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},signal:AbortSignal.timeout(60000),body:JSON.stringify({system,max_tokens:8192,response_format:{type:'json_object'},messages})});
     const data=await response.json();if(!response.ok)throw new Error(data.error||'The AI service could not complete this request. Your design was kept.');
     if(['MAX_TOKENS','length','max_tokens'].includes(data.finish_reason))throw planError('The response reached its output limit. Return a more compact complete plan.');
-    const raw=String(data.text||'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'');try{const start=raw.indexOf('{'),end=raw.lastIndexOf('}');return JSON.parse(start>=0&&end>=start?raw.slice(start,end+1):raw);}catch(_){throw planError('The AI returned an incomplete plan. Your design was kept.');}
+    return parsePlanText(data.text);
   }
   function styleEvidence(live) {
     const ranked=key=>{
@@ -301,7 +318,7 @@ For a fresh design or 'try another/different design', use mode design and replac
     for(let attempt=0;attempt<6;attempt++){
       options.onStatus?.(repairs?'Finishing the edit plan…':attempt?'Trying a different composition…':'Understanding your request…');
       prepared=null;let plan;
-      try{plan=normalizePlan(await ask(prompt,live,options.history,retry));if(!plan||typeof plan!=='object')throw planError('Return a JSON object containing the complete actions.');}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('The AI could not complete the plan: '+error.message+' Your work is unchanged.');retry={validationError:error.message,instruction:'Return the complete JSON tool plan for the original request. Use nonempty actions; omit unnecessary details to fit the response budget.'};continue;}
+      try{plan=normalizePlan(await ask(prompt,live,options.history,retry));if(!plan||typeof plan!=='object')throw planError('Return a JSON object containing the complete actions.');}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('The AI could not complete the plan: '+error.message+' Your work is unchanged.');retry={validationError:error.message,instruction:'Return the complete JSON tool plan for the original request. Use nonempty actions; omit unnecessary details to fit the response budget. For multi-section pages return a compact compose outline, so each section can be built separately.'};continue;}
       if(Array.isArray(plan.actions)&&plan.actions.length&&plan.actions.every(a=>a&&a.tool==='search_assets')){
         if(++lookups>2){live.assetSearch={available:false,reason:'Search budget exhausted'};retry='Do not search again. Complete the original design using existing assets, typography and shapes; do not invent photo URLs.';continue;}
         let added=0,failed=false;
@@ -360,5 +377,5 @@ For a fresh design or 'try another/different design', use mode design and replac
     saveMemory(next);if(global.Canvas&&prepared.replaced)Canvas.zoomToFit();if(global.Panel)Panel.rebuildLayers();
     return prepared;
   }
-  global.AICanvasAgent={execute,prepare,normalizePlan,signature,similarity,snapshot,context};
+  global.AICanvasAgent={execute,prepare,normalizePlan,parsePlanText,signature,similarity,snapshot,context};
 })(globalThis);

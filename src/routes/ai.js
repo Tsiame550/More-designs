@@ -73,14 +73,14 @@ router.get('/status', optionalAuth, (_req, res) => {
 });
 
 router.post('/messages', optionalAuth, requireAiAccess, async (req, res) => {
-  const { max_tokens, system, messages } = req.body || {};
+  const { max_tokens, system, messages, response_format } = req.body || {};
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: 'messages array is required' });
   }
 
   try {
-    const out = await aiRouter.complete({ system: system, messages: messages, max_tokens: max_tokens });
+    const out = await aiRouter.complete({ system: system, messages: messages, max_tokens: max_tokens, response_format: response_format?.type === 'json_object' ? {type:'json_object'} : undefined });
     res.json({ text: out.text, model: out.model, provider: out.provider, finish_reason: out.finish_reason });
   } catch (err) {
     console.error('[ai] Proxy failed:', err.message);
