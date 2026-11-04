@@ -614,7 +614,7 @@ const Proto = (() => {
           trigger: l.trigger,
           action:  l.action,
           target:  l.targetFrameId || l.targetPageId || '',
-          url:     l.url || '',
+          url:     typeof CodeGen!=='undefined'&&CodeGen.safeLinkHref?(CodeGen.safeLinkHref(l.url)||''):(l.url||''),
           ext:     l.externalTarget || '_blank',
           anchor:  l.anchor || '',
           scroll:  l.scrollBehavior || 'smooth',

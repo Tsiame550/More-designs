@@ -406,7 +406,7 @@ const CanvasPreview = (function () {
           action: l.action || 'navigate',
           targetFrameId: l.targetFrameId || '',
           targetPageId: l.targetPageId || '',
-          url: l.url || '',
+          url: typeof CodeGen!=='undefined'&&CodeGen.safeLinkHref?(CodeGen.safeLinkHref(l.url)||''):(l.url||''),
           externalTarget: l.externalTarget || '_blank',
           scrollTargetId: l.scrollTargetId || '',
           scrollBehavior: l.scrollBehavior || 'smooth',

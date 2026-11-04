@@ -1604,6 +1604,8 @@ REWRITE RULES:
 
     } else if (link.action === 'url') {
       const urlInp = _inputText('https://example.com', link.url || '', val => {
+        if(val && typeof CodeGen!=='undefined' && CodeGen.safeLinkHref && !CodeGen.safeLinkHref(val)){urlInp.setCustomValidity('Use an http, https, mailto, tel or relative URL');urlInp.reportValidity();return;}
+        urlInp.setCustomValidity('');
         State.updateProtoLink(linkId, { url: val });
       });
       container.appendChild(urlInp);

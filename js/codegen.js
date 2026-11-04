@@ -105,9 +105,28 @@ const CodeGen = (function () {
     return 'sv-' + cls(el);
   }
 
+  function safeLinkHref(value) {
+    if(typeof value!=='string')return null;
+    const href=value.trim();if(!href||/[\x00-\x1f\x7f]/.test(href))return null;
+    try{const url=new URL(href,'https://more.invalid/');return ['http:','https:','mailto:','tel:'].includes(url.protocol)?href:null;}catch(_){return null;}
+  }
+  function _nativeLink(el) {
+    const links=typeof State!=='undefined'&&State.getProtoLinksFrom?State.getProtoLinksFrom(el.id):[];
+    const link=links.find(link=>(link.trigger||'click')==='click'&&['url','scroll'].includes(link.action));
+    if(link?.action==='url'){const href=safeLinkHref(link.url);return href?{href,blank:link.externalTarget!=='_self'}:null;}
+    if(link?.action==='scroll'){
+      const target=link.scrollTargetId&&State.getElement(link.scrollTargetId);
+      const href=target?'#'+encodeURIComponent('more-'+target.id):link.anchor?(link.anchor.startsWith('#')?link.anchor:'#'+link.anchor):null;
+      return href?{href,scroll:true,smooth:link.scrollBehavior!=='instant'&&link.scrollBehavior!=='auto'}:null;
+    }
+    if(!links.length&&el.link){const href=safeLinkHref(el.link);return href?{href,blank:false}:null;}
+    return null;
+  }
+  function _linkAttrs(link) {return link?' href="'+_escHtml(link.href)+'"'+(link.blank?' target="_blank" rel="noopener noreferrer"':'')+(link.scroll?' data-more-scroll="'+(link.smooth?'smooth':'auto')+'"':''):'';}
+
   function dataIdAttr(el) {
     if (!el || !el.id) return '';
-    return ` data-more-id="${String(el.id).replace(/"/g, '')}"`;
+    return ` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild?' id="'+_escHtml('more-'+el.id)+'"':'');
   }
 
   function motionAttr(el) {
@@ -164,9 +183,10 @@ const CodeGen = (function () {
       // Geometry belongs in CSS so breakpoint rules can override desktop values.
       const style = '';
       const inner = _htmlInner(child, cn, opts);
-      const tag = child.type === 'text' ? 'span' : semanticTag(child.type,false,child);
+      const nativeLink=_nativeLink(child);
+      const tag = nativeLink?'a':child.type === 'text' ? 'span' : semanticTag(child.type,false,child);
       const buttonAttr = tag==='button' ? ' type="'+(child.buttonType||'button')+'"' : '';
-      return `<${tag} class="${cn}"${dataIdAttr(child)}${buttonAttr}${style}>${_bodyOf(child, inner)}</${tag}>`;
+      return `<${tag} class="${cn}"${dataIdAttr(child)}${_linkAttrs(nativeLink)}${buttonAttr}${style}>${_bodyOf(child, inner)}</${tag}>`;
     }).filter(Boolean).join('\n');
   }
 
@@ -183,6 +203,7 @@ const CodeGen = (function () {
       const isNestedGroup  = _isNestingContainer(child);
       const childAL        = _childAutoLayout(child);
       const lines = [];
+      if(_nativeLink(child))lines.push('text-decoration: none;','color: inherit;','cursor: pointer;');
       if(semanticTag(child.type,false,child)==='button')lines.push('appearance: none;', 'padding: 0;', 'border: none;', 'font: inherit;', 'text-align: left;', 'cursor: pointer;');
       const vectorChild = child.type === 'svg' || child.type === 'pen' || child.type === 'polygon'
         || child.type === 'star' || child.type === 'line' || child.type === 'arrow' || child.type === 'ellipse';
@@ -393,6 +414,7 @@ const CodeGen = (function () {
 
   function _buildCSSProps(el, opts = {}) {
     const lines = [];
+    if(_nativeLink(el))lines.push('text-decoration: none;','color: inherit;','cursor: pointer;');
     if(semanticTag(el.type,false,el)==='button')lines.push('appearance: none;', 'padding: 0;', 'border: none;', 'font: inherit;', 'text-align: left;', 'cursor: pointer;');
     const al    = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
 
@@ -548,7 +570,8 @@ const CodeGen = (function () {
   function generateHTML(el, opts) {
     el=_resolveExport(el);
     const name    = cls(el);
-    const tag     = semanticTag(el.type, opts.semantic, el);
+    const nativeLink=_nativeLink(el);
+    const tag     = nativeLink?'a':semanticTag(el.type, opts.semantic, el);
     const cssLines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
 
     // Build CSS
@@ -590,18 +613,18 @@ const CodeGen = (function () {
     }
 
     // Build HTML
-    const ariaAttr = opts.a11y && tag!=='button' ? ` aria-label="${_escHtml(el.label || '')}"` : '';
+    const ariaAttr = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
     const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
     const content  = _htmlInner(el, name, opts);
     const linkComment = _linkCommentHTML(_getLink(el));
 
     let html = `<!-- ${el.label} -->\n`;
     if (linkComment) html += `${linkComment}\n`;
-    html += `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${ariaAttr}${buttonAttr}>${_bodyOf(el, content)}</${tag}>`;
+    html += `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${ariaAttr}${buttonAttr}>${_bodyOf(el, content)}</${tag}>`;
 
     // Wrap in <a> for URL / scroll / back actions that make sense as native links
     const link = _getLink(el);
-    if (link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')) {
+    if (link && link.action === 'back') {
       html = _wrapHTMLWithLink(el, html);
     }
 
@@ -1887,14 +1910,15 @@ ${linkJS}` : base;
         const artboardBlocks = ids.map((id, idx) => {
           const el      = elements[id];
           const name    = elCls(el);
-          const tag     = semanticTag(el.type, opts.semantic, el);
-          const aria    = opts.a11y && tag!=='button' ? ` aria-label="${_escHtml(el.label || '')}"` : '';
+          const nativeLink=_nativeLink(el);
+          const tag     = nativeLink?'a':semanticTag(el.type, opts.semantic, el);
+          const aria    = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
           const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
           const formAttr = el.type === 'form-container'
             ? ` action="#" method="post" novalidate${el.formName ? ` id="${_escHtml(el.formName)}" name="${_escHtml(el.formName)}"` : ''} data-more-form="1"`
             : '';
           const content = _htmlInner(el, name, opts);
-          return `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${aria}${buttonAttr}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
+          return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
         });
 
         const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand');
@@ -1930,7 +1954,8 @@ ${linkJS}` : base;
           ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + '<\/script>'
           : '';
 
-        const fitBoot = '<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
+        const scrollBoot='<script>document.addEventListener("click",function(event){var link=event.target.closest("a[data-more-scroll]");if(!link)return;var id;try{id=decodeURIComponent(link.hash.slice(1));}catch(_){return;}var target=document.getElementById(id);if(target){event.preventDefault();target.scrollIntoView({behavior:link.dataset.moreScroll,block:"start"});}});<\/script>';
+        const fitBoot = scrollBoot+'<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
         const hasVideo = ids.some(function (id) { return elements[id] && elements[id].type === 'video'; });
         const videoBoot = hasVideo
           ? '<script>(function(){function start(){document.querySelectorAll("video").forEach(function(v){v.playsInline=true;if(v.hasAttribute("autoplay")&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();})();<\/script>'
@@ -2071,7 +2096,7 @@ ${fitBoot}
   function _linkHref(link) {
     if (!link) return null;
     switch (link.action) {
-      case 'url':      return link.url || '#';
+      case 'url':      return safeLinkHref(link.url);
       case 'scroll':   return link.anchor ? (link.anchor.startsWith('#') ? link.anchor : '#' + link.anchor) : '#';
       case 'navigate': return '#'; // handled by JS event listener
       case 'back':     return 'javascript:history.back()';
@@ -2084,9 +2109,10 @@ ${fitBoot}
     const link = _getLink(el);
     if (!link) return inner;
     const href   = _linkHref(link);
+    if(!href)return inner;
     const target = (link.action === 'url' && link.externalTarget === '_blank') ? ' target="_blank" rel="noopener noreferrer"' : '';
     const cursor = ' style="cursor:pointer;text-decoration:none;display:contents;"';
-    return `<a href="${href}"${target}${cursor}>\n  ${inner.split('\n').join('\n  ')}\n</a>`;
+    return `<a href="${_escHtml(href)}"${target}${cursor}>\n  ${inner.split('\n').join('\n  ')}\n</a>`;
   }
 
   // Generate onClick / event handler comment for HTML/CSS output
@@ -2098,7 +2124,7 @@ ${fitBoot}
         return `<!-- Navigates to: ${tgt ? tgt.label : link.targetFrameId || 'frame'} on ${link.trigger} -->`;
       }
       case 'url':
-        return `<!-- Opens ${link.url || '#'} in ${link.externalTarget === '_blank' ? 'new tab' : 'same tab'} on ${link.trigger} -->`;
+        return `<!-- Opens ${String(link.url || '#').replace(/--/g,'—').replace(/[<>]/g,'')} in ${link.externalTarget === '_blank' ? 'new tab' : 'same tab'} on ${link.trigger} -->`;
       case 'scroll':
         return `<!-- Scrolls to ${link.anchor || '#section'} (${link.scrollBehavior || 'smooth'}) on ${link.trigger} -->`;
       case 'back':
@@ -2138,7 +2164,7 @@ ${fitBoot}
         break;
       }
       case 'url':
-        body = `  window.open('${link.url || '#'}', '${link.externalTarget || '_blank'}');`;
+        body = `  window.open(${JSON.stringify(safeLinkHref(link.url)||'#')}, ${JSON.stringify(link.externalTarget||'_blank')}, 'noopener');`;
         break;
       case 'scroll':
         body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
@@ -2169,7 +2195,7 @@ ${fitBoot}
         break;
       }
       case 'url':
-        body = `  window.open('${link.url || '#'}', '${link.externalTarget || '_blank'}');`;
+        body = `  window.open(${JSON.stringify(safeLinkHref(link.url)||'#')}, ${JSON.stringify(link.externalTarget||'_blank')}, 'noopener');`;
         break;
       case 'scroll':
         body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
@@ -2233,6 +2259,7 @@ ${fitBoot}
       }
     },
 
+    safeLinkHref,
     getRaw: _getRaw,
     generatePage,
     cls,

@@ -261,11 +261,13 @@ const State = (function () {
     const layerOrder = _state.layerOrder.slice();
     const htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
     const rawPageHtml = _state.rawPageHtml ?? null;
+    const protoLinks=opts.includeProtoLinks?_cloneForHistory(_state.protoLinks):undefined;
     const textStyles=opts.includeTextStyles?_cloneForHistory(_state.textStyles):undefined;
-    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0);
+    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0);
     return {
       kind: 'canvas',
       ...(opts.includeTextStyles ? {textStyles} : {}),
+      ...(opts.includeProtoLinks ? {protoLinks} : {}),
       elements,
       layerOrder,
       pageId: _state.activePageId,
@@ -308,6 +310,7 @@ const State = (function () {
 
   function _applySnapshotFields(snap) {
     if (!snap) return;
+    if(Array.isArray(snap.protoLinks)){_state.protoLinks=_cloneForHistory(snap.protoLinks);_notify('protoLinks');}
     if(Array.isArray(snap.textStyles)){_state.textStyles=_cloneForHistory(snap.textStyles);_state.textStylesTs++;_notify('textStylesTs');}
     // Clone so live edits never mutate a history entry (drag was wiping AI layouts).
     _state.elements   = _cloneForHistory(snap.elements) || {};
@@ -975,6 +978,7 @@ const State = (function () {
       return (_state.protoLinks || []).filter(l => l.sourceId === realId);
     },
     addProtoLink(link) {
+      this.pushHistory({includeProtoLinks:true});
       const id = 'link-' + Date.now().toString(36) + '-' + (_state._nextId++);
       const sourceId = this._resolveProtoSourceId(link.sourceId);
       const l  = {
@@ -989,6 +993,7 @@ const State = (function () {
         externalTarget: link.externalTarget || '_blank',
         // In-page anchor
         anchor:         link.anchor         || '',
+        scrollTargetId: link.scrollTargetId || null,
         // Transition animation
         animation:      link.animation      || 'none',
         // Scroll-to behaviour
@@ -997,7 +1002,7 @@ const State = (function () {
       // Multiple interactions per element are allowed — just push
       _state.protoLinks = _state.protoLinks || [];
       _state.protoLinks.push(l);
-      _notify('protoLinks');
+      _notify('protoLinks');this.markDirty();
       return l;
     },
     updateProtoLink(linkId, patch) {
@@ -1009,18 +1014,23 @@ const State = (function () {
         const realId = this._resolveProtoSourceId(linkId);
         idx = links.findIndex(l => l.sourceId === realId);
       }
-      if (idx === -1) return;
+      if (idx === -1 || Object.keys(patch).every(key=>Object.is(_state.protoLinks[idx][key],patch[key]))) return;
+      this.pushHistory({includeProtoLinks:true});
       _state.protoLinks[idx] = { ..._state.protoLinks[idx], ...patch };
-      _notify('protoLinks');
+      _notify('protoLinks');this.markDirty();
     },
     removeProtoLink(sourceId) {
       const realId = this._resolveProtoSourceId(sourceId);
+      if(!(_state.protoLinks||[]).some(link=>link.sourceId===realId))return;
+      this.pushHistory({includeProtoLinks:true});
       _state.protoLinks = (_state.protoLinks || []).filter(l => l.sourceId !== realId);
-      _notify('protoLinks');
+      _notify('protoLinks');this.markDirty();
     },
     removeProtoLinkById(linkId) {
+      if(!(_state.protoLinks||[]).some(link=>link.id===linkId))return;
+      this.pushHistory({includeProtoLinks:true});
       _state.protoLinks = (_state.protoLinks || []).filter(l => l.id !== linkId);
-      _notify('protoLinks');
+      _notify('protoLinks');this.markDirty();
     },
 
     getEditGeneration() { return _editGeneration; },
@@ -1109,7 +1119,7 @@ const State = (function () {
         if (_state.elements[_state._activeGroupId]) delete _state.elements[_state._activeGroupId]._editing;
         _state._activeGroupId = null;
       }
-      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1)});
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1),includeProtoLinks:'protoLinks' in _state.history.past.at(-1)});
       _state.history.future.push(current);
       _trimHistoryStack(_state.history.future);
       const snap = _state.history.past.pop();
@@ -1157,7 +1167,7 @@ const State = (function () {
 
     redo() {
       if (_state.history.future.length === 0) return false;
-      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1)});
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1)});
       _state.history.past.push(current);
       _trimHistoryStack(_state.history.past);
       const snap = _state.history.future.pop();
