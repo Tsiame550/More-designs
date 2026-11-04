@@ -77,6 +77,10 @@ const server = http.createServer(async(req,res)=>{
       assert.match(await send('Build a complete portfolio page',sectionPlan('Selected projects')),/new editable composition/);
       const sectionState=await page.evaluate(()=>({height:State.get('frameHeight'),frames:Object.values(State.peekElements()).filter(n=>n.type==='frame').map(n=>({y:n.y,children:n.children.map(c=>c.text)})),html:CodeGen.generatePage('html')}));
       assert.equal(sectionState.height,1100);assert.equal(sectionState.frames[1].y,500);assert.match(sectionState.html,/A fresh perspective/);assert.match(sectionState.html,/Selected projects/);
+      const parity=await page.evaluate(()=>{const frame=Object.values(State.peekElements()).find(n=>n.type==='frame');const map=CanvasFeatures.getAutoLayoutMap('mobile');return {id:frame.children[0].id,expected:map[frame.id].children[0]};});
+      const exportedPage=await context.newPage();await exportedPage.setViewportSize({width:390,height:844});await exportedPage.setContent(sectionState.html);
+      const exportedGeometry=await exportedPage.evaluate(id=>{const n=document.querySelector('[data-more-id="'+id+'"]');if(!n)return null;const css=getComputedStyle(n);return {width:parseFloat(css.width),height:parseFloat(css.height),x:parseFloat(css.left),y:parseFloat(css.top)};},parity.id);
+      assert.ok(exportedGeometry,'export retains nested element IDs');for(const key of ['width','height','x','y'])assert.ok(Math.abs(exportedGeometry[key]-parity.expected[key])<1,'exported nested '+key+' matches mobile canvas');await exportedPage.close();
       await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeSections,'whole page generation is one real undo step');
       assert.deepEqual(errors,[]);console.log('Canvas agent browser: live chat actions without selection, button placement/follow-up, true nesting, actual undo/redo, clarification without mutation, four freestyle designs with retry, live HTML background and undo passed');return;
     }

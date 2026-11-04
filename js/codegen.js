@@ -149,9 +149,8 @@ const CodeGen = (function () {
     return children.map((child, ci) => {
       if (child.visible === false) return '';
       const cn = groupChildClass(parentName, child, ci);
-      const style = parentAL
-        ? ''
-        : ` style="position: absolute; left: ${px(child.x)}; top: ${px(child.y)}; width: ${px(child.width)}; height: ${px(child.height)};"`;
+      // Geometry belongs in CSS so breakpoint rules can override desktop values.
+      const style = '';
       const inner = _htmlInner(child, cn, opts);
       const tag = child.type === 'text' ? 'span' : 'div';
       return `<${tag} class="${cn}"${dataIdAttr(child)}${style}>${_bodyOf(child, inner)}</${tag}>`;
@@ -203,8 +202,7 @@ const CodeGen = (function () {
         lines.push(`flex-shrink: 0;`);
       } else {
         // Freehand child — absolute, relative to its own group's box
-        // (matches the inline style _renderGroupChildrenHTML still emits
-        // for non-auto-layout groups).
+        // Breakpoint rules override these desktop declarations.
         lines.push(`position: absolute;`);
         lines.push(`left: ${px(child.x)};`);
         lines.push(`top: ${px(child.y)};`);
@@ -1616,7 +1614,7 @@ ${linkJS}` : base;
 
   function _generateBreakpointResponsiveCSS(elements, elClsFn) {
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const targets = bps.filter(b => b.id && b.id !== 'desktop' && b.width);
+    const targets = bps.filter(b => b.id && b.id !== 'desktop' && b.width).sort((a,b)=>b.width-a.width);
     if (!targets.length) return '';
 
     const clsFn = elClsFn || cls;
@@ -1626,15 +1624,12 @@ ${linkJS}` : base;
       // Auto-fit produces the same geometry the canvas shows; manual overrides win.
       const auto = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
         ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
-      Object.values(elements).forEach(el => {
+      function emit(el, derived, name, parentWidth) {
         const manual = el.responsive && el.responsive[bp.id];
-        const derived = auto && auto[el.id];
-        if (!manual && !derived) return;
         const ov = Object.assign({}, derived, manual);
-        const name = clsFn(el);
         const lines = [];
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
-        const fullBleed = ov.width != null && ov.width >= bp.width - 1;
+        const fullBleed = ov.width != null && ov.width >= parentWidth - 1;
         if (fullBleed) lines.push('width: 100%;', 'left: 0;');
         else if (ov.width != null) lines.push(`width: ${px(ov.width)};`);
         if (ov.height != null && ov.height !== 'auto') lines.push(`height: ${px(ov.height)};`);
@@ -1644,8 +1639,16 @@ ${linkJS}` : base;
         if (ov.fill != null) lines.push(`background: ${ov.fill};`);
         if (ov.textColor != null) lines.push(`color: ${ov.textColor};`);
         if (ov.visible === false) lines.push(`display: none;`);
+        if (ov.padding != null) lines.push(`padding: ${px(ov.padding)};`);
+        if (ov.borderRadius != null) lines.push(`border-radius: ${px(ov.borderRadius)};`);
         if (lines.length) rules.push(`  .${name} {\n    ${lines.join('\n    ')}\n  }`);
-      });
+        if (_isNestingContainer(el)) (el.children || []).forEach((child, index) => {
+          const children=ov.children || [];
+          const patch=children.find(candidate=>candidate.id===child.id) || children[index];
+          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth);
+        });
+      }
+      Object.values(elements).forEach(el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
       if (rules.length) {
         css += `\n    @media (max-width: ${bp.width}px) {\n${rules.join('\n')}\n    }\n`;
       }
