@@ -16,6 +16,7 @@
   <button type="button" id="btn-back" class="back" title="Back to dashboard">← Dashboard</button>
   <input id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
   <span id="save-status" class="status" role="status" aria-live="polite">Saved</span>
+  <span id="draft-local-status" class="status" role="status"></span>
   <button type="button" id="btn-retry-save" class="btn tiny" hidden>Retry save</button>
 
   <div class="top-actions">
@@ -38,6 +39,12 @@
     </div>
   </div>
 </header>
+
+<section id="draft-recovery" class="draft-recovery" aria-label="Local draft recovery" hidden>
+  <span id="draft-recovery-text"></span>
+  <button type="button" id="btn-restore-draft" class="btn">Restore draft</button>
+  <button type="button" id="btn-discard-draft" class="btn">Keep cloud version</button>
+</section>
 
 <main class="main" id="main" data-load-root>
   <section class="editor-col" id="editor-col">

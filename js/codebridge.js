@@ -56,6 +56,8 @@
   let saveQueued = false;
   let saveFailed = false;
   let statusFlash = 0;
+  let draftPrefix = '', draftKey = '', draftTimer = null, cloudBaseline = '';
+  let recovery = null, restoredDraft = null;
   let lintTimer = null;
   let runTimer = null;
   let activeLang = 'html';
@@ -637,6 +639,82 @@
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
+  function snapshot() { return JSON.stringify({ data: doc, name: fileName }); }
+
+  function localBackupError() {
+    document.getElementById('draft-local-status').textContent = 'Local backup unavailable';
+  }
+
+  function persistDraft() {
+    clearTimeout(draftTimer);
+    if (!draftKey || savedVersion === editVersion) return;
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ version: 1, updatedAt: Date.now(), content: snapshot(), base: cloudBaseline }));
+      document.getElementById('draft-local-status').textContent = '';
+    } catch (_) { localBackupError(); }
+  }
+
+  function clearAcknowledgedDraft() {
+    if (!draftKey || savedVersion !== editVersion) return;
+    clearTimeout(draftTimer);
+    try {
+      localStorage.removeItem(draftKey);
+      if (restoredDraft && localStorage.getItem(restoredDraft.key) === restoredDraft.raw) localStorage.removeItem(restoredDraft.key);
+      restoredDraft = null;
+    } catch (_) { localBackupError(); }
+  }
+
+  async function findDraft() {
+    cloudBaseline = snapshot();
+    try {
+      let account = TOKEN;
+      try {
+        const part = TOKEN.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(part));
+        if (payload.sub != null) account = 'user:' + String(payload.sub);
+      } catch (_) {}
+      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(API + '\n' + account));
+      const scope = Array.from(new Uint8Array(bytes)).map(b => b.toString(16).padStart(2, '0')).join('');
+      draftPrefix = 'more.codebridge.draft.v1:' + scope + ':' + encodeURIComponent(fileId) + ':';
+      draftKey = draftPrefix + crypto.randomUUID();
+      const candidates = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i); if (!key || !key.startsWith(draftPrefix)) continue;
+        try {
+          const raw = localStorage.getItem(key), record = JSON.parse(raw), content = JSON.parse(record.content);
+          if (record.version !== 1 || !content.data || typeof content.name !== 'string' || !Number.isFinite(record.updatedAt)) continue;
+          if (record.content === cloudBaseline) continue;
+          candidates.push({ key: key, raw: raw, record: record, content: content });
+        } catch (_) {}
+      }
+      recovery = candidates.sort((a, b) => b.record.updatedAt - a.record.updatedAt)[0] || null;
+      if (recovery) {
+        const changed = recovery.record.base !== cloudBaseline;
+        document.getElementById('draft-recovery-text').textContent = 'Unsaved local draft from ' + new Date(recovery.record.updatedAt).toLocaleString() + (changed ? '. The cloud version has changed since this draft.' : '.');
+        document.getElementById('draft-recovery').hidden = false;
+      }
+    } catch (_) { localBackupError(); }
+  }
+
+  document.getElementById('btn-restore-draft').addEventListener('click', async function () {
+    if (!recovery) return;
+    if (editVersion !== savedVersion && !await MoreDialog.confirm('Replace your current unsaved edits with the recovered draft?')) return;
+    if (editVersion !== savedVersion) { persistDraft(); draftKey = draftPrefix + crypto.randomUUID(); }
+    restoredDraft = recovery;
+    doc = normalize(recovery.content.data); fileName = recovery.content.name; el.title.value = fileName;
+    FILES.forEach(function (file) { editors[file.lang].setValue(doc[file.lang], true); });
+    renderLibs(); el.autorun.checked = doc.settings.autoRun; lintAll(); run();
+    recovery = null; document.getElementById('draft-recovery').hidden = true;
+    scheduleSave(); persistDraft();
+  });
+  document.getElementById('btn-discard-draft').addEventListener('click', function () {
+    if (!recovery) return;
+    try { if (localStorage.getItem(recovery.key) === recovery.raw) localStorage.removeItem(recovery.key); }
+    catch (_) { localBackupError(); return; }
+    recovery = null; document.getElementById('draft-recovery').hidden = true;
+  });
+  window.addEventListener('pagehide', persistDraft);
+
   function renderSaveStatus() {
     el.status.textContent = saveFailed ? 'Save failed' : savedVersion === editVersion ? 'Saved' : savePromise ? 'Saving…' : 'Unsaved changes';
     el.status.className = 'status' + (saveFailed ? ' error' : savedVersion !== editVersion ? ' saving' : '');
@@ -651,6 +729,7 @@
 
   function scheduleSave() {
     editVersion++;
+    clearTimeout(draftTimer); draftTimer = setTimeout(persistDraft, 200);
     clearTimeout(saveTimer);
     renderSaveStatus();
     saveTimer = setTimeout(save, 900);
@@ -676,8 +755,11 @@
           });
           if (!response.ok) throw new Error('save failed');
           savedVersion = version;
+          cloudBaseline = body;
+          clearAcknowledgedDraft();
         } catch (_) {
           saveFailed = true;
+          persistDraft();
           return false;
         } finally { clearTimeout(timeout); }
         renderSaveStatus();
@@ -697,6 +779,7 @@
   window.addEventListener('online', function () { if (savedVersion !== editVersion) save(); });
   window.addEventListener('beforeunload', function (event) {
     if (savedVersion === editVersion) return;
+    persistDraft();
     event.preventDefault(); event.returnValue = '';
   });
 
@@ -1023,6 +1106,7 @@
       }
       return;
     }
+    await findDraft();
     buildEditors();
     renderLibs();
     renderTemplates();

@@ -32,14 +32,14 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{
-  margin:0;background:var(--cb-bg);color:var(--cb-text);
+  margin:0;background:var(--cb-bg);color:var(--cb-text);display:flex;flex-direction:column;
   font-family:var(--cb-font);font-size:12px;overflow:hidden;
   -webkit-font-smoothing:antialiased;
 }
 
 /* ── Topbar ─────────────────────────────────────────────────────────────── */
 .topbar{
-  height:var(--cb-topbar);display:flex;align-items:center;gap:10px;padding:0 12px;
+  flex:none;height:var(--cb-topbar);display:flex;align-items:center;gap:10px;padding:0 12px;
   background:var(--cb-surface);border-bottom:1px solid var(--cb-border);
 }
 .back{
@@ -89,7 +89,7 @@ body{
 .menu button:hover{background:var(--cb-accent-dim);color:var(--cb-accent)}
 
 /* ── Layout ─────────────────────────────────────────────────────────────── */
-.main{display:flex;height:calc(100vh - var(--cb-topbar));min-height:0}
+.main{display:flex;flex:1;min-height:0}
 .editor-col{display:flex;flex-direction:column;min-width:320px;min-height:0;width:52%;background:var(--cb-surface)}
 .preview-col{display:flex;flex-direction:column;flex:1;min-width:260px;min-height:0;background:var(--cb-bg)}
 .splitter{width:5px;flex:0 0 5px;cursor:col-resize;background:var(--cb-border)}
@@ -338,3 +338,7 @@ body{
   .status{min-width:0}
   .toggle span{display:none}
 }
+
+.draft-recovery{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--cb-surface-2);border-bottom:1px solid var(--cb-border);font-size:12px;flex:none}
+.draft-recovery>span{flex:1 1 260px;line-height:1.5}
+#draft-local-status:empty{display:none}

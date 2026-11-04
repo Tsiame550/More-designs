@@ -78,6 +78,7 @@
     "test:webworks-shell": "node scripts/test-webworks-shell.js",
     "test:canvas-topbar": "node scripts/test-canvas-topbar-chrome.js",
     "test:spine": "node scripts/test-spine.js",
+    "test:codebridge-drafts": "CODEBRIDGE_DRAFTS_ONLY=1 node scripts/test-codebridge-save.js",
     "test:codebridge-save": "node scripts/test-codebridge-save.js",
     "test:codebridge": "node scripts/test-codebridge.js",
     "test:writer": "node scripts/test-writer-document.js && node scripts/test-writer-engine.js",

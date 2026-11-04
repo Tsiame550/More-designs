@@ -11,7 +11,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('Access-Control-Allow-Origin', '*');res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.end(); return; }
-  if (url.pathname === '/files/codebridge-test') {
+  if (['/files/codebridge-test','/files/other-project'].includes(url.pathname)) {
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'PUT') {
       let bytes = '';for await (const chunk of req) bytes += chunk;
@@ -19,7 +19,7 @@ const server = http.createServer(async (req, res) => {
       const finish = () => { active--;if (fail) res.statusCode = 503;else stored = body;res.end('{}'); };
       if (hold) pending.push(finish);else finish();return;
     }
-    res.end(JSON.stringify({file:{name:'Save test',data:{product:'codebridge',html:'<h1>Start</h1>',css:'',js:'',settings:{autoRun:false}}}}));return;
+    res.end(JSON.stringify({file:(url.pathname === '/files/codebridge-test' && stored) || {name:'Save test',data:{product:'codebridge',html:'<h1>Start</h1>',css:'',js:'',settings:{autoRun:false}}}}));return;
   }
   const file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
   if (file.startsWith(root + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
@@ -35,7 +35,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
   try {
     browser = await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
     const context = await browser.newContext();
-    await context.addInitScript(() => { try { localStorage.setItem('more_api_token','save-test'); } catch (_) {} });
+    await context.addInitScript(() => { try { if (!localStorage.getItem('more_api_token')) localStorage.setItem('more_api_token','save-test'); } catch (_) {} });
     await context.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.hostname === 'localhost' && url.port === '3001') return route.continue({url:origin+url.pathname+url.search});
@@ -45,6 +45,42 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
+    if(process.env.CODEBRIDGE_DRAFTS_ONLY){
+      const draftKeys=target=>target.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('more.codebridge.draft.v1:')));
+      hold=false;fail=true;
+      await editor.fill('<h1>Recovered local work</h1>');
+      await page.locator('.filetab[data-lang=css]').click();await page.locator('.ce-input').nth(1).fill('body { color: #123456; }');
+      await page.locator('.filetab[data-lang=js]').click();await page.locator('.ce-input').nth(2).fill('console.log("Recovered draft");');
+      await page.locator('.filetab[data-lang=head]').click();await page.locator('.ce-input').nth(3).fill('<meta name="description" content="Local draft">');
+      await page.locator('#doc-title').fill('Local title');await page.locator('#doc-title').press('Tab');await page.keyboard.press('Control+s');
+      await page.locator('#btn-retry-save').waitFor({state:'visible'});assert.equal((await draftKeys(page)).length,1);
+      await page.close();
+      stored={name:'Remote title',data:{product:'codebridge',html:'<h1>Cloud changed</h1>',css:'',settings:{autoRun:false}}};
+      const restored=await context.newPage();await restored.goto(origin+'/codebridge.html#file=codebridge-test');
+      await restored.locator('#draft-recovery').waitFor({state:'visible'});
+      assert.match(await restored.locator('#draft-recovery-text').textContent(),/cloud version has changed/);
+      assert.ok(await restored.locator('#main').evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight+1),'recovery banner leaves the workspace inside the viewport');
+      await restored.setViewportSize({width:390,height:844});await restored.waitForFunction(()=>document.getElementById('main').getBoundingClientRect().bottom<=innerHeight+1);await restored.setViewportSize({width:1280,height:720});
+
+      assert.equal(await restored.locator('.ce-input').first().inputValue(),'<h1>Cloud changed</h1>');
+      const requestCount=requests.length;
+      const other=await context.newPage();await other.goto(origin+'/codebridge.html#file=other-project');await other.locator('.ce-input').first().waitFor();assert.equal(await other.locator('#draft-recovery').isVisible(),false);await other.close();
+      await restored.evaluate(()=>localStorage.setItem('more_api_token','another-user'));
+      const account=await context.newPage();await account.goto(origin+'/codebridge.html#file=codebridge-test');await account.locator('.ce-input').first().waitFor();assert.equal(await account.locator('#draft-recovery').isVisible(),false);await account.close();
+      await restored.evaluate(()=>localStorage.setItem('more_api_token','save-test'));assert.equal(requests.length,requestCount,'loading a draft never saves automatically');
+      await restored.locator('#btn-restore-draft').click();await restored.keyboard.press('Control+s');await restored.locator('#btn-retry-save').waitFor({state:'visible'});
+      assert.equal(await restored.locator('.ce-input').first().inputValue(),'<h1>Recovered local work</h1>');assert.equal(await restored.locator('.ce-input').nth(1).inputValue(),'body { color: #123456; }');assert.equal(await restored.locator('#doc-title').inputValue(),'Local title');
+      assert.equal(await restored.locator('.ce-input').nth(2).inputValue(),'console.log("Recovered draft");');assert.equal(await restored.locator('.ce-input').nth(3).inputValue(),'<meta name="description" content="Local draft">');
+      assert.ok((await draftKeys(restored)).length>=2,'source and restored backup survive failed saving');
+      fail=false;await restored.locator('#btn-retry-save').click();await restored.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal((await draftKeys(restored)).length,0);assert.equal(stored.data.html,'<h1>Recovered local work</h1>');
+      await restored.reload();await restored.locator('.ce-input').first().waitFor();assert.equal(await restored.locator('#draft-recovery').isVisible(),false);
+      fail=true;await restored.locator('.ce-input').first().fill('<h1>Discard this draft</h1>');await restored.keyboard.press('Control+s');await restored.locator('#btn-retry-save').waitFor({state:'visible'});await restored.close();
+      const discard=await context.newPage();await discard.goto(origin+'/codebridge.html#file=codebridge-test');await discard.locator('#draft-recovery').waitFor({state:'visible'});const beforeDiscard=requests.length;
+      await discard.locator('#btn-discard-draft').click();assert.equal(await discard.locator('.ce-input').first().inputValue(),'<h1>Recovered local work</h1>');assert.equal(requests.length,beforeDiscard);assert.equal((await draftKeys(discard)).length,0);
+      await discard.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.startsWith('more.codebridge.draft.v1:'))throw new DOMException('Full','QuotaExceededError');return set.call(this,key,value);};});
+      await discard.locator('.ce-input').first().fill('<h1>Still editable</h1>');await discard.keyboard.press('Control+s');await discard.locator('#btn-retry-save').waitFor({state:'visible'});assert.equal(await discard.locator('#draft-local-status').textContent(),'Local backup unavailable');assert.equal(await discard.locator('.ce-input').first().inputValue(),'<h1>Still editable</h1>');
+      console.log('Codebridge drafts: explicit recovery, changed cloud, account/project isolation, all code panes, failed-save retention, acknowledged cleanup, discard and storage failure passed');return;
+    }
     await editor.fill('<h1>Alpha</h1>');await page.keyboard.press('Control+s');await until(()=>requests.length===1);
     await editor.fill('<h1>Beta</h1>');await page.locator('#doc-title').fill('Latest title');await page.locator('#doc-title').press('Tab');
     assert.equal(requests.length,1);assert.equal(await status.textContent(),'Saving…');
