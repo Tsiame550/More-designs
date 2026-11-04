@@ -69,7 +69,7 @@
     }
     if (bar) bar.style.display = 'flex';
     if (back && edition) back.href = C.publicationHubUrl(edition.pub);
-    if (result.pub) document.title = result.pub + ' — more Press';
+    if (result.pub) document.title = 'More Press ' + result.pub;
   }
 
   function showAccess(loadFn) {

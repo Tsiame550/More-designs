@@ -26,7 +26,7 @@
     }
 
     const title = C.slugToTitle(slug);
-    document.title = title + ' — more Press';
+    document.title = 'More Press ' + title;
     if (titleEl) titleEl.textContent = title;
     if (subEl) subEl.textContent = slug;
 

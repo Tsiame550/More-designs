@@ -683,7 +683,8 @@ const Proto = (() => {
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>${_esc(State.get('fileName') || 'Prototype')} — Preview</title>
+<title>More Preview ${_esc(State.get('fileName') || 'Prototype')}</title>
+<link rel="icon" type="image/svg+xml" href="${_esc(location.origin)}/img/more-favicon.svg?v=cube-2">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#0a0a12;font-family:-apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;}

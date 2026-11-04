@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>More — Team Invitation</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-1" />
+<title>More Team Invitation</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
 <style>
@@ -397,7 +397,7 @@ function renderInvite(data) {
   document.getElementById('teamLogo').style.background = logoColor;
   document.getElementById('teamInitials').textContent = initials(team.name || 'Team');
   document.getElementById('teamNameHeadline').textContent = team.name || 'a team';
-  document.title = `Join ${team.name || 'a team'} — More`;
+  document.title = `More Join ${team.name || 'a team'}`;
 
   // Role pill
   const roleEl = document.getElementById('rolePill');

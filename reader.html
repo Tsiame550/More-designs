@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reader Edition — More</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-1" />
+<title>More Reader Edition</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#f3f2ee;color:#111}
@@ -105,7 +105,7 @@ function showReader(result) {
   frame.srcdoc = result.html;
   frame.style.display = 'block';
   document.getElementById('stateLoading').style.display = 'none';
-  if (result.pub) document.title = result.pub + ' — Reader Edition';
+  if (result.pub) document.title = 'More Reader Edition ' + result.pub;
 }
 async function boot() {
   const token = getToken();
