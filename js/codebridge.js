@@ -67,6 +67,7 @@
   let runtimeProblems = [];
   let logs = [];
   let jsLineOffset = 0;
+  let previewPath = 'index.html', previewHash = '', previewHistory = [], selectedPath = 'index.html', terminalCwd = '';
 
   const editors = {};
 
@@ -107,7 +108,9 @@
   function emptyDoc() {
     return {
       product: 'codebridge',
-      version: 2,
+      version: 3,
+      files: Object.create(null),
+      folders: [],
       html: '',
       css: '',
       js: '',
@@ -120,6 +123,7 @@
   function normalize(data) {
     const next = emptyDoc();
     if (!data || typeof data !== 'object') return next;
+    Object.assign(next, CodebridgeProject.normalize(data));
     next.html = typeof data.html === 'string' ? data.html : '';
     next.css = typeof data.css === 'string' ? data.css : '';
     next.js = typeof data.js === 'string' ? data.js : '';
@@ -156,15 +160,16 @@
       'var ks=Object.keys(v);var body=ks.slice(0,20).map(function(k){return k+": "+__fmt(v[k],d+1)}).join(", ");' +
       'return "{"+body+(ks.length>20?", \\u2026":"")+"}";' +
       '}catch(e){return "[unserializable]"}}' +
-      'function __send(level,args,line,col,stack){try{parent.postMessage({source:"cb-console",level:level,' +
-      'text:Array.prototype.map.call(args,function(a){return __fmt(a,0)}).join(" "),line:line||0,col:col||0,stack:stack||""},"*")}catch(e){}}' +
+      'function __send(level,args,line,col,stack,file){try{parent.postMessage({source:"cb-console",level:level,' +
+      'text:Array.prototype.map.call(args,function(a){return __fmt(a,0)}).join(" "),line:line||0,col:col||0,stack:stack||"",file:file||""},"*")}catch(e){}}' +
       'var __c=window.console||{};["log","info","warn","error","debug"].forEach(function(k){var orig=__c[k];' +
       '__c[k]=function(){__send(k==="debug"?"debug":k,arguments);if(orig)try{orig.apply(__c,arguments)}catch(e){}}});' +
       'window.console=__c;' +
       'window.addEventListener("error",function(e){' +
       'if(e.target&&e.target.tagName&&(e.target.tagName==="SCRIPT"||e.target.tagName==="LINK"||e.target.tagName==="IMG")){' +
       '__send("error",["Failed to load "+e.target.tagName.toLowerCase()+": "+(e.target.src||e.target.href)],0,0,"");return}' +
-      '__send("error",[e.message],Math.max(0,(e.lineno||0)-__OFF),e.colno||0,e.error&&e.error.stack?String(e.error.stack).split("\\n").slice(1,3).join("\\n"):"")},true);' +
+      'var file=(String(e.filename||"").match(/codebridge\\/(.+)$/)||[])[1]||"";' +
+      '__send("error",[e.message],file?(e.lineno||0):Math.max(0,(e.lineno||0)-__OFF),e.colno||0,e.error&&e.error.stack?String(e.error.stack).split("\\n").slice(1,3).join("\\n"):"",file)},true);' +
       'window.addEventListener("unhandledrejection",function(e){var r=e.reason;' +
       '__send("error",["Unhandled promise rejection: "+(r&&r.message?r.message:__fmt(r,0))],0,0,r&&r.stack?String(r.stack).split("\\n").slice(1,3).join("\\n"):"")});' +
       'try{window.localStorage.getItem("__probe")}catch(err){var __mk=function(){var m={};return{getItem:function(k){return k in m?m[k]:null},' +
@@ -230,7 +235,9 @@
   }
 
   function run() {
-    const built = buildPreview();
+    if (!Object.hasOwn(CodebridgeProject.entries(doc), previewPath)) previewPath = 'index.html';
+    const multi = Object.keys(doc.files).length > 0;
+    const built = multi ? { html: buildProjectPage(false), offset: 0 } : buildPreview();
     jsLineOffset = built.offset;
     runtimeProblems = [];
     logs = [];
@@ -247,9 +254,14 @@
 
   window.addEventListener('message', function (e) {
     const data = e.data;
+    if (data && data.source === 'cb-navigate' && e.source === el.frame.contentWindow) {
+      if (Object.hasOwn(CodebridgeProject.entries(doc), data.path) && /\.html?$/i.test(data.path)) navigatePreview(data.path, typeof data.hash === 'string' ? data.hash : '');
+      return;
+    }
     if (!data || data.source !== 'cb-console') return;
     if (e.source !== el.frame.contentWindow) return;
-    logs.push({ level: data.level, text: String(data.text || ''), line: data.line || 0, col: data.col || 0, stack: data.stack || '' });
+    const sourceFile = typeof data.file === 'string' && Object.hasOwn(CodebridgeProject.entries(doc),data.file) ? data.file : '';
+    logs.push({ file: sourceFile, level: data.level, text: String(data.text || ''), line: data.line || 0, col: data.col || 0, stack: data.stack || '' });
     if (logs.length > 400) logs.shift();
     if (data.level === 'error') {
       runtimeProblems.push({
@@ -258,6 +270,7 @@
         severity: 'error',
         message: data.text,
         rule: 'runtime',
+        file: sourceFile,
         source: 'js',
       });
       renderProblems();
@@ -271,6 +284,8 @@
     diagnostics.html = window.CodeLint.html(doc.html);
     diagnostics.css = window.CodeLint.css(doc.css);
     diagnostics.js = window.CodeLint.js(doc.js);
+    Object.keys(diagnostics).filter(key => key.startsWith('file:')).forEach(key => delete diagnostics[key]);
+    Object.entries(doc.files).forEach(([name,text]) => { const language = CodebridgeProject.language(name); diagnostics['file:' + name] = window.CodeLint[language] ? window.CodeLint[language](text) : []; });
     Object.keys(diagnostics).forEach(function (lang) {
       if (editors[lang]) editors[lang].setMarkers(diagnostics[lang]);
     });
@@ -284,15 +299,15 @@
 
   function labelFor(lang) {
     const f = FILES.filter(function (x) { return x.lang === lang; })[0];
-    return f ? f.label : lang;
+    return f ? f.label : lang.startsWith('file:') ? lang.slice(5) : lang;
   }
 
   function allProblems() {
     const out = [];
-    ['html', 'css', 'js'].forEach(function (lang) {
+    Object.keys(diagnostics).forEach(function (lang) {
       diagnostics[lang].forEach(function (d) { out.push({ lang: lang, d: d }); });
     });
-    runtimeProblems.forEach(function (d) { out.push({ lang: 'js', d: d, runtime: true }); });
+    runtimeProblems.forEach(function (d) { out.push({ lang: d.file ? fileKey(d.file) : 'js', d: d, runtime: true }); });
     return out;
   }
 
@@ -316,7 +331,7 @@
         const p = items[parseInt(row.dataset.i, 10)];
         if (!p) return;
         setActive(p.lang);
-        if (p.d.line) editors[p.lang].revealLine(p.d.line, p.d.col);
+        if (p.d.line && editors[p.lang]) editors[p.lang].revealLine(p.d.line, p.d.col);
       });
     });
 
@@ -337,7 +352,7 @@
       const tab = document.querySelector('.filetab[data-lang="' + f.lang + '"]');
       const badge = tab && tab.querySelector('.tab-badge');
       if (!badge) return;
-      const list = (diagnostics[f.lang] || []).concat(f.lang === 'js' ? runtimeProblems : []);
+      const list = (diagnostics[f.lang] || []).concat(f.lang === 'js' ? runtimeProblems.filter(problem => !problem.file || problem.file === 'script.js') : []);
       const e = list.filter(function (d) { return d.severity === 'error'; }).length;
       const w = list.filter(function (d) { return d.severity === 'warning'; }).length;
       badge.hidden = !(e || w);
@@ -348,18 +363,18 @@
 
   function renderConsole() {
     el.console.innerHTML = logs.length ? logs.map(function (log, i) {
-      const where = log.line ? 'script.js:' + log.line : '';
+      const where = log.line ? (log.file || 'script.js') + ':' + log.line : '';
       return '<li class="logline level-' + (log.level === 'warn' ? 'warn' : log.level) + '" data-i="' + i + '">' +
         '<span class="log-badge">' + log.level + '</span>' +
         '<span class="log-body">' + escapeHtml(log.text) +
         (log.stack ? '<span class="log-stack">' + escapeHtml(log.stack) + '</span>' : '') + '</span>' +
-        (where ? '<span class="log-where" data-line="' + log.line + '">' + where + '</span>' : '') + '</li>';
+        (where ? '<span class="log-where" data-file="' + escapeHtml(log.file || 'script.js') + '" data-line="' + log.line + '">' + escapeHtml(where) + '</span>' : '') + '</li>';
     }).join('') : '<li class="dock-empty">Nothing logged yet. <code>console.log()</code> from the preview shows up here.</li>';
 
     el.console.querySelectorAll('.log-where').forEach(function (link) {
       link.addEventListener('click', function () {
-        setActive('js');
-        editors.js.revealLine(parseInt(link.dataset.line, 10) || 1, 1);
+        const key=fileKey(link.dataset.file || 'script.js');setActive(key);
+        if(editors[key])editors[key].revealLine(parseInt(link.dataset.line, 10) || 1, 1);
       });
     });
 
@@ -376,7 +391,13 @@
   // ── Editors ────────────────────────────────────────────────────────────────
 
   function setActive(lang) {
+    if (lang.startsWith('file:')) ensureFileEditor(lang.slice(5));
     activeLang = lang;
+    selectedPath = ({html:'index.html',css:'style.css',js:'script.js'})[lang] || (lang.startsWith('file:') ? lang.slice(5) : selectedPath);
+    const extraTab = document.getElementById('extra-file-tab');
+    extraTab.hidden = !lang.startsWith('file:'); extraTab.textContent = lang.startsWith('file:') ? lang.slice(5) : '';
+    if (/\.html?$/i.test(selectedPath) && (lang === 'html' || lang.startsWith('file:')) && previewPath !== selectedPath) navigatePreview(selectedPath);
+    renderProjectTree();
     el.libsPane.hidden = true;
     el.stack.hidden = false;
     Object.keys(editors).forEach(function (k) {
@@ -385,7 +406,7 @@
     document.querySelectorAll('.filetab').forEach(function (t) {
       t.classList.toggle('is-active', t.dataset.lang === lang);
     });
-    el.statusLang.textContent = lang === 'head' ? 'HEAD' : lang.toUpperCase();
+    el.statusLang.textContent = lang.startsWith('file:') ? CodebridgeProject.language(lang.slice(5)).toUpperCase() : lang === 'head' ? 'HEAD' : lang.toUpperCase();
     if (editors[lang]) {
       editors[lang].focus();
       el.statusLines.textContent = editors[lang].lineCount() + ' lines';
@@ -401,6 +422,109 @@
     });
     el.statusLang.textContent = 'LIBRARIES';
   }
+
+  function fileKey(name) { return name==='index.html'?'html':name==='style.css'?'css':name==='script.js'?'js':'file:'+name; }
+
+  function toggleExplorer(open) {
+    document.getElementById('project-explorer').hidden = !open;
+    document.getElementById('btn-files').setAttribute('aria-expanded', String(open));
+  }
+
+  function renderProjectTree() {
+    const tree = document.getElementById('project-tree'); if (!tree) return;
+    tree.replaceChildren();
+    const entries = CodebridgeProject.entries(doc), folders = CodebridgeProject.directories(doc);
+    [...new Set([...folders,...Object.keys(entries)])].sort().forEach(name => {
+      const button = document.createElement('button'); button.type = 'button'; button.dataset.path = name;
+      button.className = 'project-file' + (selectedPath === name ? ' is-active' : '');
+      button.style.paddingLeft = (8 + name.split('/').length * 9) + 'px';
+      button.textContent = (folders.has(name) ? '▸ ' : '') + name.split('/').pop(); button.title = name;
+      button.setAttribute('aria-label', (folders.has(name) ? 'Folder ' : 'Open ') + name);
+      button.addEventListener('click', () => {
+        selectedPath = name; document.getElementById('project-path').value = name;
+        if (!folders.has(name)) setActive(fileKey(name));
+        else renderProjectTree();
+      }); tree.appendChild(button);
+    });
+  }
+
+  function ensureFileEditor(name) {
+    const key = 'file:' + name; if (editors[key] || !Object.hasOwn(doc.files,name)) return;
+    editors[key] = window.CodeEditor.create({ host:el.stack, language:CodebridgeProject.language(name), value:doc.files[name], onRun:run,
+      onChange:value => { doc.files[name] = value; el.statusLines.textContent=editors[key].lineCount()+' lines'; scheduleLint(); scheduleRun(); scheduleSave(); },
+      onCursor:cursor => { el.statusPos.textContent = 'Ln ' + cursor.line + ', Col ' + cursor.col; },
+    });
+    editors[key].setMarkers(diagnostics[key] || []);
+  }
+
+  function syncProjectEditors(mapping) {
+    const prior = activeLang.startsWith('file:') ? activeLang.slice(5) : null;
+    Object.keys(editors).filter(key => key.startsWith('file:')).forEach(key => {
+      if (!Object.hasOwn(doc.files,key.slice(5))) { editors[key].el.remove(); delete editors[key]; }
+      else editors[key].setValue(doc.files[key.slice(5)],true);
+    });
+    FILES.forEach(file => { if(editors[file.lang]) editors[file.lang].setValue(doc[file.lang],true); });
+    if (prior && !Object.hasOwn(doc.files,prior)) setActive(mapping && mapping.has(prior) ? 'file:' + mapping.get(prior) : 'html');
+    renderProjectTree(); renderPreviewPages();
+  }
+
+  function renderPreviewPages() {
+    const select = document.getElementById('preview-page');
+    const pages = Object.keys(CodebridgeProject.entries(doc)).filter(name => /\.html?$/i.test(name));
+    if (!pages.includes(previewPath)) { previewPath = 'index.html'; previewHash = ''; }
+    select.replaceChildren();pages.forEach(name => { const option=document.createElement('option');option.value=name;option.textContent=name;select.appendChild(option); });select.value=previewPath;
+    document.getElementById('preview-page-back').disabled = !previewHistory.some(item=>pages.includes(item.path));
+  }
+
+  function navigatePreview(name,hash='',push=true) {
+    if (!Object.hasOwn(CodebridgeProject.entries(doc),name) || !/\.html?$/i.test(name)) return;
+    if (push && (name !== previewPath || hash !== previewHash)) previewHistory.push({path:previewPath,hash:previewHash});
+    previewPath=name;previewHash=hash;renderPreviewPages();run();
+  }
+
+  function projectChanged(mapping) {
+    syncProjectEditors(mapping);lintAll();scheduleSave();run();
+    if(terminalCwd&&!CodebridgeProject.directories(doc).has(terminalCwd))terminalCwd='';
+  }
+
+  document.getElementById('btn-files').addEventListener('click',()=>toggleExplorer(document.getElementById('project-explorer').hidden));
+  function projectAction(action) {
+    try { action();document.getElementById('project-file-status').textContent=''; }
+    catch(error){document.getElementById('project-file-status').textContent=error.message;}
+  }
+  ['page','file','folder'].forEach(kind=>document.getElementById('project-new-'+kind).addEventListener('click',()=>projectAction(()=>{
+    let name=document.getElementById('project-path').value.trim();if(!name)throw new Error('Enter a file or folder path first.');if(kind==='page'&&!/\.html?$/i.test(name))name+='.html';
+    name=CodebridgeProject.create(doc,name,kind==='folder');
+    if(kind==='page')CodebridgeProject.write(doc,name,CodebridgeProject.starter(name));
+    selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
+  })));
+  document.getElementById('project-rename').addEventListener('click',()=>projectAction(()=>{
+    const destination=document.getElementById('project-path').value.trim(),mapping=CodebridgeProject.move(doc,selectedPath,destination);
+    selectedPath=destination;if(mapping.has(previewPath))previewPath=mapping.get(previewPath);projectChanged(mapping);
+  }));
+  document.getElementById('project-delete').addEventListener('click',async()=>{
+    const name=selectedPath;
+    if(CodebridgeProject.CORE.includes(name)){document.getElementById('project-file-status').textContent='Keep the entry files; create another page or clear their contents.';return;}
+    if(!await MoreDialog.confirm('Delete '+name+' and any files inside it?'))return;
+    projectAction(()=>{CodebridgeProject.remove(doc,name);selectedPath='index.html';projectChanged();});
+  });
+  document.getElementById('preview-page').addEventListener('change',event=>navigatePreview(event.target.value));
+  document.getElementById('preview-page-back').addEventListener('click',()=>{
+    let item;do{item=previewHistory.pop();}while(item&&!Object.hasOwn(CodebridgeProject.entries(doc),item.path));
+    if(item)navigatePreview(item.path,item.hash,false);
+  });
+
+  document.getElementById('btn-project-terminal').addEventListener('click',()=>{
+    document.getElementById('project-terminal').hidden=false;document.getElementById('terminal-input').focus();
+  });
+  document.getElementById('terminal-close').addEventListener('click',()=>document.getElementById('project-terminal').hidden=true);
+  document.getElementById('terminal-form').addEventListener('submit',event=>{
+    event.preventDefault();const input=document.getElementById('terminal-input'),command=input.value.trim(),output=document.getElementById('terminal-output');if(!command)return;
+    output.textContent+='\n/project'+(terminalCwd?'/'+terminalCwd:'')+' ❯ '+command+'\n';input.value='';
+    try{const result=CodebridgeProject.command(doc,command,terminalCwd);terminalCwd=result.cwd;if(result.clear)output.textContent='';else output.textContent+=result.output+'\n';if(result.changed){toggleExplorer(true);projectChanged();}}
+    catch(error){output.textContent+=error.message+'\n';}
+    if(output.textContent.length>40000)output.textContent=output.textContent.slice(-40000);output.scrollTop=output.scrollHeight;
+  });
 
   function buildEditors() {
     FILES.forEach(function (f) {
@@ -526,10 +650,11 @@
   }
 
   function standaloneHtml() {
+    if (Object.keys(doc.files).length) return buildProjectPage(true);
     return buildPreview({ standalone: true }).html;
   }
 
-  function projectFiles() {
+  function coreProjectFiles() {
     const libs = doc.libs.slice();
     const head = [
       '<!DOCTYPE html>',
@@ -553,6 +678,19 @@
       { name: 'style.css', text: css },
       { name: 'script.js', text: (doc.js || '') + '\n' },
     ];
+  }
+
+  function projectFiles() {
+    return coreProjectFiles().concat(Object.entries(doc.files).map(([name,text]) => ({ name, text })));
+  }
+
+  function buildProjectPage(standalone) {
+    const files = Object.fromEntries(projectFiles().map(file => [file.name,file.text]));
+    return CodebridgeProject.compile(files[previewPath] || files['index.html'], files, previewPath, {
+      bridge: standalone ? '' : bridgeScript().replace('__JS_LINE_OFFSET__', '0'),
+      navigation: !standalone, hash: previewHash,
+      libraries: previewPath === 'index.html' ? [] : standalone ? doc.libs : activeLibs(),
+    });
   }
 
   // Minimal store-only ZIP writer so exports need no dependencies.
@@ -707,7 +845,7 @@
     if (editVersion !== savedVersion && !await MoreDialog.confirm('Replace your current unsaved edits with the recovered draft?')) return;
     if (editVersion !== savedVersion) { persistDraft(); draftKey = draftPrefix + crypto.randomUUID(); }
     restoredDraft = recovery;
-    doc = normalize(recovery.content.data); fileName = recovery.content.name; el.title.value = fileName;
+    doc = normalize(recovery.content.data); syncProjectEditors(); fileName = recovery.content.name; el.title.value = fileName;
     FILES.forEach(function (file) { editors[file.lang].setValue(doc[file.lang], true); });
     renderLibs(); el.autorun.checked = doc.settings.autoRun; lintAll(); run();
     recovery = null; document.getElementById('draft-recovery').hidden = true;
@@ -934,11 +1072,11 @@
   });
 
   document.getElementById('btn-tidy').addEventListener('click', function () {
-    const lang = activeLang === 'head' ? 'html' : activeLang;
+    const lang = activeLang.startsWith('file:') ? CodebridgeProject.language(activeLang.slice(5)) : activeLang === 'head' ? 'html' : activeLang;
     if (!editors[activeLang]) return;
     const tidy = window.CodeEditor.tidy(lang, editors[activeLang].getValue());
     editors[activeLang].setValue(tidy);
-    doc[activeLang] = tidy;
+    if (activeLang.startsWith('file:')) CodebridgeProject.write(doc, activeLang.slice(5), tidy); else doc[activeLang] = tidy;
     lintAll();
     scheduleRun();
     scheduleSave();
@@ -1153,6 +1291,9 @@
     }
     await findDraft();
     buildEditors();
+    renderProjectTree();
+    renderPreviewPages();
+    if (Object.keys(doc.files).length || doc.folders.length) toggleExplorer(true);
     renderLibs();
     renderTemplates();
     el.autorun.checked = doc.settings.autoRun;

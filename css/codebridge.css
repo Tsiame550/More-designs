@@ -376,3 +376,24 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
   body.more-phone #main.main{width:100%;max-width:none;margin:0;padding:0!important;min-width:0}
   body.more-phone .editor-col,body.more-phone .preview-col{min-width:0;width:100%}
 }
+
+.editor-col{flex-direction:row}
+.code-area{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.project-explorer{width:180px;flex:none;overflow:auto;border-right:1px solid var(--cb-border);padding:10px 6px;font-size:11px}
+.project-explorer>strong{display:block;padding:4px 6px 10px}
+.project-path{width:100%;min-width:0;padding:6px;border:1px solid var(--cb-border);border-radius:5px;font:inherit;background:var(--cb-surface);color:var(--cb-text)}
+.project-actions{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+#project-file-status{font-size:11px;color:var(--cb-error);overflow-wrap:anywhere}
+.project-file{display:block;width:100%;border:0;padding:6px;background:transparent;color:var(--cb-text-2);text-align:left;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.project-file:hover,.project-file.is-active{background:var(--cb-accent-dim);color:var(--cb-text)}
+.extra-file-tab{padding:7px 12px;border-bottom:1px solid var(--cb-border);font:11px var(--cb-mono);flex:none}
+#preview-page{max-width:150px;min-width:65px;padding:3px;border:1px solid var(--cb-border);border-radius:4px;font:11px var(--cb-font);color:var(--cb-text);background:var(--cb-surface)}
+.preview-bar{height:auto;min-height:36px;flex-wrap:wrap;flex:none}
+.project-terminal{display:flex;flex-direction:column;height:190px;min-height:100px;flex:none;border-top:1px solid var(--cb-border);padding:8px 10px;background:var(--cb-surface)}
+.terminal-heading{display:flex;align-items:center;justify-content:space-between;font-size:11px}
+.project-terminal p{margin:4px 0;font-size:10px;color:var(--cb-text-3)}
+#terminal-output{flex:1;overflow:auto;min-height:0;margin:0;white-space:pre-wrap;font:11px/1.5 var(--cb-mono)}
+#terminal-form{display:flex;gap:6px;align-items:center;border-top:1px solid var(--cb-border);padding-top:4px}
+#terminal-input{flex:1;min-width:0;border:0;background:transparent;color:var(--cb-text);outline:0;font:11px var(--cb-mono)}
+@media(max-width:700px){.editor-col{flex-direction:column}.project-explorer{width:100%;max-height:180px;border-right:0;border-bottom:1px solid var(--cb-border)}.project-terminal{height:160px}.project-actions{flex-wrap:wrap}}
+.extra-file-tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

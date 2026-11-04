@@ -20,6 +20,7 @@
   <button type="button" id="btn-retry-save" class="btn tiny" hidden>Retry save</button>
 
   <div class="top-actions">
+    <button type="button" class="btn" id="btn-files" aria-expanded="false" aria-controls="project-explorer">Files</button>
     <button type="button" class="btn" id="btn-template" title="Start from a working template">Templates</button>
     <button type="button" class="btn" id="btn-return-split" hidden>Back to split</button>
     <details class="menu-wrap tools-menu" id="tools-menu">
@@ -29,6 +30,7 @@
         <button type="button" id="btn-tidy" title="Re-indent the current file">Format current file</button>
         <button type="button" id="btn-library">Insert from library</button>
         <button type="button" id="btn-brand-tools" aria-expanded="false" aria-controls="spine-cb-bar">Colors & fonts</button>
+        <button type="button" id="btn-project-terminal">Project terminal</button>
         <button type="button" id="btn-runtime-settings">Libraries & settings</button>
         <hr>
         <button type="button" data-workspace-view="code">Focus code</button>
@@ -40,7 +42,7 @@
     <div class="menu-wrap">
       <button type="button" class="btn primary" id="btn-export">Export ▾</button>
       <div class="menu" id="export-menu" hidden>
-        <button type="button" data-export="html">Single HTML file</button>
+        <button type="button" data-export="html" title="Export the current preview page. Use ZIP for all pages.">Current page (.html)</button>
         <button type="button" data-export="zip">Project folder (.zip)</button>
         <button type="button" data-export="copy">Copy HTML to clipboard</button>
         <button type="button" data-export="tab">Open preview in new tab</button>
@@ -57,6 +59,14 @@
 
 <main class="main" id="main" data-load-root>
   <section class="editor-col" id="editor-col">
+    <aside id="project-explorer" class="project-explorer" aria-label="Project files" hidden>
+      <strong>Project files</strong>
+      <input id="project-path" class="project-path" aria-label="File or folder path" placeholder="pages/about.html" spellcheck="false">
+      <div class="project-actions"><button class="btn tiny" id="project-new-page">New page</button><button class="btn tiny" id="project-new-file">New file</button><button class="btn tiny" id="project-new-folder">Folder</button><button class="btn tiny" id="project-rename">Rename</button><button class="btn tiny" id="project-delete">Delete</button></div>
+      <p id="project-file-status" role="status"></p>
+      <div id="project-tree" class="project-tree"></div>
+    </aside>
+    <div class="code-area">
     <div class="filetabs" role="tablist">
       <button type="button" class="filetab is-active" data-lang="html" role="tab"><span>index.html</span><i class="tab-badge" hidden></i></button>
       <button type="button" class="filetab" data-lang="css" role="tab"><span>style.css</span><i class="tab-badge" hidden></i></button>
@@ -76,6 +86,7 @@
       <button type="button" class="icon-btn" id="find-close" title="Close">✕</button>
     </div>
 
+    <div id="extra-file-tab" class="extra-file-tab" hidden></div>
     <div id="spine-cb-bar" class="spine-bar" hidden></div>
 
     <div class="editor-stack" id="editor-stack"></div>
@@ -135,6 +146,8 @@
         <ul class="console" id="console-list" hidden></ul>
       </div>
     </div>
+    <section id="project-terminal" class="project-terminal" aria-label="Project terminal" hidden><div class="terminal-heading"><strong>Project terminal</strong><button id="terminal-close" class="btn tiny">Close</button></div><p>File commands only — no OS shell, Node or npm. Type help.</p><pre id="terminal-output" role="log" aria-live="polite"></pre><form id="terminal-form"><span aria-hidden="true">❯</span><input id="terminal-input" aria-label="Project terminal command" placeholder="help" autocomplete="off" spellcheck="false"></form></section>
+    </div>
   </section>
 
   <div class="splitter" id="splitter" title="Drag to resize"></div>
@@ -142,6 +155,8 @@
   <section class="preview-col">
     <div class="preview-bar">
       <span class="preview-label">Preview</span>
+      <button type="button" class="icon-btn" id="preview-page-back" title="Previous preview page" disabled>←</button>
+      <select id="preview-page" aria-label="Preview page"><option value="index.html">index.html</option></select>
       <div class="device-row">
         <button type="button" class="device is-active" data-width="0" title="Fill the panel">Full</button>
         <button type="button" class="device" data-width="390" title="Phone · 390px">Phone</button>
@@ -180,6 +195,7 @@
 <script src="/js/code-lint.js"></script>
 <script src="/js/code-editor.js"></script>
 <script src="/js/codebridge-templates.js"></script>
+<script src="/js/codebridge-project.js"></script>
 <script src="/js/codebridge.js"></script>
 </body>
 </html>

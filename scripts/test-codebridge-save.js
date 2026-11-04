@@ -5,12 +5,13 @@ const path = require('node:path');
 const http = require('node:http');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
-const requests = [], pending = [];
+const requests = [], pending = [], exportedFiles = new Map();
 let hold = true, fail = false, active = 0, maximum = 0, stored;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('Access-Control-Allow-Origin', '*');res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.end(); return; }
+  if(url.pathname.startsWith('/exported/')){const name=url.pathname.slice('/exported/'.length);res.setHeader('Content-Type',({'.html':'text/html','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml'})[path.extname(name)]||'text/plain');if(!exportedFiles.has(name))res.statusCode=404;res.end(exportedFiles.get(name)||'Not found');return;}
   if (['/files/codebridge-test','/files/other-project'].includes(url.pathname)) {
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'PUT') {
@@ -45,6 +46,47 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
+    if(process.env.CODEBRIDGE_PROJECT_ONLY){
+      hold=false;fail=false;await page.locator('#btn-files').click();
+      async function create(kind,name,text){await page.locator('#project-path').fill(name);await page.locator('#project-new-'+kind).click();assert.equal(await page.locator('#project-file-status').textContent(),'');if(text!==undefined)await page.locator('.ce.is-active .ce-input').fill(text);}
+      await create('folder','assets');
+      await create('file','assets/theme.css','h1 { color: rgb(12, 34, 56); }');
+      await create('file','assets/about.js','document.querySelector("#status").textContent="JavaScript connected";');
+      await create('file','assets/icon.svg','<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="green"/></svg>');
+      await create('file','assets/data.json','{"message":"Local JSON connected"}');
+      await create('page','pages/about.html','<!doctype html><html><head><link rel="stylesheet" href="../assets/theme.css"></head><body><h1>About our studio</h1><p id="status">Waiting</p><img alt="Project icon" src="../assets/icon.svg"><a href="../index.html">Home</a><script src="../assets/about.js"></script></body></html>');
+      await page.locator('#btn-run').click();
+      const frame=page.frameLocator('#preview-frame');await frame.getByRole('heading',{name:'About our studio'}).waitFor();await frame.getByText('JavaScript connected').waitFor();
+      assert.equal(await frame.locator('h1').evaluate(n=>getComputedStyle(n).color),'rgb(12, 34, 56)');
+      assert.match(await frame.locator('img').getAttribute('src'),/^data:image\/svg/);
+      assert.equal(await frame.locator('body').evaluate(async()=> (await (await fetch('../assets/data.json')).json()).message),'Local JSON connected');
+      await create('file','modules/math.js','export const value=42;');
+      await create('file','modules/page.js','import {value} from "./math.js"; document.querySelector("#module-title").textContent="Module value: "+value;');
+      await create('page','modules.html','<!doctype html><html><body><h1 id="module-title">Waiting</h1><script type="module" src="./modules/page.js"></script></body></html>');
+      await page.locator('#btn-run').click();await frame.getByRole('heading',{name:'Module value: 42'}).waitFor();
+      await create('file','assets/error.js','throw new Error("Additional file error");');
+      await page.getByRole('button',{name:'Open pages/about.html',exact:true}).click();const originalAbout=await page.locator('.ce.is-active .ce-input').inputValue();
+      await page.locator('.ce.is-active .ce-input').fill(originalAbout+'<script src="../assets/error.js"></script>');await page.locator('#btn-run').click();
+      const issue=page.locator('.problem').filter({hasText:'Additional file error'});await issue.waitFor();assert.match(await issue.locator('.problem-where').textContent(),/assets\/error.js:1/);await issue.click();assert.equal(await page.locator('#extra-file-tab').textContent(),'assets/error.js');
+      await page.getByRole('button',{name:'Open pages/about.html',exact:true}).click();await page.locator('.ce.is-active .ce-input').fill(originalAbout);await page.locator('#btn-run').click();
+      await page.getByRole('button',{name:'Open index.html',exact:true}).click();await page.locator('.ce.is-active .ce-input').fill('<h1>Home page</h1><a href="pages/about.html">About us</a>');await page.locator('#btn-run').click();await frame.getByRole('link',{name:'About us'}).click();await frame.getByRole('heading',{name:'About our studio'}).waitFor();assert.equal(await page.locator('#preview-page').inputValue(),'pages/about.html');
+      await page.locator('#preview-page-back').click();await frame.getByRole('heading',{name:'Home page'}).waitFor();
+      await page.getByRole('button',{name:'Folder assets',exact:true}).click();await page.locator('#project-path').fill('static');await page.locator('#project-rename').click();assert.equal(await page.locator('#project-file-status').textContent(),'');
+      await page.getByRole('button',{name:'Open pages/about.html',exact:true}).click();assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/\.\.\/static\/about.js/);await page.locator('#btn-run').click();await frame.getByText('JavaScript connected').waitFor();
+      await page.locator('#project-path').fill('about.html');await page.locator('#project-rename').click();assert.equal(await page.locator('#preview-page').inputValue(),'about.html');
+      await page.getByRole('button',{name:'Folder modules',exact:true}).click();await page.locator('#project-path').fill('code');await page.locator('#project-rename').click();assert.equal(await page.locator('#project-file-status').textContent(),'');
+      await page.locator('#preview-page').selectOption('modules.html');await frame.getByRole('heading',{name:'Module value: 42'}).waitFor();
+      await page.locator('#tools-menu summary').click();await page.locator('#btn-project-terminal').click();
+      async function command(value){await page.locator('#terminal-input').fill(value);await page.locator('#terminal-input').press('Enter');}
+      await command('mkdir notes');await command('touch notes/readme.txt');await page.getByRole('button',{name:'Open notes/readme.txt',exact:true}).waitFor();await command('ls notes');assert.match(await page.locator('#terminal-output').textContent(),/readme.txt/);await command('mv notes/readme.txt notes/info.txt');await page.getByRole('button',{name:'Open notes/info.txt',exact:true}).waitFor();await command('rm notes/info.txt');assert.equal(await page.getByRole('button',{name:'Open notes/info.txt',exact:true}).count(),0);await command('npm install');assert.match(await page.locator('#terminal-output').textContent(),/separate runtime/);await page.locator('#terminal-close').click();
+      await page.keyboard.press('Control+s');await page.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.ok(stored.data.files['about.html']);assert.ok(stored.data.files['static/about.js']);assert.ok(stored.data.folders.includes('notes'));
+      await page.reload();await page.getByRole('button',{name:'Open about.html',exact:true}).waitFor();await page.getByRole('button',{name:'Open about.html',exact:true}).click();await page.locator('#btn-run').click();await frame.getByText('JavaScript connected').waitFor();
+      await page.locator('#btn-export').click();const downloadEvent=page.waitForEvent('download');await page.locator('[data-export=zip]').click();const download=await downloadEvent,bytes=fs.readFileSync(await download.path());let offset=0;
+      while(offset+30<=bytes.length&&bytes.readUInt32LE(offset)===0x04034b50){const size=bytes.readUInt32LE(offset+18),nameLength=bytes.readUInt16LE(offset+26),extraLength=bytes.readUInt16LE(offset+28),start=offset+30+nameLength+extraLength,name=bytes.subarray(offset+30,offset+30+nameLength).toString();exportedFiles.set(name,bytes.subarray(start,start+size).toString());offset=start+size;}
+      assert.ok(exportedFiles.has('about.html'));assert.ok(exportedFiles.has('static/about.js'));assert.match(exportedFiles.get('index.html'),/href="about.html"/);
+      const exported=await context.newPage();await exported.goto(origin+'/exported/index.html');await exported.getByRole('link',{name:'About us'}).click();await exported.getByText('JavaScript connected').waitFor();assert.equal(await exported.locator('h1').evaluate(n=>getComputedStyle(n).color),'rgb(12, 34, 56)');await exported.goto(origin+'/exported/modules.html');await exported.getByRole('heading',{name:'Module value: 42'}).waitFor();await exported.close();
+      assert.deepEqual(errors.filter(message=>!message.includes('Additional file error')),[]);console.log('Codebridge projects: manual files/folders/pages, relative CSS/JS/SVG/JSON, navigation, rename, project terminal, saving/reopening and working ZIP export passed');return;
+    }
     if(process.env.CODEBRIDGE_UI_ONLY){
       const tools=page.locator('#tools-menu');
       if(process.env.CODEBRIDGE_SCREENSHOT)await page.screenshot({path:process.env.CODEBRIDGE_SCREENSHOT});
@@ -74,6 +116,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     if(process.env.CODEBRIDGE_DRAFTS_ONLY){
       const draftKeys=target=>target.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('more.codebridge.draft.v1:')));
       hold=false;fail=true;
+      await page.locator('#btn-files').click();await page.locator('#project-path').fill('recovered.txt');await page.locator('#project-new-file').click();await page.locator('.ce.is-active .ce-input').fill('Recovered extra file');await page.locator('.filetab[data-lang=html]').click();
       await editor.fill('<h1>Recovered local work</h1>');
       await page.locator('.filetab[data-lang=css]').click();await page.locator('.ce-input').nth(1).fill('body { color: #123456; }');
       await page.locator('.filetab[data-lang=js]').click();await page.locator('.ce-input').nth(2).fill('console.log("Recovered draft");');
@@ -98,7 +141,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       assert.equal(await restored.locator('.ce-input').first().inputValue(),'<h1>Recovered local work</h1>');assert.equal(await restored.locator('.ce-input').nth(1).inputValue(),'body { color: #123456; }');assert.equal(await restored.locator('#doc-title').inputValue(),'Local title');
       assert.equal(await restored.locator('.ce-input').nth(2).inputValue(),'console.log("Recovered draft");');assert.equal(await restored.locator('.ce-input').nth(3).inputValue(),'<meta name="description" content="Local draft">');
       assert.ok((await draftKeys(restored)).length>=2,'source and restored backup survive failed saving');
-      fail=false;await restored.locator('#btn-retry-save').click();await restored.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal((await draftKeys(restored)).length,0);assert.equal(stored.data.html,'<h1>Recovered local work</h1>');
+      fail=false;await restored.locator('#btn-retry-save').click();await restored.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal((await draftKeys(restored)).length,0);assert.equal(stored.data.html,'<h1>Recovered local work</h1>');assert.equal(stored.data.files['recovered.txt'],'Recovered extra file');
       await restored.reload();await restored.locator('.ce-input').first().waitFor();assert.equal(await restored.locator('#draft-recovery').isVisible(),false);
       fail=true;await restored.locator('.ce-input').first().fill('<h1>Discard this draft</h1>');await restored.keyboard.press('Control+s');await restored.locator('#btn-retry-save').waitFor({state:'visible'});await restored.close();
       const discard=await context.newPage();await discard.goto(origin+'/codebridge.html#file=codebridge-test');await discard.locator('#draft-recovery').waitFor({state:'visible'});const beforeDiscard=requests.length;
