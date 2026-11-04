@@ -71,6 +71,13 @@ const server = http.createServer(async(req,res)=>{
       assert.match(await send('create a login page',login),/new editable composition/);
       await page.locator('#canvas-surface input[type=email]').waitFor();assert.equal(await page.locator('#canvas-surface input[type=password]').count(),1);assert.equal(await page.locator('#canvas-surface input[type=email]').getAttribute('placeholder'),'Email address');
       const exported=await page.evaluate(()=>CodeGen.generatePage('html'));assert.match(exported,/type="email"/);assert.match(exported,/type="password"/);
+      const beforeSections=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      const sectionPlan=text=>({mode:'design',elements:[{ref:'title',type:'text',x:40,y:40,width:600,height:60,fontSize:32,text}]});
+      agentPlans.push({mode:'compose',width:1440,background:'#ffffff',sections:[{name:'Introduction',height:500,goal:'Introduce the brand'},{name:'Projects',height:600,goal:'Show projects'}]},sectionPlan('A fresh perspective'));
+      assert.match(await send('Build a complete portfolio page',sectionPlan('Selected projects')),/new editable composition/);
+      const sectionState=await page.evaluate(()=>({height:State.get('frameHeight'),frames:Object.values(State.peekElements()).filter(n=>n.type==='frame').map(n=>({y:n.y,children:n.children.map(c=>c.text)})),html:CodeGen.generatePage('html')}));
+      assert.equal(sectionState.height,1100);assert.equal(sectionState.frames[1].y,500);assert.match(sectionState.html,/A fresh perspective/);assert.match(sectionState.html,/Selected projects/);
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeSections,'whole page generation is one real undo step');
       assert.deepEqual(errors,[]);console.log('Canvas agent browser: live chat actions without selection, button placement/follow-up, true nesting, actual undo/redo, clarification without mutation, four freestyle designs with retry, live HTML background and undo passed');return;
     }
     if(process.env.WEBWORKS_AI_ONLY){

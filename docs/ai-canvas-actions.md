@@ -27,3 +27,7 @@ The model chooses the composition rather than cycling through `RECIPES`, `REDESI
 - `node scripts/test-ai-memory.js` and `node scripts/test-ai-design.js`: existing memory and design checks.
 
 Browser/model regression tests use controlled AI responses. Evaluate creative quality against the configured live provider using several briefs and repeated redesign requests; a passing fixture verifies execution and repetition protection, not subjective model quality.
+
+## Section generation
+
+For substantial pages the planner can return a `compose` outline (2–8 named sections with heights and goals, shared style, width, and background). Each section receives the original brief, entire outline, shared style, available assets and names of completed sections. It returns one compact native composition in section-local coordinates. Each section is validated independently and may receive one repair. No section changes the live canvas during generation. Status messages report building and validated section counts. The final page nests the validated sections in vertically arranged frames, checks all normal resource/staleness/repetition rules, and commits in one undo step. Existing single-screen design and small-edit plans remain supported. Section generation does not bypass provider quotas or guarantee live-model quality.
