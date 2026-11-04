@@ -38,6 +38,33 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_FIELDS_ONLY){
+      const setup=await page.evaluate(()=>{
+        const field=State.addElement({type:'form-input',label:'Your email',name:'state_email',inputType:'email',required:true,x:100,y:100,width:300,height:44,fill:'#ffffff',borderColor:'#cccccc',fieldStates:{focus:{fill:'#eeeeff',borderColor:'#3344aa'},invalid:{fill:'#ffeeee',borderColor:'#cc3300'},disabled:{fill:'#dddddd'}}});
+        State.addElement({type:'form-textarea',label:'Your message',name:'state_message',x:100,y:170,width:300,height:90,fieldStates:{focus:{fill:'#ddffee'}}});
+        State.addElement({type:'form-select',label:'Your plan',name:'state_plan',x:100,y:290,width:300,height:44,options:[{label:'Choose',value:''},{label:'Pro',value:'pro'}],required:true,fieldStates:{disabled:{fill:'#dddddd'}}});
+        Canvas.renderAll();Canvas.selectElement(field.id);return {id:field.id,html:CodeGen.generatePage('html')};
+      });
+      await page.locator('#form-field-states summary').click();
+      await page.locator('#form-field-state-focus-fill').fill('#ddeeff');await page.locator('#form-field-state-focus-fill').press('Tab');
+      assert.equal(await page.evaluate(id=>State.getElement(id).fieldStates.focus.fill,setup.id),'#ddeeff');
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(id=>State.getElement(id).fieldStates.focus.fill,setup.id),'#eeeeff');
+      await page.evaluate(()=>State.redo());assert.equal(await page.evaluate(id=>State.getElement(id).fieldStates.focus.fill,setup.id),'#ddeeff');
+      const preview=await context.newPage();await preview.emulateMedia({reducedMotion:'reduce'});await preview.setContent(setup.html);
+      const email=preview.locator('input[name=state_email]'),message=preview.locator('textarea[name=state_message]'),select=preview.locator('select[name=state_plan]');
+      const style=(node,key)=>node.evaluate((n,key)=>getComputedStyle(n)[key],key);
+      assert.equal(await style(email,'backgroundColor'),'rgb(255, 255, 255)');
+      assert.equal(await email.evaluate(n=>n.matches(':user-invalid')),false);
+      await preview.keyboard.press('Tab');assert.equal(await style(email,'backgroundColor'),'rgb(238, 238, 255)');assert.equal(await style(email,'outlineWidth'),'2px');
+      await email.fill('not-an-email');await preview.keyboard.press('Tab');
+      assert.equal(await email.evaluate(n=>n.matches(':user-invalid')),true);assert.equal(await style(email,'backgroundColor'),'rgb(255, 238, 238)');assert.equal(await style(email,'borderTopColor'),'rgb(204, 51, 0)');
+      assert.equal(await style(message,'backgroundColor'),'rgb(221, 255, 238)');
+      await email.fill('designer@example.com');await preview.keyboard.press('Tab');assert.equal(await email.evaluate(n=>n.matches(':user-invalid')),false);assert.equal(await style(email,'backgroundColor'),'rgb(255, 255, 255)');
+      await email.evaluate(n=>{n.disabled=true;});assert.equal(await style(email,'backgroundColor'),'rgb(221, 221, 221)');assert.equal(await style(email,'cursor'),'not-allowed');
+      await select.evaluate(n=>{n.disabled=true;});assert.equal(await style(select,'backgroundColor'),'rgb(221, 221, 221)');
+      assert.equal(await style(email,'transitionDuration'),'0s');
+      await preview.close();assert.deepEqual(errors,[]);console.log('Manual fields: editing, undo/redo, untouched validation, focus, invalid correction, textarea/select, disabled and reduced motion passed');return;
+    }
     if(process.env.WEBWORKS_BUTTONS_ONLY){
       const setup=await page.evaluate(()=>{
         const button=State.addElement({type:'form-button',label:'Try button',buttonType:'button',x:100,y:100,width:240,height:60,fill:'#112233',color:'#ffffff',buttonStates:{hover:{fill:'#225544'},active:{fill:'#cc3300'},focus:{fill:'#3344aa'},disabled:{fill:'#777777'}}});

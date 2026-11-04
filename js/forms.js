@@ -239,7 +239,7 @@
       stampControl(input, el);
       const val = loadVariableValue(el);
       if (val !== '') input.value = val;
-      container.appendChild(input);
+      appendField(container, input, el);
     },
 
     'form-textarea': function (container, el) {
@@ -255,7 +255,7 @@
       stampControl(ta, el);
       const val = loadVariableValue(el);
       if (val !== '') ta.value = val;
-      container.appendChild(ta);
+      appendField(container, ta, el);
     },
 
     'form-select': function (container, el) {
@@ -272,7 +272,7 @@
         if (o.selected) opt.selected = true;
         sel.appendChild(opt);
       });
-      container.appendChild(sel);
+      appendField(container, sel, el);
     },
 
     'form-checkbox': function (container, el) {
@@ -421,7 +421,7 @@
       badge.style.fontSize = '14px';
       badge.style.pointerEvents = 'none';
       badge.style.opacity = '0.55';
-      wrap.appendChild(input);
+      appendField(wrap, input, el);
       wrap.appendChild(badge);
       container.appendChild(wrap);
     },
@@ -514,6 +514,36 @@
     return lines.join('\n');
   }
 
+  function supportsFieldStates(type) {
+    return ['form-input', 'form-textarea', 'form-select', 'form-db'].includes(type);
+  }
+
+  function fieldStateCSS(selector, el) {
+    const rules = [selector + '{transition:border-color 120ms ease,background-color 120ms ease,color 120ms ease;}',
+      selector + ':focus-visible{outline:2px solid #6d4aff !important;outline-offset:2px;}',
+      selector + ':user-invalid:not(:disabled){border-color:#b42318 !important;}',
+      selector + ':disabled{cursor:not-allowed;opacity:.55;}'];
+    const states = {focus: ':focus-visible:not(:disabled)', invalid: ':user-invalid:not(:disabled)', disabled: ':disabled'};
+    Object.keys(states).forEach(function (state) {
+      const values = (el.fieldStates || {})[state] || {}, declarations = [];
+      [['fill','background'],['color','color'],['borderColor','border-color']].forEach(function (pair) {
+        if (stateColor(values[pair[0]])) declarations.push(pair[1] + ':' + values[pair[0]] + ' !important');
+      });
+      if (declarations.length) rules.push(selector + states[state] + '{' + declarations.join(';') + ';}');
+    });
+    rules.push('@media(prefers-reduced-motion:reduce){' + selector + '{transition:none !important;}}');
+    return rules.join('\n');
+  }
+
+  function appendField(container, node, el) {
+    if (supportsFieldStates(el.type)) {
+      const name = 'more-field-' + String(el.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      node.classList.add(name);
+      const style = document.createElement('style'); style.textContent = fieldStateCSS('.' + name, el); container.appendChild(style);
+    }
+    container.appendChild(node);
+  }
+
   function exportFieldCSS(className, el) {
     const r = el.cornerRadius != null ? el.cornerRadius : (el.borderRadius || 6);
     const lines = [
@@ -530,6 +560,9 @@
       '.' + className + ' textarea { padding: 8px 10px; resize: vertical; }',
       '.' + className + ' button { cursor: pointer; font-weight: 500; }',
     ];
+    if (supportsFieldStates(el.type)) {
+      ['input','textarea','select'].forEach(function (tag) { lines.push(fieldStateCSS('.' + className + ' ' + tag, el)); });
+    }
     if (el.type === 'form-button') {
       lines.push(buttonStateCSS('.' + className + ' button', el));
       const variant = el.variant || 'primary';
@@ -678,6 +711,17 @@
       html += row('Visible', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-val-visible"' + (el.validationVisible ? ' checked' : '') + ' /> Show on canvas</label>');
     }
 
+    if (supportsFieldStates(el.type)) {
+      html += '<details id="form-field-states"><summary style="font-size:12px;cursor:pointer;margin:8px 0;">Field appearances</summary>';
+      [['focus','Focus'],['invalid','Invalid'],['disabled','Disabled']].forEach(function (pair) {
+        const values = (el.fieldStates || {})[pair[0]] || {};
+        [['fill','background'],['color','text'],['borderColor','border']].forEach(function (property) {
+          html += row(pair[1] + ' ' + property[1], '<input class="prop-input" id="form-field-state-' + pair[0] + '-' + property[0] + '" value="' + esc(values[property[0]] || '') + '" placeholder="Default · #3366ff" />');
+        });
+      });
+      html += '<p style="font-size:11px;color:var(--color-text-secondary);">Invalid styling appears after interaction or a submit attempt. Test in Preview.</p></details>';
+    }
+
     html += row('Disabled', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-disabled"' + (el.disabled ? ' checked' : '') + ' /> Disabled</label>');
 
     body.innerHTML = html;
@@ -791,6 +835,19 @@
     });
     bind('#form-prop-val-visible', function () {
       patch({ validationVisible: body.querySelector('#form-prop-val-visible').checked });
+    });
+    ['focus','invalid','disabled'].forEach(function (state) {
+      ['fill','color','borderColor'].forEach(function (key) {
+        bind('#form-field-state-' + state + '-' + key, function () {
+          const node = body.querySelector('#form-field-state-' + state + '-' + key), value = node.value.trim();
+          node.setCustomValidity(value && !stateColor(value) ? 'Use a hex color such as #3366ff, or leave blank.' : '');
+          if (!node.reportValidity()) return;
+          const current = State.getElement(id), states = JSON.parse(JSON.stringify(current.fieldStates || {}));
+          if (((states[state] || {})[key] || '') === value) return;
+          states[state] = Object.assign({}, states[state], { [key]: value });
+          patch({ fieldStates: states });
+        });
+      });
     });
     bind('#form-prop-disabled', function () {
       patch({ disabled: body.querySelector('#form-prop-disabled').checked });
