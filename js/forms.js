@@ -110,12 +110,17 @@
   }
 
   function accessibleName(el) {
-    const label=String(el.label || '').trim();
+    const label=String(el.fieldLabel || el.label || '').trim();
     return (label && !/^form-(input|textarea|select|db)$/.test(label) ? label : '') || placeholder(el) || (el.inputType==='email'?'Email':el.inputType==='password'?'Password':fieldName(el));
   }
 
   function stampControl(node, el) {
     node.setAttribute('aria-label', accessibleName(el));
+    if (supportsFieldLabels(el.type)) {
+      node.id = controlId(el);
+      if (el.helperText) node.setAttribute('aria-describedby', controlId(el) + '-help');
+      if (el.showFieldLabel || el.helperText) node.style.cssText += ';flex:1 1 auto;min-height:24px;height:0;';
+    }
     node.setAttribute('data-more-field', fieldName(el));
     if (el.required) node.required = true;
     if (el.minLength != null) node.minLength = el.minLength;
@@ -428,9 +433,16 @@
   };
 
   /* ── HTML export (codegen / zip) ──────────────────────────────── */
-  function exportInnerHTML(el) {
+  function exportInnerHTML(el, scope) {
+    if (scope) el = Object.assign({}, el, { _formControlId: 'more-control-' + scope });
+    return fieldDecoration(el, exportControlHTML(el));
+  }
+
+  function exportControlHTML(el) {
     const name = fieldName(el);
-    const accessible = ' aria-label="' + esc(accessibleName(el)) + '"';
+    const accessible = ' aria-label="' + esc(accessibleName(el)) + '"' + (supportsFieldLabels(el.type) ?
+      ' id="' + esc(controlId(el)) + '"' + (el.helperText ? ' aria-describedby="' + esc(controlId(el) + '-help') + '"' : '') +
+      (el.showFieldLabel || el.helperText ? ' style="flex:1 1 auto;min-height:24px;height:0;"' : '') : '');
     const req = el.required ? ' required' : '';
     const ro = el.readOnly ? ' readonly' : '';
     const dis = el.disabled ? ' disabled' : '';
@@ -535,13 +547,29 @@
     return rules.join('\n');
   }
 
+  function supportsFieldLabels(type) { return ['form-input','form-textarea','form-select'].includes(type); }
+  function controlId(el) { return el._formControlId || 'more-control-' + el.id; }
+
+  function fieldDecoration(el, content) {
+    if (!supportsFieldLabels(el.type) || (!el.showFieldLabel && !el.helperText)) return content;
+    const label = el.showFieldLabel ? '<label for="' + esc(controlId(el)) + '" style="flex:none;font:500 12px/16px system-ui,sans-serif;color:inherit;overflow-wrap:anywhere;">' +
+      esc(accessibleName(el)) + (el.required ? ' <span aria-hidden="true">*</span>' : '') + '</label>' : '';
+    const help = el.helperText ? '<span id="' + esc(controlId(el) + '-help') + '" style="flex:none;font:11px/15px system-ui,sans-serif;color:inherit;overflow-wrap:anywhere;">' + esc(el.helperText) + '</span>' : '';
+    return '<div class="more-field-shell" style="display:flex;flex-direction:column;gap:4px;width:100%;height:100%;box-sizing:border-box;text-align:left;">' + label + content + help + '</div>';
+  }
+
   function appendField(container, node, el) {
     if (supportsFieldStates(el.type)) {
       const name = 'more-field-' + String(el.id).replace(/[^a-zA-Z0-9_-]/g, '_');
       node.classList.add(name);
       const style = document.createElement('style'); style.textContent = fieldStateCSS('.' + name, el); container.appendChild(style);
     }
-    container.appendChild(node);
+    if (supportsFieldLabels(el.type) && (el.showFieldLabel || el.helperText)) {
+      const holder = document.createElement('div');
+      holder.innerHTML = fieldDecoration(el, '<span data-more-field-slot></span>');
+      holder.querySelector('[data-more-field-slot]').replaceWith(node);
+      container.appendChild(holder.firstElementChild);
+    } else container.appendChild(node);
   }
 
   function exportFieldCSS(className, el) {
@@ -651,6 +679,12 @@
       html += row('Field name', '<input class="prop-input" id="form-prop-field-name" type="text" value="' + esc(el.name || el.field || '') + '" />');
     }
 
+    if (supportsFieldLabels(el.type)) {
+      html += row('Visible label', '<label style="font-size:12px;"><input id="form-prop-show-label" type="checkbox"' + (el.showFieldLabel ? ' checked' : '') + ' /> Show label above field</label>');
+      html += row('Label text', '<input class="prop-input" id="form-prop-field-label" value="' + esc(el.fieldLabel || '') + '" placeholder="' + esc(accessibleName(el)) + '" />');
+      html += row('Helper text', '<textarea class="prop-textarea" id="form-prop-helper-text" rows="2" placeholder="Short instructions">' + esc(el.helperText || '') + '</textarea>');
+    }
+
     if (needsFormRef(el.type)) {
       const forms = pageForms(State.peekElements()), ref = el.formRef || '';
       const known = forms.some(function (form) { return (form.formName || 'form-' + form.id) === ref; });
@@ -751,6 +785,15 @@
       const v = body.querySelector('#form-prop-field-name').value.trim();
       patch({ name: v, field: v });
     });
+    function patchFieldCopy(props) {
+      const current = State.getElement(id), next = Object.assign({}, current, props);
+      const minimum = (next.showFieldLabel ? 20 : 0) + (next.helperText ? 34 : 0) + (next.type === 'form-textarea' ? 72 : 44);
+      if (current.height < minimum && (next.showFieldLabel || next.helperText)) props.height = minimum;
+      patch(props);
+    }
+    bind('#form-prop-show-label', function () { patchFieldCopy({ showFieldLabel: body.querySelector('#form-prop-show-label').checked }); });
+    bind('#form-prop-field-label', function () { patchFieldCopy({ fieldLabel: body.querySelector('#form-prop-field-label').value.trim() }); });
+    bind('#form-prop-helper-text', function () { patchFieldCopy({ helperText: body.querySelector('#form-prop-helper-text').value.trim() }); });
     bind('#form-prop-form-ref', function () {
       patch({ formRef: body.querySelector('#form-prop-form-ref').value.trim() });
     });

@@ -897,7 +897,7 @@ const CodeGen = (function () {
       case 'form-validation':
       case 'form-db':
         return (typeof Forms !== 'undefined' && Forms.exportInnerHTML)
-          ? Forms.exportInnerHTML(el)
+          ? Forms.exportInnerHTML(el, name)
           : '<!-- form -->';
       default:
         return el.text ? _textSpanHTML(el) : '<!-- content -->';

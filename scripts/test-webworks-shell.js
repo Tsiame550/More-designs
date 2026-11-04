@@ -38,6 +38,28 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_LABELS_ONLY){
+      const setup=await page.evaluate(()=>{
+        const field=State.addElement({type:'form-input',label:'Email',name:'label_email',inputType:'email',required:true,x:100,y:100,width:300,height:44});
+        Canvas.renderAll();Canvas.selectElement(field.id);return {id:field.id};
+      });
+      await page.locator('#form-prop-show-label').check();
+      await page.locator('#form-prop-field-label').fill('Work email');await page.locator('#form-prop-field-label').press('Tab');
+      await page.locator('#form-prop-helper-text').fill('Use your company address <not personal>.');await page.locator('#form-prop-helper-text').press('Tab');
+      const copy=await page.evaluate(id=>({height:State.getElement(id).height,helper:State.getElement(id).helperText}),setup.id);
+      assert.ok(copy.height>=98);assert.equal(copy.helper,'Use your company address <not personal>.');
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(id=>State.getElement(id).helperText||'',setup.id),'');
+      await page.evaluate(()=>State.redo());assert.equal(await page.evaluate(id=>State.getElement(id).helperText,setup.id),copy.helper);
+      const html=await page.evaluate(()=>CodeGen.generatePage('html'));
+      const preview=await context.newPage();await preview.setContent(html);
+      const input=preview.getByRole('textbox',{name:'Work email',exact:true}),label=preview.locator('label').filter({hasText:'Work email'});
+      assert.equal(await input.getAttribute('required'),'');assert.equal(await label.locator('[aria-hidden=true]').textContent(),'*');
+      await label.click();assert.equal(await input.evaluate(n=>document.activeElement===n),true);
+      const details=await input.evaluate(n=>({helper:document.getElementById(n.getAttribute('aria-describedby')).textContent,height:parseFloat(getComputedStyle(n).height),shell:parseFloat(getComputedStyle(n.closest('.more-field-shell')).height)}));
+      assert.equal(details.helper,copy.helper);assert.ok(details.height>=24);assert.ok(details.shell>=98);assert.equal(await preview.locator('personal').count(),0);
+      assert.equal(await page.evaluate(id=>document.getElementById('more-control-'+id)?.getAttribute('aria-describedby'),setup.id),'more-control-'+setup.id+'-help');
+      await preview.close();assert.deepEqual(errors,[]);console.log('Manual field labels: editing, frame sizing, undo/redo, label focus, required marker, helper association and escaped HTML passed');return;
+    }
     if(process.env.WEBWORKS_FIELDS_ONLY){
       const setup=await page.evaluate(()=>{
         const field=State.addElement({type:'form-input',label:'Your email',name:'state_email',inputType:'email',required:true,x:100,y:100,width:300,height:44,fill:'#ffffff',borderColor:'#cccccc',fieldStates:{focus:{fill:'#eeeeff',borderColor:'#3344aa'},invalid:{fill:'#ffeeee',borderColor:'#cc3300'},disabled:{fill:'#dddddd'}}});

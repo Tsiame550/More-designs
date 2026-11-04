@@ -145,7 +145,7 @@ const State = (function () {
   // Form-control and video props that the batch insert must keep as given.
   const CONTROL_KEYS = [
     'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
-    'buttonStates', 'fieldStates',
+    'buttonStates', 'fieldStates', 'fieldLabel', 'showFieldLabel', 'helperText',
     'nativeValidation', 'formAction', 'formMethod', 'formSubmitMode', 'formSuccessMessage', 'formErrorMessage',
     'defaultValue', 'readOnly', 'disabled', 'minLength', 'maxLength', 'pattern', 'variableName', 'field',
     'checked', 'accentColor', 'rows', 'options', 'formRef', 'formName', 'autocomplete',
