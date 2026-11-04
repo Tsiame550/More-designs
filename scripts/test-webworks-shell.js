@@ -38,6 +38,32 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_BUTTONS_ONLY){
+      const setup=await page.evaluate(()=>{
+        const button=State.addElement({type:'form-button',label:'Try button',buttonType:'button',x:100,y:100,width:240,height:60,fill:'#112233',color:'#ffffff',buttonStates:{hover:{fill:'#225544'},active:{fill:'#cc3300'},focus:{fill:'#3344aa'},disabled:{fill:'#777777'}}});
+        Canvas.renderAll();Canvas.selectElement(button.id);return {id:button.id,html:CodeGen.generatePage('html')};
+      });
+      await page.locator('#form-button-states summary').click();
+      await page.locator('#form-state-hover-fill').fill('#00aa66');await page.locator('#form-state-hover-fill').press('Tab');
+      assert.equal(await page.evaluate(id=>State.getElement(id).buttonStates.hover.fill,setup.id),'#00aa66');
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(id=>State.getElement(id).buttonStates.hover.fill,setup.id),'#225544');
+      await page.evaluate(()=>State.redo());assert.equal(await page.evaluate(id=>State.getElement(id).buttonStates.hover.fill,setup.id),'#00aa66');
+      const preview=await context.newPage();await preview.setContent(setup.html);
+      const button=preview.getByRole('button',{name:'Try button',exact:true});
+      // Reduced motion makes state assertions immediate, and also checks its CSS override.
+      await preview.emulateMedia({reducedMotion:'reduce'});
+      const background=()=>button.evaluate(n=>getComputedStyle(n).backgroundColor);
+      assert.equal(await background(),'rgb(17, 34, 51)');
+      await preview.keyboard.press('Tab');
+      assert.equal(await button.evaluate(n=>n.matches(':focus-visible')),true);assert.equal(await background(),'rgb(51, 68, 170)');
+      assert.equal(await button.evaluate(n=>getComputedStyle(n).outlineWidth),'2px');
+      await button.evaluate(n=>n.blur());await button.hover();assert.equal(await background(),'rgb(34, 85, 68)');
+      await preview.mouse.down();assert.equal(await background(),'rgb(204, 51, 0)');await preview.mouse.up();
+      await button.evaluate(n=>{n.disabled=true;});await button.hover({force:true});
+      assert.equal(await background(),'rgb(119, 119, 119)');assert.equal(await button.evaluate(n=>getComputedStyle(n).cursor),'not-allowed');
+      assert.equal(await button.evaluate(n=>getComputedStyle(n).transitionDuration),'0s');
+      await preview.close();assert.deepEqual(errors,[]);console.log('Manual buttons: state editing, undo/redo, hover, pressed, keyboard focus, disabled and reduced motion passed');return;
+    }
     if(process.env.WEBWORKS_FORMS_ONLY){
       const setup=await page.evaluate(()=>{
         State.getActivePage().elements={};

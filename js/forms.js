@@ -362,6 +362,9 @@
         btn.setAttribute('data-sv-link-url', el.linkUrl);
         btn.setAttribute('data-sv-link-target', el.linkTarget || (el.openInNewTab === false ? '_self' : '_blank'));
       }
+      const stateClass = 'more-button-' + String(el.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      btn.classList.add(stateClass);
+      const style = document.createElement('style'); style.textContent = buttonStateCSS('.' + stateClass, el); container.appendChild(style);
       container.appendChild(btn);
     },
 
@@ -492,6 +495,25 @@
     }
   }
 
+  function stateColor(value) {
+    return typeof value === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(value) ? value : '';
+  }
+
+  function buttonStateCSS(selector, el) {
+    const lines = [selector + '{transition:background-color 120ms ease,color 120ms ease;}',
+      selector + ':focus-visible{outline:2px solid #6d4aff !important;outline-offset:3px;}',
+      selector + ':disabled{cursor:not-allowed;opacity:.55;}'];
+    const selectors = {hover: ':hover:not(:disabled)', focus: ':focus-visible:not(:disabled)', active: ':active:not(:disabled)', disabled: ':disabled'};
+    Object.keys(selectors).forEach(function (state) {
+      const values = (el.buttonStates || {})[state] || {}, rules = [];
+      if (stateColor(values.fill)) rules.push('background:' + values.fill + ' !important');
+      if (stateColor(values.color)) rules.push('color:' + values.color + ' !important');
+      if (rules.length) lines.push(selector + selectors[state] + '{' + rules.join(';') + ';}');
+    });
+    lines.push('@media(prefers-reduced-motion:reduce){' + selector + '{transition:none;}}');
+    return lines.join('\n');
+  }
+
   function exportFieldCSS(className, el) {
     const r = el.cornerRadius != null ? el.cornerRadius : (el.borderRadius || 6);
     const lines = [
@@ -509,6 +531,7 @@
       '.' + className + ' button { cursor: pointer; font-weight: 500; }',
     ];
     if (el.type === 'form-button') {
+      lines.push(buttonStateCSS('.' + className + ' button', el));
       const variant = el.variant || 'primary';
       const bg = el.fill || (variant === 'primary' ? '#4f46e5' : '#f3f4f6');
       const fg = el.color || (variant === 'primary' ? '#ffffff' : '#111827');
@@ -632,6 +655,14 @@
 
     if (el.type === 'form-button') {
       html += row('Label', '<input class="prop-input" id="form-prop-btn-label" type="text" value="' + esc(el.label || el.text || '') + '" />');
+      html += '<details id="form-button-states"><summary style="font-size:12px;cursor:pointer;margin:8px 0;">Interaction appearances</summary>';
+      [['hover','Hover'],['active','Pressed'],['focus','Keyboard focus'],['disabled','Disabled']].forEach(function (pair) {
+        const values = (el.buttonStates || {})[pair[0]] || {};
+        ['fill','color'].forEach(function (key) {
+          html += row(pair[1] + (key === 'fill' ? ' background' : ' text'), '<input class="prop-input" id="form-state-' + pair[0] + '-' + key + '" value="' + esc(values[key] || '') + '" placeholder="Inherit · #3366ff" />');
+        });
+      });
+      html += '<p style="font-size:11px;color:var(--color-text-secondary);">Leave blank to inherit. Test hover, press and Tab focus in Preview.</p></details>';
       html += row('Button type', '<select class="prop-select" id="form-prop-btn-type"><option value="button"' + ((el.buttonType || 'button') === 'button' ? ' selected' : '') + '>button (generic / link)</option><option value="submit"' + (el.buttonType === 'submit' ? ' selected' : '') + '>submit</option><option value="reset"' + (el.buttonType === 'reset' ? ' selected' : '') + '>reset</option></select>');
       if ((el.buttonType || 'button') === 'button') {
         html += row('Link URL', '<input class="prop-input" id="form-prop-link-url" type="url" value="' + esc(el.linkUrl || '') + '" placeholder="https://example.com" />');
@@ -721,6 +752,19 @@
     });
     bind('#form-prop-checked', function () {
       patch({ checked: body.querySelector('#form-prop-checked').checked });
+    });
+    ['hover','active','focus','disabled'].forEach(function (state) {
+      ['fill','color'].forEach(function (key) {
+        bind('#form-state-' + state + '-' + key, function () {
+          const node = body.querySelector('#form-state-' + state + '-' + key), value = node.value.trim();
+          node.setCustomValidity(value && !stateColor(value) ? 'Use a hex color such as #3366ff, or leave blank.' : '');
+          if (!node.reportValidity()) return;
+          const current = State.getElement(id), states = JSON.parse(JSON.stringify(current.buttonStates || {}));
+          if (((states[state] || {})[key] || '') === value) return;
+          states[state] = Object.assign({}, states[state], { [key]: value });
+          patch({ buttonStates: states });
+        });
+      });
     });
     bind('#form-prop-btn-label', function () {
       const v = body.querySelector('#form-prop-btn-label').value;

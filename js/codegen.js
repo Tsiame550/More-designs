@@ -586,6 +586,7 @@ const CodeGen = (function () {
 
     css += `.${name} {\n${cssLines.map(l => '  ' + l).join('\n')}\n}`;
 
+    if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) css += '\n' + Forms.exportFieldCSS(name, el);
     if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
     if (el.type === 'video') css += '\n\n' + _videoFillRule(name, el);
     if (el.type === 'lottie') {
@@ -1050,6 +1051,7 @@ const CodeGen = (function () {
     const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
     css += `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
 
+    if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) css += '\n' + Forms.exportFieldCSS(name, el);
     if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
     if (el.type === 'video') css += '\n\n' + _videoFillRule(name, el);
 
