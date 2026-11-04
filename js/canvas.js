@@ -3610,35 +3610,8 @@ const Canvas = (function () {
       else if (State.deletePage) State.deletePage(active.id);
       return;
     }
-    if (action === 'paste' && !id) {
-      if (_clipboard && _clipboard.length) {
-        State.pushHistory();
-        State.pauseHistory();
-        _clipboard.forEach(src => {
-          const props = Object.assign({}, src, {
-            id: undefined,
-            x: (src.x || 0) + 20,
-            y: (src.y || 0) + 20
-          });
-          State.addElement(props);
-        });
-        State.resumeHistory();
-        renderAll();
-        if (typeof UI !== 'undefined') UI.showToast('Pasted');
-      } else if (typeof UI !== 'undefined') {
-        UI.showToast('Nothing to paste');
-      }
-      return;
-    }
-    if (action === 'delete' && !id && htmlDelete) {
-      const iframe = document.getElementById('canvas-passthrough');
-      if (iframe && iframe.contentWindow) {
-        if (State.pushHistory) State.pushHistory();
-        iframe.contentWindow.postMessage({ type: 'more:html-delete-selected' }, '*');
-        if (typeof UI !== 'undefined') UI.showToast('Deleted');
-      }
-      return;
-    }
+    if (action === 'paste-in-place') { _pasteFromClipboard(true); return; }
+    if (action === 'paste' && !id) { _pasteFromClipboard(); return; }
     if (!id) return;
 
     switch (action) {
@@ -3646,36 +3619,22 @@ const Canvas = (function () {
         State.deleteElement(id);
         UI.showToast('Element deleted');
         break;
-      case 'duplicate':
-        const copy = State.duplicateElement(id);
-        if (copy) { selectElement(copy.id); UI.showToast('Element duplicated'); }
+      case 'duplicate': {
+        const ids = State.getSelectedIds().includes(id) ? State.getSelectedIds() : [id];
+        const copies = State.duplicateElements(ids);
+        if (copies.length) { State.setSelectedIds(copies.map(el => el.id)); _syncSelectionHighlight(); renderAll(); UI.showToast('Selection duplicated'); }
+      }
         break;
       case 'copy': {
         // Respect multi-selection — copy all selected elements, fall back to right-clicked one
         const copyIds = State.getSelectedIds();
         const toCopy = copyIds.length > 0 ? copyIds : [id];
-        _clipboard = toCopy.map(cid => JSON.parse(JSON.stringify(State.getElement(cid)))).filter(Boolean);
-        // Also write labels to system clipboard for cross-tab awareness
-        try { navigator.clipboard?.writeText(_clipboard.map(e => e.label).join(', ')); } catch(_) {}
+        _copySelection(toCopy);
         UI.showToast(_clipboard.length > 1 ? `Copied ${_clipboard.length} elements` : 'Copied');
         break;
       }
       case 'paste':
-        if (_clipboard && _clipboard.length) {
-          const newIds = [];
-          _clipboard.forEach(src => {
-            const p = State.addElement({ ...src, id: undefined, x: src.x + 20, y: src.y + 20 });
-            if (p) newIds.push(p.id);
-          });
-          if (newIds.length === 1) {
-            selectElement(newIds[0]);
-          } else if (newIds.length > 1) {
-            State.setSelectedIds(newIds);
-            _syncSelectionHighlight();
-          }
-          renderAll();
-          UI.showToast(newIds.length > 1 ? `Pasted ${newIds.length} elements` : 'Pasted');
-        }
+        _pasteFromClipboard();
         break;
       case 'bring-front': {
         State.moveToFront(id);
@@ -3773,21 +3732,25 @@ const Canvas = (function () {
   }
 
   let _clipboard = [];
+  let _pasteCount = 0;
+  let _clipboardLinks = [];
 
-  function _pasteFromClipboard() {
+  function _copySelection(ids) {
+    _clipboard = ids.map(id => State.getElement(id)).filter(Boolean).map(el => JSON.parse(JSON.stringify(el)));
+    const copied = new Set();
+    function visit(el) { copied.add(el.id); (el.children || []).forEach(visit); }
+    _clipboard.forEach(visit);
+    _clipboardLinks = State.getProtoLinks().filter(link => copied.has(link.sourceId));
+    _pasteCount = 0;
+    try { navigator.clipboard?.writeText(JSON.stringify({ _moreClip: true, items: _clipboard, links: _clipboardLinks }))?.catch(() => {}); } catch (_) {}
+  }
+
+  function _pasteFromClipboard(inPlace = false) {
     if (!_clipboard || !_clipboard.length) return;
-    const newIds = [];
-    _clipboard.forEach(src => {
-      const p = State.addElement({ ...src, id: undefined, x: src.x + 20, y: src.y + 20 });
-      if (p) newIds.push(p.id);
-    });
-    if (newIds.length === 1) {
-      selectElement(newIds[0]);
-    } else if (newIds.length > 1) {
-      State.setSelectedIds(newIds);
-      _syncSelectionHighlight();
-    }
-    if (newIds.length) renderAll();
+    const copies = State.insertCopies(_clipboard, { offset: inPlace ? 0 : 20 * (++_pasteCount), links: _clipboardLinks });
+    if (!copies.length) return;
+    State.setSelectedIds(copies.map(el => el.id));
+    _syncSelectionHighlight(); renderAll();
   }
 
   // ── Marquee (drag-box) select ──────────────────
@@ -5086,7 +5049,7 @@ const Canvas = (function () {
         e.preventDefault();
         const ids = State.getSelectedIds();
         if (ids.length === 0) return;
-        const copies = ids.map(id => State.duplicateElement(id)).filter(Boolean);
+        const copies = State.duplicateElements(ids);
         if (copies.length === 1) {
           selectElement(copies[0].id);
         } else if (copies.length > 1) {
@@ -5131,13 +5094,14 @@ const Canvas = (function () {
       if (ctrl && e.key === 'c') {
         const ids = State.getSelectedIds();
         if (ids.length === 0) return;
-        _clipboard = ids.map(id => JSON.parse(JSON.stringify(State.getElement(id)))).filter(Boolean);
-        // Mirror to system clipboard as JSON so cross-tab paste works
-        try { navigator.clipboard?.writeText(JSON.stringify({ _moreClip: true, items: _clipboard })); } catch(_) {}
+        e.preventDefault();
+        _copySelection(ids);
         UI.showToast(_clipboard.length > 1 ? `Copied ${_clipboard.length} elements` : 'Copied');
         return;
       }
-      if (ctrl && e.key === 'v') {
+      if (ctrl && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        const inPlace = e.shiftKey;
         // Try system clipboard first (handles cross-tab + image paste)
         if (navigator.clipboard?.read) {
           navigator.clipboard.read().then(async items => {
@@ -5178,16 +5142,18 @@ const Canvas = (function () {
                 try {
                   const parsed = JSON.parse(text);
                   if (parsed._moreClip && Array.isArray(parsed.items)) {
+                    if (JSON.stringify(_clipboard) !== JSON.stringify(parsed.items)) _pasteCount = 0;
                     _clipboard = parsed.items;
+                    _clipboardLinks = Array.isArray(parsed.links) ? parsed.links : [];
                   }
                 } catch(_) {}
               }
             }
             // Fall through to internal clipboard paste
-            _pasteFromClipboard();
-          }).catch(() => _pasteFromClipboard());
+            _pasteFromClipboard(inPlace);
+          }).catch(() => _pasteFromClipboard(inPlace));
         } else {
-          _pasteFromClipboard();
+          _pasteFromClipboard(inPlace);
         }
         return;
       }

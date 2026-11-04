@@ -38,6 +38,38 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_COPY_ONLY){
+      const setup=await page.evaluate(()=>{
+        let clipboard='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{clipboard=text;},read:async()=>[{types:['text/plain'],getType:async()=>new Blob([clipboard],{type:'text/plain'})}]}});
+        const form=State.addElement({type:'form-container',formName:'enquiry',x:100,y:100,width:300,height:240});
+        const field=State.addElement({type:'form-input',formRef:'enquiry',fieldLabel:'Your email',helperText:'Work email only',required:true,x:120,y:140,width:250,height:90});
+        const group=State.addElement({type:'group',x:500,y:100,width:200,height:180,children:[{id:'copy-photo',type:'image',x:10,y:20,width:100,height:90,src:'/scripts/fixtures/studio-subject-astronaut.png',imageFit:'contain',imageOffsetX:23}]});
+        State.updateElementSilent(group.id,{customMetadata:{campaign:'Summer'},imageFit:'contain'});
+        State.addProtoLink({sourceId:group.id,action:'scroll',scrollTargetId:form.id});
+        Canvas.renderAll();State.setSelectedIds([form.id,field.id,group.id]);State.markSaved();
+        return {ids:[form.id,field.id,group.id],original:JSON.stringify(State.peekElements()),count:State.getLayerOrder().length,history:State.get('history').past.length};
+      });
+      await page.keyboard.press('Control+d');
+      const copies=await page.evaluate(()=>State.getSelectedIds().map(id=>State.getElement(id)));
+      assert.equal(copies.length,3);assert.equal(copies[0].formName,'enquiry-copy');assert.equal(copies[1].formRef,copies[0].formName);assert.equal(copies[1].helperText,'Work email only');
+      assert.notEqual(copies[2].children[0].id,'copy-photo');assert.equal(copies[2].children[0].imageOffsetX,23);assert.equal(copies[2].customMetadata.campaign,'Summer');assert.equal(copies[2].x,520);
+      const copiedLink=await page.evaluate(id=>State.getProtoLinksFrom(id)[0],copies[2].id);assert.equal(copiedLink.scrollTargetId,copies[0].id);
+      assert.equal(await page.evaluate(()=>State.get('history').past.length),setup.history+1);
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),setup.original);assert.equal(await page.evaluate(()=>State.getProtoLinks().length),1);
+      await page.evaluate(()=>State.redo());assert.equal(await page.evaluate(()=>State.getProtoLinks().length),2);
+      await page.evaluate(ids=>State.setSelectedIds(ids),copies.map(el=>el.id));
+      await page.keyboard.press('Control+c');await page.keyboard.press('Control+Shift+V');
+      await page.waitForFunction(n=>State.getLayerOrder().length===n,setup.count+6);
+      const inPlace=await page.evaluate(()=>State.getSelectedIds().map(id=>State.getElement(id)));
+      assert.equal(inPlace[2].x,copies[2].x);assert.equal(inPlace[2].y,copies[2].y);assert.equal(inPlace[1].formRef,inPlace[0].formName);assert.notEqual(inPlace[0].formName,copies[0].formName);
+      assert.equal(await page.evaluate(id=>State.getProtoLinksFrom(id)[0].scrollTargetId,inPlace[2].id),inPlace[0].id);
+      await page.keyboard.press('Control+v');await page.waitForFunction(n=>State.getLayerOrder().length===n,setup.count+9);
+      assert.equal(await page.evaluate(()=>State.getElement(State.getSelectedIds()[2]).x),copies[2].x+20);
+      await page.keyboard.press('Control+v');await page.waitForFunction(n=>State.getLayerOrder().length===n,setup.count+12);
+      assert.equal(await page.evaluate(()=>State.getElement(State.getSelectedIds()[2]).x),copies[2].x+40);
+      const before=await page.evaluate(()=>State.getLayerOrder().length);await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(()=>State.getLayerOrder().length),before-3);
+      assert.deepEqual(errors,[]);console.log('Copy/paste: atomic multi-duplicate, nested IDs and metadata, form and interaction remapping, undo/redo, paste in place and repeated offsets passed');return;
+    }
     if(process.env.WEBWORKS_SCALE_ONLY){
       const setup=await page.evaluate(()=>{
         const a=State.addElement({type:'text',text:'Scale me',x:100,y:100,width:200,height:80,fontSize:20,borderWidth:2,rotation:30});

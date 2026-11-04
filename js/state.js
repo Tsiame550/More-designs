@@ -809,15 +809,59 @@ const State = (function () {
       this.markDirty();
     },
 
+    insertCopies(items, options = {}) {
+      const sources = (items || []).filter(el => el && typeof el === 'object' && el.type && !el._groupChild);
+      if (!sources.length) return [];
+      const offset = Number.isFinite(options.offset) ? options.offset : 20;
+      const copies = _cloneJson(sources), ids = new Map(), names = new Map();
+      const usedNames = new Set(Object.values(_state.elements).filter(el => el.type === 'form-container').map(el => el.formName || 'form-' + el.id));
+      function allocate(el) {
+        const old = el.id, next = _genId();
+        if (old && !ids.has(old)) ids.set(old, next);
+        el.id = next;
+        delete el._editing;
+        if (!Array.isArray(el.children)) el.children = [];
+        if (!Array.isArray(el.variants)) delete el.variants;
+        if (el.type === 'form-container') {
+          const oldName = el.formName || 'form-' + old;
+          let name = oldName + '-copy', n = 2;
+          while (usedNames.has(name)) name = oldName + '-copy-' + n++;
+          usedNames.add(name); names.set(oldName, name); el.formName = name;
+        }
+        (el.children || []).forEach(allocate);
+      }
+      copies.filter(el => !el.mainId).forEach(allocate);
+      copies.filter(el => el.mainId).forEach(allocate);
+      function remap(el) {
+        if (names.has(el.formRef)) el.formRef = names.get(el.formRef);
+        if (ids.has(el.mainId)) el.mainId = ids.get(el.mainId);
+        if (ids.has(el.parentId)) el.parentId = ids.get(el.parentId);
+        if (el.slots) el.slots = Object.fromEntries(Object.entries(el.slots).map(([key,value]) => [ids.get(key) || key, value]));
+        (el.variants || []).forEach(variant => {
+          if (variant.childOverrides) variant.childOverrides = Object.fromEntries(Object.entries(variant.childOverrides).map(([key,value]) => [ids.get(key) || key, value]));
+        });
+        (el.children || []).forEach(remap);
+      }
+      copies.forEach(el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy'; });
+      const candidateLinks = options.links === undefined ? _state.protoLinks : options.links;
+      const links = _cloneJson(Array.isArray(candidateLinks) ? candidateLinks : []).filter(link => link && typeof link === 'object' && ids.has(link.sourceId)).map(link => {
+        link.id = 'link-' + _genId();
+        ['sourceId','targetFrameId','scrollTargetId'].forEach(key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
+        return link;
+      });
+      this.pushHistory({ includeProtoLinks: links.length > 0 });
+      copies.forEach(el => { _state.elements[el.id] = el; _state.layerOrder.push(el.id); });
+      if (links.length) { _state.protoLinks.push(...links); _notify('protoLinks'); }
+      _notify('elements'); _notify('layerOrder'); this.markDirty();
+      return copies;
+    },
+
+    duplicateElements(ids) {
+      return this.insertCopies((ids || []).map(id => _state.elements[id]).filter(Boolean), { rename: true });
+    },
+
     duplicateElement(id) {
-      const src = _state.elements[id];
-      if (!src) return null;
-      const copy = JSON.parse(JSON.stringify(src));
-      copy.id = _genId();
-      copy.label = src.label + ' Copy';
-      copy.x = src.x + 20;
-      copy.y = src.y + 20;
-      return this.addElement(copy);
+      return this.duplicateElements([id])[0] || null;
     },
 
     // ── Group / Ungroup ───────────────────────────

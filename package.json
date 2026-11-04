@@ -61,6 +61,7 @@
     "test:ai-json": "node scripts/test-ai-json-output.js",
     "test:ai-agent": "node scripts/test-ai-canvas-agent.js && WEBWORKS_AGENT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:ai-workspace": "WEBWORKS_AI_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:manual-copy": "WEBWORKS_COPY_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-scale": "WEBWORKS_SCALE_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-snapping": "WEBWORKS_SNAPPING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-labels": "WEBWORKS_LABELS_ONLY=1 node scripts/test-webworks-shell.js",
