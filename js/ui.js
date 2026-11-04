@@ -1639,6 +1639,7 @@ const UI = (function () {
 
     const cfg = {
       synced:   { text: 'Synced',    dotCls: '',        liveCls: 'synced' },
+      pending:  { text: 'Unsynced', dotCls: 'syncing', liveCls: ''       },
       syncing:  { text: 'Syncing',   dotCls: 'syncing', liveCls: ''       },
       local:    { text: 'Local',     dotCls: 'syncing', liveCls: ''       },
       offline:  { text: 'Offline',   dotCls: 'syncing', liveCls: ''       },
@@ -1647,7 +1648,7 @@ const UI = (function () {
     }[state] || { text: 'Synced', dotCls: '', liveCls: 'synced' };
 
     if (dot)   { dot.className = 'status-sync-dot'; if (cfg.dotCls) dot.classList.add(cfg.dotCls); }
-    if (label) label.textContent = cfg.text;
+    if (label) { label.textContent = cfg.text; label.setAttribute('aria-live', 'polite'); }
     if (live)  { live.className = 'live-sync-indicator'; if (cfg.liveCls) live.classList.add(cfg.liveCls); }
   }
 

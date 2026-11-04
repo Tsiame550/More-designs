@@ -679,7 +679,7 @@ const ApiBridge = (() => {
 
     // When State goes dirty — schedule a cloud push alongside the existing localStorage save
     State.on('isDirty', dirty => {
-      if (dirty && cloudSave._fileId) cloudSave.schedule();
+      if (dirty && cloudSave._fileId) { API.cloudSave.markUnsaved?.(); cloudSave.schedule(); }
     });
 
     // Intercept Ctrl+S to also push to cloud
@@ -755,9 +755,11 @@ const ApiBridge = (() => {
       // 4. Init cloud save + load/create cloud file
       API.cloudSave.init = (fileId, revision) => {
         cloudSave.enable(fileId);
+        clearTimeout(API.cloudSave._timer); API.cloudSave._generation++; API.cloudSave._needsSave=false;
+        API.cloudSave._lastConflict = null; API.cloudSave._retryCount = 0;
         API.cloudSave._fileId  = fileId;
         API.cloudSave._enabled = true;
-        if (revision != null) API.cloudSave.setRevision(revision);
+        API.cloudSave._revision = revision != null ? Number(revision) : null;
       };
 
       // Wait for app to finish booting then hook save + load file

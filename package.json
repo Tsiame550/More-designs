@@ -66,6 +66,7 @@
     "test:brand-kits": "node scripts/test-brand-kits-ui.js",
     "test:history-perf": "node scripts/test-history-perf.js",
     "test:sel-chrome": "node scripts/test-sel-chrome.js",
+    "test:cloud-save": "node scripts/test-cloud-save-recovery.js",
     "test:image-autosave": "node scripts/test-image-autosave.js",
     "test:community": "node scripts/test-community.js",
     "test:media": "node scripts/test-media-library.js",

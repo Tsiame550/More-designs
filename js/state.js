@@ -277,7 +277,9 @@ const State = (function () {
   }
 
   let _dirtyTimer = null;
+  let _editGeneration = 0;
   function _scheduleDirty() {
+    _editGeneration++;
     if (_state.isDirty) return;
     if (_dirtyTimer) return;
     _dirtyTimer = setTimeout(function () {
@@ -1015,7 +1017,10 @@ const State = (function () {
       _notify('protoLinks');
     },
 
+    getEditGeneration() { return _editGeneration; },
+
     markDirty() {
+      _editGeneration++;
       if (_dirtyTimer) { clearTimeout(_dirtyTimer); _dirtyTimer = null; }
       if (!_state.isDirty) { _state.isDirty = true; _notify('isDirty'); }
     },

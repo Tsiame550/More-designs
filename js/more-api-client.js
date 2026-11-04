@@ -247,11 +247,28 @@ const API = (() => {
     _timer:    null,
     _revision: null,
     _lastConflict: null,
+    _generation: 0,
+    _retryCount: 0,
+    _needsSave: false,
+
+    markUnsaved() {
+      cloudSave._generation++; cloudSave._needsSave = true;
+      _setSyncUi(cloudSave._lastConflict ? 'conflict' : navigator.onLine === false ? 'offline' : 'pending');
+    },
+
+    _retry(shareToken) {
+      if (!cloudSave._enabled || cloudSave._lastConflict || cloudSave._retryCount >= 3) return;
+      const delay = Math.min(30000, 2000 * 2 ** cloudSave._retryCount++);
+      clearTimeout(cloudSave._timer);
+      cloudSave._timer = setTimeout(() => cloudSave.push(shareToken), delay);
+    },
 
     init(fileId, revision) {
+      clearTimeout(cloudSave._timer); cloudSave._generation++; cloudSave._needsSave=false;
       cloudSave._fileId  = fileId;
+      cloudSave._lastConflict = null; cloudSave._retryCount = 0;
       cloudSave._enabled = true;
-      if (revision != null) cloudSave._revision = Number(revision);
+      cloudSave._revision = revision != null ? Number(revision) : null;
       console.log('[API] Cloud save enabled for file:', fileId, 'rev=', cloudSave._revision);
     },
 
@@ -265,6 +282,8 @@ const API = (() => {
     },
 
     disable() {
+      clearTimeout(cloudSave._timer);
+      cloudSave._needsSave = false;
       cloudSave._enabled = false;
       cloudSave._fileId  = null;
       cloudSave._revision = null;
@@ -284,38 +303,49 @@ const API = (() => {
     /** Immediate push — call on explicit save (Ctrl+S) */
     async push(shareToken) {
       if (!cloudSave._enabled || !cloudSave._fileId) return null;
-      if (cloudSave._pending) return null; // don't stack concurrent saves
+      if (cloudSave._lastConflict) { _setSyncUi('conflict'); return null; }
+      if (cloudSave._pending) { cloudSave.markUnsaved(); return null; }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        cloudSave._needsSave = true;
         _setSyncUi('offline');
         return null;
       }
 
+      clearTimeout(cloudSave._timer);
       cloudSave._pending = true;
+      const fileId = cloudSave._fileId;
+      let generation, documentGeneration;
       _setSyncUi('syncing');
       const saveBatchId = _newBatchId();
       try {
         // Yield before captureDocument so clicks aren't stuck behind cloud serialize.
         await new Promise(function (r) { setTimeout(r, 0); });
         const data = _gatherState();
+        generation = cloudSave._generation;
+        documentGeneration = typeof State !== 'undefined' ? State.getEditGeneration?.() : null;
         if (cloudSave._revision != null) data.revision = cloudSave._revision;
-        const result = await files.save(cloudSave._fileId, data, shareToken, {
+        const result = await files.save(fileId, data, shareToken, {
           baseVersion: cloudSave._revision,
           saveBatchId,
           clientId: _clientId(),
           thumbnail: false,
         });
+        if (cloudSave._fileId !== fileId || !cloudSave._enabled) return null;
         if (result && result.revision != null) {
           cloudSave._revision = Number(result.revision);
         }
         cloudSave._lastConflict = null;
-        cloudSave._pending = false;
-        _setSyncUi('synced');
+        cloudSave._retryCount = 0;
+        cloudSave._needsSave = generation !== cloudSave._generation || (documentGeneration != null && documentGeneration !== State.getEditGeneration());
+        _setSyncUi(cloudSave._needsSave ? 'pending' : 'synced');
+        if (cloudSave._needsSave) cloudSave.schedulePush(shareToken);
         return result.file?.updated_at || result.updated_at || true;
       } catch (err) {
-        cloudSave._pending = false;
+        if (cloudSave._fileId !== fileId || !cloudSave._enabled) return null;
+        cloudSave._needsSave = true;
         if (err.status === 409 && err.code === 'revision_conflict') {
           cloudSave._lastConflict = err;
-          if (err.revision != null) cloudSave._revision = Number(err.revision);
+          // Keep the base revision; never silently overwrite a conflicting server edit.
           _setSyncUi('conflict');
           console.warn('[API] Cloud save conflict — reload to merge. server rev=', err.revision);
           return null;
@@ -325,11 +355,18 @@ const API = (() => {
         } else {
           _setSyncUi('error');
         }
+        if (!err.status || err.status >= 500 || err.status === 429) cloudSave._retry(shareToken);
         console.error('[API] Cloud save failed:', err.message);
         return null;
+      } finally {
+        cloudSave._pending = false;
       }
     },
   };
+
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('online', () => {
+    if (cloudSave._needsSave && !cloudSave._lastConflict) { cloudSave._retryCount=0; cloudSave.schedulePush(); }
+  });
 
   function _gatherState() {
     if (typeof State === 'undefined') return { version: 3, pages: [], elements: {}, layerOrder: [] };
