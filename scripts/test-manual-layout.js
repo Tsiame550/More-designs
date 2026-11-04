@@ -10,4 +10,6 @@ const space=layout(container([{id:'a',width:100,height:40},{id:'b',width:100,hei
 const evenly=layout(container([{id:'a',width:100,height:40},{id:'b',width:100,height:40}],{justify:'space-evenly'}));assert.ok(Math.abs(evenly[0].x-(10+260/3))<0.01);
 const column=layout(container([{id:'a',width:100,height:40},{id:'b',width:100,height:40,alSizing:'fill',alCounterSizing:'stretch'}],{direction:'column'}));assert.equal(column[1].y,70);assert.equal(column[1].height,120);assert.equal(column[1].width,480);
 const hidden=layout(container([{id:'a',width:100,height:40,visible:false},{id:'b',width:100,height:40}]));assert.equal(hidden[1].x,10);
+const grid=layout(container([{id:'a',width:100,height:40,alSizing:'fill'},{id:'b',width:100,height:60,alSizing:'fill'},{id:'c',width:100,height:40,alSizing:'fill'},{id:'d',width:100,height:50,alSizing:'fill'}],{direction:'grid',columns:3}));assert.ok(Math.abs(grid[0].width-440/3)<0.001);assert.equal(grid[3].x,10);assert.equal(grid[3].y,90);
+const hiddenGrid=layout(container([{id:'a',visible:false,width:100,height:40},{id:'b',width:100,height:40,alSizing:'fill'}],{direction:'grid',columns:2}));assert.equal(hiddenGrid[1].x,10);assert.equal(hiddenGrid[1].width,230);
 console.log('Manual layout solver: rows, columns, fill/stretch, wrapping, space-between and hidden children passed');

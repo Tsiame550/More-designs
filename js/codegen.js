@@ -130,6 +130,12 @@ const CodeGen = (function () {
       (el.type === 'group' || el.type === 'frame' || el.type === 'component'));
   }
 
+  function _gridCSS(al) {
+    return ['display: grid;','grid-template-columns: repeat('+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+', minmax(0, 1fr));','grid-auto-rows: max-content;','align-content: start;'];
+  }
+  function _gridChildCSS(child,al) {
+    return ['position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.alCounterSizing==='stretch'?'100%':px(child.height))+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
+  }
   function _childAutoLayout(el) {
     return el && el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
   }
@@ -202,6 +208,7 @@ const CodeGen = (function () {
           lines.push(`width: ${px(child.width)};`);
         }
         lines.push(`flex-shrink: 0;`);
+        if(parentAL.direction==='grid')lines.push(..._gridChildCSS(child,parentAL));
       } else {
         // Freehand child — absolute, relative to its own group's box
         // Breakpoint rules override these desktop declarations.
@@ -216,7 +223,7 @@ const CodeGen = (function () {
         // The nested group is itself a container — give it its own flex
         // rules (mirrors the top-level group container CSS in cssBlocks).
         if (childAL) {
-          lines.push(`display: flex;`);
+          lines.push(...(childAL.direction==='grid'?_gridCSS(childAL):['display: flex;']));
           const dir = childAL.direction || 'row';
           if (dir === 'column')   lines.push(`flex-direction: column;`);
           if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
@@ -385,7 +392,7 @@ const CodeGen = (function () {
 
     // Display
     if (al) {
-      lines.push(`display: flex;`);
+      lines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']));
       const dir = al.direction || 'row';
       if (dir === 'column')   lines.push(`flex-direction: column;`);
       if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
@@ -898,7 +905,7 @@ const CodeGen = (function () {
       // Container CSS
       const containerLines = [];
       if (al) {
-        containerLines.push(`  display: flex;`);
+        containerLines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']).map(line=>'  '+line));
         if (alDir === 'column')   containerLines.push(`  flex-direction: column;`);
         if (alDir === 'row-wrap') containerLines.push(`  flex-wrap: wrap;`);
         if (al.gap)               containerLines.push(`  gap: ${px(al.gap)};`);
@@ -967,6 +974,7 @@ const CodeGen = (function () {
           lines.push(`  height: ${px(child.height)};`);
         }
 
+        if(al?.direction==='grid')lines.push(..._gridChildCSS(child,al).map(line=>'  '+line));
         const cf = fillCSS(child);
         if (cf && cf !== 'transparent') lines.push(`  background: ${cf};`);
         if (child.type === 'ellipse') lines.push(`  border-radius: 50%;`);
@@ -1629,10 +1637,11 @@ ${linkJS}` : base;
       // Auto-fit produces the same geometry the canvas shows; manual overrides win.
       const auto = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
         ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
-      function emit(el, derived, name, parentWidth) {
+      function emit(el, derived, name, parentWidth, parentLayout) {
         const manual = el.responsive && el.responsive[bp.id];
         const ov = Object.assign({}, derived, manual);
         const lines = [];
+        if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
         const fullBleed = ov.width != null && ov.width >= parentWidth - 1;
         if (fullBleed) lines.push('width: 100%;', 'left: 0;');
@@ -1651,7 +1660,7 @@ ${linkJS}` : base;
         if (_isNestingContainer(el)) (el.children || []).forEach((child, index) => {
           const children=ov.children || [];
           const patch=children.find(candidate=>candidate.id===child.id) || children[index];
-          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth);
+          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,el.autoLayout);
         });
       }
       Object.values(elements).forEach(el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
@@ -1970,7 +1979,7 @@ ${fitBoot}
           // Auto-layout frames live in document flow — no canvas coordinates needed.
           // Freehand elements keep their absolute position inside the artboard.
           const posBlock = isAL
-            ? `\n\n/* Auto-layout frame — flows in document order */\n.${name} { display: flex; }`
+            ? `\n\n/* Auto-layout frame — flows in document order */\n.${name} { display: ${el.autoLayout.direction==='grid'?'grid':'flex'}; }`
             : `\n\n/* Freehand position — place inside a position:relative artboard */\n.${name} { position: absolute; left: ${el.x}px; top: ${el.y}px; }`;
           return generateCSS(el, opts) + posBlock;
         });

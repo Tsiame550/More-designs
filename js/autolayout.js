@@ -43,6 +43,22 @@ const AutoLayout = (function () {
     const available=Math.max(0,(row?parent.width-left-right:parent.height-top-bottom));
     const crossAvailable=Math.max(0,row?parent.height-top-bottom:parent.width-left-right);
     const children=(parent.children||[]).map(c=>({...c}));
+    if(al.direction==='grid'){
+      const columns=Math.max(1,Math.min(12,Math.round(+al.columns||3))),cell=Math.max(0,(parent.width-left-right-gap*(columns-1))/columns);
+      const visible=children.filter(child=>child.visible!==false);let y=top;
+      for(let start=0;start<visible.length;start+=columns){
+        const items=visible.slice(start,start+columns),height=Math.max(0,...items.map(child=>+child.height||0));
+        items.forEach((child,index)=>{
+          const width=child.alSizing==='fill'?cell:child.width;
+          const justify=al.justify==='center'?(cell-width)/2:al.justify==='flex-end'?cell-width:0;
+          const h=child.alCounterSizing==='stretch'?height:child.height;
+          const offset=al.align==='center'?(height-h)/2:al.align==='flex-end'?height-h:0;
+          Object.assign(child,{x:left+index*(cell+gap)+justify,y:y+offset,width,height:h});
+          if(child.autoLayout?.enabled)child.children=layoutChildren(child);
+        });y+=height+gap;
+      }
+      return children;
+    }
     const lines=[];let line=[],used=0;
     for(const child of children){
       if(child.visible===false)continue;
@@ -137,7 +153,9 @@ const AutoLayout = (function () {
       ? 'space-between'
       : (al.justify || 'flex-start');
 
-    innerEl.style.display        = 'flex';
+    innerEl.style.display        = dir==='grid'?'grid':'flex';
+    innerEl.style.gridTemplateColumns = dir==='grid'?'repeat('+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+',minmax(0,1fr))':'';
+    innerEl.style.gridAutoRows = dir==='grid'?'max-content':'';
     innerEl.style.flexDirection  = dir === 'column' ? 'column' : 'row';
     innerEl.style.flexWrap       = dir === 'row-wrap' ? 'wrap' : 'nowrap';
     innerEl.style.alignContent   = 'flex-start';
@@ -154,6 +172,7 @@ const AutoLayout = (function () {
 
   function _clearContainerStyles(innerEl) {
     innerEl.style.display        = '';
+    innerEl.style.gridTemplateColumns='';innerEl.style.gridAutoRows='';
     innerEl.style.flexDirection  = '';
     innerEl.style.flexWrap       = '';
     innerEl.style.alignContent   = '';
@@ -196,6 +215,14 @@ const AutoLayout = (function () {
     childDom.style.top      = '';
     childDom.style.flexShrink = '0';
 
+    if(dir==='grid'){
+      childDom.style.flexGrow='0';childDom.style.flexBasis='auto';childDom.style.minWidth='0';
+      childDom.style.width=sizing==='fill'?'100%':sizing==='hug'?'fit-content':child.width+'px';
+      childDom.style.height=counterSz==='stretch'?'100%':child.height+'px';
+      childDom.style.justifySelf=al.justify==='center'?'center':al.justify==='flex-end'?'end':'start';
+      childDom.style.alignSelf=al.align==='center'?'center':al.align==='flex-end'?'end':'start';return;
+    }
+    childDom.style.justifySelf='';
     // Main-axis sizing
     if (sizing === 'fill') {
       childDom.style.flexGrow  = '1';
@@ -260,7 +287,7 @@ const AutoLayout = (function () {
       State.notifyElements(); State.markDirty(); return;
     }
 
-    if(dir==='row-wrap'){
+    if(dir==='row-wrap'||dir==='grid'){
       const laid=layoutChildren(el).filter(child=>child.visible!==false);
       const height=Math.max(1,...laid.map(child=>child.y+child.height))+ (pad.bottom||0);
       State.updateElementSilent(elId,{height}); State.notifyElements();State.markDirty();return;
@@ -453,6 +480,8 @@ const AutoLayout = (function () {
     if (!el) return;
     const section = document.getElementById('prop-section-autolayout');
     if (!section) return;
+    if(document.activeElement?.id==='al-grid-columns' && section.contains(document.activeElement) && section.dataset.layoutElement===el.id)return;
+    section.dataset.layoutElement=el.id;
 
     const al    = el.autoLayout || null;
     const isOn  = !!(al && al.enabled);
@@ -507,8 +536,11 @@ const AutoLayout = (function () {
             ${dirBtn('row',     '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M15 7l5 5-5 5"/></svg>', 'Horizontal')}
             ${dirBtn('column',  '<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M7 15l5 5 5-5"/></svg>', 'Vertical')}
             ${dirBtn('row-wrap','<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>', 'Wrap')}
+            ${dirBtn('grid','<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor"><rect x="1" y="1" width="5" height="5"/><rect x="8" y="1" width="5" height="5"/><rect x="1" y="8" width="5" height="5"/><rect x="8" y="8" width="5" height="5"/></svg>','Grid')}
           </div>
         </div>
+
+        ${dir==='grid'?'<label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:8px;">Columns<input id="al-grid-columns" type="number" min="1" max="12" value="'+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+'" style="width:56px;font-size:11px;"></label>':''}
 
         <!-- Spacing mode -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -728,6 +760,10 @@ const AutoLayout = (function () {
       });
     }
 
+    const gridColumns=section.querySelector('#al-grid-columns');
+    gridColumns?.addEventListener('input',event=>{const columns=Math.max(1,Math.min(12,Math.round(+event.target.value||1)));if(State.getElement(elId)?.autoLayout?.columns!==columns)patch(elId,{columns});});
+    gridColumns?.addEventListener('change',event=>{event.target.value=State.getElement(elId)?.autoLayout?.columns||3;});
+
     // Gap
     const gapInput = section.querySelector('#al-gap');
     if (gapInput) {
@@ -827,12 +863,13 @@ const AutoLayout = (function () {
       const showAL = (type === 'frame' || type === 'rect' || type === 'group' || type === 'component');
       if (showAL) {
         // Small delay to let panel.js show the section first
-        setTimeout(() => renderPanel(State.getElement(id)), 0);
+        setTimeout(() => {if(State.get('selectedElementId')===id && document.activeElement?.id!=='al-grid-columns')renderPanel(State.getElement(id));}, 0);
       }
     });
 
     // Also re-render when elements change (e.g. hug recalculates)
     State.on('elements', () => {
+      if(document.activeElement?.id==='al-grid-columns')return;
       const id = State.get('selectedElementId');
       if (!id) return;
       const el = State.getElement(id);

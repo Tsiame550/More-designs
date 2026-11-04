@@ -4,9 +4,9 @@ Select at least two unlocked, top-level elements and press **Shift+A**, or use *
 
 With the new frame selected, use the Auto layout section of the properties inspector:
 
-- Horizontal, Vertical or Wrap sets the flow direction.
+- Horizontal, Vertical, Wrap or Grid sets the layout. Grid adds a 1–12 Columns control.
 - Gap and four-sided padding control spacing.
-- Fixed keeps the frame dimensions; Hug sizes it to its visible children. For Wrap, Hug retains the width constraint and grows the height to fit rows.
+- Fixed keeps the frame dimensions; Hug sizes it to its visible children. For Wrap and Grid, Hug retains the width constraint and grows the height to fit rows.
 - Child Fixed and Fill settings control main-axis space; Stretch fills the cross-axis. Existing Hug settings remain available.
 - Packed, Space between and the justify/alignment settings position children.
 - Child order controls move children earlier or later in the stack.
@@ -15,6 +15,6 @@ The numeric child geometry is refreshed on container edits/resizing and element 
 
 To move existing top-level layers into a container, open Layers and drag a layer onto a frame, group or component row. Dragging a selected layer moves the selection together. The container highlights during the drop. Freehand containers retain the moved layers’ world position/rotation; auto-layout containers arrange them using their flow. The operation preserves IDs and style properties and is one undo step.
 
-Select a container to access its Contents/Children list under Auto layout. Each child has Move out, which returns it to the page at its world position, including when the parent is rotated. Locked objects/ancestors, button containers, cycles and group-editing promotions are protected. Moving between containers is possible by moving a child out and dragging it into the destination. CSS Grid and a fully expanded nested Layers tree remain separate improvements.
+Select a container to access its Contents/Children list under Auto layout. Each child has Move out, which returns it to the page at its world position, including when the parent is rotated. Locked objects/ancestors, button containers, cycles and group-editing promotions are protected. Moving between containers is possible by moving a child out and dragging it into the destination. Grid uses equal-width CSS tracks; child Fill occupies its cell while Fixed preserves its width. Gap, padding and child order apply to the grid. Existing breakpoint auto-fit derives smaller-screen geometry, which export preserves. Column spans, explicit track sizing and a fully expanded nested Layers tree remain separate improvements.
 
 Validation: `npm run test:manual-nesting` covers real layer dragging, extraction, rotated transforms, locks/cycles, stack flow and atomic undo. `npm run test:manual-layout` checks the solver and real browser shortcut, nesting, reading order, fill sizing, padding/gap, exported positions, wrap height and undo.
