@@ -15,6 +15,7 @@ const PanelLayers = (function () {
   // ── Virtual scroll state ─────────────────────────────────────────────────
   const _LAYER_ROW_H   = 28;   // must match .layer-item { height: 28px } in CSS
   const _LAYER_OVERSCAN = 10;  // extra rows to render above/below viewport
+  let _dragLayerIds = [];
   let _vsDesired       = [];   // full ordered id list (source of truth)
   let _vsScrollBound   = false;
   let _lastLayerOrderStr = '';
@@ -23,6 +24,11 @@ const PanelLayers = (function () {
   function _bindVirtualScroll(list) {
     if (_vsScrollBound) return;
     _vsScrollBound = true;
+    const clearDrop=()=>list.querySelectorAll('[data-drop-container]').forEach(row=>{delete row.dataset.dropContainer;row.style.outline='';});
+    list.addEventListener('dragstart',event=>{const row=event.target.closest('[data-layer-id]'),el=row&&State.getElement(row.dataset.layerId);if(!el||el.locked){event.preventDefault();return;}const selected=State.getSelectedIds();_dragLayerIds=selected.includes(el.id)?selected:[el.id];event.dataTransfer.setData('application/x-more-layers',JSON.stringify(_dragLayerIds));event.dataTransfer.effectAllowed='move';});
+    list.addEventListener('dragover',event=>{const row=event.target.closest('[data-layer-id]'),el=row&&State.getElement(row.dataset.layerId);if(!_dragLayerIds.length||!el||el.locked||el.buttonType||!['frame','group','component'].includes(el.type))return;event.preventDefault();event.dataTransfer.dropEffect='move';clearDrop();row.dataset.dropContainer='1';row.style.outline='2px solid var(--color-primary,#7253c9)';});
+    list.addEventListener('drop',event=>{const row=event.target.closest('[data-layer-id]');if(!row||!_dragLayerIds.length)return;event.preventDefault();const result=AutoLayout.reparent(_dragLayerIds,row.dataset.layerId);clearDrop();_dragLayerIds=[];UI.showToast(result.ok?'Moved into container':result.error);});
+    list.addEventListener('dragend',()=>{clearDrop();_dragLayerIds=[];});
     list.addEventListener('scroll', () => {
       _flushVirtualRows(list);
     }, { passive: true });
@@ -133,6 +139,8 @@ const PanelLayers = (function () {
         if (labelSpan && labelSpan.textContent !== el.label) labelSpan.textContent = el.label;
       }
 
+      li.draggable = !isLocked;
+      li.title = 'Drag onto a container layer to move inside';
       li.classList.toggle('selected', isSelected);
     }
 

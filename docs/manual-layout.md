@@ -13,6 +13,8 @@ With the new frame selected, use the Auto layout section of the properties inspe
 
 The numeric child geometry is refreshed on container edits/resizing and element notifications, so the 2D canvas, nested hit targets and flex HTML export use consistent positions. Disabling auto layout retains the calculated child positions as freehand positions. Hidden children do not consume layout space. Locked selections cannot be wrapped.
 
-This update covers stacks and true nesting when wrapping a selection. It does not add CSS Grid or drag-to-reparent existing nested layers; those remain separate manual-workflow improvements.
+To move existing top-level layers into a container, open Layers and drag a layer onto a frame, group or component row. Dragging a selected layer moves the selection together. The container highlights during the drop. Freehand containers retain the moved layers’ world position/rotation; auto-layout containers arrange them using their flow. The operation preserves IDs and style properties and is one undo step.
 
-Validation: `npm run test:manual-layout` checks the solver and real browser shortcut, nesting, reading order, fill sizing, padding/gap, exported positions, wrap height and undo.
+Select a container to access its Contents/Children list under Auto layout. Each child has Move out, which returns it to the page at its world position, including when the parent is rotated. Locked objects/ancestors, button containers, cycles and group-editing promotions are protected. Moving between containers is possible by moving a child out and dragging it into the destination. CSS Grid and a fully expanded nested Layers tree remain separate improvements.
+
+Validation: `npm run test:manual-nesting` covers real layer dragging, extraction, rotated transforms, locks/cycles, stack flow and atomic undo. `npm run test:manual-layout` checks the solver and real browser shortcut, nesting, reading order, fill sizing, padding/gap, exported positions, wrap height and undo.

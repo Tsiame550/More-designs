@@ -87,6 +87,33 @@ const AutoLayout = (function () {
     return group;
   }
 
+  function reparent(ids, parentId) {
+    if(State.getActiveGroupId?.())return {ok:false,error:'Exit group editing before moving layers'};
+    if(State.get('rawPageHtml'))return {ok:false,error:'Use the HTML editor to change this page structure'};
+    const elements=State.getAllElements(),order=State.getLayerOrder(),rows=[];
+    const walk=(nodes,ancestors=[])=>nodes.forEach(node=>{rows.push({node,ancestors});walk(node.children||[],[...ancestors,node]);});walk(Object.values(elements));
+    if(!Array.isArray(ids)||!ids.length||ids.some(id=>rows.filter(row=>row.node.id===id).length!==1))return {ok:false,error:'The selected layers could not be identified uniquely'};
+    const wanted=new Set(ids),sources=rows.filter(row=>wanted.has(row.node.id)&&!row.ancestors.some(parent=>wanted.has(parent.id)));
+    const destination=parentId?rows.find(row=>row.node.id===parentId):null;
+    if(!sources.length||sources.some(row=>row.node._groupChild||row.node.locked||row.ancestors.some(parent=>parent.locked)))return {ok:false,error:'Select unlocked layers to move'};
+    if(parentId&&(!destination||!['frame','group','component'].includes(destination.node.type)||destination.node.buttonType||destination.node.locked||destination.ancestors.some(parent=>parent.locked)))return {ok:false,error:'Choose an unlocked container'};
+    if(destination&&sources.some(row=>row.node.id===parentId||destination.ancestors.some(parent=>parent.id===row.node.id)))return {ok:false,error:'A container cannot be moved into itself or its descendants'};
+    if(sources.every(row=>row.ancestors.at(-1)?.id===(parentId||undefined)))return {ok:false,error:'Those layers are already in this container'};
+    const rotate=(x,y,degrees)=>{const rad=degrees*Math.PI/180;return {x:x*Math.cos(rad)-y*Math.sin(rad),y:x*Math.sin(rad)+y*Math.cos(rad)};};
+    const pose=row=>{let x=row.node.x+row.node.width/2,y=row.node.y+row.node.height/2,angle=+row.node.rotation||0;for(const parent of [...row.ancestors].reverse()){const p=rotate(x-parent.width/2,y-parent.height/2,+parent.rotation||0);x=parent.x+parent.width/2+p.x;y=parent.y+parent.height/2+p.y;angle+=+parent.rotation||0;}return {x,y,angle};};
+    const targetPose=destination?pose(destination):null;
+    for(const source of sources){
+      const world=pose(source),node=source.node,parent=source.ancestors.at(-1);
+      if(parent)parent.children=parent.children.filter(child=>child.id!==node.id);else delete elements[node.id];
+      const index=order.indexOf(node.id);if(index>=0)order.splice(index,1);
+      if(destination){const local=rotate(world.x-targetPose.x,world.y-targetPose.y,-targetPose.angle);node.x=local.x+destination.node.width/2-node.width/2;node.y=local.y+destination.node.height/2-node.height/2;node.rotation=world.angle-targetPose.angle;destination.node.children=destination.node.children||[];destination.node.children.push(node);}
+      else{node.x=world.x-node.width/2;node.y=world.y-node.height/2;node.rotation=world.angle;node.alSizing='fixed';node.alCounterSizing='fixed';elements[node.id]=node;order.push(node.id);}
+    }
+    State.pushHistory();State.runWithoutHistory(()=>{State.set('elements',elements);State.set('layerOrder',order);State.markDirty();State.setSelectedIds(destination?[destination.node.id]:sources.map(row=>row.node.id));});
+    Canvas.renderAll();Panel.rebuildLayers?.();
+    return {ok:true,ids:sources.map(row=>row.node.id)};
+  }
+
   // ─── Apply flex styles to a container's inner element ───────────
   /**
    * Core CSS application. Called from canvas.js _applyAutoLayout.
@@ -548,6 +575,8 @@ const AutoLayout = (function () {
       </div>`;
     }
 
+    if(!isOn && el.children?.length)html+='<div style="margin-top:8px;font-size:11px;">Contents'+el.children.map(child=>'<div style="display:flex;gap:8px;align-items:center;margin-top:6px;"><span style="flex:1;">'+_esc(child.label||child.type)+'</span><button type="button" class="al-child-extract-btn" data-child-id="'+_esc(child.id)+'" title="Move to page">Move out</button></div>').join('')+'</div>';
+
     // Replace section contents
     section.innerHTML = html;
     _bindPanelEvents(el);
@@ -633,6 +662,7 @@ const AutoLayout = (function () {
             <polyline points="6 9 12 15 18 9"/>
           </svg>
         </button>
+        <button type="button" class="al-child-extract-btn" data-child-id="${child.id}" title="Move to page" aria-label="Move ${_esc(child.label||child.type)} to page" style="font-size:10px;border:1px solid var(--color-border);border-radius:3px;background:var(--color-surface);cursor:pointer;">Move out</button>
       </div>`;
     }).join('');
 
@@ -650,6 +680,8 @@ const AutoLayout = (function () {
     const section = document.getElementById('prop-section-autolayout');
     if (!section) return;
     const elId = el.id;
+
+    section.querySelectorAll('.al-child-extract-btn').forEach(button=>button.addEventListener('click',()=>{const result=reparent([button.dataset.childId],null);UI.showToast(result.ok?'Moved to page':result.error);}));
 
     // Toggle
     const track = section.querySelector('#al-toggle-track');
@@ -826,7 +858,7 @@ const AutoLayout = (function () {
   // ─── Public API ─────────────────────────────────────────────────
   return {
     init,
-    layoutChildren, syncLayout, wrapSelection,
+    layoutChildren, syncLayout, wrapSelection, reparent,
     applyToContainer,
     applyToChild,
     hugContainer,
