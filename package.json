@@ -61,6 +61,7 @@
     "test:ai-json": "node scripts/test-ai-json-output.js",
     "test:ai-agent": "node scripts/test-ai-canvas-agent.js && WEBWORKS_AGENT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:ai-workspace": "WEBWORKS_AI_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:manual-textstyles": "WEBWORKS_TEXTSTYLES_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-components": "WEBWORKS_COMPONENTS_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-nesting": "WEBWORKS_NESTING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-layout": "node scripts/test-manual-layout.js && WEBWORKS_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",

@@ -1,6 +1,5 @@
 /**
- * textstyles.js — DIAGNOSTIC VERSION
- * If you see a red panel, the file loaded. If blank, file not replaced.
+ * textstyles.js — Reusable typography styles and inline text formatting.
  */
 
 const TextStyles = (() => {
@@ -32,76 +31,58 @@ const TextStyles = (() => {
     return ({100:'Thin',200:'ExLight',300:'Light',400:'Regular',500:'Medium',600:'SemiBold',700:'Bold',800:'ExBold',900:'Black'})[w] || w;
   }
 
-  // ── CRUD ──────────────────────────────────────────────────────────────────
+  const STYLE_KEYS=['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textColor','textAlign','italic','underline','strikethrough','textTransform'];
+  function _rows() {
+    const result=[];const walk=(nodes,locked=false)=>nodes.forEach(node=>{const blocked=locked||node.locked;result.push({node,locked:blocked});walk(node.children||[],blocked);});walk(Object.values(State.peekElements()));return result;
+  }
+  function _commit(change,definitions=false) {
+    State.pushHistory(definitions?{includeTextStyles:true}:undefined);
+    State.runWithoutHistory(change);State.set('textStylesTs',(State.get('textStylesTs')||0)+1);State.notifyElements();State.markDirty();
+    if(typeof Canvas!=='undefined')Canvas.renderAll();
+  }
+  function _styleProps(input) {
+    return Object.fromEntries(Object.entries(input||{}).filter(([key,value])=>value!==undefined&&[...STYLE_KEYS,'name','tags'].includes(key)));
+  }
 
   function createStyle(partial) {
-    partial = partial || {};
-    var styles = _getStyles();
-    var s = Object.assign({}, STYLE_DEFAULTS, { id: _genId(), name: 'Style ' + (styles.length + 1) }, partial);
-    State.set('textStyles', styles.concat([s]));
-    State.set('textStylesTs', Date.now());
-    return s.id;
+    const style={...STYLE_DEFAULTS,..._styleProps(partial),id:_genId(),name:partial?.name||'Style '+(_getStyles().length+1)};
+    _commit(()=>State.set('textStyles',_getStyles().concat([style])),true);return style.id;
   }
-
-  function updateStyle(id, props) {
-    State.set('textStyles', _getStyles().map(function(s){ return s.id===id ? Object.assign({},s,props) : s; }));
-    State.set('textStylesTs', Date.now());
-    // Only push the props that changed to linked elements — don't do a full
-    // applyStyle() which would overwrite manual overrides (e.g. a custom color)
-    var styleProps = ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing',
-      'textColor','textAlign','italic','underline','strikethrough','textTransform'];
-    var changedStyleProps = Object.keys(props).filter(function(k){ return styleProps.indexOf(k) !== -1; });
-    if (changedStyleProps.length) {
-      getUsages(id).forEach(function(el){
-        var update = {};
-        changedStyleProps.forEach(function(k){ update[k] = props[k]; });
-        State.updateElement(el.id, update);
-      });
-    }
+  function updateStyle(id,props) {
+    const original=getStyle(id);if(!original)return;
+    const patch=_styleProps(props),prior=_resolve(original),changed=STYLE_KEYS.filter(key=>key in patch&&patch[key]!==prior[key]);
+    _commit(()=>{
+      State.set('textStyles',_getStyles().map(style=>style.id===id?{...style,...patch}:style));
+      for(const node of getUsages(id))for(const key of changed){
+        // A differing local value is a manual override, so retain it.
+        if(node[key]===undefined||node[key]===prior[key]){node[key]=patch[key];if(key==='textColor')node.preserveTextColor=true;}
+      }
+    },true);
   }
-
   function deleteStyle(id) {
-    State.set('textStyles', _getStyles().filter(function(s){ return s.id!==id; }));
-    Object.values(State.peekElements()).forEach(function(el){
-      if (el.textStyleId===id) State.updateElementSilent(el.id, {textStyleId:null});
-    });
-    State.set('textStylesTs', Date.now());
+    if(!getStyle(id))return;
+    _commit(()=>{State.set('textStyles',_getStyles().filter(style=>style.id!==id));getUsages(id).forEach(node=>node.textStyleId=null);},true);
   }
-
   function duplicateStyle(id) {
-    var src = _getStyles().find(function(s){ return s.id===id; });
-    if (!src) return;
-    var clone = Object.assign({}, src, { id: _genId(), name: src.name + ' Copy' });
-    State.set('textStyles', _getStyles().concat([clone]));
-    State.set('textStylesTs', Date.now());
-    return clone.id;
+    const source=getStyle(id);if(!source)return;
+    return createStyle({...source,name:source.name+' Copy'});
   }
-
-  function getStyle(id)    { return _getStyles().find(function(s){ return s.id===id; }) || null; }
-  function getUsages(sid)  { return Object.values(State.peekElements()).filter(function(el){ return el.textStyleId===sid; }); }
-
-  function applyStyle(elementId, styleId) {
-    var style = getStyle(styleId); if (!style) return;
-    var r = _resolve(style);
-    var el = State.getElement(elementId);
-    var alreadyLinked = el && el.textStyleId === styleId;
-    // If already linked, this is a re-apply — only push style props,
-    // but preserve any per-element overrides the user set manually.
-    // If freshly applying, push everything from the style.
-    if (alreadyLinked) {
-      // Don't overwrite — just mark linked
-      State.updateElement(elementId, { textStyleId: styleId });
-    } else {
-      State.updateElement(elementId, {
-        textStyleId:styleId, fontFamily:r.fontFamily, fontSize:r.fontSize,
-        fontWeight:r.fontWeight, lineHeight:r.lineHeight, letterSpacing:r.letterSpacing,
-        textColor:r.textColor, textAlign:r.textAlign, italic:r.italic,
-        underline:r.underline, strikethrough:r.strikethrough, textTransform:r.textTransform,
-      });
-    }
+  function getStyle(id) {return _getStyles().find(style=>style.id===id)||null;}
+  function getUsages(id) {return _rows().map(row=>row.node).filter(node=>node.textStyleId===id);}
+  function _targets(elementIds) {
+    const ids=new Set(Array.isArray(elementIds)?elementIds:[elementIds]);
+    return _rows().filter(row=>ids.has(row.node.id)&&!row.locked&&(row.node.type==='text'||row.node.text?.trim())).map(row=>row.node);
   }
-
-  function detachStyle(elementId) { State.updateElement(elementId, {textStyleId:null}); }
+  function applyStyle(elementIds,styleId) {
+    const style=getStyle(styleId);if(!style)return;
+    const targets=_targets(elementIds).filter(node=>node.textStyleId!==styleId);if(!targets.length)return;
+    const values=_resolve(style);
+    _commit(()=>targets.forEach(node=>{node.textStyleId=styleId;STYLE_KEYS.forEach(key=>node[key]=values[key]);node.preserveTextColor=true;}));
+  }
+  function detachStyle(elementIds) {
+    const targets=_targets(elementIds).filter(node=>node.textStyleId);if(!targets.length)return;
+    _commit(()=>targets.forEach(node=>node.textStyleId=null));
+  }
 
   function pushOverridesToStyle(elementId) {
     var el = State.getElement(elementId); if (!el||!el.textStyleId) return;
@@ -175,9 +156,9 @@ const TextStyles = (() => {
     var panel = document.getElementById('panel-textstyles');
     if (!panel) { console.warn('[TextStyles] panel-textstyles not found'); return; }
 
-    console.log('[TextStyles] render() called, styles:', _getStyles().length);
 
     var styles = _getStyles();
+    if(_editing&&!styles.some(style=>style.id===_editing))_editing=null;
     var selId  = State.get('selectedElementId');
     var el     = selId ? State.getElement(selId) : null;
 
@@ -410,13 +391,13 @@ const TextStyles = (() => {
       if (searchEl) searchEl.addEventListener('input', function(){ _search=searchEl.value; render(); });
 
       var addBtn = panel.querySelector('#ts-add');
-      if (addBtn) addBtn.addEventListener('click', function(){ _editing=createStyle(); render(); });
+      if (addBtn) addBtn.addEventListener('click', function(){ _editing=createStyle(el&&(el.type==='text'||el.text?.trim())?_styleProps(el):undefined); render(); });
 
       panel.querySelectorAll('.ts-apply').forEach(function(btn){
         btn.addEventListener('click', function(e){
           e.stopPropagation();
           var id=btn.dataset.id;
-          if (el&&el.textStyleId===id) detachStyle(el.id); else if(el) applyStyle(el.id,id);
+          if (el&&el.textStyleId===id) detachStyle(State.getSelectedIds().filter(elementId=>State.getElement(elementId)?.textStyleId===id)); else if(el) applyStyle(State.getSelectedIds(),id);
           render();
           if (window.Canvas) Canvas.renderAll();
           if (window.Panel && el) Panel.populateProperties(State.getElement(el.id));
@@ -541,11 +522,9 @@ const TextStyles = (() => {
   // ── Init ──────────────────────────────────────────────────────────────────
 
   function init() {
-    console.log('[TextStyles] init() called');
 
     if (!State.get('textStyles') || State.get('textStyles').length===0) {
       State.set('textStyles', BUILT_IN_STYLES.map(function(s){ return Object.assign({},STYLE_DEFAULTS,s); }));
-      console.log('[TextStyles] seeded', BUILT_IN_STYLES.length, 'built-in styles');
     } else {
       console.log('[TextStyles] loaded', State.get('textStyles').length, 'existing styles');
     }

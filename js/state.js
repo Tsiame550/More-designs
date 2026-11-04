@@ -256,14 +256,16 @@ const State = (function () {
     return bytes;
   }
 
-  function _snapshotCanvas() {
+  function _snapshotCanvas(opts = {}) {
     const elements = _cloneForHistory(_state.elements) || {};
     const layerOrder = _state.layerOrder.slice();
     const htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
     const rawPageHtml = _state.rawPageHtml ?? null;
-    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml);
+    const textStyles=opts.includeTextStyles?_cloneForHistory(_state.textStyles):undefined;
+    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0);
     return {
       kind: 'canvas',
+      ...(opts.includeTextStyles ? {textStyles} : {}),
       elements,
       layerOrder,
       pageId: _state.activePageId,
@@ -306,6 +308,7 @@ const State = (function () {
 
   function _applySnapshotFields(snap) {
     if (!snap) return;
+    if(Array.isArray(snap.textStyles)){_state.textStyles=_cloneForHistory(snap.textStyles);_state.textStylesTs++;_notify('textStylesTs');}
     // Clone so live edits never mutate a history entry (drag was wiping AI layouts).
     _state.elements   = _cloneForHistory(snap.elements) || {};
     _state.layerOrder = (snap.layerOrder || []).slice();
@@ -1062,7 +1065,7 @@ const State = (function () {
           return;
         }
       }
-      const snap = _snapshotCanvas();
+      const snap = _snapshotCanvas(opts);
       snap._coalesceKey = coalesceKey;
       snap._t = now;
       _state.history.past.push(snap);
@@ -1106,7 +1109,7 @@ const State = (function () {
         if (_state.elements[_state._activeGroupId]) delete _state.elements[_state._activeGroupId]._editing;
         _state._activeGroupId = null;
       }
-      const current = _snapshotCanvas();
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1)});
       _state.history.future.push(current);
       _trimHistoryStack(_state.history.future);
       const snap = _state.history.past.pop();
@@ -1154,7 +1157,7 @@ const State = (function () {
 
     redo() {
       if (_state.history.future.length === 0) return false;
-      const current = _snapshotCanvas();
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1)});
       _state.history.past.push(current);
       _trimHistoryStack(_state.history.past);
       const snap = _state.history.future.pop();
