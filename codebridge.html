@@ -13,20 +13,29 @@
 <body>
 
 <header class="topbar">
-  <button type="button" id="btn-back" class="back" title="Back to dashboard">← Dashboard</button>
-  <input id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
+  <button type="button" id="btn-back" class="back brand-back" title="Back to dashboard" aria-label="Dashboard"><img src="/img/more-logo.svg?v=cube-1" alt="More"><span>Codebridge</span></button>
+  <input aria-label="Project name" id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
   <span id="save-status" class="status" role="status" aria-live="polite">Saved</span>
   <span id="draft-local-status" class="status" role="status"></span>
   <button type="button" id="btn-retry-save" class="btn tiny" hidden>Retry save</button>
 
   <div class="top-actions">
     <button type="button" class="btn" id="btn-template" title="Start from a working template">Templates</button>
-    <button type="button" class="btn" id="btn-library" title="Insert from More Library">Library</button>
-    <button type="button" class="btn" id="btn-tidy" title="Re-indent the current file">Tidy</button>
-    <button type="button" class="btn" id="btn-find" title="Find and replace (Ctrl+F)">Find</button>
-    <label class="toggle" title="Re-run the preview as you type">
-      <input type="checkbox" id="opt-autorun" checked><span>Auto-run</span>
-    </label>
+    <button type="button" class="btn" id="btn-return-split" hidden>Back to split</button>
+    <details class="menu-wrap tools-menu" id="tools-menu">
+      <summary class="btn">Tools ▾</summary>
+      <div class="menu">
+        <button type="button" id="btn-find" title="Find and replace (Ctrl+F)">Find & replace <small>Ctrl+F</small></button>
+        <button type="button" id="btn-tidy" title="Re-indent the current file">Format current file</button>
+        <button type="button" id="btn-library">Insert from library</button>
+        <button type="button" id="btn-brand-tools" aria-expanded="false" aria-controls="spine-cb-bar">Colors & fonts</button>
+        <button type="button" id="btn-runtime-settings">Libraries & settings</button>
+        <hr>
+        <button type="button" data-workspace-view="code">Focus code</button>
+        <button type="button" data-workspace-view="preview">Focus preview</button>
+        <label class="toggle"><input type="checkbox" id="opt-autorun" checked><span>Live preview as you type</span></label>
+      </div>
+    </details>
     <button type="button" class="btn" id="btn-run" title="Run now (Ctrl+Enter)">Run</button>
     <div class="menu-wrap">
       <button type="button" class="btn primary" id="btn-export">Export ▾</button>
@@ -67,7 +76,7 @@
       <button type="button" class="icon-btn" id="find-close" title="Close">✕</button>
     </div>
 
-    <div id="spine-cb-bar" class="spine-bar"></div>
+    <div id="spine-cb-bar" class="spine-bar" hidden></div>
 
     <div class="editor-stack" id="editor-stack"></div>
 
@@ -113,15 +122,15 @@
       <span class="pill pill-warn" id="status-warnings">0 warnings</span>
     </div>
 
-    <div class="dock" id="dock">
+    <div class="dock is-collapsed" id="dock">
       <div class="dock-tabs">
         <button type="button" class="dock-tab is-active" id="tab-problems">Problems <i class="dock-count" id="problems-count">0</i></button>
         <button type="button" class="dock-tab" id="tab-console">Console <i class="dock-count" id="console-count">0</i></button>
         <span class="spacer"></span>
         <button type="button" class="icon-btn" id="btn-clear-console" title="Clear console">Clear</button>
-        <button type="button" class="icon-btn" id="btn-dock-toggle" title="Collapse panel">▾</button>
+        <button type="button" class="icon-btn" id="btn-dock-toggle" title="Show diagnostics" aria-label="Show diagnostics" aria-expanded="false" aria-controls="diagnostics-body">▴</button>
       </div>
-      <div class="dock-body">
+      <div class="dock-body" id="diagnostics-body">
         <ul class="problems" id="problems-list"></ul>
         <ul class="console" id="console-list" hidden></ul>
       </div>
@@ -135,9 +144,9 @@
       <span class="preview-label">Preview</span>
       <div class="device-row">
         <button type="button" class="device is-active" data-width="0" title="Fill the panel">Full</button>
-        <button type="button" class="device" data-width="390" title="Phone">390</button>
-        <button type="button" class="device" data-width="768" title="Tablet">768</button>
-        <button type="button" class="device" data-width="1280" title="Desktop">1280</button>
+        <button type="button" class="device" data-width="390" title="Phone · 390px">Phone</button>
+        <button type="button" class="device" data-width="768" title="Tablet · 768px">Tablet</button>
+        <button type="button" class="device" data-width="1280" title="Desktop · 1280px">Desktop</button>
       </div>
       <span class="spacer"></span>
       <span class="preview-size" id="preview-size"></span>

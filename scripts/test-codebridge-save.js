@@ -45,6 +45,32 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
+    if(process.env.CODEBRIDGE_UI_ONLY){
+      const tools=page.locator('#tools-menu');
+      if(process.env.CODEBRIDGE_SCREENSHOT)await page.screenshot({path:process.env.CODEBRIDGE_SCREENSHOT});
+      assert.equal(await page.locator('#dock').evaluate(n=>n.classList.contains('is-collapsed')),true);
+      assert.equal(await page.locator('#spine-cb-bar').isVisible(),false);
+      assert.equal(await page.locator('#btn-find').isVisible(),false);
+      assert.equal(await page.locator('#btn-template').isVisible(),true);assert.equal(await page.locator('#btn-run').isVisible(),true);assert.equal(await page.locator('#btn-export').isVisible(),true);
+      await tools.locator('summary').click();await page.locator('#btn-find').click();assert.equal(await page.locator('#findbar').isVisible(),true);assert.equal(await tools.evaluate(n=>n.open),false);await page.locator('#find-close').click();
+      await tools.locator('summary').click();await page.locator('#btn-brand-tools').click();assert.equal(await page.locator('#spine-cb-bar').isVisible(),true);
+      await tools.locator('summary').click();await page.locator('#btn-brand-tools').click();assert.equal(await page.locator('#spine-cb-bar').isVisible(),false);
+      await tools.locator('summary').click();await page.locator('[data-workspace-view=code]').click();assert.equal(await page.locator('.preview-col').isVisible(),false);assert.equal(await page.locator('.editor-col').isVisible(),true);
+      await page.locator('#btn-return-split').click();assert.equal(await page.locator('.preview-col').isVisible(),true);
+      await tools.locator('summary').click();await page.locator('[data-workspace-view=preview]').click();assert.equal(await page.locator('.editor-col').isVisible(),false);await page.locator('#btn-return-split').click();
+      await tools.locator('summary').click();await page.keyboard.press('Escape');assert.equal(await tools.evaluate(n=>n.open),false);
+      await tools.locator('summary').click();await page.locator('#btn-runtime-settings').click();assert.equal(await page.locator('#libs-pane').isVisible(),true);await page.locator('.filetab[data-lang=html]').click();
+      await page.locator('#tab-console').click();assert.equal(await page.locator('#btn-clear-console').isVisible(),true);assert.equal(await page.locator('#btn-dock-toggle').getAttribute('aria-expanded'),'true');
+      await page.locator('#tab-problems').click();assert.equal(await page.locator('#btn-clear-console').isVisible(),false);await page.locator('#btn-dock-toggle').click();assert.equal(await page.locator('#btn-dock-toggle').getAttribute('aria-expanded'),'false');
+      await page.locator('.filetab[data-lang=js]').click();await page.locator('.ce-input').nth(2).fill('function broken( {');await page.waitForFunction(()=>!document.getElementById('dock').classList.contains('is-collapsed'));assert.notEqual(await page.locator('#status-errors').textContent(),'0 errors');
+      await page.locator('.ce-input').nth(2).fill('throw new Error("Preview test error");');await page.waitForFunction(()=>document.getElementById('status-errors').textContent==='0 errors');
+      await tools.locator('summary').click();await page.locator('[data-workspace-view=preview]').click();await page.locator('#btn-run').click();await page.waitForFunction(()=>document.body.dataset.workspaceView==='split');assert.equal(await page.locator('#dock').evaluate(n=>n.classList.contains('is-collapsed')),false);
+      assert.equal(await page.getByRole('button',{name:'Phone',exact:true}).count(),1);await page.getByRole('button',{name:'Phone',exact:true}).click();
+      await page.setViewportSize({width:390,height:844});await tools.locator('summary').click();assert.equal(await page.locator('#btn-find').isVisible(),true);await page.keyboard.press('Escape');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),JSON.stringify(await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).filter(n=>{const r=n.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).slice(0,10).map(n=>({id:n.id,class:n.className,right:n.getBoundingClientRect().right})))));
+      assert.deepEqual(errors.filter(message=>!message.includes('Preview test error')),[]);
+      console.log('Codebridge simplicity: contextual tools, optional palettes, focus views, compact diagnostics, visible errors, menu keyboard access and mobile layout passed');return;
+    }
     if(process.env.CODEBRIDGE_DRAFTS_ONLY){
       const draftKeys=target=>target.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('more.codebridge.draft.v1:')));
       hold=false;fail=true;

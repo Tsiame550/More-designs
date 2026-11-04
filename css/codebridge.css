@@ -342,3 +342,37 @@ body{
 .draft-recovery{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--cb-surface-2);border-bottom:1px solid var(--cb-border);font-size:12px;flex:none}
 .draft-recovery>span{flex:1 1 260px;line-height:1.5}
 #draft-local-status:empty{display:none}
+
+/* Keep the everyday workspace quiet; occasional tools stay within reach. */
+.topbar{height:auto;min-height:var(--cb-topbar);flex-wrap:wrap;padding-block:8px}
+.brand-back{display:flex;align-items:center;gap:10px;padding-left:0;color:var(--cb-text);font-weight:600}
+.brand-back img{display:block;width:70px;height:24px;object-fit:contain}
+.brand-back span{font-size:12px;padding-left:10px;border-left:1px solid var(--cb-border)}
+.tools-menu>summary{display:flex;align-items:center;list-style:none;user-select:none}
+.tools-menu>summary::-webkit-details-marker{display:none}
+.tools-menu:not([open])>.menu{display:none}
+.tools-menu .menu{max-height:calc(100dvh - 90px);overflow:auto}
+.tools-menu .menu small{float:right;color:var(--cb-text-3);font-size:10px}
+.tools-menu .menu hr{border:0;border-top:1px solid var(--cb-border);margin:5px}
+.tools-menu .menu .toggle{padding:10px 9px;white-space:nowrap}
+body[data-workspace-view="code"] .preview-col,body[data-workspace-view="code"] #splitter{display:none}
+body[data-workspace-view="code"] .editor-col{width:100%;flex:1}
+body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="preview"] #splitter{display:none}
+.tools-menu .toggle span{display:inline}
+@media(max-width:700px){
+  .brand-back span{display:none}
+  .topbar{width:100%;min-width:0}
+  .top-actions{flex-wrap:wrap;min-width:0;max-width:100%}
+  .doc-title{max-width:140px}
+  .preview-size{display:none}
+  .main{flex-direction:column;width:100%;min-width:0}
+  .editor-col,.preview-col{width:100%;min-width:0;flex:1}
+  .splitter{display:none}
+  .filetabs{overflow-x:auto;min-width:0}
+  .filetab{flex:none}
+  .preview-bar{height:auto;min-height:36px;flex-wrap:wrap;flex:none;padding-block:4px}
+  .device-row{min-width:0;flex-wrap:wrap}
+  .tools-menu .menu{position:fixed;left:12px;right:12px;top:var(--cb-tools-top,100px);min-width:0;max-height:calc(100dvh - var(--cb-tools-top,100px) - 12px)}
+  body.more-phone #main.main{width:100%;max-width:none;margin:0;padding:0!important;min-width:0}
+  body.more-phone .editor-col,body.more-phone .preview-col{min-width:0;width:100%}
+}

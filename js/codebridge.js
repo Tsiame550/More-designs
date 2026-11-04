@@ -62,6 +62,7 @@
   let runTimer = null;
   let activeLang = 'html';
   let dockTab = 'problems';
+  let lastProblemErrors = '';
   let diagnostics = { html: [], css: [], js: [] };
   let runtimeProblems = [];
   let logs = [];
@@ -323,6 +324,12 @@
     el.problemsCount.className = 'dock-count' + (errors ? ' has-error' : warnings ? ' has-warn' : '');
     el.statusErrors.textContent = errors + (errors === 1 ? ' error' : ' errors');
     el.statusWarnings.textContent = warnings + (warnings === 1 ? ' warning' : ' warnings');
+    const signature = JSON.stringify(items.filter(p => p.d.severity === 'error').map(p => [p.lang,p.d.line,p.d.message]));
+    if (errors && signature !== lastProblemErrors) {
+      if (document.body.dataset.workspaceView === 'preview') setWorkspaceView('split');
+      switchDock('problems');
+    }
+    lastProblemErrors = signature;
     el.statusErrors.classList.toggle('is-clean', errors === 0);
     el.statusWarnings.classList.toggle('is-clean', warnings === 0);
 
@@ -359,7 +366,6 @@
     const errorCount = logs.filter(function (l) { return l.level === 'error'; }).length;
     el.consoleCount.textContent = String(logs.length);
     el.consoleCount.className = 'dock-count' + (errorCount ? ' has-error' : '');
-    if (errorCount && dockTab !== 'console') el.dock.classList.remove('is-collapsed');
     if (el.console.lastElementChild) el.console.parentNode.scrollTop = el.console.parentNode.scrollHeight;
   }
 
@@ -869,18 +875,56 @@
     renderConsole();
   });
   document.getElementById('btn-dock-toggle').addEventListener('click', function () {
-    el.dock.classList.toggle('is-collapsed');
-    this.textContent = el.dock.classList.contains('is-collapsed') ? '▴' : '▾';
+    setDockExpanded(el.dock.classList.contains('is-collapsed'));
   });
+
+  function setDockExpanded(expanded) {
+    el.dock.classList.toggle('is-collapsed', !expanded);
+    const button = document.getElementById('btn-dock-toggle');
+    button.textContent = expanded ? '▾' : '▴';
+    button.setAttribute('aria-expanded', String(expanded));
+    button.setAttribute('aria-label', expanded ? 'Hide diagnostics' : 'Show diagnostics');
+    button.title = expanded ? 'Hide diagnostics' : 'Show diagnostics';
+  }
 
   function switchDock(name) {
     dockTab = name;
-    el.dock.classList.remove('is-collapsed');
+    setDockExpanded(true);
+    document.getElementById('btn-clear-console').hidden = name !== 'console';
     document.getElementById('tab-problems').classList.toggle('is-active', name === 'problems');
     document.getElementById('tab-console').classList.toggle('is-active', name === 'console');
     el.problems.hidden = name !== 'problems';
     el.console.hidden = name !== 'console';
   }
+
+  const toolsMenu = document.getElementById('tools-menu');
+  function setWorkspaceView(view) {
+    document.body.dataset.workspaceView = view;
+    document.getElementById('btn-return-split').hidden = view === 'split';
+    toolsMenu.open = false;
+    window.dispatchEvent(new Event('resize'));
+    reportPreviewSize();
+  }
+  document.querySelectorAll('[data-workspace-view]').forEach(button => button.addEventListener('click', () => setWorkspaceView(button.dataset.workspaceView)));
+  document.getElementById('btn-return-split').addEventListener('click', () => setWorkspaceView('split'));
+  document.getElementById('btn-runtime-settings').addEventListener('click', showLibs);
+  document.getElementById('btn-brand-tools').addEventListener('click', function () {
+    const bar = document.getElementById('spine-cb-bar'); bar.hidden = !bar.hidden;
+    this.setAttribute('aria-expanded', String(!bar.hidden));
+  });
+  toolsMenu.addEventListener('toggle', () => {
+    if (toolsMenu.open) {
+      el.exportMenu.hidden = true;
+      toolsMenu.style.setProperty('--cb-tools-top', (document.querySelector('.topbar').getBoundingClientRect().bottom + 4) + 'px');
+    }
+  });
+  toolsMenu.addEventListener('click', event => { if (event.target.closest('button')) toolsMenu.open = false; });
+  document.addEventListener('click', event => { if (!toolsMenu.contains(event.target)) toolsMenu.open = false; });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (toolsMenu.open) { toolsMenu.open = false; toolsMenu.querySelector('summary').focus(); }
+    if (!el.exportMenu.hidden) { el.exportMenu.hidden = true; document.getElementById('btn-export').focus(); }
+  });
 
   document.getElementById('btn-run').addEventListener('click', run);
   document.getElementById('btn-reload').addEventListener('click', run);
@@ -944,6 +988,7 @@
 
   document.getElementById('btn-export').addEventListener('click', function (e) {
     e.stopPropagation();
+    toolsMenu.open = false;
     el.exportMenu.hidden = !el.exportMenu.hidden;
   });
   el.exportMenu.querySelectorAll('[data-export]').forEach(function (btn) {
@@ -1112,6 +1157,7 @@
     renderTemplates();
     el.autorun.checked = doc.settings.autoRun;
     switchDock('problems');
+    setDockExpanded(false);
     lintAll();
     run();
     mountSpine();
