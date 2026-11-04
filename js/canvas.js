@@ -4010,17 +4010,24 @@ const Canvas = (function () {
   // With 1 element selected: aligns relative to the canvas frame.
   // With 2+ elements selected: aligns relative to the group bounding box.
 
+  function _visualBounds(el) {
+    const {aw,ah}=_rotatedAabbSize(el.width,el.height,el.rotation);
+    const cx=el.x+el.width/2,cy=el.y+el.height/2;
+    return {x1:cx-aw/2,y1:cy-ah/2,x2:cx+aw/2,y2:cy+ah/2,w:aw,h:ah};
+  }
   function _getBounds(ids) {
-    const els = ids.map(id => State.getElement(id)).filter(Boolean);
-    if (!els.length) return null;
-    const x1 = Math.min(...els.map(e => e.x));
-    const y1 = Math.min(...els.map(e => e.y));
-    const x2 = Math.max(...els.map(e => e.x + e.width));
-    const y2 = Math.max(...els.map(e => e.y + e.height));
-    return { x1, y1, x2, y2, w: x2 - x1, h: y2 - y1 };
+    const boxes=ids.map(id=>State.getElement(id)).filter(Boolean).map(_visualBounds);
+    if(!boxes.length)return null;
+    const x1=Math.min(...boxes.map(b=>b.x1)),y1=Math.min(...boxes.map(b=>b.y1));
+    const x2=Math.max(...boxes.map(b=>b.x2)),y2=Math.max(...boxes.map(b=>b.y2));
+    return {x1,y1,x2,y2,w:x2-x1,h:y2-y1};
+  }
+  function _commitPrecisionEdit() {
+    State.notifyElements(); State.markDirty(); renderAll();
   }
 
   function align(direction) {
+    if(!['left','center-h','right','top','center-v','bottom'].includes(direction))return;
     const ids = State.getSelectedIds().filter(id => {
       const el = State.getElement(id);
       return el && !el.locked;
@@ -4061,7 +4068,7 @@ const Canvas = (function () {
 
     // Commit: force a full re-render. State.set() would be a no-op here because
     // selectedElementId hasn't changed, so we call renderAll() directly.
-    renderAll();
+    _commitPrecisionEdit();
     UI.showToast('Aligned');
   }
 
@@ -4072,45 +4079,18 @@ const Canvas = (function () {
     });
     if (ids.length < 3) { UI.showToast('Select 3+ elements to distribute'); return; }
 
-    State.pushHistory();
-
-    if (axis === 'h') {
-      // Sort by x, distribute horizontal gaps equally
-      const sorted = [...ids].sort((a, b) => {
-        const ea = State.getElement(a), eb = State.getElement(b);
-        return ea.x - eb.x;
-      });
-      const first   = State.getElement(sorted[0]);
-      const last    = State.getElement(sorted[sorted.length - 1]);
-      const totalW  = sorted.reduce((s, id) => s + (State.getElement(id)?.width || 0), 0);
-      const span    = (last.x + last.width) - first.x;
-      const gap     = (span - totalW) / (sorted.length - 1);
-      let cursor    = first.x;
-      sorted.forEach(id => {
-        const el = State.getElement(id);
-        State.updateElementSilent(id, { x: Math.round(cursor) });
-        cursor += el.width + gap;
-      });
-    } else {
-      // Sort by y, distribute vertical gaps equally
-      const sorted = [...ids].sort((a, b) => {
-        const ea = State.getElement(a), eb = State.getElement(b);
-        return ea.y - eb.y;
-      });
-      const first   = State.getElement(sorted[0]);
-      const last    = State.getElement(sorted[sorted.length - 1]);
-      const totalH  = sorted.reduce((s, id) => s + (State.getElement(id)?.height || 0), 0);
-      const span    = (last.y + last.height) - first.y;
-      const gap     = (span - totalH) / (sorted.length - 1);
-      let cursor    = first.y;
-      sorted.forEach(id => {
-        const el = State.getElement(id);
-        State.updateElementSilent(id, { y: Math.round(cursor) });
-        cursor += el.height + gap;
-      });
-    }
-
-    renderAll();
+    if(!['h','v'].includes(axis))return;
+    const horizontal=axis==='h',begin=horizontal?'x1':'y1',end=horizontal?'x2':'y2',size=horizontal?'w':'h';
+    const items=ids.map(id=>({id,el:State.getElement(id),box:_visualBounds(State.getElement(id))})).sort((a,b)=>a.box[begin]-b.box[begin]);
+    const first=Math.min(...items.map(item=>item.box[begin])),last=Math.max(...items.map(item=>item.box[end]));
+    const gap=(last-first-items.reduce((sum,item)=>sum+item.box[size],0))/(items.length-1);
+    State.pushHistory();let cursor=first;
+    items.forEach(item=>{
+      const position=cursor+item.box[size]/2-(horizontal?item.el.width:item.el.height)/2;
+      State.updateElementSilent(item.id,{[horizontal?'x':'y']:Math.round(position)});
+      cursor+=item.box[size]+gap;
+    });
+    _commitPrecisionEdit();
     UI.showToast('Distributed');
   }
 

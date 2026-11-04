@@ -36,6 +36,28 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_PRECISION_ONLY){
+      const result=await page.evaluate(()=>{
+        State.set('elements',{});State.set('layerOrder',[]);
+        const a=State.addElement({type:'rect',x:100,y:100,width:200,height:80,rotation:90});
+        const b=State.addElement({type:'rect',x:420,y:160,width:100,height:140,rotation:0});
+        const c=State.addElement({type:'rect',x:700,y:180,width:180,height:80,rotation:30});
+        const locked=State.addElement({type:'rect',x:950,y:80,width:100,height:100,locked:true});
+        const ids=[a.id,b.id,c.id];
+        const bounds=id=>{const e=State.getElement(id),r=e.rotation*Math.PI/180,w=Math.abs(e.width*Math.cos(r))+Math.abs(e.height*Math.sin(r)),h=Math.abs(e.width*Math.sin(r))+Math.abs(e.height*Math.cos(r));return {left:e.x+e.width/2-w/2,right:e.x+e.width/2+w/2,top:e.y+e.height/2-h/2,bottom:e.y+e.height/2+h/2};};
+        let notices=0;State.on('elements',()=>notices++);
+        State.setSelectedIds([...ids,locked.id]);State.markSaved();const original=JSON.stringify(State.peekElements());
+        Canvas.align('left');const lefts=ids.map(id=>bounds(id).left),dirty=State.get('isDirty'),lockedX=State.getElement(locked.id).x;
+        State.undo();const alignmentUndo=JSON.stringify(State.peekElements())===original;
+        State.setSelectedIds(ids);State.markSaved();const before=JSON.stringify(State.peekElements());Canvas.distribute('h');
+        const boxes=ids.map(bounds).sort((a,b)=>a.left-b.left),gaps=[boxes[1].left-boxes[0].right,boxes[2].left-boxes[1].right];
+        const distributionDirty=State.get('isDirty');State.undo();const distributionUndo=JSON.stringify(State.peekElements())===before;
+        State.selectElement(a.id);Canvas.align('left');const singleLeft=bounds(a.id).left;
+        return {lefts,dirty,lockedX,alignmentUndo,gaps,distributionDirty,distributionUndo,singleLeft,notices};
+      });
+      assert.ok(Math.max(...result.lefts)-Math.min(...result.lefts)<1,'rotated visible edges align');assert.equal(result.lockedX,950);assert.equal(result.dirty,true);assert.equal(result.alignmentUndo,true);assert.ok(Math.abs(result.gaps[0]-result.gaps[1])<1.5,'rotated visible gaps match');assert.equal(result.distributionDirty,true);assert.equal(result.distributionUndo,true);assert.ok(Math.abs(result.singleLeft)<1,'single rotated object aligns visually to artboard');assert.ok(result.notices>=3);assert.deepEqual(errors,[]);
+      console.log('Precision: rotated alignment and distribution, locked layers, autosave dirty notifications and one-step undo passed');return;
+    }
     if(process.env.WEBWORKS_AGENT_ONLY){
       await page.locator('.rail-btn[data-rail-tab=ai]').click();await page.waitForFunction(()=>document.body.classList.contains('ai-workspace-open'));await page.evaluate(()=>State.selectElement(null));
       const send=async(text,plan)=>{agentPlans.push(plan);await page.locator('#ai-input').fill(text);await page.locator('#ai-send-btn').click();await page.waitForFunction(()=>!document.getElementById('ai-send-btn').disabled);return page.locator('.ai-message--assistant').last().textContent();};

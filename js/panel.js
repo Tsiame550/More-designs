@@ -4050,9 +4050,9 @@ REWRITE RULES:
   }
 
   function _updateAlignState() {
-    const hasSelection = State.getSelectedIds().length > 0;
+    const count = State.getSelectedIds().filter(id => {const el=State.getElement(id);return el && !el.locked;}).length;
     document.querySelectorAll('#align-toolbar .align-btn').forEach(btn => {
-      btn.disabled = !hasSelection;
+      btn.disabled = btn.dataset.distribute ? count < 3 : count < 1;
     });
   }
 
