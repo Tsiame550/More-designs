@@ -59,6 +59,24 @@ const server = http.createServer(async(req,res)=>{
       await page.evaluate(id=>Canvas.selectElement(id),setup.emailId);
       await page.locator('#form-prop-minLength').fill('5');await page.locator('#form-prop-minLength').press('Tab');
       assert.equal(await page.evaluate(id=>State.getElement(id).minLength,setup.emailId),5);
+      await page.evaluate(id=>Canvas.selectElement(id),setup.formId);
+      await page.locator('#form-prop-name').fill('enquiries');await page.locator('#form-prop-name').press('Tab');
+      const renamed=await page.evaluate(ids=>({name:State.getElement(ids.formId).formName,ref:State.getElement(ids.emailId).formRef,html:CodeGen.generatePage('html')}),setup);
+      assert.equal(renamed.name,'enquiries');assert.equal(renamed.ref,'enquiries');assert.match(renamed.html,/form="enquiries"/);
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(id=>State.getElement(id).formRef,setup.emailId),'contact-form');
+      await page.evaluate(()=>State.redo());assert.equal(await page.evaluate(id=>State.getElement(id).formRef,setup.emailId),'enquiries');
+      const organize=await page.evaluate(ids=>{
+        const other=State.addElement({type:'form-container',formName:'newsletter',x:700,y:40,width:300,height:300});
+        const before=State.get('history').past.length;
+        const duplicate=Forms.renameForm(ids.formId,'newsletter'),blank=Forms.renameForm(ids.formId,' ');
+        return {duplicate,blank,unchanged:State.getElement(ids.formId).formName==='enquiries',historyUnchanged:State.get('history').past.length===before};
+      },setup);
+      assert.match(organize.duplicate,/already uses/);assert.ok(organize.blank);assert.ok(organize.unchanged);assert.ok(organize.historyUnchanged);
+      await page.evaluate(id=>Canvas.selectElement(id),setup.emailId);
+      assert.equal(await page.locator('#form-prop-form-ref').inputValue(),'enquiries');
+      await page.locator('#form-prop-form-ref').selectOption('newsletter');
+      assert.equal(await page.evaluate(id=>State.getElement(id).formRef,setup.emailId),'newsletter');
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(id=>State.getElement(id).formRef,setup.emailId),'enquiries');
       const preview=await context.newPage();await preview.goto(origin+'/');await preview.setContent(setup.html);
       const email=preview.locator('input[name=email]'),consent=preview.locator('input[name=consent]'),send=preview.getByRole('button',{name:'Send',exact:true});
       assert.equal(await preview.locator('form').evaluate(f=>f.noValidate),false);

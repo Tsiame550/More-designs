@@ -1,6 +1,6 @@
 # Manual forms
 
-Select a Form container and set its **Form name (id)**. Link each field and submit button using **Form ref (id)**. Fields can sit anywhere in the layout; this association determines which form receives them. Use unique form names and update references if you rename one.
+Select a Form container and set its **Form name (id)**. Link each field and submit button using **Form ref (id)**. Fields can sit anywhere in the layout; this association determines which form receives them. Use the **Belongs to form** dropdown to connect a field or button, move it to another form, or disconnect it. Renaming a form automatically updates its linked controls in one undoable change. Duplicate or empty names are rejected; stale references are labeled as missing instead of silently reassigned.
 
 In the Form properties, configure:
 

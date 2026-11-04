@@ -62,6 +62,39 @@
     return base + '-' + n;
   }
 
+  function pageForms(elements) {
+    return Object.values(elements || {}).filter(function (el) {
+      return el && !el._groupChild && el.type === 'form-container';
+    });
+  }
+
+  // Rename the owner and its references in one undoable document change.
+  function renameForm(id, name) {
+    const elements = State.peekElements(), form = elements[id];
+    if (!form || form._groupChild || form.type !== 'form-container') return 'Select a form to rename.';
+    name = String(name || '').trim();
+    if (!name || /\s/.test(name)) return 'Use a non-empty form name without spaces.';
+    if (pageForms(elements).some(function (other) { return other.id !== id && (other.formName || 'form-' + other.id) === name; })) return 'Another form already uses this name.';
+    const previous = form.formName || 'form-' + form.id;
+    if (previous === name) return '';
+    const updates = [];
+    Object.values(elements).forEach(function (root) {
+      if (root._groupChild) return;
+      const copy = JSON.parse(JSON.stringify(root)); let changed = false;
+      function visit(el) {
+        if (el.id === id) { el.formName = name; changed = true; }
+        if (el.formRef === previous) { el.formRef = name; changed = true; }
+        (el.children || []).forEach(visit);
+      }
+      visit(copy); if (changed) updates.push(copy);
+    });
+    State.pushHistory();
+    updates.forEach(function (el) { State.updateElementSilent(el.id, el); });
+    State.notifyElements(); State.markDirty();
+    if (typeof Canvas !== 'undefined' && Canvas.renderAll) Canvas.renderAll();
+    return '';
+  }
+
   function applyBaseStyles(node, el) {
     node.style.width = '100%';
     node.style.height = '100%';
@@ -563,7 +596,11 @@
     }
 
     if (needsFormRef(el.type)) {
-      html += row('Form ref (id)', '<input class="prop-input" id="form-prop-form-ref" type="text" value="' + esc(el.formRef || '') + '" placeholder="my-form" title="Links this control to a Form container id" />');
+      const forms = pageForms(State.peekElements()), ref = el.formRef || '';
+      const known = forms.some(function (form) { return (form.formName || 'form-' + form.id) === ref; });
+      html += row('Belongs to form', '<select class="prop-select" id="form-prop-form-ref"><option value="">Not connected</option>' +
+        (!known && ref ? '<option selected value="' + esc(ref) + '">Missing form: ' + esc(ref) + '</option>' : '') +
+        forms.map(function (form) { const name = form.formName || 'form-' + form.id; return '<option value="' + esc(name) + '"' + (ref === name ? ' selected' : '') + '>' + esc(name) + '</option>'; }).join('') + '</select>');
     }
 
     if (el.type === 'form-db' || el.type === 'form-input' || el.type === 'form-textarea') {
@@ -622,7 +659,9 @@
     };
 
     bind('#form-prop-name', function () {
-      patch({ formName: body.querySelector('#form-prop-name').value.trim() });
+      const node = body.querySelector('#form-prop-name');
+      const error = renameForm(id, node.value);
+      node.setCustomValidity(error); if (error) node.reportValidity();
     });
     bind('#form-prop-native-val', function () {
       patch({ nativeValidation: body.querySelector('#form-prop-native-val').checked });
@@ -774,6 +813,7 @@
   }
 
   const Forms = {
+    renameForm: renameForm,
     isFormType: isFormType,
     needsFormRef: needsFormRef,
     inferFormRef: inferFormRef,
