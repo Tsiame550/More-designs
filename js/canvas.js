@@ -4037,6 +4037,45 @@ const Canvas = (function () {
     State.notifyElements(); State.markDirty(); renderAll();
   }
 
+  function scaleSelection(percent, scaleAppearance = true) {
+    const factor = Number(percent) / 100;
+    if (!Number.isFinite(factor) || factor < 0.01 || factor > 10 || factor === 1) return false;
+    const ids = State.getSelectedIds().filter(id => { const el = State.getElement(id); return el && !el.locked && !el._groupChild; });
+    if (ids.length < 2) return false;
+    const resolved = ids.map(id => State.getElement(id));
+    function hasInstance(el) { return !!el.mainId || (el.children || []).some(hasInstance); }
+    if (resolved.some(hasInstance)) {
+      if (typeof UI !== 'undefined') UI.showToast('Detach component instances before scaling their contents.');
+      return false;
+    }
+    const boxes = resolved.map(_visualBounds), left = Math.min(...boxes.map(box => box.x1)), top = Math.min(...boxes.map(box => box.y1));
+    const dimensions = ['x','y','width','height'];
+    const appearance = ['fontSize','letterSpacing','borderWidth','borderRadius','cornerRadius','strokeWidth','padding','paddingX','paddingY'];
+    function scaled(el, root) {
+      const copy = JSON.parse(JSON.stringify(el));
+      dimensions.forEach(key => { if (typeof copy[key] === 'number') copy[key] = root && (key === 'x' || key === 'y') ? (key === 'x' ? left : top) + (copy[key] - (key === 'x' ? left : top)) * factor : copy[key] * factor; });
+      if (scaleAppearance) appearance.forEach(key => { if (typeof copy[key] === 'number') copy[key] *= factor; });
+      if (copy.autoLayout) ['gap','rowGap','columnGap','padding','paddingTop','paddingRight','paddingBottom','paddingLeft'].forEach(key => { if (typeof copy.autoLayout[key] === 'number') copy.autoLayout[key] *= factor; });
+      if (copy.autoLayout && copy.autoLayout.padding && typeof copy.autoLayout.padding === 'object') {
+        Object.keys(copy.autoLayout.padding).forEach(key => { if (typeof copy.autoLayout.padding[key] === 'number') copy.autoLayout.padding[key] *= factor; });
+      }
+      if (copy.points) copy.points = copy.points.map(point => {
+        const result = Object.assign({}, point);
+        ['x','y'].forEach(key => { if (typeof result[key] === 'number') result[key] *= factor; });
+        ['cpIn','cpOut'].forEach(key => { if (result[key]) result[key] = { x: result[key].x * factor, y: result[key].y * factor }; });
+        return result;
+      });
+      if (copy.children) copy.children = copy.children.map(child => scaled(child, false));
+      return copy;
+    }
+    const updates = resolved.map(el => scaled(el, true));
+    if (updates.some(el => !Number.isFinite(el.width) || !Number.isFinite(el.height) || el.width > 100000 || el.height > 100000)) return false;
+    State.pushHistory();
+    updates.forEach(el => State.updateElementSilent(el.id, el));
+    _commitPrecisionEdit();
+    return true;
+  }
+
   function align(direction) {
     if(!['left','center-h','right','top','center-v','bottom'].includes(direction))return;
     const ids = State.getSelectedIds().filter(id => {
@@ -5535,7 +5574,7 @@ const Canvas = (function () {
     restorePassthroughHtml, placeImage,
     isPassthroughMode: _isPassthroughMode,
     isBusy,
-    align, distribute,
+    align, distribute, scaleSelection,
     doGroup, doUngroup,
     enterPenEditMode,
     exitGroupEdit:   _exitGroupEditMode,

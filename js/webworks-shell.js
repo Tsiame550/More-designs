@@ -102,6 +102,21 @@
     });
     document.body.dataset.inspectorGroup = 'layout';
     document.querySelector('.prop-element-header').after(tabs);
+    const scaleSection = make('div', 'prop-section');
+    scaleSection.id = 'ww-selection-scale'; scaleSection.dataset.wwGroup = 'layout';
+    scaleSection.innerHTML = '<div style="font-size:12px;font-weight:600;margin-bottom:8px;">Scale selection</div><div style="display:flex;align-items:center;gap:6px;"><input id="ww-scale-percent" class="prop-input" aria-label="Selection scale percent" type="number" min="1" max="1000" required value="100" style="width:76px;"><span style="font-size:12px;">%</span><button id="ww-scale-apply" class="prop-input" type="button">Apply scale</button></div><label style="display:flex;gap:6px;font-size:11px;margin-top:8px;"><input id="ww-scale-appearance" type="checkbox" checked>Scale text and appearance</label><p style="font-size:11px;line-height:1.5;margin-top:6px;">From unlocked layers’ top-left. Locked layers stay fixed.</p>';
+    tabs.after(scaleSection);
+    function syncScaleSelection() {
+      const count = State.getSelectedIds().filter(id => { const el = State.getElement(id); return el && !el.locked && !el._groupChild; }).length;
+      scaleSection.hidden = count < 2;
+      scaleSection.style.display = count < 2 ? 'none' : '';
+    }
+    $('ww-scale-apply').onclick = () => {
+      const input = $('ww-scale-percent');
+      if (!input.reportValidity()) return;
+      if (Canvas.scaleSelection(input.value, $('ww-scale-appearance').checked)) input.value = '100';
+    };
+    State.on('selectedElementId', syncScaleSelection); State.on('elements', syncScaleSelection); syncScaleSelection();
     const styleSections = new Set(['fill','border','shadow','typography','motion']);
     const advancedSections = new Set(['component','interactions','codegen','quickcode','pen','constraints']);
     document.querySelectorAll('#panel-properties > .prop-section').forEach(section => {

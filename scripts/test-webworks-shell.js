@@ -38,6 +38,30 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_SCALE_ONLY){
+      const setup=await page.evaluate(()=>{
+        const a=State.addElement({type:'text',text:'Scale me',x:100,y:100,width:200,height:80,fontSize:20,borderWidth:2,rotation:30});
+        const b=State.addElement({type:'group',x:400,y:200,width:200,height:100,children:[{id:'scale-child',type:'text',text:'Nested',x:10,y:20,width:80,height:30,fontSize:12}]});
+        const locked=State.addElement({type:'rect',x:700,y:100,width:100,height:100,locked:true});
+        Canvas.renderAll();Canvas.selectElement(a.id);const single= getComputedStyle(document.getElementById('ww-selection-scale')).display;
+        State.setSelectedIds([a.id,b.id,locked.id]);State.markSaved();
+        return {a:a.id,b:b.id,locked:locked.id,single,original:JSON.stringify(State.peekElements()),history:State.get('history').past.length};
+      });
+      assert.equal(setup.single,'none');await page.locator('#ww-selection-scale').waitFor({state:'visible'});
+      await page.locator('#ww-scale-percent').fill('150');await page.locator('#ww-scale-apply').click();
+      const result=await page.evaluate(ids=>({a:State.getElement(ids.a),b:State.getElement(ids.b),locked:State.getElement(ids.locked),dirty:State.get('isDirty'),history:State.get('history').past.length}),setup);
+      assert.equal(result.a.width,300);assert.equal(result.a.height,120);assert.equal(result.a.fontSize,30);assert.equal(result.a.rotation,30);assert.equal(result.a.borderWidth,3);
+      assert.ok(Math.abs(result.b.x-result.a.x-450)<1e-8);assert.ok(Math.abs(result.b.y-result.a.y-150)<1e-8);assert.equal(result.b.children[0].x,15);assert.equal(result.b.children[0].fontSize,18);
+      assert.equal(result.locked.x,700);assert.equal(result.locked.width,100);assert.equal(result.history,setup.history+1);assert.ok(result.dirty);assert.equal(await page.locator('#ww-scale-percent').inputValue(),'100');
+      await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),setup.original);
+      await page.evaluate(()=>State.redo());assert.equal(await page.evaluate(id=>State.getElement(id).fontSize,setup.a),30);
+      const before=await page.evaluate(()=>State.get('history').past.length);
+      await page.locator('#ww-scale-apply').click();assert.equal(await page.evaluate(()=>State.get('history').past.length),before);
+      await page.locator('#ww-scale-appearance').uncheck();await page.locator('#ww-scale-percent').fill('50');await page.locator('#ww-scale-apply').click();
+      assert.equal(await page.evaluate(id=>State.getElement(id).width,setup.a),150);assert.equal(await page.evaluate(id=>State.getElement(id).fontSize,setup.a),30);
+      assert.equal(await page.evaluate(()=>Canvas.scaleSelection(0)),false);assert.equal(await page.evaluate(()=>Canvas.scaleSelection(NaN)),false);
+      assert.deepEqual(errors,[]);console.log('Selection scale: contextual UI, rotated geometry, nested content, locked layers, dirty state, undo/redo and appearance option passed');return;
+    }
     if(process.env.WEBWORKS_SNAPPING_ONLY){
       const ids=await page.evaluate(()=>{
         State.set('elements',{});State.set('layerOrder',[]);State.set('snapEnabled',true);State.set('tool','select');
