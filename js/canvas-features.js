@@ -126,6 +126,7 @@ const CanvasFeatures = (() => {
   let _autoCache  = {};    // bpId → { map, height }
   let _autoSig    = null;  // geometry signature the cache was built from
   let _autoDirty  = true;
+  let _autoResolved = null;
 
   function invalidateAutoLayout() { _autoDirty = true; }
 
@@ -161,6 +162,7 @@ const CanvasFeatures = (() => {
     mix(Math.round((el.lineHeight || 0) * 100)); mix(Math.round((el.letterSpacing || 0) * 100));
     mix(el.italic ? 1 : 0);
     _mixText(el.text, mix); _mixText(el.fontFamily, mix); _mixText(el.type, mix);
+    _mixText(el.fill,mix);_mixText(el.textColor,mix);mix(el.borderRadius||0);mix(el.opacity??100);
   }
   function _mixChildren(children, mix, depth) {
     if (!children || !children.length || depth > 4) return;
@@ -197,12 +199,14 @@ const CanvasFeatures = (() => {
     if (!isAutoFitEnabled() || _isLiveHtmlPage()) return null;
     if (typeof AutoResponsive === 'undefined') return null;
 
-    const elements = _peekEls();
-    const layerOrder = State.getLayerOrder ? State.getLayerOrder() : Object.keys(elements);
+    const rawElements = _peekEls();
+    const resolveForLayout=(el,depth=0)=>{if(depth>20)return el;const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;return resolved.children?.length?{...resolved,children:resolved.children.map(child=>resolveForLayout(child,depth+1))}:resolved;};
+    const layerOrder = State.getLayerOrder ? State.getLayerOrder() : Object.keys(rawElements);
 
     if (_autoDirty) {
       _autoDirty = false;
-      const sig = _autoSignature(elements, layerOrder);
+      _autoResolved = Object.fromEntries(Object.entries(rawElements).map(([id,el])=>[id,resolveForLayout(el)]));
+      const sig = _autoSignature(_autoResolved, layerOrder);
       if (sig !== _autoSig) { _autoSig = sig; _autoCache = {}; }
     }
     if (_autoCache[bpId]) return _autoCache[bpId];
@@ -215,7 +219,7 @@ const CanvasFeatures = (() => {
     let result;
     try {
       result = AutoResponsive.computeLayout({
-        elements,
+        elements: _autoResolved || rawElements,
         layerOrder,
         baseWidth:   (desktop && desktop.width) || 1440,
         targetWidth: bp.width,

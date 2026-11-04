@@ -121,6 +121,12 @@ const CodeGen = (function () {
    *  Used by BOTH the HTML markup (_htmlInner's 'group' case) and the CSS
    *  rule generator for group children in generatePage('html') — the two
    *  must stay in sync, or a child element silently loses its styling. */
+  function _resolveExport(el,depth=0) {
+    if(!el||depth>20)return el;
+    const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;
+    return resolved.children?.length?{...resolved,children:resolved.children.map(child=>_resolveExport(child,depth+1))}:resolved;
+  }
+
   function groupChildClass(parentName, child, idx) {
     return `${parentName}-${cls(child)}-${idx + 1}`;
   }
@@ -371,7 +377,7 @@ const CodeGen = (function () {
   function semanticTag(type, semantic, el) {
     const override = el && (el.htmlTag || el.exportTag);
     if (override && /^[a-z][a-z0-9]*$/i.test(String(override))) return String(override).toLowerCase();
-    if(type==='frame'&&el&&['button','submit','reset'].includes(el.buttonType))return 'button';
+    if(['frame','component'].includes(type)&&el&&['button','submit','reset'].includes(el.buttonType))return 'button';
     if (type === 'form-container') return 'form';
     if (!semantic) return 'div';
     return { frame: 'section', text: 'p', component: 'article' }[type] || 'div';
@@ -540,6 +546,7 @@ const CodeGen = (function () {
   // ── HTML generator ────────────────────────────
 
   function generateHTML(el, opts) {
+    el=_resolveExport(el);
     const name    = cls(el);
     const tag     = semanticTag(el.type, opts.semantic, el);
     const cssLines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
@@ -875,6 +882,7 @@ const CodeGen = (function () {
   // ── CSS generator ─────────────────────────────
 
   function generateCSS(el, opts) {
+    el=_resolveExport(el);
     const name = cls(el);
 
     if (el.type === 'pen' || el.type === 'polygon' || el.type === 'star') {
@@ -1034,6 +1042,7 @@ const CodeGen = (function () {
   // ── CSS Modules generator ─────────────────────
 
   function generateCSSModules(el, opts) {
+    el=_resolveExport(el);
     const name  = pascal(el);
     const lines = _buildCSSProps(el, opts);
     let css = `/* ${el.label}.module.css */\n\n.root {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
@@ -1062,6 +1071,7 @@ const CodeGen = (function () {
   // ── React generator ───────────────────────────
 
   function generateReact(el, opts, forMultiExport = false) {
+    el=_resolveExport(el);
     const name    = pascal(el);
     const cssName = cls(el);
     const exportKw = forMultiExport ? 'export function' : 'export default function';
@@ -1234,6 +1244,7 @@ ${reactLinkHandler}
   // ── Tailwind generator ────────────────────────
 
   function generateTailwind(el) {
+    el=_resolveExport(el);
     const link    = _getLink(el);
     const classes = _tailwindClasses(el) + _tailwindLinkClasses(el);
     const tag     = el.type === 'image' ? 'img' : el.type === 'text' ? 'p' : 'div';
@@ -1749,7 +1760,7 @@ ${linkJS}` : base;
   // ── Full-page export ──────────────────────────
 
   function generatePage(lang) {
-    const elements   = State.getAllElements();
+    const elements   = Object.fromEntries(Object.entries(State.getAllElements()).map(([id,el])=>[id,_resolveExport(el)]));
     const layerOrder = State.getLayerOrder();
     // Skip internal group children
     const ids = layerOrder.filter(id => {

@@ -146,7 +146,7 @@ const State = (function () {
   const CONTROL_KEYS = [
     'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
     'checked', 'accentColor', 'rows', 'options', 'formRef', 'formName', 'autocomplete',
-    'gridColumnSpan',
+    'gridColumnSpan', 'slots', 'slotValues', 'variants', '_activeVariant',
     'poster', 'videoMuted', 'videoLoop', 'videoPaused',
   ];
 
@@ -515,6 +515,7 @@ const State = (function () {
         penEvenOdd:   props.penEvenOdd   ?? false,
         penFill:      props.penFill      || 'none',
         
+        children:     _cloneJson(props.children) || [],
         autoLayout:   props.autoLayout   || null,
         alSizing:     props.alSizing     || 'fixed',
         // Constraints — how element responds when parent frame is resized
@@ -541,6 +542,7 @@ const State = (function () {
         motionClasses: props.motionClasses || null,
       };
 
+      CONTROL_KEYS.forEach(key=>{if(props[key]!==undefined)el[key]=_cloneJson(props[key]);});
       _state.elements[id] = el;
       if (!_state.layerOrder.includes(id)) {
         _state.layerOrder.push(id);
@@ -1265,6 +1267,7 @@ const State = (function () {
      * unless the instance has that property in its overrides.
      */
     updateMainComponent(mainId, props) {
+      if(window.Components?.updateMain)return Components.updateMain(mainId,props);
       const main = _state.elements[mainId];
       if (!main || !main._isMain) return;
       this.pushHistory();
@@ -1278,8 +1281,8 @@ const State = (function () {
         const toApply = {};
         Object.keys(props).forEach(k => {
           // Only propagate if NOT overridden on this instance
-          if (!el.overrides || !(k in el.overrides)) {
-            toApply[k] = props[k];
+          if (!['id','x','y','rotation','visible','locked','label','mainId','_isMain','overrides','slotValues','slots','variants','_activeVariant'].includes(k) && (!el.overrides || !(k in el.overrides))) {
+            toApply[k] = _cloneJson(props[k]);
           }
         });
         if (Object.keys(toApply).length) Object.assign(el, toApply);
@@ -1294,6 +1297,7 @@ const State = (function () {
      * Calling with value === undefined removes the override (re-syncs to main).
      */
     setInstanceOverride(instanceId, propKey, value) {
+      if(window.Components?.setInstanceOverride)return Components.setInstanceOverride(instanceId,propKey,value);
       const inst = _state.elements[instanceId];
       if (!inst || !inst.mainId) return;
       this.pushHistory();

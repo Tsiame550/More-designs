@@ -55,7 +55,7 @@ const Components = (function () {
   const SLOT_OVERRIDABLE = new Set(['text','src','fill','textColor','opacity','visible']);
 
   // ─── Utilities ──────────────────────────────────────────────────
-  function _deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+  function _deepClone(obj) { return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj)); }
 
   function _genId() {
     return 'comp-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 0xFFFF).toString(16);
@@ -79,6 +79,7 @@ const Components = (function () {
     resolved.label = el.label;
     resolved.x     = el.x;
     resolved.y     = el.y;
+    resolved.rotation = el.rotation;resolved.visible=el.visible;resolved.locked=el.locked;
     resolved.mainId     = el.mainId;
     resolved._isMain    = false;
     resolved.overrides  = el.overrides  || {};
@@ -151,6 +152,7 @@ const Components = (function () {
     _autoDetectSlots(el);
 
     State.set('elements', State.get('elements')); // trigger notify
+    State.markDirty();
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
     if (typeof UI !== 'undefined') UI.showToast(`"${el.label}" is now a main component`);
     return el;
@@ -224,7 +226,7 @@ const Components = (function () {
    */
   function updateMain(mainId, props) {
     const main = State.getElement(mainId);
-    if (!main || !main._isMain) return;
+    if (!main || !main._isMain || main.locked) return;
 
     State.pushHistory();
     Object.assign(main, props);
@@ -233,7 +235,7 @@ const Components = (function () {
     _forEachInstance(mainId, inst => {
       const toApply = {};
       Object.keys(props).forEach(k => {
-        if (!(k in (inst.overrides || {}))) {
+        if (!['id','x','y','rotation','visible','locked','label','mainId','_isMain','overrides','slotValues','slots','variants','_activeVariant'].includes(k) && !(k in (inst.overrides || {}))) {
           toApply[k] = _deepClone(props[k]);
         }
       });
@@ -453,7 +455,7 @@ const Components = (function () {
       overrides:      {},
       slotValues:     {},
       _activeVariant: null,
-      type:           resolved.type === 'component' ? 'rect' : resolved.type,
+      type:           resolved.type === 'component' ? (resolved.children?.length ? 'frame' : 'rect') : resolved.type,
       label:          inst.label + ' (detached)',
     });
 
@@ -1411,7 +1413,7 @@ const Components = (function () {
   // ─── Keyboard shortcut: K = make component ──────────────────────
   function _bindKeyboardShortcuts() {
     document.addEventListener('keydown', e => {
-      if (e.key === 'k' || e.key === 'K') {
+      if ((e.key === 'k' || e.key === 'K') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented) {
         const tag = document.activeElement?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
         const selId = State.get('selectedElementId');
