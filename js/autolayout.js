@@ -35,6 +35,58 @@
 
 const AutoLayout = (function () {
 
+  // Numeric flex geometry keeps the 2D canvas, hit targets and export in agreement.
+  function layoutChildren(parent) {
+    const al=parent.autoLayout;if(!al?.enabled)return parent.children||[];
+    const row=al.direction!=='column',wrap=al.direction==='row-wrap';
+    const pad=al.padding||{},left=+pad.left||0,top=+pad.top||0,right=+pad.right||0,bottom=+pad.bottom||0,gap=Math.max(0,+al.gap||0);
+    const available=Math.max(0,(row?parent.width-left-right:parent.height-top-bottom));
+    const crossAvailable=Math.max(0,row?parent.height-top-bottom:parent.width-left-right);
+    const children=(parent.children||[]).map(c=>({...c}));
+    const lines=[];let line=[],used=0;
+    for(const child of children){
+      if(child.visible===false)continue;
+      const size=child.alSizing==='fill'?0:(row?child.width:child.height)||0;
+      if(wrap&&line.length&&used+gap+size>available){lines.push(line);line=[];used=0;}
+      if(line.length)used+=gap;line.push(child);used+=size;
+    }
+    if(line.length)lines.push(line);
+    let crossCursor=row?top:left;
+    for(const items of lines){
+      const fixed=items.reduce((sum,c)=>sum+(c.alSizing==='fill'?0:(row?c.width:c.height)||0),0);
+      const fill=items.filter(c=>c.alSizing==='fill').length;
+      const extra=Math.max(0,available-fixed-gap*Math.max(0,items.length-1));
+      const lineCross=wrap?Math.max(0,...items.map(c=>(row?c.height:c.width)||0)):crossAvailable;
+      const distributed=al.spacingMode==='space-between'||al.justify==='space-between';
+      const around=al.justify==='space-around',evenly=al.justify==='space-evenly';
+      const actualGap=!fill?(distributed&&items.length>1?gap+extra/(items.length-1):around?gap+extra/items.length:evenly?gap+extra/(items.length+1):gap):gap;
+      let cursor=(row?left:top)+(!fill&&!distributed?(around?extra/(2*items.length):evenly?extra/(items.length+1):al.justify==='center'?extra/2:al.justify==='flex-end'?extra:0):0);
+      for(const child of items){
+        const main=child.alSizing==='fill'?extra/Math.max(1,fill):(row?child.width:child.height)||0;
+        const align=child.alCounterSizing==='stretch'?'stretch':al.align==='stretch'?'flex-start':al.align||'flex-start';
+        const cross=align==='stretch'?lineCross:(row?child.height:child.width)||0;
+        const offset=align==='center'?(lineCross-cross)/2:align==='flex-end'?lineCross-cross:0;
+        Object.assign(child,row?{x:cursor,y:crossCursor+offset,width:main,height:cross}:{x:crossCursor+offset,y:cursor,width:cross,height:main});
+        if(child.children?.length&&child.autoLayout?.enabled)child.children=layoutChildren(child);
+        cursor+=main+actualGap;
+      }
+      crossCursor+=lineCross+gap;
+    }
+    return children;
+  }
+  function syncLayout(id) {
+    const parent=State.getElement(id);if(!parent?.autoLayout?.enabled)return;
+    State.updateElementSilent(id,{children:layoutChildren(parent)});
+  }
+  function wrapSelection() {
+    const ids=State.getSelectedIds(),items=ids.map(id=>State.getElement(id));
+    if(ids.length<2||items.some(el=>!el||el.locked||el._groupChild)){UI.showToast('Select two or more unlocked elements to create a stack');return null;}
+    let group;State.pushHistory();
+    State.runWithoutHistory(()=>{group=State.groupElements(ids);if(group){State.updateElementSilent(group.id,{type:'frame',label:'Stack',clipContent:false});enable(group.id);syncLayout(group.id);}});
+    if(group){State.notifyElements();State.markDirty();Canvas.renderAll();Canvas.selectElement(group.id);UI.showToast('Stack created — adjust direction, gap and padding in Auto layout');}
+    return group;
+  }
+
   // ─── Apply flex styles to a container's inner element ───────────
   /**
    * Core CSS application. Called from canvas.js _applyAutoLayout.
@@ -61,6 +113,7 @@ const AutoLayout = (function () {
     innerEl.style.display        = 'flex';
     innerEl.style.flexDirection  = dir === 'column' ? 'column' : 'row';
     innerEl.style.flexWrap       = dir === 'row-wrap' ? 'wrap' : 'nowrap';
+    innerEl.style.alignContent   = 'flex-start';
     innerEl.style.gap            = gap + 'px';
     innerEl.style.alignItems     = align;
     innerEl.style.justifyContent = justify;
@@ -76,6 +129,7 @@ const AutoLayout = (function () {
     innerEl.style.display        = '';
     innerEl.style.flexDirection  = '';
     innerEl.style.flexWrap       = '';
+    innerEl.style.alignContent   = '';
     innerEl.style.gap            = '';
     innerEl.style.alignItems     = '';
     innerEl.style.justifyContent = '';
@@ -172,13 +226,18 @@ const AutoLayout = (function () {
     const pad      = al.padding || { top:0, right:0, bottom:0, left:0 };
     const padH     = (pad.left||0) + (pad.right||0);
     const padV     = (pad.top||0)  + (pad.bottom||0);
-    const children = el.children || [];
+    const children = (el.children || []).filter(child=>child.visible!==false);
 
     if (children.length === 0) {
       State.updateElementSilent(elId, { width: padH || 40, height: padV || 40 });
-      return;
+      State.notifyElements(); State.markDirty(); return;
     }
 
+    if(dir==='row-wrap'){
+      const laid=layoutChildren(el).filter(child=>child.visible!==false);
+      const height=Math.max(1,...laid.map(child=>child.y+child.height))+ (pad.bottom||0);
+      State.updateElementSilent(elId,{height}); State.notifyElements();State.markDirty();return;
+    }
     let mainSize = 0, crossSize = 0;
     const gapTotal = Math.max(0, children.length - 1) * gap;
 
@@ -199,7 +258,8 @@ const AutoLayout = (function () {
     const newWidth  = isRow  ? mainSize + padH : crossSize + padH;
     const newHeight = isRow  ? crossSize + padV : mainSize + padV;
 
-    State.updateElement(elId, { width: newWidth, height: newHeight });
+    State.updateElementSilent(elId, { width: newWidth, height: newHeight });
+    State.notifyElements(); State.markDirty();
   }
 
   // ─── Enable auto layout on an element ───────────────────────────
@@ -209,9 +269,7 @@ const AutoLayout = (function () {
    */
   function enable(elId) {
     const el = State.getElement(elId);
-    if (!el) return;
-
-    State.pushHistory();
+    if (!el || el.locked) return;
 
     // Detect direction from children position distribution
     const children = el.children || [];
@@ -262,6 +320,7 @@ const AutoLayout = (function () {
         spacingMode: 'packed',
         padding,
       },
+      children: [...children].sort((a,b)=>direction==='column'?a.y-b.y:a.x-b.x),
       alSizing: el.alSizing || 'fixed',
     });
 
@@ -272,8 +331,7 @@ const AutoLayout = (function () {
   // ─── Disable auto layout ────────────────────────────────────────
   function disable(elId) {
     const el = State.getElement(elId);
-    if (!el) return;
-    State.pushHistory();
+    if (!el || el.locked) return;
     State.updateElement(elId, { autoLayout: null, alSizing: 'fixed' });
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
     if (typeof Panel  !== 'undefined') Panel.refresh(elId);
@@ -282,7 +340,7 @@ const AutoLayout = (function () {
   // ─── Update a single AL property ────────────────────────────────
   function patch(elId, props) {
     const el = State.getElement(elId);
-    if (!el) return;
+    if (!el || el.locked) return;
     const base = el.autoLayout || {
       enabled: true, direction: 'row', gap: 8,
       align: 'flex-start', justify: 'flex-start',
@@ -298,7 +356,7 @@ const AutoLayout = (function () {
   // ─── Set container sizing mode ───────────────────────────────────
   function setContainerSizing(elId, mode) {
     // mode: 'fixed' | 'hug'
-    State.pushHistory();
+    const el=State.getElement(elId);if(!el||el.locked||!['fixed','hug'].includes(mode))return;
     State.updateElement(elId, { alSizing: mode });
     if (mode === 'hug') hugContainer(elId);
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
@@ -313,11 +371,11 @@ const AutoLayout = (function () {
    */
   function setChildSizing(parentId, childId, mode, axis) {
     const parent = State.getElement(parentId);
-    if (!parent || !parent.children) return;
+    if (!parent || parent.locked || !parent.children || !(axis==='counter'?['fixed','stretch']:['fixed','fill','hug']).includes(mode)) return;
 
-    State.pushHistory();
     const child = parent.children.find(c => c.id === childId);
-    if (!child) return;
+    if (!child || child.locked) return;
+    State.pushHistory();
 
     if (axis === 'counter') {
       child.alCounterSizing = mode;
@@ -325,7 +383,8 @@ const AutoLayout = (function () {
       child.alSizing = mode;
     }
 
-    State.set('elements', State.get('elements'));
+    syncLayout(parentId);
+    State.notifyElements();
     State.markDirty();
 
     if (parent.alSizing === 'hug') hugContainer(parentId);
@@ -339,18 +398,19 @@ const AutoLayout = (function () {
     const parent = State.getElement(parentId);
     if (!parent || !parent.children) return;
 
-    State.pushHistory();
     const idx = parent.children.findIndex(c => c.id === childId);
     if (idx < 0) return;
 
     const newIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (newIdx < 0 || newIdx >= parent.children.length) return;
+    if (newIdx < 0 || newIdx >= parent.children.length || parent.locked || parent.children[idx].locked) return;
+    State.pushHistory();
 
     const arr = [...parent.children];
     [arr[idx], arr[newIdx]] = [arr[newIdx], arr[idx]];
     parent.children = arr;
 
-    State.set('elements', State.get('elements'));
+    syncLayout(parentId);
+    State.notifyElements();
     State.markDirty();
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
     if (typeof Panel  !== 'undefined') Panel.refresh(parentId);
@@ -757,6 +817,8 @@ const AutoLayout = (function () {
 
   // ─── init ────────────────────────────────────────────────────────
   function init() {
+    State.on('elementChanged',syncLayout);
+    State.on('elements',()=>{for(const el of Object.values(State.peekElements()))if(el.autoLayout?.enabled)syncLayout(el.id);});
     _patchCanvas();
     _patchPanel();
   }
@@ -764,6 +826,7 @@ const AutoLayout = (function () {
   // ─── Public API ─────────────────────────────────────────────────
   return {
     init,
+    layoutChildren, syncLayout, wrapSelection,
     applyToContainer,
     applyToChild,
     hugContainer,

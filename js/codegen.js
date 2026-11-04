@@ -219,7 +219,7 @@ const CodeGen = (function () {
           lines.push(`display: flex;`);
           const dir = childAL.direction || 'row';
           if (dir === 'column')   lines.push(`flex-direction: column;`);
-          if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`);
+          if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
           if (childAL.gap)        lines.push(`gap: ${px(childAL.gap)};`);
           if (childAL.align && childAL.align !== 'flex-start') lines.push(`align-items: ${childAL.align};`);
           const spacingMode = childAL.spacingMode || 'packed';
@@ -388,7 +388,7 @@ const CodeGen = (function () {
       lines.push(`display: flex;`);
       const dir = al.direction || 'row';
       if (dir === 'column')   lines.push(`flex-direction: column;`);
-      if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`);
+      if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
       if (al.gap)             lines.push(`gap: ${px(al.gap)};`);
       if (al.align   && al.align   !== 'flex-start') lines.push(`align-items: ${al.align};`);
       if (al.justify && al.justify !== 'flex-start') lines.push(`justify-content: ${al.justify};`);

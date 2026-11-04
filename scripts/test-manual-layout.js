@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const box={console,globalThis:null};box.globalThis=box;vm.createContext(box);vm.runInContext(fs.readFileSync('js/autolayout.js','utf8'),box);const layout=box.AutoLayout.layoutChildren;
+const container=(children,extra={})=>({width:500,height:200,children,autoLayout:{enabled:true,direction:'row',gap:20,padding:{left:10,right:10,top:10,bottom:10},...extra}});
+const children=[{id:'a',width:100,height:40},{id:'b',width:100,height:60,alSizing:'fill'}];
+const input=container(children);const original=JSON.stringify(input),row=layout(input);
+assert.equal(row[0].x,10);assert.equal(row[1].x,130);assert.equal(row[1].width,360);assert.equal(JSON.stringify(input),original,'solver is pure');
+const wrap=layout({...container([{id:'a',width:100,height:40},{id:'b',width:100,height:60},{id:'c',width:100,height:40}],{direction:'row-wrap'}),width:250});assert.equal(wrap[2].x,10);assert.equal(wrap[2].y,90);
+const space=layout(container([{id:'a',width:100,height:40},{id:'b',width:100,height:40}],{spacingMode:'space-between'}));assert.equal(space[1].x,390);
+const evenly=layout(container([{id:'a',width:100,height:40},{id:'b',width:100,height:40}],{justify:'space-evenly'}));assert.ok(Math.abs(evenly[0].x-(10+260/3))<0.01);
+const column=layout(container([{id:'a',width:100,height:40},{id:'b',width:100,height:40,alSizing:'fill',alCounterSizing:'stretch'}],{direction:'column'}));assert.equal(column[1].y,70);assert.equal(column[1].height,120);assert.equal(column[1].width,480);
+const hidden=layout(container([{id:'a',width:100,height:40,visible:false},{id:'b',width:100,height:40}]));assert.equal(hidden[1].x,10);
+console.log('Manual layout solver: rows, columns, fill/stretch, wrapping, space-between and hidden children passed');

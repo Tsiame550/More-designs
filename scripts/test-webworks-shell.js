@@ -36,6 +36,23 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_LAYOUT_ONLY){
+      const stack=await page.evaluate(()=>{
+        State.set('elements',{});State.set('layerOrder',[]);
+        const a=State.addElement({type:'rect',label:'Right card',x:300,y:100,width:100,height:60});const b=State.addElement({type:'rect',label:'Left card',x:80,y:100,width:100,height:60});
+        State.setSelectedIds([a.id,b.id]);return {a:a.id,b:b.id,before:JSON.stringify(State.peekElements()),history:State.get('history').past.length};
+      });
+      await page.keyboard.press('Shift+A');
+      const wrapped=await page.evaluate(()=>{const parent=State.getElement(State.get('selectedElementId'));return {id:parent.id,enabled:parent.autoLayout?.enabled,type:parent.type,children:parent.children.map(c=>c.id),history:State.get('history').past.length};});
+      assert.equal(wrapped.enabled,true);assert.equal(wrapped.type,'frame');assert.deepEqual(wrapped.children,[stack.b,stack.a]);assert.equal(wrapped.history,stack.history+1,'stack creation is one undo step');
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),stack.before);await page.keyboard.press('Control+Shift+Z');
+      const flow=await page.evaluate(({parentId,childId})=>{State.updateElement(parentId,{width:500,height:160});AutoLayout.patch(parentId,{gap:24,padding:{top:16,right:16,bottom:16,left:16}});AutoLayout.setChildSizing(parentId,childId,'fill','main');const parent=State.getElement(parentId);return {children:structuredClone(parent.children),html:CodeGen.generatePage('html')};},{parentId:wrapped.id,childId:stack.a});
+      assert.equal(flow.children[0].x,16);assert.equal(flow.children[1].x,140);assert.equal(flow.children[1].width,344);
+      const preview=await context.newPage();await preview.setContent(flow.html);const exported=await preview.evaluate(ids=>ids.map(id=>{const el=document.querySelector('[data-more-id="'+id+'"]'),css=getComputedStyle(el);return {width:parseFloat(css.width),left:el.offsetLeft,top:el.offsetTop};}),[stack.b,stack.a]);assert.equal(exported[0].left,16);assert.equal(exported[1].left,140);assert.equal(exported[1].width,344);await preview.close();
+      const wrappedRows=await page.evaluate(parentId=>{const parent=State.getElement(parentId);State.updateElement(parentId,{width:180,children:parent.children.map(c=>({...c,width:100,height:60,alSizing:'fixed'}))});AutoLayout.patch(parentId,{direction:'row-wrap',gap:12});AutoLayout.setContainerSizing(parentId,'hug');return structuredClone(State.getElement(parentId));},wrapped.id);
+      assert.equal(wrappedRows.width,180,'wrap hug retains the width constraint');assert.equal(wrappedRows.height,164);assert.equal(wrappedRows.children[1].y,88);assert.deepEqual(errors,[]);
+      console.log('Manual containers: Shift+A nesting, reading order, fill, gap/padding, export geometry, wrap hug and one-step undo passed');return;
+    }
     if(process.env.WEBWORKS_PRECISION_ONLY){
       const result=await page.evaluate(()=>{
         State.set('elements',{});State.set('layerOrder',[]);

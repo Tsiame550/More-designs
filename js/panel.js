@@ -3987,6 +3987,8 @@ REWRITE RULES:
       </div>
     `;
 
+    toolbar.insertAdjacentHTML('beforeend','<div class="align-sep"></div><button type="button" class="align-btn" data-create-stack="1" title="Create stack (Shift+A)" aria-label="Create stack"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor"><rect x="1" y="1" width="12" height="12" rx="2"/><path d="M4 5h6M4 9h6"/></svg></button>');
+
     // Inject into the left tools group so it sits with zoom/grid/snap controls
     const toolsLeft = document.querySelector('.canvas-tools-left');
     if (toolsLeft) {
@@ -4040,7 +4042,8 @@ REWRITE RULES:
 
     document.addEventListener('click', function (e) {
       const btn = e.target.closest('.align-btn');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
+      if(btn.dataset.createStack && window.AutoLayout){AutoLayout.wrapSelection();return;}
 
       if (btn.dataset.align)      Canvas.align(btn.dataset.align);
       if (btn.dataset.distribute) Canvas.distribute(btn.dataset.distribute);
@@ -4052,7 +4055,7 @@ REWRITE RULES:
   function _updateAlignState() {
     const count = State.getSelectedIds().filter(id => {const el=State.getElement(id);return el && !el.locked;}).length;
     document.querySelectorAll('#align-toolbar .align-btn').forEach(btn => {
-      btn.disabled = btn.dataset.distribute ? count < 3 : count < 1;
+      btn.disabled = btn.dataset.createStack ? count < 2 : btn.dataset.distribute ? count < 3 : count < 1;
     });
   }
 

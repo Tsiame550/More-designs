@@ -5042,6 +5042,10 @@ const Canvas = (function () {
         return;
       }
 
+      if(!ctrl&&e.shiftKey&&e.key.toLowerCase()==='a'&&window.AutoLayout){
+        e.preventDefault();AutoLayout.wrapSelection();return;
+      }
+
       // Group (Ctrl+G) / Ungroup (Ctrl+Shift+G)
       if (ctrl && e.key === 'g' && !e.shiftKey) {
         e.preventDefault();
