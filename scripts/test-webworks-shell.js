@@ -5,11 +5,13 @@ const path = require('node:path');
 const http = require('node:http');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
-const agentPlans=[],agentRequests=[];
+const agentPlans=[],agentRequests=[],formSubmissions=[];
+let formStatus=200;
 const server = http.createServer(async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
+  if(url.pathname==='/form-submit-test'){let body='';for await(const chunk of req)body+=chunk;formSubmissions.push(body);res.statusCode=formStatus;res.end('{}');return;}
   if(url.pathname==='/media/items'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{name:'Library subject',src:'/scripts/fixtures/studio-subject-astronaut.png',meta:{license:'cc0',creator:'Test artist'}}]}));return;}
   if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{ai:true}}));return;}
   if(url.pathname==='/ai/messages'){let input='';for await(const chunk of req)input+=chunk;const request=JSON.parse(input||'{}');agentRequests.push(request);const response=agentPlans.shift()||{mode:'chat',message:'Try a clearer headline and more breathing room around the main section.',actions:[]};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({text:JSON.stringify(response)}));return;}
@@ -36,6 +38,42 @@ const server = http.createServer(async(req,res)=>{
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_FORMS_ONLY){
+      const setup=await page.evaluate(()=>{
+        State.getActivePage().elements={};
+        const form=State.addElement({type:'form-container',formName:'contact-form',x:40,y:40,width:500,height:500,formAction:'/form-submit-test',formSuccessMessage:'Thanks, accepted!',formErrorMessage:'Please retry.'});
+        const email=State.addElement({type:'form-input',label:'Email',name:'email',inputType:'email',required:true,formRef:'contact-form',x:60,y:80,width:300,height:40,minLength:3,maxLength:80});
+        State.addElement({type:'form-checkbox',label:'I agree',name:'consent',required:true,formRef:'contact-form',x:60,y:140,width:240,height:40});
+        State.addElement({type:'form-button',label:'Send',buttonType:'submit',formRef:'contact-form',x:60,y:200,width:200,height:40});
+        Canvas.renderAll();Canvas.selectElement(form.id);
+        return {html:CodeGen.generatePage('html'),formId:form.id,emailId:email.id,action:State.getElement(form.id).formAction};
+      });
+      assert.equal(setup.action,'/form-submit-test');
+      assert.equal(await page.locator('#form-prop-action').inputValue(),'/form-submit-test');
+      await page.locator('#form-prop-success').fill('Received!');await page.locator('#form-prop-success').press('Tab');
+      assert.equal(await page.evaluate(id=>State.getElement(id).formSuccessMessage,setup.formId),'Received!');
+      await page.evaluate(()=>State.undo());
+      assert.equal(await page.evaluate(id=>State.getElement(id).formSuccessMessage,setup.formId),'Thanks, accepted!');
+      await page.evaluate(()=>State.redo());
+      assert.equal(await page.evaluate(id=>State.getElement(id).formSuccessMessage,setup.formId),'Received!');
+      await page.evaluate(id=>Canvas.selectElement(id),setup.emailId);
+      await page.locator('#form-prop-minLength').fill('5');await page.locator('#form-prop-minLength').press('Tab');
+      assert.equal(await page.evaluate(id=>State.getElement(id).minLength,setup.emailId),5);
+      const preview=await context.newPage();await preview.goto(origin+'/');await preview.setContent(setup.html);
+      const email=preview.locator('input[name=email]'),consent=preview.locator('input[name=consent]'),send=preview.getByRole('button',{name:'Send',exact:true});
+      assert.equal(await preview.locator('form').evaluate(f=>f.noValidate),false);
+      assert.equal(await email.getAttribute('maxlength'),'80');assert.equal(await consent.getAttribute('required'),'');
+      await send.click();assert.equal(formSubmissions.length,0);assert.equal(await email.evaluate(n=>n.validity.valueMissing),true);
+      await email.fill('invalid');await send.click();assert.equal(formSubmissions.length,0);
+      await email.fill('designer@example.com');await send.click();assert.equal(formSubmissions.length,0);
+      await consent.check();await send.click();await preview.locator('.more-form-status[data-state=success]').waitFor();
+      assert.equal(await preview.locator('.more-form-status').textContent(),'Thanks, accepted!');assert.equal(formSubmissions.length,1);assert.match(formSubmissions[0],/designer@example.com/);assert.equal(await send.isEnabled(),true);
+      formStatus=503;await send.click();await preview.locator('.more-form-status[data-state=error]').waitFor();assert.equal(await email.inputValue(),'designer@example.com');assert.equal(await send.isEnabled(),true);
+      formStatus=200;await send.click();await preview.locator('.more-form-status[data-state=success]').waitFor();assert.equal(formSubmissions.length,3);
+      await preview.locator('form').evaluate(f=>{f.dataset.moreConnected='0';});await send.click();await preview.locator('.more-form-status[data-state=error]').waitFor();assert.match(await preview.locator('.more-form-status').textContent(),/submission URL/);assert.equal(formSubmissions.length,3);
+      assert.equal(await page.evaluate(()=>Forms.formAttributes({id:'unsafe',formAction:'javascript:alert(1)'}).includes('data-more-connected="0"')),true);
+      await preview.close();assert.deepEqual(errors,[]);console.log('Manual forms: validation, configuration, HTML submission, failure preservation and retry passed');return;
+    }
     if(process.env.WEBWORKS_LINKS_ONLY){
       const setup=await page.evaluate(()=>{
         State.set('elements',{});State.set('layerOrder',[]);State.set('protoLinks',[]);State.set('frameHeight',2400);

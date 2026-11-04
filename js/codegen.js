@@ -116,7 +116,7 @@ const CodeGen = (function () {
     if(link?.action==='url'){const href=safeLinkHref(link.url);return href?{href,blank:link.externalTarget!=='_self'}:null;}
     if(link?.action==='scroll'){
       const target=link.scrollTargetId&&State.getElement(link.scrollTargetId);
-      const href=target?'#'+encodeURIComponent('more-'+target.id):link.anchor?(link.anchor.startsWith('#')?link.anchor:'#'+link.anchor):null;
+      const href=target?'#'+encodeURIComponent(target.type==='form-container'?(target.formName||'form-'+target.id):'more-'+target.id):link.anchor?(link.anchor.startsWith('#')?link.anchor:'#'+link.anchor):null;
       return href?{href,scroll:true,smooth:link.scrollBehavior!=='instant'&&link.scrollBehavior!=='auto'}:null;
     }
     if(!links.length&&el.link){const href=safeLinkHref(el.link);return href?{href,blank:false}:null;}
@@ -126,7 +126,7 @@ const CodeGen = (function () {
 
   function dataIdAttr(el) {
     if (!el || !el.id) return '';
-    return ` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild?' id="'+_escHtml('more-'+el.id)+'"':'');
+    return ` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild&&el.type!=='form-container'?' id="'+_escHtml('more-'+el.id)+'"':'');
   }
 
   function motionAttr(el) {
@@ -620,7 +620,8 @@ const CodeGen = (function () {
 
     let html = `<!-- ${el.label} -->\n`;
     if (linkComment) html += `${linkComment}\n`;
-    html += `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${ariaAttr}${buttonAttr}>${_bodyOf(el, content)}</${tag}>`;
+    const formAttr = el.type === 'form-container' && typeof Forms !== 'undefined' ? Forms.formAttributes(el) : '';
+    html += `<${tag} class="${name}"${formAttr}${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${ariaAttr}${buttonAttr}>${_bodyOf(el, content)}</${tag}>`;
 
     // Wrap in <a> for URL / scroll / back actions that make sense as native links
     const link = _getLink(el);
@@ -1914,9 +1915,7 @@ ${linkJS}` : base;
           const tag     = nativeLink?'a':semanticTag(el.type, opts.semantic, el);
           const aria    = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
           const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
-          const formAttr = el.type === 'form-container'
-            ? ` action="#" method="post" novalidate${el.formName ? ` id="${_escHtml(el.formName)}" name="${_escHtml(el.formName)}"` : ''} data-more-form="1"`
-            : '';
+          const formAttr = el.type === 'form-container' && typeof Forms !== 'undefined' ? Forms.formAttributes(el) : '';
           const content = _htmlInner(el, name, opts);
           return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
         });
@@ -1951,7 +1950,7 @@ ${linkJS}` : base;
         const hasForms = typeof Forms !== 'undefined' && Forms.pageHasForms(elements);
         const protoLinks = (typeof State !== 'undefined' && State.getProtoLinks) ? State.getProtoLinks() : [];
         const formBoot = hasForms && typeof Forms !== 'undefined'
-          ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + '<\/script>'
+          ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + Forms.exportSubmissionScript() + '<\/script>'
           : '';
 
         const scrollBoot='<script>document.addEventListener("click",function(event){var link=event.target.closest("a[data-more-scroll]");if(!link)return;var id;try{id=decodeURIComponent(link.hash.slice(1));}catch(_){return;}var target=document.getElementById(id);if(target){event.preventDefault();target.scrollIntoView({behavior:link.dataset.moreScroll,block:"start"});}});<\/script>';

@@ -104,12 +104,69 @@
     return moreFormRuntime.getVar(key);
   }
 
+  function submissionUrl(value) {
+    if (typeof value !== 'string' || !value.trim() || /[\x00-\x1f\x7f]/.test(value)) return '';
+    try { return ['http:', 'https:'].includes(new URL(value, 'https://more.invalid/').protocol) ? value.trim() : ''; } catch (_) { return ''; }
+  }
+
+  function formAttributes(el) {
+    const action = submissionUrl(el.formAction), id = el.formName || 'form-' + el.id;
+    return ' id="' + esc(id) + '" name="' + esc(id) + '" action="' + esc(action || '#') + '" method="' + (el.formMethod === 'get' ? 'get' : 'post') + '"' +
+      (el.nativeValidation === false ? ' novalidate' : '') + ' data-more-form="1" data-more-connected="' + (action ? '1' : '0') +
+      '" data-more-submit-mode="' + (el.formSubmitMode === 'navigate' ? 'navigate' : 'inline') + '" data-more-success="' + esc(el.formSuccessMessage || 'Your submission was accepted.') +
+      '" data-more-error="' + esc(el.formErrorMessage || 'Unable to submit. Please try again.') + '"';
+  }
+
+  // Self-contained: this same function is embedded in standalone HTML exports.
+  function submissionRuntime() {
+    document.querySelectorAll('form[data-more-form]').forEach(function (form) {
+      if (form.dataset.moreSubmitBound) return;
+      form.dataset.moreSubmitBound = '1';
+      let pending = false;
+      function status(message, state) {
+        let node = form.querySelector('.more-form-status');
+        if (!node) {
+          node = document.createElement('p'); node.className = 'more-form-status';
+          node.style.cssText = 'position:absolute;left:12px;right:12px;bottom:8px;margin:0;font:12px/1.4 system-ui,sans-serif;';
+          form.appendChild(node);
+        }
+        node.setAttribute('role', state === 'error' ? 'alert' : 'status');
+        node.setAttribute('aria-live', state === 'error' ? 'assertive' : 'polite');
+        node.dataset.state = state; node.textContent = message;
+        node.style.color = state === 'error' ? '#b42318' : '#166534';
+      }
+      form.addEventListener('submit', async function (event) {
+        if (event.defaultPrevented) return;
+        if (!form.noValidate && !form.checkValidity()) { event.preventDefault(); form.reportValidity(); return; }
+        if (form.dataset.moreConnected !== '1') { event.preventDefault(); status('Add a submission URL to connect this form.', 'error'); return; }
+        if (form.dataset.moreSubmitMode === 'navigate') return;
+        event.preventDefault(); if (pending) return; pending = true;
+        const controls = Array.from(form.elements).filter(function (node) { return node.type === 'submit'; });
+        const disabled = controls.map(function (node) { return node.disabled; });
+        const data = new FormData(form);
+        controls.forEach(function (node) { node.disabled = true; }); form.setAttribute('aria-busy', 'true'); status('Submitting…', 'loading');
+        const controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 15000);
+        try {
+          const method = form.method.toUpperCase(), url = new URL(form.getAttribute('action'), document.baseURI);
+          const options = { method: method, headers: { Accept: 'application/json' }, signal: controller.signal };
+          if (method === 'GET') data.forEach(function (value, key) { if (typeof value === 'string') url.searchParams.append(key, value); });
+          else options.body = data;
+          const response = await fetch(url, options); if (!response.ok) throw new Error('Submission rejected');
+          status(form.dataset.moreSuccess, 'success');
+        } catch (_) { status(form.dataset.moreError, 'error'); }
+        finally { clearTimeout(timer); pending = false; form.removeAttribute('aria-busy'); controls.forEach(function (node, i) { node.disabled = disabled[i]; }); }
+      });
+    });
+  }
+
   /* ── Canvas renderers ─────────────────────────────────────────── */
   const renderers = {
 
     'form-container': function (container, el) {
       const form = document.createElement('form');
-      form.noValidate = !el.nativeValidation;
+      const attrs = document.createElement('div');
+      attrs.innerHTML = '<form' + formAttributes(el) + '></form>';
+      Array.from(attrs.firstElementChild.attributes).forEach(function (attr) { form.setAttribute(attr.name, attr.value); });
       form.style.width = '100%';
       form.style.height = '100%';
       form.style.boxSizing = 'border-box';
@@ -370,14 +427,14 @@
       }
       case 'form-checkbox':
         return '<label style="display:flex;align-items:center;gap:8px;height:100%;cursor:pointer;">' +
-          '<input type="checkbox" name="' + esc(name) + '"' + (el.checked ? ' checked' : '') + formAttr + varAttr + dis + ' />' +
+          '<input type="checkbox" name="' + esc(name) + '"' + (el.checked ? ' checked' : '') + formAttr + varAttr + req + dis + ' />' +
           '<span>' + esc(el.label || el.text || 'Checkbox') + '</span></label>';
       case 'form-radio': {
         const gname = esc(el.name || name);
         return (el.options || [{ label: 'Option 1', value: '1' }]).map(function (o) {
           return '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:4px;">' +
             '<input type="radio" name="' + gname + '" value="' + esc(o.value != null ? o.value : o.label) + '"' +
-            (o.selected ? ' checked' : '') + formAttr + dis + ' />' +
+            (o.selected ? ' checked' : '') + formAttr + req + dis + ' />' +
             '<span>' + esc(o.label || o.value || '') + '</span></label>';
         }).join('\n');
       }
@@ -395,7 +452,7 @@
           esc(el.message || el.text || 'Validation message') + '</div>';
       case 'form-db':
         return '<input type="' + esc(el.inputType || 'text') + '" name="' + esc(name) + '"' + varAttr + formAttr +
-          (ph ? ' placeholder="' + esc(ph) + '"' : '') + accessible + req + ro + dis +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + accessible + req + ro + dis + minL + maxL + pat +
           (el.defaultValue ? ' value="' + esc(el.defaultValue) + '"' : '') + ' data-sv-db="1" />';
       default:
         return '<!-- unknown form type -->';
@@ -465,6 +522,8 @@
     const id = el.id;
     const patch = function (props, silent) {
       if (typeof State === 'undefined') return;
+      const current = State.getElement(id);
+      if (!current || Object.keys(props).every(function (key) { return JSON.stringify(current[key]) === JSON.stringify(props[key]); })) return;
       if (silent && State.updateElementSilent) State.updateElementSilent(id, props);
       else if (State.updateElement) State.updateElement(id, props);
       if (typeof Canvas !== 'undefined') {
@@ -481,7 +540,15 @@
 
     if (el.type === 'form-container') {
       html += row('Form name (id)', '<input class="prop-input" id="form-prop-name" type="text" value="' + esc(el.formName || '') + '" placeholder="login-form" />');
-      html += row('Native validation', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-native-val"' + (el.nativeValidation ? ' checked' : '') + ' /> Use browser validation</label>');
+      html += row('Native validation', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-native-val"' + (el.nativeValidation !== false ? ' checked' : '') + ' /> Use browser validation</label>');
+    }
+
+    if (el.type === 'form-container') {
+      html += row('Submission URL', '<input class="prop-input" id="form-prop-action" value="' + esc(el.formAction || '') + '" placeholder="https://your-service.example/submit" />');
+      html += row('Method', '<select class="prop-select" id="form-prop-method"><option value="post">POST</option><option value="get"' + (el.formMethod === 'get' ? ' selected' : '') + '>GET</option></select>');
+      html += row('After submit', '<select class="prop-select" id="form-prop-submit-mode"><option value="inline">Show feedback here</option><option value="navigate"' + (el.formSubmitMode === 'navigate' ? ' selected' : '') + '>Open response page</option></select>');
+      html += row('Success message', '<input class="prop-input" id="form-prop-success" value="' + esc(el.formSuccessMessage || 'Your submission was accepted.') + '" />');
+      html += row('Error message', '<input class="prop-input" id="form-prop-error" value="' + esc(el.formErrorMessage || 'Unable to submit. Please try again.') + '" />');
     }
 
     if (el.type === 'form-input' || el.type === 'form-db') {
@@ -504,8 +571,11 @@
       html += row('Default value', '<input class="prop-input" id="form-prop-default" type="text" value="' + esc(el.defaultValue || '') + '" />');
     }
 
-    if (el.type === 'form-input' || el.type === 'form-textarea' || el.type === 'form-db') {
+    if (['form-input','form-textarea','form-db','form-select','form-checkbox','form-radio'].includes(el.type)) {
       html += row('Required', '<label style="font-size:12px;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="form-prop-required"' + (el.required ? ' checked' : '') + ' /> Required field</label>');
+    }
+    if (['form-input','form-textarea','form-db'].includes(el.type)) {
+      ['minLength','maxLength'].forEach(function (key) { html += row(key === 'minLength' ? 'Minimum characters' : 'Maximum characters', '<input class="prop-input" id="form-prop-' + key + '" type="number" min="0" value="' + (el[key] == null ? '' : el[key]) + '" />'); });
       html += row('Pattern (regex)', '<input class="prop-input" id="form-prop-pattern" type="text" value="' + esc(el.pattern || '') + '" placeholder="[A-Za-z]+" />');
     }
 
@@ -576,6 +646,18 @@
     });
     bind('#form-prop-default', function () {
       patch({ defaultValue: body.querySelector('#form-prop-default').value });
+    });
+    bind('#form-prop-action', function () {
+      const node = body.querySelector('#form-prop-action'), value = node.value.trim();
+      node.setCustomValidity(value && !submissionUrl(value) ? 'Use an HTTP(S) or relative URL.' : '');
+      if (!node.reportValidity()) return;
+      patch({ formAction: value });
+    });
+    [['method','formMethod'],['submit-mode','formSubmitMode'],['success','formSuccessMessage'],['error','formErrorMessage']].forEach(function (pair) {
+      bind('#form-prop-' + pair[0], function () { patch({ [pair[1]]: body.querySelector('#form-prop-' + pair[0]).value }); });
+    });
+    ['minLength','maxLength'].forEach(function (key) {
+      bind('#form-prop-' + key, function () { const value = body.querySelector('#form-prop-' + key).value; patch({ [key]: value === '' ? null : Math.max(0, Math.round(Number(value))) }); });
     });
     bind('#form-prop-required', function () {
       patch({ required: body.querySelector('#form-prop-required').checked });
@@ -680,10 +762,11 @@
         if (node.type !== 'checkbox' && node.type !== 'radio') node.readOnly = true;
         node.tabIndex = -1;
       } else {
-        node.removeAttribute('readonly');
+        if (!el.readOnly) node.removeAttribute('readonly');
         node.tabIndex = 0;
       }
     });
+    if (interactive) submissionRuntime();
     if (interactive && typeof moreFormRuntime !== 'undefined') {
       moreFormRuntime.bindFields();
       if (moreFormRuntime.wireButtonLinks) moreFormRuntime.wireButtonLinks();
@@ -716,6 +799,8 @@
     registerRenderer: function (type, renderer) {
       if (typeof type === 'string' && typeof renderer === 'function') renderers[type] = renderer;
     },
+    formAttributes: formAttributes,
+    exportSubmissionScript: function () { return '(' + submissionRuntime.toString() + ')();'; },
     exportInnerHTML: exportInnerHTML,
     exportFieldCSS: exportFieldCSS,
     semanticExportTag: semanticExportTag,
