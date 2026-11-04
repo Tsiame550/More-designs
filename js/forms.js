@@ -76,7 +76,13 @@
     node.style.transition = 'border-color 0.15s, box-shadow 0.15s';
   }
 
+  function accessibleName(el) {
+    const label=String(el.label || '').trim();
+    return (label && !/^form-(input|textarea|select|db)$/.test(label) ? label : '') || placeholder(el) || (el.inputType==='email'?'Email':el.inputType==='password'?'Password':fieldName(el));
+  }
+
   function stampControl(node, el) {
+    node.setAttribute('aria-label', accessibleName(el));
     node.setAttribute('data-more-field', fieldName(el));
     if (el.required) node.required = true;
     if (el.minLength != null) node.minLength = el.minLength;
@@ -331,6 +337,7 @@
   /* ── HTML export (codegen / zip) ──────────────────────────────── */
   function exportInnerHTML(el) {
     const name = fieldName(el);
+    const accessible = ' aria-label="' + esc(accessibleName(el)) + '"';
     const req = el.required ? ' required' : '';
     const ro = el.readOnly ? ' readonly' : '';
     const dis = el.disabled ? ' disabled' : '';
@@ -347,11 +354,11 @@
         return '';
       case 'form-input':
         return '<input type="' + esc(el.inputType || 'text') + '" name="' + esc(name) + '"' +
-          (ph ? ' placeholder="' + esc(ph) + '"' : '') + formAttr + varAttr + req + ro + dis + minL + maxL + pat +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + accessible + formAttr + varAttr + req + ro + dis + minL + maxL + pat +
           (el.defaultValue ? ' value="' + esc(el.defaultValue) + '"' : '') + ' />';
       case 'form-textarea':
         return '<textarea name="' + esc(name) + '"' +
-          (ph ? ' placeholder="' + esc(ph) + '"' : '') + formAttr + varAttr + req + ro + dis + minL + maxL + pat +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + accessible + formAttr + varAttr + req + ro + dis + minL + maxL + pat +
           ' rows="' + (el.rows || 3) + '">' + esc(el.defaultValue || '') + '</textarea>';
       case 'form-select': {
         let opts = (el.options || [{ label: 'Option 1', value: '1' }]).map(function (o) {
@@ -359,7 +366,7 @@
           return '<option value="' + esc(o.value != null ? o.value : o.label) + '"' + sel + '>' +
             esc(o.label || o.value || '') + '</option>';
         }).join('\n  ');
-        return '<select name="' + esc(name) + '"' + formAttr + varAttr + dis + '>\n  ' + opts + '\n</select>';
+        return '<select name="' + esc(name) + '"' + accessible + formAttr + varAttr + req + dis + '>\n  ' + opts + '\n</select>';
       }
       case 'form-checkbox':
         return '<label style="display:flex;align-items:center;gap:8px;height:100%;cursor:pointer;">' +
@@ -388,7 +395,7 @@
           esc(el.message || el.text || 'Validation message') + '</div>';
       case 'form-db':
         return '<input type="' + esc(el.inputType || 'text') + '" name="' + esc(name) + '"' + varAttr + formAttr +
-          (ph ? ' placeholder="' + esc(ph) + '"' : '') + dis +
+          (ph ? ' placeholder="' + esc(ph) + '"' : '') + accessible + req + ro + dis +
           (el.defaultValue ? ' value="' + esc(el.defaultValue) + '"' : '') + ' data-sv-db="1" />';
       default:
         return '<!-- unknown form type -->';

@@ -152,8 +152,9 @@ const CodeGen = (function () {
       // Geometry belongs in CSS so breakpoint rules can override desktop values.
       const style = '';
       const inner = _htmlInner(child, cn, opts);
-      const tag = child.type === 'text' ? 'span' : 'div';
-      return `<${tag} class="${cn}"${dataIdAttr(child)}${style}>${_bodyOf(child, inner)}</${tag}>`;
+      const tag = child.type === 'text' ? 'span' : semanticTag(child.type,false,child);
+      const buttonAttr = tag==='button' ? ' type="'+(child.buttonType||'button')+'"' : '';
+      return `<${tag} class="${cn}"${dataIdAttr(child)}${buttonAttr}${style}>${_bodyOf(child, inner)}</${tag}>`;
     }).filter(Boolean).join('\n');
   }
 
@@ -170,6 +171,7 @@ const CodeGen = (function () {
       const isNestedGroup  = _isNestingContainer(child);
       const childAL        = _childAutoLayout(child);
       const lines = [];
+      if(semanticTag(child.type,false,child)==='button')lines.push('appearance: none;', 'padding: 0;', 'border: none;', 'font: inherit;', 'text-align: left;', 'cursor: pointer;');
       const vectorChild = child.type === 'svg' || child.type === 'pen' || child.type === 'polygon'
         || child.type === 'star' || child.type === 'line' || child.type === 'arrow' || child.type === 'ellipse';
 
@@ -362,6 +364,7 @@ const CodeGen = (function () {
   function semanticTag(type, semantic, el) {
     const override = el && (el.htmlTag || el.exportTag);
     if (override && /^[a-z][a-z0-9]*$/i.test(String(override))) return String(override).toLowerCase();
+    if(type==='frame'&&el&&['button','submit','reset'].includes(el.buttonType))return 'button';
     if (type === 'form-container') return 'form';
     if (!semantic) return 'div';
     return { frame: 'section', text: 'p', component: 'article' }[type] || 'div';
@@ -377,6 +380,7 @@ const CodeGen = (function () {
 
   function _buildCSSProps(el, opts = {}) {
     const lines = [];
+    if(semanticTag(el.type,false,el)==='button')lines.push('appearance: none;', 'padding: 0;', 'border: none;', 'font: inherit;', 'text-align: left;', 'cursor: pointer;');
     const al    = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
 
     // Display
@@ -572,13 +576,14 @@ const CodeGen = (function () {
     }
 
     // Build HTML
-    const ariaAttr = opts.a11y ? ` aria-label="${el.label}"` : '';
+    const ariaAttr = opts.a11y && tag!=='button' ? ` aria-label="${_escHtml(el.label || '')}"` : '';
+    const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
     const content  = _htmlInner(el, name, opts);
     const linkComment = _linkCommentHTML(_getLink(el));
 
     let html = `<!-- ${el.label} -->\n`;
     if (linkComment) html += `${linkComment}\n`;
-    html += `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${ariaAttr}>${_bodyOf(el, content)}</${tag}>`;
+    html += `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${ariaAttr}${buttonAttr}>${_bodyOf(el, content)}</${tag}>`;
 
     // Wrap in <a> for URL / scroll / back actions that make sense as native links
     const link = _getLink(el);
@@ -1862,18 +1867,20 @@ ${linkJS}` : base;
           const el      = elements[id];
           const name    = elCls(el);
           const tag     = semanticTag(el.type, opts.semantic, el);
-          const aria    = opts.a11y ? ` aria-label="${el.label}"` : '';
+          const aria    = opts.a11y && tag!=='button' ? ` aria-label="${_escHtml(el.label || '')}"` : '';
+          const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
           const formAttr = el.type === 'form-container'
             ? ` action="#" method="post" novalidate${el.formName ? ` id="${_escHtml(el.formName)}" name="${_escHtml(el.formName)}"` : ''} data-more-form="1"`
             : '';
           const content = _htmlInner(el, name, opts);
-          return `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${aria}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
+          return `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${aria}${buttonAttr}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
         });
 
         const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand');
         const freehandCSS = `
     /* Artboard: canvas coordinates for every top-level element */
     html, body { margin: 0; min-height: 100%; background: #fff; }
+    :where(button, input, textarea, select, a[href]):focus-visible { outline: 2px solid #7253c9; outline-offset: 3px; }
     .more-freehand-host {
       overflow: visible;
     }

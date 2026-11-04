@@ -93,6 +93,14 @@ const server = http.createServer(async(req,res)=>{
       assert.match(await send('create a login page',login),/new editable composition/);
       await page.locator('#canvas-surface input[type=email]').waitFor();assert.equal(await page.locator('#canvas-surface input[type=password]').count(),1);assert.equal(await page.locator('#canvas-surface input[type=email]').getAttribute('placeholder'),'Email address');
       const exported=await page.evaluate(()=>CodeGen.generatePage('html'));assert.match(exported,/type="email"/);assert.match(exported,/type="password"/);
+      const accessibleExport=await context.newPage();await accessibleExport.setContent(exported);
+      const emailControl=accessibleExport.getByRole('textbox',{name:'Email address'});assert.equal(await emailControl.count(),1);assert.equal(await emailControl.getAttribute('required'),'');
+      const signIn=accessibleExport.getByRole('button',{name:'Sign in'});assert.equal(await signIn.count(),1,'editable AI button exports native semantics');
+      await accessibleExport.keyboard.press('Tab');assert.equal(await emailControl.evaluate(el=>document.activeElement===el),true);
+      await accessibleExport.keyboard.press('Tab');assert.equal(await accessibleExport.locator('input[type=password]').evaluate(el=>document.activeElement===el),true);
+      await accessibleExport.keyboard.press('Tab');assert.equal(await signIn.evaluate(el=>document.activeElement===el),true);assert.notEqual(await signIn.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+      await signIn.evaluate(el=>el.addEventListener('click',()=>el.dataset.activated='yes'));await accessibleExport.keyboard.press('Enter');assert.equal(await signIn.getAttribute('data-activated'),'yes');await accessibleExport.close();
+
       const beforeSections=await page.evaluate(()=>JSON.stringify(State.peekElements()));
       const sectionPlan=text=>({mode:'design',elements:[{ref:'title',type:'text',x:40,y:40,width:600,height:60,fontSize:32,text}]});
       agentPlans.push({mode:'compose',width:1440,background:'#ffffff',sections:[{name:'Introduction',height:500,goal:'Introduce the brand'},{name:'Projects',height:600,goal:'Show projects'}]},sectionPlan('A fresh perspective'));
