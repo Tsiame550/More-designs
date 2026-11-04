@@ -97,7 +97,7 @@ function syntheticPlan(request){
    }
    await context.close();if(report.calls.length>=cap)break;
   }
-  if(synthetic&&(!report.calls.length||report.results.some(r=>r.error||!r.screenshots?.length||r.checks?.oneHistoryEntry!==true)))throw new Error('Synthetic runner check failed; inspect the generated report.');
+  if(synthetic&&(!report.calls.length||report.results.some(r=>r.error||!r.screenshots?.length||r.checks?.oneHistoryEntry!==true||r.renderChecks?.mobile?.horizontalOverflow)))throw new Error('Synthetic runner check failed; inspect the generated report.');
   report.finishedAt=new Date().toISOString();report.budgetExhausted=report.calls.length>=cap;writeReport();console.log('Report: '+path.join(out,'index.html'));
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{report.blocked=error.message;writeReport();console.error(error.message);process.exitCode=1;});

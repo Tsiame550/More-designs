@@ -224,5 +224,10 @@ for(const width of [390,768]){
 }
 assert(JSON.stringify(sectionPage)===original,'responsive derivation preserves desktop geometry');
 
+const wrapping=fit([el({id:'headline',type:'text',x:80,y:40,width:1000,height:100,text:'A long heading that must wrap to fit on a narrow phone',fontSize:48,textWrap:false})],390);
+assert(wrapping.map.headline.textWrap===true,'auto-fit wrap behavior matches its text height measurement');
+const manualDesktop=fit([el({id:'headline',type:'text',x:80,y:40,width:1000,height:100,text:'Desktop remains unchanged',fontSize:48,textWrap:false})],1440);
+assert(!manualDesktop.map.headline,'desktop wrap setting is preserved');
+
 console.log('\nAuto-responsive tests: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed > 0 ? 1 : 0);

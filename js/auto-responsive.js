@@ -422,6 +422,7 @@ const AutoResponsive = (() => {
         out.width = p.width;
         out.height = p.height;
         if (p.fontSize != null) out.fontSize = p.fontSize;
+        if (p.textWrap != null) out.textWrap = p.textWrap;
         if (p.padding != null) out.padding = p.padding;
         if (p.borderRadius != null) out.borderRadius = p.borderRadius;
         if (p.children) out.children = p.children;
@@ -450,6 +451,7 @@ const AutoResponsive = (() => {
     let h = forcedHeight != null ? forcedHeight : it.h * _heightFactor(el, k);
 
     if (_hasText(el)) {
+      patch.textWrap = true;
       // Type scales with the artboard, not with the element's local stretch, so
       // a promoted block does not end up with oversized copy.
       const fs = scaleFont(el.fontSize, ctx.pageScale);
@@ -480,6 +482,7 @@ const AutoResponsive = (() => {
         const fs = scaleFont(c.fontSize, pageScale);
         out.fontSize = fs;
         if (_hasText(c) && typeof out.width === 'number') {
+          out.textWrap = true;
           out.height = Math.max(out.height || 1, textHeight(c, out.width, fs));
         }
       }
