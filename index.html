@@ -16,15 +16,16 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Loading More"></div>
 <script>
-  (function () {
+  (/** Initialize the index.html module in its private scope. */ function () {
     var boot = window.MoreBoot || window.moreBoot;
     if (!boot) return;
     var el = boot.show();
+    /** Compute done. */
     function done() {
       try { boot.hide(); } catch (e) {}
     }
     if (document.readyState === 'complete') setTimeout(done, 700);
-    else window.addEventListener('load', function () { setTimeout(done, 450); });
+    else window.addEventListener('load', /** Handle load for window; run setTimeout. */ function () { setTimeout(done, 450); });
   })();
 </script>
 <div class="page-wrap">
@@ -164,7 +165,7 @@
 <script src="/js/loading-ui.js"></script>
 <script>
 // ── CONFIG ──
-const API_BASE = (function(){
+const API_BASE = (/** Initialize the index.html module in its private scope. */ function(){
   const stored = localStorage.getItem('more_api_base');
   if(stored) return stored;
   if(window._more_MARKETING && window._more_MARKETING.origin) return window._more_MARKETING.origin.replace(/\/$/,'');
@@ -178,15 +179,15 @@ const API_BASE = (function(){
 })();
 
 // ── GOOGLE OAUTH CHECK ──
-(async function(){
+(/** Initialize the index.html module in its private scope. Performs a network request. */ async function(){
   try{
     const r = await fetch(`${API_BASE}/auth/google`,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(3000)});
     if(r.status===501){
-      ['btn-google-signup','btn-google-signin'].forEach(id=>{
+      ['btn-google-signup','btn-google-signin'].forEach(/** Update el.style.display from the current entry. */ id=>{
         const el=document.getElementById(id);
         if(el) el.style.display='none';
       });
-      ['modal-divider-signup','modal-divider-signin'].forEach(id=>{
+      ['modal-divider-signup','modal-divider-signin'].forEach(/** Update el.style.display from the current entry. */ id=>{
         const el=document.getElementById(id);
         if(el) el.style.display='none';
       });
@@ -196,17 +197,19 @@ const API_BASE = (function(){
 
 // Mobile navigation stays keyboard accessible.
 const navToggle = document.getElementById('nav-toggle');
+/** Close navigation. */
 function closeNavigation() { document.getElementById('nav').classList.remove('is-open'); navToggle.setAttribute('aria-expanded', 'false'); navToggle.setAttribute('aria-label', 'Open navigation'); }
-navToggle.addEventListener('click', () => { const open = document.getElementById('nav').classList.toggle('is-open'); navToggle.setAttribute('aria-expanded', String(open)); navToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation'); });
-document.querySelectorAll('#nav-links a').forEach(link => link.addEventListener('click', closeNavigation));
-document.addEventListener('keydown', event => { if(event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') { closeNavigation(); navToggle.focus(); } });
-document.addEventListener('click', event => { if(!document.getElementById('nav').contains(event.target)) closeNavigation(); });
+navToggle.addEventListener('click', /** Handle click for navToggle; run document.getElementById.classList.toggle and document.getElementById. */ () => { const open = document.getElementById('nav').classList.toggle('is-open'); navToggle.setAttribute('aria-expanded', String(open)); navToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation'); });
+document.querySelectorAll('#nav-links a').forEach(/** Apply link.addEventListener to this entry. */ link => link.addEventListener('click', closeNavigation));
+document.addEventListener('keydown', /** Handle keydown for document; run navToggle.getAttribute and closeNavigation. */ event => { if(event.key === 'Escape' && navToggle.getAttribute('aria-expanded') === 'true') { closeNavigation(); navToggle.focus(); } });
+document.addEventListener('click', /** Handle click for document; run document.getElementById.contains and document.getElementById. */ event => { if(!document.getElementById('nav').contains(event.target)) closeNavigation(); });
 
 // ── NAV SCROLL ──
 const nav = document.getElementById('nav');
-window.addEventListener('scroll',()=>nav.classList.toggle('scrolled',window.scrollY>20),{passive:true});
+window.addEventListener('scroll',/** Handle scroll for window; run nav.classList.toggle. */ ()=>nav.classList.toggle('scrolled',window.scrollY>20),{passive:true});
 
 // ── SMOOTH SCROLL ──
+/** Compute scroll to. */
 function scrollTo(id){
   const el=document.getElementById(id);
   if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
@@ -214,12 +217,13 @@ function scrollTo(id){
 
 // ── MODAL ──
 let _mode='signup';
+/** Open modal. */
 function openModal(mode='signup'){
   _mode=mode;
   const t=document.getElementById('modal-title');
   const s=document.getElementById('modal-subtitle');
   // Clear statuses
-  ['modal-signup-status','modal-signin-status'].forEach(id=>{
+  ['modal-signup-status','modal-signin-status'].forEach(/** Update el.textContent, el.className from the current entry. */ id=>{
     const el=document.getElementById(id);
     if(el){el.textContent='';el.className='modal-status';}
   });
@@ -229,19 +233,22 @@ function openModal(mode='signup'){
   if(mode==='login'){
     t.textContent='Sign in to More';
     s.textContent='Welcome back. Enter your credentials to continue.';
-    setTimeout(()=>document.getElementById('modal-signin-email').focus(),100);
+    setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('modal-signin-email').focus(),100);
   } else {
     t.textContent='Create your account';
     s.textContent='Join More to start designing.';
-    setTimeout(()=>document.getElementById('modal-signup-email').focus(),100);
+    setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('modal-signup-email').focus(),100);
   }
   document.getElementById('modal-overlay').classList.add('open');
 }
+/** Close modal. */
 function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+/** Handle overlay click. */
 function handleOverlayClick(e){ if(e.target===document.getElementById('modal-overlay')) closeModal(); }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+document.addEventListener('keydown',/** Handle keydown for document; run closeModal. */ e=>{ if(e.key==='Escape') closeModal(); });
 
 // ── HELPERS ──
+/** Set loading. */
 function setLoading(btnId, textId, loading, label){
   const btn=document.getElementById(btnId);
   const txt=document.getElementById(textId);
@@ -254,6 +261,7 @@ function setLoading(btnId, textId, loading, label){
     txt.textContent=label;
   }
 }
+/** Set status. */
 function setStatus(id, msg, type){
   const el=document.getElementById(id);
   el.textContent=msg;
@@ -261,6 +269,7 @@ function setStatus(id, msg, type){
 }
 
 // ── SIGNUP ──
+/** Handle signup. Performs a network request and updates browser storage. */
 async function handleSignup(){
   const email=document.getElementById('modal-signup-email').value.trim();
   const pw=document.getElementById('modal-signup-pw').value;
@@ -272,7 +281,7 @@ async function handleSignup(){
   setStatus('modal-signup-status','','');
   try{
     const r=await fetch(`${API_BASE}/auth/register`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
-    const d=await r.json().catch(()=>({}));
+    const d=await r.json().catch(/** Handle a rejected handle signup operation. */ ()=>({}));
     if(r.ok){
       setStatus('modal-signup-status','Account created! Redirecting…','success');
       if(d.token) localStorage.setItem('more_api_token',d.token);
@@ -288,9 +297,10 @@ async function handleSignup(){
     setLoading('modal-signup-submit','modal-signup-btn-text',false,'Create account');
   }
 }
-document.getElementById('modal-signup-pw2').addEventListener('keydown',e=>{if(e.key==='Enter')handleSignup();});
+document.getElementById('modal-signup-pw2').addEventListener('keydown',/** Handle keydown for document.getElementById; run handleSignup. */ e=>{if(e.key==='Enter')handleSignup();});
 
 // ── SIGNIN ──
+/** Handle signin. Performs a network request and updates browser storage. */
 async function handleSignin(){
   const email=document.getElementById('modal-signin-email').value.trim();
   const pw=document.getElementById('modal-signin-pw').value;
@@ -300,7 +310,7 @@ async function handleSignin(){
   setStatus('modal-signin-status','','');
   try{
     const r=await fetch(`${API_BASE}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
-    const d=await r.json().catch(()=>({}));
+    const d=await r.json().catch(/** Handle a rejected handle signin operation. */ ()=>({}));
     if(r.ok){
       setStatus('modal-signin-status','Signed in! Redirecting…','success');
       if(!d.token){
@@ -324,19 +334,21 @@ async function handleSignin(){
     setLoading('modal-signin-submit','modal-signin-btn-text',false,'Sign in');
   }
 }
-document.getElementById('modal-signin-pw').addEventListener('keydown',e=>{if(e.key==='Enter')handleSignin();});
+document.getElementById('modal-signin-pw').addEventListener('keydown',/** Handle keydown for document.getElementById; run handleSignin. */ e=>{if(e.key==='Enter')handleSignin();});
 
+/** Sign in with google. May navigate the current page. */
 function signInWithGoogle(){
   const callback = encodeURIComponent(window.location.origin + '/verify.html?via=google');
   window.location.href = `${API_BASE}/auth/google?redirect_uri=${callback}`;
 }
 
 // ── SCROLL REVEAL ──
-const ro=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:0.10});
-document.querySelectorAll('.reveal,.feature-cell,.testimonial,.pricing-card').forEach(el=>ro.observe(el));
+const ro=new IntersectionObserver(/** Complete IntersectionObserver; compute for each. */ entries=>entries.forEach(/** Apply e.target.classList.add to this entry. */ e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:0.10});
+document.querySelectorAll('.reveal,.feature-cell,.testimonial,.pricing-card').forEach(/** Apply ro.observe to this entry. */ el=>ro.observe(el));
 
 // ── AD RENDERING ENGINE ──
 // Supported ad types: banner | video | inline | cards
+/** Compute embed video. */
 function embedVideo(vWrap, ad) {
   if (ad.video_url && (ad.video_url.includes('youtube.com') || ad.video_url.includes('youtu.be') || ad.video_url.includes('vimeo.com'))) {
     let src = ad.video_url;
@@ -363,6 +375,7 @@ function embedVideo(vWrap, ad) {
   }
 }
 
+/** Render hero media. */
 function renderHeroMedia(ad) {
   const slot = document.getElementById('ad-slot-hero-media');
   const fallback = document.getElementById('hero-preview-fallback');
@@ -406,6 +419,7 @@ function renderHeroMedia(ad) {
   }
 }
 
+/** Render ad. */
 function renderAd(slotId, ad){
   const slotKey = slotId.startsWith('ad-slot-') ? slotId : 'ad-slot-' + slotId;
   if (slotKey === 'ad-slot-hero-media') {
@@ -550,7 +564,7 @@ function renderAd(slotId, ad){
     wrap.appendChild(label);
     const grid = document.createElement('div');
     grid.className = 'ad-cards-grid';
-    ad.cards.forEach(card=>{
+    ad.cards.forEach(/** Update c.className, c.href, c.target from ad.cards. */ card=>{
       const c = document.createElement('a');
       c.className = 'ad-card';
       c.href = card.link_url || '#';
@@ -592,6 +606,7 @@ function renderAd(slotId, ad){
 }
 
 // ── LOAD ADVERTISEMENTS (from admin API) ──
+/** Load advertisements. Performs a network request. */
 async function loadAdvertisements(){
   try{
     const r = await fetch(`${API_BASE}/advertisements`, {signal: AbortSignal.timeout(5000)});
@@ -599,15 +614,16 @@ async function loadAdvertisements(){
     const data = await r.json();
     const ads = data.advertisements || [];
     const bySlot = {};
-    ads.filter(a => a.active).forEach(ad => {
+    ads.filter(/** Select a.active. */ a => a.active).forEach(/** Update bySlot.key from ads.filter. */ ad => {
       const key = ad.slot || 'mid';
       if (!bySlot[key]) bySlot[key] = ad;
     });
-    Object.entries(bySlot).forEach(([slot, ad]) => renderAd(slot, ad));
+    Object.entries(bySlot).forEach(/** Apply renderAd to this entry. */ ([slot, ad]) => renderAd(slot, ad));
   } catch { /* silent — backend may not be running */ }
 }
 
 // ── LOAD ANNOUNCEMENTS ──
+/** Load announcements. Performs a network request. */
 async function loadAnnouncements(){
   const bar = document.getElementById('ann-bar');
   const textEl = document.getElementById('ann-text');
@@ -619,7 +635,7 @@ async function loadAnnouncements(){
     const r = await fetch(`${API_BASE}/announcements?page=landing`, {headers, signal: AbortSignal.timeout(4000)});
     if(!r.ok) return;
     const data = await r.json();
-    const anns = (data.announcements||[]).filter(a=>a.active!==false);
+    const anns = (data.announcements||[]).filter(/** Exclude a.active against false. */ a=>a.active!==false);
     if(!anns.length) return;
     const ann = anns[0];
     const dismissKey = `more_ann_dismissed_${ann.id}`;
@@ -648,10 +664,10 @@ async function loadAnnouncements(){
       dismissBtn.style.display = '';
     }
     document.body.classList.add('has-announcement');
-    dismissBtn.onclick = async ()=>{
+    dismissBtn.onclick = /** Dismiss btn.onclick. Performs a network request and updates browser storage. */ async ()=>{
       bar.style.transition = 'opacity 220ms ease';
       bar.style.opacity = '0';
-      setTimeout(()=>{ bar.classList.remove('visible'); bar.style.opacity=''; }, 240);
+      setTimeout(/** Defer bar.classList.remove until this scheduled callback. */ ()=>{ bar.classList.remove('visible'); bar.style.opacity=''; }, 240);
       document.body.classList.remove('has-announcement');
       localStorage.setItem(dismissKey, '1');
       if(token && ann.id){
@@ -661,6 +677,7 @@ async function loadAnnouncements(){
   } catch {}
 }
 
+/** Load public templates. Performs a network request. */
 async function loadPublicTemplates() {
   const grid = document.getElementById('public-templates-grid');
   if (!grid) return;
@@ -681,13 +698,13 @@ async function loadPublicTemplates() {
         { name: 'Portfolio', category: 'Design', description: 'Showcase work with gallery layouts', href: 'login.html?mode=signup' },
         { name: 'Menu', category: 'Studio', description: 'Easy-to-update items and prices', href: 'login.html?mode=signup&redirect=dashboard.html%23studio' },
         { name: 'Price list', category: 'Studio', description: 'Clear services and prices, ready to share', href: 'login.html?mode=signup&redirect=dashboard.html%23studio' },
-      ].map(t => `<a class="template-card reveal" href="${t.href}" style="text-decoration:none;color:inherit">
+      ].map(/** Build the formatted text. */ t => `<a class="template-card reveal" href="${t.href}" style="text-decoration:none;color:inherit">
         <div class="template-card-preview"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
         <div class="template-card-body"><div class="template-card-cat">${t.category}</div><div class="template-card-name">${t.name}</div><div class="template-card-desc">${t.description}</div></div></a>`).join('');
-      document.querySelectorAll('#public-templates-grid .reveal').forEach(el => ro.observe(el));
+      document.querySelectorAll('#public-templates-grid .reveal').forEach(/** Apply ro.observe to this entry. */ el => ro.observe(el));
       return;
     }
-    grid.innerHTML = items.map(t => {
+    grid.innerHTML = items.map(/** Build the formatted text. */ t => {
       // Always open the library — auth is enforced when using a template, not when browsing.
       const href = `templates.html#${encodeURIComponent(t.id)}`;
       const preview = t.preview_url
@@ -702,20 +719,21 @@ async function loadPublicTemplates() {
         </div>
       </a>`;
     }).join('');
-    document.querySelectorAll('#public-templates-grid .reveal').forEach(el => ro.observe(el));
+    document.querySelectorAll('#public-templates-grid .reveal').forEach(/** Apply ro.observe to this entry. */ el => ro.observe(el));
   } catch {
     grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--text-tertiary);font-size:14px">Could not load templates. <a href="templates.html">Browse templates</a></p>';
   }
 }
 
 // ── AUTH SESSION CHECK ──
+/** Check session. Performs a network request and updates browser storage. */
 async function checkSession(){
   const token = localStorage.getItem('more_api_token');
   if(!token) return;
   try{
     const r = await fetch(`${API_BASE}/auth/me`,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(4000)});
     if(r.ok){
-      const data = await r.json().catch(()=>({}));
+      const data = await r.json().catch(/** Handle a rejected check session operation. */ ()=>({}));
       const user = data.user || data;
       const actions = document.getElementById('nav-actions');
       if(actions && user){
@@ -739,7 +757,7 @@ async function checkSession(){
 // If the landing page receives an auth_token (e.g. email client strips
 // the path and drops the user here), hand it off to verify.html which
 // owns the full verification flow and UX.
-(function(){
+(/** Initialize the index.html module in its private scope. */ function(){
   const params = new URLSearchParams(window.location.search);
   const token = params.get('auth_token');
   if(!token) return;

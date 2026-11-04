@@ -26,7 +26,7 @@
  *   3. Keyboard shortcut: E (without Ctrl/Shift/Alt) when nothing is focused.
  */
 
-const Eyedropper = (() => {
+const Eyedropper = (/** Initialize the eyedropper module in its private scope. */ () => {
 
   // ─────────────────────────────────────────────
   // State
@@ -39,10 +39,12 @@ const Eyedropper = (() => {
   // Helpers
   // ─────────────────────────────────────────────
 
+  /** Convert to hex. */
   function _toHex(r, g, b) {
-    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    return '#' + [r, g, b].map(/** Compute pad start. */ v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
   }
 
+  /** Compute contrast text. Returns the value selected by the condition. */
   function _contrastText(hex) {
     // Returns black or white depending on background luminance
     const r = parseInt(hex.slice(1, 3), 16);
@@ -57,6 +59,7 @@ const Eyedropper = (() => {
   // Apply sampled color
   // ─────────────────────────────────────────────
 
+  /** Apply color. */
   function _applyColor(hex) {
     // 1. Apply to selected element's fill
     const selectedId = (typeof State !== 'undefined') && State.get('selectedElementId');
@@ -69,19 +72,19 @@ const Eyedropper = (() => {
 
     // 2. Update panel color inputs if visible
     const colorHexInputs = document.querySelectorAll('#fill-color-hex, #fill-hex, [id*="fill-hex"], [id*="color-hex"]');
-    colorHexInputs.forEach(inp => {
+    colorHexInputs.forEach(/** Update inp.value from colorHexInputs. */ inp => {
       if (inp && !inp.closest('#fr-panel') && !inp.closest('#ks-modal')) {
         inp.value = hex;
       }
     });
     const colorSwatches = document.querySelectorAll('.fill-color-swatch, [id*="fill-swatch"], [id*="color-swatch"]');
-    colorSwatches.forEach(sw => {
+    colorSwatches.forEach(/** Update sw.style.background from colorSwatches. */ sw => {
       if (sw) sw.style.background = hex;
     });
 
     // 3. Copy to clipboard
     if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(hex).catch(() => {});
+      navigator.clipboard.writeText(hex).catch(/** Ignore this rejected optional operation. */ () => {});
     } else {
       const tmp = document.createElement('input');
       tmp.value = hex;
@@ -95,6 +98,7 @@ const Eyedropper = (() => {
     _showColorToast(hex);
   }
 
+  /** Show color toast. */
   function _showColorToast(hex) {
     // Remove any existing eyedropper toast
     const existing = document.getElementById('eyedropper-toast');
@@ -143,14 +147,15 @@ const Eyedropper = (() => {
     `;
 
     document.body.appendChild(toast);
-    setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 300ms'; }, 2000);
-    setTimeout(() => toast.remove(), 2400);
+    setTimeout(/** Defer show color toast work until this scheduled callback. */ () => { toast.style.opacity = '0'; toast.style.transition = 'opacity 300ms'; }, 2000);
+    setTimeout(/** Defer toast.remove until this scheduled callback. */ () => toast.remove(), 2400);
   }
 
   // ─────────────────────────────────────────────
   // Native EyeDropper API (Chrome/Edge 95+)
   // ─────────────────────────────────────────────
 
+  /** Compute native eyedropper. */
   async function _nativeEyedropper() {
     try {
       const dropper = new window.EyeDropper();
@@ -171,6 +176,7 @@ const Eyedropper = (() => {
   // Fallback: canvas-based sampler
   // ─────────────────────────────────────────────
 
+  /** Compute canvas fallback. */
   function _canvasFallback() {
     // Build a magnifier overlay on the canvas surface
     const surface = document.getElementById('canvas-surface') ||
@@ -227,6 +233,7 @@ const Eyedropper = (() => {
     _overlay._hint = hint;
 
     // Use html2canvas to rasterize canvas surface
+    /** Start capture. */
     function startCapture() {
       const captureTarget = document.getElementById('canvas-surface') || document.body;
       window.html2canvas(captureTarget, {
@@ -234,13 +241,13 @@ const Eyedropper = (() => {
         useCORS:    true,
         allowTaint: false,
         logging:    false,
-      }).then(rasterCanvas => {
+      }).then(/** Continue the start capture workflow after completion. */ rasterCanvas => {
         const ctx = rasterCanvas.getContext('2d');
 
         // Track the captured surface position
         const rect = captureTarget.getBoundingClientRect();
 
-        _overlay.addEventListener('mousemove', e => {
+        _overlay.addEventListener('mousemove', /** Handle mousemove for _overlay; run ctx.getImageData and _toHex. */ e => {
           _cursor.style.left = e.clientX + 'px';
           _cursor.style.top  = e.clientY + 'px';
           _cursor.style.display = 'block';
@@ -256,7 +263,7 @@ const Eyedropper = (() => {
           }
         });
 
-        _overlay.addEventListener('click', e => {
+        _overlay.addEventListener('click', /** Handle click for _overlay; run ctx.getImageData and _applyColor. */ e => {
           const sx = Math.round((e.clientX - rect.left));
           const sy = Math.round((e.clientY - rect.top));
           if (sx >= 0 && sy >= 0 && sx < rasterCanvas.width && sy < rasterCanvas.height) {
@@ -266,10 +273,10 @@ const Eyedropper = (() => {
           _deactivate();
         });
 
-        _overlay.addEventListener('mouseleave', () => {
+        _overlay.addEventListener('mouseleave', /** Handle mouseleave for _overlay; update _cursor.style.display. */ () => {
           _cursor.style.display = 'none';
         });
-      }).catch(err => {
+      }).catch(/** Handle a rejected start capture operation; run _deactivate and UI.showToast. */ err => {
         console.warn('[Eyedropper] html2canvas failed, loading from CDN…', err);
         _deactivate();
         if (typeof UI !== 'undefined' && UI.showToast) {
@@ -285,7 +292,7 @@ const Eyedropper = (() => {
       const s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
       s.onload = startCapture;
-      s.onerror = () => {
+      s.onerror = /** Compute s.onerror. */ () => {
         _deactivate();
         if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Could not load eyedropper library');
       };
@@ -293,7 +300,7 @@ const Eyedropper = (() => {
     }
 
     // Escape cancels
-    _overlay._escHandler = (e) => { if (e.key === 'Escape') _deactivate(); };
+    _overlay._escHandler = /** Compute overlay. esc handler. */ (e) => { if (e.key === 'Escape') _deactivate(); };
     document.addEventListener('keydown', _overlay._escHandler);
   }
 
@@ -301,6 +308,7 @@ const Eyedropper = (() => {
   // Activate / deactivate
   // ─────────────────────────────────────────────
 
+  /** Compute activate. */
   function activate() {
     if (_active) { _deactivate(); return; }
     _active = true;
@@ -317,6 +325,7 @@ const Eyedropper = (() => {
     }
   }
 
+  /** Compute deactivate. */
   function _deactivate() {
     _active = false;
 
@@ -336,9 +345,10 @@ const Eyedropper = (() => {
   // Toolbar injection + keyboard shortcut
   // ─────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     // Inject toolbar button
-    const tryInject = () => {
+    const tryInject = /** Compute try inject. */ () => {
       const center = document.getElementById('tb-center');
       const existing = document.getElementById('tool-eyedropper');
       if (existing) {
@@ -385,7 +395,7 @@ const Eyedropper = (() => {
     }
 
     // Keyboard shortcut: E key
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and activate. */ e => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;

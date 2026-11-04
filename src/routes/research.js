@@ -14,6 +14,7 @@ router.use(blockImpersonateWrites);
 const MAILTO = process.env.RESEARCH_MAILTO || 'hello@more.app';
 const UA = 'moreWriter/1.0 (mailto:' + MAILTO + ')';
 
+/** Read json. Returns an object containing ok, status, data. Performs a network request. */
 async function getJson(url) {
   const upstream = await fetch(url, {
     headers: {
@@ -21,11 +22,11 @@ async function getJson(url) {
       'User-Agent': UA,
     },
   });
-  const data = await upstream.json().catch(() => ({}));
+  const data = await upstream.json().catch(/** Handle a rejected get json operation. */ () => ({}));
   return { ok: upstream.ok, status: upstream.status, data };
 }
 
-router.get('/search', async (req, res) => {
+router.get('/search', /** Handle GET /search requests. Writes the HTTP response. */ async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) return res.status(400).json({ error: 'q is required' });
   if (q.length > 400) return res.status(400).json({ error: 'Query is too long' });
@@ -39,12 +40,12 @@ router.get('/search', async (req, res) => {
 
     const results = [];
     const items = (crossref.ok && crossref.data && crossref.data.message && crossref.data.message.items) || [];
-    items.forEach(function (work) {
+    items.forEach(/** Apply WriterResearch.fromCrossrefWork to this entry. */ function (work) {
       const c = WriterResearch.fromCrossrefWork(work);
       if (c && c.doi && c.title) results.push(c);
     });
     const oitems = (openalex.ok && openalex.data && openalex.data.results) || [];
-    oitems.forEach(function (work) {
+    oitems.forEach(/** Apply WriterResearch.fromOpenAlexWork to this entry. */ function (work) {
       const c = WriterResearch.fromOpenAlexWork(work);
       if (c && c.doi && c.title) results.push(c);
     });
@@ -60,7 +61,7 @@ router.get('/search', async (req, res) => {
   }
 });
 
-router.get('/verify', async (req, res) => {
+router.get('/verify', /** Handle GET /verify requests. Writes the HTTP response. */ async (req, res) => {
   const doi = WriterResearch.normalizeDoi(req.query.doi);
   const quote = String(req.query.quote || '');
   if (!doi) return res.status(400).json({ error: 'doi is required' });

@@ -16,10 +16,12 @@ const SITES_DIR = path.resolve(
   path.join(process.env.UPLOADS_DIR || './uploads', 'sites')
 );
 
+/** Read the current time for more host. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute slugify. */
 function slugify(name) {
   const base = String(name || 'site')
     .toLowerCase()
@@ -29,6 +31,7 @@ function slugify(name) {
   return `${base}-${Date.now().toString(36).slice(-5)}`;
 }
 
+/** Compute safe slug. Returns the value selected by the condition. */
 function safeSlug(slug) {
   return slug && /^[a-z0-9-]+$/.test(slug) ? slug : '';
 }
@@ -51,6 +54,7 @@ function planHostTarget(existing, opts) {
   return { slug: fresh, url: `${appOrigin()}/h/${fresh}/`, republish: false, id: null };
 }
 
+/** Compute site dir for slug. Returns dir. */
 function siteDirForSlug(slug) {
   const safe = safeSlug(slug);
   if (!safe) return null;
@@ -81,6 +85,7 @@ function replaceHostedSite(siteDir, zipPath) {
   return siteDir;
 }
 
+/** Compute app origin. Returns the result of replace. */
 function appOrigin() {
   return (process.env.APP_ORIGIN || 'http://localhost:3001').replace(/\/$/, '');
 }
@@ -94,9 +99,9 @@ function flattenNestedSiteRoot(siteDir) {
   if (fs.existsSync(path.join(siteDir, 'index.html'))) return siteDir;
 
   const entries = fs.readdirSync(siteDir, { withFileTypes: true })
-    .filter((e) => e.name !== '__MACOSX' && !e.name.startsWith('.'));
-  const dirs = entries.filter((e) => e.isDirectory());
-  const files = entries.filter((e) => e.isFile());
+    .filter(/** Exclude e.name against __MACOSX and exclude e.name.starts with. */ (e) => e.name !== '__MACOSX' && !e.name.startsWith('.'));
+  const dirs = entries.filter(/** Check whether directory. */ (e) => e.isDirectory());
+  const files = entries.filter(/** Check whether file. */ (e) => e.isFile());
   if (dirs.length !== 1 || files.length > 0) return siteDir;
 
   const nested = path.join(siteDir, dirs[0].name);
@@ -123,9 +128,9 @@ function getContentRoot(siteDir) {
   if (fs.existsSync(path.join(siteDir, 'index.html'))) return siteDir;
   try {
     const entries = fs.readdirSync(siteDir, { withFileTypes: true })
-      .filter((e) => e.name !== '__MACOSX' && !e.name.startsWith('.'));
-    const dirs = entries.filter((e) => e.isDirectory());
-    const files = entries.filter((e) => e.isFile());
+      .filter(/** Exclude e.name against __MACOSX and exclude e.name.starts with. */ (e) => e.name !== '__MACOSX' && !e.name.startsWith('.'));
+    const dirs = entries.filter(/** Check whether directory. */ (e) => e.isDirectory());
+    const files = entries.filter(/** Check whether file. */ (e) => e.isFile());
     if (dirs.length === 1 && files.length === 0) {
       const nested = path.join(siteDir, dirs[0].name);
       if (fs.existsSync(path.join(nested, 'index.html'))) return nested;
@@ -134,6 +139,7 @@ function getContentRoot(siteDir) {
   return siteDir;
 }
 
+/** Resolve site file. Accesses filesystem data. */
 function resolveSiteFile(siteDir, relPath) {
   const root = getContentRoot(siteDir);
   if (!root) return null;
@@ -161,6 +167,7 @@ function resolveSiteFile(siteDir, relPath) {
   return null;
 }
 
+/** Find hosted. Returns the result of db.get. Accesses database state. */
 async function findHosted(userId, fileId) {
   if (!fileId) return null;
   return db.get(
@@ -171,6 +178,7 @@ async function findHosted(userId, fileId) {
   );
 }
 
+/** Compute publish zip. Returns an object containing id, slug, url, siteDir, republished. Accesses database state. */
 async function publishZip(userId, zipPath, { fileId, title } = {}) {
   const limitCheck = await assertDeployAllowed(userId);
   if (!limitCheck.ok) {
@@ -219,6 +227,7 @@ async function publishZip(userId, zipPath, { fileId, title } = {}) {
   return { id, slug: plan.slug, url, siteDir, republished: plan.republish };
 }
 
+/** Read site dir. Returns dir. Accesses filesystem data. */
 function getSiteDir(slug) {
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) return null;
   const dir = path.join(SITES_DIR, slug);

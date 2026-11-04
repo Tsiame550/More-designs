@@ -22,13 +22,13 @@ window._more_API_BASE = (typeof __VITE_API_BASE__ !== 'undefined' && __VITE_API_
       ? 'http://localhost:3001'
       : location.origin));
 
-const ApiBridge = (() => {
+const ApiBridge = (/** Initialize the api bridge module in its private scope. */ () => {
 
   const BACKEND_URL  = window._more_API_BASE;
   const TOKEN_KEY    = 'more_api_token';
   // Capture #file= at parse time — Sync.init() may rewrite the hash to #room=
   // before _ensureCloudFile runs (Library Use/Remix + dashboard deep links).
-  const _bootHashFileId = (function () {
+  const _bootHashFileId = (/** Initialize the api bridge module in its private scope. */ function () {
     try {
       const m = String(location.hash || '').match(/[#&]file=([a-zA-Z0-9-]+)/);
       return m ? m[1] : null;
@@ -38,6 +38,7 @@ const ApiBridge = (() => {
   })();
   // Per-user storage key — prevents one user's file from leaking into another's session.
   // Falls back to a shared key if user ID isn't known yet (pre-auth).
+  /** Compute file id key. Returns the value selected by the condition. */
   function _fileIdKey() {
     return _user?.id ? `more_cloud_file_id:${_user.id}` : 'more_cloud_file_id';
   }
@@ -49,17 +50,20 @@ const ApiBridge = (() => {
 
   // ── Token management ────────────────────────────────────────────────────────
 
+  /** Save token. Updates browser storage. */
   function _saveToken(token) {
     localStorage.setItem(TOKEN_KEY, token);
     API.auth.setToken(token);
   }
 
+  /** Load token. Returns t. */
   function _loadToken() {
     const t = localStorage.getItem(TOKEN_KEY);
     if (t) API.auth.setToken(t);
     return t;
   }
 
+  /** Clear token. Updates browser storage. */
   function _clearToken() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem('more_user_id');
@@ -71,11 +75,13 @@ const ApiBridge = (() => {
 
   // ── Check URL for auth_token (magic link callback) ──────────────────────────
 
+  /** Check whether impersonate mode. */
   function _isImpersonateMode() {
     const params = new URLSearchParams(window.location.search);
     return params.get('impersonate') === '1' || sessionStorage.getItem('more_impersonate') === '1';
   }
 
+  /** Show impersonate banner. */
   function _showImpersonateBanner(user) {
     if (document.getElementById('more-impersonate-banner')) return;
     const bar = document.createElement('div');
@@ -91,6 +97,7 @@ const ApiBridge = (() => {
     document.documentElement.style.setProperty('padding-top', '40px', 'important');
   }
 
+  /** Compute consume url token. Updates browser storage. */
   function _consumeUrlToken() {
     const params = new URLSearchParams(window.location.search);
     const token  = params.get('auth_token');
@@ -112,12 +119,12 @@ const ApiBridge = (() => {
       // doesn't get restored before the new user's cloud file loads.
       localStorage.removeItem('more_autosave');
       try {
-        Object.keys(localStorage).forEach(function (k) {
+        Object.keys(localStorage).forEach(/** Apply k.indexOf and localStorage.removeItem to this entry. Updates browser storage. */ function (k) {
           if (k.indexOf('more_autosave:') === 0) localStorage.removeItem(k);
         });
       } catch (_) {}
       if (typeof LocalStore !== 'undefined' && LocalStore.del) {
-        LocalStore.del('more_autosave:anonymous').catch(function () {});
+        LocalStore.del('more_autosave:anonymous').catch(/** Ignore this rejected optional operation. */ function () {});
       }
       // Reset canvas state if the app exposes a reset method
       try {
@@ -144,6 +151,7 @@ const ApiBridge = (() => {
 
   // ── UI helpers ──────────────────────────────────────────────────────────────
 
+  /** Show toast. */
   function _showToast(msg, durationOrOpts) {
     if (typeof UI !== 'undefined' && UI.showToast) {
       // Preserve error flag (true) — do not pass boolean through as a setTimeout delay.
@@ -153,6 +161,7 @@ const ApiBridge = (() => {
     }
   }
 
+  /** Update user ui. Updates browser storage. */
   function _updateUserUI(user) {
     if (user && user.id) {
       try { localStorage.setItem('more_user_id', String(user.id)); } catch (_) {}
@@ -167,10 +176,11 @@ const ApiBridge = (() => {
     if (nameEl) nameEl.textContent = user.name || user.email;
 
     // Show auth-gated elements
-    document.querySelectorAll('[data-requires-auth]').forEach(el => el.classList.remove('hidden'));
-    document.querySelectorAll('[data-hide-when-auth]').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('[data-requires-auth]').forEach(/** Apply el.classList.remove to this entry. */ el => el.classList.remove('hidden'));
+    document.querySelectorAll('[data-hide-when-auth]').forEach(/** Apply el.classList.add to this entry. */ el => el.classList.add('hidden'));
   }
 
+  /** Update file ui. Updates browser storage. */
   function _updateFileUI(fileId, fileName, revision) {
     _fileId = fileId;
     localStorage.setItem(_fileIdKey(), fileId);
@@ -202,11 +212,12 @@ const ApiBridge = (() => {
     }
   }
 
+  /** Compute keep file in hash. */
   function _keepFileInHash(fileId) {
     if (!fileId) return;
     const raw = (location.hash || '').replace(/^#/, '');
     const map = {};
-    raw.split('&').forEach(function (part) {
+    raw.split('&').forEach(/** Update map.part, map from raw.split. */ function (part) {
       if (!part) return;
       const eq = part.indexOf('=');
       if (eq === -1) map[part] = '';
@@ -215,13 +226,14 @@ const ApiBridge = (() => {
     if (map.file === fileId) return;
     map.file = fileId;
     const parts = ['file=' + encodeURIComponent(fileId)];
-    Object.keys(map).forEach(function (k) {
+    Object.keys(map).forEach(/** Apply encodeURIComponent to this entry. */ function (k) {
       if (k === 'file') return;
       parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(map[k]));
     });
     history.replaceState(null, '', location.pathname + location.search + '#' + parts.join('&'));
   }
 
+  /** Compute local autosave for. Returns local. */
   function _localAutosaveFor(fileId) {
     const local = (typeof UI !== 'undefined' && UI.autosaveRecord) ? UI.autosaveRecord() : null;
     if (!local || typeof CanvasPersist === 'undefined' || !CanvasPersist.snapshotHasWork(local)) return null;
@@ -230,6 +242,7 @@ const ApiBridge = (() => {
     return local;
   }
 
+  /** Synchronize title after open. */
   function _syncTitleAfterOpen() {
     if (typeof window.resetDocumentTitleIfEmpty === 'function') {
       window.resetDocumentTitleIfEmpty();
@@ -245,23 +258,23 @@ const ApiBridge = (() => {
     _timer:   null,
     _pending: false,
 
-    enable(fileId) {
+    /** Compute enable. */ enable(fileId) {
       cloudSave._fileId = fileId;
       console.log('[Bridge] Cloud save enabled →', fileId);
     },
 
-    disable() {
+    /** Compute disable. */ disable() {
       cloudSave._fileId = null;
       clearTimeout(cloudSave._timer);
     },
 
-    schedule() {
+    /** Schedule the supplied value. */ schedule() {
       if (_impersonating || !cloudSave._fileId) return;
       clearTimeout(cloudSave._timer);
-      cloudSave._timer = setTimeout(() => cloudSave.push(), 5000);
+      cloudSave._timer = setTimeout(/** Defer api bridge work until this scheduled callback. */ () => cloudSave.push(), 5000);
     },
 
-    async push() {
+    /** Push the supplied value. */ async push() {
       if (_impersonating || !cloudSave._fileId || cloudSave._pending) return;
       cloudSave._pending = true;
       try {
@@ -275,7 +288,7 @@ const ApiBridge = (() => {
       }
     },
 
-    async pushNow() {
+    /** Push now. */ async pushNow() {
       // Called on Ctrl+S — show feedback
       if (_impersonating) {
         _showToast('Read-only support view — not saved');
@@ -311,6 +324,7 @@ const ApiBridge = (() => {
     formbuilder: 'formbuilder.html',
   };
 
+  /** Check whether design kind. */
   function _isDesignKind(kind) {
     return !NON_DESIGN_EDITORS[kind || 'design'];
   }
@@ -335,6 +349,7 @@ const ApiBridge = (() => {
     return true;
   }
 
+  /** Apply photo lab return. */
   function _applyPhotoLabReturn(fileId) {
     if (!window.PhotoLabHandoff || !fileId) return;
     const result = PhotoLabHandoff.peekResult();
@@ -380,7 +395,7 @@ const ApiBridge = (() => {
     }
     State.updateElement(el.id, patch);
     if (result.marks && result.marks.length && PhotoLabHandoff.marksToElements && State.addElement) {
-      PhotoLabHandoff.marksToElements(el, result.marks).forEach(function (mark) {
+      PhotoLabHandoff.marksToElements(el, result.marks).forEach(/** Apply State.addElement to this entry. */ function (mark) {
         State.addElement(mark);
       });
     }
@@ -389,6 +404,7 @@ const ApiBridge = (() => {
     _showToast(returnedClip ? 'Clip updated' : 'Photo updated');
   }
 
+  /** Load cloud file. Updates browser storage. */
   async function _loadCloudFile(fileId) {
     try {
       const { file } = await API.files.load(fileId);
@@ -423,7 +439,7 @@ const ApiBridge = (() => {
         _keepFileInHash(file.id);
         _syncTitleAfterOpen();
         // Defer cloud push so restore frame stays interactive.
-        setTimeout(function () { cloudSave.push(); }, 0);
+        setTimeout(/** Defer load cloud file work until this scheduled callback. */ function () { cloudSave.push(); }, 0);
         _applyPhotoLabReturn(file.id);
         return true;
       }
@@ -432,7 +448,7 @@ const ApiBridge = (() => {
         data.morePendingTemplateHtml = data.saviorPendingTemplateHtml;
       }
       const hasSavedCanvas = data.moreTemplate >= 2 && Array.isArray(data.pages) && data.pages.length
-        && data.pages.some(p => (p.elements && Object.keys(p.elements).length > 0)
+        && data.pages.some(/** Select p.elements and check object.keys.length against 0 or check whether array and check p.layer order.length against 0. */ p => (p.elements && Object.keys(p.elements).length > 0)
           || (Array.isArray(p.layerOrder) && p.layerOrder.length > 0));
 
       if (hasSavedCanvas && typeof State.loadSnapshot === 'function') {
@@ -503,17 +519,20 @@ const ApiBridge = (() => {
     }
   }
 
+  /** Compute room from hash. Returns the value selected by the condition. */
   function _roomFromHash() {
     const m = String(location.hash || '').match(/[#&]room=([a-z0-9]+)/i);
     return m ? m[1] : null;
   }
 
+  /** Clear file hash keep room. */
   function _clearFileHashKeepRoom() {
     const room = _roomFromHash();
     const next = location.pathname + location.search + (room ? '#room=' + room : '');
     history.replaceState(null, '', next);
   }
 
+  /** Ensure cloud file. Updates browser storage. */
   async function _ensureCloudFile() {
     // Never create or load a cloud file until the local canvas has been restored.
     // Otherwise an empty boot snapshot overwrites the work a hard refresh should keep.
@@ -564,9 +583,9 @@ const ApiBridge = (() => {
       if (err.status === 403 || (err.message && err.message.includes('Free plan allows'))) {
         try {
           const { files } = await API.files.list();
-          const list = (files || []).filter(function (f) {
+          const list = (files || []).filter(/** Check whether design kind. */ function (f) {
             return _isDesignKind(f.kind);
-          }).slice().sort(function (a, b) {
+          }).slice().sort(/** Compute locale compare. */ function (a, b) {
             return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
           });
           if (list.length) {
@@ -586,6 +605,7 @@ const ApiBridge = (() => {
 
   // ── Auth modal ──────────────────────────────────────────────────────────────
 
+  /** Show auth modal. */
   function _showAuthModal() {
     // Create a lightweight modal if one doesn't exist already
     if (document.getElementById('more-auth-modal')) return;
@@ -641,7 +661,7 @@ const ApiBridge = (() => {
     const msgEl      = modal.querySelector('#auth-msg');
     const skipLink   = modal.querySelector('#auth-skip');
 
-    magicBtn.addEventListener('click', async () => {
+    magicBtn.addEventListener('click', /** Handle click for magicBtn; run API.auth.requestMagicLink. */ async () => {
       const email = emailInput.value.trim();
       if (!email) return;
       magicBtn.disabled    = true;
@@ -659,13 +679,13 @@ const ApiBridge = (() => {
       }
     });
 
-    emailInput.addEventListener('keydown', e => {
+    emailInput.addEventListener('keydown', /** Handle keydown for emailInput; run magicBtn.click. */ e => {
       if (e.key === 'Enter') magicBtn.click();
     });
 
-    googleBtn.addEventListener('click', () => API.auth.googleSignIn());
+    googleBtn.addEventListener('click', /** Handle click for googleBtn; run API.auth.googleSignIn. */ () => API.auth.googleSignIn());
 
-    skipLink.addEventListener('click', e => {
+    skipLink.addEventListener('click', /** Handle click for skipLink; run e.preventDefault and modal.remove. */ e => {
       e.preventDefault();
       modal.remove();
       _showToast('Working offline — changes saved locally only');
@@ -674,16 +694,17 @@ const ApiBridge = (() => {
 
   // ── Hook into existing save cycle ───────────────────────────────────────────
 
+  /** Compute hook save cycle. */
   function _hookSaveCycle() {
     if (typeof State === 'undefined') return;
 
     // When State goes dirty — schedule a cloud push alongside the existing localStorage save
-    State.on('isDirty', dirty => {
+    State.on('isDirty', /** Handle isDirty for State; run cloudSave.schedule. */ dirty => {
       if (dirty && cloudSave._fileId) { API.cloudSave.markUnsaved?.(); cloudSave.schedule(); }
     });
 
     // Intercept Ctrl+S to also push to cloud
-    document.addEventListener('keydown', async e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run cloudSave.pushNow. */ async e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's' && !e.shiftKey) {
         // existing handler still fires (saves to localStorage + shows toast)
         // we additionally push to cloud
@@ -694,6 +715,7 @@ const ApiBridge = (() => {
 
   // ── Expose logout ───────────────────────────────────────────────────────────
 
+  /** Compute logout. */
   async function logout() {
     try { await API.auth.logout(); } catch (_) {}
     if (typeof Realtime !== 'undefined') Realtime.disconnect();
@@ -701,17 +723,18 @@ const ApiBridge = (() => {
     _clearToken();
     cloudSave.disable();
     _showToast('Signed out');
-    document.querySelectorAll('[data-requires-auth]').forEach(el => el.classList.add('hidden'));
-    document.querySelectorAll('[data-hide-when-auth]').forEach(el => el.classList.remove('hidden'));
+    document.querySelectorAll('[data-requires-auth]').forEach(/** Apply el.classList.add to this entry. */ el => el.classList.add('hidden'));
+    document.querySelectorAll('[data-hide-when-auth]').forEach(/** Apply el.classList.remove to this entry. */ el => el.classList.remove('hidden'));
     _showAuthModal();
   }
 
   // ── Notifications (WebSocket push from backend) ─────────────────────────────
 
+  /** Connect notifications. */
   function _wireNotifications() {
     if (typeof Realtime === 'undefined' || typeof API === 'undefined') return;
 
-    Realtime.on('notification:new', (msg) => {
+    Realtime.on('notification:new', /** Handle notification:new for Realtime; run String and _showToast. */ (msg) => {
       const n = msg.notification;
       if (!n) return;
       let body = '';
@@ -728,6 +751,7 @@ const ApiBridge = (() => {
 
   // ── Boot ────────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   async function init() {
     API.init({ base: BACKEND_URL });
 
@@ -753,7 +777,7 @@ const ApiBridge = (() => {
       if (existingModal) existingModal.remove();
 
       // 4. Init cloud save + load/create cloud file
-      API.cloudSave.init = (fileId, revision) => {
+      API.cloudSave.init = /** Compute api.cloud save.init. */ (fileId, revision) => {
         cloudSave.enable(fileId);
         clearTimeout(API.cloudSave._timer); API.cloudSave._generation++; API.cloudSave._needsSave=false;
         API.cloudSave._lastConflict = null; API.cloudSave._retryCount = 0;
@@ -764,7 +788,7 @@ const ApiBridge = (() => {
 
       // Wait for app to finish booting then hook save + load file
       // DOMContentLoaded already fired by now — we wait one tick for State to be ready
-      setTimeout(async () => {
+      setTimeout(/** Defer _hookSaveCycle and _ensureCloudFile until this scheduled callback. */ async () => {
         _hookSaveCycle();
         await _ensureCloudFile();
         _wireNotifications();
@@ -784,7 +808,7 @@ const ApiBridge = (() => {
         // Network blip / cold start / CORS on first load -- token is likely still valid.
         // Do NOT clear the token or show the modal. Retry once after 2s.
         console.warn('[Bridge] auth.me() network error -- token present, retrying in 2s');
-        setTimeout(async () => {
+        setTimeout(/** Defer API.auth.me and _updateUserUI until this scheduled callback. */ async () => {
           if (_user) return; // already recovered elsewhere
           try {
             const { user } = await API.auth.me();
@@ -793,12 +817,12 @@ const ApiBridge = (() => {
             console.log('[Bridge] Retry auth OK --', user.email);
             const existingModal = document.getElementById('more-auth-modal');
             if (existingModal) existingModal.remove();
-            setTimeout(async () => { _hookSaveCycle(); await _ensureCloudFile(); _wireNotifications(); }, 100);
+            setTimeout(/** Defer _hookSaveCycle and _ensureCloudFile until this scheduled callback. */ async () => { _hookSaveCycle(); await _ensureCloudFile(); _wireNotifications(); }, 100);
           } catch (retryErr) {
             if (retryErr && (retryErr.status === 401 || retryErr.status === 403)) {
               console.log('[Bridge] Retry 401/403 -- token expired, showing auth modal');
               _clearToken();
-              setTimeout(() => _showAuthModal(), 300);
+              setTimeout(/** Defer _showAuthModal until this scheduled callback. */ () => _showAuthModal(), 300);
             } else {
               // Still a network error -- stay offline, keep token, don't sign out
               console.warn('[Bridge] Retry still failing -- offline mode, token preserved');
@@ -813,11 +837,11 @@ const ApiBridge = (() => {
         // Confirmed 401/403 -- token genuinely invalid/expired
         console.log('[Bridge] Confirmed', err.status, '-- clearing token');
         _clearToken();
-        setTimeout(() => _showAuthModal(), 500);
+        setTimeout(/** Defer _showAuthModal until this scheduled callback. */ () => _showAuthModal(), 500);
 
       } else if (!hasStoredToken) {
         // No token at all -- show sign-in prompt
-        setTimeout(() => _showAuthModal(), 500);
+        setTimeout(/** Defer _showAuthModal until this scheduled callback. */ () => _showAuthModal(), 500);
 
       } else {
         // Unknown error with a stored token -- preserve token, stay offline
@@ -832,24 +856,24 @@ const ApiBridge = (() => {
     init,
     logout,
     cloudSave,
-    get user()   { return _user; },
-    get fileId() { return _fileId; },
-    get ready()  { return _ready; },
+    /** Compute user. Returns user. */ get user()   { return _user; },
+    /** Compute file id. Returns file id. */ get fileId() { return _fileId; },
+    /** Compute ready. Returns ready. */ get ready()  { return _ready; },
 
     // Expose for topbar / menu integration
-    openFile: async (fileId) => {
+    openFile: /** Open file. */ async (fileId) => {
       const loaded = await _loadCloudFile(fileId);
       if (!loaded) _showToast('Could not open file', 4000);
     },
-    attachFile: (fileId, fileName, revision) => _updateFileUI(fileId, fileName, revision),
-    saveNow: () => cloudSave.pushNow(),
+    attachFile: /** Attach file. Returns the result of _updateFileUI. */ (fileId, fileName, revision) => _updateFileUI(fileId, fileName, revision),
+    saveNow: /** Save now. Returns the result of cloudSave.pushNow. */ () => cloudSave.pushNow(),
   };
 
 })();
 
 // Boot as soon as DOM is ready — before app.js runs its DOMContentLoaded
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => ApiBridge.init());
+  document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run ApiBridge.init. */ () => ApiBridge.init());
 } else {
   ApiBridge.init();
 }

@@ -16,10 +16,12 @@ const { issueArchiveKey } = require('./studioExport');
 const { hasEditionGrant } = require('./entitlements');
 const { unwrapStudioDoc } = require('./studioCanvas');
 
+/** Read the current time for editions. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute slugify. */
 function slugify(text) {
   return String(text || 'untitled')
     .toLowerCase()
@@ -28,31 +30,38 @@ function slugify(text) {
     .slice(0, 48) || 'untitled';
 }
 
+/** Hash access code. Returns the result of crypto.createHash.update.digest. */
 function hashAccessCode(code) {
   return crypto.createHash('sha256').update(String(code)).digest('hex');
 }
 
+/** Generate access code. Returns the result of crypto.randomBytes.toString.toUpperCase. */
 function generateAccessCode() {
   return crypto.randomBytes(4).toString('hex').toUpperCase();
 }
 
+/** Generate token. Returns a string representation. */
 function generateToken() {
   return crypto.randomBytes(24).toString('base64url');
 }
 
+/** Resolve the API base URL used by this module’s requests. Returns the result of replace. */
 function baseUrl(req) {
   return (process.env.MAGIC_LINK_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 }
 
+/** Compute legacy snapshot path. Returns the result of path.resolve. */
 function legacySnapshotPath(editionId) {
   return path.resolve(process.env.FILES_DIR || './file-data', 'editions', `${editionId}.json`);
 }
 
+/** Write snapshot. Accesses database state. */
 async function writeSnapshot(editionId, canvas) {
   const json = JSON.stringify(canvas);
   await db.run(`UPDATE publication_editions SET snapshot_data = ?, updated_at = ? WHERE id = ?`, [json, now(), editionId]);
 }
 
+/** Read snapshot. Accesses database state and accesses filesystem data. */
 async function readSnapshot(editionId) {
   const row = await db.get(`SELECT snapshot_data FROM publication_editions WHERE id = ?`, [editionId]);
   if (row && row.snapshot_data) {
@@ -70,11 +79,13 @@ async function readSnapshot(editionId) {
   return null;
 }
 
+/** Compute publication slug from doc. Returns the result of slugify. */
 function publicationSlugFromDoc(doc, fallback) {
   const pub = doc.mastheadText || (doc.issue && doc.issue.publication) || fallback || 'publication';
   return slugify(pub);
 }
 
+/** Compute edition slug from doc. Returns the result of slugify. */
 function editionSlugFromDoc(doc) {
   const issue = doc.issue || {};
   const parts = [];
@@ -85,6 +96,7 @@ function editionSlugFromDoc(doc) {
   return slugify(new Date().toISOString().slice(0, 10));
 }
 
+/** Compute unique edition slug. Returns slug. Accesses database state. */
 async function uniqueEditionSlug(publicationSlug, baseSlug) {
   let slug = baseSlug;
   let n = 1;
@@ -99,6 +111,7 @@ async function uniqueEditionSlug(publicationSlug, baseSlug) {
   }
 }
 
+/** Build edition urls. Returns an object containing hosted_url, reader_url, feed_url, hub_url. */
 function buildEditionUrls(req, edition, token) {
   const base = baseUrl(req);
   const pub = encodeURIComponent(edition.publication_slug);
@@ -112,6 +125,7 @@ function buildEditionUrls(req, edition, token) {
   return { hosted_url: hosted, reader_url: reader, feed_url: feed, hub_url: hub };
 }
 
+/** Format edition. Returns an object containing id, file_id, share_id, publication_slug, edition_slug, status. */
 function formatEdition(row) {
   if (!row) return null;
   return {
@@ -137,6 +151,7 @@ function formatEdition(row) {
   };
 }
 
+/** Read access code. */
 function getAccessCode(req) {
   return req.query.code
     || (req.headers && req.headers['x-access-code'])
@@ -144,6 +159,7 @@ function getAccessCode(req) {
     || '';
 }
 
+/** Check edition access. Returns whether the condition matches. */
 async function checkEditionAccess(edition, req, opts) {
   opts = opts || {};
   const tier = edition.access_tier || 'public';
@@ -162,11 +178,12 @@ async function checkEditionAccess(edition, req, opts) {
 
   const subs = opts.subscriberCodes || [];
   const pubSlug = edition.publication_slug;
-  return subs.some(function (row) {
+  return subs.some(/** Exclude row.revoked and match row.publication slug to pub slug and match row.code hash to hash access code. */ function (row) {
     return !row.revoked && row.publication_slug === pubSlug && row.code_hash === hashAccessCode(code);
   });
 }
 
+/** Load subscriber codes. Returns the result of db.all. Accesses database state. */
 async function loadSubscriberCodes(publicationSlug) {
   return db.all(
     `SELECT * FROM publication_subscriber_codes
@@ -175,6 +192,7 @@ async function loadSubscriberCodes(publicationSlug) {
   );
 }
 
+/** Find edition by slugs. Returns the result of db.get. Accesses database state. */
 async function findEditionBySlugs(publicationSlug, editionSlug) {
   return db.get(
     `SELECT * FROM publication_editions
@@ -183,6 +201,7 @@ async function findEditionBySlugs(publicationSlug, editionSlug) {
   );
 }
 
+/** Find latest edition for share. Returns the result of db.get. Accesses database state. */
 async function findLatestEditionForShare(shareId) {
   return db.get(
     `SELECT * FROM publication_editions
@@ -192,6 +211,7 @@ async function findLatestEditionForShare(shareId) {
   );
 }
 
+/** Compute bump edition views. Accesses database state. */
 async function bumpEditionViews(editionId) {
   const ts = now();
   await db.run(
@@ -200,6 +220,7 @@ async function bumpEditionViews(editionId) {
   );
 }
 
+/** Find or create reader share. Returns the result of db.get. Accesses database state. */
 async function findOrCreateReaderShare(fileId) {
   let share = await db.get(
     `SELECT * FROM shares WHERE file_id = ? AND label = ? ORDER BY created_at DESC LIMIT 1`,
@@ -218,6 +239,7 @@ async function findOrCreateReaderShare(fileId) {
   return db.get(`SELECT * FROM shares WHERE id = ?`, [id]);
 }
 
+/** Compute publish edition. Returns an object containing edition, share_token, share_url. Accesses database state. */
 async function publishEdition({ file, canvas, req, fileName }) {
   canvas = unwrapStudioDoc(canvas);
   if (!canvas) {
@@ -303,6 +325,7 @@ async function publishEdition({ file, canvas, req, fileName }) {
   };
 }
 
+/** Read edition analytics. Returns an object containing editions, total_views, recent_events. Accesses database state. */
 async function getEditionAnalytics(fileId, ownerId) {
   const editions = await db.all(
     `SELECT id, title, publication_slug, edition_slug, view_count, published_at, reader_url, hosted_url
@@ -316,19 +339,19 @@ async function getEditionAnalytics(fileId, ownerId) {
      ORDER BY created_at DESC LIMIT 200`
   );
 
-  const fileEvents = events.filter(function (ev) {
+  const fileEvents = events.filter(/** Report a negative match. */ function (ev) {
     try {
       const p = typeof ev.payload === 'string' ? JSON.parse(ev.payload) : ev.payload;
       return p && p.file_id === fileId;
     } catch (_) { return false; }
   });
 
-  const totalViews = editions.reduce(function (sum, e) { return sum + (e.view_count || 0); }, 0);
+  const totalViews = editions.reduce(/** Accumulate the next get edition analytics result. */ function (sum, e) { return sum + (e.view_count || 0); }, 0);
 
   return {
     editions: editions.map(formatEdition),
     total_views: totalViews,
-    recent_events: fileEvents.slice(0, 20).map(function (ev) {
+    recent_events: fileEvents.slice(0, 20).map(/** Build a result with created_at, payload. */ function (ev) {
       let payload = ev.payload;
       try { payload = typeof payload === 'string' ? JSON.parse(payload) : payload; } catch (_) {}
       return { created_at: ev.created_at, payload };

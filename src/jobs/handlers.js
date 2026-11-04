@@ -20,11 +20,13 @@ const objectStorage = require('../lib/objectStorage');
 const { executeDeploy } = require('../lib/deployEngine');
 const { publishZip } = require('../lib/moreHost');
 
+/** Compute public base. Returns the result of replace. */
 function publicBase() {
   return (process.env.MAGIC_LINK_BASE_URL || process.env.ASSET_BASE_URL || 'http://localhost:3001')
     .replace(/\/$/, '');
 }
 
+/** Handle studio pdf. Returns an object containing url, key, filename, content_type. Accesses database state. */
 async function handleStudioPdf(job) {
   const payload = job.payload || {};
   const fileId = job.file_id || payload.fileId;
@@ -36,7 +38,7 @@ async function handleStudioPdf(job) {
   const raw = await readCanvas(file.id);
   let doc = unwrapStudioDoc(raw);
   if (!doc) throw new Error('Not a Studio document');
-  if (Array.isArray(payload.pageIds)) { doc = Object.assign({}, doc, { pages: doc.pages.filter(page => payload.pageIds.includes(page.id)) }); if (!doc.pages.length) throw new Error('Selected pages no longer exist'); }
+  if (Array.isArray(payload.pageIds)) { doc = Object.assign({}, doc, { pages: doc.pages.filter(/** Check membership in payload.page ids. */ page => payload.pageIds.includes(page.id)) }); if (!doc.pages.length) throw new Error('Selected pages no longer exist'); }
 
   const marks = !!payload.marks;
   const impose = payload.impose === '2up' || payload.impose === 'booklet' ? payload.impose : '';
@@ -76,6 +78,7 @@ async function handleStudioPdf(job) {
   };
 }
 
+/** Handle deploy provider. Returns an object containing url, deploy_id, message, provider. Accesses filesystem data. */
 async function handleDeployProvider(job) {
   const payload = job.payload || {};
   const provider = payload.provider;
@@ -101,6 +104,7 @@ async function handleDeployProvider(job) {
   }
 }
 
+/** Handle deploymore. Returns an object containing url, deploy_id, slug, provider. Accesses database state and accesses filesystem data. */
 async function handleDeploymore(job) {
   const payload = job.payload || {};
   const zipKey = payload.zipKey;
@@ -140,6 +144,7 @@ const HANDLERS = {
   'deploy.more': handleDeploymore,
 };
 
+/** Compute run handler. Returns the result of fn. */
 async function runHandler(job) {
   const fn = HANDLERS[job.type];
   if (!fn) throw new Error(`Unknown job type: ${job.type}`);

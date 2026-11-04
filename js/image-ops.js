@@ -1,19 +1,21 @@
 /**
  * image-ops.js — Shared crop / background remove for PhotoLab (and Studio-compatible API).
  */
-(function (global) {
+(/** Initialize the image ops module in its private scope. */ function (global) {
   'use strict';
 
+  /** Load image. Returns a new Promise value. */
   function loadImage(src) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the load image promise. */ function (resolve, reject) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.onload = function () { resolve(img); };
-      img.onerror = function () { reject(new Error('Could not load image')); };
+      img.onload = /** Compute img.onload. */ function () { resolve(img); };
+      img.onerror = /** Compute img.onerror. */ function () { reject(new Error('Could not load image')); };
       img.src = src;
     });
   }
 
+  /** Compute canvas to data url. Returns the result of canvas.toDataURL. */
   function canvasToDataUrl(canvas, mime, quality) {
     try {
       return canvas.toDataURL(mime || 'image/jpeg', quality != null ? quality : 0.85);
@@ -22,6 +24,7 @@
     }
   }
 
+  /** Draw to canvas. Returns an object containing canvas, ctx. */
   function drawToCanvas(img, w, h) {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -31,6 +34,7 @@
     return { canvas: canvas, ctx: ctx };
   }
 
+  /** Compute image data has alpha. */
   function imageDataHasAlpha(imageData) {
     if (!imageData || !imageData.data) return false;
     const px = imageData.data;
@@ -40,15 +44,18 @@
     return false;
   }
 
+  /** Compute median color. Returns an array. */
   function medianColor(list) {
     if (!list.length) return [0, 0, 0];
+    /** Compute channel. Returns from arr. */
     function channel(index) {
-      const arr = list.map(function (s) { return s[index]; }).sort(function (a, b) { return a - b; });
+      const arr = list.map(/** Select s.index. */ function (s) { return s[index]; }).sort(/** Compare a with b. */ function (a, b) { return a - b; });
       return arr[arr.length >> 1];
     }
     return [channel(0), channel(1), channel(2)];
   }
 
+  /** Clamp byte. */
   function clampByte(v) {
     if (v < 0) return 0;
     if (v > 255) return 255;
@@ -74,6 +81,7 @@
     const bottom = [];
     const left = [];
     const right = [];
+    /** Compute sample. */
     function sample(x, y, bucket) {
       const i = (y * w + x) * 4;
       if (px[i + 3] < 16) return;
@@ -92,7 +100,7 @@
     const key = medianColor(border);
     const sideKeys = [medianColor(top), medianColor(bottom), medianColor(left), medianColor(right)];
     const keys = [key];
-    sideKeys.forEach(function (c) {
+    sideKeys.forEach(/** Collect this entry in keys. */ function (c) {
       if (Math.abs(c[0] - key[0]) + Math.abs(c[1] - key[1]) + Math.abs(c[2] - key[2]) <= 48) keys.push(c);
     });
     const core = [];
@@ -104,7 +112,7 @@
     }
     const varianceSamples = core.length ? core : border;
     let variance = 0;
-    varianceSamples.forEach(function (s) {
+    varianceSamples.forEach(/** Update variance from varianceSamples. */ function (s) {
       variance += Math.abs(s[0] - key[0]) + Math.abs(s[1] - key[1]) + Math.abs(s[2] - key[2]);
     });
     variance /= varianceSamples.length;
@@ -117,10 +125,12 @@
     if (allowShadow) limit = Math.max(limit, 72);
     const band = Math.max(feather, 4) * 3;
 
+    /** Compute sat at. */
     function satAt(r, g, b) {
       return Math.max(r, g, b) - Math.min(r, g, b);
     }
 
+    /** Compute color dist. Returns best. */
     function colorDist(i) {
       let best = 1e9;
       const r = px[i];
@@ -134,6 +144,7 @@
       return best;
     }
 
+    /** Check whether contact shadow. */
     function isContactShadow(r, g, b) {
       if (!allowShadow) return false;
       const lum = (r + g + b) / 3;
@@ -148,6 +159,7 @@
     const remove = new Uint8Array(n);
     const queue = new Int32Array(n);
     let qe = 0;
+    /** Compute try push. */
     function tryPush(x, y) {
       if (x < 0 || y < 0 || x >= w || y >= h) return;
       const p = y * w + x;
@@ -234,9 +246,10 @@
   let segmenterPromise = null;
   const segmentCache = new Map();
 
+  /** Load segmenter. Returns segmenter promise. */
   function loadSegmenter() {
     if (!segmenterPromise) {
-      segmenterPromise = import(SEGMENT_URL).catch(function (err) {
+      segmenterPromise = import(SEGMENT_URL).catch(/** Handle a rejected load segmenter operation. */ function (err) {
         segmenterPromise = null;
         throw err;
       });
@@ -244,12 +257,13 @@
     return segmenterPromise;
   }
 
+  /** Compute image blob. Returns the result of loadImage.then. */
   function imageBlob(src) {
     if (typeof Blob !== 'undefined' && src instanceof Blob) return Promise.resolve(src);
-    return loadImage(src).then(function (img) {
+    return loadImage(src).then(/** Create a new Promise. */ function (img) {
       const drawn = drawToCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
-      return new Promise(function (resolve, reject) {
-        drawn.canvas.toBlob(function (blob) {
+      return new Promise(/** Connect completion and rejection for the image blob promise. */ function (resolve, reject) {
+        drawn.canvas.toBlob(/** Complete drawn.canvas.toBlob; run reject and Error. */ function (blob) {
           if (!blob) reject(new Error('Could not read image'));
           else resolve(blob);
         }, 'image/png');
@@ -257,15 +271,17 @@
     });
   }
 
+  /** Compute blob to data url. Returns a new Promise value. */
   function blobToDataUrl(blob) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the blob to data url promise. */ function (resolve, reject) {
       const reader = new FileReader();
-      reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { reject(reader.error || new Error('cutout read failed')); };
+      reader.onload = /** Compute reader.onload. */ function () { resolve(reader.result); };
+      reader.onerror = /** Compute reader.onerror. */ function () { reject(reader.error || new Error('cutout read failed')); };
       reader.readAsDataURL(blob);
     });
   }
 
+  /** Compute matte coverage. Returns the value selected by the condition. */
   function matteCoverage(imageData) {
     const px = imageData.data;
     if (!px || !px.length) return 0;
@@ -278,6 +294,7 @@
     return seen ? solid / seen : 0;
   }
 
+  /** Clean up matte. */
   function cleanupMatte(imageData) {
     const px = imageData.data;
     const w = imageData.width;
@@ -336,9 +353,10 @@
     }
   }
 
+  /** Compute segment subject. Returns pending. */
   async function segmentSubject(src, onProgress) {
     if (segmentCache.has(src)) return segmentCache.get(src);
-    const pending = runSegment(src, onProgress).catch(function (err) {
+    const pending = runSegment(src, onProgress).catch(/** Handle a rejected segment subject operation; run segmentCache.delete. */ function (err) {
       segmentCache.delete(src);
       throw err;
     });
@@ -346,16 +364,19 @@
     return pending;
   }
 
+  /** Compute run segment. Returns the result of infer. */
   async function runSegment(src, onProgress) {
     const mod = await loadSegmenter();
     const fn = mod.default || mod.removeBackground;
     if (typeof fn !== 'function') throw new Error('cutout model unavailable');
     let lastMsg = '';
+    /** Report msg. */
     function report(msg) {
       if (msg === lastMsg || typeof onProgress !== 'function') return;
       lastMsg = msg;
       onProgress(msg);
     }
+    /** Compute infer. Returns the result of canvasToDataUrl. */
     async function infer(device) {
       const input = await imageBlob(src);
       const blob = await fn(input, {
@@ -363,7 +384,7 @@
         device: device,
         proxyToWorker: false,
         output: { format: 'image/png', quality: 1 },
-        progress: function (key, current, total) {
+        progress: /** Compute progress. */ function (key, current, total) {
           const name = String(key || '');
           const fetching = name.indexOf('fetch') >= 0 || name.indexOf('/') >= 0;
           if (!fetching) {
@@ -391,6 +412,7 @@
     }
   }
 
+  /** Remove background. Returns the result of canvasToDataUrl. */
   async function removeBackground(src, tolerance, edge, onProgress) {
     if (edge == null) {
       try {
@@ -409,13 +431,14 @@
     return canvasToDataUrl(canvas, 'image/png');
   }
 
+  /** Compute heal image data. */
   function healImageData(imageData, spots) {
     if (!imageData || !spots || !spots.length) return;
     const w = imageData.width;
     const h = imageData.height;
     const src = new Uint8ClampedArray(imageData.data);
     const d = imageData.data;
-    spots.forEach(function (s) {
+    spots.forEach(/** Update y, x, c from spots. */ function (s) {
       const cx = Math.round((Number(s.x) || 0) * w);
       const cy = Math.round((Number(s.y) || 0) * h);
       const r = Math.max(2, Math.round((Number(s.r) || 0.04) * Math.min(w, h)));
@@ -451,14 +474,14 @@
     const w = imageData.width;
     const h = imageData.height;
     const d = imageData.data;
-    (strokes || []).forEach(function (s) {
+    (strokes || []).forEach(/** Apply Number to this entry. */ function (s) {
       if (!s) return;
       const mode = s.mode === 'restore' ? 'restore' : 'erase';
       const radius = Math.max(1, Number(s.r) || 8);
       const hard = s.hardness == null ? 0.4 : Math.max(0, Math.min(0.92, Number(s.hardness)));
       const pts = s.points && s.points.length ? s.points : [{ x: s.x, y: s.y }];
       const dabs = [];
-      pts.forEach(function (p, i) {
+      pts.forEach(/** Collect this entry in dabs. */ function (p, i) {
         if (!p || p.x == null || p.y == null) return;
         if (!i || !pts[i - 1]) { dabs.push(p); return; }
         const prev = pts[i - 1];
@@ -471,7 +494,7 @@
           dabs.push({ x: prev.x + dx * (k / n), y: prev.y + dy * (k / n) });
         }
       });
-      dabs.forEach(function (p) {
+      dabs.forEach(/** Update y, x, d.i from dabs. */ function (p) {
         const cx = p.x;
         const cy = p.y;
         const x0 = Math.max(0, Math.floor(cx - radius));
@@ -494,6 +517,7 @@
     return imageData;
   }
 
+  /** Paint matte. Returns the result of canvasToDataUrl. */
   async function paintMatte(src, strokes) {
     const img = await loadImage(src);
     const w = img.naturalWidth || img.width;
@@ -505,6 +529,7 @@
     return canvasToDataUrl(canvas, 'image/png');
   }
 
+  /** Open matte brush. */
   function openMatteBrush(src, onApply) {
     if (typeof document === 'undefined' || !src) return;
     const overlay = document.createElement('div');
@@ -531,8 +556,10 @@
     let working = null;
     let last = null;
 
+    /** Close the supplied value. */
     function close() { overlay.remove(); }
 
+    /** Compute pixel at. Returns an object containing x, y. */
     function pixelAt(ev) {
       const r = canvas.getBoundingClientRect();
       return {
@@ -541,6 +568,7 @@
       };
     }
 
+    /** Compute dab. */
     function dab(from, to) {
       if (!working) return;
       paintMatteImageData(working, [{
@@ -551,7 +579,7 @@
       ctx.putImageData(working, 0, 0);
     }
 
-    loadImage(src).then(function (img) {
+    loadImage(src).then(/** Continue the open matte brush workflow after completion. */ function (img) {
       const w = img.naturalWidth || img.width;
       const h = img.naturalHeight || img.height;
       canvas.width = w;
@@ -559,42 +587,44 @@
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
       working = ctx.getImageData(0, 0, w, h);
-    }).catch(function () { close(); });
+    }).catch(/** Handle a rejected open matte brush operation; run close. */ function () { close(); });
 
-    overlay.querySelectorAll('.matte-mode').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    overlay.querySelectorAll('.matte-mode').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and overlay.querySelectorAll. */ function () {
         mode = btn.getAttribute('data-mode') === 'erase' ? 'erase' : 'restore';
-        overlay.querySelectorAll('.matte-mode').forEach(function (b) {
+        overlay.querySelectorAll('.matte-mode').forEach(/** Apply b.setAttribute to this entry. */ function (b) {
           b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
         });
       });
     });
-    canvas.addEventListener('pointerdown', function (ev) {
+    canvas.addEventListener('pointerdown', /** Handle pointerdown for canvas; run canvas.setPointerCapture and pixelAt. */ function (ev) {
       if (!working) return;
       drawing = true;
       canvas.setPointerCapture(ev.pointerId);
       last = pixelAt(ev);
       dab(null, last);
     });
-    canvas.addEventListener('pointermove', function (ev) {
+    canvas.addEventListener('pointermove', /** Handle pointermove for canvas; run pixelAt and dab. */ function (ev) {
       if (!drawing) return;
       const p = pixelAt(ev);
       dab(last, p);
       last = p;
     });
+    /** Stop the supplied value. */
     function stop() { drawing = false; last = null; }
     canvas.addEventListener('pointerup', stop);
     canvas.addEventListener('pointercancel', stop);
     overlay.querySelector('.matte-close').addEventListener('click', close);
     overlay.querySelector('.matte-cancel').addEventListener('click', close);
-    overlay.querySelector('.matte-apply').addEventListener('click', function () {
+    overlay.querySelector('.matte-apply').addEventListener('click', /** Handle click for overlay.querySelector; run canvas.toDataURL and close. */ function () {
       const url = canvas.toDataURL('image/png');
       close();
       if (onApply) onApply(url);
     });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) { if (e.target === overlay) close(); });
   }
 
+  /** Compute heal spots. Returns the result of canvasToDataUrl. */
   async function healSpots(src, spots) {
     const img = await loadImage(src);
     const w = img.naturalWidth || img.width;
@@ -606,6 +636,7 @@
     return canvasToDataUrl(canvas, 'image/png');
   }
 
+  /** Compute mask paint. Returns an object containing color, mask, amount. */
   function maskPaint(mask) {
     const temp = Number(mask && mask.temperature) || 0;
     const exp = Number(mask && mask.exposure) || 0;
@@ -634,12 +665,13 @@
     return { color: color, mask: css, amount: amt };
   }
 
+  /** Draw marks. */
   function drawMarks(ctx, w, h, marks, scale) {
     if (!ctx || !marks || !marks.length) return;
     scale = scale || 1;
     ctx.save();
     ctx.filter = 'none';
-    marks.forEach(function (m) {
+    marks.forEach(/** Update ctx.fillStyle, ctx.font, ctx.textAlign from marks. */ function (m) {
       if (!m) return;
       if (m.kind === 'logo' && m.src && typeof document !== 'undefined') {
         const img = document.querySelector('#mark-layer img[src="' + m.src.replace(/"/g, '') + '"]');
@@ -669,6 +701,7 @@
     ctx.restore();
   }
 
+  /** Draw local mask. */
   function drawLocalMask(ctx, w, h, mask) {
     if (!ctx || !mask || (mask.kind !== 'linear' && mask.kind !== 'radial')) return;
     const paint = maskPaint(mask);
@@ -701,6 +734,7 @@
     ctx.restore();
   }
 
+  /** Compute bake crop. Returns the result of canvasToDataUrl. */
   async function bakeCrop(src, crop, mime) {
     const img = await loadImage(src);
     const iw = img.naturalWidth || img.width;
@@ -718,6 +752,7 @@
     return canvasToDataUrl(canvas, mime || 'image/jpeg', mime === 'image/png' ? undefined : 0.9);
   }
 
+  /** Open crop modal. */
   function openCropModal(src, crop, onApply, onPreview, onClose) {
     const c = crop || { x: 0, y: 0, w: 1, h: 1 };
     const overlay = document.createElement('div');
@@ -738,6 +773,7 @@
       '<button type="button" class="btn primary img-ops-apply">Apply</button>' +
       '</div></div>';
     document.body.appendChild(overlay);
+    /** Read crop. Returns an object containing x, y, w, h. */
     function readCrop() {
       const nx = parseFloat(overlay.querySelector('.img-ops-x').value) / 100 || 0;
       const ny = parseFloat(overlay.querySelector('.img-ops-y').value) / 100 || 0;
@@ -745,41 +781,45 @@
       const nh = parseFloat(overlay.querySelector('.img-ops-h').value) / 100 || 1;
       return { x: nx, y: ny, w: Math.min(1 - nx, nw), h: Math.min(1 - ny, nh) };
     }
+    /** Close restore. */
     function close(restore) {
       if (restore && onPreview) onPreview(crop || null);
       overlay.remove();
       if (onClose) onClose(!!restore);
     }
-    overlay.querySelectorAll('input').forEach(function (input) {
-      input.addEventListener('input', function () { if (onPreview) onPreview(readCrop()); });
+    overlay.querySelectorAll('input').forEach(/** Apply input.addEventListener to this entry. */ function (input) {
+      input.addEventListener('input', /** Handle input for input; run onPreview and readCrop. */ function () { if (onPreview) onPreview(readCrop()); });
     });
-    overlay.querySelector('.img-ops-close').addEventListener('click', function () { close(true); });
-    overlay.querySelector('.img-ops-cancel').addEventListener('click', function () { close(true); });
-    overlay.querySelector('.img-ops-reset').addEventListener('click', function () {
+    overlay.querySelector('.img-ops-close').addEventListener('click', /** Handle click for overlay.querySelector; run close. */ function () { close(true); });
+    overlay.querySelector('.img-ops-cancel').addEventListener('click', /** Handle click for overlay.querySelector; run close. */ function () { close(true); });
+    overlay.querySelector('.img-ops-reset').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.querySelector and onPreview. */ function () {
       overlay.querySelector('.img-ops-x').value = '0';
       overlay.querySelector('.img-ops-y').value = '0';
       overlay.querySelector('.img-ops-w').value = '100';
       overlay.querySelector('.img-ops-h').value = '100';
       if (onPreview) onPreview({ x: 0, y: 0, w: 1, h: 1 });
     });
-    overlay.querySelector('.img-ops-apply').addEventListener('click', function () {
+    overlay.querySelector('.img-ops-apply').addEventListener('click', /** Handle click for overlay.querySelector; run onApply and readCrop. */ function () {
       if (onApply) onApply(readCrop());
       close(false);
     });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(true); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) { if (e.target === overlay) close(true); });
   }
 
+  /** Compute clamp01. Returns v. */
   function clamp01(v) {
     if (v < 0) return 0;
     if (v > 1) return 1;
     return v;
   }
 
+  /** Compute smooth01. */
   function smooth01(t) {
     t = clamp01(t);
     return t * t * (3 - 2 * t);
   }
 
+  /** Compute tone curve. Returns the result of clamp01. */
   function toneCurve(x, f) {
     var exp = (Number(f.exposure) || 0) / 50;
     var y = x * Math.pow(2, exp);
@@ -796,6 +836,7 @@
 
   var TONE_KEYS = ['exposure', 'highlights', 'shadows', 'whites', 'blacks', 'temperature', 'tint', 'vibrance', 'sharpen', 'splitShadow', 'splitHighlight'];
 
+  /** Compute hue rgb. Returns an array. */
   function hueRgb(hue) {
     var h = ((Number(hue) % 360) + 360) % 360;
     var x = 1 - Math.abs((h / 60) % 2 - 1);
@@ -811,10 +852,12 @@
     return [r, g, b];
   }
 
+  /** Split active. */
   function splitActive(f) {
     return !!f && ((Number(f.splitShadow) || 0) > 0 || (Number(f.splitHighlight) || 0) > 0);
   }
 
+  /** Split channel. Returns the result of clamp01. */
   function splitChannel(y, f, ch) {
     var shAmt = Math.max(0, Math.min(100, Number(f.splitShadow) || 0)) / 100;
     var hiAmt = Math.max(0, Math.min(100, Number(f.splitHighlight) || 0)) / 100;
@@ -826,10 +869,12 @@
     return clamp01(y + (sh[ch] - y) * sw + (hi[ch] - y) * hw);
   }
 
+  /** Compute graded channel. Returns the result of splitChannel. */
   function gradedChannel(x, f, ch) {
     return splitChannel(toneCurve(x, f), f, ch);
   }
 
+  /** Compute grade active. */
   function gradeActive(f) {
     if (!f) return false;
     for (var i = 0; i < TONE_KEYS.length; i++) {
@@ -838,6 +883,7 @@
     return false;
   }
 
+  /** Compute grade spec. Returns an object containing curve, curves, matrix, vibrance, kernel, rr. */
   function gradeSpec(f) {
     f = f || {};
     var curves = { r: [], g: [], b: [] };
@@ -852,6 +898,7 @@
     var rr = 1 + warm * 0.28 + mag * 0.14;
     var gg = 1 - mag * 0.22;
     var bb = 1 - warm * 0.32 + mag * 0.1;
+    /** Compute n3. */
     function n3(n) { return Math.round(n * 1000) / 1000; }
     var matrix = [n3(rr), 0, 0, 0, 0, 0, n3(gg), 0, 0, 0, 0, 0, n3(bb), 0, 0, 0, 0, 0, 1, 0].join(' ');
     var vib = 1 + (Number(f.vibrance) || 0) / 160;
@@ -871,6 +918,7 @@
     };
   }
 
+  /** Apply split pixels. */
   function applySplitPixels(imageData, f) {
     if (!splitActive(f) || !imageData) return;
     var shAmt = Math.max(0, Math.min(100, Number(f.splitShadow) || 0)) / 100;
@@ -891,11 +939,13 @@
     }
   }
 
+  /** Compute clamp255. Returns the value selected by the condition. */
   function clamp255(n) {
     n = Math.round(n);
     return n < 0 ? 0 : n > 255 ? 255 : n;
   }
 
+  /** Compute basic filter css. Returns the result of join. */
   function basicFilterCss(f) {
     f = f || {};
     return [
@@ -907,6 +957,7 @@
     ].join(' ');
   }
 
+  /** Compute grade image data. */
   function gradeImageData(imageData, f) {
     if (!gradeActive(f) || !imageData) return;
     var spec = gradeSpec(f);
@@ -941,6 +992,7 @@
     if (k > 0) sharpenImageData(imageData, k);
   }
 
+  /** Compute sharpen image data. */
   function sharpenImageData(imageData, k) {
     var w = imageData.width;
     var h = imageData.height;
@@ -960,6 +1012,7 @@
     }
   }
 
+  /** Draw vignette. */
   function drawVignette(ctx, w, h, amount) {
     var a = Math.max(0, Math.min(100, Number(amount) || 0)) / 100;
     if (!a || !ctx) return;
@@ -1014,8 +1067,8 @@
     }
     const type = mime || (f._png ? 'image/png' : 'image/jpeg');
     const quality = type === 'image/png' ? undefined : 0.92;
-    const blob = await new Promise(function (res) {
-      canvas.toBlob(function (b) { res(b); }, type, quality);
+    const blob = await new Promise(/** Connect completion and rejection for the bake pixels promise. */ function (res) {
+      canvas.toBlob(/** Complete canvas.toBlob; run res. */ function (b) { res(b); }, type, quality);
     });
     return blob;
   }

@@ -1,5 +1,5 @@
 /* formbuilder.js — Build / fill / export / publish FormBuilder envelopes */
-(function () {
+(/** Initialize the formbuilder module in its private scope. May navigate the current page. */ function () {
   'use strict';
 
   const API = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
@@ -25,6 +25,7 @@
     buildPanel: document.getElementById('build-panel'),
   };
 
+  /** Compute empty doc. Returns an object containing product, version, title, source, fields, index. */
   function emptyDoc(title) {
     return {
       product: 'formbuilder',
@@ -40,6 +41,7 @@
     };
   }
 
+  /** Ensure file. Returns file id. Performs a network request and may navigate the current page. */
   async function ensureFile() {
     if (fileId) return fileId;
     el.status.textContent = 'Creating cloud form…';
@@ -52,7 +54,7 @@
         data: FormBuilderExport.normalizeEnvelope(doc),
       }),
     });
-    const d = await r.json().catch(function () { return {}; });
+    const d = await r.json().catch(/** Handle a rejected ensure file operation. */ function () { return {}; });
     if (!r.ok) throw new Error(d.error || 'Could not create form file');
     fileId = d.file && d.file.id;
     if (!fileId) throw new Error('No file id');
@@ -61,10 +63,11 @@
     return fileId;
   }
 
+  /** Paint settings. */
   function paintSettings() {
     if (!doc.settings) doc.settings = FormBuilderExport.normalizeSettings({});
     const s = doc.settings;
-    const set = function (id, val) {
+    const set = /** Set id and val. */ function (id, val) {
       const n = document.getElementById(id);
       if (n) n.value = val || '';
     };
@@ -75,6 +78,7 @@
     set('set-submit-label', s.submitLabel);
   }
 
+  /** Read settings. */
   function readSettings() {
     if (!doc.settings) doc.settings = {};
     doc.settings.notifyEmail = (document.getElementById('set-notify') || {}).value || '';
@@ -85,6 +89,7 @@
     doc.settings = FormBuilderExport.normalizeSettings(doc.settings);
   }
 
+  /** Load responses. Performs a network request. */
   async function loadResponses() {
     const list = document.getElementById('fb-resp-list');
     const status = document.getElementById('fb-resp-status');
@@ -99,12 +104,12 @@
       const r = await fetch(API + '/files/' + fileId + '/form-responses', {
         headers: { Authorization: 'Bearer ' + TOKEN },
       });
-      const d = await r.json().catch(function () { return {}; });
+      const d = await r.json().catch(/** Handle a rejected load responses operation. */ function () { return {}; });
       if (!r.ok) throw new Error(d.error || 'Could not load responses');
       const rows = d.responses || [];
       status.textContent = rows.length + ' response' + (rows.length === 1 ? '' : 's');
       list.innerHTML = '';
-      rows.slice(0, 40).forEach(function (row) {
+      rows.slice(0, 40).forEach(/** Update card.className, when.className, when.textContent from rows.slice. */ function (row) {
         const card = document.createElement('div');
         card.className = 'resp-card';
         const when = document.createElement('div');
@@ -121,6 +126,7 @@
     }
   }
 
+  /** Apply brand from spine. */
   function applyBrandFromSpine() {
     try {
       if (!window.moreSpine || !moreSpine.getBrandKit) return;
@@ -136,10 +142,11 @@
     } catch (_) {}
   }
 
+  /** Parse hash. Returns parts. */
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '');
     const parts = {};
-    raw.split('&').forEach(function (pair) {
+    raw.split('&').forEach(/** Update parts from raw.split. */ function (pair) {
       const i = pair.indexOf('=');
       if (i < 0) return;
       try {
@@ -149,26 +156,31 @@
     return parts;
   }
 
+  /** Compute uid. */
   function uid() {
     return 'fld-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
+  /** Synchronize index. */
   function syncIndex() {
-    doc.index = (doc.fields || []).map(function (f) {
+    doc.index = (doc.fields || []).map(/** Build a result with id, name, kind, label. */ function (f) {
       return { id: f.id, name: f.name, kind: f.kind, label: f.label };
     });
   }
 
+  /** Compute selected. */
   function selected() {
-    return (doc.fields || []).find(function (f) { return f.id === selectedId; }) || null;
+    return (doc.fields || []).find(/** Match f.id to selected id. */ function (f) { return f.id === selectedId; }) || null;
   }
 
+  /** Schedule save. */
   function scheduleSave() {
     clearTimeout(saveTimer);
     el.status.textContent = 'Saving…';
     saveTimer = setTimeout(save, 900);
   }
 
+  /** Save the supplied value. Performs a network request. */
   async function save() {
     try {
       await ensureFile();
@@ -193,16 +205,17 @@
     }
   }
 
+  /** Paint list. */
   function paintList() {
     el.list.innerHTML = '';
-    (doc.fields || []).forEach(function (f) {
+    (doc.fields || []).forEach(/** Update card.type, card.className, card.innerHTML from the current entry. */ function (f) {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'field-card' + (f.id === selectedId ? ' active' : '');
       card.innerHTML = '<strong></strong><span></span>';
       card.querySelector('strong').textContent = f.label || 'Field';
       card.querySelector('span').textContent = (f.kind || 'text') + (f.required ? ' · required' : '');
-      card.addEventListener('click', function () {
+      card.addEventListener('click', /** Handle click for card; run paint. */ function () {
         selectedId = f.id;
         paint();
       });
@@ -210,6 +223,7 @@
     });
   }
 
+  /** Paint editor. */
   function paintEditor() {
     const f = selected();
     if (!f || mode !== 'build') {
@@ -229,6 +243,7 @@
     if (showE) showE.value = (f.showIf && f.showIf.equals) || '';
   }
 
+  /** Render fill control. Returns wrap. */
   function renderFillControl(field, editable) {
     const wrap = document.createElement('div');
     if (field.kind === 'checkbox') {
@@ -239,7 +254,7 @@
       inp.checked = !!field.value;
       inp.disabled = !editable;
       if (editable) {
-        inp.addEventListener('change', function () {
+        inp.addEventListener('change', /** Handle change for inp; run scheduleSave. */ function () {
           field.value = !!inp.checked;
           scheduleSave();
         });
@@ -256,7 +271,7 @@
 
     if (field.kind === 'multiselect') {
       const vals = Array.isArray(field.value) ? field.value : [];
-      (field.options || []).forEach(function (o) {
+      (field.options || []).forEach(/** Update lab.className, cb.type, cb.value from the current entry. */ function (o) {
         const lab = document.createElement('label');
         lab.className = 'fb-check';
         const cb = document.createElement('input');
@@ -265,7 +280,7 @@
         cb.checked = vals.indexOf(o) >= 0;
         cb.disabled = !editable;
         if (editable) {
-          cb.addEventListener('change', function () {
+          cb.addEventListener('change', /** Handle change for cb; run next.indexOf and next.splice. */ function () {
             const next = Array.isArray(field.value) ? field.value.slice() : [];
             const i = next.indexOf(o);
             if (cb.checked && i < 0) next.push(o);
@@ -295,7 +310,7 @@
         radio.checked = Number(field.value) === i;
         radio.disabled = !editable;
         if (editable) {
-          radio.addEventListener('change', function () {
+          radio.addEventListener('change', /** Handle change for radio; run scheduleSave. */ function () {
             field.value = i;
             scheduleSave();
           });
@@ -311,7 +326,7 @@
     let inp;
     if (field.kind === 'select') {
       inp = document.createElement('select');
-      (field.options || []).forEach(function (o) {
+      (field.options || []).forEach(/** Update opt.value, opt.textContent, opt.selected from the current entry. */ function (o) {
         const opt = document.createElement('option');
         opt.value = o;
         opt.textContent = o;
@@ -331,7 +346,7 @@
       inp = document.createElement('input');
       inp.type = 'file';
       if (editable) {
-        inp.addEventListener('change', function () {
+        inp.addEventListener('change', /** Handle change for inp; run scheduleSave and FileReader. */ function () {
           const file = inp.files && inp.files[0];
           if (!file) { field.value = ''; scheduleSave(); return; }
           if (file.size > 900000) {
@@ -340,7 +355,7 @@
             return;
           }
           const reader = new FileReader();
-          reader.onload = function () {
+          reader.onload = /** Compute reader.onload. */ function () {
             field.value = reader.result;
             scheduleSave();
           };
@@ -364,11 +379,11 @@
     }
     inp.disabled = !editable;
     if (editable) {
-      inp.addEventListener('input', function () {
+      inp.addEventListener('input', /** Handle input for inp; run scheduleSave. */ function () {
         field.value = inp.value;
         scheduleSave();
       });
-      inp.addEventListener('change', function () {
+      inp.addEventListener('change', /** Handle change for inp; run scheduleSave. */ function () {
         field.value = inp.value;
         scheduleSave();
       });
@@ -377,6 +392,7 @@
     return wrap;
   }
 
+  /** Paint paper. */
   function paintPaper() {
     el.paperTitle.textContent = doc.title || fileName || 'Untitled form';
     const logo = document.getElementById('paper-logo');
@@ -386,10 +402,10 @@
       logo.src = src || '';
       if (!logo.dataset.photolab) {
         logo.dataset.photolab = '1';
-        logo.addEventListener('contextmenu', function (e) {
+        logo.addEventListener('contextmenu', /** Handle contextmenu for logo; run e.preventDefault and PhotoLabHandoff.showMenu. */ function (e) {
           if (!logo.src || !window.PhotoLabHandoff) return;
           e.preventDefault();
-          PhotoLabHandoff.showMenu(e.clientX, e.clientY, function () {
+          PhotoLabHandoff.showMenu(e.clientX, e.clientY, /** Complete PhotoLabHandoff.showMenu; run editLogoInPhotoLab. */ function () {
             editLogoInPhotoLab();
           });
         });
@@ -398,11 +414,12 @@
     el.paperFields.innerHTML = '';
     const fields = doc.fields || [];
     el.paperEmpty.hidden = fields.length > 0;
-    fields.forEach(function (f) {
+    fields.forEach(/** Apply el.paperFields.appendChild and renderFillControl to this entry. */ function (f) {
       el.paperFields.appendChild(renderFillControl(f, mode === 'fill'));
     });
   }
 
+  /** Paint the supplied value. */
   function paint() {
     document.getElementById('mode-build').classList.toggle('active', mode === 'build');
     document.getElementById('mode-fill').classList.toggle('active', mode === 'fill');
@@ -413,6 +430,7 @@
     paintPaper();
   }
 
+  /** Read editor into selected. */
   function readEditorIntoSelected() {
     const f = selected();
     if (!f) return;
@@ -423,7 +441,7 @@
     f.kind = document.getElementById('ed-kind').value || 'text';
     f.placeholder = document.getElementById('ed-placeholder').value || '';
     f.required = document.getElementById('ed-required').checked;
-    f.options = document.getElementById('ed-options').value.split(/\n+/).map(function (s) {
+    f.options = document.getElementById('ed-options').value.split(/\n+/).map(/** Trim the supplied value. */ function (s) {
       return s.trim();
     }).filter(Boolean);
     const sf = (document.getElementById('ed-show-field') || {}).value || '';
@@ -431,13 +449,14 @@
     f.showIf = sf ? { field: sf, equals: se } : null;
     if (typeof WriterForms !== 'undefined' && WriterForms.normalize) {
       const n = WriterForms.normalize(f);
-      Object.keys(n).forEach(function (k) { f[k] = n[k]; });
+      Object.keys(n).forEach(/** Update f.k from Object.keys. */ function (k) { f[k] = n[k]; });
     }
     syncIndex();
     scheduleSave();
     paint();
   }
 
+  /** Add field. */
   function addField(partial) {
     const base = Object.assign({
       id: uid(),
@@ -461,6 +480,7 @@
     paint();
   }
 
+  /** Apply starter. */
   function applyStarter(id) {
     const starters = {
       contact: [
@@ -485,9 +505,10 @@
     };
     const rows = starters[id] || starters.contact;
     doc.fields = [];
-    rows.forEach(function (r) { addField(r); });
+    rows.forEach(/** Apply addField to this entry. */ function (r) { addField(r); });
   }
 
+  /** Load id. Performs a network request. */
   async function load(id) {
     const r = await fetch(API + '/files/' + id, { headers: { Authorization: 'Bearer ' + TOKEN } });
     if (!r.ok) throw new Error('Could not open form');
@@ -505,6 +526,7 @@
     loadResponses();
   }
 
+  /** Read writer form. */
   function readWriterForm() {
     try {
       const raw = localStorage.getItem('more-writer-form');
@@ -517,6 +539,7 @@
     }
   }
 
+  /** Compute note writer link. Updates browser storage. */
   function noteWriterLink() {
     const hash = parseHash();
     if (!hash.writerFile || !fileId) return;
@@ -529,6 +552,7 @@
     } catch (_) {}
   }
 
+  /** Apply writer handoff. */
   function applyWriterHandoff(hash) {
     const env = readWriterForm();
     if (!env) return false;
@@ -550,6 +574,7 @@
     return true;
   }
 
+  /** Compute boot. */
   async function boot() {
     if (window.moreSpine) moreSpine.init({ tool: 'formbuilder' });
     const hash = parseHash();
@@ -566,6 +591,7 @@
     }
   }
 
+  /** Compute edit logo in photo lab. */
   async function editLogoInPhotoLab() {
     const src = doc && doc.brand && doc.brand.logo;
     if (!src || !fileId || !window.PhotoLabHandoff) return;
@@ -585,6 +611,7 @@
     }
   }
 
+  /** Apply photo lab result. */
   function applyPhotoLabResult() {
     if (!window.PhotoLabHandoff || !doc || !fileId) return;
     const result = PhotoLabHandoff.peekResult();
@@ -600,11 +627,11 @@
 
   const libraryBtn = document.getElementById('btn-library');
   if (libraryBtn) {
-    libraryBtn.addEventListener('click', function () {
+    libraryBtn.addEventListener('click', /** Handle click for libraryBtn; run MoreLibrary.open. */ function () {
       if (!window.MoreLibrary || !doc) return;
       MoreLibrary.open({
         category: 'logos',
-        onPick: async function (item) {
+        onPick: /** Handle pick. */ async function (item) {
           if (item.kind === 'video') throw new Error('A logo has to be an image');
           const data = await MoreLibrary.toDataUrl(item, 700000);
           if (!doc.brand) doc.brand = {};
@@ -616,7 +643,7 @@
     });
   }
 
-  document.getElementById('btn-back').addEventListener('click', function () {
+  document.getElementById('btn-back').addEventListener('click', /** Handle click for document.getElementById; run parseHash and encodeURIComponent. May navigate the current page. */ function () {
     const hash = parseHash();
     if (hash.writerFile) {
       location.href = 'writer.html#file=' + encodeURIComponent(hash.writerFile);
@@ -624,33 +651,33 @@
     }
     location.href = 'dashboard.html#writer';
   });
-  el.title.addEventListener('input', function () {
+  el.title.addEventListener('input', /** Handle input for el.title; run scheduleSave and paintPaper. */ function () {
     fileName = el.title.value.trim() || 'Untitled form';
     doc.title = fileName;
     scheduleSave();
     paintPaper();
   });
-  document.getElementById('mode-build').addEventListener('click', function () {
+  document.getElementById('mode-build').addEventListener('click', /** Handle click for document.getElementById; run paint. */ function () {
     mode = 'build';
     paint();
   });
-  document.getElementById('mode-fill').addEventListener('click', function () {
+  document.getElementById('mode-fill').addEventListener('click', /** Handle click for document.getElementById; run paint. */ function () {
     mode = 'fill';
     paint();
   });
-  document.getElementById('btn-add-field').addEventListener('click', function () {
+  document.getElementById('btn-add-field').addEventListener('click', /** Handle click for document.getElementById; run addField. */ function () {
     addField();
   });
-  document.getElementById('btn-remove-field').addEventListener('click', function () {
+  document.getElementById('btn-remove-field').addEventListener('click', /** Handle click for document.getElementById; run syncIndex and scheduleSave. */ function () {
     if (!selectedId) return;
-    doc.fields = doc.fields.filter(function (f) { return f.id !== selectedId; });
+    doc.fields = doc.fields.filter(/** Exclude matching f.id and selected id. */ function (f) { return f.id !== selectedId; });
     selectedId = doc.fields[0] ? doc.fields[0].id : '';
     syncIndex();
     scheduleSave();
     paint();
   });
-  document.getElementById('btn-up').addEventListener('click', function () {
-    const i = doc.fields.findIndex(function (f) { return f.id === selectedId; });
+  document.getElementById('btn-up').addEventListener('click', /** Handle click for document.getElementById; run doc.fields.findIndex and syncIndex. */ function () {
+    const i = doc.fields.findIndex(/** Match f.id to selected id. */ function (f) { return f.id === selectedId; });
     if (i <= 0) return;
     const t = doc.fields[i - 1];
     doc.fields[i - 1] = doc.fields[i];
@@ -659,8 +686,8 @@
     scheduleSave();
     paint();
   });
-  document.getElementById('btn-down').addEventListener('click', function () {
-    const i = doc.fields.findIndex(function (f) { return f.id === selectedId; });
+  document.getElementById('btn-down').addEventListener('click', /** Handle click for document.getElementById; run doc.fields.findIndex and syncIndex. */ function () {
+    const i = doc.fields.findIndex(/** Match f.id to selected id. */ function (f) { return f.id === selectedId; });
     if (i < 0 || i >= doc.fields.length - 1) return;
     const t = doc.fields[i + 1];
     doc.fields[i + 1] = doc.fields[i];
@@ -669,55 +696,55 @@
     scheduleSave();
     paint();
   });
-  ['ed-label', 'ed-name', 'ed-kind', 'ed-placeholder', 'ed-options', 'ed-show-field', 'ed-show-eq'].forEach(function (id) {
+  ['ed-label', 'ed-name', 'ed-kind', 'ed-placeholder', 'ed-options', 'ed-show-field', 'ed-show-eq'].forEach(/** Apply document.getElementById and n.addEventListener to this entry. */ function (id) {
     const n = document.getElementById(id);
     if (!n) return;
     n.addEventListener('change', readEditorIntoSelected);
-    n.addEventListener('input', function () {
+    n.addEventListener('input', /** Handle input for n; run readEditorIntoSelected. */ function () {
       if (id === 'ed-options') return;
       readEditorIntoSelected();
     });
   });
   document.getElementById('ed-required').addEventListener('change', readEditorIntoSelected);
   document.getElementById('ed-options').addEventListener('change', readEditorIntoSelected);
-  ['set-notify', 'set-webhook', 'set-thanks', 'set-redirect', 'set-submit-label'].forEach(function (id) {
+  ['set-notify', 'set-webhook', 'set-thanks', 'set-redirect', 'set-submit-label'].forEach(/** Apply document.getElementById and n.addEventListener to this entry. */ function (id) {
     const n = document.getElementById(id);
     if (!n) return;
-    n.addEventListener('change', function () { readSettings(); scheduleSave(); });
-    n.addEventListener('input', function () { readSettings(); scheduleSave(); });
+    n.addEventListener('change', /** Handle change for n; run readSettings and scheduleSave. */ function () { readSettings(); scheduleSave(); });
+    n.addEventListener('input', /** Handle input for n; run readSettings and scheduleSave. */ function () { readSettings(); scheduleSave(); });
   });
   const btnResp = document.getElementById('btn-responses');
   if (btnResp) btnResp.addEventListener('click', loadResponses);
   const btnCsv = document.getElementById('btn-export-csv');
-  if (btnCsv) btnCsv.addEventListener('click', function () {
+  if (btnCsv) btnCsv.addEventListener('click', /** Handle click for btnCsv; run fetch.then.then.catch and fetch.then.then. Performs a network request. */ function () {
     if (!fileId) { el.status.textContent = 'Save the form first'; return; }
     fetch(API + '/files/' + fileId + '/form-responses/export.csv', {
       headers: { Authorization: 'Bearer ' + TOKEN },
-    }).then(function (r) {
+    }).then(/** Compute blob. */ function (r) {
       if (!r.ok) throw new Error('CSV export failed');
       return r.blob();
-    }).then(function (blob) {
+    }).then(/** Continue the formbuilder workflow after completion. */ function (blob) {
       FormBuilderExport.download(blob, FormBuilderExport.slug(fileName) + '-responses.csv', 'text/csv');
       el.status.textContent = 'CSV downloaded';
-    }).catch(function (err) {
+    }).catch(/** Handle a rejected formbuilder operation. */ function (err) {
       el.status.textContent = (err && err.message) || 'CSV export failed';
     });
   });
 
-  document.querySelectorAll('#fb-starters [data-starter]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
+  document.querySelectorAll('#fb-starters [data-starter]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run applyStarter and btn.getAttribute. */ function () {
       applyStarter(btn.getAttribute('data-starter'));
     });
   });
 
-  document.getElementById('btn-export-html').addEventListener('click', function () {
+  document.getElementById('btn-export-html').addEventListener('click', /** Handle click for document.getElementById; run readSettings and applyBrandFromSpine. */ function () {
     readSettings();
     applyBrandFromSpine();
     const html = FormBuilderExport.toHtml(doc, { apiBase: API, fileId: fileId || '' });
     FormBuilderExport.download(html, FormBuilderExport.slug(fileName) + '.html', 'text/html');
     el.status.textContent = 'HTML downloaded';
   });
-  document.getElementById('btn-print').addEventListener('click', function () {
+  document.getElementById('btn-print').addEventListener('click', /** Handle click for document.getElementById; run readSettings and applyBrandFromSpine. */ function () {
     readSettings();
     applyBrandFromSpine();
     const html = FormBuilderExport.toHtml(doc, { apiBase: API, fileId: fileId || '' });
@@ -726,9 +753,9 @@
     w.document.write(html);
     w.document.close();
     w.focus();
-    setTimeout(function () { w.print(); }, 300);
+    setTimeout(/** Defer w.print until this scheduled callback. */ function () { w.print(); }, 300);
   });
-  document.getElementById('btn-publish').addEventListener('click', async function () {
+  document.getElementById('btn-publish').addEventListener('click', /** Handle click for document.getElementById; run moreLoad.action and ensureFile. */ async function () {
     const pubBtn = this;
     if (window.moreLoad) moreLoad.action(pubBtn, true, 'Publishing…');
     try {
@@ -798,6 +825,7 @@
     }
   });
 
+  /** Paint live chip. */
   function paintLiveChip() {
     const chip = document.getElementById('live-chip');
     if (!chip) return;
@@ -811,6 +839,7 @@
     }
   }
 
+  /** Compute boot or fail. */
   async function bootOrFail() {
     try {
       await boot();

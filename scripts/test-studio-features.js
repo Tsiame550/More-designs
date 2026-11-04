@@ -22,7 +22,7 @@ assert.deepEqual(F.menuRows('Tea | Hot | 20\nCoffee | Strong | 30'), [['Tea','Ho
 const menu = { type: 'table', menuTable: true, tableData: F.menuRows('Tea | Hot | 20\nCoffee | Strong | 30'), fontSize: 20, width: 400, height: 136, menuRowHeight: 68 };
 assert.ok(F.menuHtml(menu).includes('text-align:right')); assert.ok(F.menuHtml(menu).includes('Coffee'));
 const issues = F.productionChecks({ pages: [{ id: 'p', width: 500, height: 500, blocks: [{ id: 'photo', type: 'image', src: 'x', x: 0, y: 0, width: 500, height: 500, sourceWidth: 100, sourceHeight: 100 }, { id: 'outside', type: 'headline', text: 'x', x: -20, y: 0, width: 50, height: 50 }] }] });
-assert.ok(issues.some(issue => issue.code === 'resolution')); assert.ok(issues.some(issue => issue.code === 'outside'));
+assert.ok(issues.some(/** Check issue.code against resolution. */ issue => issue.code === 'resolution')); assert.ok(issues.some(/** Check issue.code against outside. */ issue => issue.code === 'outside'));
 const catalog = require('../js/studio-catalog'); assert.ok(catalog.TEMPLATES.length >= 15); assert.equal(catalog.create('carousel').pages.length, 3);
 const exporter = require('../src/lib/studioExport');
 const doc = catalog.create('menu-rows'); assert.ok(exporter.buildDocumentHtml(doc, 'Menu', '').includes('studio-menu-rows'));

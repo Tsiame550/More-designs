@@ -28,9 +28,10 @@ let _pool = null;
 // ── Parameter placeholder translation ────────────────────────────────────────
 // sql.js uses ?-style placeholders; pg requires $1, $2, …
 // This converts on the fly so route files need zero edits.
+/** Translate placeholders. Returns the transformed text. Accesses database state. */
 function translatePlaceholders(sql) {
   let i = 0;
-  return sql.replace(/\?/g, () => `$${++i}`);
+  return sql.replace(/\?/g, /** Complete sql.replace; build the formatted text. */ () => `$${++i}`);
 }
 
 // ── Core helpers ──────────────────────────────────────────────────────────────
@@ -93,12 +94,12 @@ async function transaction(fn) {
 
     // Wrap the raw pg client to expose the same API as the module-level helpers.
     const tx = {
-      run: async (sql, params = []) => client.query(translatePlaceholders(sql), params),
-      get: async (sql, params = []) => {
+      run: /** Compute run. Returns the result of client.query. Accesses database state. */ async (sql, params = []) => client.query(translatePlaceholders(sql), params),
+      get: /** Read sql and input. Accesses database state. */ async (sql, params = []) => {
         const r = await client.query(translatePlaceholders(sql), params);
         return r.rows[0] ?? null;
       },
-      all: async (sql, params = []) => {
+      all: /** Compute all. Returns rows from r. Accesses database state. */ async (sql, params = []) => {
         const r = await client.query(translatePlaceholders(sql), params);
         return r.rows;
       },
@@ -118,6 +119,7 @@ async function transaction(fn) {
 // Runs only on first start (IF NOT EXISTS guards).  All datetime columns use
 // TIMESTAMPTZ; TEXT PRIMARY KEYs (UUID strings) are preserved as-is.
 
+/** Compute bootstrap. */
 async function bootstrap() {
   await require('./legacyStudioMigration').migrateTables(exec);
   await exec(`
@@ -1050,6 +1052,7 @@ async function bootstrap() {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
+/** Initialize the supplied value. Accesses database state. */
 async function init() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -1074,7 +1077,7 @@ async function init() {
   await bootstrap();
 
   // Graceful shutdown — release all pool connections cleanly.
-  const shutdown = async () => { await _pool.end(); process.exit(0); };
+  const shutdown = /** Compute shutdown. */ async () => { await _pool.end(); process.exit(0); };
   process.on('SIGINT',  shutdown);
   process.on('SIGTERM', shutdown);
 
@@ -1082,6 +1085,7 @@ async function init() {
 }
 
 // flushNow is a no-op kept for API compatibility (nothing to flush with Postgres).
+/** Flush now. */
 function flushNow() {}
 
 module.exports = { init, run, get, all, exec, transaction, flushNow };

@@ -15,6 +15,7 @@ function unwrapStudioDoc(data) {
   return null;
 }
 
+/** Check whether studio doc. */
 function isStudioDoc(data) {
   return !!unwrapStudioDoc(data);
 }

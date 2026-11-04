@@ -17,10 +17,12 @@ const { readCanvas } = require('../lib/canvas');
 const publicRouter = express.Router();
 const fileRouter = express.Router({ mergeParams: true });
 
+/** Read the current time for forms. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Check whether access. Returns an object containing file, allowed. Accesses database state. */
 async function canAccess(fileId, userId) {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [fileId]);
   if (!file || file.hidden) return { file: null, allowed: false };
@@ -35,6 +37,7 @@ async function canAccess(fileId, userId) {
   return { file, allowed: !!teamAccess };
 }
 
+/** Format row. Returns an object containing id, file_id, created_at, ip, payload. */
 function formatRow(row) {
   let payload = {};
   try { payload = JSON.parse(row.payload || '{}'); } catch (_) { payload = {}; }
@@ -47,6 +50,7 @@ function formatRow(row) {
   };
 }
 
+/** Load form envelope. Returns an object containing file, data. Accesses database state. */
 async function loadFormEnvelope(fileId) {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [fileId]);
   if (!file) return null;
@@ -61,7 +65,7 @@ async function loadFormEnvelope(fileId) {
 
 // ── Public submit ─────────────────────────────────────────────────────────────
 
-publicRouter.post('/:fileId/submit', async (req, res) => {
+publicRouter.post('/:fileId/submit', /** Handle POST /:fileId/submit requests. Performs a network request and accesses database state and writes the HTTP response. */ async (req, res) => {
   const fileId = req.params.fileId;
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim() || 'unknown';
 
@@ -105,7 +109,7 @@ publicRouter.post('/:fileId/submit', async (req, res) => {
 
   // Strip unknown keys larger than 200KB total
   const payload = {};
-  Object.keys(answers).forEach(function (k) {
+  Object.keys(answers).forEach(/** Update v, payload.k from Object.keys. */ function (k) {
     if (k.charAt(0) === '_') return;
     let v = answers[k];
     if (typeof v === 'string' && v.length > 200000) v = v.slice(0, 200000);
@@ -141,7 +145,7 @@ publicRouter.post('/:fileId/submit', async (req, res) => {
   if (webhook && /^https?:\/\//i.test(webhook)) {
     try {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4000) : null;
+      const timer = ctrl ? setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 4000) : null;
       await fetch(webhook, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -172,7 +176,7 @@ publicRouter.post('/:fileId/submit', async (req, res) => {
 
 // ── Auth responses ────────────────────────────────────────────────────────────
 
-fileRouter.get('/', requireAuth, async (req, res) => {
+fileRouter.get('/', requireAuth, /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });
@@ -184,7 +188,7 @@ fileRouter.get('/', requireAuth, async (req, res) => {
   res.json({ responses: rows.map(formatRow), count: rows.length });
 });
 
-fileRouter.get('/export.csv', requireAuth, async (req, res) => {
+fileRouter.get('/export.csv', requireAuth, /** Handle GET /export.csv requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });
@@ -195,18 +199,19 @@ fileRouter.get('/export.csv', requireAuth, async (req, res) => {
   );
   const keys = {};
   const parsed = rows.map(formatRow);
-  parsed.forEach(function (r) {
-    Object.keys(r.payload || {}).forEach(function (k) { keys[k] = true; });
+  parsed.forEach(/** Visit each entry while preparing forms. */ function (r) {
+    Object.keys(r.payload || {}).forEach(/** Update keys.k from Object.keys. */ function (k) { keys[k] = true; });
   });
   const cols = ['id', 'created_at'].concat(Object.keys(keys).sort());
+  /** Compute csv cell. Returns s. */
   function csvCell(v) {
     const s = v == null ? '' : String(v);
     if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
   const lines = [cols.join(',')];
-  parsed.forEach(function (r) {
-    lines.push(cols.map(function (c) {
+  parsed.forEach(/** Collect this entry in lines. */ function (r) {
+    lines.push(cols.map(/** Compute csv cell. */ function (c) {
       if (c === 'id') return csvCell(r.id);
       if (c === 'created_at') return csvCell(r.created_at);
       const v = r.payload[c];
@@ -218,7 +223,7 @@ fileRouter.get('/export.csv', requireAuth, async (req, res) => {
   res.send(lines.join('\n'));
 });
 
-fileRouter.delete('/:rid', requireAuth, async (req, res) => {
+fileRouter.delete('/:rid', requireAuth, /** Handle DELETE /:rid requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });

@@ -1,22 +1,24 @@
 /**
  * writer/review.js — Find matches, light proofing, comment order for Review tab.
  */
-const WriterReview = (() => {
+const WriterReview = (/** Initialize the review module in its private scope. */ () => {
   'use strict';
 
+  /** Escape re. Returns the transformed text. */
   function escapeRe(s) {
     return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
+  /** Walk text. */
   function walkText(doc, fn) {
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply fn and forEach to this entry. */ function (b) {
       if (!b) return;
       if (b.type === 'paragraph' || b.type === 'heading' || b.type === 'listItem') {
         fn(b, b.id, 'text', b.text || '');
       }
       if (b.type === 'table') {
-        (b.rows || []).forEach(function (row, ri) {
-          (row || []).forEach(function (cell, ci) {
+        (b.rows || []).forEach(/** Apply forEach to this entry. */ function (row, ri) {
+          (row || []).forEach(/** Apply fn to this entry. */ function (cell, ci) {
             if (!cell) return;
             const id = b.id + ':r' + ri + 'c' + ci;
             fn(cell, id, 'text', cell.text || '', b.id);
@@ -26,6 +28,7 @@ const WriterReview = (() => {
     });
   }
 
+  /** Find matches. Returns out. */
   function findMatches(doc, query, opts) {
     opts = opts || {};
     const q = String(query || '');
@@ -40,7 +43,7 @@ const WriterReview = (() => {
       return [];
     }
     const out = [];
-    walkText(doc, function (obj, id, key, text, parentId) {
+    walkText(doc, /** Complete walkText; run re.exec. */ function (obj, id, key, text, parentId) {
       re.lastIndex = 0;
       let m;
       while ((m = re.exec(text)) !== null) {
@@ -61,6 +64,7 @@ const WriterReview = (() => {
     return out;
   }
 
+  /** Find next index. Returns next. */
   function findNextIndex(matches, current, dir) {
     if (!matches || !matches.length) return -1;
     dir = dir < 0 ? -1 : 1;
@@ -71,13 +75,15 @@ const WriterReview = (() => {
     return next;
   }
 
+  /** Compute count matches. Returns length from findMatches. */
   function countMatches(doc, query, opts) {
     return findMatches(doc, query, opts).length;
   }
 
+  /** Compute proof scan. Returns issues. */
   function proofScan(doc) {
     const issues = [];
-    walkText(doc, function (obj, id, key, text, parentId) {
+    walkText(doc, /** Complete walkText; run String and dbl.exec. */ function (obj, id, key, text, parentId) {
       const blockId = parentId || id;
       const src = String(text || '');
       let m;
@@ -160,7 +166,7 @@ const WriterReview = (() => {
         });
       }
     });
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply String to this entry. */ function (b) {
       if (!b || b.type !== 'heading') return;
       if (!String(b.text || '').trim()) {
         issues.push({
@@ -175,9 +181,10 @@ const WriterReview = (() => {
     return issues;
   }
 
+  /** Apply fix. Returns an object containing ok. */
   function applyFix(doc, issue) {
     if (!doc || !issue || issue.fix == null || !(issue.to > issue.from)) return { ok: false };
-    const block = (doc.content || []).find(function (b) { return b && b.id === issue.blockId; });
+    const block = (doc.content || []).find(/** Reuse b and match b.id to issue.block id. */ function (b) { return b && b.id === issue.blockId; });
     if (!block || typeof block.text !== 'string') return { ok: false };
     const from = Math.max(0, Math.min(block.text.length, issue.from));
     const to = Math.max(from, Math.min(block.text.length, issue.to));
@@ -189,30 +196,32 @@ const WriterReview = (() => {
     return { ok: true };
   }
 
+  /** Apply all fixes. Returns an object containing ok, count. */
   function applyAllFixes(doc, issues) {
-    const list = (issues || []).filter(function (i) { return i && i.fix != null && i.to > i.from; })
+    const list = (issues || []).filter(/** Complete filter. */ function (i) { return i && i.fix != null && i.to > i.from; })
       .slice()
-      .sort(function (a, b) {
+      .sort(/** Compare b.from with a.from. */ function (a, b) {
         if (a.blockId !== b.blockId) return String(a.blockId).localeCompare(String(b.blockId));
         return b.from - a.from;
       });
     let n = 0;
-    list.forEach(function (issue) {
+    list.forEach(/** Apply applyFix to this entry. */ function (issue) {
       if (applyFix(doc, issue).ok) n += 1;
     });
     return { ok: true, count: n };
   }
 
+  /** Compute ordered threads. Returns list. */
   function orderedThreads(doc, threads, opts) {
     opts = opts || {};
     const content = doc.content || [];
     const order = {};
-    content.forEach(function (b, i) {
+    content.forEach(/** Update order from content. */ function (b, i) {
       if (b && b.id) order[b.id] = i;
     });
     let list = (threads || []).slice();
-    if (opts.openOnly) list = list.filter(function (t) { return t && !t.resolved; });
-    list.sort(function (a, b) {
+    if (opts.openOnly) list = list.filter(/** Reuse t and exclude t.resolved. */ function (t) { return t && !t.resolved; });
+    list.sort(/** Compute locale compare. */ function (a, b) {
       const ia = order[a.node_id] != null ? order[a.node_id] : 1e9;
       const ib = order[b.node_id] != null ? order[b.node_id] : 1e9;
       if (ia !== ib) return ia - ib;
@@ -221,11 +230,12 @@ const WriterReview = (() => {
     return list;
   }
 
+  /** Compute next thread. Returns idx from list. */
   function nextThread(doc, threads, currentId, dir, opts) {
     const list = orderedThreads(doc, threads, opts);
     if (!list.length) return null;
     dir = dir < 0 ? -1 : 1;
-    let idx = list.findIndex(function (t) { return t && t.id === currentId; });
+    let idx = list.findIndex(/** Reuse t and match t.id to current id. */ function (t) { return t && t.id === currentId; });
     if (idx < 0) return dir > 0 ? list[0] : list[list.length - 1];
     idx += dir;
     if (idx >= list.length) idx = 0;

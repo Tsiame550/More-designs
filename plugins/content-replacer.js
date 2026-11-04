@@ -35,6 +35,7 @@ document.getElementById('run').onclick=()=>{
 window.addEventListener('message',e=>{if(e.data&&e.data.type==='done')document.getElementById('result').textContent='Updated '+e.data.count+' element(s)';});
 <\/script></body></html>`;
 
+/** Replace in. Returns the transformed text. */
 function replaceIn(str, find, rep, matchCase) {
   if (!str || !find) return str;
   if (matchCase) return str.split(find).join(rep);
@@ -42,7 +43,7 @@ function replaceIn(str, find, rep, matchCase) {
   return str.replace(re, rep);
 }
 
-more.ui.onmessage = async (msg) => {
+more.ui.onmessage = /** Compute more.ui.onmessage. */ async (msg) => {
   if (msg.type !== 'replace' || !msg.find) {
     more.notify('Enter text to find', { error: true });
     return;
@@ -56,7 +57,7 @@ more.ui.onmessage = async (msg) => {
       if (next !== el.text) { patch.text = next; }
     }
     if (msg.labels) {
-      ['label', 'text', 'message'].forEach(k => {
+      ['label', 'text', 'message'].forEach(/** Update patch.k from the current entry. */ k => {
         if (el[k]) {
           const next = replaceIn(el[k], msg.find, msg.replace, msg.matchCase);
           if (next !== el[k]) patch[k] = next;

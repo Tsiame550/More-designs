@@ -1,21 +1,25 @@
 /**
  * writer/coach.js — Local readability and prose checks. No AI, no invented facts.
  */
-const WriterCoach = (() => {
+const WriterCoach = (/** Initialize the coach module in its private scope. */ () => {
   'use strict';
 
+  /** Check whether text. */
   function isText(b) {
     return b && (b.type === 'paragraph' || b.type === 'heading' || b.type === 'listItem');
   }
 
+  /** Compute words of. Returns a derived array. */
   function wordsOf(s) {
     return String(s || '').trim().split(/\s+/).filter(Boolean);
   }
 
+  /** Compute sentences of. Returns a derived array. */
   function sentencesOf(s) {
-    return String(s || '').split(/(?<=[.!?])\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return String(s || '').split(/(?<=[.!?])\s+/).map(/** Trim the supplied value. */ function (x) { return x.trim(); }).filter(Boolean);
   }
 
+  /** Compute count syllables. Returns the result of Math.max. */
   function countSyllables(word) {
     const w = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
     if (!w) return 0;
@@ -25,9 +29,10 @@ const WriterCoach = (() => {
     return Math.max(1, groups ? groups.length : 1);
   }
 
+  /** Collect text. Returns blocks. */
   function collectText(doc) {
     const blocks = [];
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply isText and String to this entry. */ function (b) {
       if (!isText(b)) return;
       const text = String(b.text || '');
       if (!text.trim()) return;
@@ -36,19 +41,20 @@ const WriterCoach = (() => {
     return blocks;
   }
 
+  /** Compute stats. Returns an object containing words, sentences, syllables, chars, wordsPerSentence, flesch. */
   function stats(doc) {
     const blocks = collectText(doc);
     let words = 0;
     let sentences = 0;
     let syllables = 0;
     let chars = 0;
-    blocks.forEach(function (b) {
+    blocks.forEach(/** Update words, sentences, chars from blocks. */ function (b) {
       const ws = wordsOf(b.text);
       const ss = sentencesOf(b.text);
       words += ws.length;
       sentences += Math.max(ss.length, ws.length ? 1 : 0);
       chars += b.text.replace(/\s/g, '').length;
-      ws.forEach(function (w) { syllables += countSyllables(w); });
+      ws.forEach(/** Update syllables from ws. */ function (w) { syllables += countSyllables(w); });
     });
     const wps = sentences ? (words / sentences) : 0;
     const spw = words ? (syllables / words) : 0;
@@ -73,6 +79,7 @@ const WriterCoach = (() => {
     };
   }
 
+  /** Compute flesch label. */
   function fleschLabel(n) {
     if (n >= 80) return 'Very easy';
     if (n >= 70) return 'Easy';
@@ -82,6 +89,7 @@ const WriterCoach = (() => {
     return 'Very difficult';
   }
 
+  /** Compute grade label. */
   function gradeLabel(n) {
     if (n <= 6) return 'Grade 6';
     if (n <= 8) return 'Grade 8';
@@ -91,15 +99,17 @@ const WriterCoach = (() => {
     return 'Graduate';
   }
 
+  /** Check whether passive. Returns the result of test. */
   function isPassive(sentence) {
     return /\b(?:is|are|was|were|be|been|being)\s+\w+ed\b/i.test(sentence);
   }
 
+  /** Compute scan. Returns issues. */
   function scan(doc) {
     const issues = [];
     const seen = {};
-    collectText(doc).forEach(function (b) {
-      sentencesOf(b.text).forEach(function (sent) {
+    collectText(doc).forEach(/** Apply sentencesOf and wordsOf to this entry. */ function (b) {
+      sentencesOf(b.text).forEach(/** Apply wordsOf and b.text.indexOf to this entry. */ function (sent) {
         const wc = wordsOf(sent).length;
         const from = b.text.indexOf(sent);
         const to = from >= 0 ? from + sent.length : sent.length;
@@ -124,14 +134,14 @@ const WriterCoach = (() => {
           });
         }
       });
-      wordsOf(b.text).forEach(function (w) {
+      wordsOf(b.text).forEach(/** Update seen.key, seen.key.count from wordsOf. */ function (w) {
         const key = w.toLowerCase().replace(/[^a-z0-9']/g, '');
         if (key.length < 5) return;
         if (!seen[key]) seen[key] = { count: 0, blockId: b.id };
         seen[key].count += 1;
       });
     });
-    Object.keys(seen).forEach(function (word) {
+    Object.keys(seen).forEach(/** Collect this entry in issues. */ function (word) {
       if (seen[word].count >= 8) {
         issues.push({
           id: 'repeat:' + word,
@@ -146,6 +156,7 @@ const WriterCoach = (() => {
     return issues;
   }
 
+  /** Report doc. Returns an object containing stats, issues, line. */
   function report(doc) {
     const s = stats(doc);
     const issues = scan(doc);

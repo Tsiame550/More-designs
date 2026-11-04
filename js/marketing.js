@@ -1,26 +1,30 @@
 /**
  * marketing.js — Public marketing pages: SEO helpers, UTM capture, analytics, pixels.
  */
-(function () {
+(/** Initialize the marketing module in its private scope. */ function () {
   'use strict';
 
   const CONSENT_KEY = 'more_cookie_consent';
   const UTM_KEY = 'more_utm';
 
+  /** Compute cfg. */
   function cfg() {
     return window._more_MARKETING || {};
   }
 
+  /** Compute page id. Returns the value selected by the condition. */
   function pageId() {
     const meta = document.querySelector('meta[name="more-marketing-page"]');
     return meta ? meta.content : (document.body.dataset.marketingPage || 'unknown');
   }
 
+  /** Check whether marketing consent. */
   function hasMarketingConsent() {
     const v = localStorage.getItem(CONSENT_KEY);
     return v === 'all';
   }
 
+  /** Resolve the API base URL used by this module’s requests. Returns origin from window.location. */
   function apiBase() {
     const c = cfg();
     if (c.origin) return c.origin.replace(/\/$/, '');
@@ -31,6 +35,7 @@
     return window.location.origin;
   }
 
+  /** Track event and payload. Performs a network request. */
   function track(event, payload) {
     const analyticsEvents = ['page_view', 'marketing_cta_click', 'waitlist_submit'];
     if (analyticsEvents.includes(event) && !hasMarketingConsent()) return;
@@ -46,15 +51,16 @@
       headers,
       body: JSON.stringify({ event, payload: payload || {} }),
       keepalive: true,
-    }).catch(function () {});
+    }).catch(/** Ignore this rejected optional operation. */ function () {});
   }
 
+  /** Capture utm. Updates browser storage. */
   function captureUtm() {
     const params = new URLSearchParams(window.location.search);
     const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref', 'gclid', 'fbclid'];
     const utm = {};
     let found = false;
-    keys.forEach(function (k) {
+    keys.forEach(/** Update utm.k, found from keys. */ function (k) {
       const v = params.get(k);
       if (v) { utm[k] = v; found = true; }
     });
@@ -64,6 +70,7 @@
     try { sessionStorage.setItem(UTM_KEY, JSON.stringify(utm)); } catch (_) {}
   }
 
+  /** Read stored utm. */
   function getStoredUtm() {
     try {
       const raw = sessionStorage.getItem(UTM_KEY);
@@ -73,43 +80,46 @@
     }
   }
 
+  /** Append utm to links. */
   function appendUtmToLinks() {
     const utm = getStoredUtm();
     if (!utm) return;
     const q = new URLSearchParams();
-    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref'].forEach(function (k) {
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref'].forEach(/** Collect this entry in q. */ function (k) {
       if (utm[k]) q.set(k, utm[k]);
     });
     const suffix = q.toString();
     if (!suffix) return;
-    document.querySelectorAll('a[href*="login.html"], a[href*="signup"], a[href*="pricing"]').forEach(function (a) {
+    document.querySelectorAll('a[href*="login.html"], a[href*="signup"], a[href*="pricing"]').forEach(/** Apply a.getAttribute and href.startsWith to this entry. */ function (a) {
       const href = a.getAttribute('href');
       if (!href || href.startsWith('#') || href.indexOf('javascript:') === 0) return;
       try {
         const url = new URL(href, window.location.origin);
-        q.forEach(function (v, k) { if (!url.searchParams.has(k)) url.searchParams.set(k, v); });
+        q.forEach(/** Collect this entry in url.searchParams. */ function (v, k) { if (!url.searchParams.has(k)) url.searchParams.set(k, v); });
         a.setAttribute('href', url.pathname + url.search + url.hash);
       } catch (_) {}
     });
   }
 
+  /** Load script. Returns a new Promise value. */
   function loadScript(src, attrs) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the load script promise. */ function (resolve, reject) {
       const s = document.createElement('script');
       s.async = true;
       s.src = src;
-      if (attrs) Object.keys(attrs).forEach(function (k) { s.setAttribute(k, attrs[k]); });
+      if (attrs) Object.keys(attrs).forEach(/** Apply s.setAttribute to this entry. */ function (k) { s.setAttribute(k, attrs[k]); });
       s.onload = resolve;
       s.onerror = reject;
       document.head.appendChild(s);
     });
   }
 
+  /** Load gtag. */
   function loadGtag(gaId) {
     if (!gaId || window.gtag) return;
     window.dataLayer = window.dataLayer || [];
-    window.gtag = function () { window.dataLayer.push(arguments); };
-    loadScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId)).then(function () {
+    window.gtag = /** Compute window.gtag. */ function () { window.dataLayer.push(arguments); };
+    loadScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId)).then(/** Continue the load gtag workflow after completion. */ function () {
       window.gtag('js', new Date());
       window.gtag('config', gaId, { anonymize_ip: true, send_page_view: false });
       window.gtag('event', 'page_view', {
@@ -118,9 +128,10 @@
         page_path: window.location.pathname,
         marketing_page: pageId(),
       });
-    }).catch(function () {});
+    }).catch(/** Ignore this rejected optional operation. */ function () {});
   }
 
+  /** Load gtm. */
   function loadGtm(gtmId) {
     if (!gtmId || document.getElementById('more-gtm')) return;
     const s = document.createElement('script');
@@ -129,14 +140,16 @@
     document.head.appendChild(s);
   }
 
+  /** Load meta pixel. */
   function loadMetaPixel(pixelId) {
     if (!pixelId || window.fbq) return;
-    loadScript('https://connect.facebook.net/en_US/fbevents.js').then(function () {
+    loadScript('https://connect.facebook.net/en_US/fbevents.js').then(/** Continue the load meta pixel workflow after completion. */ function () {
       window.fbq('init', pixelId);
       window.fbq('track', 'PageView');
-    }).catch(function () {});
+    }).catch(/** Ignore this rejected optional operation. */ function () {});
   }
 
+  /** Load plausible. */
   function loadPlausible(domain) {
     if (!domain || document.getElementById('more-plausible')) return;
     const s = document.createElement('script');
@@ -147,6 +160,7 @@
     document.head.appendChild(s);
   }
 
+  /** Load third party. */
   function loadThirdParty() {
     if (!hasMarketingConsent()) return;
     const c = cfg();
@@ -156,8 +170,9 @@
     if (c.plausibleDomain) loadPlausible(c.plausibleDomain);
   }
 
+  /** Connect ctas. */
   function wireCtas() {
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run e.target.closest and el.getAttribute. */ function (e) {
       const el = e.target.closest('[data-marketing-cta], .btn-primary, .btn-hero, .pricing-btn, .nav-btn-primary');
       if (!el) return;
       const label = el.getAttribute('data-marketing-cta')
@@ -177,6 +192,7 @@
     }, true);
   }
 
+  /** Track page view. */
   function trackPageView() {
     const utm = getStoredUtm();
     track('page_view', {
@@ -187,13 +203,14 @@
     });
   }
 
+  /** Initialize the supplied value. */
   function init() {
     captureUtm();
     appendUtmToLinks();
     trackPageView();
     wireCtas();
     loadThirdParty();
-    window.addEventListener('more:cookie-consent', function (e) {
+    window.addEventListener('more:cookie-consent', /** Handle more:cookie-consent for window; run loadThirdParty. */ function (e) {
       if (e.detail && e.detail.level === 'all') loadThirdParty();
     });
   }

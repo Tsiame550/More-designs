@@ -49,11 +49,13 @@ const FEATURE_LABELS = {
   shared_library: 'Shared component library',
 };
 
+/** Normalize plan. Returns the value selected by the condition. */
 function normalizePlan(plan) {
   const p = String(plan || 'free').toLowerCase();
   return PLAN_FEATURES[p] ? p : 'free';
 }
 
+/** Compute plan has feature. */
 function planHasFeature(plan, feature) {
   if (isBillingDisabled()) {
     const flags = PLAN_FEATURES[bypassPlan()] || PLAN_FEATURES.team;
@@ -64,12 +66,14 @@ function planHasFeature(plan, feature) {
   return !!flags[feature];
 }
 
+/** Read user plan. Returns the result of normalizePlan. Accesses database state. */
 async function getUserPlan(userId) {
   if (isBillingDisabled()) return bypassPlan();
   const row = await db.get(`SELECT plan FROM users WHERE id = ?`, [userId]);
   return normalizePlan(row?.plan);
 }
 
+/** Check plan feature. Returns an object containing ok, plan, feature. */
 async function assertPlanFeature(userId, feature) {
   if (isBillingDisabled()) {
     return { ok: true, plan: bypassPlan(), feature, billing_disabled: true };
@@ -89,8 +93,9 @@ async function assertPlanFeature(userId, feature) {
   return { ok: true, plan, feature };
 }
 
+/** Require feature. */
 function requireFeature(feature) {
-  return async (req, res, next) => {
+  return /** Decode the response JSON. Writes the HTTP response. */ async (req, res, next) => {
     if (!req.user?.id) return res.status(401).json({ error: 'Login required' });
     const check = await assertPlanFeature(req.user.id, feature);
     if (!check.ok) {

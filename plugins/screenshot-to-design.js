@@ -648,7 +648,7 @@ const UI_HTML = /* html */`<!DOCTYPE html>
 
 // ── Plugin logic ─────────────────────────────────────────────────────────────
 
-more.ui.onmessage = async (msg) => {
+more.ui.onmessage = /** Compute more.ui.onmessage. Performs a network request. */ async (msg) => {
   if (msg.type !== 'convert') return;
 
   const { imageBase64, imageMime, opts } = msg;
@@ -808,7 +808,7 @@ Rules:
   }
 
   // Sort by zIndex ascending
-  elements.sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+  elements.sort(/** Complete elements.sort. */ (a, b) => (a.zIndex || 0) - (b.zIndex || 0));
 
   let stats = { total: 0, texts: 0, shapes: 0, colors: 0 };
   const colorSet = new Set();
@@ -883,7 +883,7 @@ Rules:
   more.ui.postMessage({ type: 'step', step: 'step-elements', state: 'done' });
   more.ui.postMessage({ type: 'step', step: 'step-done',     state: 'active' });
 
-  await new Promise(r => setTimeout(r, 400));
+  await new Promise(/** Connect completion and rejection for the screenshot to design promise. */ r => setTimeout(r, 400));
   more.ui.postMessage({ type: 'step', step: 'step-done', state: 'done' });
   more.ui.postMessage({ type: 'done', stats });
 

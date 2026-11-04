@@ -16,10 +16,12 @@ const { isTemplateBundle } = require('../lib/documentSchema');
 const adminRouter = Router();
 const publicRouter = Router();
 
+/** Read the current time for templates. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/** Parse template. Returns an object containing id, name, category, description, preview_url, code. */
 function parseTemplate(row) {
   if (!row) return null;
   return {
@@ -44,7 +46,7 @@ const VALID_CATEGORIES = [
 // ─── Admin Routes ─────────────────────────────────────────────────────────────
 
 // GET /admin/templates
-adminRouter.get('/', async (req, res) => {
+adminRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const rows = await db.all(`SELECT * FROM templates ORDER BY created_at DESC`);
     res.json({ templates: rows.map(parseTemplate) });
@@ -55,7 +57,7 @@ adminRouter.get('/', async (req, res) => {
 });
 
 // POST /admin/templates
-adminRouter.post('/', async (req, res) => {
+adminRouter.post('/', /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { name, category, description, preview_url, code, featured, published } = req.body;
   if (!name || !name.trim())  return res.status(400).json({ error: 'name is required' });
   if (!code || !code.trim())  return res.status(400).json({ error: 'code is required' });
@@ -80,7 +82,7 @@ adminRouter.post('/', async (req, res) => {
 });
 
 // PUT /admin/templates/:id
-adminRouter.put('/:id', async (req, res) => {
+adminRouter.put('/:id', /** Handle PUT /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { id } = req.params;
   const { name, category, description, preview_url, code, featured, published } = req.body;
   if (!name || !name.trim())  return res.status(400).json({ error: 'name is required' });
@@ -108,7 +110,7 @@ adminRouter.put('/:id', async (req, res) => {
 });
 
 // DELETE /admin/templates/:id
-adminRouter.delete('/:id', async (req, res) => {
+adminRouter.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT id FROM templates WHERE id=$1`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Template not found' });
@@ -121,7 +123,7 @@ adminRouter.delete('/:id', async (req, res) => {
 });
 
 // POST /admin/templates/:id/toggle-publish
-adminRouter.post('/:id/toggle-publish', async (req, res) => {
+adminRouter.post('/:id/toggle-publish', /** Handle POST /:id/toggle-publish requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { id } = req.params;
   try {
     const row = await db.get(`SELECT published FROM templates WHERE id=$1`, [id]);
@@ -136,7 +138,7 @@ adminRouter.post('/:id/toggle-publish', async (req, res) => {
 });
 
 // POST /admin/templates/:id/clone
-adminRouter.post('/:id/clone', async (req, res) => {
+adminRouter.post('/:id/clone', /** Handle POST /:id/clone requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { id } = req.params;
   try {
     const src = await db.get(`SELECT * FROM templates WHERE id=$1`, [id]);
@@ -162,7 +164,7 @@ adminRouter.post('/:id/clone', async (req, res) => {
 // ─── Public Routes ────────────────────────────────────────────────────────────
 
 // GET /templates
-publicRouter.get('/', async (req, res) => {
+publicRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { category } = req.query;
   try {
     let sql = `SELECT id, name, category, description, preview_url, featured, created_at
@@ -174,7 +176,7 @@ publicRouter.get('/', async (req, res) => {
     }
     sql += ` ORDER BY featured DESC, created_at DESC`;
     const rows = await db.all(sql, params);
-    res.json({ templates: rows.map(r => ({
+    res.json({ templates: rows.map(/** Build a result with id, name, category, description, preview_url, featured. */ r => ({
       id: r.id, name: r.name, category: r.category,
       description: r.description||'', preview_url: r.preview_url||'',
       featured: !!r.featured, created_at: r.created_at,
@@ -185,7 +187,7 @@ publicRouter.get('/', async (req, res) => {
 });
 
 // GET /templates/:id
-publicRouter.get('/:id', async (req, res) => {
+publicRouter.get('/:id', /** Handle GET /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(
       `SELECT * FROM templates WHERE id=$1 AND published=1`, [req.params.id]
@@ -198,7 +200,7 @@ publicRouter.get('/:id', async (req, res) => {
 });
 
 // POST /templates/:id/use — create a new file from template (auth)
-publicRouter.post('/:id/use', requireAuth, async (req, res) => {
+publicRouter.post('/:id/use', requireAuth, /** Handle POST /:id/use requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(
       `SELECT * FROM templates WHERE id=$1 AND published=1`, [req.params.id]

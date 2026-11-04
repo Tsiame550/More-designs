@@ -1,39 +1,46 @@
 /* press-api.js — public API client for more Press */
-(function (global) {
+(/** Initialize the readly api module in its private scope. */ function (global) {
   'use strict';
 
   const FETCH_OPTS = { credentials: 'include' };
 
+  /** Resolve the API base URL used by this module’s requests. */
   function apiBase() {
     return (global.PressConfig && PressConfig.apiBase) || '';
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute grant storage key. */
   function grantStorageKey(pubSlug, editionSlug) {
     return pubSlug + '/' + editionSlug;
   }
 
+  /** Read stored grant. */
   function getStoredGrant(pubSlug, editionSlug) {
     const key = grantStorageKey(pubSlug, editionSlug);
     try { return localStorage.getItem('press_grant_' + key) || ''; } catch (_) { return ''; }
   }
 
+  /** Compute store grant. Updates browser storage. */
   function storeGrant(pubSlug, editionSlug, token) {
     const key = grantStorageKey(pubSlug, editionSlug);
     if (!token) return;
     try { localStorage.setItem('press_grant_' + key, token); } catch (_) {}
   }
 
+  /** Compute list publications. Returns the result of res.json. Performs a network request and writes the HTTP response. */
   async function listPublications() {
     const res = await fetch(apiBase() + '/editions', FETCH_OPTS);
     if (!res.ok) throw new Error('Could not load publications');
     return res.json();
   }
 
+  /** Fetch publication. Returns the result of res.json. Performs a network request and writes the HTTP response. */
   async function fetchPublication(pubSlug) {
     const res = await fetch(apiBase() + '/editions/' + encodeURIComponent(pubSlug), FETCH_OPTS);
     if (res.status === 404) return null;
@@ -41,6 +48,7 @@
     return res.json();
   }
 
+  /** Confirm payment session. Returns the result of res.json. Performs a network request and writes the HTTP response. */
   async function confirmPaymentSession(sessionId) {
     const res = await fetch(apiBase() + '/editions/access/confirm', {
       method: 'POST',
@@ -52,6 +60,7 @@
     return res.json();
   }
 
+  /** Load edition html. Returns an object containing html, publication, editionId. Performs a network request. */
   async function loadEditionHtml(pubSlug, editionSlug, opts) {
     opts = opts || {};
     let url = apiBase() + '/e/' + encodeURIComponent(pubSlug) + '/' + encodeURIComponent(editionSlug) + '/read';
@@ -72,6 +81,7 @@
     };
   }
 
+  /** Format date. Returns the result of String.slice. */
   function formatDate(iso) {
     if (!iso) return '';
     try {

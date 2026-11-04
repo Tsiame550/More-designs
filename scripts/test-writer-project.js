@@ -8,18 +8,18 @@ global.WriterExport = require('../js/writer/export');
 const exportsForBook = require('../js/writer/project-export');
 const Zip = require('adm-zip');
 
-(async () => {
+(/** Initialize the test writer project module in its private scope. */ async () => {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     const page = await browser.newPage();
-    await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }));
+    await page.route('**/*', /** Complete page.route; compute fulfill. */ route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }));
     await page.goto('http://book.test');
     for (const file of ['model', 'book', 'export', 'project']) await page.addScriptTag({ path: path.join(__dirname, '../js/writer/' + file + '.js') });
-    const results = await page.evaluate(async () => {
-      const P = WriterProject, check = (ok, message) => { if (!ok) throw Error(message); };
+    const results = await page.evaluate(/** Complete page.evaluate; build a result with searchMs, compiled. */ async () => {
+      const P = WriterProject, check = /** Check ok and message. */ (ok, message) => { if (!ok) throw Error(message); };
       let project = await P.create('Lantern & Snow');
-      const chapter = project.nodes.find(n => n.kind === 'chapter'), first = project.nodes.find(n => n.kind === 'scene');
-      check(P.ordered(project).map(n => n.depth).join(',') === '0,1', 'hierarchy');
+      const chapter = project.nodes.find(/** Check n.kind against chapter. */ n => n.kind === 'chapter'), first = project.nodes.find(/** Check n.kind against scene. */ n => n.kind === 'scene');
+      check(P.ordered(project).map(/** Select n.depth. */ n => n.depth).join(',') === '0,1', 'hierarchy');
       try { P.move(project, chapter.id, first.id); throw Error('Cycle was accepted'); } catch (error) { check(/itself/.test(error.message), 'cycle protection'); }
       let record = await P.get('scenes', first.id);
       record.doc.content[0].text = 'One two three four.';
@@ -29,7 +29,7 @@ const Zip = require('adm-zip');
       const conflict = await P.saveScene(project.id, first.id, { ...P.clone(record.doc), content: [{ ...record.doc.content[0], text: 'Conflicting draft' }] }, 0);
       check(conflict.conflict, 'conflicting writes are rejected');
       check(P.text((await P.get('scenes', first.id)).doc).includes('One two'), 'conflict never overwrites the accepted scene');
-      check((await P.all('snapshots', project.id)).some(s => s.kind === 'recovery'), 'conflicting draft recovery saved');
+      check((await P.all('snapshots', project.id)).some(/** Check s.kind against recovery. */ s => s.kind === 'recovery'), 'conflicting draft recovery saved');
       const split = await P.split(project, first.id, { id: record.doc.content[0].id, from: 4, collapsed: true }, 'The second scene'); project = split.project;
       const right = await P.get('scenes', split.id);
       check(P.text(right.doc) === 'two three four.', 'split preserves right text');
@@ -39,36 +39,36 @@ const Zip = require('adm-zip');
       check((await P.get('scenes', first.id)).doc.bookComments.length === 1, 'merge preserves comments');
       const copied = await P.duplicate(project, chapter.id); project = copied.project;
       check(P.descendants(project, copied.id).size === 2, 'duplicate includes descendants');
-      check(project.nodes.reduce((sum, n) => sum + n.words, 0) === 8, 'duplicate word totals');
-      project = await P.update(project, next => { next.nodes.find(n => n.id === copied.id).include = false; next.bible.push({ id: 'mara', type: 'Character', name: 'Mara', description: 'A lantern keeper', sceneIds: [first.id] }); next.notes.push({ id: 'source', title: 'Winter research', text: 'Lantern reference notes', sceneIds: [first.id] }); return next; });
+      check(project.nodes.reduce(/** Combine sum and n.words. */ (sum, n) => sum + n.words, 0) === 8, 'duplicate word totals');
+      project = await P.update(project, /** Complete P.update; reuse next. */ next => { next.nodes.find(/** Match n.id to copied.id. */ n => n.id === copied.id).include = false; next.bible.push({ id: 'mara', type: 'Character', name: 'Mara', description: 'A lantern keeper', sceneIds: [first.id] }); next.notes.push({ id: 'source', title: 'Winter research', text: 'Lantern reference notes', sceneIds: [first.id] }); return next; });
       const compiled = await P.compile(project, { preset: 'submission' });
       check(P.words(compiled) < 12, 'excluded parent excludes descendants');
-      check(compiled.content.filter(b => b.text && b.text.includes('two three')).length === 1, 'compile does not duplicate scenes');
-      check(compiled.styles.some(s => s.id.includes(first.id) && s.fontFamily.includes('Times')), 'compile preserves and remaps paragraph styles');
+      check(compiled.content.filter(/** Select b.text and check membership in b.text. */ b => b.text && b.text.includes('two three')).length === 1, 'compile does not duplicate scenes');
+      check(compiled.styles.some(/** Check membership in s.id and check membership in s.font family. */ s => s.id.includes(first.id) && s.fontFamily.includes('Times')), 'compile preserves and remaps paragraph styles');
       const hits = await P.search(project, 'lantern');
-      check(hits.some(h => h.type === 'bible') && hits.some(h => h.type === 'notes'), 'global search covers bible and notes');
+      check(hits.some(/** Check h.type against bible. */ h => h.type === 'bible') && hits.some(/** Check h.type against notes. */ h => h.type === 'notes'), 'global search covers bible and notes');
       await P.attach(project.id, new File(['Research attachment bytes'], 'reference.txt', { type: 'text/plain' }));
       project = await P.get('projects', project.id);
       const coverSource = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
-      const artwork = new File([Uint8Array.from(atob(coverSource.split(',')[1]), c => c.charCodeAt(0))], 'cover.png', { type: 'image/png' });
+      const artwork = new File([Uint8Array.from(atob(coverSource.split(',')[1]), /** Complete Uint8Array.from; compute char code at. */ c => c.charCodeAt(0))], 'cover.png', { type: 'image/png' });
       const covered = await P.cover(project, artwork, coverSource, 1); project = covered.project;
       check((await P.get('scenes', covered.id)).doc.content[0].bookCover, 'cover artwork is a manuscript item');
       const replacedCover = await P.cover(project, artwork, coverSource, 1); project = replacedCover.project;
-      check(project.nodes.filter(n => n.cover).length === 1, 'cover replacement does not duplicate cover nodes');
-      check((await P.all('snapshots', project.id)).some(s => s.label === 'Before cover replacement'), 'cover replacement saves original');
+      check(project.nodes.filter(/** Select n.cover. */ n => n.cover).length === 1, 'cover replacement does not duplicate cover nodes');
+      check((await P.all('snapshots', project.id)).some(/** Check s.label against Before cover replacement. */ s => s.label === 'Before cover replacement'), 'cover replacement saves original');
       const bundle = await P.archive(project), zip = WriterExport.zipStore([{ name: 'project.json', data: JSON.stringify(bundle) }]);
       const restored = await P.restore(P.readArchive(zip.buffer));
       check(restored.id !== project.id && restored.nodes.length === project.nodes.length, 'archive creates an independent project copy');
-      check(restored.nodes.every(n => !project.nodes.some(old => old.id === n.id)), 'restored node identities are independent');
+      check(restored.nodes.every(/** Exclude project.nodes.some. */ n => !project.nodes.some(/** Match old.id to n.id. */ old => old.id === n.id)), 'restored node identities are independent');
       const files = await P.all('attachments', restored.id);
-      check(await files.find(f => f.name === 'reference.txt').blob.text() === 'Research attachment bytes', 'archive restores binary attachments');
-      check(files.some(f => f.id === restored.cover && f.type === 'image/png'), 'restored cover links to restored artwork');
+      check(await files.find(/** Check f.name against reference.txt. */ f => f.name === 'reference.txt').blob.text() === 'Research attachment bytes', 'archive restores binary attachments');
+      check(files.some(/** Match f.id to restored.cover and check f.type against image/png. */ f => f.id === restored.cover && f.type === 'image/png'), 'restored cover links to restored artwork');
       check((await P.all('snapshots', restored.id)).length >= 3, 'archive retains snapshots');
       const corrupted = new Uint8Array(zip); const index = corrupted.indexOf(123); corrupted[index + 2] ^= 1;
       try { P.readArchive(corrupted.buffer); throw Error('Accepted corrupt ZIP'); } catch (error) { check(/checksum/.test(error.message), 'ZIP checksum enforced'); }
       const large = await P.create('Half a million words'), content = 'lantern '.repeat(5000);
       large.nodes = [];
-      await P.transaction(['projects', 'scenes'], 'readwrite', stores => {
+      await P.transaction(['projects', 'scenes'], 'readwrite', /** Complete P.transaction; run P.node and P.documentFor. */ stores => {
         for (let i = 0; i < 100; i++) {
           const item = P.node('scene', 'Scene ' + i); item.words = 5000; large.nodes.push(item);
           const doc = P.documentFor(item.title); doc.content[0].text = content;
@@ -90,8 +90,8 @@ const Zip = require('adm-zip');
       assert.ok(zip.readAsText('OEBPS/book.xhtml').includes('two three four.'));
       assert.strictEqual(new DataView(bytes.buffer).getUint16(8, true), 0, 'mimetype is stored uncompressed');
       if (version === 3) assert.ok(zip.getEntry('OEBPS/nav.xhtml'));
-      const documents = zip.getEntries().filter(e => /\.(?:xhtml|xml|opf|ncx)$/.test(e.entryName)).map(e => ({ name: e.entryName, text: e.getData().toString('utf8') }));
-      const malformed = await page.evaluate(documents => documents.filter(d => new DOMParser().parseFromString(d.text, 'application/xml').querySelector('parsererror')).map(d => d.name), documents);
+      const documents = zip.getEntries().filter(/** Test the text against this pattern. */ e => /\.(?:xhtml|xml|opf|ncx)$/.test(e.entryName)).map(/** Build a result with name, text. */ e => ({ name: e.entryName, text: e.getData().toString('utf8') }));
+      const malformed = await page.evaluate(/** Complete page.evaluate; transform the collection into result values. */ documents => documents.filter(/** Compute query selector. */ d => new DOMParser().parseFromString(d.text, 'application/xml').querySelector('parsererror')).map(/** Select d.name. */ d => d.name), documents);
       assert.deepStrictEqual(malformed, [], 'EPUB XML is well formed');
     }
     const docx = new Zip(Buffer.from(WriterExport.toDocx(results.compiled, [], {})));
@@ -102,4 +102,4 @@ const Zip = require('adm-zip');
     console.log('Projects: independent scenes, split/merge/comments, hierarchy, branch duplicate, conflict recovery, compile exclusions, binary archive restore, EPUB 2/3 and RTF passed');
     console.log('500,000-word IndexedDB cursor search: ' + results.searchMs + 'ms');
   } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(/** Handle a rejected test writer project operation. */ error => { console.error(error); process.exitCode = 1; });

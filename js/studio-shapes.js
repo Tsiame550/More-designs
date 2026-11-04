@@ -1,5 +1,5 @@
 /* studio-shapes.js — Vector shapes for modern magazine layouts */
-(function (global) {
+(/** Initialize the studio shapes module in its private scope. */ function (global) {
   'use strict';
 
   const SHAPE_TOOLS = [
@@ -25,11 +25,13 @@
     { id: 'divider-wave', name: 'Wave line', shapeKind: 'path', width: 320, height: 48, pathData: 'M0,24 C40,4 80,44 120,24 S200,4 240,24 S300,44 320,24', fill: 'none', stroke: '#9CA3AF', strokeWidth: 2 },
   ];
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute star path. */
   function starPath(cx, cy, outerR, innerR, points) {
     const n = points || 5;
     let d = '';
@@ -43,6 +45,7 @@
     return d + 'Z';
   }
 
+  /** Compute polygon path. */
   function polygonPath(cx, cy, r, sides) {
     const n = sides || 6;
     let d = '';
@@ -55,6 +58,7 @@
     return d + 'Z';
   }
 
+  /** Compute arrow path. */
   function arrowPath(w, h) {
     const tip = w * 0.85;
     const shaft = h * 0.35;
@@ -62,14 +66,16 @@
     return 'M0,' + (cy - shaft / 2) + ' L' + tip + ',' + (cy - shaft / 2) + ' L' + tip + ',0 L' + w + ',' + cy + ' L' + tip + ',' + h + ' L' + tip + ',' + (cy + shaft / 2) + ' L0,' + (cy + shaft / 2) + ' Z';
   }
 
+  /** Compute line path. */
   function linePath(w, h) {
     return 'M0,' + (h / 2) + ' L' + w + ',' + (h / 2);
   }
 
+  /** Compute points to path. Returns d. */
   function pointsToPath(points, smooth) {
     if (!points || !points.length) return '';
     if (!smooth || points.length < 3) {
-      return points.map(function (p, i) {
+      return points.map(/** Complete points.map; run p.x.toFixed and p.y.toFixed. */ function (p, i) {
         return (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1);
       }).join(' ');
     }
@@ -84,6 +90,7 @@
     return d;
   }
 
+  /** Normalize shape block. Returns b. */
   function normalizeShapeBlock(b) {
     if (!b || b.type !== 'shape') return b;
     if (!b.shapeKind) b.shapeKind = 'rect';
@@ -95,6 +102,7 @@
     return b;
   }
 
+  /** Read svg path. */
   function getSvgPath(b) {
     b = normalizeShapeBlock(b);
     const w = b.width || 100;
@@ -111,12 +119,13 @@
     return '';
   }
 
+  /** Render shape svg. */
   function renderShapeSvg(b) {
     b = normalizeShapeBlock(b);
     const w = b.width || 1;
     const h = b.height || 1;
     const gradient = b.gradientFill;
-    const validColor = value => /^#[\da-f]{6}$/i.test(value || '') ? value : '#7253c9';
+    const validColor = /** Compute valid color. Returns the value selected by the condition. */ value => /^#[\da-f]{6}$/i.test(value || '') ? value : '#7253c9';
     const gradientId = 'sg_' + String(b.id || 'shape').replace(/[^a-z0-9]/gi,'') + (gradient ? validColor(gradient.from).slice(1) + validColor(gradient.to).slice(1) + String(Number(gradient.angle)||0).replace(/[^0-9]/g,'') : '');
     const angle = ((Number(gradient && gradient.angle)||0)-90)*Math.PI/180;
     const dx = Math.cos(angle)*50, dy = Math.sin(angle)*50;
@@ -141,6 +150,7 @@
       '/></svg>';
   }
 
+  /** Compute bounds from drag. Returns an object containing x, y, width, height. */
   function boundsFromDrag(x1, y1, x2, y2, minSize) {
     const min = minSize || 8;
     let x = Math.min(x1, x2);
@@ -152,6 +162,7 @@
     return { x: x, y: y, width: w, height: h };
   }
 
+  /** Create from draw. Returns the result of normalizeShapeBlock. */
   function createFromDraw(tool, x1, y1, x2, y2, opts) {
     opts = opts || {};
     const bounds = boundsFromDrag(x1, y1, x2, y2, tool === 'line' ? 4 : 8);
@@ -186,16 +197,17 @@
     return normalizeShapeBlock(base);
   }
 
+  /** Create from path. Returns the result of normalizeShapeBlock. */
   function createFromPath(tool, points, opts) {
     opts = opts || {};
     if (!points || points.length < 2) return null;
     let minX = points[0].x, minY = points[0].y, maxX = points[0].x, maxY = points[0].y;
-    points.forEach(function (p) {
+    points.forEach(/** Update minX, minY, maxX from points. */ function (p) {
       minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
       maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
     });
     const pad = 4;
-    const rel = points.map(function (p) {
+    const rel = points.map(/** Build a result with x, y. */ function (p) {
       return { x: p.x - minX + pad, y: p.y - minY + pad };
     });
     const w = Math.max(16, maxX - minX + pad * 2);
@@ -225,6 +237,7 @@
     return normalizeShapeBlock(block);
   }
 
+  /** Create from library item. Returns the result of normalizeShapeBlock. */
   function createFromLibraryItem(item, x, y, zIndex) {
     if (!item) return null;
     const b = {
@@ -249,19 +262,23 @@
     return normalizeShapeBlock(b);
   }
 
+  /** Compute preview svg. Returns the result of renderShapeSvg. */
   function previewSvg(tool, x1, y1, x2, y2) {
     const b = createFromDraw(tool, x1, y1, x2, y2, { fill: 'rgba(123,31,162,0.15)', stroke: '#000000', strokeWidth: 1 });
     return renderShapeSvg(b);
   }
 
+  /** Check whether path tool. */
   function isPathTool(tool) {
     return tool === 'pen' || tool === 'pencil' || tool === 'bezier';
   }
 
+  /** Check whether drag tool. */
   function isDragTool(tool) {
     return tool && !isPathTool(tool);
   }
 
+  /** Compute accepts text. */
   function acceptsText(b) {
     if (!b || b.type !== 'shape') return false;
     const kind = b.shapeKind || 'rect';

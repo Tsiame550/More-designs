@@ -16,6 +16,7 @@ const DEFAULTS = {
   materialize: { max: 40, windowMs: 60 * 60 * 1000, message: 'Too many template uses. Try again later.' },
 };
 
+/** Compute env int. Returns the value selected by the condition. */
 function envInt(name, fallback) {
   const raw = process.env[name];
   if (raw == null || String(raw).trim() === '') return fallback;
@@ -23,6 +24,7 @@ function envInt(name, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+/** Compute rule for. Returns an object containing max, windowMs, message. */
 function ruleFor(action) {
   const base = DEFAULTS[action];
   if (!base) throw new Error(`communityRateLimit: unknown action "${action}"`);
@@ -34,10 +36,12 @@ function ruleFor(action) {
   };
 }
 
+/** Compute bucket key. */
 function bucketKey(action, identity) {
   return `community:${action}:${identity}`;
 }
 
+/** Compute consume. Returns an object containing ok, message, retryAfterSeconds. */
 async function consume(action, identity) {
   const rule = ruleFor(action);
   const result = await rateLimitStore.consume(bucketKey(action, identity), rule.max, rule.windowMs);
@@ -51,7 +55,7 @@ async function consume(action, identity) {
 
 /** Express middleware factory. Applies after requireAuth so req.user exists. */
 function limit(action) {
-  return async function communityRateLimit(req, res, next) {
+  return /** Compute community rate limit. Returns the result of res.status.json. Writes the HTTP response. */ async function communityRateLimit(req, res, next) {
     try {
       const identity = (req.user && req.user.id) || req.ip || 'unknown';
       const result = await consume(action, identity);

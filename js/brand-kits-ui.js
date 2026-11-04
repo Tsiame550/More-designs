@@ -2,7 +2,7 @@
  * brand-kits-ui.js — Design canvas brand kits (create / edit / apply).
  * Uses moreSpine brand-kit API; applies into State.tokens + brandKitId.
  */
-(function (global) {
+(/** Initialize the brand kits ui module in its private scope. */ function (global) {
   'use strict';
 
   const COLOR_FIELDS = [
@@ -22,26 +22,31 @@
   let _activeKitId = null;
   let _hydrateGen = 0;
 
+  /** Compute toast. */
   function _toast(msg, err) {
     if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg, !!err);
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute spine ready. */
   function _spineReady() {
     return typeof moreSpine !== 'undefined' && !!moreSpine.listBrandKits;
   }
 
+  /** Ensure init. */
   function _ensureInit() {
     if (typeof moreSpine !== 'undefined' && moreSpine.init) {
       moreSpine.init({ tool: 'design' });
     }
   }
 
+  /** Compute inject styles. */
   function _injectStyles() {
     if (_stylesInjected || !global.document) return;
     _stylesInjected = true;
@@ -85,6 +90,7 @@
     global.document.head.appendChild(s);
   }
 
+  /** Normalize kit. Returns an object containing id, label, colors, fonts, logos, extra. */
   function _normalizeKit(kit) {
     if (!kit) return null;
     const colors = Object.assign({}, kit.colors || {});
@@ -108,6 +114,7 @@
     };
   }
 
+  /** Compute kit from current tokens. Returns an object containing label, colors, fonts, logos, extra. */
   function kitFromCurrentTokens(label) {
     const tokens = (typeof State !== 'undefined' && State.get('tokens')) || {};
     const colors = tokens.colors || {};
@@ -135,6 +142,7 @@
     };
   }
 
+  /** Apply kit to design. */
   function applyKitToDesign(kit) {
     if (!kit || typeof State === 'undefined') return false;
     const n = _normalizeKit(kit);
@@ -142,7 +150,7 @@
     if (!tokens.colors) tokens.colors = {};
     if (!tokens.typography) tokens.typography = {};
 
-    COLOR_FIELDS.forEach(function (f) {
+    COLOR_FIELDS.forEach(/** Update tokens.colors from COLOR_FIELDS. */ function (f) {
       const v = n.colors[f.key];
       if (v && typeof v === 'string') tokens.colors[f.token] = v;
     });
@@ -150,7 +158,7 @@
     if (n.colors.headline) tokens.colors['--color-text-primary'] = n.colors.headline;
     if (n.colors.body) tokens.colors['--color-text-secondary'] = n.colors.body;
 
-    FONT_FIELDS.forEach(function (f) {
+    FONT_FIELDS.forEach(/** Update tokens.typography from FONT_FIELDS. */ function (f) {
       const v = n.fonts[f.key] || (f.key === 'heading' ? n.fonts.headline : null);
       if (v) tokens.typography[f.token] = v;
     });
@@ -161,10 +169,10 @@
     _activeKitId = n.id || null;
 
     if (typeof moreSpine !== 'undefined') {
-      Object.keys(n.colors || {}).forEach(function (k) {
+      Object.keys(n.colors || {}).forEach(/** Apply moreSpine.recordColor to this entry. */ function (k) {
         if (n.colors[k] && moreSpine.recordColor) moreSpine.recordColor(n.colors[k]);
       });
-      Object.keys(n.fonts || {}).forEach(function (k) {
+      Object.keys(n.fonts || {}).forEach(/** Apply moreSpine.recordFont to this entry. */ function (k) {
         if (n.fonts[k] && moreSpine.recordFont) moreSpine.recordFont(n.fonts[k]);
       });
     }
@@ -191,6 +199,7 @@
     return true;
   }
 
+  /** Compute list kits. Returns an array. */
   async function listKits() {
     _ensureInit();
     if (!_spineReady()) return [];
@@ -202,6 +211,7 @@
     }
   }
 
+  /** Create kit. Returns the result of _normalizeKit. */
   async function createKit(payload) {
     _ensureInit();
     if (!_spineReady()) throw new Error('Sign in to save brand kits');
@@ -210,6 +220,7 @@
     return _normalizeKit(kit);
   }
 
+  /** Update kit. Returns the result of _normalizeKit. */
   async function updateKit(id, patch) {
     _ensureInit();
     if (!_spineReady()) throw new Error('Sign in to update brand kits');
@@ -218,6 +229,7 @@
     return _normalizeKit(kit);
   }
 
+  /** Delete kit. */
   async function deleteKit(id) {
     _ensureInit();
     if (!_spineReady()) throw new Error('Sign in to delete brand kits');
@@ -231,6 +243,7 @@
     }
   }
 
+  /** Render tokens strip. */
   function renderTokensStrip() {
     _injectStyles();
     const activeLabel = (typeof State !== 'undefined' && State.get('brandKitLabel')) || '';
@@ -254,21 +267,22 @@
     );
   }
 
+  /** Bind tokens strip. */
   function bindTokensStrip(panel, opts) {
     opts = opts || {};
     const manage = panel && panel.querySelector('#bk-open-manage');
     const saveBtn = panel && panel.querySelector('#bk-save-current');
     if (manage) {
-      manage.addEventListener('click', function () {
+      manage.addEventListener('click', /** Handle click for manage; run openManager. */ function () {
         openManager({
-          onChange: function () {
+          onChange: /** Handle change. */ function () {
             if (typeof opts.onApplied === 'function') opts.onApplied();
           },
         });
       });
     }
     if (saveBtn) {
-      saveBtn.addEventListener('click', async function () {
+      saveBtn.addEventListener('click', /** Handle click for saveBtn; run MoreDialog.prompt and kitFromCurrentTokens. */ async function () {
         const label = await MoreDialog.prompt('Brand kit name', (typeof State !== 'undefined' && State.get('brandKitLabel')) || 'My brand');
         if (label == null) return;
         try {
@@ -284,11 +298,12 @@
     }
   }
 
+  /** Compute swatches html. */
   function _swatchesHtml(colors) {
     const keys = ['accent', 'surface', 'text', 'textSecondary', 'border', 'headline', 'pageBg', 'body'];
     const seen = {};
     const bits = [];
-    keys.forEach(function (k) {
+    keys.forEach(/** Update seen.v from keys. */ function (k) {
       const v = colors && colors[k];
       if (!v || seen[v] || !/^#|^rgb/i.test(v)) return;
       seen[v] = 1;
@@ -297,6 +312,7 @@
     return bits.slice(0, 5).join('') || '<span class="bk-swatch" style="background:#e5e7eb"></span>';
   }
 
+  /** Compute form html. */
   function _formHtml(kit, teams) {
     kit = kit || { label: '', colors: {}, fonts: {} };
     const colors = kit.colors || {};
@@ -307,7 +323,7 @@
       : '';
     const selectedTeam = kit.teamId || activeTeam || '';
     const teamOpts = ['<option value=\"\">Personal (just me)</option>'].concat(
-      teamsList.map(function (t) {
+      teamsList.map(/** Complete teamsList.map; run _esc. */ function (t) {
         return '<option value=\"' + _esc(t.id) + '\"' +
           (t.id === selectedTeam ? ' selected' : '') + '>' +
           _esc(t.name || 'Team') + '</option>';
@@ -323,7 +339,7 @@
         '</select>' +
         '<label>Colors</label>' +
         '<div class="bk-form-grid">' +
-          COLOR_FIELDS.map(function (f) {
+          COLOR_FIELDS.map(/** Complete COLOR_FIELDS.map; run test and _esc. */ function (f) {
             const v = colors[f.key] || colors[f.key === 'surface' ? 'pageBg' : ''] || '#888888';
             const hex = /^#[0-9a-fA-F]{6}$/.test(v) ? v : '#888888';
             return (
@@ -336,7 +352,7 @@
           }).join('') +
         '</div>' +
         '<label>Fonts</label>' +
-        FONT_FIELDS.map(function (f) {
+        FONT_FIELDS.map(/** Complete FONT_FIELDS.map; run _esc. */ function (f) {
           const v = fonts[f.key] || fonts[f.key === 'heading' ? 'headline' : ''] || '';
           return (
             '<label style="font-weight:500">' + _esc(f.label) + '</label>' +
@@ -348,13 +364,14 @@
     );
   }
 
+  /** Read form. Returns an object containing id, label, colors, fonts, logos, teamId. */
   function _readForm(root) {
     const label = (root.querySelector('#bk-form-label') && root.querySelector('#bk-form-label').value.trim()) || 'My brand';
     const id = root.querySelector('#bk-form-id') && root.querySelector('#bk-form-id').value;
     const teamSel = root.querySelector('#bk-form-team');
     const teamId = teamSel && teamSel.value ? teamSel.value : null;
     const colors = {};
-    root.querySelectorAll('[data-color-text]').forEach(function (inp) {
+    root.querySelectorAll('[data-color-text]').forEach(/** Update v, colors.k from root.querySelectorAll. */ function (inp) {
       const k = inp.getAttribute('data-color-text');
       let v = inp.value.trim();
       if (v && !/^#|^rgb/i.test(v) && /^[0-9a-fA-F]{3,8}$/.test(v)) v = '#' + v;
@@ -365,7 +382,7 @@
     if (colors.text) colors.headline = colors.text;
     if (colors.textSecondary) colors.body = colors.textSecondary;
     const fonts = {};
-    root.querySelectorAll('[data-font-key]').forEach(function (inp) {
+    root.querySelectorAll('[data-font-key]').forEach(/** Update fonts.k from root.querySelectorAll. */ function (inp) {
       const k = inp.getAttribute('data-font-key');
       const v = inp.value.trim();
       if (v) fonts[k] = v;
@@ -382,15 +399,16 @@
     };
   }
 
+  /** Connect form color sync. */
   function _wireFormColorSync(root) {
-    root.querySelectorAll('[data-color-key]').forEach(function (picker) {
-      picker.addEventListener('input', function () {
+    root.querySelectorAll('[data-color-key]').forEach(/** Apply picker.addEventListener to this entry. */ function (picker) {
+      picker.addEventListener('input', /** Handle input for picker; run root.querySelector and picker.getAttribute. */ function () {
         const text = root.querySelector('[data-color-text="' + picker.getAttribute('data-color-key') + '"]');
         if (text) text.value = picker.value;
       });
     });
-    root.querySelectorAll('[data-color-text]').forEach(function (text) {
-      text.addEventListener('change', function () {
+    root.querySelectorAll('[data-color-text]').forEach(/** Apply text.addEventListener to this entry. */ function (text) {
+      text.addEventListener('change', /** Handle change for text; run test and root.querySelector. */ function () {
         let v = text.value.trim();
         if (/^#[0-9a-fA-F]{6}$/.test(v)) {
           const picker = root.querySelector('[data-color-key="' + text.getAttribute('data-color-text') + '"]');
@@ -400,6 +418,7 @@
     });
   }
 
+  /** Open manager. */
   function openManager(opts) {
     opts = opts || {};
     if (!_spineReady()) {
@@ -426,58 +445,61 @@
     let _teams = [];
     let _defaultKitByTeam = {};
 
+    /** Close the supplied value. */
     function close() {
       overlay.remove();
       if (typeof opts.onChange === 'function') opts.onChange();
     }
-    overlay.querySelectorAll('[data-bk-close]').forEach(function (b) {
+    overlay.querySelectorAll('[data-bk-close]').forEach(/** Apply b.addEventListener to this entry. */ function (b) {
       b.addEventListener('click', close);
     });
-    overlay.addEventListener('click', function (e) {
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) {
       if (e.target === overlay) close();
     });
 
     const body = overlay.querySelector('#bk-modal-body');
     const foot = overlay.querySelector('#bk-modal-foot');
 
+    /** Load teams. Returns the result of API.teams.list.then.catch. */
     function loadTeams() {
       if (typeof API === 'undefined' || !API.teams || !API.teams.list) {
         return Promise.resolve([]);
       }
-      return API.teams.list().then(function (data) {
+      return API.teams.list().then(/** Reuse teams. */ function (data) {
         _teams = (data && data.teams) || [];
         _defaultKitByTeam = {};
-        _teams.forEach(function (t) {
+        _teams.forEach(/** Update _defaultKitByTeam from _teams. */ function (t) {
           if (t.default_brand_kit_id) _defaultKitByTeam[t.id] = t.default_brand_kit_id;
         });
         return _teams;
-      }).catch(function () {
+      }).catch(/** Handle a rejected load teams operation. */ function () {
         _teams = [];
         return [];
       });
     }
 
+    /** Show list. */
     function showList() {
       foot.innerHTML =
         '<button type="button" class="bk-btn" data-bk-close>Close</button>' +
         '<button type="button" class="bk-btn bk-btn-primary" id="bk-new-kit">New kit</button>';
       foot.querySelector('[data-bk-close]').addEventListener('click', close);
-      foot.querySelector('#bk-new-kit').addEventListener('click', function () {
+      foot.querySelector('#bk-new-kit').addEventListener('click', /** Handle click for foot.querySelector; run showEditor. */ function () {
         showEditor(null);
       });
 
       if (window.moreLoad) moreLoad.pane(body, 'Loading kits…');
       else body.innerHTML = '<div class="bk-empty">Loading…</div>';
-      Promise.all([listKits(), loadTeams()]).then(function (results) {
+      Promise.all([listKits(), loadTeams()]).then(/** Continue the show list workflow after completion. */ function (results) {
         const kits = results[0] || [];
         if (!kits.length) {
           body.innerHTML =
             '<div class="bk-empty">No brand kits yet.<br>Save your current tokens or create one.</div>';
           return;
         }
-        body.innerHTML = kits.map(function (k) {
+        body.innerHTML = kits.map(/** Complete kits.map; run _teams.find and _esc. */ function (k) {
           const active = k.id === _activeKitId ? ' is-active' : '';
-          const team = k.teamId && _teams.find(function (t) { return t.id === k.teamId; });
+          const team = k.teamId && _teams.find(/** Match t.id to k.team id. */ function (t) { return t.id === k.teamId; });
           const isDefault = k.teamId && _defaultKitByTeam[k.teamId] === k.id;
           const scope = team
             ? ('Team · ' + team.name + (isDefault ? ' · default' : ''))
@@ -497,10 +519,10 @@
           );
         }).join('');
 
-        body.querySelectorAll('.bk-row').forEach(function (row) {
+        body.querySelectorAll('.bk-row').forEach(/** Apply row.getAttribute and kits.find to this entry. */ function (row) {
           const id = row.getAttribute('data-kit-id');
-          const kit = kits.find(function (k) { return k.id === id; });
-          row.querySelector('[data-act="apply"]').addEventListener('click', function () {
+          const kit = kits.find(/** Match k.id to id. */ function (k) { return k.id === id; });
+          row.querySelector('[data-act="apply"]').addEventListener('click', /** Handle click for row.querySelector; run applyKitToDesign and _toast. */ function () {
             if (applyKitToDesign(kit)) {
               _toast('Applied “' + kit.label + '”');
               if (typeof opts.onChange === 'function') opts.onChange();
@@ -509,7 +531,7 @@
           });
           const defBtn = row.querySelector('[data-act="default"]');
           if (defBtn) {
-            defBtn.addEventListener('click', async function () {
+            defBtn.addEventListener('click', /** Handle click for defBtn; run moreSpine.setWorkspaceDefaultKit and Error. */ async function () {
               try {
                 const res = await moreSpine.setWorkspaceDefaultKit(kit.teamId, kit.id);
                 if (!res) throw new Error('Could not set default');
@@ -521,10 +543,10 @@
               }
             });
           }
-          row.querySelector('[data-act="edit"]').addEventListener('click', function () {
+          row.querySelector('[data-act="edit"]').addEventListener('click', /** Handle click for row.querySelector; run showEditor. */ function () {
             showEditor(kit);
           });
-          row.querySelector('[data-act="delete"]').addEventListener('click', async function () {
+          row.querySelector('[data-act="delete"]').addEventListener('click', /** Handle click for row.querySelector; run MoreDialog.confirm and deleteKit. */ async function () {
             if (!await MoreDialog.confirm('Delete brand kit “' + kit.label + '”?')) return;
             try {
               await deleteKit(kit.id);
@@ -535,7 +557,7 @@
             }
           });
         });
-      }).catch(function (err) {
+      }).catch(/** Handle a rejected show list operation; run moreLoad.say and moreLoad.failInline. */ function (err) {
         const msg = window.moreLoad
           ? moreLoad.say((err && err.message) || 'Couldn’t load kits')
           : 'Couldn’t load kits. Try again.';
@@ -544,9 +566,10 @@
       });
     }
 
+    /** Show editor. */
     function showEditor(kit) {
       const isNew = !kit || !kit.id;
-      loadTeams().then(function () {
+      loadTeams().then(/** Continue the show editor workflow after completion. */ function () {
         body.innerHTML = _formHtml(kit || kitFromCurrentTokens('My brand'), _teams);
         _wireFormColorSync(body);
         foot.innerHTML =
@@ -554,7 +577,7 @@
           '<button type="button" class="bk-btn bk-btn-primary" id="bk-form-save">' +
             (isNew ? 'Create' : 'Save') + '</button>';
         foot.querySelector('#bk-form-back').addEventListener('click', showList);
-        foot.querySelector('#bk-form-save').addEventListener('click', async function () {
+        foot.querySelector('#bk-form-save').addEventListener('click', /** Handle click for foot.querySelector; run _readForm and createKit. */ async function () {
           const payload = _readForm(body);
           try {
             let saved;
@@ -588,6 +611,7 @@
     }
   }
 
+  /** Synchronize active from state. */
   function syncActiveFromState() {
     if (typeof State === 'undefined') return;
     _activeKitId = State.get('brandKitId') || null;
@@ -610,7 +634,7 @@
         kit = await moreSpine.getBrandKit(id);
       } else if (_spineReady()) {
         const kits = await moreSpine.listBrandKits();
-        kit = (kits || []).find(function (k) { return k && k.id === id; }) || null;
+        kit = (kits || []).find(/** Reuse k and match k.id to id. */ function (k) { return k && k.id === id; }) || null;
       }
     } catch (_) {
       kit = null;

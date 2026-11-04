@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../src/lib/db');
 
+/** Run this module’s main workflow. Accesses database state and accesses filesystem data. */
 async function main() {
   await db.init();
   const users = (await db.get('SELECT COUNT(*)::int AS n FROM users'))?.n || 0;
@@ -19,7 +20,7 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((err) => {
+main().catch(/** Handle a rejected write public stats operation; run process.exit. */ (err) => {
   console.error(err);
   process.exit(1);
 });

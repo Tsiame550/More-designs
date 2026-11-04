@@ -1,10 +1,11 @@
 /* read.js — Edition reader shell (no more login) */
-(function () {
+(/** Initialize the read module in its private scope. */ function () {
   'use strict';
 
   const C = window.PressCore;
   const FETCH_OPTS = { credentials: 'include' };
 
+  /** Resolve edition. */
   function resolveEdition() {
     const pub = C.metaContent('press-pub');
     const slug = C.metaContent('press-edition');
@@ -14,14 +15,17 @@
     return null;
   }
 
+  /** Read token. */
   function getToken() {
     return new URLSearchParams(location.search).get('token') || '';
   }
 
+  /** Read access code. */
   function getAccessCode() {
     return new URLSearchParams(location.search).get('code') || '';
   }
 
+  /** Confirm payment. Returns the result of res.json. Performs a network request and writes the HTTP response. */
   async function confirmPayment(sessionId) {
     const res = await fetch(C.apiBase() + '/editions/access/confirm', {
       method: 'POST',
@@ -33,6 +37,7 @@
     return res.json();
   }
 
+  /** Load by token. Returns an object containing html, pub. Performs a network request. */
   async function loadByToken(token, code) {
     const url = C.apiBase() + '/shared/' + encodeURIComponent(token) + '/read' +
       (code ? '?code=' + encodeURIComponent(code) : '');
@@ -42,6 +47,7 @@
     return { html: await res.text(), pub: res.headers.get('X-Studio-Publication') };
   }
 
+  /** Load edition. Returns an object containing html, pub. Performs a network request. */
   async function loadEdition(pub, editionSlug, code) {
     let url = C.apiBase() + '/e/' + encodeURIComponent(pub) + '/' + encodeURIComponent(editionSlug) + '/read';
     const params = [];
@@ -55,6 +61,7 @@
     return { html: await res.text(), pub: res.headers.get('X-Studio-Publication') };
   }
 
+  /** Show reader. */
   function showReader(result, edition) {
     const frame = document.getElementById('readFrame');
     const loading = document.getElementById('readLoading');
@@ -72,6 +79,7 @@
     if (result.pub) document.title = 'More Press ' + result.pub;
   }
 
+  /** Show access. */
   function showAccess(loadFn) {
     const loading = document.getElementById('readLoading');
     const access = document.getElementById('readAccess');
@@ -81,7 +89,7 @@
     if (loading) loading.style.display = 'none';
     if (access) access.style.display = 'block';
     if (!btn) return;
-    btn.onclick = async function () {
+    btn.onclick = /** Compute btn.onclick. */ async function () {
       const code = input && input.value.trim();
       if (!code) return;
       if (msg) msg.textContent = 'Checking access…';
@@ -98,6 +106,7 @@
     };
   }
 
+  /** Compute boot. */
   async function boot() {
     const edition = resolveEdition();
     const token = getToken();
@@ -122,8 +131,8 @@
     }
 
     const loadFn = edition
-      ? function (c) { return loadEdition(edition.pub, edition.slug, c); }
-      : function (c) { return loadByToken(token, c); };
+      ? /** Load edition. */ function (c) { return loadEdition(edition.pub, edition.slug, c); }
+      : /** Load by token. */ function (c) { return loadByToken(token, c); };
 
     try {
       const result = await loadFn(code);

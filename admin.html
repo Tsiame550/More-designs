@@ -1527,7 +1527,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 <script>
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code){ window.location.href='error.html?code='+code; }
+/** Handle fetch error. */
 function handleFetchError(e, fallback){
   if(e && (e.name==='TypeError' || e.name==='NetworkError' || e.name==='AbortError')){
     redirectError('503'); return;
@@ -1536,7 +1538,7 @@ function handleFetchError(e, fallback){
 }
 
 // ── CONFIG ──
-const API_BASE = (function(){
+const API_BASE = (/** Initialize the admin.html module in its private scope. */ function(){
   const stored = localStorage.getItem('more_api_base');
   if(stored) return stored;
   const host = window.location.hostname;
@@ -1551,6 +1553,7 @@ let _adminPermissions = null;
 let _2faChallengeId = null;
 let _idleTimer = null;
 // ── Admin credentials — meta tags from server + sessionStorage after login ──
+/** Read admin secret. */
 function getAdminSecret() {
   return sessionStorage.getItem('more_admin_secret')
     || (document.querySelector('meta[name="more-admin-secret"]') || {}).content
@@ -1562,24 +1565,28 @@ let _editingAnnId = null, _editingAdId = null, _adType = 'banner';
 let _adCards = [];
 
 // ── TOAST ──
+/** Compute toast. */
 function toast(msg, type=''){
   const t=document.createElement('div');
   t.className='toast-item'+(type?' '+type:'');
   t.textContent=msg;
   document.getElementById('toast').appendChild(t);
-  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity 300ms';setTimeout(()=>t.remove(),300)},3000);
+  setTimeout(/** Defer setTimeout until this scheduled callback. */ ()=>{t.style.opacity='0';t.style.transition='opacity 300ms';setTimeout(/** Defer t.remove until this scheduled callback. */ ()=>t.remove(),300)},3000);
 }
 
 // ── API ──
+/** Check whether network error. */
 function isNetworkError(e) {
   return e && (e.name === 'TypeError' || /failed to fetch|network|connection refused/i.test(String(e.message)));
 }
 
+/** Set server offline. */
 function setServerOffline(offline) {
   const el = document.getElementById('server-offline-banner');
   if (el) el.style.display = offline ? '' : 'none';
 }
 
+/** Compute admin headers. Returns h. */
 function adminHeaders() {
   const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (_token) h['Authorization'] = 'Bearer ' + _token;
@@ -1588,6 +1595,7 @@ function adminHeaders() {
   return h;
 }
 
+/** Compute api. Returns d. Performs a network request. */
 async function api(method, path, body){
   const opts={method,headers:adminHeaders()};
   if(body) opts.body=JSON.stringify(body);
@@ -1598,7 +1606,7 @@ async function api(method, path, body){
     if (isNetworkError(e)) setServerOffline(true);
     throw new Error('Cannot reach server at ' + API_BASE + ' — run npm run server');
   }
-  const d=await r.json().catch(()=>({}));
+  const d=await r.json().catch(/** Handle a rejected api operation. */ ()=>({}));
   if(r.status===401 && path.startsWith('/admin')){
     handleSessionExpired();
     throw new Error(d.error||'Session expired');
@@ -1609,6 +1617,7 @@ async function api(method, path, body){
   return d;
 }
 
+/** Handle session expired. Updates browser storage. */
 function handleSessionExpired(){
   _token='';
   localStorage.removeItem('more_api_token');
@@ -1617,17 +1626,19 @@ function handleSessionExpired(){
   document.getElementById('auth-status').textContent='Session expired. Sign in again.';
 }
 
+/** Reset idle timer. */
 function resetIdleTimer(){
   if(_idleTimer) clearTimeout(_idleTimer);
   const ms=parseInt(localStorage.getItem('more_admin_idle_ms')||'1800000',10);
   if(!ms||!_token) return;
-  _idleTimer=setTimeout(()=>handleSessionExpired(),ms);
+  _idleTimer=setTimeout(/** Defer handleSessionExpired until this scheduled callback. */ ()=>handleSessionExpired(),ms);
 }
 
 // ── AUTH ──
-document.getElementById('auth-password').addEventListener('keydown',e=>{if(e.key==='Enter')adminLogin();});
-document.getElementById('auth-2fa-code').addEventListener('keydown',e=>{if(e.key==='Enter')adminLogin();});
+document.getElementById('auth-password').addEventListener('keydown',/** Handle keydown for document.getElementById; run adminLogin. */ e=>{if(e.key==='Enter')adminLogin();});
+document.getElementById('auth-2fa-code').addEventListener('keydown',/** Handle keydown for document.getElementById; run adminLogin. */ e=>{if(e.key==='Enter')adminLogin();});
 
+/** Compute admin login. Performs a network request and updates browser storage. */
 async function adminLogin(){
   const email=document.getElementById('auth-email').value.trim();
   const pass=document.getElementById('auth-password').value;
@@ -1642,7 +1653,7 @@ async function adminLogin(){
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({challengeId:_2faChallengeId,code})
       });
-      const d=await r.json().catch(()=>({}));
+      const d=await r.json().catch(/** Handle a rejected admin login operation. */ ()=>({}));
       if(r.ok&&d.token){
         _token=d.token;
         _2faChallengeId=null;
@@ -1665,7 +1676,7 @@ async function adminLogin(){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({email,password:pass})
     });
-    const d=await r.json().catch(()=>({}));
+    const d=await r.json().catch(/** Handle a rejected admin login operation. */ ()=>({}));
     if(r.ok&&d.requires2fa){
       _2faChallengeId=d.challengeId;
       document.getElementById('auth-2fa-step').style.display='block';
@@ -1691,6 +1702,7 @@ async function adminLogin(){
 }
 
 // ── INIT ──
+/** Initialize admin. */
 async function initAdmin(user){
   _currentUser=user;
   try{
@@ -1709,13 +1721,15 @@ async function initAdmin(user){
   loadAll();
 }
 
+/** Apply role ui. */
 function applyRoleUi(){
   const isOwner=!!(_adminPermissions&&_adminPermissions.isOwner);
-  document.querySelectorAll('.owner-only-block,.owner-only').forEach(el=>{
+  document.querySelectorAll('.owner-only-block,.owner-only').forEach(/** Update el.style.display from document.querySelectorAll. */ el=>{
     el.style.display=isOwner?'':'none';
   });
 }
 
+/** Sign out. Updates browser storage. */
 async function signOut(){
   try{await api('POST','/auth/logout');}catch(_){}
   localStorage.removeItem('more_api_token');
@@ -1725,6 +1739,7 @@ async function signOut(){
   window.location.reload();
 }
 
+/** Compute try restore session. Updates browser storage. */
 async function tryRestoreSession(){
   if(_adminEmail) document.getElementById('auth-email').value=_adminEmail;
   if(!_token){
@@ -1748,6 +1763,7 @@ async function tryRestoreSession(){
 tryRestoreSession();
 
 // ── LOAD ALL ──
+/** Load all. */
 async function loadAll(){
   await Promise.allSettled([loadAnnouncements(),loadAds(),loadTemplates(),loadStudioTemplates(),loadUsers(),loadTeams(),loadCrossTeamFiles(),loadContentFiles(),loadAnalytics()]);
   initDashDatePickers();
@@ -1827,22 +1843,26 @@ const ADMIN_ROADMAP = [
   ]},
 ];
 
+/** Load roadmap checks. Returns an object. */
 function loadRoadmapChecks(){
   try { return JSON.parse(localStorage.getItem(ROADMAP_LS_KEY) || '{}') || {}; }
   catch { return {}; }
 }
+/** Save roadmap checks. Updates browser storage. */
 function saveRoadmapChecks(map){
   localStorage.setItem(ROADMAP_LS_KEY, JSON.stringify(map));
 }
+/** Compute effective roadmap status. Returns status from item. */
 function effectiveRoadmapStatus(item){
   const checks = loadRoadmapChecks();
   if (checks[item.id] === true && item.status !== 'done') return 'done';
   if (checks[item.id] === false) return item.status === 'done' ? 'partial' : item.status;
   return item.status;
 }
+/** Compute roadmap counts. Returns an object containing done, partial, todo, total. */
 function roadmapCounts(){
   let done = 0, partial = 0, todo = 0;
-  ADMIN_ROADMAP.forEach(b => b.items.forEach(it => {
+  ADMIN_ROADMAP.forEach(/** Visit each entry while preparing roadmap counts. */ b => b.items.forEach(/** Update done, partial, todo from b.items. */ it => {
     const s = effectiveRoadmapStatus(it);
     if (s === 'done') done++;
     else if (s === 'partial') partial++;
@@ -1850,11 +1870,13 @@ function roadmapCounts(){
   }));
   return { done, partial, todo, total: done + partial + todo };
 }
+/** Set roadmap filter. */
 function setRoadmapFilter(filter, el){
   _roadmapFilter = filter;
-  document.querySelectorAll('[data-rm-filter]').forEach(b => b.classList.toggle('active', b === el));
+  document.querySelectorAll('[data-rm-filter]').forEach(/** Apply b.classList.toggle to this entry. */ b => b.classList.toggle('active', b === el));
   renderRoadmap();
 }
+/** Toggle roadmap check. */
 function toggleRoadmapCheck(id, checked){
   const map = loadRoadmapChecks();
   if (checked) map[id] = true;
@@ -1862,16 +1884,19 @@ function toggleRoadmapCheck(id, checked){
   saveRoadmapChecks(map);
   renderRoadmap();
 }
+/** Reset roadmap overrides. Updates browser storage. */
 function resetRoadmapOverrides(){
   localStorage.removeItem(ROADMAP_LS_KEY);
   toast('Roadmap checkmarks reset');
   renderRoadmap();
 }
+/** Compute status badge. */
 function statusBadge(status){
   if (status === 'done') return '<span class="badge badge-green">Done</span>';
   if (status === 'partial') return '<span class="badge badge-amber">Partial</span>';
   return '<span class="badge badge-gray">Todo</span>';
 }
+/** Compute goto admin page. */
 function gotoAdminPage(page, tab){
   const nav = document.querySelector('.nav-item[data-page="'+page+'"]');
   if (!nav) { toast('Page not found: ' + page); return; }
@@ -1881,14 +1906,15 @@ function gotoAdminPage(page, tab){
     if (btn) switchUsersTab(tab, btn);
   }
   if (page === 'content' && tab) {
-    const btn = [...document.querySelectorAll('#page-content .dash-preset')].find(b => (b.getAttribute('onclick')||'').includes("'"+tab+"'"));
+    const btn = [...document.querySelectorAll('#page-content .dash-preset')].find(/** Check membership in. */ b => (b.getAttribute('onclick')||'').includes("'"+tab+"'"));
     if (btn) switchContentTab(tab, btn);
   }
   if (page === 'deploy' && tab) {
-    const btn = [...document.querySelectorAll('#page-deploy .dash-preset')].find(b => (b.getAttribute('onclick')||'').includes("'"+tab+"'"));
+    const btn = [...document.querySelectorAll('#page-deploy .dash-preset')].find(/** Check membership in. */ b => (b.getAttribute('onclick')||'').includes("'"+tab+"'"));
     if (btn) switchDeployTab(tab, btn);
   }
 }
+/** Render roadmap. */
 function renderRoadmap(){
   const root = document.getElementById('roadmap-root');
   if (!root) return;
@@ -1912,21 +1938,21 @@ function renderRoadmap(){
   if (dashSub) dashSub.textContent = counts.todo + ' items remaining';
 
   const checks = loadRoadmapChecks();
-  root.innerHTML = ADMIN_ROADMAP.map(batch => {
-    const items = batch.items.filter(it => {
+  root.innerHTML = ADMIN_ROADMAP.map(/** Complete ADMIN_ROADMAP.map; run esc. */ batch => {
+    const items = batch.items.filter(/** Check membership in to lower case. */ it => {
       const s = effectiveRoadmapStatus(it);
       if (_roadmapFilter !== 'all' && s !== _roadmapFilter) return false;
       if (!q) return true;
       return (it.title + ' ' + it.desc + ' ' + batch.batch).toLowerCase().includes(q);
     });
     if (!items.length) return '';
-    const batchDone = batch.items.filter(it => effectiveRoadmapStatus(it) === 'done').length;
+    const batchDone = batch.items.filter(/** Check effective roadmap status against done. */ it => effectiveRoadmapStatus(it) === 'done').length;
     return '<div class="roadmap-batch">' +
       '<div class="roadmap-batch-head">' +
         '<div class="roadmap-batch-title">' + esc(batch.batch) + '</div>' +
         '<div class="roadmap-batch-meta">' + batchDone + '/' + batch.items.length + ' done</div>' +
       '</div>' +
-      '<div class="roadmap-list">' + items.map(it => {
+      '<div class="roadmap-list">' + items.map(/** Complete items.map; run effectiveRoadmapStatus and esc. */ it => {
         const s = effectiveRoadmapStatus(it);
         const openBtn = it.page
           ? '<button type="button" class="btn btn-subtle" style="font-size:11px;padding:4px 8px" onclick="gotoAdminPage(\'' + it.page + '\'' + (it.tab ? ',\'' + it.tab + '\'' : '') + ')">Open</button>'
@@ -1945,10 +1971,11 @@ function renderRoadmap(){
 }
 
 // ── NAV ──
+/** Compute switch page. */
 function switchPage(name, el){
-  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(/** Apply n.classList.remove to this entry. */ n=>n.classList.remove('active'));
   if(el) el.classList.add('active');
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(/** Apply p.classList.remove to this entry. */ p=>p.classList.remove('active'));
   document.getElementById('page-'+name).classList.add('active');
   if(name==='announcements') renderAnnouncements();
   if(name==='advertisements') renderAds();
@@ -1968,29 +1995,32 @@ let _analyticsTimer = null;
 let _analyticsLoading = false;
 let _analyticsPollFails = 0;
 
+/** Stop analytics polling. */
 function stopAnalyticsPolling() {
   clearInterval(_analyticsTimer);
   _analyticsTimer = null;
 }
 
+/** Start analytics polling. */
 function startAnalyticsPolling(qs) {
   stopAnalyticsPolling();
   _analyticsPollFails = 0;
-  _analyticsTimer = setInterval(() => {
+  _analyticsTimer = setInterval(/** Defer document.getElementById and stopAnalyticsPolling until this scheduled callback. Performs a network request. */ () => {
     if (!document.getElementById('page-dashboard')?.classList.contains('active')) return;
     if (_analyticsPollFails >= 3) { stopAnalyticsPolling(); return; }
     fetch(API_BASE + '/admin/analytics?' + qs.toString())
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(d => {
+      .then(/** Decode the response JSON or reject the supplied value. */ r => r.ok ? r.json() : Promise.reject())
+      .then(/** Continue the start analytics polling workflow after completion. */ d => {
         _analyticsPollFails = 0;
         document.getElementById('rt-connections').textContent = d.realtime?.connections ?? 0;
         document.getElementById('rt-rooms').textContent = d.realtime?.rooms ?? 0;
         document.getElementById('rt-users').textContent = d.realtime?.users ?? 0;
       })
-      .catch(() => { _analyticsPollFails++; if (_analyticsPollFails >= 3) stopAnalyticsPolling(); });
+      .catch(/** Handle a rejected start analytics polling operation; run stopAnalyticsPolling. */ () => { _analyticsPollFails++; if (_analyticsPollFails >= 3) stopAnalyticsPolling(); });
   }, 30000);
 }
 
+/** Initialize dash date pickers. */
 function initDashDatePickers() {
   const toEl = document.getElementById('dash-to');
   const fromEl = document.getElementById('dash-from');
@@ -2001,8 +2031,9 @@ function initDashDatePickers() {
   fromEl.value = from.toISOString().slice(0, 10);
 }
 
+/** Set range preset. */
 function setRangePreset(days, btn) {
-  document.querySelectorAll('.dash-preset').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.dash-preset').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   const to = new Date();
   const from = new Date(to.getTime() - days * 86400000);
@@ -2011,6 +2042,7 @@ function setRangePreset(days, btn) {
   loadAnalytics();
 }
 
+/** Format bytes. */
 function formatBytes(n) {
   n = Number(n) || 0;
   if (n < 1024) return n + ' B';
@@ -2019,6 +2051,7 @@ function formatBytes(n) {
   return (n / 1073741824).toFixed(2) + ' GB';
 }
 
+/** Render bar chart. */
 function renderBarChart(elId, series, { valueKey = 'count', labelEvery = 5 } = {}) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2026,14 +2059,14 @@ function renderBarChart(elId, series, { valueKey = 'count', labelEvery = 5 } = {
     el.innerHTML = '<div class="empty">No data in this range</div>';
     return;
   }
-  const max = Math.max(...series.map(d => d[valueKey] || 0), 1);
-  const bars = series.map((d, i) => {
+  const max = Math.max(...series.map(/** Complete series.map. */ d => d[valueKey] || 0), 1);
+  const bars = series.map(/** Build the formatted text. */ (d, i) => {
     const v = d[valueKey] || 0;
     const h = Math.max(2, Math.round((v / max) * 100));
     const tip = (d.day || '') + ': ' + v;
     return `<div class="chart-bar" style="height:${h}%" data-tip="${esc(tip)}"></div>`;
   }).join('');
-  const labels = series.map((d, i) => {
+  const labels = series.map(/** Build the formatted text. */ (d, i) => {
     const show = i % labelEvery === 0 || i === series.length - 1;
     const lbl = d.day ? d.day.slice(5) : '';
     return `<span>${show ? lbl : ''}</span>`;
@@ -2041,6 +2074,7 @@ function renderBarChart(elId, series, { valueKey = 'count', labelEvery = 5 } = {
   el.innerHTML = `<div class="chart-bars">${bars}</div><div class="chart-labels">${labels}</div>`;
 }
 
+/** Render comment chart. */
 function renderCommentChart(elId, series) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2048,20 +2082,21 @@ function renderCommentChart(elId, series) {
     el.innerHTML = '<div class="empty">No comments in this range</div>';
     return;
   }
-  const mapped = series.map(d => ({
+  const mapped = series.map(/** Build a result with day, count, resolved. */ d => ({
     day: d.day,
     count: Number(d.total || 0),
     resolved: Number(d.resolved || 0),
   }));
-  const max = Math.max(...mapped.map(d => d.count), 1);
-  const bars = mapped.map(d => {
+  const max = Math.max(...mapped.map(/** Select d.count. */ d => d.count), 1);
+  const bars = mapped.map(/** Build the formatted text. */ d => {
     const h = Math.max(2, Math.round((d.count / max) * 100));
     const tip = d.day + ': ' + d.count + ' (' + d.resolved + ' resolved)';
     return `<div class="chart-bar" style="height:${h}%;background:var(--accent)" data-tip="${esc(tip)}"></div>`;
   }).join('');
-  el.innerHTML = `<div class="chart-bars">${bars}</div><div class="stat-sub" style="margin-top:8px">Total in range: ${mapped.reduce((s,d)=>s+d.count,0)} · Resolved: ${mapped.reduce((s,d)=>s+d.resolved,0)}</div>`;
+  el.innerHTML = `<div class="chart-bars">${bars}</div><div class="stat-sub" style="margin-top:8px">Total in range: ${mapped.reduce(/** Combine s and d.count. */ (s,d)=>s+d.count,0)} · Resolved: ${mapped.reduce(/** Combine s and d.resolved. */ (s,d)=>s+d.resolved,0)}</div>`;
 }
 
+/** Render ranked list. */
 function renderRankedList(elId, items, emptyMsg) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2070,7 +2105,7 @@ function renderRankedList(elId, items, emptyMsg) {
     return;
   }
   const max = items[0].count || 1;
-  el.innerHTML = items.map(it => `
+  el.innerHTML = items.map(/** Build the formatted text. */ it => `
     <div class="geo-row">
       <span style="min-width:120px;font-weight:500">${esc(it.name || it.template_id || it.plugin_id || '—')}</span>
       <div class="geo-bar-wrap"><div class="geo-bar" style="width:${Math.round((it.count/max)*100)}%"></div></div>
@@ -2078,6 +2113,7 @@ function renderRankedList(elId, items, emptyMsg) {
     </div>`).join('');
 }
 
+/** Render geo. */
 function renderGeo(elId, rows) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2086,7 +2122,7 @@ function renderGeo(elId, rows) {
     return;
   }
   const max = rows[0].count || 1;
-  el.innerHTML = rows.map(r => `
+  el.innerHTML = rows.map(/** Build the formatted text. */ r => `
     <div class="geo-row">
       <span style="min-width:28px;font-weight:600">${esc(r.code === 'ZZ' ? '?' : r.code)}</span>
       <span style="min-width:100px">${esc(r.country)}</span>
@@ -2095,6 +2131,7 @@ function renderGeo(elId, rows) {
     </div>`).join('');
 }
 
+/** Render cohort. */
 function renderCohort(elId, cohorts) {
   const el = document.getElementById(elId);
   if (!el) return;
@@ -2104,7 +2141,7 @@ function renderCohort(elId, cohorts) {
   }
   el.innerHTML = `<table class="cohort-table"><thead><tr>
     <th>Cohort week</th><th>Size</th><th>Week 1</th><th>Week 1 %</th><th>Week 4</th><th>Week 4 %</th>
-  </tr></thead><tbody>${cohorts.map(c => `<tr>
+  </tr></thead><tbody>${cohorts.map(/** Build the formatted text. */ c => `<tr>
     <td>${esc(c.cohort_week)}</td>
     <td>${c.size}</td>
     <td>${c.week1_retained}</td>
@@ -2114,6 +2151,7 @@ function renderCohort(elId, cohorts) {
   </tr>`).join('')}</tbody></table>`;
 }
 
+/** Load analytics. */
 async function loadAnalytics() {
   if (_analyticsLoading) return;
   _analyticsLoading = true;
@@ -2153,7 +2191,7 @@ async function loadAnalytics() {
     if (deployEl) {
       const rows = d.deploy?.by_status || [];
       deployEl.innerHTML = rows.length
-        ? rows.map(r => `<div class="metric-row"><span>${esc(r.status)}</span><strong>${r.count}</strong></div>`).join('')
+        ? rows.map(/** Build the formatted text. */ r => `<div class="metric-row"><span>${esc(r.status)}</span><strong>${r.count}</strong></div>`).join('')
         : '<div class="stat-sub">No deploys in range</div>';
     }
 
@@ -2161,7 +2199,7 @@ async function loadAnalytics() {
     if (waitEl) {
       const wl = d.waitlist || [];
       waitEl.innerHTML = wl.length
-        ? wl.map(w => `<div class="metric-row"><span>${esc(w.product || w.plan)}</span><strong>${w.count}</strong></div>`).join('')
+        ? wl.map(/** Build the formatted text. */ w => `<div class="metric-row"><span>${esc(w.product || w.plan)}</span><strong>${w.count}</strong></div>`).join('')
         : '<div class="empty">No waitlist signups in range</div>';
     }
 
@@ -2178,7 +2216,7 @@ async function loadAnalytics() {
     try {
       const ann = await api('GET', '/admin/announcements');
       _allAnn = ann?.announcements || _allAnn;
-      document.getElementById('badge-ann').textContent = (_allAnn.filter(a => a.active)).length;
+      document.getElementById('badge-ann').textContent = (_allAnn.filter(/** Select a.active. */ a => a.active)).length;
       renderDashAnn();
     } catch (_) {}
 
@@ -2192,15 +2230,18 @@ async function loadAnalytics() {
   }
 }
 
+/** Load stats. */
 async function loadStats(){ await loadAnalytics(); }
+/** Compute fmt. Returns the result of String. */
 function fmt(n){if(n>=1000) return (n/1000).toFixed(1).replace(/\.0$/,'')+'k';return String(n)}
 
 // ═══════════ ANNOUNCEMENTS ═══════════
+/** Load announcements. */
 async function loadAnnouncements(){
   try{
     const d=await api('GET','/admin/announcements');
     _allAnn=d&&d.announcements?d.announcements:[];
-    document.getElementById('badge-ann').textContent=_allAnn.filter(a=>a.active).length;
+    document.getElementById('badge-ann').textContent=_allAnn.filter(/** Select a.active. */ a=>a.active).length;
     renderAnnouncements();
     renderDashAnn();
   }catch(e){
@@ -2208,12 +2249,13 @@ async function loadAnnouncements(){
   }
 }
 
+/** Render announcements. */
 function renderAnnouncements(){
   const el=document.getElementById('ann-list');
   if(!_allAnn.length){el.innerHTML='<div class="empty">No announcements yet. Create one to get started.</div>';return;}
   el.innerHTML=`<table class="table"><thead><tr><th>Title</th><th>Audience</th><th>Page</th><th>Schedule</th><th>Dismissals</th><th>Status</th><th style="width:120px"></th></tr></thead><tbody>${
-    _allAnn.map(a=>{
-      const sched = [a.starts_at, a.ends_at].filter(Boolean).map(d=>new Date(d.replace(' ','T')+'Z').toLocaleDateString()).join(' → ') || 'Always';
+    _allAnn.map(/** Build the formatted text. */ a=>{
+      const sched = [a.starts_at, a.ends_at].filter(Boolean).map(/** Convert to locale date string. */ d=>new Date(d.replace(' ','T')+'Z').toLocaleDateString()).join(' → ') || 'Always';
       const ab = a.ab_test_id ? ` <span class="badge badge-gray">${esc(a.ab_variant||'?')}</span>` : '';
       return `<tr>
       <td style="font-weight:500">${esc(a.title)}${ab}</td>
@@ -2233,23 +2275,25 @@ function renderAnnouncements(){
   }</tbody></table>`;
 }
 
+/** Render dash ann. */
 function renderDashAnn(){
   const el=document.getElementById('dash-ann-list');
   const list=_allAnn.slice(0,3);
   if(!list.length){el.innerHTML='<div class="empty">No announcements yet.</div>';return;}
-  el.innerHTML=list.map(a=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+  el.innerHTML=list.map(/** Build the formatted text. */ a=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
     <span class="badge ${a.active?'badge-green':'badge-gray'}">${a.active?'Active':'Off'}</span>
     <span style="font-size:13px;font-weight:500">${esc(a.title)}</span>
     <span style="font-size:13px;color:var(--text-tertiary);margin-left:auto">${esc(a.style||'info')}</span>
   </div>`).join('');
 }
 
+/** Compute style badge. */
 function styleBadge(s){
   const m={info:'badge-blue',success:'badge-green',warning:'badge-amber',neutral:'badge-gray',emergency:'badge-red'};
   return m[s]||'badge-gray';
 }
 
-document.getElementById('ann-style')?.addEventListener('change', function(){
+document.getElementById('ann-style')?.addEventListener('change', /** Handle change for document.getElementById; run document.getElementById. */ function(){
   const emergency = this.value === 'emergency';
   const wrap = document.getElementById('ann-dismissible-wrap');
   const box = document.getElementById('ann-dismissible');
@@ -2257,23 +2301,26 @@ document.getElementById('ann-style')?.addEventListener('change', function(){
   else if(wrap) wrap.style.opacity = '1';
 });
 
+/** Convert to local datetime input. */
 function toLocalDatetimeInput(iso){
   if(!iso) return '';
   const d = new Date(iso.replace(' ','T')+'Z');
   if(isNaN(d)) return '';
-  const pad = n => String(n).padStart(2,'0');
+  const pad = /** Compute pad. Returns the result of String.padStart. */ n => String(n).padStart(2,'0');
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+/** Convert from local datetime input. Returns the transformed text. */
 function fromLocalDatetimeInput(val){
   if(!val) return null;
   return new Date(val).toISOString().replace('T',' ').replace('Z','');
 }
 
+/** Open ann modal. */
 function openAnnModal(){
   _editingAnnId=null;
   document.getElementById('ann-modal-title').textContent='New announcement';
   document.getElementById('ann-save-btn').textContent='Create announcement';
-  ['ann-title','ann-message','ann-body-html','ann-cta-label','ann-cta-url','ann-ab-id','ann-starts','ann-ends'].forEach(id=>document.getElementById(id).value='');
+  ['ann-title','ann-message','ann-body-html','ann-cta-label','ann-cta-url','ann-ab-id','ann-starts','ann-ends'].forEach(/** Update document.getElementById.value from the current entry. */ id=>document.getElementById(id).value='');
   document.getElementById('ann-style').value='info';
   document.getElementById('ann-placement').value='landing';
   document.getElementById('ann-audience').value='all';
@@ -2284,10 +2331,12 @@ function openAnnModal(){
   const wrap = document.getElementById('ann-dismissible-wrap');
   if (wrap) wrap.style.opacity = '1';
   document.getElementById('ann-modal-backdrop').classList.add('open');
-  setTimeout(()=>document.getElementById('ann-title').focus(),100);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('ann-title').focus(),100);
 }
+/** Close ann modal. */
 function closeAnnModal(){document.getElementById('ann-modal-backdrop').classList.remove('open')}
 
+/** Compute edit ann. */
 function editAnn(a){
   _editingAnnId=a.id;
   document.getElementById('ann-modal-title').textContent='Edit announcement';
@@ -2310,6 +2359,7 @@ function editAnn(a){
   document.getElementById('ann-modal-backdrop').classList.add('open');
 }
 
+/** Save announcement. */
 async function saveAnnouncement(){
   const style = document.getElementById('ann-style').value;
   const payload={
@@ -2339,6 +2389,7 @@ async function saveAnnouncement(){
   }catch(e){toast(e.message,'error');}
 }
 
+/** Compute publish emergency. */
 async function publishEmergency(){
   const message = await MoreDialog.prompt('Emergency message (shown immediately, cannot be dismissed):');
   if(!message || !message.trim()) return;
@@ -2354,6 +2405,7 @@ async function publishEmergency(){
   } catch(e) { toast(e.message, 'error'); }
 }
 
+/** Push ann toast. */
 async function pushAnnToast(id){
   try {
     const d = await api('POST', `/admin/announcements/${id}/push`);
@@ -2361,9 +2413,11 @@ async function pushAnnToast(id){
   } catch(e) { toast(e.message, 'error'); }
 }
 
+/** Toggle ann. */
 async function toggleAnn(id){
   try{await api('POST',`/admin/announcements/${id}/toggle`);toast('Status updated.');await loadAnnouncements();}catch(e){toast(e.message,'error');}
 }
+/** Delete ann. */
 async function deleteAnn(id){
   try{await api('DELETE',`/admin/announcements/${id}`);toast('Deleted.','success');await loadAnnouncements();}catch(e){toast(e.message,'error');}
 }
@@ -2374,11 +2428,12 @@ let _editingTplId = null;
 let _tplCatFilter = 'all';
 let _tplPreviewTimer = null;
 
+/** Load templates. */
 async function loadTemplates(){
   try{
     const d = await api('GET','/admin/templates');
     _allTpl = d && d.templates ? d.templates : [];
-    document.getElementById('badge-templates').textContent = _allTpl.filter(t=>t.published).length;
+    document.getElementById('badge-templates').textContent = _allTpl.filter(/** Select t.published. */ t=>t.published).length;
     renderTemplates();
   }catch(e){
     const el=document.getElementById('templates-list');
@@ -2386,24 +2441,26 @@ async function loadTemplates(){
   }
 }
 
+/** Filter tpl category. */
 function filterTplCategory(cat, btn){
   _tplCatFilter = cat;
-  document.querySelectorAll('.tpl-cat-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tpl-cat-btn').forEach(/** Apply b.classList.remove to this entry. */ b=>b.classList.remove('active'));
   btn.classList.add('active');
   renderTemplates();
 }
 
+/** Render templates. */
 function renderTemplates(){
   const el = document.getElementById('templates-list');
   if(!el) return;
   const statusFilter = document.getElementById('tpl-status-filter')?.value || 'all';
   let list = _allTpl;
-  if(_tplCatFilter !== 'all') list = list.filter(t=>t.category===_tplCatFilter);
-  if(statusFilter === 'published') list = list.filter(t=>t.published);
-  if(statusFilter === 'draft') list = list.filter(t=>!t.published);
+  if(_tplCatFilter !== 'all') list = list.filter(/** Match t.category to tpl cat filter. */ t=>t.category===_tplCatFilter);
+  if(statusFilter === 'published') list = list.filter(/** Select t.published. */ t=>t.published);
+  if(statusFilter === 'draft') list = list.filter(/** Exclude t.published. */ t=>!t.published);
   if(!list.length){ el.innerHTML='<div class="empty">No templates found. Upload one to get started.</div>'; return; }
-  el.innerHTML=`<div class="tpl-grid">${list.map(t=>tplCard(t)).join('')}</div>`;
-  list.forEach(t=>{
+  el.innerHTML=`<div class="tpl-grid">${list.map(/** Compute tpl card. */ t=>tplCard(t)).join('')}</div>`;
+  list.forEach(/** Update frame.srcdoc from list. */ t=>{
     if(t.code && !t.preview_url){
       const frame = document.getElementById('tpl-frame-'+t.id);
       if(frame) frame.srcdoc = t.code;
@@ -2411,6 +2468,7 @@ function renderTemplates(){
   });
 }
 
+/** Compute tpl card. */
 function tplCard(t){
   const thumb = t.preview_url
     ? `<img class="tpl-card-thumb-img" src="${esc(t.preview_url)}" onerror="this.style.display='none'">`
@@ -2449,6 +2507,7 @@ function tplCard(t){
   </div>`;
 }
 
+/** Open tpl modal. */
 function openTplModal(){
   _editingTplId = null;
   document.getElementById('tpl-modal-title').textContent = 'Upload Template';
@@ -2464,12 +2523,14 @@ function openTplModal(){
   document.getElementById('tpl-preview-empty').style.display = 'flex';
   document.getElementById('tpl-preview-btn').style.display = 'none';
   document.getElementById('tpl-modal-backdrop').classList.add('open');
-  setTimeout(()=>document.getElementById('tpl-name').focus(),100);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('tpl-name').focus(),100);
 }
+/** Close tpl modal. */
 function closeTplModal(){ document.getElementById('tpl-modal-backdrop').classList.remove('open'); }
 
+/** Compute edit tpl. */
 function editTpl(id){
-  const t = _allTpl.find(x=>x.id===id);
+  const t = _allTpl.find(/** Match x.id to id. */ x=>x.id===id);
   if(!t) return;
   _editingTplId = id;
   document.getElementById('tpl-modal-title').textContent = 'Edit Template';
@@ -2489,11 +2550,13 @@ function editTpl(id){
   document.getElementById('tpl-modal-backdrop').classList.add('open');
 }
 
+/** Compute debounce tpl preview. */
 function debounceTplPreview(){
   clearTimeout(_tplPreviewTimer);
   _tplPreviewTimer = setTimeout(updateTplPreview, 600);
 }
 
+/** Update tpl preview. */
 function updateTplPreview(){
   const code = document.getElementById('tpl-code').value.trim();
   const frame = document.getElementById('tpl-preview-frame');
@@ -2503,6 +2566,7 @@ function updateTplPreview(){
   else { frame.srcdoc = ''; empty.style.display = 'flex'; previewBtn.style.display = 'none'; }
 }
 
+/** Open tpl full preview. */
 function openTplFullPreview(){
   const code = document.getElementById('tpl-code').value.trim();
   const name = document.getElementById('tpl-name').value.trim() || 'Template Preview';
@@ -2511,16 +2575,19 @@ function openTplFullPreview(){
   document.getElementById('tpl-fullpreview-frame').srcdoc = code;
   document.getElementById('tpl-fullpreview-backdrop').classList.add('open');
 }
+/** Close tpl full preview. */
 function closeTplFullPreview(){ document.getElementById('tpl-fullpreview-backdrop').classList.remove('open'); }
 
+/** Compute preview tpl. */
 function previewTpl(id){
-  const t = _allTpl.find(x=>x.id===id);
+  const t = _allTpl.find(/** Match x.id to id. */ x=>x.id===id);
   if(!t || !t.code){ toast('No code available for this template.','error'); return; }
   document.getElementById('tpl-fullpreview-title').textContent = t.name;
   document.getElementById('tpl-fullpreview-frame').srcdoc = t.code;
   document.getElementById('tpl-fullpreview-backdrop').classList.add('open');
 }
 
+/** Save tpl. */
 async function saveTpl(){
   const name = document.getElementById('tpl-name').value.trim();
   const code = document.getElementById('tpl-code').value.trim();
@@ -2542,16 +2609,19 @@ async function saveTpl(){
   }catch(e){ toast(e.message,'error'); }
 }
 
+/** Toggle tpl publish. */
 async function toggleTplPublish(id){
   try{ await api('POST',`/admin/templates/${id}/toggle-publish`); toast('Status updated.'); await loadTemplates(); }
   catch(e){ toast(e.message,'error'); }
 }
 
+/** Clone tpl. */
 async function cloneTpl(id){
   try{ await api('POST',`/admin/templates/${id}/clone`); toast('Template cloned as draft.','success'); await loadTemplates(); }
   catch(e){ toast(e.message,'error'); }
 }
 
+/** Delete tpl. */
 async function deleteTpl(id){
   try{ await api('DELETE',`/admin/templates/${id}`); toast('Deleted.','success'); await loadTemplates(); }
   catch(e){ toast(e.message,'error'); }
@@ -2562,12 +2632,13 @@ let _allStudioTpl = [];
 let _editingStudioTplId = null;
 let _studioTplDraft = null;
 
+/** Load studio templates. */
 async function loadStudioTemplates(){
   try{
     const d = await api('GET','/admin/studio-templates');
     _allStudioTpl = d && d.templates ? d.templates : [];
     const badge = document.getElementById('badge-studio-tpl');
-    if(badge) badge.textContent = _allStudioTpl.filter(t=>t.published).length;
+    if(badge) badge.textContent = _allStudioTpl.filter(/** Select t.published. */ t=>t.published).length;
     renderStudioTemplates();
   }catch(e){
     const el=document.getElementById('studio-templates-list');
@@ -2575,19 +2646,21 @@ async function loadStudioTemplates(){
   }
 }
 
+/** Render studio templates. */
 function renderStudioTemplates(){
   const el = document.getElementById('studio-templates-list');
   if(!el) return;
   if(!_allStudioTpl.length){ el.innerHTML='<div class="empty">No Studio templates yet.</div>'; return; }
-  StudioTypography.injectCustomFonts({customFonts:_allStudioTpl.flatMap(t=>t.document?.customFonts||[])});
+  StudioTypography.injectCustomFonts({customFonts:_allStudioTpl.flatMap(/** Complete _allStudioTpl.flatMap; select t.document.custom fonts or build a result tuple. */ t=>t.document?.customFonts||[])});
   el.innerHTML = `<div class="tpl-grid">${_allStudioTpl.map(studioTplCard).join('')}</div>`;
 }
 
+/** Compute studio tpl card. */
 function studioTplCard(t){
   const doc=t.document,first=doc?.pages?.[0];
   const thumb=first?`<div class="studio-admin-art" style="position:absolute;width:${first.width}px;height:${first.height}px;background:${esc(first.background||'#fff')};left:50%;top:50%;transform:translate(-50%,-50%) scale(${Math.min(280/first.width,230/first.height)});transform-origin:center">${StudioEditor.renderPageInner(StudioData.createDocumentFromTemplate({document:doc,images:t.images,text:t.text}).pages[0],{doc,preview:true})}</div>`:t.preview_url?`<img class="tpl-card-thumb-img" src="${esc(t.preview_url)}" alt="">`:'<div class="tpl-card-thumb-empty">Attach an editable design</div>';
-  const generated=Object.values(t.images||{}).some(image=>/generated/i.test(image.credit||''));
-  const imgCount=(t.document?.pages||[]).reduce((n,p)=>n+p.blocks.filter(b=>b.type==='image'&&b.src).length,0);
+  const generated=Object.values(t.images||{}).some(/** Test the text against this pattern. */ image=>/generated/i.test(image.credit||''));
+  const imgCount=(t.document?.pages||[]).reduce(/** Combine n and p.blocks.filter.length. */ (n,p)=>n+p.blocks.filter(/** Check b.type against image and select b.src. */ b=>b.type==='image'&&b.src).length,0);
   const pageCount = (t.document && t.document.pages && t.document.pages.length) || (t.pages||[]).length;
   return `<div class="tpl-card">
     <div class="tpl-card-thumb" onclick="editStudioTpl('${esc(t.id)}')">${thumb}</div>
@@ -2606,6 +2679,7 @@ function studioTplCard(t){
   </div>`;
 }
 
+/** Open studio tpl modal. */
 function openStudioTplModal(){
   _editingStudioTplId = null;
   _studioTplDraft = {
@@ -2628,8 +2702,9 @@ function openStudioTplModal(){
   document.getElementById('studio-tpl-modal-backdrop').classList.add('open');
 }
 
+/** Compute edit studio tpl. */
 function editStudioTpl(id){
-  const t = _allStudioTpl.find(x=>x.id===id);
+  const t = _allStudioTpl.find(/** Match x.id to id. */ x=>x.id===id);
   if(!t) return;
   _editingStudioTplId = id;
   _studioTplDraft = JSON.parse(JSON.stringify(t));
@@ -2639,10 +2714,12 @@ function editStudioTpl(id){
   document.getElementById('studio-tpl-modal-backdrop').classList.add('open');
 }
 
+/** Close studio tpl modal. */
 function closeStudioTplModal(){
   document.getElementById('studio-tpl-modal-backdrop').classList.remove('open');
 }
 
+/** Render studio tpl modal. */
 function renderStudioTplModal(){
   const d = _studioTplDraft;
   if(!d) return;
@@ -2662,9 +2739,9 @@ function renderStudioTplModal(){
 
   const pagesEl = document.getElementById('studio-tpl-pages');
   const presets = typeof StudioData !== 'undefined'
-    ? StudioData.PAGE_PRESETS.filter(p=>p.id).map(p=>`<option value="${p.id}" ${(d.pages||[]).some(pg=>pg.preset===p.id)?'':'disabled'}>${esc(p.label)}</option>`).join('')
+    ? StudioData.PAGE_PRESETS.filter(/** Select p.id. */ p=>p.id).map(/** Build the formatted text. */ p=>`<option value="${p.id}" ${(d.pages||[]).some(/** Match pg.preset to p.id. */ pg=>pg.preset===p.id)?'':'disabled'}>${esc(p.label)}</option>`).join('')
     : '';
-  pagesEl.innerHTML = (d.pages||[]).map((pg,i)=>`
+  pagesEl.innerHTML = (d.pages||[]).map(/** Build the formatted text. */ (pg,i)=>`
     <div class="studio-tpl-page-row">
       <input class="form-input" data-page-name="${i}" value="${esc(pg.name)}" placeholder="Page name"/>
       <span class="page-sub">Editable design page</span>
@@ -2679,8 +2756,8 @@ function renderStudioTplModal(){
   const slots = (d.document && d.document.pages && typeof StudioData.enumerateSlotsFromDoc === 'function')
     ? StudioData.enumerateSlotsFromDoc(d.document)
     : StudioData.enumerateTemplateSlots(d.pages, d.format);
-  const rows = slots.images.filter(s=>/^[a-z0-9_.:-]{1,80}$/i.test(s.slot)).map(function(s){
-    const cur = (d.images && d.images[s.slot]) || {src:d.document?.pages?.[s.pageIndex]?.blocks?.find(b=>b.id===s.blockId)?.src};
+  const rows = slots.images.filter(/** Test the text against this pattern. */ s=>/^[a-z0-9_.:-]{1,80}$/i.test(s.slot)).map(/** Build the formatted text. */ function(s){
+    const cur = (d.images && d.images[s.slot]) || {src:d.document?.pages?.[s.pageIndex]?.blocks?.find(/** Match b.id to s.block id. */ b=>b.id===s.blockId)?.src};
     const src = cur.src || '';
     return `<div class="studio-tpl-slot">
       <div class="studio-tpl-slot-head"><strong>${esc(s.label)}</strong><span>${esc(s.page)}</span></div>
@@ -2697,7 +2774,7 @@ function renderStudioTplModal(){
   slotsEl.innerHTML = rows || '<p class="page-sub">This layout has no image slots. Add pages with cover, photo, or gallery presets.</p>';
 
   const textEl = document.getElementById('studio-tpl-text-slots');
-  textEl.innerHTML = slots.text.slice(0, 8).map(function(s){
+  textEl.innerHTML = slots.text.slice(0, 8).map(/** Build the formatted text. */ function(s){
     const cur = (d.text && d.text[s.slot]) || {};
     return `<div class="form-group"><label>${esc(s.label)} <span style="color:var(--text-tertiary)">(${esc(s.page)})</span></label>
       <textarea class="form-input" rows="2" onchange="setStudioTplText('${esc(s.slot)}',this.value)">${esc(cur.text!=null?cur.text:(s.defaultText||''))}</textarea></div>`;
@@ -2725,6 +2802,7 @@ function renderStudioTplModal(){
   }
 }
 
+/** Add studio tpl page. */
 function addStudioTplPage(){
   collectStudioTplPages();
   if(!_studioTplDraft.pages) _studioTplDraft.pages = [];
@@ -2733,6 +2811,7 @@ function addStudioTplPage(){
   renderStudioTplModal();
 }
 
+/** Remove studio tpl page. */
 function removeStudioTplPage(i){
   collectStudioTplPages();
   _studioTplDraft.pages.splice(i, 1);
@@ -2740,9 +2819,10 @@ function removeStudioTplPage(i){
   renderStudioTplModal();
 }
 
+/** Collect studio tpl pages. */
 function collectStudioTplPages(){
-  if(_studioTplDraft){[['name','name'],['slug','slug'],['description','description'],['category','category'],['format','format'],['theme','theme']].forEach(([key,id])=>{const el=document.getElementById('studio-tpl-'+id);if(el)_studioTplDraft[key]=el.value;});}
-  document.querySelectorAll('[data-page-name]').forEach(function(inp){
+  if(_studioTplDraft){[['name','name'],['slug','slug'],['description','description'],['category','category'],['format','format'],['theme','theme']].forEach(/** Update _studioTplDraft.key from the current entry. */ ([key,id])=>{const el=document.getElementById('studio-tpl-'+id);if(el)_studioTplDraft[key]=el.value;});}
+  document.querySelectorAll('[data-page-name]').forEach(/** Update _studioTplDraft.pages.i.name, _studioTplDraft.pages.i.preset, _studioTplDraft.document.pages.i.name from document.querySelectorAll. */ function(inp){
     const i = parseInt(inp.getAttribute('data-page-name'), 10);
     const presetEl = document.querySelector('[data-page-preset="'+i+'"]');
     if(_studioTplDraft.pages[i]){
@@ -2753,21 +2833,25 @@ function collectStudioTplPages(){
   });
 }
 
+/** Set studio tpl credit. */
 function setStudioTplCredit(slot, credit){
   if(!_studioTplDraft.images) _studioTplDraft.images = {};
   if(!_studioTplDraft.images[slot]) _studioTplDraft.images[slot] = {};
   _studioTplDraft.images[slot].credit = credit;
 }
 
+/** Set studio tpl text. */
 function setStudioTplText(slot, text){
   if(!_studioTplDraft.text) _studioTplDraft.text = {};
   _studioTplDraft.text[slot] = { text: text };
 }
 
+/** Choose studio tpl library. */
 function chooseStudioTplLibrary(slot){
   const draft=_studioTplDraft;
-  MoreLibrary.open({category:'photos',onPick:async item=>{const file=await MoreLibrary.toFile(item);if(_studioTplDraft!==draft||!document.getElementById('studio-tpl-modal-backdrop').classList.contains('open'))throw new Error('The template changed. Choose the photograph again.');await uploadStudioTplSlot(slot,{files:[file],value:''},item);}});
+  MoreLibrary.open({category:'photos',onPick:/** Handle pick. */ async item=>{const file=await MoreLibrary.toFile(item);if(_studioTplDraft!==draft||!document.getElementById('studio-tpl-modal-backdrop').classList.contains('open'))throw new Error('The template changed. Choose the photograph again.');await uploadStudioTplSlot(slot,{files:[file],value:''},item);}});
 }
+/** Upload studio tpl slot. Performs a network request. */
 async function uploadStudioTplSlot(slot, input, libraryItem){
   const file = input.files && input.files[0];
   input.value = '';
@@ -2788,7 +2872,7 @@ async function uploadStudioTplSlot(slot, input, libraryItem){
     toast('Uploading…');
     const r = await fetch(API_BASE + '/admin/studio-templates/' + _editingStudioTplId + '/slot-image', {
       method: 'POST',
-      headers: Object.fromEntries(Object.entries(adminHeaders()).filter(([key])=>key!=='Content-Type')),
+      headers: Object.fromEntries(Object.entries(adminHeaders()).filter(/** Exclude key against Content-Type. */ ([key])=>key!=='Content-Type')),
       body: fd,
     });
     const data = await r.json();
@@ -2800,6 +2884,7 @@ async function uploadStudioTplSlot(slot, input, libraryItem){
   }catch(e){ toast(e.message,'error'); }
 }
 
+/** Save studio tpl. */
 async function saveStudioTpl(silent){
   collectStudioTplPages();
   const payload = {
@@ -2834,6 +2919,7 @@ async function saveStudioTpl(silent){
   }catch(e){ if(!silent) toast(e.message,'error'); }
 }
 
+/** Toggle studio tpl publish. */
 async function toggleStudioTplPublish(id){
   try{
     await api('POST', '/admin/studio-templates/' + id + '/toggle-publish');
@@ -2842,6 +2928,7 @@ async function toggleStudioTplPublish(id){
   }catch(e){ toast(e.message,'error'); }
 }
 
+/** Import studio tpl document. */
 function importStudioTplDocument(){
   collectStudioTplPages();
   const raw = (document.getElementById('studio-tpl-import-json')||{}).value;
@@ -2857,7 +2944,7 @@ function importStudioTplDocument(){
     return;
   }
   _studioTplDraft.document = doc;
-  _studioTplDraft.pages = doc.pages.map(function(p){ return { name: p.name || 'Page', preset: p.preset || null }; });
+  _studioTplDraft.pages = doc.pages.map(/** Build a result with name, preset. */ function(p){ return { name: p.name || 'Page', preset: p.preset || null }; });
   if(doc.format) _studioTplDraft.format = doc.format;
   if(doc.theme) _studioTplDraft.theme = doc.theme;
   _studioTplDraft.publication_mode='design';
@@ -2865,17 +2952,21 @@ function importStudioTplDocument(){
   renderStudioTplModal();
 }
 
+/** Open studio tpl editing copy. */
 async function openStudioTplEditingCopy(){
   try{const doc=StudioData.createDocumentFromTemplate({document:_studioTplDraft.document,images:_studioTplDraft.images,text:_studioTplDraft.text});const result=await api('POST','/files',{kind:'studio',name:(_studioTplDraft.name||'Template')+' · editing copy',data:doc});document.getElementById('studio-tpl-working-file').value=result.file.id;window.open('studio.html#file='+encodeURIComponent(result.file.id),'_blank','noopener');toast('Editing copy created. Save in Studio, then load it here.','success');}catch(error){toast(error.message,'error');}
 }
+/** Load studio tpl working file. */
 async function loadStudioTplWorkingFile(){
   collectStudioTplPages();
-  try{const id=document.getElementById('studio-tpl-working-file').value.trim();if(!id)throw new Error('Enter the Studio file ID first.');const result=await api('GET','/files/'+encodeURIComponent(id));const doc=result.file?.data?.canvas||result.file?.data;if(!doc||doc.product!=='studio'||!doc.pages?.length)throw new Error('This file is not a Studio design.');_studioTplDraft.document=doc;_studioTplDraft.pages=doc.pages.map(p=>({name:p.name||'Design'}));_studioTplDraft.images={};_studioTplDraft.text={};renderStudioTplModal();toast('Saved artwork loaded. Review and save the template.','success');}catch(error){toast(error.message,'error');}
+  try{const id=document.getElementById('studio-tpl-working-file').value.trim();if(!id)throw new Error('Enter the Studio file ID first.');const result=await api('GET','/files/'+encodeURIComponent(id));const doc=result.file?.data?.canvas||result.file?.data;if(!doc||doc.product!=='studio'||!doc.pages?.length)throw new Error('This file is not a Studio design.');_studioTplDraft.document=doc;_studioTplDraft.pages=doc.pages.map(/** Build a result with name. */ p=>({name:p.name||'Design'}));_studioTplDraft.images={};_studioTplDraft.text={};renderStudioTplModal();toast('Saved artwork loaded. Review and save the template.','success');}catch(error){toast(error.message,'error');}
 }
+/** Compute retire studio starters. */
 async function retireStudioStarters(){
   if(!await MoreDialog.confirm('Move templates from the old starter catalog to admin drafts? Their artwork and existing user projects stay intact. You can republish individual designs later.'))return;
   try{const result=await api('POST','/admin/studio-templates/retire-starters',{});await loadStudioTemplates();toast(result.unpublished+' old starters moved to drafts.','success');}catch(error){toast(error.message,'error');}
 }
+/** Send studio design templates. */
 async function sendStudioDesignTemplates(){
   if(!await MoreDialog.confirm('Import four photographic art templates as admin drafts? Existing designs stay unchanged. Review and publish each one when ready.'))return;
   try{
@@ -2883,18 +2974,19 @@ async function sendStudioDesignTemplates(){
     const data = await api('POST', '/admin/studio-templates/seed-designs', { publish: false });
     _allStudioTpl = data && data.templates ? data.templates : _allStudioTpl;
     const badge = document.getElementById('badge-studio-tpl');
-    if(badge) badge.textContent = _allStudioTpl.filter(t=>t.published).length;
+    if(badge) badge.textContent = _allStudioTpl.filter(/** Select t.published. */ t=>t.published).length;
     renderStudioTemplates();
     toast(data.message || 'Photo-art drafts imported.','success');
   }catch(e){ toast(e.message,'error'); }
 }
 
 // ═══════════ ADVERTISEMENTS ═══════════
+/** Load ads. */
 async function loadAds(){
   try{
     const d=await api('GET','/admin/advertisements');
     _allAds=d&&d.advertisements?d.advertisements:[];
-    document.getElementById('badge-ads').textContent=_allAds.filter(a=>a.active).length;
+    document.getElementById('badge-ads').textContent=_allAds.filter(/** Select a.active. */ a=>a.active).length;
     renderAds();
     renderDashAds();
     updateSlotCounts();
@@ -2904,11 +2996,12 @@ async function loadAds(){
   }
 }
 
+/** Render ads. */
 function renderAds(){
   const el=document.getElementById('ads-list');
   if(!_allAds.length){el.innerHTML='<div class="empty">No advertisements yet. Create one to get started.<br>Ads are displayed on the landing page in their assigned slot.</div>';return;}
   el.innerHTML=`<table class="table"><thead><tr><th>Name</th><th>Type</th><th>Slot</th><th>Status</th><th style="width:90px"></th></tr></thead><tbody>${
-    _allAds.map(a=>`<tr>
+    _allAds.map(/** Build the formatted text. */ a=>`<tr>
       <td style="font-weight:500">${esc(a.name)}</td>
       <td><span class="badge badge-gray">${esc(a.type)}</span></td>
       <td style="font-family:var(--mono);font-size:12px;color:var(--text-secondary)">${esc(a.slot||'mid')}</span></td>
@@ -2922,39 +3015,42 @@ function renderAds(){
   }</tbody></table>`;
 }
 
+/** Render dash ads. */
 function renderDashAds(){
   const el=document.getElementById('dash-ads-list');
   if(!el) return;
-  const list=_allAds.filter(a=>a.active).slice(0,4);
+  const list=_allAds.filter(/** Select a.active. */ a=>a.active).slice(0,4);
   if(!list.length){el.innerHTML='<div class="empty">No active advertisements.</div>';return;}
-  el.innerHTML=list.map(a=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+  el.innerHTML=list.map(/** Build the formatted text. */ a=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
     <span class="badge badge-gray">${esc(a.type)}</span>
     <span style="font-size:13px;font-weight:500">${esc(a.name)}</span>
     <span style="font-size:12px;color:var(--text-tertiary);font-family:var(--mono);margin-left:auto">${esc(a.slot||'mid')}</span>
   </div>`).join('');
 }
 
+/** Update slot counts. */
 function updateSlotCounts(){
   const slots=['readly-hero','top-banner','hero-media','post-hero','mid','between','pre-pricing'];
-  slots.forEach(s=>{
-    const count=_allAds.filter(a=>a.slot===s&&a.active).length;
+  slots.forEach(/** Update el.innerHTML from slots. */ s=>{
+    const count=_allAds.filter(/** Match a.slot to s and select a.active. */ a=>a.slot===s&&a.active).length;
     const el=document.getElementById('slot-count-'+s);
     if(el) el.innerHTML=count?`<span class="badge badge-green">${count} active</span>`:`<span style="color:var(--text-tertiary);font-size:12px">None</span>`;
   });
-  const readlyCount=_allAds.filter(a=>a.slot==='readly-hero'&&a.active).length;
+  const readlyCount=_allAds.filter(/** Check a.slot against readly-hero and select a.active. */ a=>a.slot==='readly-hero'&&a.active).length;
   const badge=document.getElementById('readly-hero-count');
   if(badge) badge.textContent=readlyCount?readlyCount+' active':'None';
 }
 
+/** Render readly hero preview. */
 function renderReadlyHeroPreview(){
   const el=document.getElementById('readly-hero-preview');
   if(!el) return;
-  const slides=_allAds.filter(a=>a.slot==='readly-hero'&&a.active&&a.image_url);
+  const slides=_allAds.filter(/** Check a.slot against readly-hero and select a.active and select a.image url. */ a=>a.slot==='readly-hero'&&a.active&&a.image_url);
   if(!slides.length){
     el.innerHTML='<div class="empty" style="padding:12px 0">No Readly carousel slides yet. Click <strong>Add Readly slide</strong> to upload banner images.</div>';
     return;
   }
-  el.innerHTML=slides.map(a=>{
+  el.innerHTML=slides.map(/** Build the formatted text. */ a=>{
     const cat=a.category?`<span class="badge badge-gray" style="position:absolute;top:6px;left:6px;font-size:10px">${esc(a.category)}</span>`:'';
     return `<div style="position:relative;width:120px;flex-shrink:0">
       ${cat}
@@ -2964,6 +3060,7 @@ function renderReadlyHeroPreview(){
   }).join('');
 }
 
+/** Update ad banner preview. */
 function updateAdBannerPreview(){
   const url=document.getElementById('ad-banner-img')?.value.trim()||'';
   const wrap=document.getElementById('ad-banner-preview');
@@ -2978,6 +3075,7 @@ function updateAdBannerPreview(){
   }
 }
 
+/** Upload ad banner image. Returns url from j. Performs a network request. */
 async function uploadAdBannerImage(file){
   const status=document.getElementById('ad-banner-upload-status');
   if(status) status.textContent='Uploading…';
@@ -2992,7 +3090,7 @@ async function uploadAdBannerImage(file){
     if(status) status.textContent='';
     throw new Error('Cannot reach server — is more running?');
   }
-  const j=await r.json().catch(()=>({}));
+  const j=await r.json().catch(/** Handle a rejected upload ad banner image operation. */ ()=>({}));
   if(!r.ok) throw new Error(j.error||'Upload failed');
   if(status) status.textContent='Uploaded';
   setServerOffline(false);
@@ -3000,7 +3098,7 @@ async function uploadAdBannerImage(file){
   return j.url;
 }
 
-document.getElementById('ad-video-file')?.addEventListener('change',async function(){
+document.getElementById('ad-video-file')?.addEventListener('change',/** Handle change for document.getElementById; run document.getElementById and uploadAdBannerImage. */ async function(){
   const file=this.files?.[0];
   this.value='';
   if(!file) return;
@@ -3015,7 +3113,7 @@ document.getElementById('ad-video-file')?.addEventListener('change',async functi
   }
 });
 
-document.getElementById('ad-banner-file')?.addEventListener('change',async function(){
+document.getElementById('ad-banner-file')?.addEventListener('change',/** Handle change for document.getElementById; run document.getElementById and uploadAdBannerImage. */ async function(){
   const file=this.files?.[0];
   this.value='';
   if(!file) return;
@@ -3033,11 +3131,12 @@ document.getElementById('ad-banner-file')?.addEventListener('change',async funct
 
 // AD TYPE
 let _currentAdType='banner';
+/** Select ad type. */
 function selectAdType(type, btn){
   _currentAdType=type;
-  document.querySelectorAll('#ad-type-grid .type-btn').forEach(b=>b.classList.remove('selected'));
+  document.querySelectorAll('#ad-type-grid .type-btn').forEach(/** Apply b.classList.remove to this entry. */ b=>b.classList.remove('selected'));
   btn.classList.add('selected');
-  ['banner','video','inline','cards'].forEach(t=>{
+  ['banner','video','inline','cards'].forEach(/** Update document.getElementById.style.display from the current entry. */ t=>{
     document.getElementById('ad-fields-'+t).style.display=t===type?'block':'none';
   });
   if(type==='cards') initAdCards();
@@ -3052,6 +3151,7 @@ const SLOT_DESCS={
   'between':'Between the features section and testimonials.',
   'pre-pricing':'Above the pricing cards section.',
 };
+/** Update slot desc. */
 function updateSlotDesc(){
   const slot=document.getElementById('ad-slot').value;
   document.getElementById('slot-desc').textContent=SLOT_DESCS[slot]||'';
@@ -3059,10 +3159,12 @@ function updateSlotDesc(){
 
 // CARDS builder
 let _cardCount=0;
+/** Initialize ad cards. */
 function initAdCards(){
   _adCards=[];_cardCount=0;
   document.getElementById('ad-cards-list').innerHTML='';
 }
+/** Add ad card. */
 function addAdCard(){
   if(_adCards.length>=4){toast('Maximum 4 cards per ad.','error');return;}
   const idx=_cardCount++;
@@ -3083,22 +3185,25 @@ function addAdCard(){
   document.getElementById('ad-cards-list').appendChild(div);
   if(_adCards.length>=4) document.getElementById('add-card-btn').disabled=true;
 }
+/** Remove card. */
 function removeCard(idx){
-  _adCards=_adCards.filter(c=>c.idx!==idx);
+  _adCards=_adCards.filter(/** Exclude matching c.idx and idx. */ c=>c.idx!==idx);
   const el=document.getElementById('ad-card-'+idx);
   if(el) el.remove();
   document.getElementById('add-card-btn').disabled=false;
 }
+/** Collect cards. Returns a derived array. */
 function collectCards(){
-  return _adCards.map(c=>({
+  return _adCards.map(/** Build a result with sponsor, title, description, image_url, link_url. */ c=>({
     sponsor:document.getElementById('card-'+c.idx+'-sponsor')?.value.trim()||'',
     title:document.getElementById('card-'+c.idx+'-title')?.value.trim()||'',
     description:document.getElementById('card-'+c.idx+'-desc')?.value.trim()||'',
     image_url:document.getElementById('card-'+c.idx+'-img')?.value.trim()||'',
     link_url:document.getElementById('card-'+c.idx+'-link')?.value.trim()||'',
-  })).filter(c=>c.title);
+  })).filter(/** Select c.title. */ c=>c.title);
 }
 
+/** Open ad modal. */
 function openAdModal(){
   _editingAdId=null;_adCards=[];_cardCount=0;
   document.getElementById('ad-modal-title').textContent='New advertisement';
@@ -3127,8 +3232,9 @@ function openAdModal(){
   selectAdType('banner',document.querySelector('[data-type="banner"]'));
   updateSlotDesc();
   document.getElementById('ad-modal-backdrop').classList.add('open');
-  setTimeout(()=>document.getElementById('ad-name').focus(),100);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('ad-name').focus(),100);
 }
+/** Open ad modal readly. */
 function openAdModalReadly(){
   openAdModal();
   document.getElementById('ad-slot').value='readly-hero';
@@ -3136,8 +3242,10 @@ function openAdModalReadly(){
   document.getElementById('ad-banner-category').value='magazine';
   updateSlotDesc();
 }
+/** Close ad modal. */
 function closeAdModal(){document.getElementById('ad-modal-backdrop').classList.remove('open')}
 
+/** Compute edit ad. */
 function editAd(a){
   _editingAdId=a.id;
   document.getElementById('ad-modal-title').textContent='Edit advertisement';
@@ -3171,12 +3279,12 @@ function editAd(a){
   } else if(a.type==='cards' && a.cards){
     _adCards=[];_cardCount=0;
     document.getElementById('ad-cards-list').innerHTML='';
-    a.cards.forEach(()=>addAdCard());
+    a.cards.forEach(/** Apply addAdCard to this entry. */ ()=>addAdCard());
     // fill in values
-    _adCards.forEach((c,i)=>{
+    _adCards.forEach(/** Apply forEach to this entry. */ (c,i)=>{
       const card=a.cards[i];
       if(!card) return;
-      ['sponsor','title','desc','img','link'].forEach(f=>{
+      ['sponsor','title','desc','img','link'].forEach(/** Update el.value from the current entry. */ f=>{
         const keys={sponsor:'sponsor',title:'title',desc:'description',img:'image_url',link:'link_url'};
         const el=document.getElementById('card-'+c.idx+'-'+f);
         if(el) el.value=card[keys[f]]||'';
@@ -3187,6 +3295,7 @@ function editAd(a){
   document.getElementById('ad-modal-backdrop').classList.add('open');
 }
 
+/** Save ad. */
 async function saveAd(){
   const name=document.getElementById('ad-name').value.trim();
   if(!name){toast('Internal name is required.','error');return;}
@@ -3230,18 +3339,22 @@ async function saveAd(){
   }catch(e){toast(e.message,'error');}
 }
 
+/** Toggle ad. */
 async function toggleAd(id){
   try{await api('POST',`/admin/advertisements/${id}/toggle`);toast('Status updated.');await loadAds();}catch(e){toast(e.message,'error');}
 }
+/** Delete ad. */
 async function deleteAd(id){
   try{await api('DELETE',`/admin/advertisements/${id}`);toast('Deleted.','success');await loadAds();}catch(e){toast(e.message,'error');}
 }
 
 // ═══════════ SECURITY ═══════════
+/** Load security page. */
 async function loadSecurityPage(){
   await Promise.allSettled([loadAuditLog(),loadAdminSessions(),loadApiKeys(),load2faStatus()]);
 }
 
+/** Load audit log. */
 async function loadAuditLog(){
   const tbody=document.getElementById('audit-log-body');
   if(!tbody) return;
@@ -3251,7 +3364,7 @@ async function loadAuditLog(){
     const d=await api('GET','/admin/security/audit-log'+qs);
     const rows=d.entries||[];
     if(!rows.length){tbody.innerHTML='<tr><td colspan="5" class="empty">No entries</td></tr>';return;}
-    tbody.innerHTML=rows.map(e=>{
+    tbody.innerHTML=rows.map(/** Build the formatted text. */ e=>{
       const lvl=e.level==='BLOCK'?'badge-red':e.level==='WARN'?'badge-amber':'badge-gray';
       const ts=e.ts?new Date(e.ts).toLocaleString():'';
       return `<tr><td style="font-size:11px;white-space:nowrap">${esc(ts)}</td><td><span class="badge ${lvl}">${esc(e.level)}</span></td><td style="font-family:var(--mono);font-size:11px">${esc(e.ip||'')}</td><td>${esc(String(e.layer||''))}</td><td style="font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis">${esc(e.message||'')}</td></tr>`;
@@ -3259,6 +3372,7 @@ async function loadAuditLog(){
   }catch(err){tbody.innerHTML=`<tr><td colspan="5" class="empty">${esc(err.message)}</td></tr>`;}
 }
 
+/** Load admin sessions. */
 async function loadAdminSessions(){
   const tbody=document.getElementById('admin-sessions-body');
   if(!tbody) return;
@@ -3266,7 +3380,7 @@ async function loadAdminSessions(){
     const d=await api('GET','/admin/security/sessions');
     const rows=d.sessions||[];
     if(!rows.length){tbody.innerHTML='<tr><td colspan="4" class="empty">No active admin sessions</td></tr>';return;}
-    tbody.innerHTML=rows.map(s=>{
+    tbody.innerHTML=rows.map(/** Build the formatted text. */ s=>{
       const active=s.last_active_at?new Date(s.last_active_at.replace(' ','T')+'Z').toLocaleString():'';
       const cur=s.is_current?' <span class="badge badge-blue">current</span>':'';
       const btn=s.is_current?'':`<button class="btn btn-subtle" style="font-size:11px;padding:3px 8px" onclick="revokeSession('${s.id}')">Revoke</button>`;
@@ -3275,17 +3389,20 @@ async function loadAdminSessions(){
   }catch(err){tbody.innerHTML=`<tr><td colspan="4" class="empty">${esc(err.message)}</td></tr>`;}
 }
 
+/** Revoke session. */
 async function revokeSession(id){
   try{await api('DELETE','/admin/security/sessions/'+id);toast('Session revoked','success');loadAdminSessions();}
   catch(e){toast(e.message,'error');}
 }
 
+/** Revoke other sessions. */
 async function revokeOtherSessions(){
   if(!await MoreDialog.confirm('Revoke all other admin sessions?')) return;
   try{await api('POST','/admin/security/sessions/revoke-others');toast('Other sessions revoked','success');loadAdminSessions();}
   catch(e){toast(e.message,'error');}
 }
 
+/** Load api keys. */
 async function loadApiKeys(){
   const tbody=document.getElementById('api-keys-body');
   if(!tbody||!(_adminPermissions&&_adminPermissions.canManageApiKeys)) return;
@@ -3293,7 +3410,7 @@ async function loadApiKeys(){
     const d=await api('GET','/admin/security/api-keys');
     const rows=d.keys||[];
     if(!rows.length){tbody.innerHTML='<tr><td colspan="4" class="empty">No API keys</td></tr>';return;}
-    tbody.innerHTML=rows.map(k=>{
+    tbody.innerHTML=rows.map(/** Build the formatted text. */ k=>{
       const used=k.last_used_at?new Date(k.last_used_at.replace(' ','T')+'Z').toLocaleString():'Never';
       const revoked=k.revoked_at?` <span class="badge badge-red">revoked</span>`:'';
       return `<tr><td>${esc(k.label)}${revoked}</td><td style="font-family:var(--mono);font-size:11px">${esc(k.key_prefix)}</td><td style="font-size:11px">${esc(used)}</td><td>${k.revoked_at?'':`<button class="btn btn-danger" style="font-size:11px;padding:3px 8px" onclick="revokeApiKey('${k.id}')">Revoke</button>`}</td></tr>`;
@@ -3301,6 +3418,7 @@ async function loadApiKeys(){
   }catch(err){tbody.innerHTML=`<tr><td colspan="4" class="empty">${esc(err.message)}</td></tr>`;}
 }
 
+/** Create api key. */
 async function createApiKey(){
   const label=await MoreDialog.prompt('Label for this API key:','CI script');
   if(label===null) return;
@@ -3311,12 +3429,14 @@ async function createApiKey(){
   }catch(e){toast(e.message,'error');}
 }
 
+/** Revoke api key. */
 async function revokeApiKey(id){
   if(!await MoreDialog.confirm('Revoke this API key?')) return;
   try{await api('DELETE','/admin/security/api-keys/'+id);toast('Key revoked','success');loadApiKeys();}
   catch(e){toast(e.message,'error');}
 }
 
+/** Compute load2fa status. */
 async function load2faStatus(){
   const line=document.getElementById('twofa-status-line');
   if(!line||!(_adminPermissions&&_adminPermissions.canManage2fa)) return;
@@ -3328,6 +3448,7 @@ async function load2faStatus(){
   }catch(e){line.textContent=e.message;}
 }
 
+/** Compute setup2fa. */
 async function setup2fa(){
   try{
     const d=await api('POST','/admin/security/2fa/setup');
@@ -3337,6 +3458,7 @@ async function setup2fa(){
   }catch(e){toast(e.message,'error');}
 }
 
+/** Compute enable2fa. */
 async function enable2fa(){
   const code=document.getElementById('twofa-enable-code').value.trim();
   if(!code){toast('Enter verification code','error');return;}
@@ -3348,6 +3470,7 @@ async function enable2fa(){
   }catch(e){toast(e.message,'error');}
 }
 
+/** Compute disable2fa. */
 async function disable2fa(){
   const code=await MoreDialog.prompt('Enter your current TOTP code to disable 2FA:');
   if(!code) return;
@@ -3365,10 +3488,11 @@ let _selectedUserIds = new Set();
 let _inactiveUserIds = new Set();
 const USER_TAG_OPTIONS = ['beta', 'enterprise', 'churn-risk', 'vip', 'trial', 'partner'];
 
+/** Compute switch users tab. */
 function switchUsersTab(tab, el) {
-  document.querySelectorAll('.users-tabs .dash-preset').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.users-tabs .dash-preset').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
   if (el) el.classList.add('active');
-  ['all', 'registration', 'recovery', 'inactive'].forEach(t => {
+  ['all', 'registration', 'recovery', 'inactive'].forEach(/** Update panel.style.display from the current entry. */ t => {
     const panel = document.getElementById('users-panel-' + t);
     if (panel) panel.style.display = t === tab ? '' : 'none';
   });
@@ -3377,21 +3501,24 @@ function switchUsersTab(tab, el) {
   if (tab === 'inactive') loadInactiveUsers();
 }
 
+/** Toggle user select. */
 function toggleUserSelect(id, checked) {
   if (checked) _selectedUserIds.add(id);
   else _selectedUserIds.delete(id);
   updateBulkBar();
 }
 
+/** Toggle all users. */
 function toggleAllUsers(checked) {
-  _allUsers.forEach(u => {
+  _allUsers.forEach(/** Apply _selectedUserIds.add and _selectedUserIds.delete to this entry. */ u => {
     if (checked) _selectedUserIds.add(u.id);
     else _selectedUserIds.delete(u.id);
   });
-  document.querySelectorAll('.user-bulk-cb').forEach(cb => { cb.checked = checked; });
+  document.querySelectorAll('.user-bulk-cb').forEach(/** Update cb.checked from document.querySelectorAll. */ cb => { cb.checked = checked; });
   updateBulkBar();
 }
 
+/** Update bulk bar. */
 function updateBulkBar() {
   const bar = document.getElementById('bulk-bar');
   const n = _selectedUserIds.size;
@@ -3400,14 +3527,16 @@ function updateBulkBar() {
   if (lbl) lbl.textContent = n + ' selected';
 }
 
+/** Clear bulk selection. */
 function clearBulkSelection() {
   _selectedUserIds.clear();
-  document.querySelectorAll('.user-bulk-cb').forEach(async cb => { cb.checked = false; });
+  document.querySelectorAll('.user-bulk-cb').forEach(/** Update cb.checked from document.querySelectorAll. */ async cb => { cb.checked = false; });
   const allCb = document.getElementById('users-select-all');
   if (allCb) allCb.checked = false;
   updateBulkBar();
 }
 
+/** Compute bulk action. */
 async function bulkAction(action) {
   const ids = [..._selectedUserIds];
   if (!ids.length) { toast('Select users first', 'error'); return; }
@@ -3422,6 +3551,7 @@ async function bulkAction(action) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Format storage. */
 function formatStorage(bytes) {
   const b = Number(bytes) || 0;
   if (b < 1024) return b + ' B';
@@ -3430,6 +3560,7 @@ function formatStorage(bytes) {
   return (b / 1073741824).toFixed(2) + ' GB';
 }
 
+/** Load registration panel. */
 async function loadRegistrationPanel() {
   try {
     const d = await api('GET', '/admin/platform/registration');
@@ -3444,7 +3575,7 @@ async function loadRegistrationPanel() {
       tbody.innerHTML = '<tr><td colspan="4" class="empty">No invite codes yet.</td></tr>';
       return;
     }
-    tbody.innerHTML = rows.map(c => `<tr>
+    tbody.innerHTML = rows.map(/** Build the formatted text. */ c => `<tr>
       <td><code style="font-size:12px">${esc(c.code)}</code>${c.revoked_at ? ' <span class="badge badge-red">revoked</span>' : ''}</td>
       <td>${esc(c.label || '—')}</td>
       <td>${c.uses}/${c.max_uses || '∞'}</td>
@@ -3453,6 +3584,7 @@ async function loadRegistrationPanel() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Save registration settings. */
 async function saveRegistrationSettings() {
   try {
     await api('PATCH', '/admin/platform/registration', {
@@ -3464,6 +3596,7 @@ async function saveRegistrationSettings() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Create invite code. */
 async function createInviteCode() {
   const label = await MoreDialog.prompt('Label for this invite code (optional):', 'Beta invite');
   if (label === null) return;
@@ -3474,6 +3607,7 @@ async function createInviteCode() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Revoke invite code. */
 async function revokeInviteCode(id) {
   if (!await MoreDialog.confirm('Revoke this invite code?')) return;
   try {
@@ -3482,6 +3616,7 @@ async function revokeInviteCode(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load recovery queue. */
 async function loadRecoveryQueue() {
   const el = document.getElementById('recovery-queue-list');
   try {
@@ -3492,7 +3627,7 @@ async function loadRecoveryQueue() {
       return;
     }
     el.innerHTML = `<table class="table"><thead><tr><th>Email</th><th>Reason</th><th>Submitted</th><th></th></tr></thead><tbody>${
-      rows.map(r => `<tr>
+      rows.map(/** Build the formatted text. */ r => `<tr>
         <td>${esc(r.email)}</td>
         <td style="font-size:12px;max-width:240px">${esc(r.reason || '—')}</td>
         <td style="font-size:11px;color:var(--text-tertiary)">${r.created_at ? new Date(r.created_at.replace(' ','T')+'Z').toLocaleString() : ''}</td>
@@ -3507,6 +3642,7 @@ async function loadRecoveryQueue() {
   }
 }
 
+/** Compute review recovery. */
 async function reviewRecovery(id, action) {
   const note = action === 'reject' ? await MoreDialog.prompt('Rejection note (optional):') : '';
   try {
@@ -3516,6 +3652,7 @@ async function reviewRecovery(id, action) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load inactive users. */
 async function loadInactiveUsers() {
   const el = document.getElementById('inactive-users-list');
   const days = parseInt(document.getElementById('inactive-days').value || '90', 10);
@@ -3532,7 +3669,7 @@ async function loadInactiveUsers() {
     el.innerHTML = `<table class="table"><thead><tr>
       <th><input type="checkbox" id="inactive-select-all" onchange="toggleInactiveAll(this.checked)"></th>
       <th>User</th><th>Plan</th><th>Last active</th>
-    </tr></thead><tbody>${rows.map(u => `<tr>
+    </tr></thead><tbody>${rows.map(/** Build the formatted text. */ u => `<tr>
       <td><input type="checkbox" class="inactive-cb" data-id="${u.id}" onchange="toggleInactiveSelect('${u.id}',this.checked)"></td>
       <td><div style="font-weight:500">${esc(u.name || '—')}</div><div style="font-size:12px;color:var(--text-tertiary)">${esc(u.email)}</div></td>
       <td>${esc(u.plan || 'free')}</td>
@@ -3543,18 +3680,21 @@ async function loadInactiveUsers() {
   }
 }
 
+/** Toggle inactive select. */
 function toggleInactiveSelect(id, checked) {
   if (checked) _inactiveUserIds.add(id);
   else _inactiveUserIds.delete(id);
 }
 
+/** Toggle inactive all. */
 function toggleInactiveAll(checked) {
-  document.querySelectorAll('.inactive-cb').forEach(async cb => {
+  document.querySelectorAll('.inactive-cb').forEach(/** Update cb.checked from document.querySelectorAll. */ async cb => {
     cb.checked = checked;
     toggleInactiveSelect(cb.dataset.id, checked);
   });
 }
 
+/** Compute inactive cleanup. */
 async function inactiveCleanup(action) {
   const ids = [..._inactiveUserIds];
   if (!ids.length) { toast('Select inactive users first', 'error'); return; }
@@ -3568,26 +3708,30 @@ async function inactiveCleanup(action) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Render user tags. Returns the result of USER_TAG_OPTIONS.map.join. */
 function renderUserTags(tags, userId) {
-  const current = new Set((tags || []).map(t => String(t).toLowerCase()));
-  return USER_TAG_OPTIONS.map(t => `
+  const current = new Set((tags || []).map(/** Convert to lower case. */ t => String(t).toLowerCase()));
+  return USER_TAG_OPTIONS.map(/** Build the formatted text. */ t => `
     <label class="form-check" style="margin-right:10px">
       <input type="checkbox" class="ud-tag" data-tag="${t}" ${current.has(t) ? 'checked' : ''}> ${t}
     </label>`).join('');
 }
 
+/** Collect user tags. Returns the result of map. */
 function collectUserTags() {
-  return [...document.querySelectorAll('.ud-tag:checked')].map(cb => cb.dataset.tag);
+  return [...document.querySelectorAll('.ud-tag:checked')].map(/** Select cb.dataset.tag. */ cb => cb.dataset.tag);
 }
 
 // ═══════════ USERS (continued) ═══════════
 
+/** Compute login badge. */
 function loginBadge(method) {
   const m = (method || 'magic').toLowerCase();
   const labels = { password: 'Password', google: 'Google', magic: 'Magic link' };
   return `<span class="login-badge login-badge--${m}">${labels[m] || m}</span>`;
 }
 
+/** Export users csv. Performs a network request. */
 async function exportUsersCsv() {
   try {
     const r = await fetch(API_BASE + '/admin/users/export', { headers: adminHeaders() });
@@ -3601,14 +3745,17 @@ async function exportUsersCsv() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Open merge users modal. */
 function openMergeUsersModal() {
   document.getElementById('merge-keep-id').value = _drawerUserId || '';
   document.getElementById('merge-away-id').value = '';
   document.getElementById('merge-users-backdrop').classList.add('open');
 }
+/** Close merge users modal. */
 function closeMergeUsersModal() {
   document.getElementById('merge-users-backdrop').classList.remove('open');
 }
+/** Compute submit merge users. */
 async function submitMergeUsers() {
   const keep_id = document.getElementById('merge-keep-id').value.trim();
   const merge_id = document.getElementById('merge-away-id').value.trim();
@@ -3622,6 +3769,7 @@ async function submitMergeUsers() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load users. */
 async function loadUsers() {
   const el = document.getElementById('users-list');
   const q = document.getElementById('users-search')?.value?.trim() || '';
@@ -3644,14 +3792,14 @@ async function loadUsers() {
     el.innerHTML = `<table class="table users-table"><thead><tr>
       <th style="width:36px"><input type="checkbox" id="users-select-all" onchange="toggleAllUsers(this.checked)" onclick="event.stopPropagation()"></th>
       <th>User</th><th>Plan</th><th>Tags</th><th>Role</th><th>Status</th><th>Joined</th>
-    </tr></thead><tbody>${_allUsers.map(u => `<tr onclick="openUserDrawer('${u.id}')">
+    </tr></thead><tbody>${_allUsers.map(/** Build the formatted text. */ u => `<tr onclick="openUserDrawer('${u.id}')">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="user-bulk-cb" data-id="${u.id}" ${ _selectedUserIds.has(u.id)?'checked':''} onchange="toggleUserSelect('${u.id}',this.checked)"></td>
       <td>
         <div style="font-weight:500">${esc(u.name || '—')}</div>
         <div style="font-size:12px;color:var(--text-tertiary)">${esc(u.email)}</div>
       </td>
       <td><span class="badge badge-blue">${esc(u.plan || 'free')}</span></td>
-      <td style="font-size:11px">${(u.tags||[]).map(t=>`<span class="badge badge-gray" style="margin:1px">${esc(t)}</span>`).join('') || '—'}</td>
+      <td style="font-size:11px">${(u.tags||[]).map(/** Build the formatted text. */ t=>`<span class="badge badge-gray" style="margin:1px">${esc(t)}</span>`).join('') || '—'}</td>
       <td>${esc(u.role || 'member')}</td>
       <td>${u.suspended ? '<span class="badge badge-red">Suspended</span>' : (u.email_verified ? '<span class="badge badge-green">Verified</span>' : '<span class="badge badge-amber">Unverified</span>')}</td>
       <td style="font-size:12px;color:var(--text-tertiary)">${u.created_at ? new Date(u.created_at.replace(' ','T')+'Z').toLocaleDateString() : ''}</td>
@@ -3662,11 +3810,13 @@ async function loadUsers() {
   }
 }
 
+/** Close user drawer. */
 function closeUserDrawer() {
   document.getElementById('user-drawer-backdrop').classList.remove('open');
   _drawerUserId = null;
 }
 
+/** Open user drawer. */
 async function openUserDrawer(id) {
   _drawerUserId = id;
   const body = document.getElementById('user-drawer-body');
@@ -3676,7 +3826,7 @@ async function openUserDrawer(id) {
   try {
     const [d, activity] = await Promise.all([
       api('GET', '/admin/users/' + id),
-      api('GET', '/admin/users/' + id + '/activity').catch(() => ({ events: [] })),
+      api('GET', '/admin/users/' + id + '/activity').catch(/** Handle a rejected open user drawer operation. */ () => ({ events: [] })),
     ]);
     const u = d.user;
     const st = d.stats || {};
@@ -3744,20 +3894,21 @@ async function openUserDrawer(id) {
       </div>
 
       ${(activity.events||[]).length ? `<div style="margin-top:16px"><div class="form-label">Activity timeline</div>
-        ${activity.events.map(ev => `<div class="metric-row">
+        ${activity.events.map(/** Build the formatted text. */ ev => `<div class="metric-row">
           <span><span class="badge badge-gray" style="margin-right:6px">${esc(ev.type)}</span>${esc(ev.label || '')}</span>
           <span style="font-size:11px;color:var(--text-tertiary)">${ev.at ? new Date(ev.at.replace(' ','T')+'Z').toLocaleString() : ''}</span>
         </div>`).join('')}
       </div>` : ''}
 
-      ${(d.files||[]).length ? `<div style="margin-top:16px"><div class="form-label">Recent files</div>${d.files.map(f=>`<div class="metric-row"><span>${esc(f.name)}</span><span style="font-size:11px;color:var(--text-tertiary)">${f.updated_at?new Date(f.updated_at.replace(' ','T')+'Z').toLocaleDateString():''}</span></div>`).join('')}</div>` : ''}
-      ${(d.teams||[]).length ? `<div style="margin-top:12px"><div class="form-label">Teams</div>${d.teams.map(t=>`<div class="metric-row"><span>${esc(t.name)}</span><span class="badge badge-gray">${esc(t.role)}</span></div>`).join('')}</div>` : ''}
+      ${(d.files||[]).length ? `<div style="margin-top:16px"><div class="form-label">Recent files</div>${d.files.map(/** Build the formatted text. */ f=>`<div class="metric-row"><span>${esc(f.name)}</span><span style="font-size:11px;color:var(--text-tertiary)">${f.updated_at?new Date(f.updated_at.replace(' ','T')+'Z').toLocaleDateString():''}</span></div>`).join('')}</div>` : ''}
+      ${(d.teams||[]).length ? `<div style="margin-top:12px"><div class="form-label">Teams</div>${d.teams.map(/** Build the formatted text. */ t=>`<div class="metric-row"><span>${esc(t.name)}</span><span class="badge badge-gray">${esc(t.role)}</span></div>`).join('')}</div>` : ''}
     `;
   } catch (e) {
     body.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
   }
 }
 
+/** Save user drawer. */
 async function saveUserDrawer(id) {
   try {
     const quotaRaw = document.getElementById('ud-quota').value.trim();
@@ -3775,9 +3926,10 @@ async function saveUserDrawer(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Compute user action. Performs a network request. */
 async function userAction(id, action) {
   if (action === 'gdpr-delete') {
-    askDelete('Permanently delete this user?', 'All files, sessions, and data will be removed. This cannot be undone.', async () => {
+    askDelete('Permanently delete this user?', 'All files, sessions, and data will be removed. This cannot be undone.', /** Complete askDelete; run api and toast. */ async () => {
       try {
         await api('DELETE', '/admin/users/' + id + '/gdpr');
         toast('User deleted', 'success');
@@ -3830,27 +3982,32 @@ async function userAction(id, action) {
 
 // ── CONFIRM ──
 let _confirmCb=null;
+/** Compute ask delete. */
 function askDelete(title,sub,cb){
   _confirmCb=cb;
   document.getElementById('confirm-title').textContent=title;
   document.getElementById('confirm-sub').textContent=sub;
-  document.getElementById('confirm-ok').onclick=()=>{closeConfirm();if(_confirmCb)_confirmCb();};
+  document.getElementById('confirm-ok').onclick=/** Compute document.get element by id.onclick. */ ()=>{closeConfirm();if(_confirmCb)_confirmCb();};
   document.getElementById('confirm-backdrop').classList.add('open');
 }
+/** Close confirm. */
 function closeConfirm(){document.getElementById('confirm-backdrop').classList.remove('open')}
 
 // ── BACKDROP CLICK ──
+/** Handle backdrop click. */
 function handleBackdropClick(e,id){if(e.target===document.getElementById(id)) document.getElementById(id).classList.remove('open')}
 
 // ═══════════ TEAMS ═══════════
 let _drawerTeamId = null;
 let _allTeams = [];
 
+/** Compute team status badge. */
 function teamStatusBadge(t) {
   if (t.suspended) return '<span class="badge badge-red">Suspended</span>';
   return '<span class="badge badge-green">Active</span>';
 }
 
+/** Compute invite status badge. */
 function inviteStatusBadge(status) {
   const map = {
     pending: 'badge-amber',
@@ -3861,20 +4018,23 @@ function inviteStatusBadge(status) {
   return `<span class="badge ${map[status] || 'badge-gray'}">${esc(status)}</span>`;
 }
 
+/** Render team feature flags. Returns the result of keys.map.join. */
 function renderTeamFeatureFlags(flags) {
   const keys = ['deploy', 'comments', 'sharing', 'templates'];
-  return keys.map(k => `
+  return keys.map(/** Build the formatted text. */ k => `
     <label class="form-check" style="margin-right:10px">
       <input type="checkbox" class="td-flag" data-flag="${k}" ${flags && flags[k] !== false ? 'checked' : ''}> ${k}
     </label>`).join('');
 }
 
+/** Collect team feature flags. Returns flags. */
 function collectTeamFeatureFlags() {
   const flags = {};
-  document.querySelectorAll('.td-flag').forEach(cb => { flags[cb.dataset.flag] = cb.checked; });
+  document.querySelectorAll('.td-flag').forEach(/** Update flags from document.querySelectorAll. */ cb => { flags[cb.dataset.flag] = cb.checked; });
   return flags;
 }
 
+/** Load teams. */
 async function loadTeams() {
   const el = document.getElementById('teams-list');
   if (!el) return;
@@ -3896,7 +4056,7 @@ async function loadTeams() {
 
     el.innerHTML = `<table class="table users-table"><thead><tr>
       <th>Team</th><th>Owner</th><th>Members</th><th>Files</th><th>Invites</th><th>Status</th><th>Created</th>
-    </tr></thead><tbody>${_allTeams.map(t => `<tr onclick="openTeamDrawer('${t.id}')" style="cursor:pointer">
+    </tr></thead><tbody>${_allTeams.map(/** Build the formatted text. */ t => `<tr onclick="openTeamDrawer('${t.id}')" style="cursor:pointer">
       <td>
         <div style="font-weight:500">${esc(t.name)}</div>
         <div style="font-size:12px;color:var(--text-tertiary)">${t.slug ? esc(t.slug) : esc(t.id)}</div>
@@ -3913,6 +4073,7 @@ async function loadTeams() {
   }
 }
 
+/** Load cross team files. */
 async function loadCrossTeamFiles() {
   const el = document.getElementById('cross-team-files-list');
   if (!el) return;
@@ -3925,7 +4086,7 @@ async function loadCrossTeamFiles() {
     }
     el.innerHTML = `<table class="table users-table"><thead><tr>
       <th>File</th><th>Owner</th><th>Teams</th><th>Count</th>
-    </tr></thead><tbody>${files.map(f => `<tr>
+    </tr></thead><tbody>${files.map(/** Build the formatted text. */ f => `<tr>
       <td>
         <div style="font-weight:500">${esc(f.file_name)}</div>
         <div style="font-size:11px;color:var(--text-tertiary);font-family:var(--mono)">${esc(f.file_id)}</div>
@@ -3939,11 +4100,13 @@ async function loadCrossTeamFiles() {
   }
 }
 
+/** Close team drawer. */
 function closeTeamDrawer() {
   document.getElementById('team-drawer-backdrop')?.classList.remove('open');
   _drawerTeamId = null;
 }
 
+/** Open team drawer. */
 async function openTeamDrawer(id) {
   _drawerTeamId = id;
   const body = document.getElementById('team-drawer-body');
@@ -3957,7 +4120,7 @@ async function openTeamDrawer(id) {
     const files = d.files || [];
     const invites = d.invites || [];
     const storage = d.storage || {};
-    const pendingInvites = invites.filter(i => i.status === 'pending');
+    const pendingInvites = invites.filter(/** Check i.status against pending. */ i => i.status === 'pending');
 
     body.innerHTML = `
       <div class="user-drawer-title">${esc(t.name)}</div>
@@ -4000,7 +4163,7 @@ async function openTeamDrawer(id) {
       <div style="font-size:13px;font-weight:600;margin-bottom:8px">Members</div>
       <div style="margin-bottom:16px;max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-md)">
         ${members.length ? `<table class="table" style="font-size:12px"><thead><tr><th>User</th><th>Role</th><th></th></tr></thead><tbody>
-          ${members.map(m => `<tr>
+          ${members.map(/** Build the formatted text. */ m => `<tr>
             <td>
               <div>${esc(m.name || m.email)}</div>
               <div style="color:var(--text-tertiary);font-size:11px">${esc(m.email)}</div>
@@ -4022,7 +4185,7 @@ async function openTeamDrawer(id) {
       <div style="font-size:13px;font-weight:600;margin-bottom:8px">Pending invites</div>
       <div style="margin-bottom:16px;max-height:160px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-md)">
         ${invites.length ? `<table class="table" style="font-size:12px"><thead><tr><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
-          ${invites.map(i => `<tr>
+          ${invites.map(/** Build the formatted text. */ i => `<tr>
             <td>${esc(i.email || '(link invite)')}</td>
             <td>${esc(i.role || 'editor')}</td>
             <td>${inviteStatusBadge(i.status)}</td>
@@ -4037,7 +4200,7 @@ async function openTeamDrawer(id) {
       <div style="font-size:13px;font-weight:600;margin-bottom:8px">Linked files</div>
       <div style="max-height:140px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:8px">
         ${files.length ? `<table class="table" style="font-size:12px"><thead><tr><th>File</th><th>Owner</th></tr></thead><tbody>
-          ${files.slice(0, 50).map(f => `<tr>
+          ${files.slice(0, 50).map(/** Build the formatted text. */ f => `<tr>
             <td>${esc(f.name)}</td>
             <td style="color:var(--text-tertiary)">${esc(f.owner_email || '—')}</td>
           </tr>`).join('')}
@@ -4049,6 +4212,7 @@ async function openTeamDrawer(id) {
   }
 }
 
+/** Save team drawer. */
 async function saveTeamDrawer(id) {
   const name = document.getElementById('td-name')?.value?.trim();
   const seatRaw = document.getElementById('td-seats')?.value;
@@ -4068,6 +4232,7 @@ async function saveTeamDrawer(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Remove team member. */
 async function removeTeamMember(teamId, userId) {
   if (!await MoreDialog.confirm('Remove this member from the team?')) return;
   try {
@@ -4078,6 +4243,7 @@ async function removeTeamMember(teamId, userId) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Compute transfer team ownership. */
 async function transferTeamOwnership(teamId) {
   const new_owner_id = document.getElementById('td-new-owner')?.value?.trim();
   if (!new_owner_id) { toast('Enter new owner user ID', 'error'); return; }
@@ -4090,6 +4256,7 @@ async function transferTeamOwnership(teamId) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Revoke team invite. */
 async function revokeTeamInvite(teamId, inviteId) {
   if (!await MoreDialog.confirm('Revoke this invite?')) return;
   try {
@@ -4100,6 +4267,7 @@ async function revokeTeamInvite(teamId, inviteId) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Compute resend team invite. */
 async function resendTeamInvite(teamId, inviteId) {
   try {
     const d = await api('POST', '/admin/teams/' + teamId + '/invites/' + inviteId + '/resend');
@@ -4107,14 +4275,17 @@ async function resendTeamInvite(teamId, inviteId) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Open merge teams modal. */
 function openMergeTeamsModal() {
   document.getElementById('merge-teams-keep-id').value = _drawerTeamId || '';
   document.getElementById('merge-teams-away-id').value = '';
   document.getElementById('merge-teams-backdrop').classList.add('open');
 }
+/** Close merge teams modal. */
 function closeMergeTeamsModal() {
   document.getElementById('merge-teams-backdrop').classList.remove('open');
 }
+/** Compute submit merge teams. */
 async function submitMergeTeams() {
   const keep_id = document.getElementById('merge-teams-keep-id').value.trim();
   const merge_id = document.getElementById('merge-teams-away-id').value.trim();
@@ -4132,10 +4303,11 @@ async function submitMergeTeams() {
 // ═══════════ CONTENT ═══════════
 let _drawerFileId = null;
 
+/** Compute switch content tab. */
 function switchContentTab(tab, el) {
-  document.querySelectorAll('#page-content .users-tabs .dash-preset').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#page-content .users-tabs .dash-preset').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
   if (el) el.classList.add('active');
-  ['files','orphans','assets','shares','comments','library'].forEach(t => {
+  ['files','orphans','assets','shares','comments','library'].forEach(/** Update panel.style.display from the current entry. */ t => {
     const panel = document.getElementById('content-panel-' + t);
     if (panel) panel.style.display = t === tab ? '' : 'none';
   });
@@ -4147,6 +4319,7 @@ function switchContentTab(tab, el) {
   if (tab === 'library') loadLibraryCreations();
 }
 
+/** Compute file mod badge. */
 function fileModBadge(f) {
   const parts = [];
   if (f.flagged) parts.push('<span class="badge badge-red">Flagged</span>');
@@ -4155,6 +4328,7 @@ function fileModBadge(f) {
   return parts.join(' ') || '<span class="badge badge-green">OK</span>';
 }
 
+/** Load content files. */
 async function loadContentFiles() {
   const el = document.getElementById('content-files-list');
   if (!el) return;
@@ -4183,7 +4357,7 @@ async function loadContentFiles() {
 
     el.innerHTML = `<table class="table users-table"><thead><tr>
       <th>File</th><th>Owner</th><th>Size</th><th>Shares</th><th>Status</th><th>Updated</th><th></th>
-    </tr></thead><tbody>${files.map(f => `<tr onclick="openFileDrawer('${f.id}')" style="cursor:pointer">
+    </tr></thead><tbody>${files.map(/** Build the formatted text. */ f => `<tr onclick="openFileDrawer('${f.id}')" style="cursor:pointer">
       <td><div style="font-weight:500">${esc(f.name)}</div><div style="font-size:11px;color:var(--text-tertiary);font-family:var(--mono)">${esc(f.id)}</div></td>
       <td style="font-size:12px">${esc(f.owner_email || '—')}</td>
       <td style="font-size:12px">${formatBytes(f.canvas_bytes || 0)}</td>
@@ -4197,11 +4371,13 @@ async function loadContentFiles() {
   }
 }
 
+/** Close file drawer. */
 function closeFileDrawer() {
   document.getElementById('file-drawer-backdrop')?.classList.remove('open');
   _drawerFileId = null;
 }
 
+/** Open file drawer. */
 async function openFileDrawer(id) {
   _drawerFileId = id;
   const body = document.getElementById('file-drawer-body');
@@ -4240,14 +4416,14 @@ async function openFileDrawer(id) {
       <div style="font-size:13px;font-weight:600;margin-bottom:8px">Version history</div>
       <div style="max-height:160px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:12px">
         ${vers.length ? `<table class="table" style="font-size:12px"><thead><tr><th>Label</th><th>Author</th><th>Date</th></tr></thead><tbody>
-          ${vers.map(v => `<tr><td>${esc(v.label || (v.is_auto ? 'Auto' : '—'))}</td><td>${esc(v.author_email || '—')}</td><td style="font-size:11px">${v.created_at ? new Date(v.created_at.replace(' ','T')+'Z').toLocaleString() : ''}</td></tr>`).join('')}
+          ${vers.map(/** Build the formatted text. */ v => `<tr><td>${esc(v.label || (v.is_auto ? 'Auto' : '—'))}</td><td>${esc(v.author_email || '—')}</td><td style="font-size:11px">${v.created_at ? new Date(v.created_at.replace(' ','T')+'Z').toLocaleString() : ''}</td></tr>`).join('')}
         </tbody></table>` : '<div class="empty" style="padding:12px">No versions</div>'}
       </div>
 
       <div style="font-size:13px;font-weight:600;margin-bottom:8px">Share links</div>
       <div style="max-height:120px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-md)">
         ${(detail.shares||[]).length ? `<table class="table" style="font-size:12px"><thead><tr><th>Role</th><th>Status</th></tr></thead><tbody>
-          ${detail.shares.map(s => `<tr><td>${esc(s.role)}</td><td>${s.active ? '<span class="badge badge-green">Active</span>' : '<span class="badge badge-gray">Expired</span>'}</td></tr>`).join('')}
+          ${detail.shares.map(/** Build the formatted text. */ s => `<tr><td>${esc(s.role)}</td><td>${s.active ? '<span class="badge badge-green">Active</span>' : '<span class="badge badge-gray">Expired</span>'}</td></tr>`).join('')}
         </tbody></table>` : '<div class="empty" style="padding:12px">No shares</div>'}
       </div>`;
     applyRoleUi();
@@ -4256,6 +4432,7 @@ async function openFileDrawer(id) {
   }
 }
 
+/** Save file drawer. */
 async function saveFileDrawer(id) {
   try {
     await api('PATCH', '/admin/content/files/' + id, {
@@ -4270,6 +4447,7 @@ async function saveFileDrawer(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Delete admin file. */
 async function deleteAdminFile(id) {
   if (!await MoreDialog.confirm('Permanently delete this file, canvas, versions, shares, and comments?')) return;
   try {
@@ -4280,10 +4458,11 @@ async function deleteAdminFile(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Export user files zip. Performs a network request. */
 async function exportUserFilesZip(userId) {
   try {
     const r = await fetch(API_BASE + '/admin/content/export?user_id=' + encodeURIComponent(userId), { headers: adminHeaders() });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Export failed'); }
+    if (!r.ok) { const j = await r.json().catch(/** Handle a rejected export user files zip operation. */ () => ({})); throw new Error(j.error || 'Export failed'); }
     const blob = await r.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -4294,36 +4473,39 @@ async function exportUserFilesZip(userId) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Render orphan table. */
 function renderOrphanTable(rows, cols) {
   if (!rows.length) return '<div class="empty" style="padding:16px">None found.</div>';
-  return `<table class="table" style="font-size:12px"><thead><tr>${cols.map(c => `<th>${c.label}</th>`).join('')}</tr></thead><tbody>
-    ${rows.map(r => `<tr>${cols.map(c => `<td>${c.render(r)}</td>`).join('')}</tr>`).join('')}
+  return `<table class="table" style="font-size:12px"><thead><tr>${cols.map(/** Build the formatted text. */ c => `<th>${c.label}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(/** Build the formatted text. */ r => `<tr>${cols.map(/** Build the formatted text. */ c => `<td>${c.render(r)}</td>`).join('')}</tr>`).join('')}
   </tbody></table>`;
 }
 
+/** Load orphans. */
 async function loadOrphans() {
   try {
     const d = await api('GET', '/admin/content/orphans');
     document.getElementById('orphans-missing-canvas').innerHTML = renderOrphanTable(d.missing_canvas || [], [
-      { label: 'File', render: r => esc(r.name) },
-      { label: 'Owner', render: r => esc(r.owner_email || r.owner_id || '—') },
+      { label: 'File', render: /** Render r. Returns the result of esc. */ r => esc(r.name) },
+      { label: 'Owner', render: /** Render r. Returns the result of esc. */ r => esc(r.owner_email || r.owner_id || '—') },
     ]);
     document.getElementById('orphans-disk-only').innerHTML = renderOrphanTable(d.disk_only || [], [
-      { label: 'ID', render: r => `<span style="font-family:var(--mono);font-size:11px">${esc(r.file_id)}</span>` },
-      { label: 'Bytes', render: r => formatBytes(r.canvas_bytes || 0) },
+      { label: 'ID', render: /** Render r. */ r => `<span style="font-family:var(--mono);font-size:11px">${esc(r.file_id)}</span>` },
+      { label: 'Bytes', render: /** Render r. Returns the result of formatBytes. */ r => formatBytes(r.canvas_bytes || 0) },
     ]);
     document.getElementById('orphans-broken-links').innerHTML = renderOrphanTable(d.broken_team_links || [], [
-      { label: 'Team', render: r => esc(r.team_name || r.team_id) },
-      { label: 'File ID', render: r => esc(r.file_id || '—') },
+      { label: 'Team', render: /** Render r. Returns the result of esc. */ r => esc(r.team_name || r.team_id) },
+      { label: 'File ID', render: /** Render r. Returns the result of esc. */ r => esc(r.file_id || '—') },
     ]);
     document.getElementById('orphans-missing-assets').innerHTML = renderOrphanTable(d.missing_asset_files || [], [
-      { label: 'Asset', render: r => esc(r.name) },
-      { label: 'Owner', render: r => esc(r.owner_email || '—') },
+      { label: 'Asset', render: /** Render r. Returns the result of esc. */ r => esc(r.name) },
+      { label: 'Owner', render: /** Render r. Returns the result of esc. */ r => esc(r.owner_email || '—') },
     ]);
     toast(`Orphan scan: ${d.counts?.total ?? 0} issue(s)`, 'success');
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Clean up orphans. */
 async function cleanupOrphans() {
   if (!await MoreDialog.confirm('Purge all orphan types (missing canvas rows, disk-only files, broken links, missing asset DB rows)?')) return;
   try {
@@ -4334,6 +4516,7 @@ async function cleanupOrphans() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load content assets. */
 async function loadContentAssets() {
   const el = document.getElementById('content-assets-list');
   const q = document.getElementById('content-assets-search')?.value?.trim() || '';
@@ -4343,7 +4526,7 @@ async function loadContentAssets() {
     const assets = d?.assets || [];
     if (!assets.length) { el.innerHTML = '<div class="empty" style="padding:20px">No assets found.</div>'; return; }
     el.innerHTML = `<table class="table users-table"><thead><tr><th>Name</th><th>Owner</th><th>Size</th><th>Status</th></tr></thead><tbody>
-      ${assets.map(a => `<tr>
+      ${assets.map(/** Build the formatted text. */ a => `<tr>
         <td><div>${esc(a.name)}</div><div style="font-size:11px;color:var(--text-tertiary)">${esc(a.filename)}</div></td>
         <td style="font-size:12px">${esc(a.owner_email || '—')}</td>
         <td>${esc(a.size_label || formatBytes(a.size))}</td>
@@ -4353,6 +4536,7 @@ async function loadContentAssets() {
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Load asset duplicates. */
 async function loadAssetDuplicates() {
   const el = document.getElementById('content-assets-dupes');
   try {
@@ -4360,11 +4544,12 @@ async function loadAssetDuplicates() {
     const dupes = d?.duplicates || [];
     if (!dupes.length) { el.innerHTML = '<div class="empty" style="padding:20px">No duplicate groups found.</div>'; return; }
     el.innerHTML = `<table class="table" style="font-size:12px"><thead><tr><th>Name</th><th>Count</th><th>Owners</th></tr></thead><tbody>
-      ${dupes.map(g => `<tr><td>${esc(g.name)}</td><td><span class="badge badge-amber">${g.duplicate_count}</span></td><td style="font-size:11px">${esc(g.owner_emails || '')}</td></tr>`).join('')}
+      ${dupes.map(/** Build the formatted text. */ g => `<tr><td>${esc(g.name)}</td><td><span class="badge badge-amber">${g.duplicate_count}</span></td><td style="font-size:11px">${esc(g.owner_emails || '')}</td></tr>`).join('')}
     </tbody></table>`;
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Compute purge unused assets. */
 async function purgeUnusedAssets() {
   if (!await MoreDialog.confirm('Delete all assets not referenced in any canvas JSON? This cannot be undone.')) return;
   try {
@@ -4374,6 +4559,7 @@ async function purgeUnusedAssets() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load content shares. */
 async function loadContentShares() {
   const el = document.getElementById('content-shares-list');
   const qs = new URLSearchParams();
@@ -4384,7 +4570,7 @@ async function loadContentShares() {
     const shares = d?.shares || [];
     if (!shares.length) { el.innerHTML = '<div class="empty" style="padding:24px">No share links found.</div>'; return; }
     el.innerHTML = `<table class="table users-table"><thead><tr><th>File</th><th>Owner</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
-      ${shares.map(s => `<tr>
+      ${shares.map(/** Build the formatted text. */ s => `<tr>
         <td>${esc(s.file_name)}</td>
         <td style="font-size:12px">${esc(s.owner_email || '—')}</td>
         <td><select class="form-select" style="width:auto;font-size:12px;padding:4px 8px" id="share-role-${s.id}" onchange="updateShareRole('${s.id}',this.value)">
@@ -4398,6 +4584,7 @@ async function loadContentShares() {
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Update share role. */
 async function updateShareRole(id, role) {
   try {
     await api('PATCH', '/admin/content/shares/' + id, { role });
@@ -4405,6 +4592,7 @@ async function updateShareRole(id, role) {
   } catch (e) { toast(e.message, 'error'); loadContentShares(); }
 }
 
+/** Revoke share. */
 async function revokeShare(id) {
   if (!await MoreDialog.confirm('Revoke this share link?')) return;
   try {
@@ -4414,6 +4602,7 @@ async function revokeShare(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load content comments. */
 async function loadContentComments() {
   const el = document.getElementById('content-comments-list');
   const qs = new URLSearchParams();
@@ -4426,7 +4615,7 @@ async function loadContentComments() {
     const comments = d?.comments || [];
     if (!comments.length) { el.innerHTML = '<div class="empty" style="padding:24px">No comments found.</div>'; return; }
     el.innerHTML = `<table class="table users-table"><thead><tr><th>Comment</th><th>File</th><th>Author</th><th>Status</th><th></th></tr></thead><tbody>
-      ${comments.map(c => `<tr>
+      ${comments.map(/** Build the formatted text. */ c => `<tr>
         <td style="max-width:220px;font-size:12px">${esc((c.content||'').slice(0,120))}${(c.content||'').length>120?'…':''}</td>
         <td style="font-size:12px">${esc(c.file_name || c.file_id)}</td>
         <td style="font-size:12px">${esc(c.author_email || '—')}</td>
@@ -4440,6 +4629,7 @@ async function loadContentComments() {
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Compute moderate comment. */
 async function moderateComment(id, action) {
   if (action === 'delete' && !await MoreDialog.confirm('Delete this comment?')) return;
   try {
@@ -4450,6 +4640,7 @@ async function moderateComment(id, action) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load library creations. */
 async function loadLibraryCreations() {
   const el = document.getElementById('content-library-list');
   if (!el) return;
@@ -4467,7 +4658,7 @@ async function loadLibraryCreations() {
     if (countEl) countEl.textContent = creations.length + ' shown';
     if (!creations.length) { el.innerHTML = '<div class="empty" style="padding:24px">No Library creations found.</div>'; return; }
     el.innerHTML = `<table class="table users-table"><thead><tr><th>Title</th><th>Creator</th><th>Category</th><th>Engagement</th><th>Status</th><th></th></tr></thead><tbody>
-      ${creations.map(c => `<tr>
+      ${creations.map(/** Build the formatted text. */ c => `<tr>
         <td style="max-width:220px;font-size:12px">${esc(c.title)}<div style="color:var(--text-tertiary);font-size:11px">${esc(c.source_type)}</div></td>
         <td style="font-size:12px">${c.author_username ? '@' + esc(c.author_username) : esc(c.author_email || '—')}</td>
         <td style="font-size:12px">${esc(c.category || '—')}</td>
@@ -4485,6 +4676,7 @@ async function loadLibraryCreations() {
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Set creation status. */
 async function setCreationStatus(id, status) {
   if (status === 'removed' && !await MoreDialog.confirm('Remove this creation from the Library feed?')) return;
   try {
@@ -4497,10 +4689,11 @@ async function setCreationStatus(id, status) {
 // ═══════════ DEPLOY ═══════════
 let _drawerDeployId = null;
 
+/** Compute switch deploy tab. */
 function switchDeployTab(tab, el) {
-  document.querySelectorAll('#page-deploy .users-tabs .dash-preset').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#page-deploy .users-tabs .dash-preset').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
   if (el) el.classList.add('active');
-  ['history','credentials','limits','providers'].forEach(t => {
+  ['history','credentials','limits','providers'].forEach(/** Update panel.style.display from the current entry. */ t => {
     const panel = document.getElementById('deploy-panel-' + t);
     if (panel) panel.style.display = t === tab ? '' : 'none';
   });
@@ -4510,11 +4703,13 @@ function switchDeployTab(tab, el) {
   if (tab === 'providers') loadDeployProviders();
 }
 
+/** Compute deploy status badge. */
 function deployStatusBadge(status) {
   const map = { success: 'badge-green', error: 'badge-red', pending: 'badge-amber' };
   return `<span class="badge ${map[status] || 'badge-gray'}">${esc(status)}</span>`;
 }
 
+/** Load deploy history. */
 async function loadDeployHistory() {
   const el = document.getElementById('deploy-history-list');
   const qs = new URLSearchParams();
@@ -4541,7 +4736,7 @@ async function loadDeployHistory() {
 
     el.innerHTML = `<table class="table users-table"><thead><tr>
       <th>User</th><th>Provider</th><th>Status</th><th>Message</th><th>When</th>
-    </tr></thead><tbody>${rows.map(r => `<tr onclick="openDeployDrawer('${r.id}')" style="cursor:pointer">
+    </tr></thead><tbody>${rows.map(/** Build the formatted text. */ r => `<tr onclick="openDeployDrawer('${r.id}')" style="cursor:pointer">
       <td style="font-size:12px">${esc(r.user_email || r.user_id)}</td>
       <td><span class="badge badge-blue">${esc(r.provider)}</span></td>
       <td>${deployStatusBadge(r.status)}</td>
@@ -4553,11 +4748,13 @@ async function loadDeployHistory() {
   }
 }
 
+/** Close deploy drawer. */
 function closeDeployDrawer() {
   document.getElementById('deploy-drawer-backdrop')?.classList.remove('open');
   _drawerDeployId = null;
 }
 
+/** Open deploy drawer. */
 async function openDeployDrawer(id) {
   _drawerDeployId = id;
   const body = document.getElementById('deploy-drawer-body');
@@ -4594,6 +4791,7 @@ async function openDeployDrawer(id) {
   }
 }
 
+/** Retry deploy. Performs a network request. */
 async function retryDeploy(id) {
   const input = document.getElementById('deploy-retry-zip');
   const file = input?.files?.[0];
@@ -4608,7 +4806,7 @@ async function retryDeploy(id) {
       headers,
       body: fd,
     });
-    const j = await r.json().catch(() => ({}));
+    const j = await r.json().catch(/** Handle a rejected retry deploy operation. */ () => ({}));
     if (!r.ok) throw new Error(j.error || 'Retry failed');
     toast(j.message || 'Deploy retried successfully', 'success');
     closeDeployDrawer();
@@ -4616,6 +4814,7 @@ async function retryDeploy(id) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load deploy credentials. */
 async function loadDeployCredentials() {
   const el = document.getElementById('deploy-creds-list');
   const q = document.getElementById('deploy-creds-search')?.value?.trim() || '';
@@ -4625,7 +4824,7 @@ async function loadDeployCredentials() {
     const rows = d?.credentials || [];
     if (!rows.length) { el.innerHTML = '<div class="empty" style="padding:24px">No credentials stored.</div>'; return; }
     el.innerHTML = `<table class="table users-table"><thead><tr><th>User</th><th>Provider</th><th>Token</th><th>Config</th><th></th></tr></thead><tbody>
-      ${rows.map(c => `<tr>
+      ${rows.map(/** Build the formatted text. */ c => `<tr>
         <td style="font-size:12px">${esc(c.user_email || c.user_id)}</td>
         <td><span class="badge badge-blue">${esc(c.provider)}</span></td>
         <td style="font-family:var(--mono);font-size:11px">${esc(c.token_hint)}</td>
@@ -4636,6 +4835,7 @@ async function loadDeployCredentials() {
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Revoke deploy credential. */
 async function revokeDeployCredential(userId, provider) {
   if (!await MoreDialog.confirm(`Revoke ${provider} credentials for this user?`)) return;
   try {
@@ -4645,6 +4845,7 @@ async function revokeDeployCredential(userId, provider) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load deploy limits form. */
 async function loadDeployLimitsForm() {
   try {
     const d = await api('GET', '/admin/deploy/limits');
@@ -4657,6 +4858,7 @@ async function loadDeployLimitsForm() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Save deploy limits. */
 async function saveDeployLimits() {
   try {
     await api('PATCH', '/admin/deploy/limits', {
@@ -4669,16 +4871,17 @@ async function saveDeployLimits() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Load deploy providers. */
 async function loadDeployProviders() {
   const el = document.getElementById('deploy-providers-list');
   try {
     const d = await api('GET', '/admin/deploy/providers');
     const providers = d?.providers || [];
-    el.innerHTML = `<div style="display:grid;gap:12px">${providers.map(p => `
+    el.innerHTML = `<div style="display:grid;gap:12px">${providers.map(/** Build the formatted text. */ p => `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);gap:12px;flex-wrap:wrap">
         <div>
           <div style="font-weight:600">${esc(p.name)}</div>
-          <div style="font-size:12px;color:var(--text-tertiary)">${p.automated ? 'Automated deploy enabled' : 'Manual only'}${p.stats?.length ? ' · ' + p.stats.map(s => s.status + ':' + s.count).join(', ') : ''}</div>
+          <div style="font-size:12px;color:var(--text-tertiary)">${p.automated ? 'Automated deploy enabled' : 'Manual only'}${p.stats?.length ? ' · ' + p.stats.map(/** Complete p.stats.map. */ s => s.status + ':' + s.count).join(', ') : ''}</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <span class="badge badge-green">${esc(p.status)}</span>
@@ -4688,11 +4891,13 @@ async function loadDeployProviders() {
   } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
+/** Open inmore. */
 function openInmore(fileId) {
   if (!fileId) return;
   window.open('app.html?file=' + encodeURIComponent(fileId), '_blank');
 }
 
+/** Open user latest inmore. */
 async function openUserLatestInmore(userId) {
   if (!userId) { toast('No user ID', 'error'); return; }
   try {
@@ -4703,6 +4908,7 @@ async function openUserLatestInmore(userId) {
   } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Verify deploy provider. */
 async function verifyDeployProvider(provider) {
   try {
     const d = await api('POST', '/admin/deploy/providers/' + encodeURIComponent(provider) + '/verify', {});
@@ -4711,6 +4917,7 @@ async function verifyDeployProvider(provider) {
 }
 
 // ── LANDING HERO (localStorage fallback if no API) ──
+/** Save landing hero. Updates browser storage. */
 function saveLandingHero(){
   const data={eyebrow:document.getElementById('lp-eyebrow').value,title:document.getElementById('lp-title').value,subtitle:document.getElementById('lp-subtitle').value};
   localStorage.setItem('more_landing_hero',JSON.stringify(data));
@@ -4718,6 +4925,7 @@ function saveLandingHero(){
 }
 
 // ── UTILS ──
+/** Compute esc. Returns inner html from d. */
 function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
 </script>
 <!-- ── TEMPLATE MODAL ── -->

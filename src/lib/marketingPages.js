@@ -285,11 +285,13 @@ const MARKETING_PAGES = {
   },
 };
 
+/** Read marketing origin. Returns the transformed text. */
 function getMarketingOrigin() {
   const raw = process.env.MARKETING_ORIGIN || process.env.APP_ORIGIN || 'http://localhost:3001';
   return String(raw).replace(/\/$/, '');
 }
 
+/** Compute esc attr. Returns the transformed text. */
 function escAttr(s) {
   return String(s || '')
     .replace(/&/g, '&amp;')
@@ -297,6 +299,7 @@ function escAttr(s) {
     .replace(/</g, '&lt;');
 }
 
+/** Build client config. Returns an object containing origin, gaId, gtmId, metaPixelId, plausibleDomain. */
 function buildClientConfig() {
   return {
     origin: getMarketingOrigin(),
@@ -307,6 +310,7 @@ function buildClientConfig() {
   };
 }
 
+/** Build meta block. Returns the result of lines.join. */
 function buildMetaBlock(pageId) {
   const page = MARKETING_PAGES[pageId];
   if (!page) return '';
@@ -337,6 +341,7 @@ function buildMetaBlock(pageId) {
   return lines.join('\n');
 }
 
+/** Build og block. Returns the result of filter.join. */
 function buildOgBlock(pageId) {
   const page = MARKETING_PAGES[pageId];
   if (!page) return '';
@@ -359,6 +364,7 @@ function buildOgBlock(pageId) {
   ].filter(Boolean).join('\n');
 }
 
+/** Compute strip injected seo duplicates. Returns the transformed text. */
 function stripInjectedSeoDuplicates(html) {
   return html
     .replace(/<meta name="description"[^>]*>\s*/gi, '')
@@ -369,6 +375,7 @@ function stripInjectedSeoDuplicates(html) {
     .replace(/<meta name="more-marketing-page"[^>]*>\s*/gi, '');
 }
 
+/** Compute inject marketing html. Returns html. */
 function injectMarketingHtml(html, pageId) {
   const page = MARKETING_PAGES[pageId];
   if (!page) return html;
@@ -390,6 +397,7 @@ function injectMarketingHtml(html, pageId) {
   return html;
 }
 
+/** Build robots txt. Returns the result of join. */
 function buildRobotsTxt() {
   const origin = getMarketingOrigin();
   return [
@@ -405,13 +413,14 @@ function buildRobotsTxt() {
   ].join('\n');
 }
 
+/** Build sitemap xml. Returns the result of join. */
 function buildSitemapXml() {
   const origin = getMarketingOrigin();
   const today = new Date().toISOString().slice(0, 10);
   const urls = Object.entries(MARKETING_PAGES)
-    .filter(([, p]) => p.index !== false)
-    .sort((a, b) => (b[1].priority || 0) - (a[1].priority || 0))
-    .map(([, p]) => {
+    .filter(/** Exclude p.index against false. */ ([, p]) => p.index !== false)
+    .sort(/** Complete Object.entries.filter.sort. */ (a, b) => (b[1].priority || 0) - (a[1].priority || 0))
+    .map(/** Compute join. */ ([, p]) => {
       return [
         '  <url>',
         `    <loc>${origin}${p.path}</loc>`,

@@ -1,9 +1,10 @@
 /**
  * loading-ui.js — Shared spinners & skeleton loaders for more pages
  */
-const LoadingUI = (function () {
+const LoadingUI = (/** Initialize the loading ui module in its private scope. */ function () {
   'use strict';
 
+  /** Compute spinner. */
   function spinner(size, variant) {
     var cls = 'sv-spinner';
     if (size === 'sm') cls += ' sv-spinner--sm';
@@ -12,6 +13,7 @@ const LoadingUI = (function () {
     return '<div class="' + cls + '" role="status" aria-hidden="true"></div>';
   }
 
+  /** Block label and opts. */
   function block(label, opts) {
     opts = opts || {};
     var tight = opts.tight ? ' sv-loading--tight' : '';
@@ -23,11 +25,13 @@ const LoadingUI = (function () {
       '</div>';
   }
 
+  /** Compute skel lines. */
   function skelLines(wide) {
     return '<div class="sv-skel sv-skel-block w80"></div>' +
       '<div class="sv-skel sv-skel-block' + (wide ? ' w60' : ' w40') + '"></div>';
   }
 
+  /** Compute file grid. */
   function fileGrid(count) {
     count = count || 4;
     var items = '';
@@ -39,6 +43,7 @@ const LoadingUI = (function () {
     return '<div class="sv-skel-grid" aria-busy="true" aria-label="Loading">' + items + '</div>';
   }
 
+  /** Compute template grid. */
   function templateGrid(count) {
     count = count || 6;
     var items = '';
@@ -50,6 +55,7 @@ const LoadingUI = (function () {
     return '<div class="sv-skel-tmpl-grid" aria-busy="true" aria-label="Loading templates">' + items + '</div>';
   }
 
+  /** Compute template panel cards. */
   function templatePanelCards(count) {
     count = count || 4;
     var items = '';
@@ -61,6 +67,7 @@ const LoadingUI = (function () {
     return '<div class="sv-skel-tpl-panel" aria-busy="true">' + items + '</div>';
   }
 
+  /** Compute community rows. */
   function communityRows(count) {
     count = count || 3;
     var items = '';
@@ -73,6 +80,7 @@ const LoadingUI = (function () {
     return '<div class="sv-skel-community" aria-busy="true">' + items + '</div>';
   }
 
+  /** Compute list rows. */
   function listRows(count, withActions) {
     count = count || 4;
     var items = '';
@@ -86,6 +94,7 @@ const LoadingUI = (function () {
     return '<div class="sv-skel-rows" aria-busy="true" aria-label="Loading">' + items + '</div>';
   }
 
+  /** Compute stats strip. */
   function statsStrip() {
     return '<div class="sv-skel-stats" aria-busy="true">' +
       '<div><div class="sv-skel sv-skel-stat-num"></div><div class="sv-skel sv-skel-stat-label"></div></div>' +
@@ -94,6 +103,7 @@ const LoadingUI = (function () {
       '</div>';
   }
 
+  /** Compute plan card. */
   function planCard() {
     return '<div class="sv-skel-card" aria-busy="true">' +
       '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">' +
@@ -104,12 +114,14 @@ const LoadingUI = (function () {
       '</div>';
   }
 
+  /** Show el and html. */
   function show(el, html) {
     if (!el) return;
     el.innerHTML = html;
     el.setAttribute('aria-busy', 'true');
   }
 
+  /** Compute button loading. */
   function buttonLoading(btn, loading, label) {
     if (!btn) return;
     if (loading) {
@@ -146,21 +158,24 @@ globalThis.LoadingUI = LoadingUI;
 /**
  * Thin boot/pane/grid wrapper — one contract, same LoadingUI primitives.
  */
-const moreLoad = (function () {
+const moreLoad = (/** Initialize the loading ui module in its private scope. */ function () {
   'use strict';
 
+  /** Resolve host. Returns host. */
   function resolve(host) {
     if (!host) return document.querySelector('[data-load-root]');
     if (typeof host === 'string') return document.querySelector(host);
     return host;
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, /** Complete String.replace; select c. */ function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
   }
 
+  /** Compute layer for. Returns layer. */
   function layerFor(el) {
     if (!el) return null;
     var layer = el.querySelector(':scope > .sv-boot') || el.querySelector('.sv-boot');
@@ -174,6 +189,7 @@ const moreLoad = (function () {
     return layer;
   }
 
+  /** Compute boot. */
   function boot(host, label) {
     var el = resolve(host);
     if (!el) return;
@@ -187,6 +203,7 @@ const moreLoad = (function () {
     el.setAttribute('aria-busy', 'true');
   }
 
+  /** Compute done. */
   function done(host) {
     var el = resolve(host);
     if (!el) return;
@@ -198,6 +215,7 @@ const moreLoad = (function () {
     el.removeAttribute('aria-busy');
   }
 
+  /** Compute fail. */
   function fail(host, opts) {
     opts = opts || {};
     var el = resolve(host);
@@ -214,17 +232,19 @@ const moreLoad = (function () {
       '<a class="sv-boot-home" href="' + esc(home) + '">Dashboard</a></div>';
     if (opts.retry) {
       var btn = layer.querySelector('.sv-boot-retry');
-      if (btn) btn.addEventListener('click', function () { opts.retry(); });
+      if (btn) btn.addEventListener('click', /** Handle click for btn; run opts.retry. */ function () { opts.retry(); });
     }
     el.removeAttribute('aria-busy');
   }
 
+  /** Compute say. */
   function say(msg) {
     var text = String(msg || 'That didn’t work').replace(/\s+/g, ' ').trim();
     if (/try again/i.test(text)) return text;
     return text.replace(/[.!?]+$/, '') + '. Try again.';
   }
 
+  /** Compute fail inline. */
   function failInline(el, opts) {
     opts = opts || {};
     var node = resolve(el);
@@ -235,10 +255,11 @@ const moreLoad = (function () {
       (opts.retry ? '<button type="button" class="sv-boot-retry">Try again</button>' : '') + '</div>';
     if (opts.retry) {
       var btn = node.querySelector('.sv-boot-retry');
-      if (btn) btn.addEventListener('click', function () { opts.retry(); });
+      if (btn) btn.addEventListener('click', /** Handle click for btn; run opts.retry. */ function () { opts.retry(); });
     }
   }
 
+  /** Compute grid. */
   function grid(el, kind, count) {
     var node = resolve(el);
     if (!node || typeof LoadingUI === 'undefined') return;
@@ -246,12 +267,14 @@ const moreLoad = (function () {
     LoadingUI.show(node, html);
   }
 
+  /** Compute pane. */
   function pane(el, label) {
     var node = resolve(el);
     if (!node || typeof LoadingUI === 'undefined') return;
     LoadingUI.show(node, LoadingUI.block(label || 'Loading…', { tight: true }));
   }
 
+  /** Compute action. */
   function action(el, loading, label) {
     var node = resolve(el);
     if (!node || typeof LoadingUI === 'undefined') return;

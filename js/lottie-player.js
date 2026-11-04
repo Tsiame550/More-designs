@@ -1,23 +1,25 @@
 /**
  * lottie-player.js — Lottie embed helper for canvas, LCR preview, and export.
  */
-const moreLottie = (function () {
+const moreLottie = (/** Initialize the lottie player module in its private scope. */ function () {
   'use strict';
 
   const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js';
   const _instances = new WeakMap();
 
+  /** Load lib. Returns a new Promise value. */
   function loadLib() {
     if (window.lottie) return Promise.resolve(window.lottie);
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the load lib promise. */ function (resolve, reject) {
       const s = document.createElement('script');
       s.src = CDN;
-      s.onload = function () { resolve(window.lottie); };
+      s.onload = /** Compute s.onload. */ function () { resolve(window.lottie); };
       s.onerror = reject;
       document.head.appendChild(s);
     });
   }
 
+  /** Parse data url. */
   function _parseDataUrl(src) {
     if (!src || src.indexOf('data:') !== 0) return null;
     try {
@@ -29,6 +31,7 @@ const moreLottie = (function () {
     }
   }
 
+  /** Parse src. Returns an object containing path, data. */
   function _parseSrc(src) {
     if (!src) return { path: null, data: null };
     if (src.charAt(0) === '{') {
@@ -39,11 +42,13 @@ const moreLottie = (function () {
     return { path: src, data: null };
   }
 
+  /** Compute placeholder. */
   function placeholder(label) {
     return '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#eef2ff,#fae8ff);color:#5b21b6;font:12px system-ui,sans-serif;border-radius:inherit;">' +
       (label || 'Lottie') + '</div>';
   }
 
+  /** Mount host and el. */
   async function mount(host, el) {
     if (!host) return;
     destroy(host);
@@ -74,6 +79,7 @@ const moreLottie = (function () {
     }
   }
 
+  /** Destroy host. */
   function destroy(host) {
     const anim = _instances.get(host);
     if (anim) {
@@ -83,13 +89,15 @@ const moreLottie = (function () {
     if (host) host.innerHTML = '';
   }
 
+  /** Check whether lottie elements. Returns whether the condition matches. */
   function hasLottieElements() {
     if (typeof State === 'undefined') return false;
-    return Object.values(State.peekElements()).some(function (el) {
+    return Object.values(State.peekElements()).some(/** Check el.type against lottie and select el.lottie src or select el.src. */ function (el) {
       return el.type === 'lottie' && (el.lottieSrc || el.src);
     });
   }
 
+  /** Export bootstrap. Returns the result of join. */
   function exportBootstrap() {
     return [
       '(function(){',
@@ -133,6 +141,7 @@ const moreLottie = (function () {
     ].join('\n');
   }
 
+  /** Compute html inner. */
   function htmlInner(el) {
     let src = el.lottieSrc || el.src || '';
     const loop = el.lottieLoop !== false ? '1' : '0';

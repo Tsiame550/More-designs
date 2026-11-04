@@ -9,11 +9,13 @@ const { deleteCanvas } = require('../lib/canvas');
 
 const DEFAULT_RETENTION_DAYS = parseInt(process.env.TRASH_RETENTION_DAYS || '30', 10);
 
+/** Compute cutoff sql. Returns the transformed text. */
 function cutoffSql(days) {
   const d = new Date(Date.now() - days * 86400000);
   return d.toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute purge expired trash. Returns an object containing purged, cutoff. Accesses database state. */
 async function purgeExpiredTrash(days = DEFAULT_RETENTION_DAYS) {
   const cutoff = cutoffSql(days);
   const rows = await db.all(
@@ -34,8 +36,9 @@ async function purgeExpiredTrash(days = DEFAULT_RETENTION_DAYS) {
   return { purged, cutoff };
 }
 
+/** Start trash purge scheduler. Returns the result of setInterval. */
 function startTrashPurgeScheduler(intervalMs = 24 * 3600000) {
-  const run = () => purgeExpiredTrash().catch(err => console.error('[trashPurge]', err.message));
+  const run = /** Compute run. Returns the result of purgeExpiredTrash.catch. */ () => purgeExpiredTrash().catch(/** Handle a rejected start trash purge scheduler operation. */ err => console.error('[trashPurge]', err.message));
   run();
   return setInterval(run, intervalMs);
 }

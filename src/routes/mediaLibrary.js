@@ -13,6 +13,7 @@ const router = express.Router();
 
 const hits = new Map();
 
+/** Compute limited. */
 function limited(ip) {
   const now = Date.now();
   const row = hits.get(ip) || { n: 0, t: now };
@@ -26,11 +27,11 @@ function limited(ip) {
   return row.n > 240;
 }
 
-router.get('/categories', function (_req, res) {
+router.get('/categories', /** Handle GET /categories requests. Writes the HTTP response. */ function (_req, res) {
   res.json({ categories: catalog.CATEGORIES });
 });
 
-router.get('/items', async function (req, res) {
+router.get('/items', /** Handle GET /items requests. Writes the HTTP response. */ async function (req, res) {
   try {
     const data = await catalog.items({
       category: req.query.category,
@@ -45,7 +46,7 @@ router.get('/items', async function (req, res) {
   }
 });
 
-router.get('/file/:category/:id', async function (req, res) {
+router.get('/file/:category/:id', /** Handle GET /file/:category/:id requests. Writes the HTTP response. */ async function (req, res) {
   const ip = req.ip || req.socket.remoteAddress || 'local';
   if (limited(ip)) return res.status(429).json({ error: 'Too many library requests' });
   try {

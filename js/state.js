@@ -4,9 +4,9 @@
  * Every module reads and writes through this.
  */
 
-const State = (function () {
+const State = (/** Initialize the state module in its private scope. */ function () {
   // Pull sibling modules from globalThis on demand (Vite bundle compatibility)
-  const _getModules = () => ({
+  const _getModules = /** Read modules. Returns an object containing UI, Sync, Pages, Proto, Components. */ () => ({
     UI: globalThis.UI,
     Sync: globalThis.Sync,
     Pages: globalThis.Pages,
@@ -130,10 +130,11 @@ const State = (function () {
 
   const _subscribers = {};
 
+  /** Notify key and payload. */
   function _notify(key, payload) {
     const arg = (payload !== undefined) ? payload : _state[key];
-    (_subscribers[key] || []).forEach(fn => { try { fn(arg); } catch(e) { console.error('[State]', e); } });
-    (_subscribers['*'] || []).forEach(fn => { try { fn(key, arg); } catch(e) {} });
+    (_subscribers[key] || []).forEach(/** Apply fn to this entry. */ fn => { try { fn(arg); } catch(e) { console.error('[State]', e); } });
+    (_subscribers['*'] || []).forEach(/** Apply fn to this entry. */ fn => { try { fn(key, arg); } catch(e) {} });
   }
 
   // History stores active-page canvas only (not every other page / template bundle).
@@ -153,6 +154,7 @@ const State = (function () {
     'poster', 'videoMuted', 'videoLoop', 'videoPaused',
   ];
 
+  /** Clone json. Returns the parsed JSON value. */
   function _cloneJson(v) {
     if (v === undefined) return undefined;
     if (v === null) return null;
@@ -164,20 +166,24 @@ const State = (function () {
 
   // Undo snapshots: shallow-copy each element (share src/svg/text strings).
   // Never JSON.parse(JSON.stringify) the tree — that freezes on base64 images.
+  /**
+   * Copy mutable element structures for undo history while sharing immutable string content to avoid
+   * full-document cloning on every edit.
+   */
   function _cloneElementForHistory(el) {
     if (!el || typeof el !== 'object') return el;
     const out = Object.assign({}, el);
     if (el.gradient && typeof el.gradient === 'object') {
       out.gradient = Object.assign({}, el.gradient);
       if (Array.isArray(el.gradient.stops)) {
-        out.gradient.stops = el.gradient.stops.map(function (s) {
+        out.gradient.stops = el.gradient.stops.map(/** Compute assign or reuse s. */ function (s) {
           return s && typeof s === 'object' ? Object.assign({}, s) : s;
         });
       }
     }
     if (el.shadow && typeof el.shadow === 'object') out.shadow = Object.assign({}, el.shadow);
     if (Array.isArray(el.shadows)) {
-      out.shadows = el.shadows.map(function (s) {
+      out.shadows = el.shadows.map(/** Compute assign or reuse s. */ function (s) {
         return s && typeof s === 'object' ? Object.assign({}, s) : s;
       });
     }
@@ -190,7 +196,7 @@ const State = (function () {
       }
     }
     if (Array.isArray(el.points)) {
-      out.points = el.points.map(function (p) {
+      out.points = el.points.map(/** Compute assign or reuse p. */ function (p) {
         return p && typeof p === 'object' ? Object.assign({}, p) : p;
       });
     }
@@ -201,13 +207,14 @@ const State = (function () {
     if (Array.isArray(el.motionPresets)) out.motionPresets = el.motionPresets.slice();
     if (Array.isArray(el.motionClasses)) out.motionClasses = el.motionClasses.slice();
     if (Array.isArray(el.textSpans)) {
-      out.textSpans = el.textSpans.map(function (s) {
+      out.textSpans = el.textSpans.map(/** Compute assign or reuse s. */ function (s) {
         return s && typeof s === 'object' ? Object.assign({}, s) : s;
       });
     }
     return out;
   }
 
+  /** Clone for history. Returns out. */
   function _cloneForHistory(v) {
     if (v === null || typeof v !== 'object') return v;
     // Element maps are keyed by id — use the shallow element clone path.
@@ -243,6 +250,9 @@ const State = (function () {
     return out;
   }
 
+  /**
+   * Estimate snapshot memory from element content and page metadata for bounded undo retention.
+   */
   function _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml) {
     let bytes = 128 + (layerOrder ? layerOrder.length : 0) * 24;
     if (rawPageHtml) bytes += Math.min(rawPageHtml.length, 4096);
@@ -259,6 +269,10 @@ const State = (function () {
     return bytes;
   }
 
+  /**
+   * Capture the active page canvas and requested metadata for undo. Narrow snapshots keep long editing
+   * sessions from cloning every page on each action.
+   */
   function _snapshotCanvas(opts = {}) {
     const elements = _cloneForHistory(_state.elements) || {};
     const layerOrder = _state.layerOrder.slice();
@@ -286,11 +300,12 @@ const State = (function () {
 
   let _dirtyTimer = null;
   let _editGeneration = 0;
+  /** Schedule dirty. */
   function _scheduleDirty() {
     _editGeneration++;
     if (_state.isDirty) return;
     if (_dirtyTimer) return;
-    _dirtyTimer = setTimeout(function () {
+    _dirtyTimer = setTimeout(/** Defer _notify until this scheduled callback. */ function () {
       _dirtyTimer = null;
       if (!_state.isDirty) {
         _state.isDirty = true;
@@ -299,6 +314,9 @@ const State = (function () {
     }, 400);
   }
 
+  /**
+   * Discard oldest history entries when the entry or memory budget is exceeded.
+   */
   function _trimHistoryStack(stack) {
     while (stack.length > HISTORY_MAX_ENTRIES) stack.shift();
     let total = 0;
@@ -311,6 +329,10 @@ const State = (function () {
 
   let _historyPaused = 0;
 
+  /**
+   * Restore the canvas fields included in a history snapshot, including optional style/interaction metadata,
+   * without overwriting unrelated document state.
+   */
   function _applySnapshotFields(snap) {
     if (!snap) return;
     if(Array.isArray(snap.protoLinks)){_state.protoLinks=_cloneForHistory(snap.protoLinks);_notify('protoLinks');}
@@ -347,89 +369,91 @@ const State = (function () {
     if (snap.framePreset) _state.framePreset = snap.framePreset;
   }
 
+  /** Generate id. */
   function _genId() {
     return 'el-' + (Date.now().toString(36)) + '-' + (_state._nextId++);
   }
 
   /** Convert flat import props (with parentId) into nested frame/group children trees. */
   function _nestImportedElements(propsArray) {
-    if (!propsArray.some(p => p.parentId)) return propsArray;
+    if (!propsArray.some(/** Select p.parent id. */ p => p.parentId)) return propsArray;
 
     const map = {};
     const isChild = {};
 
-    propsArray.forEach(p => {
+    propsArray.forEach(/** Update el.children, map from propsArray. */ p => {
       const el = { ...p };
       delete el.parentId;
       el.children = el.children || [];
       map[p.id] = el;
     });
 
-    propsArray.forEach(p => {
+    propsArray.forEach(/** Update isChild from propsArray. */ p => {
       if (p.parentId && map[p.parentId]) {
         isChild[p.id] = true;
         map[p.parentId].children.push(map[p.id]);
       }
     });
 
+    /** Convert to relative coordinates for parent. */
     function relativize(parent) {
-      (parent.children || []).forEach(child => {
+      (parent.children || []).forEach(/** Update child.x, child.y from the current entry. */ child => {
         child.x = (child.x || 0) - (parent.x || 0);
         child.y = (child.y || 0) - (parent.y || 0);
         relativize(child);
       });
     }
 
-    const roots = propsArray.filter(p => !isChild[p.id]).map(p => map[p.id]);
+    const roots = propsArray.filter(/** Exclude is child. */ p => !isChild[p.id]).map(/** Select map. */ p => map[p.id]);
     roots.forEach(relativize);
     return roots;
   }
 
   return {
 
-    get(key)        { return _state[key]; },
-    getAll()        { return JSON.parse(JSON.stringify(_state)); },
+    /** Read key. Returns key from _state. */ get(key)        { return _state[key]; },
+    /** Read all. Returns the parsed JSON value. */ getAll()        { return JSON.parse(JSON.stringify(_state)); },
 
-    set(key, value) {
+    /** Set key and value. */ set(key, value) {
       if (_state[key] === value) return;
       _state[key] = value;
       _notify(key);
     },
 
-    on(key, fn) {
+    /** Handle key and fn. */ on(key, fn) {
       if (!_subscribers[key]) _subscribers[key] = [];
       _subscribers[key].push(fn);
-      return () => { _subscribers[key] = _subscribers[key].filter(f => f !== fn); };
+      return /** Update _subscribers.key within state. */ () => { _subscribers[key] = _subscribers[key].filter(/** Exclude matching f and fn. */ f => f !== fn); };
     },
 
     // Alias used by canvas-features / polish subscribers.
-    subscribe(key, fn) { return this.on(key, fn); },
+    /** Subscribe to key and fn. Returns the result of this.on. */ subscribe(key, fn) { return this.on(key, fn); },
 
     // ── Elements ──────────────────────────────────
-    getElement(id)    { return id ? (_state.elements[id] || null) : null; },
+    /** Read element. Returns the value selected by the condition. */ getElement(id)    { return id ? (_state.elements[id] || null) : null; },
     // Returns a deep copy so callers can't accidentally mutate nested State objects
     // (shadow, gradient, codeOptions are objects — a shallow copy shares those references).
-    getAllElements()   { return JSON.parse(JSON.stringify(_state.elements)); },
+    /** Read all elements. Returns the parsed JSON value. */ getAllElements()   { return JSON.parse(JSON.stringify(_state.elements)); },
     // Read-only live reference — O(1), no cloning. Use this for rendering / iteration
     // when you only need to READ element data and will not mutate the returned objects.
     // Never delete from or add to the returned map; call State methods for mutations.
-    peekElements()     { return _state.elements; },
+    /** Return the live element map without cloning. Callers must use mutation/notification APIs when making persistent changes. */ peekElements()     { return _state.elements; },
     /** Element count without cloning the document. */
     elementCount()     { return Object.keys(_state.elements).length; },
-    getLayerOrder()   { return [..._state.layerOrder]; },
+    /** Read layer order. Returns an array. */ getLayerOrder()   { return [..._state.layerOrder]; },
 
-    getSelectedElement() {
+    /** Read selected element. Returns the value selected by the condition. */ getSelectedElement() {
       return _state.selectedElementId ? (_state.elements[_state.selectedElementId] || null) : null;
     },
 
-    selectElement(id) {
+    /** Select element. */ selectElement(id) {
       _state.selectedElementId = id || null;
       _state.selectedElementIds = id ? [id] : [];
       _notify('selectedElementId');
     },
 
     // Multi-select: toggle an element in/out of the selection set
-    toggleSelectElement(id) {
+    /** Toggle select element. */ toggleSelectElement(id) {
       if (!id || !_state.elements[id]) return;
       const idx = _state.selectedElementIds.indexOf(id);
       if (idx === -1) {
@@ -444,17 +468,17 @@ const State = (function () {
       _notify('selectedElementId');
     },
 
-    setSelectedIds(ids) {
-      _state.selectedElementIds = ids.filter(id => !!_state.elements[id]);
+    /** Replace the multi-selection with existing IDs and choose its final item as the primary selection. */ setSelectedIds(ids) {
+      _state.selectedElementIds = ids.filter(/** Exclude. */ id => !!_state.elements[id]);
       _state.selectedElementId  = _state.selectedElementIds.length
         ? _state.selectedElementIds[_state.selectedElementIds.length - 1]
         : null;
       _notify('selectedElementId');
     },
 
-    getSelectedIds() { return [...(_state.selectedElementIds || [])]; },
+    /** Return a copy of the current selected IDs so consumers do not mutate selection through the returned array. */ getSelectedIds() { return [...(_state.selectedElementIds || [])]; },
 
-    addElement(props) {
+    /** Add element. Returns el. Records undo history and marks the document as changed. */ addElement(props) {
       this.pushHistory();
       const id = props.id || _genId();
       const el = {
@@ -551,7 +575,7 @@ const State = (function () {
         motionClasses: props.motionClasses || null,
       };
 
-      CONTROL_KEYS.forEach(key=>{if(props[key]!==undefined)el[key]=_cloneJson(props[key]);});
+      CONTROL_KEYS.forEach(/** Update el.key from CONTROL_KEYS. */ key=>{if(props[key]!==undefined)el[key]=_cloneJson(props[key]);});
       _state.elements[id] = el;
       if (!_state.layerOrder.includes(id)) {
         _state.layerOrder.push(id);
@@ -566,12 +590,12 @@ const State = (function () {
     // Use this instead of looping addElement() — avoids O(n) renders.
     // props: array of element prop objects (same shape as addElement).
     // Returns array of created elements.
-    addElements(propsArray) {
+    /** Add elements. Returns created. Records undo history and marks the document as changed. */ addElements(propsArray) {
       if (!propsArray || !propsArray.length) return [];
       this.pushHistory();
       const created = [];
       const roots = _nestImportedElements(propsArray);
-      roots.forEach(props => {
+      roots.forEach(/** Update el.responsive, _state.elements.id from roots. */ props => {
         const id = props.id || _genId();
         const el = {
           id,
@@ -647,7 +671,7 @@ const State = (function () {
         if (props.responsive && typeof props.responsive === 'object') {
           el.responsive = JSON.parse(JSON.stringify(props.responsive));
         }
-        CONTROL_KEYS.forEach(k => { if (props[k] !== undefined) el[k] = _cloneJson(props[k]); });
+        CONTROL_KEYS.forEach(/** Update el.k from CONTROL_KEYS. */ k => { if (props[k] !== undefined) el[k] = _cloneJson(props[k]); });
         _state.elements[id] = el;
         if (!_state.layerOrder.includes(id)) _state.layerOrder.push(id);
         created.push(el);
@@ -659,13 +683,24 @@ const State = (function () {
       return created;
     },
 
-    /** Update element props without pushing to history. Used during drag/resize frames. */
+    /**
+     * Update element props without pushing to history. Used during drag/resize frames.
+     *
+     * @param {string} id Existing element identifier.
+     * @param {Object} props Properties applied without history or notification.
+     */
     updateElementSilent(id, props) {
       if (!_state.elements[id]) return;
       Object.assign(_state.elements[id], props);
     },
 
-    updateElement(id, props) {
+    /**
+     * Record a coalescible undo snapshot, update element properties, notify targeted rendering and queue the
+     * document dirty state.
+     *
+     * @param {string} id Existing element identifier.
+     * @param {Object} props Properties to apply within the history/notification workflow.
+     */ updateElement(id, props) {
       if (!_state.elements[id]) return;
       const keys = Object.keys(props || {}).sort().join(',');
       this.pushHistory({ coalesceKey: keys ? ('el:' + id + ':' + keys) : ('el:' + id) });
@@ -680,16 +715,16 @@ const State = (function () {
     },
 
     // ── Group editing ─────────────────────────────
-    getActiveGroupId() { return _state._activeGroupId || null; },
+    /** Read active group id. */ getActiveGroupId() { return _state._activeGroupId || null; },
 
-    enterGroupEdit(groupId) {
+    /** Enter group edit. */ enterGroupEdit(groupId) {
       const group = _state.elements[groupId];
       if (!group || group.type !== 'group') return false;
       if (_state._activeGroupId) this.exitGroupEdit();
 
       _state._activeGroupId = groupId;
 
-      (group.children || []).forEach(child => {
+      (group.children || []).forEach(/** Update _state.elements.tid from the current entry. */ child => {
         const tid = groupId + '__' + child.id;
         _state.elements[tid] = {
           ...JSON.parse(JSON.stringify(child)),
@@ -709,14 +744,14 @@ const State = (function () {
       return true;
     },
 
-    exitGroupEdit() {
+    /** Exit group edit. */ exitGroupEdit() {
       const groupId = _state._activeGroupId;
       if (!groupId) return;
       const group = _state.elements[groupId];
 
       const newChildren = [];
       const toRemove = [];
-      _state.layerOrder.forEach(id => {
+      _state.layerOrder.forEach(/** Collect this entry in newChildren and toRemove. */ id => {
         const el = _state.elements[id];
         if (el && el._groupId === groupId) {
           newChildren.push({
@@ -732,14 +767,14 @@ const State = (function () {
         }
       });
 
-      toRemove.forEach(id => {
+      toRemove.forEach(/** Update _state.layerOrder from toRemove. */ id => {
         delete _state.elements[id];
-        _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+        _state.layerOrder = _state.layerOrder.filter(/** Exclude matching i and id. */ i => i !== id);
       });
 
       if (group) {
         // Clean internal props from children before storing
-        const cleanChildren = newChildren.map(c => {
+        const cleanChildren = newChildren.map(/** Reuse clean. */ c => {
           const clean = { ...c };
           delete clean._groupChild;
           delete clean._groupId;
@@ -749,16 +784,16 @@ const State = (function () {
         group.children = cleanChildren;
         delete group._editing;
         if (cleanChildren.length) {
-          const x1 = Math.min(...cleanChildren.map(c => c.x));
-          const y1 = Math.min(...cleanChildren.map(c => c.y));
-          const x2 = Math.max(...cleanChildren.map(c => c.x + (c.width || 0)));
-          const y2 = Math.max(...cleanChildren.map(c => c.y + (c.height || 0)));
+          const x1 = Math.min(...cleanChildren.map(/** Select c.x. */ c => c.x));
+          const y1 = Math.min(...cleanChildren.map(/** Select c.y. */ c => c.y));
+          const x2 = Math.max(...cleanChildren.map(/** Complete cleanChildren.map. */ c => c.x + (c.width || 0)));
+          const y2 = Math.max(...cleanChildren.map(/** Complete cleanChildren.map. */ c => c.y + (c.height || 0)));
           const dx = x1, dy = y1;
           group.x += dx;
           group.y += dy;
           group.width  = Math.max(1, x2 - x1);
           group.height = Math.max(1, y2 - y1);
-          group.children = cleanChildren.map(c => ({ ...c, x: c.x - dx, y: c.y - dy }));
+          group.children = cleanChildren.map(/** Build a result with x, y. */ c => ({ ...c, x: c.x - dx, y: c.y - dy }));
         }
       }
 
@@ -771,7 +806,7 @@ const State = (function () {
       _notify('selectedElementId');
     },
 
-    updateGroupChild(tempId, props) {
+    /** Update group child. Records undo history. */ updateGroupChild(tempId, props) {
       if (!_state.elements[tempId]) return;
       const keys = Object.keys(props || {}).sort().join(',');
       this.pushHistory({ coalesceKey: keys ? ('el:' + tempId + ':' + keys) : ('el:' + tempId) });
@@ -781,23 +816,23 @@ const State = (function () {
       if (_state.selectedElementId === tempId) _notify('selectedElementId');
     },
 
-    updateGroupChildSilent(tempId, props) {
+    /** Update group child silent. */ updateGroupChildSilent(tempId, props) {
       if (!_state.elements[tempId]) return;
       Object.assign(_state.elements[tempId], props);
     },
 
-    deleteElement(id) {
+    /** Delete element. Records undo history and marks the document as changed. */ deleteElement(id) {
       if (!_state.elements[id]) return;
       this.pushHistory();
       const el = _state.elements[id];
       delete _state.elements[id];
-      _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+      _state.layerOrder = _state.layerOrder.filter(/** Exclude matching i and id. */ i => i !== id);
       // If this was a promoted group child, also remove from the parent group's children array
       // so it doesn't reappear on exitGroupEdit
       if (el && el._groupChild && el._groupId && _state.elements[el._groupId]) {
         const group = _state.elements[el._groupId];
         if (group.children) {
-          group.children = group.children.filter(c => c.id !== el._origChildId);
+          group.children = group.children.filter(/** Exclude matching c.id and el. orig child id. */ c => c.id !== el._origChildId);
         }
       }
       if (_state.selectedElementId === id) {
@@ -809,12 +844,20 @@ const State = (function () {
       this.markDirty();
     },
 
-    insertCopies(items, options = {}) {
-      const sources = (items || []).filter(el => el && typeof el === 'object' && el.type && !el._groupChild);
+    /**
+     * Clone a batch of layers and nested content with new IDs, remap copied forms/component
+     * references/interactions, then commit one undoable insertion.
+     *
+     * @param {Array<Object>} items Source root layers to copy.
+     * @param {Object} options Offset, rename preference and optional copied interaction list.
+     * @returns {Array<Object>} Inserted root elements with remapped identities.
+     */ insertCopies(items, options = {}) {
+      const sources = (items || []).filter(/** Complete filter. */ el => el && typeof el === 'object' && el.type && !el._groupChild);
       if (!sources.length) return [];
       const offset = Number.isFinite(options.offset) ? options.offset : 20;
       const copies = _cloneJson(sources), ids = new Map(), names = new Map();
-      const usedNames = new Set(Object.values(_state.elements).filter(el => el.type === 'form-container').map(el => el.formName || 'form-' + el.id));
+      const usedNames = new Set(Object.values(_state.elements).filter(/** Check el.type against form-container. */ el => el.type === 'form-container').map(/** Complete Object.values.filter.map. */ el => el.formName || 'form-' + el.id));
+      /** Allocate el. */
       function allocate(el) {
         const old = el.id, next = _genId();
         if (old && !ids.has(old)) ids.set(old, next);
@@ -830,64 +873,71 @@ const State = (function () {
         }
         (el.children || []).forEach(allocate);
       }
-      copies.filter(el => !el.mainId).forEach(allocate);
-      copies.filter(el => el.mainId).forEach(allocate);
+      copies.filter(/** Exclude el.main id. */ el => !el.mainId).forEach(allocate);
+      copies.filter(/** Select el.main id. */ el => el.mainId).forEach(allocate);
+      /** Compute remap. */
       function remap(el) {
         if (names.has(el.formRef)) el.formRef = names.get(el.formRef);
         if (ids.has(el.mainId)) el.mainId = ids.get(el.mainId);
         if (ids.has(el.parentId)) el.parentId = ids.get(el.parentId);
-        if (el.slots) el.slots = Object.fromEntries(Object.entries(el.slots).map(([key,value]) => [ids.get(key) || key, value]));
-        (el.variants || []).forEach(variant => {
-          if (variant.childOverrides) variant.childOverrides = Object.fromEntries(Object.entries(variant.childOverrides).map(([key,value]) => [ids.get(key) || key, value]));
+        if (el.slots) el.slots = Object.fromEntries(Object.entries(el.slots).map(/** Build a result tuple. */ ([key,value]) => [ids.get(key) || key, value]));
+        (el.variants || []).forEach(/** Update variant.childOverrides from the current entry. */ variant => {
+          if (variant.childOverrides) variant.childOverrides = Object.fromEntries(Object.entries(variant.childOverrides).map(/** Build a result tuple. */ ([key,value]) => [ids.get(key) || key, value]));
         });
         (el.children || []).forEach(remap);
       }
-      copies.forEach(el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy'; });
+      copies.forEach(/** Update el.x, el.y, el.label from copies. */ el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy'; });
       const candidateLinks = options.links === undefined ? _state.protoLinks : options.links;
-      const links = _cloneJson(Array.isArray(candidateLinks) ? candidateLinks : []).filter(link => link && typeof link === 'object' && ids.has(link.sourceId)).map(link => {
+      const links = _cloneJson(Array.isArray(candidateLinks) ? candidateLinks : []).filter(/** Complete _cloneJson.filter. */ link => link && typeof link === 'object' && ids.has(link.sourceId)).map(/** Reuse link. */ link => {
         link.id = 'link-' + _genId();
-        ['sourceId','targetFrameId','scrollTargetId'].forEach(key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
+        ['sourceId','targetFrameId','scrollTargetId'].forEach(/** Update link.key from the current entry. */ key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
         return link;
       });
       this.pushHistory({ includeProtoLinks: links.length > 0 });
-      copies.forEach(el => { _state.elements[el.id] = el; _state.layerOrder.push(el.id); });
+      copies.forEach(/** Update _state.elements from copies. */ el => { _state.elements[el.id] = el; _state.layerOrder.push(el.id); });
       if (links.length) { _state.protoLinks.push(...links); _notify('protoLinks'); }
       _notify('elements'); _notify('layerOrder'); this.markDirty();
       return copies;
     },
 
-    duplicateElements(ids) {
-      return this.insertCopies((ids || []).map(id => _state.elements[id]).filter(Boolean), { rename: true });
+    /**
+     * Duplicate the requested existing root layers as one offset batch while retaining their full data and
+     * internal references.
+     *
+     * @param {string[]} ids Existing root element identifiers.
+     * @returns {Array<Object>} New root elements from the single copy transaction.
+     */ duplicateElements(ids) {
+      return this.insertCopies((ids || []).map(/** Select state.elements.id. */ id => _state.elements[id]).filter(Boolean), { rename: true });
     },
 
-    duplicateElement(id) {
+    /** Duplicate one root layer through the batch copy path and return its new element, or null when it cannot be copied. */ duplicateElement(id) {
       return this.duplicateElements([id])[0] || null;
     },
 
     // ── Group / Ungroup ───────────────────────────
-    groupElements(ids) {
+    /** Compute group elements. Returns group. Records undo history and marks the document as changed. */ groupElements(ids) {
       if (!ids || ids.length < 2) return null;
       // Filter out promoted group children — cannot group them
-      const els = ids.map(id => _state.elements[id]).filter(el => el && !el._groupChild);
+      const els = ids.map(/** Select state.elements.id. */ id => _state.elements[id]).filter(/** Reuse el and exclude el. group child. */ el => el && !el._groupChild);
       if (els.length < 2) return null;
-      ids = els.map(e => e.id);
+      ids = els.map(/** Select e.id. */ e => e.id);
 
       this.pushHistory();
 
-      const x1 = Math.min(...els.map(e => e.x));
-      const y1 = Math.min(...els.map(e => e.y));
-      const x2 = Math.max(...els.map(e => e.x + e.width));
-      const y2 = Math.max(...els.map(e => e.y + e.height));
+      const x1 = Math.min(...els.map(/** Select e.x. */ e => e.x));
+      const y1 = Math.min(...els.map(/** Select e.y. */ e => e.y));
+      const x2 = Math.max(...els.map(/** Combine e.x and e.width. */ e => e.x + e.width));
+      const y2 = Math.max(...els.map(/** Combine e.y and e.height. */ e => e.y + e.height));
 
-      const children = els.map(e => ({
+      const children = els.map(/** Build a result with x, y. */ e => ({
         ...JSON.parse(JSON.stringify(e)),
         x: e.x - x1,
         y: e.y - y1,
       }));
 
-      ids.forEach(id => {
+      ids.forEach(/** Update _state.layerOrder from ids. */ id => {
         delete _state.elements[id];
-        _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+        _state.layerOrder = _state.layerOrder.filter(/** Exclude matching i and id. */ i => i !== id);
       });
 
       const groupId = _genId();
@@ -917,7 +967,7 @@ const State = (function () {
       return group;
     },
 
-    ungroupElements(id) {
+    /** Compute ungroup elements. Returns restored ids. Records undo history and marks the document as changed. */ ungroupElements(id) {
       const group = _state.elements[id];
       if (!group || group.type !== 'group') return [];
 
@@ -926,7 +976,7 @@ const State = (function () {
       const restoredIds = [];
       const insertIdx   = _state.layerOrder.indexOf(id);
 
-      (group.children || []).forEach((child, i) => {
+      (group.children || []).forEach(/** Update _state.elements.restoredId from the current entry. */ (child, i) => {
         const restoredId = _genId();
         const restored   = {
           ...JSON.parse(JSON.stringify(child)),
@@ -940,7 +990,7 @@ const State = (function () {
       });
 
       delete _state.elements[id];
-      _state.layerOrder = _state.layerOrder.filter(i => i !== id);
+      _state.layerOrder = _state.layerOrder.filter(/** Exclude matching i and id. */ i => i !== id);
 
       _state.selectedElementIds = restoredIds;
       _state.selectedElementId  = restoredIds[restoredIds.length - 1] || null;
@@ -952,7 +1002,7 @@ const State = (function () {
       return restoredIds;
     },
 
-    reorderLayer(id, direction) {
+    /** Reorder layer. Records undo history. */ reorderLayer(id, direction) {
       const idx = _state.layerOrder.indexOf(id);
       if (idx === -1) return;
       const newIdx = direction === 'up' ? idx + 1 : idx - 1;
@@ -963,7 +1013,7 @@ const State = (function () {
       _notify('layerOrder');
     },
 
-    moveToFront(id) {
+    /** Move to front. Records undo history. */ moveToFront(id) {
       const idx = _state.layerOrder.indexOf(id);
       if (idx === -1 || idx === _state.layerOrder.length - 1) return;
       this.pushHistory();
@@ -972,7 +1022,7 @@ const State = (function () {
       _notify('layerOrder');
     },
 
-    moveToBack(id) {
+    /** Move to back. Records undo history. */ moveToBack(id) {
       const idx = _state.layerOrder.indexOf(id);
       if (idx === -1 || idx === 0) return;
       this.pushHistory();
@@ -982,8 +1032,8 @@ const State = (function () {
     },
 
     // ── Variables ─────────────────────────────────
-    getVariables()  { return JSON.parse(JSON.stringify(_state.variables || [])); },
-    addVariable(v) {
+    /** Read variables. Returns the parsed JSON value. */ getVariables()  { return JSON.parse(JSON.stringify(_state.variables || [])); },
+    /** Add variable. Returns vr. */ addVariable(v) {
       const id = 'var-' + Date.now().toString(36);
       const vr = { id, name: v.name || 'Variable', type: v.type || 'color',
                    collection: v.collection || 'Default Collection',
@@ -992,18 +1042,18 @@ const State = (function () {
       _notify('variables');
       return vr;
     },
-    updateVariable(id, patch) {
-      const v = _state.variables.find(v => v.id === id);
+    /** Update variable. */ updateVariable(id, patch) {
+      const v = _state.variables.find(/** Match v.id to id. */ v => v.id === id);
       if (!v) return;
       Object.assign(v, patch);
       _notify('variables');
     },
-    deleteVariable(id) {
-      _state.variables = _state.variables.filter(v => v.id !== id);
+    /** Delete variable. */ deleteVariable(id) {
+      _state.variables = _state.variables.filter(/** Exclude matching v.id and id. */ v => v.id !== id);
       _notify('variables');
     },
-    getVariableCollections() { return [...(_state.variableCollections || ['Default Collection'])]; },
-    addVariableCollection(name) {
+    /** Read variable collections. Returns an array. */ getVariableCollections() { return [...(_state.variableCollections || ['Default Collection'])]; },
+    /** Add variable collection. */ addVariableCollection(name) {
       if (!_state.variableCollections.includes(name)) {
         _state.variableCollections.push(name);
         _notify('variables');
@@ -1011,20 +1061,20 @@ const State = (function () {
     },
 
     // ── Proto Links ───────────────────────────────
-    _resolveProtoSourceId(sourceId) {
+    /** Resolve proto source id. Returns the value selected by the condition. */ _resolveProtoSourceId(sourceId) {
       const el = _state.elements[sourceId];
       return (el && el._groupChild && el._origChildId) ? el._origChildId : sourceId;
     },
-    getProtoLinks()  { return JSON.parse(JSON.stringify(_state.protoLinks || [])); },
-    setProtoLinks(links) {
+    /** Read proto links. Returns the parsed JSON value. */ getProtoLinks()  { return JSON.parse(JSON.stringify(_state.protoLinks || [])); },
+    /** Set proto links. */ setProtoLinks(links) {
       _state.protoLinks = JSON.parse(JSON.stringify(links || []));
       _notify('protoLinks');
     },
-    getProtoLinksFrom(sourceId) {
+    /** Read proto links from. Returns the result of filter. */ getProtoLinksFrom(sourceId) {
       const realId = this._resolveProtoSourceId(sourceId);
-      return (_state.protoLinks || []).filter(l => l.sourceId === realId);
+      return (_state.protoLinks || []).filter(/** Match l.source id to real id. */ l => l.sourceId === realId);
     },
-    addProtoLink(link) {
+    /** Add proto link. Returns l. Records undo history and marks the document as changed. */ addProtoLink(link) {
       this.pushHistory({includeProtoLinks:true});
       const id = 'link-' + Date.now().toString(36) + '-' + (_state._nextId++);
       const sourceId = this._resolveProtoSourceId(link.sourceId);
@@ -1052,37 +1102,37 @@ const State = (function () {
       _notify('protoLinks');this.markDirty();
       return l;
     },
-    updateProtoLink(linkId, patch) {
+    /** Update proto link. Records undo history and marks the document as changed. */ updateProtoLink(linkId, patch) {
       // linkId may be a link.id (preferred) or a sourceId (legacy fallback)
       const links = _state.protoLinks || [];
-      let idx = links.findIndex(l => l.id === linkId);
+      let idx = links.findIndex(/** Match l.id to link id. */ l => l.id === linkId);
       if (idx === -1) {
         // Legacy: resolve by sourceId
         const realId = this._resolveProtoSourceId(linkId);
-        idx = links.findIndex(l => l.sourceId === realId);
+        idx = links.findIndex(/** Match l.source id to real id. */ l => l.sourceId === realId);
       }
-      if (idx === -1 || Object.keys(patch).every(key=>Object.is(_state.protoLinks[idx][key],patch[key]))) return;
+      if (idx === -1 || Object.keys(patch).every(/** Check whether. */ key=>Object.is(_state.protoLinks[idx][key],patch[key]))) return;
       this.pushHistory({includeProtoLinks:true});
       _state.protoLinks[idx] = { ..._state.protoLinks[idx], ...patch };
       _notify('protoLinks');this.markDirty();
     },
-    removeProtoLink(sourceId) {
+    /** Remove proto link. Records undo history and marks the document as changed. */ removeProtoLink(sourceId) {
       const realId = this._resolveProtoSourceId(sourceId);
-      if(!(_state.protoLinks||[]).some(link=>link.sourceId===realId))return;
+      if(!(_state.protoLinks||[]).some(/** Match link.source id to real id. */ link=>link.sourceId===realId))return;
       this.pushHistory({includeProtoLinks:true});
-      _state.protoLinks = (_state.protoLinks || []).filter(l => l.sourceId !== realId);
+      _state.protoLinks = (_state.protoLinks || []).filter(/** Exclude matching l.source id and real id. */ l => l.sourceId !== realId);
       _notify('protoLinks');this.markDirty();
     },
-    removeProtoLinkById(linkId) {
-      if(!(_state.protoLinks||[]).some(link=>link.id===linkId))return;
+    /** Remove proto link by id. Records undo history and marks the document as changed. */ removeProtoLinkById(linkId) {
+      if(!(_state.protoLinks||[]).some(/** Match link.id to link id. */ link=>link.id===linkId))return;
       this.pushHistory({includeProtoLinks:true});
-      _state.protoLinks = (_state.protoLinks || []).filter(l => l.id !== linkId);
+      _state.protoLinks = (_state.protoLinks || []).filter(/** Exclude matching l.id and link id. */ l => l.id !== linkId);
       _notify('protoLinks');this.markDirty();
     },
 
-    getEditGeneration() { return _editGeneration; },
+    /** Read edit generation. Returns edit generation. */ getEditGeneration() { return _editGeneration; },
 
-    markDirty() {
+    /** Advance persistent edit bookkeeping and notify that the document needs saving. */ markDirty() {
       _editGeneration++;
       if (_dirtyTimer) { clearTimeout(_dirtyTimer); _dirtyTimer = null; }
       if (!_state.isDirty) { _state.isDirty = true; _notify('isDirty'); }
@@ -1094,9 +1144,9 @@ const State = (function () {
     // Fire the 'elements' event without cloning — use after updateElementSilent()
     // when you need subscribers (canvas, layers panel) to refresh, but don't want
     // the overhead of State.set('elements', State.getAllElements()).
-    notifyElements() { _notify('elements'); },
+    /** Notify element subscribers after a batch of silent mutations without cloning the live element map. */ notifyElements() { _notify('elements'); },
 
-    markSaved() {
+    /** Mark saved. */ markSaved() {
       _state.isDirty = false;
       _state.lastSaved = new Date();
       _notify('isDirty');
@@ -1130,16 +1180,16 @@ const State = (function () {
       _trimHistoryStack(_state.history.past);
     },
 
-    pauseHistory() { _historyPaused += 1; },
-    resumeHistory() { _historyPaused = Math.max(0, _historyPaused - 1); },
+    /** Pause history. */ pauseHistory() { _historyPaused += 1; },
+    /** Resume history. */ resumeHistory() { _historyPaused = Math.max(0, _historyPaused - 1); },
 
-    runWithoutHistory(fn) {
+    /** Compute run without history. Returns the result of fn. */ runWithoutHistory(fn) {
       this.pauseHistory();
       try { return fn(); }
       finally { this.resumeHistory(); }
     },
 
-    async runWithoutHistoryAsync(fn) {
+    /** Compute run without history async. Returns the result of fn. */ async runWithoutHistoryAsync(fn) {
       this.pauseHistory();
       try { return await fn(); }
       finally { this.resumeHistory(); }
@@ -1156,13 +1206,13 @@ const State = (function () {
       _notify('selectedElementId');
     },
 
-    undo() {
+    /** Restore the preceding canvas snapshot, move the current state into redo history and notify the affected editor views. */ undo() {
       if (_state.history.past.length === 0) return false;
       // Exit group edit before undoing — promoted children would be orphaned
       if (_state._activeGroupId) {
-        const toRemove = _state.layerOrder.filter(id => _state.elements[id] && _state.elements[id]._groupChild);
-        toRemove.forEach(id => { delete _state.elements[id]; });
-        _state.layerOrder = _state.layerOrder.filter(id => !toRemove.includes(id));
+        const toRemove = _state.layerOrder.filter(/** Select state.elements.id and select state.elements.id. group child. */ id => _state.elements[id] && _state.elements[id]._groupChild);
+        toRemove.forEach(/** Visit each entry while preparing state. */ id => { delete _state.elements[id]; });
+        _state.layerOrder = _state.layerOrder.filter(/** Exclude to remove.includes. */ id => !toRemove.includes(id));
         if (_state.elements[_state._activeGroupId]) delete _state.elements[_state._activeGroupId]._editing;
         _state._activeGroupId = null;
       }
@@ -1174,10 +1224,10 @@ const State = (function () {
       // If this snapshot belongs to a different page, switch to it first.
       // We do NOT flush the current live canvas — the snapshot is the source of truth.
       if (snap.pageId && snap.pageId !== _state.activePageId) {
-        const pg = _state.pages.find(p => p.id === snap.pageId);
+        const pg = _state.pages.find(/** Match p.id to snap.page id. */ p => p.id === snap.pageId);
         if (pg) {
           // Save current page's canvas without touching history
-          const cur = _state.pages.find(p => p.id === _state.activePageId);
+          const cur = _state.pages.find(/** Match p.id to state.active page id. */ p => p.id === _state.activePageId);
           if (cur) {
             cur.elements   = _cloneForHistory(_state.elements);
             cur.layerOrder = [..._state.layerOrder];
@@ -1192,7 +1242,7 @@ const State = (function () {
       }
 
       _applySnapshotFields(snap);
-      _state.selectedElementIds = (_state.selectedElementIds || []).filter(id => !!_state.elements[id]);
+      _state.selectedElementIds = (_state.selectedElementIds || []).filter(/** Exclude. */ id => !!_state.elements[id]);
       if (!_state.elements[_state.selectedElementId]) {
         _state.selectedElementId = _state.selectedElementIds[0] || null;
       }
@@ -1212,7 +1262,7 @@ const State = (function () {
       return true;
     },
 
-    redo() {
+    /** Reapply a future snapshot after undo, preserving the current state as a past snapshot and refreshing the editor views. */ redo() {
       if (_state.history.future.length === 0) return false;
       const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1)});
       _state.history.past.push(current);
@@ -1220,9 +1270,9 @@ const State = (function () {
       const snap = _state.history.future.pop();
 
       if (snap.pageId && snap.pageId !== _state.activePageId) {
-        const pg = _state.pages.find(p => p.id === snap.pageId);
+        const pg = _state.pages.find(/** Match p.id to snap.page id. */ p => p.id === snap.pageId);
         if (pg) {
-          const cur = _state.pages.find(p => p.id === _state.activePageId);
+          const cur = _state.pages.find(/** Match p.id to state.active page id. */ p => p.id === _state.activePageId);
           if (cur) {
             cur.elements   = _cloneForHistory(_state.elements);
             cur.layerOrder = [..._state.layerOrder];
@@ -1237,7 +1287,7 @@ const State = (function () {
       }
 
       _applySnapshotFields(snap);
-      _state.selectedElementIds = (_state.selectedElementIds || []).filter(id => !!_state.elements[id]);
+      _state.selectedElementIds = (_state.selectedElementIds || []).filter(/** Exclude. */ id => !!_state.elements[id]);
       if (!_state.elements[_state.selectedElementId]) {
         _state.selectedElementId = _state.selectedElementIds[0] || null;
       }
@@ -1257,7 +1307,7 @@ const State = (function () {
       return true;
     },
 
-    debug() { return JSON.parse(JSON.stringify(_state)); },
+    /** Compute debug. Returns the parsed JSON value. */ debug() { return JSON.parse(JSON.stringify(_state)); },
 
     // ── Component system ──────────────────────────
     // A "main component" is any element with _isMain:true.
@@ -1336,10 +1386,10 @@ const State = (function () {
       const OVERRIDABLE = new Set(['fill','fillType','gradient','text','textColor','src',
         'opacity','borderColor','borderWidth','borderRadius','shadow','shadows',
         'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign']);
-      Object.values(_state.elements).forEach(el => {
+      Object.values(_state.elements).forEach(/** Visit each entry while preparing state. */ el => {
         if (el.mainId !== mainId) return;
         const toApply = {};
-        Object.keys(props).forEach(k => {
+        Object.keys(props).forEach(/** Update toApply.k from Object.keys. */ k => {
           // Only propagate if NOT overridden on this instance
           if (!['id','x','y','rotation','visible','locked','label','mainId','_isMain','overrides','slotValues','slots','variants','_activeVariant'].includes(k) && (!el.overrides || !(k in el.overrides))) {
             toApply[k] = _cloneJson(props[k]);
@@ -1394,12 +1444,12 @@ const State = (function () {
       this.markDirty();
     },
 
-    getMainComponents() {
-      return Object.values(_state.elements).filter(el => el._isMain);
+    /** Read main components. Returns a derived array. */ getMainComponents() {
+      return Object.values(_state.elements).filter(/** Select el. is main. */ el => el._isMain);
     },
 
-    getInstances(mainId) {
-      return Object.values(_state.elements).filter(el => el.mainId === mainId);
+    /** Read instances. Returns a derived array. */ getInstances(mainId) {
+      return Object.values(_state.elements).filter(/** Match el.main id to main id. */ el => el.mainId === mainId);
     },
 
     // ── Variants ──────────────────────────────────
@@ -1427,7 +1477,7 @@ const State = (function () {
     updateVariant(mainId, variantId, props) {
       const main = _state.elements[mainId];
       if (!main || !main._isMain || !main.variants) return;
-      const variant = main.variants.find(v => v.id === variantId);
+      const variant = main.variants.find(/** Match v.id to variant id. */ v => v.id === variantId);
       if (!variant) return;
       this.pushHistory();
       Object.assign(variant.props, props);
@@ -1442,7 +1492,7 @@ const State = (function () {
     renameVariant(mainId, variantId, name) {
       const main = _state.elements[mainId];
       if (!main || !main._isMain || !main.variants) return;
-      const variant = main.variants.find(v => v.id === variantId);
+      const variant = main.variants.find(/** Match v.id to variant id. */ v => v.id === variantId);
       if (!variant) return;
       this.pushHistory();
       variant.name = name;
@@ -1458,7 +1508,7 @@ const State = (function () {
       const main = _state.elements[mainId];
       if (!main || !main._isMain || !main.variants) return;
       this.pushHistory();
-      main.variants = main.variants.filter(v => v.id !== variantId);
+      main.variants = main.variants.filter(/** Exclude matching v.id and variant id. */ v => v.id !== variantId);
       _notify('elements');
       _notify('selectedElementId');
       this.markDirty();
@@ -1480,16 +1530,16 @@ const State = (function () {
         const OVERRIDABLE = ['fill','fillType','gradient','text','textColor','src',
           'opacity','borderColor','borderWidth','borderRadius','shadow','shadows',
           'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign'];
-        OVERRIDABLE.forEach(k => {
+        OVERRIDABLE.forEach(/** Update inst.k from OVERRIDABLE. */ k => {
           if (!(inst.overrides && inst.overrides[k])) {
             inst[k] = JSON.parse(JSON.stringify(main[k]));
           }
         });
       } else {
-        const variant = main.variants.find(v => v.id === variantId);
+        const variant = main.variants.find(/** Match v.id to variant id. */ v => v.id === variantId);
         if (!variant) return;
         inst._activeVariant = variantId;
-        Object.entries(variant.props).forEach(([k, v]) => {
+        Object.entries(variant.props).forEach(/** Update inst.k from Object.entries. */ ([k, v]) => {
           if (!(inst.overrides && inst.overrides[k])) {
             inst[k] = JSON.parse(JSON.stringify(v));
           }
@@ -1516,7 +1566,7 @@ const State = (function () {
     applyConstraints(oldW, oldH, newW, newH) {
       if (oldW === newW && oldH === newH) return;
       let changed = false;
-      Object.values(_state.elements).forEach(el => {
+      Object.values(_state.elements).forEach(/** Update x, width, y from Object.values. */ el => {
         if (el._groupChild || el._isMain === undefined) return;
         const c = el.constraints || { horizontal: 'left', vertical: 'top' };
         let { x, y, width, height } = el;
@@ -1579,7 +1629,7 @@ const State = (function () {
     _flushActivePage() {
       const pid = _state.activePageId;
       if (!pid) return;
-      const pg = _state.pages.find(p => p.id === pid);
+      const pg = _state.pages.find(/** Match p.id to pid. */ p => p.id === pid);
       if (!pg) return;
       // Share media string refs — full JSON clone of base64 images stalls the UI.
       pg.elements    = _cloneForHistory(_state.elements);
@@ -1599,7 +1649,7 @@ const State = (function () {
     captureDocument() {
       this._flushActivePage();
       const pages = _state.pages || [];
-      const active = pages.find(p => p.id === _state.activePageId);
+      const active = pages.find(/** Match p.id to state.active page id. */ p => p.id === _state.activePageId);
       return {
         version: 3,
         elements: active && active.elements ? active.elements : _state.elements,
@@ -1628,11 +1678,11 @@ const State = (function () {
       };
     },
 
-    getPages()        { return _state.pages.map(p => ({ id: p.id, name: p.name })); },
-    getActivePageId() { return _state.activePageId; },
-    getActivePage()   { return _state.pages.find(p => p.id === _state.activePageId) || null; },
+    /** Read pages. Returns a derived array. */ getPages()        { return _state.pages.map(/** Build a result with id, name. */ p => ({ id: p.id, name: p.name })); },
+    /** Read active page id. Returns active page id from _state. */ getActivePageId() { return _state.activePageId; },
+    /** Read active page. */ getActivePage()   { return _state.pages.find(/** Match p.id to state.active page id. */ p => p.id === _state.activePageId) || null; },
 
-    addPage(name) {
+    /** Add page. Returns pg. Marks the document as changed. */ addPage(name) {
       const id = 'pg-' + Date.now().toString(36) + '-' + (_state._nextId++);
       const pg = {
         id,
@@ -1652,17 +1702,17 @@ const State = (function () {
       return pg;
     },
 
-    renamePage(id, name) {
-      const pg = _state.pages.find(p => p.id === id);
+    /** Compute rename page. Marks the document as changed. */ renamePage(id, name) {
+      const pg = _state.pages.find(/** Match p.id to id. */ p => p.id === id);
       if (!pg) return;
       pg.name = name || pg.name;
       _notify('pages');
       this.markDirty();
     },
 
-    deletePage(id) {
+    /** Delete page. Marks the document as changed. */ deletePage(id) {
       if (_state.pages.length <= 1) return false; // keep at least one page
-      const idx = _state.pages.findIndex(p => p.id === id);
+      const idx = _state.pages.findIndex(/** Match p.id to id. */ p => p.id === id);
       if (idx === -1) return false;
       _state.pages.splice(idx, 1);
       // If we deleted the active page, switch to a neighbour
@@ -1675,8 +1725,8 @@ const State = (function () {
       return true;
     },
 
-    duplicatePage(id) {
-      const src = _state.pages.find(p => p.id === id);
+    /** Duplicate page. Returns copy. Marks the document as changed. */ duplicatePage(id) {
+      const src = _state.pages.find(/** Match p.id to id. */ p => p.id === id);
       if (!src) return null;
       // Flush live canvas first in case src is active
       this._flushActivePage();
@@ -1688,7 +1738,7 @@ const State = (function () {
       const idMap = {};
       const newEls = {};
       const newOrder = [];
-      copy.layerOrder.forEach(oldId => {
+      copy.layerOrder.forEach(/** Update _state._nextId, idMap.oldId, newEls.newElId from copy.layerOrder. */ oldId => {
         const newElId = 'el-' + Date.now().toString(36) + '-' + (_state._nextId++);
         idMap[oldId] = newElId;
         newOrder.push(newElId);
@@ -1696,7 +1746,7 @@ const State = (function () {
       });
       copy.elements   = newEls;
       copy.layerOrder = newOrder;
-      const insertIdx = _state.pages.findIndex(p => p.id === id) + 1;
+      const insertIdx = _state.pages.findIndex(/** Match p.id to id. */ p => p.id === id) + 1;
       _state.pages.splice(insertIdx, 0, copy);
       _notify('pages');
       this.markDirty();
@@ -1710,12 +1760,12 @@ const State = (function () {
      */
     switchPage(id) {
       if (id === _state.activePageId) return;
-      const target = _state.pages.find(p => p.id === id);
+      const target = _state.pages.find(/** Match p.id to id. */ p => p.id === id);
       if (!target) return;
 
       // ── 1. Save departing page state (canvas + history) BEFORE changing activePageId
       const departingId = _state.activePageId;
-      const departing   = _state.pages.find(p => p.id === departingId);
+      const departing   = _state.pages.find(/** Match p.id to departing id. */ p => p.id === departingId);
       if (departing) {
         // Flush live canvas into departing page record (share media refs — no base64 copy).
         departing.elements   = _cloneForHistory(_state.elements) || {};
@@ -1728,8 +1778,8 @@ const State = (function () {
         departing.htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
         // Save this page's undo/redo stacks
         departing._history = {
-          past:   _state.history.past.map(s => ({ ...s })),
-          future: _state.history.future.map(s => ({ ...s })),
+          past:   _state.history.past.map(/** Build a result with. */ s => ({ ...s })),
+          future: _state.history.future.map(/** Build a result with. */ s => ({ ...s })),
         };
       }
 
@@ -1748,8 +1798,8 @@ const State = (function () {
 
       // ── 4. Restore target page's history (start fresh if none)
       const savedHist = target._history || { past: [], future: [] };
-      _state.history.past   = savedHist.past.map(s => ({ ...s }));
-      _state.history.future = savedHist.future.map(s => ({ ...s }));
+      _state.history.past   = savedHist.past.map(/** Build a result with. */ s => ({ ...s }));
+      _state.history.future = savedHist.future.map(/** Build a result with. */ s => ({ ...s }));
 
       // ── 5. Clear selection
       _state.selectedElementId  = null;
@@ -1789,10 +1839,10 @@ const State = (function () {
     // ── Bulk snapshot restore ──────────────────────
     // Replaces the entire canvas without touching history.
     // Used by _restoreAutosave and Sync._applyFullState.
-    loadSnapshot(data) {
+    /** Load snapshot. */ loadSnapshot(data) {
       if (!data || typeof data !== 'object') return;
       if (!data.elements) {
-        const pagesHaveWork = Array.isArray(data.pages) && data.pages.some(function (p) {
+        const pagesHaveWork = Array.isArray(data.pages) && data.pages.some(/** Complete data.pages.some. */ function (p) {
           return p && ((p.elements && Object.keys(p.elements).length) || (p.layerOrder && p.layerOrder.length) || (typeof p.rawPageHtml === 'string' && p.rawPageHtml.trim()));
         });
         if (!pagesHaveWork && !(typeof data.rawPageHtml === 'string' && data.rawPageHtml.trim())) return;
@@ -1809,7 +1859,7 @@ const State = (function () {
       const order = Array.isArray(data.layerOrder)
         ? data.layerOrder
         : Object.keys(data.elements);
-      order.forEach(id => {
+      order.forEach(/** Update _state.elements.id from order. */ id => {
         const el = data.elements[id];
         if (!el) return;
         // Merge defaults so older saves don't miss new fields
@@ -1846,7 +1896,7 @@ const State = (function () {
         _state.pages = data.pages;
         _state.activePageId = data.activePageId || data.pages[0].id;
         // Sync live canvas from active page
-        const activePg = _state.pages.find(p => p.id === _state.activePageId);
+        const activePg = _state.pages.find(/** Match p.id to state.active page id. */ p => p.id === _state.activePageId);
         if (activePg) {
           // Share media string refs — JSON deep-clone of base64 images freezes refresh.
           _state.elements   = _cloneForHistory(activePg.elements) || {};
@@ -1889,7 +1939,7 @@ const State = (function () {
         BrandKitsUI.syncActiveFromState();
       }
       if (_state.brandKitId && typeof BrandKitsUI !== 'undefined' && BrandKitsUI.hydrateOnOpen) {
-        BrandKitsUI.hydrateOnOpen(_state.brandKitId).catch(function () {});
+        BrandKitsUI.hydrateOnOpen(_state.brandKitId).catch(/** Ignore this rejected optional operation. */ function () {});
       }
 
       // Prototype links + responsive breakpoints
@@ -1911,6 +1961,7 @@ const State = (function () {
     },
   };
 
+  /** Compute capitalize. */
   function _capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
 })()

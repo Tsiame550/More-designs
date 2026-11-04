@@ -70,6 +70,7 @@ assert.strictEqual(first.republish, false);
 assert.ok(first.slug.indexOf('other-') === 0);
 assert.ok(first.url.indexOf('/h/' + first.slug + '/') >= 0);
 const slot = path.join(tmp, 'brief-k7m2');
+/** Compute zip at. Returns p. */
 function zipAt(label) {
   const z = new AdmZip();
   z.addFile('index.html', Buffer.from('<html>' + label + '</html>'));
@@ -81,8 +82,8 @@ replaceHostedSite(slot, zipAt('v1'));
 assert.ok(fs.readFileSync(path.join(slot, 'index.html'), 'utf8').includes('v1'));
 replaceHostedSite(slot, zipAt('v2'));
 assert.ok(fs.readFileSync(path.join(slot, 'index.html'), 'utf8').includes('v2'));
-assert.ok(!fs.readdirSync(tmp).some(function (name) { return name.indexOf('brief-k7m2.') === 0; }));
-const siblings = fs.readdirSync(tmp).filter(function (name) { return name.indexOf('brief-') === 0 && name.indexOf('.zip') < 0; });
+assert.ok(!fs.readdirSync(tmp).some(/** Check name.index of against 0. */ function (name) { return name.indexOf('brief-k7m2.') === 0; }));
+const siblings = fs.readdirSync(tmp).filter(/** Check name.index of against 0 and check name.index of against 0. */ function (name) { return name.indexOf('brief-') === 0 && name.indexOf('.zip') < 0; });
 assert.deepStrictEqual(siblings, ['brief-k7m2']);
 console.log('   OK');
 

@@ -5,9 +5,10 @@
 // @permissions read, write, ui
 // @author      more
 
+/** Collect colors. Returns the result of sort.slice. */
 function collectColors(elements) {
   const colors = new Map();
-  const add = (hex, source) => {
+  const add = /** Add hex and source. */ (hex, source) => {
     if (!hex || typeof hex !== 'string') return;
     if (hex === 'transparent' || hex.startsWith('rgba(0,0,0,0)')) return;
     if (!/^#([0-9a-fA-F]{3,8})$/.test(hex) && !hex.startsWith('rgb')) return;
@@ -18,16 +19,17 @@ function collectColors(elements) {
     c.sources.add(source);
   };
 
-  (Array.isArray(elements) ? elements : Object.values(elements || {})).forEach(el => {
+  (Array.isArray(elements) ? elements : Object.values(elements || {})).forEach(/** Apply add to this entry. */ el => {
     add(el.fill, el.label || el.type);
     add(el.textColor, (el.label || 'text') + ' text');
     add(el.borderColor, (el.label || 'el') + ' border');
     add(el.color, (el.label || 'btn') + ' color');
   });
 
-  return [...colors.values()].sort((a, b) => b.count - a.count).slice(0, 24);
+  return [...colors.values()].sort(/** Compare b.count with a.count. */ (a, b) => b.count - a.count).slice(0, 24);
 }
 
+/** Compute slug. */
 function slug(name) {
   return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'color';
 }
@@ -58,7 +60,7 @@ window.addEventListener('message',e=>{if(e.data&&e.data.type==='colors'){colors=
 window.__moreUI.postMessage({action:'scan'});
 <\/script></body></html>`;
 
-more.ui.onmessage = async (msg) => {
+more.ui.onmessage = /** Compute more.ui.onmessage. */ async (msg) => {
   if (msg.action === 'scan') {
     const colors = collectColors(await more.getElements());
     more.ui.postMessage({ type: 'colors', colors });
@@ -67,7 +69,7 @@ more.ui.onmessage = async (msg) => {
   if (msg.type === 'create-all' && msg.colors) {
     let n = 0;
     const existing = await more.getVariables();
-    const used = new Set((existing || []).map(v => v.name));
+    const used = new Set((existing || []).map(/** Select v.name. */ v => v.name));
     for (const c of msg.colors) {
       let name = 'color/' + slug(c.hex.replace('#', ''));
       let i = 2;

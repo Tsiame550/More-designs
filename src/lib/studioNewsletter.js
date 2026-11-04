@@ -4,6 +4,7 @@
 
 'use strict';
 
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
@@ -12,6 +13,7 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
+/** Build newsletter html. */
 function buildNewsletterHtml(doc, readerUrl) {
   const dist = (doc && doc.distribution) || {};
   const title = dist.newsletterSubject

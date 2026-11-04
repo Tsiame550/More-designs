@@ -30,16 +30,19 @@ router.use(blockImpersonateWrites);
 
 // ── Storage ───────────────────────────────────────────────────────────────────
 
+/** Compute versions dir. Returns dir. Accesses filesystem data. */
 function versionsDir() {
   const dir = path.resolve(process.env.VERSIONS_DIR || './version-data');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 
+/** Compute version path. Returns the result of path.join. */
 function versionPath(versionId) {
   return path.join(versionsDir(), `${versionId}.json`);
 }
 
+/** Read version. Accesses filesystem data. */
 function readVersion(versionId) {
   const fp = versionPath(versionId);
   if (!fs.existsSync(fp)) return null;
@@ -47,21 +50,25 @@ function readVersion(versionId) {
   catch { return null; }
 }
 
+/** Write version. Accesses filesystem data. */
 function writeVersion(versionId, data) {
   fs.writeFileSync(versionPath(versionId), JSON.stringify(data), 'utf8');
 }
 
+/** Delete version. Accesses filesystem data. */
 function deleteVersion(versionId) {
   const fp = versionPath(versionId);
   if (fs.existsSync(fp)) fs.unlinkSync(fp);
 }
 
+/** Read the current time for versions. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
 // ── Serialiser ────────────────────────────────────────────────────────────────
 
+/** Format version. Returns out. */
 function formatVersion(row, canvas = null) {
   const out = {
     id:          row.id,
@@ -78,6 +85,7 @@ function formatVersion(row, canvas = null) {
 
 // ── FIX #3: Accessible-file check (owner OR team member) ─────────────────────
 
+/** Read accessible file. Accesses database state and writes the HTTP response. */
 async function getAccessibleFile(fileId, userId, res) {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [fileId]);
   if (!file) { res.status(404).json({ error: 'File not found' }); return null; }
@@ -100,7 +108,7 @@ async function getAccessibleFile(fileId, userId, res) {
 
 // ── GET /files/:id/versions ───────────────────────────────────────────────────
 
-router.get('/', requireFeature('version_history'), async (req, res) => {
+router.get('/', requireFeature('version_history'), /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const access = await getAccessibleFile(req.params.id, req.user.id, res);
   if (!access) return;
 
@@ -108,12 +116,12 @@ router.get('/', requireFeature('version_history'), async (req, res) => {
     `SELECT * FROM versions WHERE file_id = ? ORDER BY created_at DESC`,
     [access.file.id]
   );
-  res.json({ versions: versions.map(v => formatVersion(v)) });
+  res.json({ versions: versions.map(/** Format version. */ v => formatVersion(v)) });
 });
 
 // ── POST /files/:id/versions ──────────────────────────────────────────────────
 
-router.post('/', requireFeature('version_history'), async (req, res) => {
+router.post('/', requireFeature('version_history'), /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const access = await getAccessibleFile(req.params.id, req.user.id, res);
   if (!access) return;
   const { file } = access;
@@ -146,7 +154,7 @@ router.post('/', requireFeature('version_history'), async (req, res) => {
 
 // ── GET /files/:id/versions/:vId ─────────────────────────────────────────────
 
-router.get('/:vId', requireFeature('version_history'), async (req, res) => {
+router.get('/:vId', requireFeature('version_history'), /** Handle GET /:vId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const access = await getAccessibleFile(req.params.id, req.user.id, res);
   if (!access) return;
 
@@ -163,7 +171,7 @@ router.get('/:vId', requireFeature('version_history'), async (req, res) => {
 // ── POST /files/:id/versions/:vId/restore ────────────────────────────────────
 // FIX #6: Auto-snapshot + DB update are now in a single transaction.
 
-router.post('/:vId/restore', requireFeature('version_history'), async (req, res) => {
+router.post('/:vId/restore', requireFeature('version_history'), /** Handle POST /:vId/restore requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const access = await getAccessibleFile(req.params.id, req.user.id, res);
   if (!access) return;
   const { file } = access;
@@ -190,7 +198,7 @@ router.post('/:vId/restore', requireFeature('version_history'), async (req, res)
   await writeCanvas(file.id, versionCanvas);
 
   // Now commit the DB side atomically.
-  await db.transaction(async (client) => {
+  await db.transaction(/** Complete db.transaction; run now and client.run. Accesses database state. */ async (client) => {
     if (snapId) {
       const ts = now();
       await client.run(
@@ -208,7 +216,7 @@ router.post('/:vId/restore', requireFeature('version_history'), async (req, res)
 // ── DELETE /files/:id/versions/:vId ──────────────────────────────────────────
 // Only the file owner can delete versions to prevent accidental history loss.
 
-router.delete('/:vId', async (req, res) => {
+router.delete('/:vId', /** Handle DELETE /:vId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });

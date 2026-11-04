@@ -13,14 +13,16 @@ const {paintPadding}=require('./studioExportBounds');
 
 const MoreEan = require('../../js/ean13.js');
 
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Compute page stats. Returns an object containing words, readMin. */
 function pageStats(page) {
   let words = 0;
-  (page.blocks || []).forEach(function (b) {
+  (page.blocks || []).forEach(/** Update words from the current entry. */ function (b) {
     if (b.type === 'body' || b.type === 'sidebar' || b.type === 'pullquote') {
       if (b.text) words += String(b.text).trim().split(/\s+/).filter(Boolean).length;
     }
@@ -31,21 +33,24 @@ function pageStats(page) {
   };
 }
 
+/** Compute stats badge text. */
 function statsBadgeText(page) {
   const s = pageStats(page);
   if (!s.words) return '0 words';
   return s.words + ' words · ~' + s.readMin + ' min read';
 }
 
+/** Compute sorted blocks. Returns the result of slice.sort. */
 function sortedBlocks(page) {
-  return (page.blocks || []).slice().sort(function (a, b) {
+  return (page.blocks || []).slice().sort(/** Complete slice.sort. */ function (a, b) {
     return (a.zIndex || 0) - (b.zIndex || 0);
   });
 }
 
+/** Resolve block props. Returns out. */
 function resolveBlockProps(b, doc) {
   if (!doc || !b.textStyleId || !Array.isArray(doc.textStyles)) return b;
-  const style = doc.textStyles.find(function (s) { return s.id === b.textStyleId; });
+  const style = doc.textStyles.find(/** Match s.id to b.text style id. */ function (s) { return s.id === b.textStyleId; });
   if (!style) return b;
   const out = Object.assign({}, style, b);
   delete out.id;
@@ -53,16 +58,17 @@ function resolveBlockProps(b, doc) {
   return out;
 }
 
+/** Read effective blocks. Returns the result of sortedBlocks. */
 function getEffectiveBlocks(page, doc) {
   const blocks = (page.blocks || []).slice();
   if (page.masterId && doc && Array.isArray(doc.masters)) {
-    const master = doc.masters.find(function (m) { return m.id === page.masterId; });
+    const master = doc.masters.find(/** Match m.id to page.master id. */ function (m) { return m.id === page.masterId; });
     if (master && master.blocks) {
-      master.blocks.forEach(function (mb) {
+      master.blocks.forEach(/** Apply map to this entry. */ function (mb) {
         blocks.push(Object.assign({}, mb, {
           id: 'master-' + mb.id,
           parentId: mb.parentId ? 'master-' + mb.parentId : null,
-          clipTo:mb.clipTo?'master-'+mb.clipTo:null,adjustmentTargets:(mb.adjustmentTargets||[]).map(id=>'master-'+id),
+          clipTo:mb.clipTo?'master-'+mb.clipTo:null,adjustmentTargets:(mb.adjustmentTargets||[]).map(/** Complete map. */ id=>'master-'+id),
           fromMaster: true,
           zIndex: (mb.zIndex || 1) - 100,
         }));
@@ -72,6 +78,7 @@ function getEffectiveBlocks(page, doc) {
   return sortedBlocks({ blocks: StudioLayers.effectiveBlocks(blocks) });
 }
 
+/** Block style. Returns the result of parts.join. */
 function blockStyle(b) {
   const parts = [
     'position:absolute',
@@ -120,38 +127,42 @@ const SPOT_LABELS = {
   p2925: 'PANTONE 2925 C',
 };
 
+/** Collect used font families. Returns used. */
 function collectUsedFontFamilies(doc) {
   const used = {};
+  /** Compute scan. */
   function scan(blocks) {
-    (blocks || []).forEach(function (b) {
+    (blocks || []).forEach(/** Update used.primary from the current entry. */ function (b) {
       if (!b.fontFamily) return;
       const primary = String(b.fontFamily).split(',')[0].replace(/"/g, '').trim();
       if (primary) used[primary] = true;
     });
   }
-  (doc.pages || []).forEach(function (p) { scan(p.blocks); });
-  (doc.masters || []).forEach(function (m) { scan(m.blocks); });
+  (doc.pages || []).forEach(/** Apply scan to this entry. */ function (p) { scan(p.blocks); });
+  (doc.masters || []).forEach(/** Apply scan to this entry. */ function (m) { scan(m.blocks); });
   return used;
 }
 
+/** Compute custom font face css. Returns the result of fonts.map.filter.join. */
 function customFontFaceCss(doc, subset) {
   if (!doc || !Array.isArray(doc.customFonts) || !doc.customFonts.length) return '';
   let fonts = doc.customFonts;
   if (subset) {
     const used = collectUsedFontFamilies(doc);
-    fonts = doc.customFonts.filter(function (f) {
+    fonts = doc.customFonts.filter(/** Compute some. */ function (f) {
       const label = f.family || f.label || '';
-      return Object.keys(used).some(function (fam) {
+      return Object.keys(used).some(/** Match fam to label or check fam.index of against 0 or check label.index of against 0. */ function (fam) {
         return fam === label || fam.indexOf(label) >= 0 || label.indexOf(fam) >= 0;
       });
     });
   }
-  return fonts.map(function (f) {
+  return fonts.map(/** Complete fonts.map; run String. */ function (f) {
     if (!f.dataUrl) return '';
     return '@font-face{font-family:"' + String(f.family || f.label).replace(/"/g, '') + '";src:url("' + f.dataUrl + '");font-display:swap;}';
   }).filter(Boolean).join('\n');
 }
 
+/** Build print metadata head. Returns meta. */
 function buildPrintMetadataHead(presetId, title) {
   const preset = PRINT_PRESET_META[presetId] || PRINT_PRESET_META[''];
   let meta = '<meta name="studio-print-preset" content="' + esc(presetId || 'standard') + '">';
@@ -168,12 +179,14 @@ function buildPrintMetadataHead(presetId, title) {
   return meta;
 }
 
+/** Compute spot attr. */
 function spotAttr(b) {
   if (!b || !b.spotColor) return '';
   const label = SPOT_LABELS[b.spotColor] || b.spotColor;
   return ' data-spot-color="' + esc(label) + '"';
 }
 
+/** Compute text block css. Returns the result of parts.join. */
 function textBlockCss(b) {
   const tracking = (b.letterSpacing || 0) + (b.kerning || 0);
   const parts = [
@@ -211,10 +224,11 @@ function textBlockCss(b) {
   return parts.join(';');
 }
 
+/** Format paragraphs. Returns the result of paras.map.join. */
 function formatParagraphs(text, spacing) {
   const paras = String(text || '').split(/\n\n+/);
   if (paras.length <= 1 && !spacing) return esc(text || '');
-  return paras.map(function (p, i) {
+  return paras.map(/** Complete paras.map; run esc. */ function (p, i) {
     const margin = i < paras.length - 1 ? 'margin:0 0 ' + (spacing || 0) + 'px 0;' : 'margin:0;';
     return '<p style="' + margin + 'white-space:pre-wrap;">' + esc(p) + '</p>';
   }).join('');
@@ -237,6 +251,7 @@ const IMAGE_MASK_CLIPS = {
   star: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
 };
 
+/** Compute image filter css. Returns the value selected by the condition. */
 function imageFilterCss(b) {
   const parts = [];
   if (b.imageFilter && IMAGE_FILTER_PRESETS[b.imageFilter]) parts.push(IMAGE_FILTER_PRESETS[b.imageFilter]);
@@ -247,6 +262,7 @@ function imageFilterCss(b) {
   return parts.length ? parts.join(' ') : '';
 }
 
+/** Compute image extra style. Returns the result of parts.join. */
 function imageExtraStyle(b) {
   const parts = [];
   if (b.shadowBlur || b.shadowX || b.shadowY) {
@@ -257,12 +273,14 @@ function imageExtraStyle(b) {
   return parts.join(';');
 }
 
+/** Compute crop img style. */
 function cropImgStyle(crop) {
   if (!crop || !crop.w || !crop.h) return '';
   return 'position:absolute;width:' + (100 / crop.w) + '%;height:' + (100 / crop.h) + '%;' +
     'left:' + (-crop.x / crop.w * 100) + '%;top:' + (-crop.y / crop.h * 100) + '%;';
 }
 
+/** Render image inner. Returns the result of StudioComposite.wrapImage. */
 function renderImageInner(b) {
   const filter = imageFilterCss(b);
   const clip = b.imageMask && IMAGE_MASK_CLIPS[b.imageMask] ? IMAGE_MASK_CLIPS[b.imageMask] : '';
@@ -280,6 +298,7 @@ function renderImageInner(b) {
   return StudioComposite.wrapImage(b, '<img src="' + esc(b.src) + '" alt="" style="' + imgStyle + '"/>');
 }
 
+/** Block html. */
 function blockHtml(b, page) {
   if (b.layerHidden || b.type === 'group') return '';
   const base = blockStyle(b);
@@ -305,9 +324,9 @@ function blockHtml(b, page) {
     return '<div style="' + base + ';background:' + esc(b.fill || '#D1D5DB') + '"></div>';
   }
   if (b.type === 'table' && Array.isArray(b.tableData)) {
-    const rows = b.tableData.map(function (row, ri) {
+    const rows = b.tableData.map(/** Complete b.tableData.map; run map. */ function (row, ri) {
       const tag = b.tableHeader !== false && ri === 0 ? 'th' : 'td';
-      return '<tr>' + (row || []).map(function (cell) {
+      return '<tr>' + (row || []).map(/** Complete map; run esc. */ function (cell) {
         return '<' + tag + ' style="border:1px solid #D1D5DB;padding:4px 6px">' + esc(cell == null ? '' : cell) + '</' + tag + '>';
       }).join('') + '</tr>';
     }).join('');
@@ -325,7 +344,7 @@ function blockHtml(b, page) {
     const innerH = h - pad.t - pad.b;
     let svgBody = '';
     if (b.chartType === 'line') {
-      const pts = labels.map(function (_, i) {
+      const pts = labels.map(/** Complete labels.map; run Number. */ function (_, i) {
         const x = pad.l + (labels.length <= 1 ? innerW / 2 : (i / (labels.length - 1)) * innerW);
         const y = pad.t + innerH - ((Number(values[i]) || 0) / max) * innerH;
         return x + ',' + y;
@@ -334,7 +353,7 @@ function blockHtml(b, page) {
     } else {
       const barW = Math.max(12, innerW / labels.length * 0.55);
       const gap = innerW / labels.length;
-      svgBody = labels.map(function (_, i) {
+      svgBody = labels.map(/** Complete labels.map; run Number and esc. */ function (_, i) {
         const val = Number(values[i]) || 0;
         const bh = (val / max) * innerH;
         const x = pad.l + i * gap + (gap - barW) / 2;
@@ -371,10 +390,11 @@ function blockHtml(b, page) {
   return '<div' + dropClass + spotAttr(b) + ' style="' + base + ';' + esc(textBlockCss(b)) + ';' + textExtra + 'white-space:' + (b.textNoWrap ? 'nowrap' : 'pre-wrap') + ';' + clip + '">' + inner + '</div>';
 }
 
+/** Compute page html. */
 function pageHtml(p, doc) {
   const w = p.width || 816;
   const h = p.height || 1056;
-  const blocks = getEffectiveBlocks(p, doc).map(function (b) {
+  const blocks = getEffectiveBlocks(p, doc).map(/** Replace the supplied value. */ function (b) {
     const resolved=resolveBlockProps(b,doc),html=blockHtml(resolved,p);
     if(!html||resolved.opacity===0)return html;
     if(resolved.type==='shape'&&resolved.fill==='transparent'&&!resolved.gradientFill&&(!resolved.strokeWidth||resolved.stroke==='transparent')&&!resolved.text)return html;
@@ -384,12 +404,13 @@ function pageHtml(p, doc) {
     blocks + '</div>';
 }
 
+/** Build document html. */
 function buildDocumentHtml(doc, title, baseUrl) {
   const base = (baseUrl || '').replace(/\/$/, '');
-  const pages = (doc.pages || []).map(function (p) {
+  const pages = (doc.pages || []).map(/** Compute page html. */ function (p) {
     const pg = Object.assign({}, p);
     if (base && pg.blocks) {
-      pg.blocks = pg.blocks.map(function (b) {
+      pg.blocks = pg.blocks.map(/** Reuse b. */ function (b) {
         if (b.type === 'image' && b.src && b.src.startsWith('/')) {
           return Object.assign({}, b, { src: base + b.src });
         }
@@ -409,6 +430,7 @@ function buildDocumentHtml(doc, title, baseUrl) {
     '@page{margin:0}</style></head><body><div class="studio-wrap">' + pages + '</div></body></html>';
 }
 
+/** Compute crop marks svg. */
 function cropMarksSvg(w, h, bleed) {
   const W = w + bleed * 2;
   const H = h + bleed * 2;
@@ -435,6 +457,7 @@ function cropMarksSvg(w, h, bleed) {
     '</svg>';
 }
 
+/** Build trim page inner. Returns the transformed text. */
 function buildTrimPageInner(p, doc, baseUrl) {
   const first = (doc && doc.pages && doc.pages[0]) || { width: 816, height: 1056 };
   const w = (p && p.width) || first.width || 816;
@@ -444,7 +467,7 @@ function buildTrimPageInner(p, doc, baseUrl) {
   }
   const pg = Object.assign({}, p);
   if (baseUrl && pg.blocks) {
-    pg.blocks = pg.blocks.map(function (b) {
+    pg.blocks = pg.blocks.map(/** Reuse b. */ function (b) {
       if (b.type === 'image' && b.src && b.src.startsWith('/')) {
         return Object.assign({}, b, { src: baseUrl + b.src });
       }
@@ -454,10 +477,12 @@ function buildTrimPageInner(p, doc, baseUrl) {
   return pageHtml(pg, doc).replace('class="studio-page"', 'class="studio-page studio-trim"');
 }
 
+/** Compute pad page count. Returns the result of Math.max. */
 function padPageCount(n) {
   return Math.max(4, Math.ceil(n / 4) * 4);
 }
 
+/** Compute two up pairs. Returns pairs. */
 function twoUpPairs(pageCount) {
   const pairs = [];
   for (let i = 0; i < pageCount; i += 2) {
@@ -466,6 +491,7 @@ function twoUpPairs(pageCount) {
   return pairs;
 }
 
+/** Compute booklet pairs. Returns pairs. */
 function bookletPairs(pageCount) {
   const n = padPageCount(pageCount);
   const pairs = [];
@@ -476,6 +502,7 @@ function bookletPairs(pageCount) {
   return pairs;
 }
 
+/** Build imposed sheet html. */
 function buildImposedSheetHtml(leftIdx, rightIdx, doc, bleed, baseUrl, imposeOpts) {
   bleed = bleed == null ? 9 : bleed;
   imposeOpts = imposeOpts || {};
@@ -491,6 +518,7 @@ function buildImposedSheetHtml(leftIdx, rightIdx, doc, bleed, baseUrl, imposeOpt
   const rightHtml = buildTrimPageInner(rightPage, doc, baseUrl);
   const creep = Number(imposeOpts.creep) || 0;
   const pageCount = imposeOpts.pageCount || pages.length || 1;
+  /** Compute creep shift. */
   function creepShift(idx) {
     if (!creep || idx < 0) return 0;
     const center = (pageCount - 1) / 2;
@@ -529,6 +557,7 @@ function buildImposedSheetHtml(leftIdx, rightIdx, doc, bleed, baseUrl, imposeOpt
     marks + '</div>';
 }
 
+/** Build imposed print document html. */
 function buildImposedPrintDocumentHtml(doc, title, baseUrl, opts) {
   opts = opts || {};
   const bleed = opts.bleed != null ? opts.bleed : 9;
@@ -536,7 +565,7 @@ function buildImposedPrintDocumentHtml(doc, title, baseUrl, opts) {
   const impose = opts.impose || '2up';
   const pageCount = impose === 'booklet' ? padPageCount((doc.pages || []).length) : (doc.pages || []).length;
   const pairs = impose === 'booklet' ? bookletPairs((doc.pages || []).length) : twoUpPairs(pageCount);
-  const sheets = pairs.map(function (pair) {
+  const sheets = pairs.map(/** Build imposed sheet html. */ function (pair) {
     return buildImposedSheetHtml(pair[0], pair[1], doc, bleed, base, {
       creep: opts.creep || (doc.pressPackage && doc.pressPackage.creep) || 0,
       pageCount: pageCount,
@@ -556,6 +585,7 @@ function buildImposedPrintDocumentHtml(doc, title, baseUrl, opts) {
     '@page{margin:0}</style></head><body><div class="studio-wrap">' + sheets + '</div></body></html>';
 }
 
+/** Compute imposed sheet size. Returns an object containing width, height. */
 function imposedSheetSize(doc, impose, bleed) {
   const first = (doc.pages && doc.pages[0]) || { width: 816, height: 1056 };
   const w = first.width || 816;
@@ -567,6 +597,7 @@ function imposedSheetSize(doc, impose, bleed) {
   return { width: w + b * 2, height: h + b * 2 };
 }
 
+/** Build print page html. */
 function buildPrintPageHtml(p, doc, bleed, baseUrl) {
   bleed = bleed == null ? 9 : bleed;
   const w = p.width || 816;
@@ -575,14 +606,14 @@ function buildPrintPageHtml(p, doc, bleed, baseUrl) {
   const H = h + bleed * 2;
   const pg = Object.assign({}, p);
   if (baseUrl && pg.blocks) {
-    pg.blocks = pg.blocks.map(function (b) {
+    pg.blocks = pg.blocks.map(/** Reuse b. */ function (b) {
       if (b.type === 'image' && b.src && b.src.startsWith('/')) {
         return Object.assign({}, b, { src: baseUrl + b.src });
       }
       return b;
     });
   }
-  pg.blocks = (pg.blocks || []).map(block => {
+  pg.blocks = (pg.blocks || []).map(/** Reuse block. */ block => {
     if (['shape','image','divider'].includes(block.type) && Math.abs(block.x) < 2 && Math.abs(block.y) < 2 && block.width >= w - 2 && block.height >= h - 2) return Object.assign({}, block, { x: -bleed, y: -bleed, width: w + bleed * 2, height: h + bleed * 2 });
     return block;
   });
@@ -592,6 +623,7 @@ function buildPrintPageHtml(p, doc, bleed, baseUrl) {
     cropMarksSvg(w, h, bleed) + '</div>';
 }
 
+/** Build print document html. */
 function buildPrintDocumentHtml(doc, title, baseUrl, opts) {
   opts = opts || {};
   if (opts.impose === '2up' || opts.impose === 'booklet') {
@@ -601,7 +633,7 @@ function buildPrintDocumentHtml(doc, title, baseUrl, opts) {
   const base = (baseUrl || '').replace(/\/$/, '');
   const preset = (doc.printExport && doc.printExport.preset) || opts.preset || '';
   const subset = opts.subset !== false && (!doc.printExport || doc.printExport.subsetFonts !== false);
-  const pages = (doc.pages || []).map(function (p) {
+  const pages = (doc.pages || []).map(/** Build print page html. */ function (p) {
     return buildPrintPageHtml(p, doc, bleed, base);
   }).join('\n');
   return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
@@ -616,9 +648,10 @@ function buildPrintDocumentHtml(doc, title, baseUrl, opts) {
     '@page{margin:0}</style></head><body><div class="studio-wrap">' + pages + '</div></body></html>';
 }
 
+/** Build epub chapter html. */
 function buildEpubChapterHtml(page, doc, index) {
   const blocks = getEffectiveBlocks(page, doc);
-  const body = blocks.filter(function (b) { return !b.layerHidden && b.type !== 'group' && (b.type !== 'image' || b.src); }).map(function (b) {
+  const body = blocks.filter(/** Exclude b.layer hidden and exclude b.type against group and exclude b.type against image or select b.src. */ function (b) { return !b.layerHidden && b.type !== 'group' && (b.type !== 'image' || b.src); }).map(/** Build the formatted text. */ function (b) {
     const rb = resolveBlockProps(b, doc);
     if (rb.articleStats) return '<p class="meta read-stats">' + esc(statsBadgeText(page)) + '</p>';
     if (rb.type === 'headline' || rb.type === 'masthead') return '<h1>' + esc(rb.text || '') + '</h1>';
@@ -628,16 +661,16 @@ function buildEpubChapterHtml(page, doc, index) {
     if (rb.type === 'pullquote' || rb.type === 'sidebar') return '<blockquote>' + esc(rb.text || '') + '</blockquote>';
     if (rb.type === 'image' && rb.src) return '<figure><img src="' + esc(rb.src) + '" alt=""/><figcaption>' + esc(rb.text || '') + '</figcaption></figure>';
     if (rb.type === 'table' && Array.isArray(rb.tableData)) {
-      const rows = rb.tableData.map(function (row, ri) {
+      const rows = rb.tableData.map(/** Complete rb.tableData.map; run map. */ function (row, ri) {
         const tag = rb.tableHeader !== false && ri === 0 ? 'th' : 'td';
-        return '<tr>' + (row || []).map(function (cell) {
+        return '<tr>' + (row || []).map(/** Complete map; run esc. */ function (cell) {
           return '<' + tag + '>' + esc(cell == null ? '' : cell) + '</' + tag + '>';
         }).join('') + '</tr>';
       }).join('');
       return '<table class="epub-table" style="width:100%;border-collapse:collapse;margin:1em 0">' + rows + '</table>';
     }
     if (rb.type === 'chart' && Array.isArray(rb.chartLabels)) {
-      const rows = rb.chartLabels.map(function (label, i) {
+      const rows = rb.chartLabels.map(/** Complete rb.chartLabels.map; run esc and String. */ function (label, i) {
         return '<tr><td>' + esc(label) + '</td><td>' + esc(String(rb.chartValues[i] != null ? rb.chartValues[i] : '')) + '</td></tr>';
       }).join('');
       const title = rb.chartTitle ? '<caption>' + esc(rb.chartTitle) + '</caption>' : '';
@@ -652,6 +685,7 @@ function buildEpubChapterHtml(page, doc, index) {
     '<h1 class="chapter-title">' + esc(page.name || ('Page ' + (index + 1))) + '</h1>' + body + '</body></html>';
 }
 
+/** Build reader document html. */
 function buildReaderDocumentHtml(doc, title, baseUrl, opts) {
   opts = opts || {};
   const base = (baseUrl || '').replace(/\/$/, '');
@@ -659,13 +693,13 @@ function buildReaderDocumentHtml(doc, title, baseUrl, opts) {
   const issueDate = (doc.issue && doc.issue.date) || '';
   const coverLine = (doc.issue && doc.issue.coverLine) || '';
   const pages = doc.pages || [];
-  const tocItems = pages.map(function (p, i) {
+  const tocItems = pages.map(/** Complete pages.map; run esc. */ function (p, i) {
     return '<a class="studio-reader-toc-item" href="#page-' + i + '">' + esc(p.name || ('Page ' + (i + 1))) + '</a>';
   }).join('');
-  const pageBlocks = pages.map(function (p, i) {
+  const pageBlocks = pages.map(/** Complete pages.map; run esc and pageHtml. */ function (p, i) {
     const pg = Object.assign({}, p);
     if (base && pg.blocks) {
-      pg.blocks = pg.blocks.map(function (b) {
+      pg.blocks = pg.blocks.map(/** Reuse b. */ function (b) {
         if (b.type === 'image' && b.src && b.src.startsWith('/')) {
           return Object.assign({}, b, { src: base + b.src });
         }
@@ -720,6 +754,7 @@ function buildReaderDocumentHtml(doc, title, baseUrl, opts) {
     '</body></html>';
 }
 
+/** Compute issue archive key. Returns the value selected by the condition. */
 function issueArchiveKey(doc) {
   if (!doc) return 'Uncategorized';
   const pub = doc.mastheadText || (doc.issue && doc.issue.publication) || '';
@@ -729,6 +764,7 @@ function issueArchiveKey(doc) {
   return parts.length ? parts.join(' · ') : 'Uncategorized';
 }
 
+/** Build rss feed. */
 function buildRssFeed(doc, opts) {
   opts = opts || {};
   const base = (opts.baseUrl || '').replace(/\/$/, '');
@@ -736,8 +772,8 @@ function buildRssFeed(doc, opts) {
   const title = doc.mastheadText || (doc.issue && doc.issue.publication) || opts.fileName || 'Publication';
   const desc = (doc.publish && doc.publish.seoDescription) || (doc.issue && doc.issue.coverLine) || title;
   const pubDate = (doc.publish && doc.publish.publishedAt) || new Date().toISOString();
-  const items = (doc.pages || []).map(function (p, i) {
-    const headline = (p.blocks || []).find(function (b) {
+  const items = (doc.pages || []).map(/** Complete map; run find and esc. */ function (p, i) {
+    const headline = (p.blocks || []).find(/** Check b.type against headline or check b.type against masthead. */ function (b) {
       return b.type === 'headline' || b.type === 'masthead';
     });
     const itemTitle = (headline && headline.text) || p.name || ('Page ' + (i + 1));
@@ -761,6 +797,7 @@ function buildRssFeed(doc, opts) {
   );
 }
 
+/** Compute reader access denied html. */
 function readerAccessDeniedHtml(pub) {
   return '<!DOCTYPE html><html><body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f3f2ee">' +
     '<div style="text-align:center;max-width:360px;padding:24px">' +
@@ -770,6 +807,7 @@ function readerAccessDeniedHtml(pub) {
     '</div></body></html>';
 }
 
+/** Check reader access. */
 function checkReaderAccess(canvas, req) {
   const dist = (canvas && canvas.distribution) || {};
   if (dist.access !== 'subscribers' && dist.access !== 'paid') return true;

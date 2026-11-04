@@ -8,27 +8,33 @@ const { normalizeStoredDesign } = require('./legacyStudioMigration');
 const fs = require('fs');
 const path = require('path');
 
+/** Compute root dir. Returns the result of path.resolve. */
 function rootDir() {
   return path.resolve(process.env.FILES_DIR || './file-data', 'community');
 }
 
+/** Compute snapshots dir. Returns the result of path.join. */
 function snapshotsDir() {
   return path.join(rootDir(), 'snapshots');
 }
 
+/** Compute covers dir. Returns the result of path.join. */
 function coversDir() {
   return path.join(rootDir(), 'covers');
 }
 
+/** Ensure dirs. Accesses filesystem data. */
 function ensureDirs() {
   fs.mkdirSync(snapshotsDir(), { recursive: true });
   fs.mkdirSync(coversDir(), { recursive: true });
 }
 
+/** Capture path. Returns the result of path.join. */
 function snapshotPath(creationId) {
   return path.join(snapshotsDir(), `${creationId}.json`);
 }
 
+/** Write snapshot. Accesses filesystem data. */
 function writeSnapshot(creationId, data) {
   ensureDirs();
   const fp = snapshotPath(creationId);
@@ -36,6 +42,7 @@ function writeSnapshot(creationId, data) {
   return `community/snapshots/${creationId}.json`;
 }
 
+/** Read snapshot. Accesses filesystem data. */
 function readSnapshot(relOrId) {
   ensureDirs();
   let fp;
@@ -52,6 +59,7 @@ function readSnapshot(relOrId) {
   }
 }
 
+/** Delete snapshot. Accesses filesystem data. */
 function deleteSnapshot(creationId) {
   try {
     const fp = snapshotPath(creationId);
@@ -59,6 +67,7 @@ function deleteSnapshot(creationId) {
   } catch (_) { /* ignore */ }
 }
 
+/** Write cover from data url. Accesses filesystem data. */
 function writeCoverFromDataUrl(creationId, dataUrl) {
   const raw = String(dataUrl || '');
   const m = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(raw);
@@ -78,6 +87,7 @@ function writeCoverFromDataUrl(creationId, dataUrl) {
   return `/community/covers/${creationId}.${ext}`;
 }
 
+/** Escape xml. Returns the transformed text. */
 function escapeXml(s) {
   return String(s || '')
     .replace(/&/g, '&amp;')
@@ -108,6 +118,7 @@ function writeTitleCover(creationId, title) {
   return `/community/covers/${creationId}.svg`;
 }
 
+/** Collect preview nodes. */
 function collectPreviewNodes(elements, out, ox, oy) {
   if (!elements) return;
   const list = Array.isArray(elements) ? elements : Object.values(elements);
@@ -159,7 +170,7 @@ function writeSnapshotCover(creationId, snapshot, title) {
   body += `<rect x="${ox.toFixed(1)}" y="${oy.toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" fill="#FFFFFF" stroke="rgba(0,0,0,0.08)"/>`;
 
   const maxNodes = 80;
-  nodes.slice(0, maxNodes).forEach((n) => {
+  nodes.slice(0, maxNodes).forEach(/** Update body from nodes.slice. */ (n) => {
     const x = ox + n.x * scale;
     const y = oy + n.y * scale;
     const w = Math.max(1, n.w * scale);
@@ -189,6 +200,7 @@ function writeSnapshotCover(creationId, snapshot, title) {
   return `/community/covers/${creationId}.svg`;
 }
 
+/** Compute extract preview html. */
 function extractPreviewHtml(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return '';
   const top = String(snapshot.rawPageHtml || '').trim();
@@ -198,6 +210,7 @@ function extractPreviewHtml(snapshot) {
   return '';
 }
 
+/** Compute cover file looks blank. Accesses filesystem data. */
 function coverFileLooksBlank(filePath) {
   try {
     if (!fs.existsSync(filePath)) return true;

@@ -1425,43 +1425,44 @@ more.notify('Created: ' + rect.id);"></textarea>
 <script>
 // Minimal State stub so plugins.js works on this page without the canvas.
 // Uses an in-memory element store so sandbox create/get/findAll all work.
-window.State = window.State || (function() {
+window.State = window.State || (/** Initialize the settings.html module in its private scope. */ function() {
   const _els = {}, _order = [], _vars = [];
+  /** Generate id. */
   function _genId() { return 'stub-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,5); }
   return {
-    getAllElements()        { return JSON.parse(JSON.stringify(_els)); },
-    getElement(id)         { return _els[id] ? JSON.parse(JSON.stringify(_els[id])) : null; },
-    getSelectedIds()       { return []; },
-    getLayerOrder()        { return [..._order]; },
-    getVariables()         { return JSON.parse(JSON.stringify(_vars)); },
-    getVariableCollections(){ return ['Default Collection']; },
-    get()                  { return null; },
-    on()                   { return function(){}; },
-    addElement(props) {
+    /** Read all elements. Returns the parsed JSON value. */ getAllElements()        { return JSON.parse(JSON.stringify(_els)); },
+    /** Read element. Returns the value selected by the condition. */ getElement(id)         { return _els[id] ? JSON.parse(JSON.stringify(_els[id])) : null; },
+    /** Read selected ids. Returns an array. */ getSelectedIds()       { return []; },
+    /** Read layer order. Returns an array. */ getLayerOrder()        { return [..._order]; },
+    /** Read variables. Returns the parsed JSON value. */ getVariables()         { return JSON.parse(JSON.stringify(_vars)); },
+    /** Read variable collections. Returns an array. */ getVariableCollections(){ return ['Default Collection']; },
+    /** Read the supplied value. */ get()                  { return null; },
+    /** Handle the supplied value. */ on()                   { return /** Use an empty fallback when this callback has no work. */ function(){}; },
+    /** Add element. Returns el. */ addElement(props) {
       const id = props.id || _genId();
       const el = { ...props, id };
       _els[id] = el;
       if (!_order.includes(id)) _order.push(id);
       return el;
     },
-    updateElement(id, p)   { if (_els[id]) Object.assign(_els[id], p); },
-    deleteElement(id)      { delete _els[id]; const i = _order.indexOf(id); if (i > -1) _order.splice(i,1); },
-    duplicateElement(id)   { if (!_els[id]) return null; const c = {..._els[id], id: _genId()}; _els[c.id] = c; _order.push(c.id); return c; },
-    groupElements()        { return null; },
-    reorderLayer()         {},
-    setSelectedIds()       {},
-    selectElement()        {},
-    addVariable(v)         { const vr = {...v, id:'var-'+Date.now()}; _vars.push(vr); return vr; },
-    updateVariable(id, p)  { const v = _vars.find(v=>v.id===id); if(v) Object.assign(v,p); },
-    deleteVariable(id)     { const i = _vars.findIndex(v=>v.id===id); if(i>-1) _vars.splice(i,1); },
-    createInstance()       { return null; },
-    undo()                 {},
-    redo()                 {},
+    /** Update element. */ updateElement(id, p)   { if (_els[id]) Object.assign(_els[id], p); },
+    /** Delete element. */ deleteElement(id)      { delete _els[id]; const i = _order.indexOf(id); if (i > -1) _order.splice(i,1); },
+    /** Duplicate element. Returns c. */ duplicateElement(id)   { if (!_els[id]) return null; const c = {..._els[id], id: _genId()}; _els[c.id] = c; _order.push(c.id); return c; },
+    /** Compute group elements. */ groupElements()        { return null; },
+    /** Reorder layer. */ reorderLayer()         {},
+    /** Set selected ids. */ setSelectedIds()       {},
+    /** Select element. */ selectElement()        {},
+    /** Add variable. Returns vr. */ addVariable(v)         { const vr = {...v, id:'var-'+Date.now()}; _vars.push(vr); return vr; },
+    /** Update variable. */ updateVariable(id, p)  { const v = _vars.find(/** Match v.id to id. */ v=>v.id===id); if(v) Object.assign(v,p); },
+    /** Delete variable. */ deleteVariable(id)     { const i = _vars.findIndex(/** Match v.id to id. */ v=>v.id===id); if(i>-1) _vars.splice(i,1); },
+    /** Create instance. */ createInstance()       { return null; },
+    /** Compute undo. */ undo()                 {},
+    /** Compute redo. */ redo()                 {},
   };
 })();
-window.Canvas = window.Canvas || { renderAll(){}, selectElement(){}, getZoom(){ return 100; }, setZoom(){}, zoomToSelection(){} };
-window.Panel  = window.Panel  || { refresh(){} };
-window.UI     = window.UI     || { showToast(m, d){ const t = document.createElement('div'); t.textContent = m; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99999;pointer-events:none;'; document.body.appendChild(t); setTimeout(()=>t.remove(), d||2600); } };
+window.Canvas = window.Canvas || { /** Render all. */ renderAll(){}, /** Select element. */ selectElement(){}, /** Read zoom. */ getZoom(){ return 100; }, /** Set zoom. */ setZoom(){}, /** Compute zoom to selection. */ zoomToSelection(){} };
+window.Panel  = window.Panel  || { /** Refresh the supplied value. */ refresh(){} };
+window.UI     = window.UI     || { /** Show toast. */ showToast(m, d){ const t = document.createElement('div'); t.textContent = m; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99999;pointer-events:none;'; document.body.appendChild(t); setTimeout(/** Defer t.remove until this scheduled callback. */ ()=>t.remove(), d||2600); } };
 window.CodeGen = window.CodeGen || null;
 window.ToolsExtra = window.ToolsExtra || null;
 </script>
@@ -1471,9 +1472,9 @@ window.ToolsExtra = window.ToolsExtra || null;
 
 <script>
 // ── Standalone settings page bootstrap ──────────────────────────────────────
-(function () {
+(/** Initialize the settings.html module in its private scope. May navigate the current page. */ function () {
   const TOKEN_KEY = 'more_api_token';
-  const API = (function () {
+  const API = (/** Initialize the settings.html module in its private scope. */ function () {
     const h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
     const m = document.querySelector('meta[name="more-api"]');
@@ -1485,7 +1486,7 @@ window.ToolsExtra = window.ToolsExtra || null;
   if (!token) { window.location.href = 'login.html'; return; }
 
   // Watch for sign-out from other tabs
-  window.addEventListener('storage', function (e) {
+  window.addEventListener('storage', /** Handle storage for window; update window.location.href. May navigate the current page. */ function (e) {
     if (e.key === TOKEN_KEY && !e.newValue) window.location.href = 'login.html';
   });
 
@@ -1494,12 +1495,13 @@ window.ToolsExtra = window.ToolsExtra || null;
   window.API_BASE = API; // alias for plugin-marketplace.js REGISTRY_URL
 
   // Open to a specific panel if URL has ?panel=xxx
+  /** Read target panel. */
   function getTargetPanel() {
     const p = new URLSearchParams(location.search);
     return p.get('panel') || 'profile';
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run Settings.init and getTargetPanel. */ function () {
     // settings.js Settings.init() grabs #settings-modal, #settings-nav, #settings-content
     // which all exist on this page. Call init to wire up everything.
     if (typeof Settings !== 'undefined') {
@@ -1527,7 +1529,7 @@ window.ToolsExtra = window.ToolsExtra || null;
     if (typeof lucide !== 'undefined') lucide.createIcons();
 
     // Hash-based navigation: settings.html#panel=appearance
-    window.addEventListener('hashchange', function () {
+    window.addEventListener('hashchange', /** Handle hashchange for window; run document.querySelector and navItem.click. */ function () {
       const hash = location.hash.replace('#', '');
       if (hash) {
         const navItem = document.querySelector(`.settings-nav-item[data-panel="${hash}"]`);
@@ -1538,7 +1540,7 @@ window.ToolsExtra = window.ToolsExtra || null;
     if (location.hash) {
       const hash = location.hash.replace('#', '');
       const navItem = document.querySelector(`.settings-nav-item[data-panel="${hash}"]`);
-      if (navItem) setTimeout(() => navItem.click(), 50);
+      if (navItem) setTimeout(/** Defer navItem.click until this scheduled callback. */ () => navItem.click(), 50);
     }
   });
 })();

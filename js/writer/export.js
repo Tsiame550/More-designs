@@ -1,9 +1,10 @@
 /**
  * writer/export.js — HTML, DOCX, PDF, and one-way Design / Studio / FormBuilder handoff.
  */
-const WriterExport = (() => {
+const WriterExport = (/** Initialize the export module in its private scope. */ () => {
   'use strict';
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -12,6 +13,7 @@ const WriterExport = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  /** Compute xml. Returns the transformed text. */
   function xml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -19,10 +21,12 @@ const WriterExport = (() => {
       .replace(/>/g, '&gt;');
   }
 
+  /** Compute title of. */
   function titleOf(doc) {
     return (doc && doc.meta && doc.meta.title) || 'Untitled document';
   }
 
+  /** Compute slug. */
   function slug(name) {
     return String(name || 'document').replace(/[^\w]+/g, ' ').trim().replace(/\s+/g, '-') || 'document';
   }
@@ -35,11 +39,12 @@ const WriterExport = (() => {
   function inlineHtml(text, marks) {
     text = text || '';
     marks = (marks || []).filter(Boolean);
-    const ghosts = marks.filter(function (m) { return m.type === 'tcInsert' && m.ghost; });
-    const spans = marks.filter(function (m) { return m.type !== 'tcInsert'; });
+    const ghosts = marks.filter(/** Check m.type against tcInsert and select m.ghost. */ function (m) { return m.type === 'tcInsert' && m.ghost; });
+    const spans = marks.filter(/** Exclude m.type against tcInsert. */ function (m) { return m.type !== 'tcInsert'; });
+    /** Compute ghost at. Returns out. */
     function ghostAt(pos) {
       let out = '';
-      ghosts.forEach(function (m) {
+      ghosts.forEach(/** Update out from ghosts. */ function (m) {
         if (m.from === pos) {
           out += '<ins class="wr-ins" data-suggestion="' + esc(m.suggestionId || '') + '">' + esc(m.ghost) + '</ins>';
         }
@@ -49,18 +54,18 @@ const WriterExport = (() => {
     if (!spans.length) return ghostAt(0) + esc(text) + (text.length ? ghostAt(text.length) : '');
     const pts = { 0: 1 };
     pts[text.length] = 1;
-    spans.forEach(function (m) {
+    spans.forEach(/** Update pts from spans. */ function (m) {
       if (m.from >= 0) pts[m.from] = 1;
       if (m.to >= 0) pts[m.to] = 1;
     });
-    const uniq = Object.keys(pts).map(Number).sort(function (a, b) { return a - b; });
+    const uniq = Object.keys(pts).map(Number).sort(/** Compare a with b. */ function (a, b) { return a - b; });
     let html = ghostAt(0);
     for (let i = 0; i < uniq.length - 1; i++) {
       const a = uniq[i];
       const b = uniq[i + 1];
       if (b <= a) continue;
       let inner = esc(text.slice(a, b));
-      spans.filter(function (m) { return m.from <= a && m.to >= b; }).forEach(function (m) {
+      spans.filter(/** Complete spans.filter. */ function (m) { return m.from <= a && m.to >= b; }).forEach(/** Update inner from spans.filter. */ function (m) {
         if (m.type === 'bold') inner = '<strong>' + inner + '</strong>';
         else if (m.type === 'italic') inner = '<em>' + inner + '</em>';
         else if (m.type === 'underline') inner = '<u>' + inner + '</u>';
@@ -104,6 +109,7 @@ const WriterExport = (() => {
     return marks;
   }
 
+  /** Compute bib html. */
   function bibHtml(doc) {
     const lines = (typeof WriterResearch !== 'undefined' && WriterResearch.bibliographyLines)
       ? WriterResearch.bibliographyLines(doc)
@@ -112,11 +118,12 @@ const WriterExport = (() => {
       ? WriterResearch.bibliographyHeading(WriterResearch.getStyle(doc))
       : 'References';
     const items = lines.length
-      ? lines.map(function (ln) { return '<p>' + esc(ln) + '</p>'; }).join('')
+      ? lines.map(/** Complete lines.map; run esc. */ function (ln) { return '<p>' + esc(ln) + '</p>'; }).join('')
       : '<p>No verified sources yet.</p>';
     return '<section class="refs"><h2>' + esc(heading) + '</h2>' + items + '</section>';
   }
 
+  /** Compute bib plain. Returns the result of concat. */
   function bibPlain(doc) {
     const lines = (typeof WriterResearch !== 'undefined' && WriterResearch.bibliographyLines)
       ? WriterResearch.bibliographyLines(doc)
@@ -129,6 +136,7 @@ const WriterExport = (() => {
 
   // ── Form controls (Phase 6: the letter is the form) ───────────────────────
 
+  /** Compute field control. */
   function fieldControl(block) {
     const name = esc(block.name || block.id);
     const id = 'f-' + esc(block.id);
@@ -142,14 +150,14 @@ const WriterExport = (() => {
       control = '<textarea id="' + id + '" name="' + name + '" rows="4"' + req + ' placeholder="' + esc(block.placeholder || '') + '">' + esc(value) + '</textarea>';
     } else if (kind === 'select') {
       control = '<select id="' + id + '" name="' + name + '"' + req + '><option value="">Choose…</option>' +
-        options.map(function (o) {
+        options.map(/** Complete options.map; run esc and String. */ function (o) {
           const v = typeof o === 'string' ? o : (o && (o.value != null ? o.value : o.label)) || '';
           const l = typeof o === 'string' ? o : (o && (o.label != null ? o.label : o.value)) || '';
           return '<option value="' + esc(v) + '"' + (String(v) === value ? ' selected' : '') + '>' + esc(l) + '</option>';
         }).join('') + '</select>';
     } else if (kind === 'multiselect') {
-      const chosen = value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-      control = '<div class="wr-choices">' + options.map(function (o, i) {
+      const chosen = value.split(',').map(/** Trim the supplied value. */ function (s) { return s.trim(); }).filter(Boolean);
+      control = '<div class="wr-choices">' + options.map(/** Complete options.map; run esc and chosen.indexOf. */ function (o, i) {
         const v = typeof o === 'string' ? o : (o && (o.value != null ? o.value : o.label)) || '';
         const l = typeof o === 'string' ? o : (o && (o.label != null ? o.label : o.value)) || '';
         return '<label><input type="checkbox" name="' + name + '" value="' + esc(v) + '"' + (chosen.indexOf(String(v)) >= 0 ? ' checked' : '') + (i === 0 && req ? ' data-required-group="1"' : '') + ' /> ' + esc(l) + '</label>';
@@ -179,10 +187,12 @@ const WriterExport = (() => {
       control + '</div>';
   }
 
+  /** Check whether fields. Returns the result of some. */
   function hasFields(doc) {
-    return ((doc && doc.content) || []).some(function (b) { return b && b.type === 'field'; });
+    return ((doc && doc.content) || []).some(/** Reuse b and check b.type against field. */ function (b) { return b && b.type === 'field'; });
   }
 
+  /** Compute form script. */
   function formScript(fileId, apiBase) {
     const endpoint = fileId ? (String(apiBase || '').replace(/\/$/, '') + '/forms/' + encodeURIComponent(fileId) + '/submit') : '';
     return '<script>(function(){var f=document.getElementById("more-form");if(!f)return;' +
@@ -200,28 +210,30 @@ const WriterExport = (() => {
 
   // ── Comments (Phase 5: review that survives handoff) ──────────────────────
 
+  /** Compute anchor for. Returns block id. */
   function anchorFor(doc, blockId) {
-    const b = ((doc && doc.content) || []).find(function (x) { return x && x.id === blockId; });
+    const b = ((doc && doc.content) || []).find(/** Reuse x and match x.id to block id. */ function (x) { return x && x.id === blockId; });
     if (b && b.type === 'heading' && typeof WriterToc !== 'undefined' && WriterToc.slug) return WriterToc.slug(b.text, b.id);
     return blockId;
   }
 
+  /** Compute comments html. */
   function commentsHtml(doc, comments) {
-    const list = (comments || []).filter(function (c) { return c && c.node_id; });
+    const list = (comments || []).filter(/** Reuse c and select c.node id. */ function (c) { return c && c.node_id; });
     if (!list.length) return '';
     const C = typeof WriterComments !== 'undefined' ? WriterComments : null;
     const byBlock = {};
-    list.forEach(function (c) {
+    list.forEach(/** Update byBlock from list. */ function (c) {
       if (!byBlock[c.node_id]) byBlock[c.node_id] = [];
       byBlock[c.node_id].push(c);
     });
-    const order = (doc.content || []).map(function (b) { return b && b.id; });
+    const order = (doc.content || []).map(/** Reuse b and select b.id. */ function (b) { return b && b.id; });
     let html = '<aside class="wr-comments" aria-label="Comments"><h2>Comments</h2>';
-    Object.keys(byBlock).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).forEach(function (blockId) {
+    Object.keys(byBlock).sort(/** Compare order.index of with order.index of. */ function (a, b) { return order.indexOf(a) - order.indexOf(b); }).forEach(/** Update html from Object.keys.sort. */ function (blockId) {
       const threads = byBlock[blockId];
       const label = C && C.blockLabel ? C.blockLabel(doc, blockId) : blockId;
       html += '<section class="wr-thread" data-block="' + esc(blockId) + '"><a class="wr-thread-anchor" href="#' + esc(anchorFor(doc, blockId)) + '">' + esc(label) + '</a>';
-      threads.forEach(function (c) {
+      threads.forEach(/** Update html from threads. */ function (c) {
         const author = C && C.authorName ? C.authorName(c) : ((c.author && (c.author.name || c.author.email)) || 'Someone');
         const body = C && C.stripRangeMeta ? C.stripRangeMeta(c.content) : String(c.content || '');
         html += '<div class="wr-comment' + (c.resolved ? ' is-resolved' : '') + (c.parent_id ? ' is-reply' : '') + '" id="comment-' + esc(c.id) + '" data-comment="' + esc(c.id) + '">' +
@@ -235,6 +247,7 @@ const WriterExport = (() => {
     return html + '</aside>';
   }
 
+  /** Block html. */
   function blockHtml(block, doc, opts) {
     opts = opts || {};
     if (!block) return '';
@@ -270,12 +283,12 @@ const WriterExport = (() => {
       const stripe = block.stripeFill || '#F9FAFB';
       const stripeMode = block.stripe || (block.striped ? 'row' : 'none');
       let rows = '';
-      (block.rows || []).forEach(function (row, ri) {
+      (block.rows || []).forEach(/** Update rows from the current entry. */ function (row, ri) {
         const isHead = !!(block.headerRow && ri === 0);
         const bodyIndex = block.headerRow ? ri - 1 : ri;
         const striped = !isHead && (stripeMode === 'row' || stripeMode === 'both') && bodyIndex >= 0 && (bodyIndex % 2 === 1);
         let cells = '';
-        row.forEach(function (cell) {
+        row.forEach(/** Update cells from row. */ function (cell) {
           const tag = isHead ? 'th' : 'td';
           const bg = isHead ? headFill : (striped ? stripe : (block.bodyFill || '#ffffff'));
           const ink = isHead ? headColor : textColor;
@@ -352,6 +365,7 @@ const WriterExport = (() => {
     return html.replace(/^<(\w+)/, '<$1 id="' + esc(block.id) + '" data-block="' + esc(block.id) + '"');
   }
 
+  /** Compute body html. Returns html. */
   function bodyHtml(doc, opts) {
     opts = opts || {};
     const content = doc.content || [];
@@ -360,6 +374,7 @@ const WriterExport = (() => {
       : Math.max(1, Number((doc.pageSetup && doc.pageSetup.columns) || 1));
     let html = '';
     let buf = [];
+    /** Flush the supplied value. */
     function flush() {
       if (!buf.length) return;
       const inner = buf.join('\n');
@@ -370,7 +385,7 @@ const WriterExport = (() => {
         html += inner + '\n';
       }
     }
-    content.forEach(function (b) {
+    content.forEach(/** Update html, cols from content. */ function (b) {
       if (!b) return;
       if (b.type === 'sectionBreak') {
         flush();
@@ -401,7 +416,7 @@ const WriterExport = (() => {
       if (idx >= 0) cols = WriterSections.columnsAt(doc, idx);
     }
     const buf = [];
-    (blockIds || []).forEach(function (id) {
+    (blockIds || []).forEach(/** Update cols from the current entry. */ function (id) {
       const b = byId[id];
       if (!b) return;
       if (b.type === 'pageBreak') return;
@@ -417,6 +432,7 @@ const WriterExport = (() => {
     return inner;
   }
 
+  /** Compute sheet chrome. Returns an object containing header, footer, chrome. */
   function sheetChrome(doc, layout, pageIndex) {
     const S = typeof WriterSections !== 'undefined' ? WriterSections : null;
     const chrome = S && S.chromeForPage
@@ -445,7 +461,7 @@ const WriterExport = (() => {
     if (typeof WriterLayout === 'undefined' || !WriterLayout.paginate) {
       const chrome = chromeHtml(doc);
       const title = titleOf(doc);
-      const first = (doc.content || []).find(function (b) {
+      const first = (doc.content || []).find(/** Reuse b and check b.type against heading and trim the supplied value. */ function (b) {
         return b && b.type === 'heading' && (b.text || '').trim();
       });
       const skipTitle = first && (first.text || '').trim() === title;
@@ -455,13 +471,13 @@ const WriterExport = (() => {
     }
     const layout = WriterLayout.paginate(doc, opts.heights ? { heights: opts.heights } : {});
     const byId = {};
-    (doc.content || []).forEach(function (b) { if (b && b.id) byId[b.id] = b; });
+    (doc.content || []).forEach(/** Update byId from the current entry. */ function (b) { if (b && b.id) byId[b.id] = b; });
     const title = titleOf(doc);
-    const first = (doc.content || []).find(function (b) {
+    const first = (doc.content || []).find(/** Reuse b and check b.type against heading and trim the supplied value. */ function (b) {
       return b && b.type === 'heading' && (b.text || '').trim();
     });
     const skipTitle = first && (first.text || '').trim() === title;
-    return (layout.pages || []).map(function (page, pi) {
+    return (layout.pages || []).map(/** Complete map; run sheetChrome and pageBodyHtml. */ function (page, pi) {
       const ch = sheetChrome(doc, layout, pi);
       let main = pageBodyHtml(doc, page.blockIds, byId, opts);
       if (pi === 0 && !skipTitle) main = '<h1>' + esc(title) + '</h1>\n' + main;
@@ -473,6 +489,7 @@ const WriterExport = (() => {
 
   // ── Tokens → CSS (Phase 2: code a dev can merge) ──────────────────────────
 
+  /** Compute css safe id. */
   function cssSafeId(id) {
     return String(id || '').replace(/[^a-z0-9_-]/gi, '') || 'normal';
   }
@@ -480,7 +497,7 @@ const WriterExport = (() => {
   /** Style tokens only (one custom property per style attribute). */
   function styleTokens(doc) {
     const out = {};
-    ((doc && doc.styles) || []).forEach(function (st) {
+    ((doc && doc.styles) || []).forEach(/** Update out from the current entry. */ function (st) {
       if (!st || !st.id) return;
       const id = cssSafeId(st.id);
       out['--wr-' + id + '-family'] = st.fontFamily || 'Calibri, sans-serif';
@@ -497,7 +514,7 @@ const WriterExport = (() => {
   function pageTokens(doc) {
     const geo = (typeof WriterLayout !== 'undefined' && WriterLayout.geometry)
       ? WriterLayout.geometry(doc)
-      : (function () {
+      : (/** Initialize the local pageTokens subtask immediately. */ function () {
         const s = (doc && doc.pageSetup) || {};
         const m = Object.assign({ top: 96, right: 96, bottom: 96, left: 96 }, s.margins || {});
         return { pageWidth: s.width || 816, pageHeight: s.height || 1056, margins: m, columns: s.columns || 1, background: s.background || '#ffffff', columnGap: 28 };
@@ -515,18 +532,21 @@ const WriterExport = (() => {
     };
   }
 
+  /** Compute token map. Returns a merged object. */
   function tokenMap(doc) {
     const brand = (typeof WriterBrand !== 'undefined' && WriterBrand.tokens) ? WriterBrand.tokens(doc) : {};
     return Object.assign({}, styleTokens(doc), pageTokens(doc), brand);
   }
 
+  /** Compute root css. */
   function rootCss(tokens) {
-    return ':root{' + Object.keys(tokens).map(function (k) { return k + ':' + tokens[k]; }).join(';') + '}';
+    return ':root{' + Object.keys(tokens).map(/** Complete Object.keys.map. */ function (k) { return k + ':' + tokens[k]; }).join(';') + '}';
   }
 
+  /** Compute style rules css. Returns rules. */
   function styleRulesCss(doc) {
     let rules = '';
-    ((doc && doc.styles) || []).forEach(function (st) {
+    ((doc && doc.styles) || []).forEach(/** Update rules from the current entry. */ function (st) {
       if (!st || !st.id) return;
       const id = cssSafeId(st.id);
       const sel = id === 'normal' ? 'p, li, td, th, .wr-field' : (id === 'h1' || id === 'h2' || id === 'h3' ? id : '.style-' + id);
@@ -627,6 +647,7 @@ const WriterExport = (() => {
     };
   }
 
+  /** Compute chrome html. Returns an object containing header, footer, flags. */
   function chromeHtml(doc) {
     const flags = pageFlags(doc);
     const S = typeof WriterSections !== 'undefined' ? WriterSections : null;
@@ -698,7 +719,7 @@ const WriterExport = (() => {
       '</body></html>';
   }
 
-  const CRC_TABLE = (function () {
+  const CRC_TABLE = (/** Initialize the export module in its private scope. */ function () {
     const t = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
       let c = n;
@@ -708,12 +729,14 @@ const WriterExport = (() => {
     return t;
   })();
 
+  /** Compute crc32. */
   function crc32(bytes) {
     let c = 0xffffffff;
     for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
 
+  /** Compute u8. Returns a derived array. */
   function u8(str) {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
     const arr = [];
@@ -721,6 +744,7 @@ const WriterExport = (() => {
     return Uint8Array.from(arr);
   }
 
+  /** Compute u8 latin1. Returns arr. */
   function u8Latin1(str) {
     const s = String(str || '');
     const arr = new Uint8Array(s.length);
@@ -728,11 +752,12 @@ const WriterExport = (() => {
     return arr;
   }
 
+  /** Compute zip store. Returns out. */
   function zipStore(files) {
     const locals = [];
     const centrals = [];
     let offset = 0;
-    files.forEach(function (f) {
+    files.forEach(/** Update offset from files. */ function (f) {
       const name = u8(f.name);
       const data = f.data instanceof Uint8Array ? f.data : u8(String(f.data));
       const crc = crc32(data);
@@ -764,7 +789,7 @@ const WriterExport = (() => {
       centrals.push(central);
       offset += local.length;
     });
-    const centralSize = centrals.reduce(function (n, b) { return n + b.length; }, 0);
+    const centralSize = centrals.reduce(/** Combine n and b.length. */ function (n, b) { return n + b.length; }, 0);
     const end = new Uint8Array(22);
     const ev = new DataView(end.buffer);
     ev.setUint32(0, 0x06054b50, true);
@@ -774,35 +799,38 @@ const WriterExport = (() => {
     ev.setUint32(16, offset, true);
     const out = new Uint8Array(offset + centralSize + 22);
     let p = 0;
-    locals.forEach(function (b) { out.set(b, p); p += b.length; });
-    centrals.forEach(function (b) { out.set(b, p); p += b.length; });
+    locals.forEach(/** Update p from locals. */ function (b) { out.set(b, p); p += b.length; });
+    centrals.forEach(/** Update p from centrals. */ function (b) { out.set(b, p); p += b.length; });
     out.set(end, p);
     return out;
   }
 
+  /** Compute runs xml. */
   function runsXml(text, marks, colorHex, rev) {
     text = text || '';
     marks = marks || [];
     rev = rev || { n: 1 };
     const pts = { 0: 1 };
     pts[text.length] = 1;
-    marks.forEach(function (m) {
+    marks.forEach(/** Update pts from marks. */ function (m) {
       if (m.from >= 0) pts[m.from] = 1;
       if (m.to >= 0) pts[m.to] = 1;
     });
-    const uniq = Object.keys(pts).map(Number).sort(function (a, b) { return a - b; });
+    const uniq = Object.keys(pts).map(Number).sort(/** Compare a with b. */ function (a, b) { return a - b; });
     const baseColor = colorHex ? String(colorHex).replace('#', '') : '';
     let out = '';
+    /** Compute r pr of. Returns the value selected by the condition. */
     function rPrOf(active) {
       let rPr = '';
       if (baseColor) rPr += '<w:color w:val="' + baseColor + '"/>';
-      active.forEach(function (m) {
+      active.forEach(/** Update rPr from active. */ function (m) {
         if (m.type === 'bold') rPr += '<w:b/>';
         if (m.type === 'italic') rPr += '<w:i/>';
         if (m.type === 'underline') rPr += '<w:u w:val="single"/>';
       });
       return rPr ? '<w:rPr>' + rPr + '</w:rPr>' : '';
     }
+    /** Emit ins. */
     function emitIns(ghost, author, date) {
       if (!ghost) return;
       const id = rev.n++;
@@ -812,15 +840,15 @@ const WriterExport = (() => {
     for (let i = 0; i < uniq.length - 1; i++) {
       const a = uniq[i];
       const b = uniq[i + 1];
-      marks.forEach(function (m) {
+      marks.forEach(/** Apply emitIns to this entry. */ function (m) {
         if (m.type === 'tcInsert' && m.from === a && m.ghost) {
           emitIns(m.ghost, m.author, m.date);
         }
       });
       if (b <= a) continue;
       const slice = text.slice(a, b);
-      const active = marks.filter(function (m) { return m.from <= a && m.to >= b; });
-      const del = active.filter(function (m) { return m.type === 'tcDelete'; })[0];
+      const active = marks.filter(/** Complete marks.filter. */ function (m) { return m.from <= a && m.to >= b; });
+      const del = active.filter(/** Check m.type against tcDelete. */ function (m) { return m.type === 'tcDelete'; })[0];
       const rPr = rPrOf(active);
       if (del) {
         const id = rev.n++;
@@ -830,22 +858,24 @@ const WriterExport = (() => {
         out += '<w:r>' + rPr + '<w:t xml:space="preserve">' + xml(slice) + '</w:t></w:r>';
       }
     }
-    marks.forEach(function (m) {
+    marks.forEach(/** Apply emitIns to this entry. */ function (m) {
       if (m.type === 'tcInsert' && m.from === text.length && m.ghost) emitIns(m.ghost, m.author, m.date);
     });
     return out || '<w:r><w:t xml:space="preserve"></w:t></w:r>';
   }
 
+  /** Compute p xml. */
   function pXml(text, marks, style, colorHex, rev) {
     const st = style ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : '';
     return '<w:p>' + st + runsXml(text, marks, colorHex, rev) + '</w:p>';
   }
 
+  /** Compute comment wrap. Returns the transformed text. */
   function commentWrap(p, commentIds) {
     if (!commentIds || !commentIds.length) return p;
     let start = '';
     let end = '';
-    commentIds.forEach(function (id) {
+    commentIds.forEach(/** Update start, end from commentIds. */ function (id) {
       start += '<w:commentRangeStart w:id="' + id + '"/>';
       end += '<w:commentRangeEnd w:id="' + id + '"/>' +
         '<w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="' + id + '"/></w:r>';
@@ -853,12 +883,13 @@ const WriterExport = (() => {
     return p.replace(/^<w:p>/, '<w:p>' + start).replace(/<\/w:p>$/, end + '</w:p>');
   }
 
+  /** Compute comments xml. */
   function commentsXml(comments) {
     const C = typeof WriterComments !== 'undefined' ? WriterComments : null;
-    const list = (comments || []).filter(function (c) { return c && (c.node_id || c.id); });
+    const list = (comments || []).filter(/** Reuse c and select c.node id or select c.id. */ function (c) { return c && (c.node_id || c.id); });
     if (!list.length) return '';
     let body = '';
-    list.forEach(function (c, i) {
+    list.forEach(/** Update body from list. */ function (c, i) {
       const author = C && C.authorName ? C.authorName(c) : ((c.author && (c.author.name || c.author.email)) || 'Someone');
       const initials = author.replace(/[^A-Za-z]/g, '').slice(0, 3) || 'S';
       const text = C && C.stripRangeMeta ? C.stripRangeMeta(c.content) : String(c.content || '');
@@ -870,9 +901,10 @@ const WriterExport = (() => {
       '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' + body + '</w:comments>';
   }
 
+  /** Compute comment index. Returns map. */
   function commentIndex(comments) {
     const map = {};
-    (comments || []).forEach(function (c, i) {
+    (comments || []).forEach(/** Update map from the current entry. */ function (c, i) {
       if (!c || !c.node_id) return;
       if (!map[c.node_id]) map[c.node_id] = [];
       map[c.node_id].push(i);
@@ -880,6 +912,7 @@ const WriterExport = (() => {
     return map;
   }
 
+  /** Block marks for docx. Returns marks. */
   function blockMarksForDocx(doc, block, opts) {
     let marks = (block && block.marks) ? block.marks.slice() : [];
     if (opts && opts.comments && typeof WriterComments !== 'undefined' && WriterComments.marksForBlock) {
@@ -888,8 +921,8 @@ const WriterExport = (() => {
     if (typeof WriterTrack !== 'undefined' && WriterTrack.marksForBlock &&
       doc && doc.trackChanges && (doc.trackChanges.suggestions || []).length) {
       const extra = WriterTrack.marksForBlock(doc, block.id);
-      extra.forEach(function (m) {
-        const sug = ((doc.trackChanges && doc.trackChanges.suggestions) || []).find(function (s) { return s && s.id === m.suggestionId; });
+      extra.forEach(/** Update m.author, m.date from extra. */ function (m) {
+        const sug = ((doc.trackChanges && doc.trackChanges.suggestions) || []).find(/** Reuse s and match s.id to m.suggestion id. */ function (s) { return s && s.id === m.suggestionId; });
         if (sug) {
           m.author = sug.author || 'Reviewer';
           m.date = sug.createdAt || '';
@@ -900,10 +933,12 @@ const WriterExport = (() => {
     return marks;
   }
 
+  /** Compute emu. Returns the result of Math.max. */
   function emu(px) {
     return Math.max(1, Math.round(Number(px) || 1) * 9525);
   }
 
+  /** Compute drawing xml. */
   function drawingXml(rid, cx, cy) {
     return '<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
       '<wp:extent cx="' + cx + '" cy="' + cy + '"/>' +
@@ -918,10 +953,12 @@ const WriterExport = (() => {
       '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
   }
 
+  /** Compute svg to data url. */
   function svgToDataUrl(svg) {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
+  /** Compute esc xml. Returns the transformed text. */
   function escXml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -930,6 +967,7 @@ const WriterExport = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  /** Compute signature svg. */
   function signatureSvg(name) {
     const label = escXml(name || 'Signature');
     return '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="90">' +
@@ -964,6 +1002,7 @@ const WriterExport = (() => {
     return '';
   }
 
+  /** Decode base64. Returns the result of u8. */
   function decodeBase64(b64) {
     if (typeof atob === 'function') {
       const bin = atob(b64);
@@ -975,11 +1014,12 @@ const WriterExport = (() => {
     return u8('');
   }
 
+  /** Pack site files. Returns files. */
   function packSiteFiles(html) {
     const files = [];
     let n = 0;
     let out = String(html || '');
-    out = out.replace(/src="(data:([^";]+)(?:;charset=[^";]+)?;base64,([^"]+))"/gi, function (_, _full, mime, b64) {
+    out = out.replace(/src="(data:([^";]+)(?:;charset=[^";]+)?;base64,([^"]+))"/gi, /** Complete out.replace; run String and m.indexOf. */ function (_, _full, mime, b64) {
       n += 1;
       const m = String(mime || '').toLowerCase();
       const ext = m.indexOf('png') >= 0 ? 'png'
@@ -991,7 +1031,7 @@ const WriterExport = (() => {
       files.push({ name: name, data: decodeBase64(b64) });
       return 'src="' + name + '"';
     });
-    out = out.replace(/src="(data:image\/svg\+xml(?:;charset=[^",]+)?,([^"]+))"/gi, function (_, _full, payload) {
+    out = out.replace(/src="(data:image\/svg\+xml(?:;charset=[^",]+)?,([^"]+))"/gi, /** Complete out.replace; run decodeURIComponent. */ function (_, _full, payload) {
       n += 1;
       const name = 'assets/media-' + n + '.svg';
       let svg = payload;
@@ -999,7 +1039,7 @@ const WriterExport = (() => {
       files.push({ name: name, data: svg });
       return 'src="' + name + '"';
     });
-    out = out.replace(/<figure([^>]*)>(\s*<svg[\s\S]*?<\/svg>)([\s\S]*?)<\/figure>/gi, function (_, attrs, svg, rest) {
+    out = out.replace(/<figure([^>]*)>(\s*<svg[\s\S]*?<\/svg>)([\s\S]*?)<\/figure>/gi, /** Complete out.replace. */ function (_, attrs, svg, rest) {
       n += 1;
       const name = 'assets/figure-' + n + '.svg';
       files.push({ name: name, data: svg.trim() });
@@ -1012,17 +1052,19 @@ const WriterExport = (() => {
     return files;
   }
 
+  /** Load image. Returns a new Promise value. */
   function loadImage(src) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the load image promise. */ function (resolve, reject) {
       if (!src || typeof Image === 'undefined') return resolve(null);
       const img = new Image();
-      img.onload = function () { resolve(img); };
-      img.onerror = function () { resolve(null); };
+      img.onload = /** Compute img.onload. */ function () { resolve(img); };
+      img.onerror = /** Compute img.onerror. */ function () { resolve(null); };
       img.crossOrigin = 'anonymous';
       img.src = src;
     });
   }
 
+  /** Compute canvas to png. Returns an object containing bytes, width, height, dataUrl. */
   function canvasToPng(img, maxW) {
     if (!img || typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
@@ -1043,16 +1085,19 @@ const WriterExport = (() => {
     return { bytes: bytes, width: canvas.width, height: canvas.height, dataUrl: dataUrl };
   }
 
+  /** Compute raster from src. Returns the result of canvasToPng. */
   async function rasterFromSrc(src, maxW) {
     const img = await loadImage(src);
     return canvasToPng(img, maxW);
   }
 
+  /** Compute raster from svg. Returns the result of rasterFromSrc. */
   async function rasterFromSvg(svg, maxW) {
     if (!svg) return null;
     return rasterFromSrc(svgToDataUrl(svg), maxW);
   }
 
+  /** Collect rasters. Returns out. */
   async function collectRasters(doc) {
     const out = [];
     const blocks = (doc && doc.content) || [];
@@ -1097,6 +1142,7 @@ const WriterExport = (() => {
     return out;
   }
 
+  /** Convert to docx. Returns the result of zipStore. */
   function toDocx(doc, rasters, opts) {
     if (rasters && !Array.isArray(rasters)) {
       opts = rasters;
@@ -1108,12 +1154,13 @@ const WriterExport = (() => {
     const cIndex = commentIndex(comments);
     const rev = { n: 1 };
     const byIndex = {};
-    rasters.forEach(function (r, n) { byIndex[r.index] = { n: n + 1, item: r }; });
+    rasters.forEach(/** Update byIndex from rasters. */ function (r, n) { byIndex[r.index] = { n: n + 1, item: r }; });
     const production = doc.meta?.book?.publishing;
-    const firstBookBlock = (doc.content || []).find(b => b.bookGroup);
+    const firstBookBlock = (doc.content || []).find(/** Select b.book group. */ b => b.bookGroup);
     let bookGroup = firstBookBlock?.bookGroup || 'body', bookNoFolio = !!firstBookBlock?.bookNoFolio, firstSection = true, bodyStarted = false, frontStarted = false;
+    /** Compute book section. */
     function bookSection(group, noFolio, initial) {
-      const setup = doc.pageSetup, mm = setup.margins, twip = px => Math.round(px * 15);
+      const setup = doc.pageSetup, mm = setup.margins, twip = /** Compute twip. Returns the result of Math.round. */ px => Math.round(px * 15);
       const submission = production.submission, front = group === 'front' && !submission;
       let refs = '';
       if (submission || production.runningHeader) refs += '<w:headerReference w:type="default" r:id="' + (!submission && (front || noFolio) ? 'rIdHeaderBlank' : 'rIdHeader') + '"/>';
@@ -1125,9 +1172,10 @@ const WriterExport = (() => {
     let orderedListNumber = 0;
     const mediaFiles = [];
     let relsExtra = '';
+    /** Emit p. Returns the result of commentWrap. */
     function emitP(block, xmlFrag) {
       if (doc.meta && doc.meta.book && doc.meta.book.projectCompile && block) {
-        const st = (doc.styles || []).find(s => s.id === (block.styleId || (block.type === 'heading' ? 'h' + (block.level || 1) : 'normal'))) || {};
+        const st = (doc.styles || []).find(/** Complete find. */ s => s.id === (block.styleId || (block.type === 'heading' ? 'h' + (block.level || 1) : 'normal'))) || {};
         const family = String(block.fontFamily || st.fontFamily || 'Times New Roman').split(',')[0].replace(/["']/g, '').trim();
         const size = Math.max(2, Math.round(Number(block.fontSize || st.fontSize || 12) * 2));
         const align = ['left', 'right', 'center', 'justify'].includes(block.align) ? block.align === 'justify' ? 'both' : block.align : 'left';
@@ -1136,14 +1184,14 @@ const WriterExport = (() => {
         const rawColor = String(block.color || st.color || '#111827').replace('#', '');
         const color = /^[0-9a-f]{6}$/i.test(rawColor) ? rawColor : '111827';
         const run = '<w:rFonts w:ascii="' + escXml(family) + '" w:hAnsi="' + escXml(family) + '"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/><w:color w:val="' + color + '"/>';
-        xmlFrag = xmlFrag.replace(/<w:r>(<w:rPr>)?/g, function (_, has) { return '<w:r><w:rPr>' + run + (has ? '' : '</w:rPr>'); });
+        xmlFrag = xmlFrag.replace(/<w:r>(<w:rPr>)?/g, /** Complete xmlFrag.replace. */ function (_, has) { return '<w:r><w:rPr>' + run + (has ? '' : '</w:rPr>'); });
       }
       return commentWrap(xmlFrag, cIndex[block && block.id] || []);
     }
-    (doc.content || []).forEach(function (block, bi) {
+    (doc.content || []).forEach(/** Update orderedListNumber, body, bodyStarted from the current entry. */ function (block, bi) {
       if (block.type === 'listItem' && block.ordered) orderedListNumber++; else orderedListNumber = 0;
       if (block.type === 'pageBreak' || block.type === 'sectionBreak') {
-        const next = (doc.content || []).slice(bi + 1).find(b => b.bookGroup), previous = (doc.content || []).slice(0, bi).reverse().find(b => b.bookGroup);
+        const next = (doc.content || []).slice(bi + 1).find(/** Select b.book group. */ b => b.bookGroup), previous = (doc.content || []).slice(0, bi).reverse().find(/** Select b.book group. */ b => b.bookGroup);
         if (production && !production.submission && next && (next.bookGroup !== bookGroup || bookGroup === 'front' && next.bookItemId !== previous?.bookItemId)) {
           body += '<w:p><w:pPr>' + bookSection(bookGroup, bookNoFolio, firstSection) + '</w:pPr></w:p>';
           if (bookGroup !== 'front') bodyStarted = true; else if (!previous?.bookCover) frontStarted = true;
@@ -1156,7 +1204,7 @@ const WriterExport = (() => {
         return;
       }
       if (block.type === 'citationGroup') {
-        bibPlain(doc).forEach(function (ln) {
+        bibPlain(doc).forEach(/** Update body from bibPlain. */ function (ln) {
           body += pXml(ln, [], (ln === 'References' || ln === 'Works Cited') ? 'Heading1' : null, null, rev);
         });
         return;
@@ -1168,7 +1216,7 @@ const WriterExport = (() => {
           '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
           '<w:r><w:instrText xml:space="preserve"> TOC \\o "1-3" \\h \\z \\u </w:instrText></w:r>' +
           '<w:r><w:fldChar w:fldCharType="separate"/></w:r></w:p>';
-        (block.entries || []).forEach(function (e) {
+        (block.entries || []).forEach(/** Update body from the current entry. */ function (e) {
           const pad = new Array(Math.max(0, (e.level || 1) - 1) + 1).join('  ');
           body += pXml(pad + (e.text || '') + (e.page != null ? '\t' + e.page : ''), [], null, null, rev);
         });
@@ -1199,14 +1247,14 @@ const WriterExport = (() => {
           '<w:insideV w:val="single" w:sz="8" w:color="' + hex + '"/>' +
           '</w:tblBorders></w:tblPr>';
         if (block.caption) body += pXml(block.caption, []);
-        (block.rows || []).forEach(function (row, ri) {
+        (block.rows || []).forEach(/** Update body from the current entry. */ function (row, ri) {
           const isHead = !!(block.headerRow && ri === 0);
           const isFoot = !!(block.footerRow && ri === (block.rows || []).length - 1);
           const bodyIndex = block.headerRow ? ri - 1 : ri;
           const stripeMode = block.stripe || (block.striped ? 'row' : 'none');
           const striped = !isHead && (stripeMode === 'row' || stripeMode === 'both') && bodyIndex >= 0 && (bodyIndex % 2 === 1);
           body += '<w:tr>';
-          row.forEach(function (cell) {
+          row.forEach(/** Update fill, body from row. */ function (cell) {
             let fill = '';
             if (isHead) fill = String(block.headerFill || '#F3F4F6').replace('#', '');
             else if (striped) fill = String(block.stripeFill || '#F9FAFB').replace('#', '');
@@ -1272,7 +1320,7 @@ const WriterExport = (() => {
       const notes = WriterNotes.footnotesPlain(doc);
       if (notes.length) {
         body += pXml('Notes', [], 'Heading1');
-        notes.forEach(function (ln) { body += pXml(ln, []); });
+        notes.forEach(/** Update body from notes. */ function (ln) { body += pXml(ln, []); });
       }
     }
     const setup = doc.pageSetup || {};
@@ -1388,7 +1436,7 @@ const WriterExport = (() => {
       '<w:rPr><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/><w:color w:val="111827"/></w:rPr></w:style>' +
       '</w:styles>';
     if (doc.meta && doc.meta.book && doc.meta.book.projectCompile) {
-      const normal = (doc.styles || []).find(s => s.id === 'normal') || {};
+      const normal = (doc.styles || []).find(/** Check s.id against normal. */ s => s.id === 'normal') || {};
       const family = String(normal.fontFamily || 'Times New Roman').split(',')[0].replace(/["']/g, '').trim();
       styles = styles.replace(/<w:style w:type="paragraph" w:styleId="Normal">[\s\S]*?<\/w:style>/, '<w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:widowControl/><w:spacing w:line="' + Math.round((Number(normal.lineHeight) || 1.6) * 240) + '" w:lineRule="auto"/></w:pPr><w:rPr><w:rFonts w:ascii="' + escXml(family) + '" w:hAnsi="' + escXml(family) + '"/><w:sz w:val="' + Math.round((Number(normal.fontSize) || 12) * 2) + '"/></w:rPr></w:style>');
     }
@@ -1402,11 +1450,13 @@ const WriterExport = (() => {
     return zipStore(files);
   }
 
+  /** Convert to docx async. Returns the result of toDocx. */
   async function toDocxAsync(doc, opts) {
     const rasters = await collectRasters(doc);
     return toDocx(doc, rasters, opts);
   }
 
+  /** Compute pdf latin1. Returns the transformed text. */
   function pdfLatin1(s) {
     return String(s || '')
       .replace(/[\u2018\u2019\u201A]/g, "'")
@@ -1418,15 +1468,17 @@ const WriterExport = (() => {
       .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '?');
   }
 
+  /** Compute pdf esc. Returns the transformed text. */
   function pdfEsc(s) {
     return pdfLatin1(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   }
 
+  /** Wrap lines. Returns the value selected by the condition. */
   function wrapLines(text, max) {
     const words = String(text || '').split(/\s+/);
     const lines = [];
     let cur = '';
-    words.forEach(function (w) {
+    words.forEach(/** Update cur from words. */ function (w) {
       if (!w) return;
       const next = cur ? cur + ' ' + w : w;
       if (next.length > max && cur) {
@@ -1438,10 +1490,11 @@ const WriterExport = (() => {
     return lines.length ? lines : [''];
   }
 
+  /** Compute pdf style of. Returns an object containing size, bold, family, weight, leading, spaceAfter. */
   function pdfStyleOf(doc, block) {
     const sid = (block && block.styleId) ||
       (block && block.type === 'heading' ? ('h' + (block.level || 1)) : 'normal');
-    const st = (doc.styles || []).find(function (s) { return s.id === sid; }) || null;
+    const st = (doc.styles || []).find(/** Match s.id to sid. */ function (s) { return s.id === sid; }) || null;
     const level = block && block.type === 'heading' ? (block.level || 1) : 0;
     const fallback = level === 1 ? 26 : level === 2 ? 16 : level === 3 ? 13 : 11;
     const defaultColor = level ? '#111827' : '#374151';
@@ -1456,6 +1509,7 @@ const WriterExport = (() => {
     };
   }
 
+  /** Compute pdf rgb. Returns an object containing r, g, b, fill, stroke. */
   function pdfRgb(hex, fallbackHex) {
     let h = String(hex || '').replace('#', '').trim();
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -1472,6 +1526,7 @@ const WriterExport = (() => {
     };
   }
 
+  /** Compute pdf gray. Returns the result of Math.max. */
   function pdfGray(hex, fallback) {
     const rgb = pdfRgb(hex, fallback == null ? 'F3F4F6' : null);
     if (fallback != null && (!hex || String(hex).replace('#', '').length !== 6)) return fallback;
@@ -1482,6 +1537,7 @@ const WriterExport = (() => {
   const HELVETICA_WIDTHS = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
   const HELVETICA_BOLD_WIDTHS = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
 
+  /** Compute pdf font dict. */
   function pdfFontDict(baseFont) {
     const widths = String(baseFont).indexOf('Bold') >= 0 ? HELVETICA_BOLD_WIDTHS : HELVETICA_WIDTHS;
     return '<< /Type /Font /Subtype /Type1 /BaseFont /' + baseFont +
@@ -1489,6 +1545,7 @@ const WriterExport = (() => {
       widths.join(' ') + '] >>';
   }
 
+  /** Compute glyph units. */
   function glyphUnits(ch, bold) {
     const table = bold ? HELVETICA_BOLD_WIDTHS : HELVETICA_WIDTHS;
     const c = ch.charCodeAt(0);
@@ -1496,6 +1553,7 @@ const WriterExport = (() => {
     return 500;
   }
 
+  /** Compute text width pt. Returns w. */
   function textWidthPt(text, fontSize, bold, face) {
     const size = Number(fontSize) || 11;
     if (face && face.advance && face.glyphId) {
@@ -1520,6 +1578,7 @@ const WriterExport = (() => {
     return w;
   }
 
+  /** Compute pdf show word. */
   function pdfShowWord(word, face) {
     if (!face || !face.glyphId) return '(' + pdfEsc(word) + ') Tj';
     let hex = '';
@@ -1556,7 +1615,7 @@ const WriterExport = (() => {
         (item && item.weight) || (bold ? 700 : 400),
         maxPx
       );
-      const fits = lines.every(function (ln) {
+      const fits = lines.every(/** Complete lines.every; run textWidthPt and Number. */ function (ln) {
         return !ln || textWidthPt(ln, fontSize, bold) <= (Number(maxWidth) || 0) + 0.75;
       });
       if (fits) return lines;
@@ -1568,6 +1627,7 @@ const WriterExport = (() => {
     const lines = [];
     let cur = [];
     let width = 0;
+    /** Push word. */
     function pushWord(word) {
       const ww = textWidthPt(word, size, bold);
       if (ww > limit && word.length > 1) {
@@ -1607,9 +1667,9 @@ const WriterExport = (() => {
     if (!words.length) return '';
     const size = Number(fontSize) || 11;
     const space = textWidthPt(' ', size, bold, face);
-    const widths = words.map(function (w) { return textWidthPt(w, size, bold, face); });
+    const widths = words.map(/** Compute text width pt. */ function (w) { return textWidthPt(w, size, bold, face); });
     let wordsW = 0;
-    widths.forEach(function (w) { wordsW += w; });
+    widths.forEach(/** Update wordsW from widths. */ function (w) { wordsW += w; });
     const natural = wordsW + space * Math.max(0, words.length - 1);
     let gap = space;
     let start = x;
@@ -1620,23 +1680,24 @@ const WriterExport = (() => {
     }
     let cx = start;
     let out = '';
-    words.forEach(function (w, i) {
+    words.forEach(/** Update out, cx from words. */ function (w, i) {
       out += '1 0 0 1 ' + pt2(cx) + ' ' + pt2(y) + ' Tm ' + pdfShowWord(w, face) + '\n';
       cx += widths[i] + (i < words.length - 1 ? gap : 0);
     });
     return out;
   }
 
+  /** Build pdf flow. Returns flow. */
   function buildPdfFlow(doc, rasters) {
     rasters = rasters || [];
     const byIndex = {};
-    rasters.forEach(function (r, n) {
+    rasters.forEach(/** Update byIndex from rasters. */ function (r, n) {
       byIndex[r.index] = Object.assign({ im: n + 1 }, r);
     });
     const flow = [];
     let orderedListNumber = 0;
 
-    (doc.content || []).forEach(function (block, bi) {
+    (doc.content || []).forEach(/** Update orderedListNumber, text from the current entry. */ function (block, bi) {
       if (!block) return;
       if (block.type === 'listItem' && block.ordered) orderedListNumber++; else orderedListNumber = 0;
       if (block.type === 'pageBreak' || block.type === 'sectionBreak') {
@@ -1652,7 +1713,7 @@ const WriterExport = (() => {
         return;
       }
       if (block.type === 'citationGroup') {
-        bibPlain(doc).forEach(function (ln, i) {
+        bibPlain(doc).forEach(/** Collect this entry in flow. */ function (ln, i) {
           flow.push({
             kind: 'text',
             text: ln,
@@ -1667,7 +1728,7 @@ const WriterExport = (() => {
       if (block.type === 'toc') {
         if (typeof WriterToc !== 'undefined' && WriterToc.refresh) WriterToc.refresh(block, doc);
         flow.push({ kind: 'text', text: block.title || 'Contents', blockId: block.id, size: 16, bold: true, spaceAfter: 8 });
-        (block.entries || []).forEach(function (e) {
+        (block.entries || []).forEach(/** Apply join and Array to this entry. */ function (e) {
           const pad = new Array(Math.max(0, (e.level || 1) - 1) + 1).join('  ');
           flow.push({ kind: 'text', text: pad + (e.text || ''), blockId: block.id, size: 11, spaceAfter: 3, color: '#1D4ED8' });
         });
@@ -1718,7 +1779,7 @@ const WriterExport = (() => {
       if (notes.length) {
         flow.push({ kind: 'spacer', h: 14 });
         flow.push({ kind: 'text', text: 'Notes', size: 14, bold: true, spaceAfter: 8 });
-        notes.forEach(function (ln) {
+        notes.forEach(/** Collect this entry in flow. */ function (ln) {
           flow.push({ kind: 'text', text: ln, size: 10, spaceAfter: 4, color: '#374151' });
         });
       }
@@ -1732,6 +1793,7 @@ const WriterExport = (() => {
     return Math.round(n * 100) / 100;
   }
 
+  /** Compute pt2. Returns the result of String. */
   function pt2(n) {
     return String(Math.round((Number(n) || 0) * 100) / 100);
   }
@@ -1772,7 +1834,9 @@ const WriterExport = (() => {
       pageW = pxPt(pageWidth);
       pageH = pxPt(pageHeight);
     }
+    /** Compute ax. */
     function ax(px) { return Math.round((Number(px) || 0) * sx * 100) / 100; }
+    /** Compute ay. */
     function ay(px) { return Math.round((Number(px) || 0) * sy * 100) / 100; }
     const marginL = ax(m.left);
     const marginR = ax(m.right);
@@ -1804,23 +1868,23 @@ const WriterExport = (() => {
     opts = opts || {};
     const box = pdfBox(doc);
     const flow = buildPdfFlow(doc, rasters);
-    flow.forEach(function (item) { if (item) item.sx = box.sx; });
+    flow.forEach(/** Update item.sx from flow. */ function (item) { if (item) item.sx = box.sx; });
     if (doc.meta?.book?.publishing && typeof WriterPublishing !== 'undefined' && opts.faces?.['Liberation Serif']) return WriterPublishing.plan(doc, flow, box, opts.faces['Liberation Serif']);
     const layout = (typeof WriterLayout !== 'undefined' && WriterLayout.paginate)
       ? WriterLayout.paginate(doc, opts.heights ? { heights: opts.heights } : {})
-      : { pages: [{ blockIds: (doc.content || []).map(function (b) { return b && b.id; }).filter(Boolean), columns: 1 }] };
+      : { pages: [{ blockIds: (doc.content || []).map(/** Reuse b and select b.id. */ function (b) { return b && b.id; }).filter(Boolean), columns: 1 }] };
     const byId = {};
     const tail = [];
-    flow.forEach(function (item) {
+    flow.forEach(/** Update byId from flow. */ function (item) {
       if (!item || item.kind === 'break') return;
       if (item.blockId == null) { tail.push(item); return; }
       if (!byId[item.blockId]) byId[item.blockId] = [];
       byId[item.blockId].push(item);
     });
-    const pages = (layout.pages || []).map(function (page) {
+    const pages = (layout.pages || []).map(/** Build a result with blockIds, columns, sectionIndex, items. */ function (page) {
       const items = [];
-      (page.blockIds || []).forEach(function (id) {
-        (byId[id] || []).forEach(function (it) { items.push(it); });
+      (page.blockIds || []).forEach(/** Apply forEach to this entry. */ function (id) {
+        (byId[id] || []).forEach(/** Collect this entry in items. */ function (it) { items.push(it); });
       });
       return {
         blockIds: (page.blockIds || []).slice(),
@@ -1830,10 +1894,11 @@ const WriterExport = (() => {
       };
     });
     if (!pages.length) pages.push({ blockIds: [], columns: 1, sectionIndex: 0, items: [] });
-    tail.forEach(function (item) { pages[pages.length - 1].items.push(item); });
+    tail.forEach(/** Collect this entry in pages.items. */ function (item) { pages[pages.length - 1].items.push(item); });
     return { box: box, pages: pages, layout: layout };
   }
 
+  /** Compute pdf item height. */
   function pdfItemHeight(item, width) {
     if (!item) return 0;
     if (item.kind === 'spacer') return item.h || 8;
@@ -1891,10 +1956,11 @@ const WriterExport = (() => {
     return s;
   }
 
+  /** Draw pdf table. Returns an object containing stream, height. */
   function drawPdfTable(block, x, yTop, width) {
     const rows = block.rows || [];
     if (!rows.length) return { stream: '', height: 0 };
-    const cols = rows.reduce(function (m, r) { return Math.max(m, (r || []).length); }, 1);
+    const cols = rows.reduce(/** Compute max. */ function (m, r) { return Math.max(m, (r || []).length); }, 1);
     const colW = width / cols;
     const fs = Math.max(8, Math.min(12, Number(block.fontSize) || 10));
     const pad = Math.max(4, Math.min(10, Number(block.cellPad) || 6));
@@ -1921,7 +1987,7 @@ const WriterExport = (() => {
     }
 
     const tableTop = y;
-    rows.forEach(function (row, ri) {
+    rows.forEach(/** Update stream, c, y from rows. */ function (row, ri) {
       const isHead = !!(block.headerRow && ri === 0);
       const isFoot = !!(block.footerRow && ri === rows.length - 1 && rows.length > 1);
       const bodyIndex = block.headerRow ? ri - 1 : ri;
@@ -1982,21 +2048,23 @@ const WriterExport = (() => {
     return { stream: stream, height: (block.caption ? 14 : 0) + tableH };
   }
 
+  /** Compute assemble pdf. Returns out. */
   function assemblePdf(objs, catalogId, infoId) {
     const parts = [];
+    /** Push x. */
     function push(x) { parts.push(typeof x === 'string' ? u8Latin1(x) : x); }
     push('%PDF-1.4\n');
     const offsets = [0];
-    objs.forEach(function (obj, i) {
+    objs.forEach(/** Apply push to this entry. */ function (obj, i) {
       let size = 0;
-      parts.forEach(function (p) { size += p.length; });
+      parts.forEach(/** Update size from parts. */ function (p) { size += p.length; });
       offsets.push(size);
       push((i + 1) + ' 0 obj\n');
       push(obj);
       push('\nendobj\n');
     });
     let xrefAt = 0;
-    parts.forEach(function (p) { xrefAt += p.length; });
+    parts.forEach(/** Update xrefAt from parts. */ function (p) { xrefAt += p.length; });
     push('xref\n0 ' + (objs.length + 1) + '\n');
     push('0000000000 65535 f \n');
     for (let i = 1; i < offsets.length; i++) {
@@ -2004,18 +2072,20 @@ const WriterExport = (() => {
     }
     push('trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R' + (infoId ? ' /Info ' + infoId + ' 0 R' : '') + ' >>\nstartxref\n' + xrefAt + '\n%%EOF');
     let total = 0;
-    parts.forEach(function (p) { total += p.length; });
+    parts.forEach(/** Update total from parts. */ function (p) { total += p.length; });
     const out = new Uint8Array(total);
     let pos = 0;
-    parts.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    parts.forEach(/** Update pos from parts. */ function (p) { out.set(p, pos); pos += p.length; });
     return out;
   }
 
+  /** Compute font label. */
   function fontLabel(family) {
     if (typeof WriterFonts !== 'undefined' && WriterFonts.labelOf) return WriterFonts.labelOf(family || '');
     return String(family || 'Calibri').split(',')[0].replace(/["']/g, '').trim() || 'Calibri';
   }
 
+  /** Compute embedded face. Returns face. */
   function embeddedFace(library, family, kind) {
     const pack = library && library[fontLabel(family)];
     const face = pack && pack[kind];
@@ -2023,18 +2093,20 @@ const WriterExport = (() => {
     return face;
   }
 
+  /** Compute text marks. Returns a derived array. */
   function textMarks(block, text) {
-    const raw = ((block && block.marks) || []).filter(function (m) {
+    const raw = ((block && block.marks) || []).filter(/** Complete filter. */ function (m) {
       return m && (m.type === 'bold' || m.type === 'italic' || m.type === 'underline' || m.type === 'strike') && m.to > m.from;
     });
     if (!block || block.type !== 'listItem') return raw;
     const prefix = String(text || '').length - String(block.text || '').length;
     if (prefix <= 0) return raw;
-    return raw.map(function (m) {
+    return raw.map(/** Compute assign. */ function (m) {
       return Object.assign({}, m, { from: m.from + prefix, to: m.to + prefix });
     });
   }
 
+  /** Compute run kind. */
   function runKind(bold, italic) {
     if (bold && italic) return 'boldItalic';
     if (bold) return 'bold';
@@ -2042,16 +2114,17 @@ const WriterExport = (() => {
     return 'regular';
   }
 
+  /** Compute style runs. Returns runs. */
   function styleRuns(text, from, to, marks, baseBold) {
     const pts = {};
     pts[from] = 1;
     pts[to] = 1;
-    (marks || []).forEach(function (m) {
+    (marks || []).forEach(/** Update pts from the current entry. */ function (m) {
       if (!m || m.to <= from || m.from >= to) return;
       pts[Math.max(from, m.from)] = 1;
       pts[Math.min(to, m.to)] = 1;
     });
-    const keys = Object.keys(pts).map(Number).sort(function (a, b) { return a - b; });
+    const keys = Object.keys(pts).map(Number).sort(/** Compare a with b. */ function (a, b) { return a - b; });
     const runs = [];
     for (let i = 0; i < keys.length - 1; i++) {
       const a = keys[i];
@@ -2063,7 +2136,7 @@ const WriterExport = (() => {
       let italic = false;
       let underline = false;
       let strike = false;
-      (marks || []).forEach(function (m) {
+      (marks || []).forEach(/** Update bold, italic, underline from the current entry. */ function (m) {
         if (m.from <= a && m.to >= b) {
           if (m.type === 'bold') bold = true;
           if (m.type === 'italic') italic = true;
@@ -2082,10 +2155,12 @@ const WriterExport = (() => {
     return runs;
   }
 
+  /** Compute hex4. Returns the result of slice.toUpperCase. */
   function hex4(n) {
     return ('0000' + (Number(n) || 0).toString(16)).slice(-4).toUpperCase();
   }
 
+  /** Compute font file stream. Returns out. */
   function fontFileStream(bytes) {
     const head = u8('<< /Length ' + bytes.length + ' /Length1 ' + bytes.length + ' >>\nstream\n');
     const tail = u8('\nendstream');
@@ -2096,8 +2171,10 @@ const WriterExport = (() => {
     return out;
   }
 
+  /** Convert to unicode body. Returns body. */
   function toUnicodeBody(face, doc) {
     const maps = [], seenGlyphs = new Set();
+    /** Add cp. */
     function add(cp) {
       const gid = face.glyphId(cp);
       if (!gid || seenGlyphs.has(gid)) return;
@@ -2106,7 +2183,7 @@ const WriterExport = (() => {
     }
     for (let cp = 32; cp < 127; cp++) add(cp);
     for (let cp = 160; cp < 256; cp++) add(cp);
-    if (doc) { const text = (doc.content || []).map(b => b.text || '').join(' ') + ' ' + (doc.meta?.title || '') + ' ' + (doc.meta?.book?.author || ''); for (const cp of new Set(Array.from(text).map(ch => ch.codePointAt(0)))) if (cp >= 256 && cp <= 65535) add(cp); }
+    if (doc) { const text = (doc.content || []).map(/** Select b.text or build the formatted text. */ b => b.text || '').join(' ') + ' ' + (doc.meta?.title || '') + ' ' + (doc.meta?.book?.author || ''); for (const cp of new Set(Array.from(text).map(/** Compute code point at. */ ch => ch.codePointAt(0)))) if (cp >= 256 && cp <= 65535) add(cp); }
     let body = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n' +
       '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n' +
       '/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n' +
@@ -2119,6 +2196,7 @@ const WriterExport = (() => {
     return body;
   }
 
+  /** Compute cid width array. Returns the result of parts.join. */
   function cidWidthArray(face) {
     const n = Math.min(face.numGlyphs || 0, 6000);
     const em = face.unitsPerEm || 1000;
@@ -2136,11 +2214,13 @@ const WriterExport = (() => {
     return parts.join(' ');
   }
 
+  /** Render structured pdf. Returns the result of assemblePdf. */
   function renderStructuredPdf(doc, rasters, opts) {
     opts = opts || {};
     const plan = pdfPlan(doc, rasters, opts);
     const box = plan.box;
     const faceList = [];
+    /** Ensure slot. Returns slot. */
     function ensureSlot(face) {
       for (let i = 0; i < faceList.length; i++) {
         if (faceList[i].face === face) return faceList[i];
@@ -2149,12 +2229,13 @@ const WriterExport = (() => {
       faceList.push(slot);
       return slot;
     }
+    /** Compute item kinds. Returns the result of Object.keys. */
     function itemKinds(item) {
       const kinds = {};
       const marks = item.marks || [];
       let hasBold = !!item.bold;
       let hasItalic = false;
-      marks.forEach(function (m) {
+      marks.forEach(/** Update hasBold, hasItalic from marks. */ function (m) {
         if (!m || !(m.to > m.from)) return;
         if (m.type === 'bold') hasBold = true;
         if (m.type === 'italic') hasItalic = true;
@@ -2167,12 +2248,12 @@ const WriterExport = (() => {
       return Object.keys(kinds);
     }
     if (doc.meta?.book?.publishing) Object.values(opts.faces?.['Liberation Serif'] || {}).forEach(ensureSlot);
-    (plan.pages || []).forEach(function (page) {
-      (page.items || []).forEach(function (item) {
+    (plan.pages || []).forEach(/** Apply forEach to this entry. */ function (page) {
+      (page.items || []).forEach(/** Update item._face from the current entry. */ function (item) {
         if (!item || item.kind !== 'text') return;
         const primary = embeddedFace(opts.faces, item.family, item.bold ? 'bold' : 'regular');
         if (primary) item._face = ensureSlot(primary);
-        itemKinds(item).forEach(function (kind) {
+        itemKinds(item).forEach(/** Apply embeddedFace and ensureSlot to this entry. */ function (kind) {
           const face = embeddedFace(opts.faces, item.family, kind);
           if (face) ensureSlot(face);
         });
@@ -2183,6 +2264,7 @@ const WriterExport = (() => {
     const pageH = box.pageH;
 
     const objs = [];
+    /** Add obj. Returns length from objs. */
     function addObj(body) {
       objs.push(body);
       return objs.length;
@@ -2193,7 +2275,7 @@ const WriterExport = (() => {
     const fontItalic = addObj(pdfFontDict('Helvetica-Oblique'));
     const fontBoldItalic = addObj(pdfFontDict('Helvetica-BoldOblique'));
     let faceNameN = 5;
-    faceList.forEach(function (slot) {
+    faceList.forEach(/** Update slot.name, faceNameN, slot.fileId from faceList. */ function (slot) {
       const face = slot.face;
       slot.name = '/F' + faceNameN;
       faceNameN += 1;
@@ -2224,36 +2306,39 @@ const WriterExport = (() => {
     });
     if (doc.meta?.book?.publishing && opts.faces?.['Liberation Serif']) {
       const standardIds = [fontReg, fontBold, fontItalic, fontBoldItalic];
-      ['regular', 'bold', 'italic', 'boldItalic'].forEach(function (kind, index) {
-        const slot = faceList.find(s => s.face === opts.faces['Liberation Serif'][kind]);
+      ['regular', 'bold', 'italic', 'boldItalic'].forEach(/** Update cp, objs from the current entry. */ function (kind, index) {
+        const slot = faceList.find(/** Match s.face to opts.faces.liberation serif.kind. */ s => s.face === opts.faces['Liberation Serif'][kind]);
         if (!slot) throw Error('The publishing font was not embedded.');
         const face = slot.face, widths = [];
         for (let cp = 32; cp <= 255; cp++) widths.push(Math.round(face.advance(face.glyphId(cp)) / face.unitsPerEm * 1000));
         objs[standardIds[index] - 1] = '<< /Type /Font /Subtype /TrueType /BaseFont /' + face.postScript + ' /FontDescriptor ' + slot.descriptorId + ' 0 R /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [' + widths.join(' ') + '] >>';
       });
     }
-    const extraFonts = faceList.map(function (slot) {
+    const extraFonts = faceList.map(/** Complete faceList.map. */ function (slot) {
       return slot.name + ' ' + slot.id + ' 0 R';
     }).join(' ');
 
+    /** Compute standard font. */
     function standardFont(kind) {
       if (kind === 'bold') return '/F2';
       if (kind === 'italic') return '/F3';
       if (kind === 'boldItalic') return '/F4';
       return '/F1';
     }
+    /** Resolve face. Returns an object containing face, font. */
     function resolveFace(item, kind) {
       const face = embeddedFace(opts.faces, item.family, kind);
       if (!face) return { face: null, font: standardFont(kind) };
       const slot = ensureSlot(face);
       return { face: face, font: slot.name };
     }
+    /** Compute char width at. Returns the result of textWidthPt. */
     function charWidthAt(item, index) {
       const ch = String(item.text || '').charAt(index);
       const marks = item.marks || [];
       let bold = !!item.bold;
       let italic = false;
-      marks.forEach(function (m) {
+      marks.forEach(/** Update bold, italic from marks. */ function (m) {
         if (!m || index < m.from || index >= m.to) return;
         if (m.type === 'bold') bold = true;
         if (m.type === 'italic') italic = true;
@@ -2261,6 +2346,7 @@ const WriterExport = (() => {
       const drawn = resolveFace(item, runKind(bold, italic));
       return textWidthPt(ch, item.size, bold, drawn.face);
     }
+    /** Compute layout marked. Returns lines. */
     function layoutMarked(item, maxWidth) {
       const s = String(item.text || '');
       const size = Number(item.size) || 11;
@@ -2294,9 +2380,10 @@ const WriterExport = (() => {
       if (!lines.length) lines.push({ from: 0, to: 0, text: '' });
       return lines;
     }
+    /** Paint marked line. Returns out. */
     function paintMarkedLine(item, line, x, y, colW, align) {
       const runs = styleRuns(item.text, line.from, line.to, item.marks, item.bold);
-      const pieces = runs.map(function (run) {
+      const pieces = runs.map(/** Build a result with run, face, font, width. */ function (run) {
         const drawn = resolveFace(item, run.kind);
         return {
           run: run,
@@ -2306,7 +2393,7 @@ const WriterExport = (() => {
         };
       });
       let natural = 0;
-      pieces.forEach(function (p) { natural += p.width; });
+      pieces.forEach(/** Update natural from pieces. */ function (p) { natural += p.width; });
       const spaces = (line.text.match(/ /g) || []).length;
       let start = x;
       let extra = 0;
@@ -2316,10 +2403,10 @@ const WriterExport = (() => {
       let cx = start;
       let out = '';
       const unders = [];
-      pieces.forEach(function (p) {
+      pieces.forEach(/** Update out, cx from pieces. */ function (p) {
         const x0 = cx;
         if (extra && / /.test(p.run.text)) {
-          String(p.run.text).split(/(\s+)/).forEach(function (part) {
+          String(p.run.text).split(/(\s+)/).forEach(/** Update cx, out from String.split. */ function (part) {
             if (!part) return;
             if (/^\s+$/.test(part)) {
               cx += textWidthPt(part, item.size, p.run.bold, p.face) + extra * (part.match(/ /g) || []).length;
@@ -2344,7 +2431,7 @@ const WriterExport = (() => {
       return out;
     }
 
-    const imageIds = (rasters || []).map(function (r) {
+    const imageIds = (rasters || []).map(/** Add obj. */ function (r) {
       if (!r.raster || !r.raster.jpeg) return 0;
       const jpg = r.raster.jpeg;
       const head = u8(
@@ -2361,11 +2448,11 @@ const WriterExport = (() => {
       return addObj(combined);
     });
 
-    const xobj = imageIds.map(function (id, n) {
+    const xobj = imageIds.map(/** Choose the value for the matching condition. */ function (id, n) {
       return id ? ('/Im' + (n + 1) + ' ' + id + ' 0 R') : '';
     }).filter(Boolean).join(' ');
 
-    const contentIds = pages.map(function (page, pi) {
+    const contentIds = pages.map(/** Add obj. */ function (page, pi) {
       const cols = Math.max(1, Math.min(3, Number(page.columns) || 1));
       const colW = cols > 1
         ? (box.contentWidth - box.columnGap * (cols - 1)) / cols
@@ -2376,7 +2463,9 @@ const WriterExport = (() => {
       let y = top;
       const mirrored = doc.meta?.book?.publishing && !doc.meta.book.publishing.submission && pi % 2;
       const leftMargin = mirrored ? box.marginR : box.marginL;
+      /** Compute x of. */
       function xOf() { return leftMargin + col * (colW + box.columnGap); }
+      /** Compute reserve. */
       function reserve(need) {
         if (y - need < floor && col + 1 < cols) {
           col += 1;
@@ -2388,8 +2477,8 @@ const WriterExport = (() => {
       if (!(pageBg.r > 0.99 && pageBg.g > 0.99 && pageBg.b > 0.99)) {
         stream += pageBg.fill + ' 0 0 ' + pageW + ' ' + pageH + ' re f\n';
       }
-      stream += pdfChrome(doc, plan.layout, pi, { ...box, marginL: leftMargin }, doc.meta?.book?.publishing ? function (text, kind, x, y, size) { const face = resolveFace({ family: 'Liberation Serif' }, kind); return 'BT ' + face.font + ' ' + size + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm ' + pdfShowWord(text, face.face) + ' ET\n'; } : null);
-      (page.items || []).forEach(function (item) {
+      stream += pdfChrome(doc, plan.layout, pi, { ...box, marginL: leftMargin }, doc.meta?.book?.publishing ? /** Run resolveFace and pdfShowWord for render structured pdf. */ function (text, kind, x, y, size) { const face = resolveFace({ family: 'Liberation Serif' }, kind); return 'BT ' + face.font + ' ' + size + ' Tf 1 0 0 1 ' + x + ' ' + y + ' Tm ' + pdfShowWord(text, face.face) + ' ET\n'; } : null);
+      (page.items || []).forEach(/** Update y, stream, item._lines from the current entry. */ function (item) {
         if (item.kind === 'spacer') {
           reserve(item.h || 8);
           y -= item.h || 8;
@@ -2414,7 +2503,7 @@ const WriterExport = (() => {
           return;
         }
         if (item.kind === 'text') {
-          const marked = (item.marks || []).some(function (m) {
+          const marked = (item.marks || []).some(/** Complete some. */ function (m) {
             return m && (m.type === 'bold' || m.type === 'italic' || m.type === 'underline' || m.type === 'strike') && m.to > m.from;
           });
           const ink = pdfRgb(item.color || '#111827', '111827');
@@ -2426,7 +2515,7 @@ const WriterExport = (() => {
             const lines = item.bookLine ? [{ from: 0, to: item.text.length, text: item.text }] : layoutMarked(item, colW);
             const leading = item.size * (item.leading || 1.35);
             reserve(Math.max(1, lines.length) * leading + (item.spaceAfter == null ? 8 : item.spaceAfter));
-            lines.forEach(function (ln, li) {
+            lines.forEach(/** Update y, align, stream from lines. */ function (ln, li) {
               y -= item.size;
               let align = item.align || 'left';
               if (align === 'justify' && (item.bookLine ? item.bookFinal : li === lines.length - 1)) align = 'left';
@@ -2444,7 +2533,7 @@ const WriterExport = (() => {
           const font = slot ? slot.name : (item.bold ? '/F2' : '/F1');
           const face = slot ? slot.face : null;
           stream += 'BT ' + font + ' ' + item.size + ' Tf 0 Tc 0 Tw 100 Tz\n';
-          lines.forEach(function (ln, li) {
+          lines.forEach(/** Update y, align, stream from lines. */ function (ln, li) {
             y -= item.size;
             let align = item.align || 'left';
             if (align === 'justify' && (item.bookLine ? item.bookFinal : li === lines.length - 1)) align = 'left';
@@ -2459,7 +2548,7 @@ const WriterExport = (() => {
       return addObj('<< /Length ' + bytes.length + ' >>\nstream\n' + stream + '\nendstream');
     });
 
-    const pageIds = contentIds.map(function (cid) {
+    const pageIds = contentIds.map(/** Add obj. */ function (cid) {
       return addObj(
         '<< /Type /Page /Parent 0 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH +
         '] /CropBox [0 0 ' + pageW + ' ' + pageH +
@@ -2473,43 +2562,48 @@ const WriterExport = (() => {
     const pagesId = addObj(
       '<< /Type /Pages /Count ' + pageIds.length +
       ' /MediaBox [0 0 ' + pageW + ' ' + pageH + '] /Kids [' +
-      pageIds.map(function (id) { return id + ' 0 R'; }).join(' ') + '] >>'
+      pageIds.map(/** Complete pageIds.map. */ function (id) { return id + ' 0 R'; }).join(' ') + '] >>'
     );
     let bookCatalog = '', infoId;
     if (doc.meta?.book?.publishing) {
-      const unicode = value => '<FEFF' + String(value || '').split('').map(c => hex4(c.charCodeAt(0))).join('') + '>';
+      const unicode = /** Compute unicode. */ value => '<FEFF' + String(value || '').split('').map(/** Compute hex4. */ c => hex4(c.charCodeAt(0))).join('') + '>';
       infoId = addObj('<< /Title ' + unicode(doc.meta.title) + ' /Author ' + unicode(doc.meta.book.author) + ' /Creator (More Writer) /Producer (More Writer book publishing) >>');
-      const labels = pages.map((page, i) => i + ' << /P (' + pdfEsc(WriterPublishing.chrome(doc, plan.layout.pages, i).pageLabel) + ') >>').join(' ');
+      const labels = pages.map(/** Complete pages.map; run pdfEsc and WriterPublishing.chrome. */ (page, i) => i + ' << /P (' + pdfEsc(WriterPublishing.chrome(doc, plan.layout.pages, i).pageLabel) + ') >>').join(' ');
       bookCatalog += ' /PageLabels << /Nums [' + labels + '] >>';
-      const headings = (doc.content || []).filter(b => b.type === 'heading').map(block => ({ block, page: pages.findIndex(p => p.blockIds.includes(block.id)) })).filter(h => h.page >= 0);
+      const headings = (doc.content || []).filter(/** Check b.type against heading. */ b => b.type === 'heading').map(/** Build a result with block, page. */ block => ({ block, page: pages.findIndex(/** Check membership in p.block ids. */ p => p.blockIds.includes(block.id)) })).filter(/** Check h.page against 0. */ h => h.page >= 0);
       if (headings.length) {
-        const root = addObj(''), ids = headings.map(() => addObj(''));
-        headings.forEach((entry, i) => { objs[ids[i] - 1] = '<< /Title ' + unicode(entry.block.text) + ' /Parent ' + root + ' 0 R /Dest [' + pageIds[entry.page] + ' 0 R /XYZ null null null]' + (i ? ' /Prev ' + ids[i - 1] + ' 0 R' : '') + (i < ids.length - 1 ? ' /Next ' + ids[i + 1] + ' 0 R' : '') + ' >>'; });
+        const root = addObj(''), ids = headings.map(/** Add obj. */ () => addObj(''));
+        headings.forEach(/** Update objs from headings. */ (entry, i) => { objs[ids[i] - 1] = '<< /Title ' + unicode(entry.block.text) + ' /Parent ' + root + ' 0 R /Dest [' + pageIds[entry.page] + ' 0 R /XYZ null null null]' + (i ? ' /Prev ' + ids[i - 1] + ' 0 R' : '') + (i < ids.length - 1 ? ' /Next ' + ids[i + 1] + ' 0 R' : '') + ' >>'; });
         objs[root - 1] = '<< /Type /Outlines /First ' + ids[0] + ' 0 R /Last ' + ids.at(-1) + ' 0 R /Count ' + ids.length + ' >>'; bookCatalog += ' /Outlines ' + root + ' 0 R';
       }
     }
     const catalogId = addObj('<< /Type /Catalog /Pages ' + pagesId + ' 0 R' + bookCatalog + ' >>');
-    pageIds.forEach(function (pid) {
+    pageIds.forEach(/** Update objs from pageIds. */ function (pid) {
       objs[pid - 1] = String(objs[pid - 1]).replace('/Parent 0 0 R', '/Parent ' + pagesId + ' 0 R');
     });
     return assemblePdf(objs, catalogId, infoId);
   }
 
+  /** Convert to pdf. Returns the result of renderStructuredPdf. */
   function toPdf(doc, opts) {
     return renderStructuredPdf(doc, [], opts);
   }
 
   const installedFaceCache = {};
 
+  /** Choose installed. */
   function chooseInstalled(matches, kind) {
+    /** Check whether italic. Returns the result of test. */
     function isItalic(f) { return /italic|oblique/i.test(f.style || ''); }
+    /** Check whether bold. Returns the result of test. */
     function isBold(f) { return /bold|black|semibold|heavy/i.test((f.style || '') + ' ' + (f.fullName || '')); }
-    if (kind === 'boldItalic') return matches.find(function (f) { return isBold(f) && isItalic(f); }) || null;
-    if (kind === 'italic') return matches.find(function (f) { return isItalic(f) && !isBold(f); }) || null;
-    if (kind === 'bold') return matches.find(function (f) { return isBold(f) && !isItalic(f); }) || null;
-    return matches.find(function (f) { return !isItalic(f) && !isBold(f); }) || null;
+    if (kind === 'boldItalic') return matches.find(/** Check whether bold and check whether italic. */ function (f) { return isBold(f) && isItalic(f); }) || null;
+    if (kind === 'italic') return matches.find(/** Check whether italic and exclude is bold. */ function (f) { return isItalic(f) && !isBold(f); }) || null;
+    if (kind === 'bold') return matches.find(/** Check whether bold and exclude is italic. */ function (f) { return isBold(f) && !isItalic(f); }) || null;
+    return matches.find(/** Exclude is italic and exclude is bold. */ function (f) { return !isItalic(f) && !isBold(f); }) || null;
   }
 
+  /** Compute face from installed. */
   async function faceFromInstalled(font) {
     if (!font || !font.blob) return null;
     const key = (font.family || '') + '|' + (font.style || '') + '|' + (font.fullName || '');
@@ -2525,13 +2619,14 @@ const WriterExport = (() => {
     }
   }
 
+  /** Load installed faces. Returns out. */
   async function loadInstalledFaces(doc) {
     const out = {};
     if (typeof window === 'undefined' || !window.queryLocalFonts || typeof WriterPdfFont === 'undefined') return out;
     let installed = [];
     try { installed = await window.queryLocalFonts(); } catch (_) { return out; }
     const want = {};
-    (doc.content || []).forEach(function (block) {
+    (doc.content || []).forEach(/** Update want.label, want.label.regular, want.label.bold from the current entry. */ function (block) {
       if (!block) return;
       const style = pdfStyleOf(doc, block);
       const label = fontLabel(style.family);
@@ -2539,7 +2634,7 @@ const WriterExport = (() => {
       const marks = block.marks || [];
       let hasBold = !!style.bold;
       let hasItalic = false;
-      marks.forEach(function (m) {
+      marks.forEach(/** Update hasBold, hasItalic from marks. */ function (m) {
         if (!m || !(m.to > m.from)) return;
         if (m.type === 'bold') hasBold = true;
         if (m.type === 'italic') hasItalic = true;
@@ -2553,7 +2648,7 @@ const WriterExport = (() => {
     const labels = Object.keys(want);
     for (let i = 0; i < labels.length; i++) {
       const label = labels[i];
-      const matches = installed.filter(function (f) { return f.family === label; });
+      const matches = installed.filter(/** Match f.family to label. */ function (f) { return f.family === label; });
       if (!matches.length) continue;
       out[label] = {};
       const kinds = Object.keys(want[label]);
@@ -2565,11 +2660,12 @@ const WriterExport = (() => {
     return out;
   }
 
+  /** Compute png to jpeg. Returns a new Promise value. */
   function pngToJpeg(raster) {
     if (!raster || !raster.dataUrl || typeof document === 'undefined') return Promise.resolve(null);
-    return new Promise(function (resolve) {
+    return new Promise(/** Connect completion and rejection for the png to jpeg promise. */ function (resolve) {
       const img = new Image();
-      img.onload = function () {
+      img.onload = /** Compute img.onload. */ function () {
         const canvas = document.createElement('canvas');
         canvas.width = raster.width;
         canvas.height = raster.height;
@@ -2584,11 +2680,12 @@ const WriterExport = (() => {
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         resolve(bytes);
       };
-      img.onerror = function () { resolve(null); };
+      img.onerror = /** Compute img.onerror. */ function () { resolve(null); };
       img.src = raster.dataUrl;
     });
   }
 
+  /** Convert to pdf async. Returns the result of renderStructuredPdf. */
   async function toPdfAsync(doc) {
     const production = doc.meta?.book?.publishing && typeof WriterPublishing !== 'undefined' ? await WriterPublishing.prepare(doc, 'pdf') : null;
     const rasters = await collectRasters(doc);
@@ -2607,22 +2704,24 @@ const WriterExport = (() => {
     return renderStructuredPdf(doc, withJpeg, { faces: faces });
   }
 
+  /** Compute uid. */
   function uid(p) {
     return (p || 'id') + '-' + Math.random().toString(36).slice(2, 10);
   }
 
+  /** Convert to design. Returns an object containing version, pages. */
   function toDesign(doc) {
     const setup = doc.pageSetup || { width: 816, height: 1056 };
     const layout = (typeof WriterLayout !== 'undefined' && WriterLayout.paginate)
       ? WriterLayout.paginate(doc)
-      : { pages: [{ blockIds: (doc.content || []).map(function (b) { return b.id; }) }] };
+      : { pages: [{ blockIds: (doc.content || []).map(/** Select b.id. */ function (b) { return b.id; }) }] };
     const byId = {};
-    (doc.content || []).forEach(function (b) { byId[b.id] = b; });
-    const pages = layout.pages.map(function (pg, pi) {
+    (doc.content || []).forEach(/** Update byId from the current entry. */ function (b) { byId[b.id] = b; });
+    const pages = layout.pages.map(/** Build a result with id, name, elements, layerOrder, frameWidth, frameHeight. */ function (pg, pi) {
       const elements = {};
       const layerOrder = [];
       let y = 48;
-      (pg.blockIds || []).forEach(function (id) {
+      (pg.blockIds || []).forEach(/** Update elements.eid, y, text from the current entry. */ function (id) {
         const block = byId[id];
         if (!block || block.type === 'pageBreak' || block.type === 'sectionBreak' || block.type === 'columnBreak') return;
         const eid = uid('el');
@@ -2649,8 +2748,8 @@ const WriterExport = (() => {
           text = (typeof WriterToc !== 'undefined' && WriterToc.plain) ? WriterToc.plain(block) : (block.title || 'Contents');
         }
         if (block.type === 'table') {
-          text = (block.rows || []).map(function (row) {
-            return row.map(function (c) { return c.text || ''; }).join('  ');
+          text = (block.rows || []).map(/** Compute join. */ function (row) {
+            return row.map(/** Select c.text or build the formatted text. */ function (c) { return c.text || ''; }).join('  ');
           }).join('\n');
         }
         if (block.type === 'field') text = (typeof WriterForms !== 'undefined' && WriterForms.plain) ? WriterForms.plain(block) : (block.label || 'Field');
@@ -2687,6 +2786,7 @@ const WriterExport = (() => {
     return { version: 1, pages: pages };
   }
 
+  /** Convert to form builder. Returns an object containing product, version, title, source, fields, index. */
   function toFormBuilder(doc) {
     if (typeof WriterForms !== 'undefined' && WriterForms.exportEnvelope) {
       return WriterForms.exportEnvelope(doc);
@@ -2716,23 +2816,25 @@ const WriterExport = (() => {
     return files;
   }
 
+  /** Convert to site zip. Returns a new Blob value. */
   function toSiteZip(doc, opts) {
     const bytes = zipStore(siteFiles(doc, opts));
     if (typeof Blob === 'undefined') return bytes;
     return new Blob([bytes], { type: 'application/zip' });
   }
 
+  /** Convert to studio. Returns an object containing product, version, format, pages. */
   function toStudio(doc) {
     const setup = doc.pageSetup || { width: 816, height: 1056 };
     const layout = (typeof WriterLayout !== 'undefined' && WriterLayout.paginate)
       ? WriterLayout.paginate(doc)
-      : { pages: [{ blockIds: (doc.content || []).map(function (b) { return b.id; }) }] };
+      : { pages: [{ blockIds: (doc.content || []).map(/** Select b.id. */ function (b) { return b.id; }) }] };
     const byId = {};
-    (doc.content || []).forEach(function (b) { byId[b.id] = b; });
-    const pages = layout.pages.map(function (pg, pi) {
+    (doc.content || []).forEach(/** Update byId from the current entry. */ function (b) { byId[b.id] = b; });
+    const pages = layout.pages.map(/** Build a result with id, name, width, height, background, blocks. */ function (pg, pi) {
       const blocks = [];
       let y = 64;
-      (pg.blockIds || []).forEach(function (id) {
+      (pg.blockIds || []).forEach(/** Update wh.w, wh.h, y from the current entry. */ function (id) {
         const block = byId[id];
         if (!block || block.type === 'pageBreak' || block.type === 'sectionBreak' || block.type === 'columnBreak') return;
         const media = mediaDataUrl(block, doc);
@@ -2767,8 +2869,8 @@ const WriterExport = (() => {
         }
         else if (block.type === 'table') {
           type = 'table';
-          text = (block.rows || []).map(function (row) {
-            return row.map(function (c) { return c.text || ''; }).join(' | ');
+          text = (block.rows || []).map(/** Compute join. */ function (row) {
+            return row.map(/** Select c.text or build the formatted text. */ function (c) { return c.text || ''; }).join(' | ');
           }).join('\n');
         } else if (block.type === 'field') text = (typeof WriterForms !== 'undefined' && WriterForms.plain) ? WriterForms.plain(block) : (block.label || 'Field');
         const h = type === 'headline' ? 72 : type === 'table' ? 120 : 56;
@@ -2804,6 +2906,7 @@ const WriterExport = (() => {
     };
   }
 
+  /** Convert to markdown. */
   function toMarkdown(doc) {
     if (typeof WriterMarkdown !== 'undefined' && WriterMarkdown.toMarkdown) {
       return WriterMarkdown.toMarkdown(doc);
@@ -2811,6 +2914,7 @@ const WriterExport = (() => {
     return titleOf(doc) + '\n';
   }
 
+  /** Download bytes and filename and mime. */
   function download(bytes, filename, mime) {
     const blob = new Blob([bytes], { type: mime });
     const a = document.createElement('a');
@@ -2818,7 +2922,7 @@ const WriterExport = (() => {
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    setTimeout(function () {
+    setTimeout(/** Defer URL.revokeObjectURL and a.remove until this scheduled callback. */ function () {
       URL.revokeObjectURL(a.href);
       a.remove();
     }, 500);

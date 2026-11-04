@@ -2,16 +2,19 @@
  * html-import-rich.js — Rich HTML / multi-page template import (iframe measure).
  * Registers with moreHtmlImport; used by Templates panel and cloud bundle load.
  */
-(function () {
+(/** Initialize the html import rich module in its private scope. */ function () {
   /* ─── helpers ─────────────────────────────────────────────────────────── */
+  /** Read api. Returns the value selected by the condition. */
   function getAPI() {
     var h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
     var m = document.querySelector('meta[name="more-api"]');
     return m ? m.content : 'http://localhost:3001';
   }
+  /** Read token. */
   function getToken() { return localStorage.getItem('more_api_token') || ''; }
 
+  /** Show toast. */
   function showToast(msg, duration) {
     if (typeof UI !== 'undefined' && UI.showToast) {
       UI.showToast(msg, !!duration && duration > 5000);
@@ -23,19 +26,22 @@
     t.style.contentVisibility = 'visible';
     t.classList.remove('hidden');
     clearTimeout(t._toastTimer);
-    t._toastTimer = setTimeout(function () {
+    t._toastTimer = setTimeout(/** Defer t.classList.add until this scheduled callback. */ function () {
       t.classList.add('hidden');
       t.style.contentVisibility = 'hidden';
     }, duration || 2600);
   }
 
+  /** Compute uid. */
   function uid() {
     return 'tpl_' + Math.random().toString(36).slice(2, 10) +
            Math.random().toString(36).slice(2, 10);
   }
 
+  /** Compute px to num. Returns the value selected by the condition. */
   function pxToNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
 
+  /** Compute rgba or null. Returns c. */
   function rgbaOrNull(c) {
     if (!c || c === 'transparent') return null;
     var m = c.match(/rgba?\([\d.]+,\s*[\d.]+,\s*[\d.]+(?:,\s*([\d.]+))?\)/);
@@ -43,6 +49,7 @@
     return c;
   }
 
+  /** Compute bg image url. Returns from m. */
   function bgImageUrl(cs, baseURI) {
     var bg = cs.backgroundImage;
     if (!bg || bg === 'none') return null;
@@ -51,6 +58,7 @@
     try { return new URL(m[2], baseURI).href; } catch (e) { return m[2]; }
   }
 
+  /** Parse gradient. Returns an object containing type, angle, stops. */
   function parseGradient(cs) {
     var bg = cs.backgroundImage;
     if (!bg || !/linear-gradient|radial-gradient/.test(bg)) return null;
@@ -71,6 +79,7 @@
     };
   }
 
+  /** Parse shadow. Returns an object containing x, y, blur, spread, color. */
   function parseShadow(cs) {
     var def = { x: 0, y: 0, blur: 0, spread: 0, color: 'rgba(0,0,0,0)' };
     if (!cs.boxShadow || cs.boxShadow === 'none') return def;
@@ -83,6 +92,7 @@
     };
   }
 
+  /** Compute infer section label. */
   function inferSectionLabel(node, y, totalH) {
     var tag = node.tagName.toLowerCase();
     if (tag === 'nav' || tag === 'header') return 'Nav Bar';
@@ -105,6 +115,7 @@
   var SKIP_TAGS = /^(script|style|link|meta|noscript|template|svg|head)$/;
 
   /* ─── main importer ───────────────────────────────────────────────────── */
+  /** Import html template. */
   async function importHTMLTemplate(html, opts) {
     opts = opts || {};
     var frameWidth = State.get('frameWidth') || 1440;
@@ -121,7 +132,7 @@
 
     try {
       // Load
-      await new Promise(function (resolve) {
+      await new Promise(/** Connect completion and rejection for the import html template promise. */ function (resolve) {
         iframe.onload = resolve;
         iframe.srcdoc = html;
         setTimeout(resolve, 6000);
@@ -133,9 +144,9 @@
 
       // Wait for fonts
       if (doc.fonts && doc.fonts.ready) {
-        await Promise.race([doc.fonts.ready, new Promise(function (r) { setTimeout(r, 2000); })]);
+        await Promise.race([doc.fonts.ready, new Promise(/** Connect completion and rejection for the import html template promise. */ function (r) { setTimeout(r, 2000); })]);
       }
-      await new Promise(function (r) { setTimeout(r, 200); });
+      await new Promise(/** Connect completion and rejection for the import html template promise. */ function (r) { setTimeout(r, 200); });
 
       // Measure full height
       var fullH = Math.max(body.scrollHeight, doc.documentElement.scrollHeight,
@@ -143,8 +154,8 @@
 
       // Resize so vh/sticky elements reflow, then re-measure
       iframe.style.height = (fullH + 400) + 'px';
-      await new Promise(function (r) {
-        try { (iframe.contentWindow || window).requestAnimationFrame(function () { setTimeout(r, 150); }); }
+      await new Promise(/** Connect completion and rejection for the import html template promise. */ function (r) {
+        try { (iframe.contentWindow || window).requestAnimationFrame(/** Defer setTimeout until this scheduled callback. */ function () { setTimeout(r, 150); }); }
         catch (e) { setTimeout(r, 300); }
       });
       fullH = Math.max(body.scrollHeight, doc.documentElement.scrollHeight,
@@ -154,12 +165,14 @@
       var bodyRect = body.getBoundingClientRect();
       var ox = bodyRect.left, oy = bodyRect.top;
 
+      /** Compute node rect. Returns an object containing x, y, w, h. */
       function nodeRect(node) {
         var r = node.getBoundingClientRect();
         return { x: Math.round(r.left - ox), y: Math.round(r.top - oy),
                  w: Math.round(r.width),     h: Math.round(r.height) };
       }
 
+      /** Check whether hidden. */
       function isHidden(node) {
         if (!node || node.nodeType !== 1) return true;
         var cs = win.getComputedStyle(node);
@@ -169,6 +182,7 @@
       // ── Detect top-level sections ─────────────────────────────────────────
       var SKIP_TAGS = /^(script|style|link|meta|noscript|template|svg|head)$/;
 
+      /** Check whether section. */
       function isSection(node) {
         if (isHidden(node)) return false;
         var cs = win.getComputedStyle(node);
@@ -182,13 +196,13 @@
       }
 
       var sections = [];
-      Array.from(body.children).forEach(function (n) { if (isSection(n)) sections.push(n); });
+      Array.from(body.children).forEach(/** Apply isSection to this entry. */ function (n) { if (isSection(n)) sections.push(n); });
       // One wrapper? Dive one level.
       if (sections.length <= 1) {
         var deeper = [];
-        Array.from(body.children).forEach(function (wrapper) {
+        Array.from(body.children).forEach(/** Apply isHidden to this entry. */ function (wrapper) {
           if (isHidden(wrapper)) return;
-          Array.from(wrapper.children).forEach(function (child) {
+          Array.from(wrapper.children).forEach(/** Apply isSection to this entry. */ function (child) {
             if (isSection(child)) deeper.push(child);
           });
         });
@@ -200,7 +214,7 @@
       var layerOrder = State.getLayerOrder ? State.getLayerOrder() : [];
       if (layerOrder.length) {
         var maxRight = -Infinity;
-        layerOrder.forEach(function (id) {
+        layerOrder.forEach(/** Update maxRight from layerOrder. */ function (id) {
           var e = State.getElement(id);
           if (e) maxRight = Math.max(maxRight, (e.x || 0) + (e.width || 0));
         });
@@ -208,10 +222,14 @@
       }
 
       // ── Helpers ───────────────────────────────────────────────────────────
+      /** Compute uid. Returns the result of Math.random.toString.slice. */
       function uid() { return Math.random().toString(36).slice(2, 10); }
+      /** Compute px to num. */
       function pxToNum(v) { return parseFloat(v) || 0; }
+      /** Compute rgba or null. Returns the value selected by the condition. */
       function rgbaOrNull(v) { return (v && v !== 'rgba(0, 0, 0, 0)' && v !== 'transparent') ? v : null; }
 
+      /** Parse shadow. Returns an object containing x, y, blur, spread, color. */
       function parseShadow(cs) {
         var s = cs.boxShadow;
         if (!s || s === 'none') return { x:0, y:0, blur:0, spread:0, color:'rgba(0,0,0,0)' };
@@ -222,6 +240,7 @@
                  spread: nm[4] ? pxToNum(nm[4]) : 0, color: cm ? cm[0] : 'rgba(0,0,0,0.15)' };
       }
 
+      /** Split top level. Returns parts. */
       function splitTopLevel(str) {
         var parts = [], depth = 0, cur = '';
         for (var i = 0; i < str.length; i++) {
@@ -235,6 +254,7 @@
         return parts;
       }
 
+      /** Parse gradient. Returns an object containing type, angle, stops. */
       function parseGradient(cs) {
         var bg = cs.backgroundImage || '';
         if (!bg.includes('gradient')) return null;
@@ -274,6 +294,7 @@
         return { type: type, angle: angleM ? parseInt(angleM[1]) : 135, stops: stops };
       }
 
+      /** Compute bg image url. Returns from m. */
       function bgImageUrl(cs, baseURI) {
         var bg = cs.backgroundImage || '';
         var m = bg.match(/url\(["']?([^"')]+)["']?\)/);
@@ -295,11 +316,11 @@
         });
         var bodyCs = win.getComputedStyle(body);
         var bodyKidsParent = maybeRowWrap(body, bodyCs, fallbackId, propsArray, win, ox, oy, offsetX, 'Page');
-        Array.from(body.children).forEach(function (child) {
+        Array.from(body.children).forEach(/** Apply isHidden and walkChild to this entry. */ function (child) {
           if (!isHidden(child)) walkChild(child, 0, bodyKidsParent, propsArray, win, ox, oy, offsetX, doc.baseURI);
         });
       } else {
-        sections.forEach(function (sec) {
+        sections.forEach(/** Apply win.getComputedStyle and nodeRect to this entry. */ function (sec) {
           var cs  = win.getComputedStyle(sec);
           var r   = nodeRect(sec);
           var bg  = rgbaOrNull(cs.backgroundColor);
@@ -329,13 +350,14 @@
           });
 
           var secKidsParent = maybeRowWrap(sec, cs, secId, propsArray, win, ox, oy, offsetX, inferSectionLabel(sec, r.y, fullH));
-          Array.from(sec.children).forEach(function (child) {
+          Array.from(sec.children).forEach(/** Apply isHidden and walkChild to this entry. */ function (child) {
             if (!isHidden(child)) walkChild(child, 0, secKidsParent, propsArray, win, ox, oy, offsetX, doc.baseURI);
           });
         });
       }
 
       // ── walkNode: add visible child elements as flat canvas rects/text ────
+      /** Push with motion. */
       function pushWithMotion(props, node, cs) {
         if (typeof MotionPresets !== 'undefined' && MotionPresets.motionPropsFromDom) {
           var motion = MotionPresets.motionPropsFromDom(node, cs);
@@ -344,6 +366,7 @@
         propsArray.push(props);
       }
 
+      /** Walk node. */
       function walkNode(node, depth) {
         if (depth > 8 || propsArray.length > 600) return;
         if (!node || node.nodeType !== 1) return;
@@ -359,7 +382,7 @@
 
         // Direct text content?
         var directText = '';
-        node.childNodes.forEach(function (n) {
+        node.childNodes.forEach(/** Update directText from node.childNodes. */ function (n) {
           if (n.nodeType === 3) directText += n.textContent.trim() + ' ';
         });
         directText = directText.trim();
@@ -431,7 +454,7 @@
         }
 
         // Recurse into children
-        Array.from(node.children).forEach(function (child) {
+        Array.from(node.children).forEach(/** Apply walkNode to this entry. */ function (child) {
           walkNode(child, depth + 1);
         });
       }
@@ -484,6 +507,7 @@
   }
 
   /* ─── detectRowChildren ────────────────────────────────────────────────── */
+  /** Compute detect row children. */
   function detectRowChildren(children, parentCs, win) {
     if (children.length < 2) return false;
     var disp    = parentCs.display;
@@ -491,9 +515,9 @@
     if (disp === 'flex' && (flexDir === 'row' || flexDir === 'row-reverse' || !flexDir)) return true;
     if (disp === 'grid') return true;
     // Heuristic: do children share a y-band?
-    var rects  = children.map(function (c) { return c.getBoundingClientRect(); });
-    var minY   = Math.min.apply(null, rects.map(function (r) { return r.top; }));
-    var maxY   = Math.max.apply(null, rects.map(function (r) { return r.top; }));
+    var rects  = children.map(/** Read bounding client rect. */ function (c) { return c.getBoundingClientRect(); });
+    var minY   = Math.min.apply(null, rects.map(/** Select r.top. */ function (r) { return r.top; }));
+    var maxY   = Math.max.apply(null, rects.map(/** Select r.top. */ function (r) { return r.top; }));
     return (maxY - minY) < 24;
   }
 
@@ -511,8 +535,9 @@
    * auto-layout, sized to their combined bounding box, and link the children
    * to that frame instead of to `parentId` directly.
    * ────────────────────────────────────────────────────────────────────── */
+  /** Compute maybe row wrap. Returns row id. */
   function maybeRowWrap(node, cs, parentId, propsArray, win, ox, oy, offsetX, label) {
-    var visKids = Array.from(node.children).filter(function (c) {
+    var visKids = Array.from(node.children).filter(/** Check math.round against 4 and check math.round against 4. */ function (c) {
       if (c.nodeType !== 1) return false;
       var ccs = win.getComputedStyle(c);
       if (ccs.display === 'none' || ccs.visibility === 'hidden' || parseFloat(ccs.opacity) === 0) return false;
@@ -521,7 +546,7 @@
     });
     if (!detectRowChildren(visKids, cs, win) || visKids.length < 2) return parentId;
 
-    var rects = visKids.map(function (c) {
+    var rects = visKids.map(/** Build a result with x, y, w, h. */ function (c) {
       var r = c.getBoundingClientRect();
       return {
         x: Math.round(r.left - ox) + offsetX,
@@ -530,10 +555,10 @@
         h: Math.round(r.height),
       };
     });
-    var minX = Math.min.apply(null, rects.map(function (rr) { return rr.x; }));
-    var minY = Math.min.apply(null, rects.map(function (rr) { return rr.y; }));
-    var maxX = Math.max.apply(null, rects.map(function (rr) { return rr.x + rr.w; }));
-    var maxY = Math.max.apply(null, rects.map(function (rr) { return rr.y + rr.h; }));
+    var minX = Math.min.apply(null, rects.map(/** Select rr.x. */ function (rr) { return rr.x; }));
+    var minY = Math.min.apply(null, rects.map(/** Select rr.y. */ function (rr) { return rr.y; }));
+    var maxX = Math.max.apply(null, rects.map(/** Combine rr.x and rr.w. */ function (rr) { return rr.x + rr.w; }));
+    var maxY = Math.max.apply(null, rects.map(/** Combine rr.y and rr.h. */ function (rr) { return rr.y + rr.h; }));
     var gap  = pxToNum(cs.gap) || pxToNum(cs.columnGap) || 0;
     if (!gap && rects.length >= 2) {
       var gapSum = 0, gapCount = 0;
@@ -565,6 +590,7 @@
   }
 
   /* ─── walkChild: recursive element builder with parentId ──────────────── */
+  /** Compute template meta. Returns meta. */
   function _templateMeta(node) {
     var meta = {};
     if (!node || !node.getAttribute) return meta;
@@ -577,6 +603,7 @@
     return meta;
   }
 
+  /** Walk child. */
   function walkChild(node, depth, parentId, propsArray, win, ox, oy, offsetX, baseURI) {
     if (propsArray.length >= 600) return;
     if (!node || node.nodeType !== 1) return;
@@ -594,7 +621,7 @@
     if (w < 2 || h < 2) return;
 
     var directText = '';
-    node.childNodes.forEach(function (n) {
+    node.childNodes.forEach(/** Update directText from node.childNodes. */ function (n) {
       if (n.nodeType === 3) directText += n.textContent;
     });
     directText = directText.trim();
@@ -618,7 +645,7 @@
       }, meta));
       if (tag !== 'img') {
         // Walk overlaid children, linking them to the same parent (not the image)
-        Array.from(node.children).forEach(function (c) {
+        Array.from(node.children).forEach(/** Apply walkChild to this entry. */ function (c) {
           walkChild(c, depth + 1, parentId, propsArray, win, ox, oy, offsetX, baseURI);
         });
       }
@@ -671,7 +698,7 @@
           textTransform: cs.textTransform || 'none',
           fill: 'transparent', opacity: 100, label: directText.slice(0, 24),
         });
-        Array.from(node.children).forEach(function (c) {
+        Array.from(node.children).forEach(/** Apply walkChild to this entry. */ function (c) {
           walkChild(c, depth + 1, myId, propsArray, win, ox, oy, offsetX, baseURI);
         });
         return;
@@ -693,7 +720,7 @@
         fill: 'transparent', opacity: opa, label: directText.slice(0, 24),
       }, meta));
       // Text nodes can still have styled children (spans, links)
-      Array.from(node.children).forEach(function (c) {
+      Array.from(node.children).forEach(/** Apply walkChild to this entry. */ function (c) {
         walkChild(c, depth + 1, myId, propsArray, win, ox, oy, offsetX, baseURI);
       });
       return;
@@ -706,7 +733,7 @@
       var fill      = gradient ? (bgColor || 'transparent') : (bgColor || 'transparent');
       var fillType  = gradient ? gradient.type : 'solid';
       // Decide frame vs rect: use frame if it has visible children
-      var visKids = Array.from(node.children).filter(function (c) {
+      var visKids = Array.from(node.children).filter(/** Check math.round against 2 and check math.round against 2. */ function (c) {
         if (c.nodeType !== 1) return false;
         var cs2 = win.getComputedStyle(c);
         if (cs2.display === 'none' || cs2.visibility === 'hidden') return false;
@@ -731,7 +758,7 @@
         clipContent:  false,
       });
       var kidsParentId1 = maybeRowWrap(node, cs, myId, propsArray, win, ox, oy, offsetX, tag);
-      Array.from(node.children).forEach(function (c) {
+      Array.from(node.children).forEach(/** Apply walkChild to this entry. */ function (c) {
         walkChild(c, depth + 1, kidsParentId1, propsArray, win, ox, oy, offsetX, baseURI);
       });
       return;
@@ -739,17 +766,18 @@
 
     // No visual style on this node — recurse, wrapping flex/grid rows in a row frame
     var kidsParentId2 = maybeRowWrap(node, cs, parentId, propsArray, win, ox, oy, offsetX, tag);
-    Array.from(node.children).forEach(function (c) {
+    Array.from(node.children).forEach(/** Apply walkChild to this entry. */ function (c) {
       walkChild(c, depth + 1, kidsParentId2, propsArray, win, ox, oy, offsetX, baseURI);
     });
   }
 
   /* ─── importFlat: fallback when no sections found ─────────────────────── */
+  /** Import flat. */
   async function importFlat(html, doc, body, win, ox, oy, fullH, pageBg, offsetX, frameWidth) {
     var flatEls = [];
     var baseURI = doc.baseURI;
 
-    (function walkFlat(node, depth) {
+    (/** Walk flat. */ function walkFlat(node, depth) {
       if (flatEls.length >= 300) return;
       if (!node || node.nodeType !== 1) return;
       var tag = node.tagName.toLowerCase();
@@ -764,7 +792,7 @@
       if (w < 2 || h < 2) return;
 
       var directText = '';
-      node.childNodes.forEach(function (n) { if (n.nodeType === 3) directText += n.textContent; });
+      node.childNodes.forEach(/** Update directText from node.childNodes. */ function (n) { if (n.nodeType === 3) directText += n.textContent; });
       directText = directText.trim();
 
       var bgColor = rgbaOrNull(cs.backgroundColor);
@@ -778,7 +806,7 @@
         flatEls.push({ type: 'image', x: x, y: y, width: w, height: h, src: bgImg,
                        fill: 'transparent', borderRadius: bRad, opacity: opa,
                        label: tag === 'img' ? (node.alt || 'Image') : 'Image' });
-        if (tag !== 'img') Array.from(node.children).forEach(function (c) { walkFlat(c, depth + 1); });
+        if (tag !== 'img') Array.from(node.children).forEach(/** Apply walkFlat to this entry. */ function (c) { walkFlat(c, depth + 1); });
         return;
       }
       if (directText && depth < 12) {
@@ -793,7 +821,7 @@
                        textAlign: cs.textAlign === 'start' ? 'left' : (cs.textAlign === 'end' ? 'right' : cs.textAlign),
                        textTransform: cs.textTransform || 'none',
                        fill: 'transparent', opacity: opa, label: directText.slice(0, 24) });
-        Array.from(node.children).forEach(function (c) { walkFlat(c, depth + 1); });
+        Array.from(node.children).forEach(/** Apply walkFlat to this entry. */ function (c) { walkFlat(c, depth + 1); });
         return;
       }
       var hasShadow = cs.boxShadow && cs.boxShadow !== 'none';
@@ -803,20 +831,20 @@
                        borderColor: bC || 'transparent', borderWidth: bW,
                        shadow: parseShadow(cs), opacity: opa, label: tag });
       }
-      Array.from(node.children).forEach(function (c) { walkFlat(c, depth + 1); });
+      Array.from(node.children).forEach(/** Apply walkFlat to this entry. */ function (c) { walkFlat(c, depth + 1); });
     })(body, 0);
 
     if (!flatEls.length) throw new Error('No visible elements found in template');
 
     // Compute true height from bottom edges of all collected flat elements
     var flatTrueH = fullH;
-    flatEls.forEach(function (e) { flatTrueH = Math.max(flatTrueH, e.y + e.height); });
+    flatEls.forEach(/** Update flatTrueH from flatEls. */ function (e) { flatTrueH = Math.max(flatTrueH, e.y + e.height); });
 
     var pageId = uid();
     var pa = [{ id: pageId, type: 'frame', x: offsetX, y: 0, width: frameWidth,
                 height: Math.round(flatTrueH) + 80, fill: pageBg, borderRadius: 0,
                 clipContent: true, label: 'Imported Template' }];
-    flatEls.forEach(function (e) {
+    flatEls.forEach(/** Update e.id, e.parentId, e.x from flatEls. */ function (e) {
       e.id       = uid();
       e.parentId = pageId;
       e.x       += offsetX;
@@ -825,7 +853,7 @@
 
     var cr = State.addElements(pa);
     Canvas.renderAll();
-    State.setSelectedIds(cr.map(function (e) { return e.id; }));
+    State.setSelectedIds(cr.map(/** Select e.id. */ function (e) { return e.id; }));
     if (Canvas.suspendViewportCulling) Canvas.suspendViewportCulling(5000);
     if (Canvas.zoomToFit) Canvas.zoomToFit();
     else if (Canvas.zoomToSelection) Canvas.zoomToSelection();
@@ -833,6 +861,7 @@
   }
 
   /* ─── Multi-page template import (JSON bundle) ───────────────────────── */
+  /** Parse template bundle. */
   function parseTemplateBundle(code) {
     if (typeof moreHtmlImport !== 'undefined' && moreHtmlImport.parseTemplateBundle) {
       return moreHtmlImport.parseTemplateBundle(code);
@@ -848,13 +877,14 @@
     return null;
   }
 
+  /** Clear active page canvas. */
   function clearActivePageCanvas() {
     if (typeof State._flushActivePage === 'function') State._flushActivePage();
     if (typeof State.clearCanvasSilent === 'function') {
       State.clearCanvasSilent();
     } else {
       var order = (State.getLayerOrder && State.getLayerOrder()) || [];
-      order.slice().forEach(function (id) {
+      order.slice().forEach(/** Apply State.deleteElement to this entry. */ function (id) {
         if (State.deleteElement) State.deleteElement(id);
       });
     }
@@ -886,7 +916,7 @@
       State.clearCanvasSilent();
     } else {
       var order = (State.getLayerOrder && State.getLayerOrder()) || [];
-      order.slice().forEach(function (id) {
+      order.slice().forEach(/** Apply State.deleteElement to this entry. */ function (id) {
         if (State.deleteElement) State.deleteElement(id);
       });
     }
@@ -932,6 +962,7 @@
     return true;
   }
 
+  /** Reset pages for template. */
   function resetPagesForTemplate(pageCount) {
     if (typeof State._flushActivePage === 'function') State._flushActivePage();
     var pages = State.get('pages') || [];
@@ -952,6 +983,7 @@
     }
   }
 
+  /** Find element by text. */
   function findElementByText(pageId, matchText) {
     if (!matchText) return null;
     var needle = String(matchText).toLowerCase();
@@ -973,9 +1005,10 @@
     return null;
   }
 
+  /** Connect template navigation. */
   function wireTemplateNavigation(bundle, slugToPageId) {
     if (!bundle.navigation || !bundle.navigation.length || !State.addProtoLink) return;
-    bundle.navigation.forEach(function (nav) {
+    bundle.navigation.forEach(/** Apply findElementByText and State.addProtoLink to this entry. */ function (nav) {
       var fromId = slugToPageId[nav.from];
       var toId = slugToPageId[nav.to];
       if (!fromId || !toId) return;
@@ -990,11 +1023,12 @@
     });
   }
 
+  /** Import multi page template. */
   async function importMultiPageTemplate(bundle) {
     var pages = bundle.pages;
     resetPagesForTemplate(pages.length);
     var slugToPageId = {};
-    var pageIds = (State.get('pages') || []).map(function (p) { return p.id; });
+    var pageIds = (State.get('pages') || []).map(/** Select p.id. */ function (p) { return p.id; });
 
     for (var i = 0; i < pages.length; i++) {
       var spec = pages[i];
@@ -1007,7 +1041,7 @@
       if (State.switchPage) State.switchPage(pageId);
       if (State.renamePage) State.renamePage(pageId, spec.name || ('Page ' + (i + 1)));
       var pgSlug = spec.slug || ('page-' + i);
-      var pgEarly = (State.get('pages') || []).find(function (p) { return p.id === pageId; });
+      var pgEarly = (State.get('pages') || []).find(/** Match p.id to page id. */ function (p) { return p.id === pageId; });
       if (pgEarly) pgEarly.slug = pgSlug;
       slugToPageId[pgSlug] = pageId;
       if (typeof Pages !== 'undefined') Pages.render();
@@ -1025,13 +1059,13 @@
     if (bundle.navigation && bundle.navigation.length) {
       State.set('templateNavigation', bundle.navigation.slice());
     }
-    State.set('templateBundlePages', pages.map(function (p) {
+    State.set('templateBundlePages', pages.map(/** Build a result with name, slug, html. */ function (p) {
       return { name: p.name, slug: p.slug, html: p.html };
     }));
     State.set('moreTemplate', 2);
     var allPages = State.get('pages') || [];
-    pageIds.forEach(function (pid, i) {
-      var pg = allPages.find(function (p) { return p.id === pid; });
+    pageIds.forEach(/** Update pg.templateBundle, pg.slug from pageIds. */ function (pid, i) {
+      var pg = allPages.find(/** Match p.id to pid. */ function (p) { return p.id === pid; });
       if (pg) {
         pg.templateBundle = true;
         if (pages[i] && pages[i].slug) pg.slug = pages[i].slug;
@@ -1054,6 +1088,7 @@
   }
 
   /* ─── applyTemplate: fetch + delegate to importer ────────────────────── */
+  /** Apply document title from template. */
   function applyDocumentTitleFromTemplate(tpl) {
     var name = (tpl && (tpl.name || tpl.title) || '').trim();
     if (!name) return;
@@ -1066,11 +1101,12 @@
     try {
       var fid = (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) || null;
       if (fid && typeof API !== 'undefined' && API.files && typeof API.files.rename === 'function') {
-        API.files.rename(fid, name).catch(function () { /* ignore rename failures */ });
+        API.files.rename(fid, name).catch(/** Ignore this rejected optional operation. */ function () { /* ignore rename failures */ });
       }
     } catch (_) { /* ignore */ }
   }
 
+  /** Compute page has content. */
   function _pageHasContent(pg) {
     if (!pg) return false;
     if (pg.rawPageHtml && String(pg.rawPageHtml).replace(/<[^>]+>/g, '').replace(/\s+/g, '').length > 0) return true;
@@ -1082,6 +1118,7 @@
     return false;
   }
 
+  /** Compute document has design content. */
   function documentHasDesignContent() {
     if (typeof State === 'undefined' || !State.get) return false;
     var live = State.get('rawPageHtml');
@@ -1120,12 +1157,13 @@
     try {
       var fid = (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) || null;
       if (fid && typeof API !== 'undefined' && API.files && typeof API.files.rename === 'function') {
-        API.files.rename(fid, 'Untitled').catch(function () { /* ignore */ });
+        API.files.rename(fid, 'Untitled').catch(/** Ignore this rejected optional operation. */ function () { /* ignore */ });
       }
     } catch (_) { /* ignore */ }
     return true;
   }
 
+  /** Apply template. Performs a network request and writes the HTTP response. */
   async function applyTemplate(tpl) {
     if (!tpl || !tpl.id) { showToast('Invalid template.'); return; }
     var html = tpl.code || '';
@@ -1171,7 +1209,7 @@
 
   window.Templates = { use: applyTemplate, resetTitleIfEmpty: resetDocumentTitleIfEmpty };
   window.resetDocumentTitleIfEmpty = resetDocumentTitleIfEmpty;
-  window.moreImportBundle = function (bundle) {
+  window.moreImportBundle = /** Compute window.more import bundle. Returns the result of importMultiPageTemplate. */ function (bundle) {
     if (typeof moreHtmlImport !== 'undefined' && moreHtmlImport.importBundle) {
       return moreHtmlImport.importBundle(bundle);
     }
@@ -1181,11 +1219,12 @@
   if (typeof moreHtmlImport !== 'undefined') {
     moreHtmlImport.registerRichImporter(importHTMLTemplate);
     moreHtmlImport.registerBundleImporter(importMultiPageTemplate);
-    window.moreImportPendingHtml = function (html) {
+    window.moreImportPendingHtml = /** Compute window.more import pending html. Returns the result of moreHtmlImport.importHtml. */ function (html) {
       return moreHtmlImport.importHtml(html);
     };
   }
 
+  /** Flush pending template bundle. */
   async function flushPendingTemplateBundle() {
     if (!window.__pendingTemplateBundle) return;
     var bundle = window.__pendingTemplateBundle;
@@ -1202,6 +1241,7 @@
     }
   }
 
+  /** Flush pending template html. */
   async function flushPendingTemplateHtml() {
     if (!window.__pendingTemplateHtml) return;
     var html = window.__pendingTemplateHtml;
@@ -1219,6 +1259,7 @@
   }
 
   // Import template into current file when project limit blocks new file creation
+  /** Import template from query. */
   async function importTemplateFromQuery() {
     var params = new URLSearchParams(window.location.search);
     var tid = params.get('importTemplate');
@@ -1233,8 +1274,8 @@
       if (typeof UI !== 'undefined') UI.showToast(e.message || 'Could not import template', true);
     }
   }
-  document.addEventListener('DOMContentLoaded', function () {
-    setTimeout(async function () {
+  document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run setTimeout. */ function () {
+    setTimeout(/** Defer flushPendingTemplateBundle and flushPendingTemplateHtml until this scheduled callback. */ async function () {
       await flushPendingTemplateBundle();
       await flushPendingTemplateHtml();
       await importTemplateFromQuery();

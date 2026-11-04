@@ -111,9 +111,10 @@
 <script src="/js/account-pages.js"></script>
 <script>
 AccountPages.renderSidebar('docs');
+/** Filter docs. */
 function filterDocs(q) {
   const qq = (q || '').toLowerCase();
-  document.querySelectorAll('.docs-section').forEach(sec => {
+  document.querySelectorAll('.docs-section').forEach(/** Update sec.style.display from document.querySelectorAll. */ sec => {
     const text = sec.textContent.toLowerCase();
     sec.style.display = !qq || text.includes(qq) ? '' : 'none';
   });

@@ -16,7 +16,7 @@
 </div></div>
 <script src="/js/loading-ui.js"></script>
 <script>
-(async function () {
+(/** Initialize the status.html module in its private scope. Performs a network request. */ async function () {
   const el = document.getElementById('status-card');
   LoadingUI.show(el, LoadingUI.block('Checking system status…'));
   const base = window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin;

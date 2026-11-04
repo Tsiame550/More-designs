@@ -41,6 +41,7 @@ const router = express.Router({ mergeParams: true });
 
 router.use(requireAuth);
 
+/** Read owned file. Returns file. Accesses database state and writes the HTTP response. */
 async function getOwnedFile(fileId, userId, res) {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [fileId]);
   if (!file) { res.status(404).json({ error: 'File not found' }); return null; }
@@ -50,7 +51,7 @@ async function getOwnedFile(fileId, userId, res) {
 
 // ── GET /files/:id/editions ───────────────────────────────────────────────────
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -63,7 +64,7 @@ router.get('/', async (req, res) => {
 
 // ── POST /files/:id/editions/publish ─────────────────────────────────────────
 
-router.post('/publish', async (req, res) => {
+router.post('/publish', /** Handle POST /publish requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -94,7 +95,7 @@ router.post('/publish', async (req, res) => {
 
 // ── GET /files/:id/editions/analytics ─────────────────────────────────────────
 
-router.get('/analytics', async (req, res) => {
+router.get('/analytics', /** Handle GET /analytics requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -104,7 +105,7 @@ router.get('/analytics', async (req, res) => {
 
 // ── POST /files/:id/editions/newsletter ───────────────────────────────────────
 
-router.post('/newsletter', async (req, res) => {
+router.post('/newsletter', /** Handle POST /newsletter requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -144,7 +145,7 @@ router.post('/newsletter', async (req, res) => {
 
 // ── Subscriber codes ────────────────────────────────────────────────────────────
 
-router.get('/subscriber-codes', async (req, res) => {
+router.get('/subscriber-codes', /** Handle GET /subscriber-codes requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -160,7 +161,7 @@ router.get('/subscriber-codes', async (req, res) => {
   res.json({ publication_slug: pubSlug, codes: rows });
 });
 
-router.post('/subscriber-codes', async (req, res) => {
+router.post('/subscriber-codes', /** Handle POST /subscriber-codes requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -185,7 +186,7 @@ router.post('/subscriber-codes', async (req, res) => {
   });
 });
 
-router.delete('/subscriber-codes/:codeId', async (req, res) => {
+router.delete('/subscriber-codes/:codeId', /** Handle DELETE /subscriber-codes/:codeId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -198,7 +199,7 @@ router.delete('/subscriber-codes/:codeId', async (req, res) => {
 
 // ── POST /files/:id/editions/checkout — paid edition Stripe checkout ──────────
 
-router.post('/checkout', async (req, res) => {
+router.post('/checkout', /** Handle POST /checkout requests. Performs a network request and accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -244,7 +245,7 @@ router.post('/checkout', async (req, res) => {
     body: params.toString(),
   });
 
-  const data = await stripeRes.json().catch(() => ({}));
+  const data = await stripeRes.json().catch(/** Handle a rejected editions operation. */ () => ({}));
   if (!stripeRes.ok) {
     return res.status(502).json({ error: data?.error?.message || 'Stripe checkout failed' });
   }
@@ -254,7 +255,7 @@ router.post('/checkout', async (req, res) => {
 
 // ── Edition schedules (wire ingest + edition runs) ────────────────────────────
 
-router.get('/schedules', async (req, res) => {
+router.get('/schedules', /** Handle GET /schedules requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -263,7 +264,7 @@ router.get('/schedules', async (req, res) => {
     [file.id]
   );
   res.json({
-    schedules: rows.map(function (r) {
+    schedules: rows.map(/** Build a result with id, slot, template_action, scheduled_at, last_run_at, enabled. */ function (r) {
       let config = {};
       try { config = JSON.parse(r.config || '{}'); } catch (_) {}
       return {
@@ -281,7 +282,7 @@ router.get('/schedules', async (req, res) => {
   });
 });
 
-router.post('/schedules', async (req, res) => {
+router.post('/schedules', /** Handle POST /schedules requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -309,7 +310,7 @@ router.post('/schedules', async (req, res) => {
   res.status(201).json({ schedule: row });
 });
 
-router.post('/schedules/:scheduleId/run', async (req, res) => {
+router.post('/schedules/:scheduleId/run', /** Handle POST /schedules/:scheduleId/run requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -339,7 +340,7 @@ router.post('/schedules/:scheduleId/run', async (req, res) => {
         let y = 48;
         const m = page.margin || 56;
         const w = (page.width || 816) - m * 2;
-        items.slice(0, 8).forEach(function (item) {
+        items.slice(0, 8).forEach(/** Update y, result.wire_items from items.slice. */ function (item) {
           page.blocks.push({
             id: 'blk_' + Math.random().toString(36).slice(2, 10),
             type: 'kicker',
@@ -391,7 +392,7 @@ router.post('/schedules/:scheduleId/run', async (req, res) => {
   res.json({ ok: true, result });
 });
 
-router.delete('/schedules/:scheduleId', async (req, res) => {
+router.delete('/schedules/:scheduleId', /** Handle DELETE /schedules/:scheduleId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await getOwnedFile(req.params.id, req.user.id, res);
   if (!file) return;
 
@@ -402,6 +403,7 @@ router.delete('/schedules/:scheduleId', async (req, res) => {
   res.json({ ok: true });
 });
 
+/** Parse wire rss. Returns items. */
 function parseWireRss(xml) {
   const items = [];
   if (!xml || typeof xml !== 'string') return items;

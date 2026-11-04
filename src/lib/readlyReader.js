@@ -9,17 +9,20 @@ const db = require('./db');
 const { findEditionBySlugs, readSnapshot, formatEdition } = require('./editions');
 const taste = require('./readlyTaste');
 
+/** Read the current time for readly reader. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute slug to title. Returns the result of String.split.filter.map.join. */
 function slugToTitle(slug) {
   return String(slug || '')
     .split('-').filter(Boolean)
-    .map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })
+    .map(/** Combine w.char at.to upper case and w.slice. */ function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })
     .join(' ');
 }
 
+/** Compute readly origin. Returns the result of replace. */
 function readlyOrigin() {
   return (process.env.READLY_ORIGIN || 'http://localhost:5174').replace(/\/$/, '');
 }
@@ -44,16 +47,18 @@ const CATEGORY_KEYWORDS = {
   travel: ['travel', 'destination', 'tourism', 'hotel', 'adventure', 'city'],
 };
 
+/** Compute topic to key. Returns the result of String.trim.toLowerCase. */
 function topicToKey(topic) {
   return String(topic || '').trim().toLowerCase();
 }
 
+/** Compute infer categories. Returns the value selected by the condition. */
 function inferCategories(slug, title) {
   const hay = normalizeSearch((slug || '') + ' ' + (title || ''));
   const found = [];
-  Object.keys(CATEGORY_KEYWORDS).forEach(function (key) {
+  Object.keys(CATEGORY_KEYWORDS).forEach(/** Apply words.some and key.charAt.toUpperCase to this entry. */ function (key) {
     const words = CATEGORY_KEYWORDS[key];
-    if (words.some(function (w) { return hay.indexOf(w) >= 0; })) {
+    if (words.some(/** Check hay.index of against 0. */ function (w) { return hay.indexOf(w) >= 0; })) {
       const label = key.charAt(0).toUpperCase() + key.slice(1);
       if (TOPIC_LABELS.indexOf(label) >= 0 && found.indexOf(label) < 0) found.push(label);
     }
@@ -61,6 +66,7 @@ function inferCategories(slug, title) {
   return found.length ? found : ['Culture'];
 }
 
+/** Read publication categories. Returns inferred. Accesses database state. */
 async function getPublicationCategories(slug, title) {
   const row = await db.get(
     `SELECT categories FROM readly_publication_meta WHERE publication_slug = ?`,
@@ -82,6 +88,7 @@ async function getPublicationCategories(slug, title) {
   return inferred;
 }
 
+/** Set publication categories. Returns list. Accesses database state. */
 async function setPublicationCategories(slug, categories) {
   const list = Array.isArray(categories) ? categories.slice(0, 6) : [];
   await db.run(
@@ -93,6 +100,7 @@ async function setPublicationCategories(slug, categories) {
   return list;
 }
 
+/** Compute edition urls. Returns an object containing hub_url, read_url. */
 function editionUrls(pub, editionSlug) {
   const base = readlyOrigin();
   return {
@@ -101,6 +109,7 @@ function editionUrls(pub, editionSlug) {
   };
 }
 
+/** Format progress row. Returns an object containing edition_id, publication_slug, edition_slug, title, pub_title, progress. */
 function formatProgressRow(row, edition) {
   const urls = editionUrls(row.publication_slug, row.edition_slug);
   const title = edition?.title || row.edition_title || slugToTitle(row.edition_slug);
@@ -118,10 +127,12 @@ function formatProgressRow(row, edition) {
   };
 }
 
+/** Resolve edition. Returns the result of findEditionBySlugs. */
 async function resolveEdition(pub, editionSlug) {
   return findEditionBySlugs(pub, editionSlug);
 }
 
+/** Compute upsert progress. Returns the result of getProgressItem. Accesses database state. */
 async function upsertProgress(userId, pub, editionSlug, data) {
   const edition = await resolveEdition(pub, editionSlug);
   if (!edition) throw new Error('Edition not found');
@@ -162,6 +173,7 @@ async function upsertProgress(userId, pub, editionSlug, data) {
   return getProgressItem(userId, edition.id);
 }
 
+/** Read progress item. Returns the value selected by the condition. Accesses database state. */
 async function getProgressItem(userId, editionId) {
   const row = await db.get(
     `SELECT p.*, e.title AS edition_title FROM readly_reading_progress p
@@ -172,6 +184,7 @@ async function getProgressItem(userId, editionId) {
   return row ? formatProgressRow(row, { title: row.edition_title }) : null;
 }
 
+/** Read continue reading. Returns a derived array. Accesses database state. */
 async function getContinueReading(userId, limit) {
   const rows = await db.all(
     `SELECT p.*, e.title AS edition_title FROM readly_reading_progress p
@@ -180,9 +193,10 @@ async function getContinueReading(userId, limit) {
      ORDER BY p.updated_at DESC LIMIT ?`,
     [userId, limit || 12]
   );
-  return rows.map(function (r) { return formatProgressRow(r, { title: r.edition_title }); });
+  return rows.map(/** Format progress row. */ function (r) { return formatProgressRow(r, { title: r.edition_title }); });
 }
 
+/** Record history. Accesses database state. */
 async function recordHistory(userId, edition, opts) {
   opts = opts || {};
   await db.run(
@@ -195,6 +209,7 @@ async function recordHistory(userId, edition, opts) {
   );
 }
 
+/** Read history. Returns a derived array. Accesses database state. */
 async function getHistory(userId, limit) {
   const rows = await db.all(
     `SELECT h.*, e.title AS edition_title FROM readly_read_history h
@@ -202,7 +217,7 @@ async function getHistory(userId, limit) {
      WHERE h.user_id = ? ORDER BY h.read_at DESC LIMIT ?`,
     [userId, limit || 50]
   );
-  return rows.map(function (r) {
+  return rows.map(/** Build a result with edition_id, publication_slug, edition_slug, title, read_at, url. */ function (r) {
     const urls = editionUrls(r.publication_slug, r.edition_slug);
     return {
       edition_id: r.edition_id,
@@ -215,6 +230,7 @@ async function getHistory(userId, limit) {
   });
 }
 
+/** Read saves. Returns a derived array. Accesses database state. */
 async function getSaves(userId) {
   const rows = await db.all(
     `SELECT s.*, e.title AS edition_title FROM readly_saves s
@@ -222,7 +238,7 @@ async function getSaves(userId) {
      WHERE s.user_id = ? ORDER BY s.created_at DESC`,
     [userId]
   );
-  return rows.map(function (r) {
+  return rows.map(/** Build a result with edition_id, publication_slug, edition_slug, title, saved_at, url. */ function (r) {
     const urls = editionUrls(r.publication_slug, r.edition_slug);
     return {
       edition_id: r.edition_id,
@@ -235,6 +251,7 @@ async function getSaves(userId) {
   });
 }
 
+/** Toggle save. Returns an object containing saved. Accesses database state. */
 async function toggleSave(userId, pub, editionSlug) {
   const edition = await resolveEdition(pub, editionSlug);
   if (!edition) throw new Error('Edition not found');
@@ -258,6 +275,7 @@ async function toggleSave(userId, pub, editionSlug) {
   return { saved: true };
 }
 
+/** Check whether saved. Accesses database state. */
 async function isSaved(userId, editionId) {
   const row = await db.get(
     `SELECT id FROM readly_saves WHERE user_id = ? AND edition_id = ?`,
@@ -266,14 +284,16 @@ async function isSaved(userId, editionId) {
   return !!row;
 }
 
+/** Read follows. Returns a derived array. Accesses database state. */
 async function getFollows(userId) {
   const rows = await db.all(
     `SELECT publication_slug, created_at FROM readly_follows WHERE user_id = ? ORDER BY created_at DESC`,
     [userId]
   );
-  return rows.map(function (r) { return r.publication_slug; });
+  return rows.map(/** Select r.publication slug. */ function (r) { return r.publication_slug; });
 }
 
+/** Toggle follow. Returns an object containing following. Accesses database state. */
 async function toggleFollow(userId, publicationSlug) {
   const slug = String(publicationSlug || '').trim();
   if (!slug) throw new Error('publication_slug required');
@@ -296,14 +316,16 @@ async function toggleFollow(userId, publicationSlug) {
   return { following: true };
 }
 
+/** Read interests. Returns a derived array. Accesses database state. */
 async function getInterests(userId) {
   const rows = await db.all(
     `SELECT topic FROM readly_interests WHERE user_id = ? ORDER BY created_at ASC`,
     [userId]
   );
-  return rows.map(function (r) { return r.topic; });
+  return rows.map(/** Select r.topic. */ function (r) { return r.topic; });
 }
 
+/** Set interests. Returns the result of getInterests. Accesses database state. */
 async function setInterests(userId, topics) {
   await db.run(`DELETE FROM readly_interests WHERE user_id = ?`, [userId]);
   const list = Array.isArray(topics) ? topics.slice(0, 12) : [];
@@ -319,6 +341,7 @@ async function setInterests(userId, topics) {
   return getInterests(userId);
 }
 
+/** Add recent search. Returns the result of getRecentSearches. Accesses database state. */
 async function addRecentSearch(userId, query) {
   const q = String(query || '').trim();
   if (!q) return [];
@@ -343,14 +366,16 @@ async function addRecentSearch(userId, query) {
   return getRecentSearches(userId);
 }
 
+/** Read recent searches. Returns a derived array. Accesses database state. */
 async function getRecentSearches(userId) {
   const rows = await db.all(
     `SELECT query FROM readly_recent_searches WHERE user_id = ? ORDER BY created_at DESC LIMIT 8`,
     [userId]
   );
-  return rows.map(function (r) { return r.query; });
+  return rows.map(/** Select r.query. */ function (r) { return r.query; });
 }
 
+/** Read reader prefs. Returns an object containing font_scale, dark_mode, spacing, email_digest. Accesses database state. */
 async function getReaderPrefs(userId) {
   const row = await db.get(`SELECT * FROM readly_reader_prefs WHERE user_id = ?`, [userId]);
   if (!row) return { font_scale: 1, dark_mode: false, spacing: 'normal', email_digest: false };
@@ -362,6 +387,7 @@ async function getReaderPrefs(userId) {
   };
 }
 
+/** Set reader prefs. Returns the result of getReaderPrefs. Accesses database state. */
 async function setReaderPrefs(userId, prefs) {
   const ts = now();
   const existing = await db.get(`SELECT user_id FROM readly_reader_prefs WHERE user_id = ?`, [userId]);
@@ -383,10 +409,12 @@ async function setReaderPrefs(userId, prefs) {
   return getReaderPrefs(userId);
 }
 
+/** Normalize search. Returns the result of String.toLowerCase.replace.replace.trim. */
 function normalizeSearch(q) {
   return String(q || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Compute search editions. Returns a derived array. Accesses database state. */
 async function searchEditions(opts) {
   opts = opts || {};
   const q = normalizeSearch(opts.query);
@@ -416,16 +444,17 @@ async function searchEditions(opts) {
   params.push(Math.min(parseInt(opts.limit, 10) || 60, 100));
 
   const rows = await db.all(sql, params);
-  return rows.map(function (r) {
+  return rows.map(/** Compute assign. */ function (r) {
     const urls = editionUrls(r.publication_slug, r.edition_slug);
     return Object.assign(formatEdition(r), urls);
   });
 }
 
+/** Compute search publications. Returns the result of Object.values. */
 async function searchPublications(opts) {
   const editions = await searchEditions(opts);
   const byPub = {};
-  editions.forEach(function (e) {
+  editions.forEach(/** Update byPub, byPub.edition_count, byPub.total_views from editions. */ function (e) {
     if (!byPub[e.publication_slug]) {
       byPub[e.publication_slug] = {
         publication_slug: e.publication_slug,
@@ -442,6 +471,7 @@ async function searchPublications(opts) {
   return Object.values(byPub);
 }
 
+/** Read catalog publications. Returns pubs. Accesses database state. */
 async function getCatalogPublications() {
   const rows = await db.all(
     `SELECT publication_slug, COUNT(*)::int AS edition_count, MAX(published_at) AS latest_published_at,
@@ -466,12 +496,13 @@ async function getCatalogPublications() {
   return pubs;
 }
 
+/** Compute interest match score. Returns score. */
 function interestMatchScore(pub, interests) {
   if (!interests || !interests.length) return 0;
   const cats = (pub.categories || []).map(topicToKey);
   const hay = normalizeSearch(pub.title + ' ' + pub.publication_slug);
   let score = 0;
-  interests.forEach(function (topic) {
+  interests.forEach(/** Update score from interests. */ function (topic) {
     const t = topicToKey(topic);
     if (!t) return;
     if (cats.indexOf(t) >= 0) score += 6;
@@ -480,31 +511,34 @@ function interestMatchScore(pub, interests) {
   return score;
 }
 
+/** Compute category overlap. Returns n. */
 function categoryOverlap(catsA, catsB) {
   const a = (catsA || []).map(topicToKey);
   const b = (catsB || []).map(topicToKey);
   let n = 0;
-  a.forEach(function (c) { if (b.indexOf(c) >= 0) n += 1; });
+  a.forEach(/** Apply b.indexOf to this entry. */ function (c) { if (b.indexOf(c) >= 0) n += 1; });
   return n;
 }
 
+/** Read reading profile. Returns an object containing topPubs, pubCounts. */
 async function getReadingProfile(userId) {
   const history = await getHistory(userId, 40);
   const pubCounts = {};
   const catCounts = {};
-  history.forEach(function (h) {
+  history.forEach(/** Update pubCounts from history. */ function (h) {
     pubCounts[h.publication_slug] = (pubCounts[h.publication_slug] || 0) + 1;
   });
-  const topPubs = Object.keys(pubCounts).sort(function (a, b) { return pubCounts[b] - pubCounts[a]; }).slice(0, 5);
+  const topPubs = Object.keys(pubCounts).sort(/** Compare pub counts.b with pub counts.a. */ function (a, b) { return pubCounts[b] - pubCounts[a]; }).slice(0, 5);
   return { topPubs, pubCounts };
 }
 
+/** Read editor picks. Returns a derived array. Accesses database state. */
 async function getEditorPicks(pubs) {
   const rows = await db.all(
     `SELECT publication_slug, sort_order FROM readly_editor_picks ORDER BY sort_order ASC, created_at DESC LIMIT 12`
   );
   if (!rows.length) {
-    const seed = pubs.slice().sort(function (a, b) {
+    const seed = pubs.slice().sort(/** Compute locale compare. */ function (a, b) {
       return String(b.latest_published_at || '').localeCompare(String(a.latest_published_at || ''));
     }).slice(0, 6);
     for (let i = 0; i < seed.length; i++) {
@@ -517,33 +551,34 @@ async function getEditorPicks(pubs) {
     return seed;
   }
   const bySlug = {};
-  pubs.forEach(function (p) { bySlug[p.publication_slug] = p; });
-  return rows.map(function (r) { return bySlug[r.publication_slug]; }).filter(Boolean);
+  pubs.forEach(/** Update bySlug from pubs. */ function (p) { bySlug[p.publication_slug] = p; });
+  return rows.map(/** Select by slug. */ function (r) { return bySlug[r.publication_slug]; }).filter(Boolean);
 }
 
+/** Read because you read. Returns rails. */
 async function getBecauseYouRead(userId, pubs) {
   if (!userId) return [];
   const tasteProfile = await taste.getTasteProfile(userId);
-  const sourceSlugs = tasteProfile.top_publications.map(function (x) { return x.publication_slug; });
+  const sourceSlugs = tasteProfile.top_publications.map(/** Select x.publication slug. */ function (x) { return x.publication_slug; });
   const profile = sourceSlugs.length
     ? { topPubs: sourceSlugs }
     : await getReadingProfile(userId);
   if (!profile.topPubs.length) return [];
 
   const bySlug = {};
-  pubs.forEach(function (p) { bySlug[p.publication_slug] = p; });
+  pubs.forEach(/** Update bySlug from pubs. */ function (p) { bySlug[p.publication_slug] = p; });
 
   const rails = [];
   for (const sourceSlug of profile.topPubs.slice(0, 3)) {
     const source = bySlug[sourceSlug];
     if (!source) continue;
     const similar = taste.rankPublicationsByTaste(
-      pubs.filter(function (p) {
+      pubs.filter(/** Exclude matching p.publication slug and source slug and check profile.top pubs.index of against 0. */ function (p) {
         return p.publication_slug !== sourceSlug && profile.topPubs.indexOf(p.publication_slug) < 0;
       }),
       tasteProfile,
       { penalizeSlugs: profile.topPubs }
-    ).filter(function (p) {
+    ).filter(/** Check category overlap against 0 or check p.taste score against 3. */ function (p) {
       return categoryOverlap(source.categories, p.categories) > 0 || p.taste_score >= 3;
     }).slice(0, 6);
     if (!similar.length) continue;
@@ -556,39 +591,41 @@ async function getBecauseYouRead(userId, pubs) {
   return rails;
 }
 
+/** Read recommendations. Returns the result of scored.filter.slice. Accesses database state. */
 async function getRecommendations(userId) {
   if (!userId) return [];
   const interests = await getInterests(userId);
   const follows = await getFollows(userId);
   const tasteProfile = await taste.getTasteProfile(userId);
-  const editorSlugs = (await db.all(`SELECT publication_slug FROM readly_editor_picks`)).map(function (r) {
+  const editorSlugs = (await db.all(`SELECT publication_slug FROM readly_editor_picks`)).map(/** Select r.publication slug. */ function (r) {
     return r.publication_slug;
   });
   const pubs = await getCatalogPublications();
-  const knownSlugs = tasteProfile.top_publications.map(function (x) { return x.publication_slug; });
+  const knownSlugs = tasteProfile.top_publications.map(/** Select x.publication slug. */ function (x) { return x.publication_slug; });
 
   const scored = taste.rankPublicationsByTaste(pubs, tasteProfile, {
     interests: interests,
     follows: follows,
     penalizeSlugs: knownSlugs,
-  }).map(function (p) {
+  }).map(/** Compute assign. */ function (p) {
     let score = p.taste_score;
     if (editorSlugs.indexOf(p.publication_slug) >= 0) score += 4;
     score += interestMatchScore(p, interests) * 0.5;
     return Object.assign({ score: score }, p);
   });
-  return scored.filter(function (p) { return p.score > 1; }).slice(0, 12);
+  return scored.filter(/** Check p.score against 1. */ function (p) { return p.score > 1; }).slice(0, 12);
 }
 
+/** Read feed. Returns an object containing continue_reading, trending, new_this_week, following, editor_picks, recommendations. */
 async function getFeed(userId) {
   const pubs = await getCatalogPublications();
-  const trending = pubs.slice().sort(function (a, b) { return (b.total_views || 0) - (a.total_views || 0); }).slice(0, 8);
-  const newest = pubs.slice().sort(function (a, b) {
+  const trending = pubs.slice().sort(/** Complete pubs.slice.sort. */ function (a, b) { return (b.total_views || 0) - (a.total_views || 0); }).slice(0, 8);
+  const newest = pubs.slice().sort(/** Compute locale compare. */ function (a, b) {
     return String(b.latest_published_at || '').localeCompare(String(a.latest_published_at || ''));
   }).slice(0, 8);
 
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().replace('T', ' ').slice(0, 19);
-  const newThisWeek = pubs.filter(function (p) {
+  const newThisWeek = pubs.filter(/** Complete pubs.filter. */ function (p) {
     return p.latest_published_at && p.latest_published_at >= weekAgo;
   }).slice(0, 8);
 
@@ -604,7 +641,7 @@ async function getFeed(userId) {
   if (userId) {
     continueReading = await getContinueReading(userId, 8);
     const follows = await getFollows(userId);
-    following = pubs.filter(function (p) { return follows.indexOf(p.publication_slug) >= 0; }).slice(0, 8);
+    following = pubs.filter(/** Check follows.index of against 0. */ function (p) { return follows.indexOf(p.publication_slug) >= 0; }).slice(0, 8);
     recommendations = await getRecommendations(userId);
     becauseYouRead = await getBecauseYouRead(userId, pubs);
     const fav = await taste.getFavoriteReads(userId, pubs, 8);
@@ -612,7 +649,7 @@ async function getFeed(userId) {
     tasteSummary = fav.taste;
     const interests = await getInterests(userId);
     if (interests.length) {
-      const interestPubs = pubs.filter(function (p) { return interestMatchScore(p, interests) >= 6; }).slice(0, 5);
+      const interestPubs = pubs.filter(/** Check interest match score against 6. */ function (p) { return interestMatchScore(p, interests) >= 6; }).slice(0, 5);
       brief = interestPubs.length ? interestPubs : (following.length ? following : trending).slice(0, 5);
     } else {
       brief = (following.length ? following : trending).slice(0, 5);
@@ -633,6 +670,7 @@ async function getFeed(userId) {
   };
 }
 
+/** Import local data. Returns an object containing ok, imported. Accesses database state. */
 async function importLocalData(userId, data) {
   data = data || {};
   const imported = { interests: 0, follows: 0, saves: 0, progress: 0, searches: 0, prefs: false };
@@ -733,21 +771,24 @@ async function importLocalData(userId, data) {
   return { ok: true, imported };
 }
 
+/** Compute extract plain text. Returns the result of text.slice. */
 function extractPlainText(canvas, maxChars) {
   if (!canvas) return '';
   const parts = [];
+  /** Walk blocks. */
   function walk(blocks) {
-    (blocks || []).forEach(function (b) {
+    (blocks || []).forEach(/** Apply String and walk to this entry. */ function (b) {
       if (b.text) parts.push(String(b.text));
       if (b.blocks) walk(b.blocks);
       if (b.children) walk(b.children);
     });
   }
-  (canvas.pages || []).forEach(function (p) { walk(p.blocks); });
+  (canvas.pages || []).forEach(/** Apply walk to this entry. */ function (p) { walk(p.blocks); });
   const text = parts.join('\n').replace(/\s+/g, ' ').trim();
   return text.slice(0, maxChars || 12000);
 }
 
+/** Read edition plain text. Returns an object containing edition, text. */
 async function getEditionPlainText(pub, editionSlug) {
   const edition = await resolveEdition(pub, editionSlug);
   if (!edition) return null;

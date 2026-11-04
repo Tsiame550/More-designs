@@ -1,7 +1,7 @@
 /* Studio — a general canvas for print and social designs. */
-(function () {
+(/** Initialize the studio module in its private scope. */ function () {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = /** Find the DOM element matching the supplied selector. Returns the result of document.getElementById. */ id => document.getElementById(id);
   const esc = StudioEditor.esc;
   const icons = {"home": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z\"/></svg>", "grid": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/></svg>", "text": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5h16M12 5v15M8 20h8M4 5v3M20 5v3\"/></svg>", "shapes": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7 3 4 7H3z\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><circle cx=\"17\" cy=\"16\" r=\"5\"/></svg>", "image": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"3\"/><circle cx=\"8\" cy=\"8\" r=\"1.5\"/><path d=\"m3 17 5-5 4 4 4-5 5 6\"/></svg>", "brand": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a5 5 0 0 0 0-10z\"/><circle cx=\"7\" cy=\"10\" r=\".5\"/><circle cx=\"11\" cy=\"7\" r=\".5\"/><circle cx=\"16\" cy=\"7\" r=\".5\"/></svg>", "resize": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6\"/></svg>", "layers": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 3 10 6-10 6L2 9zM2 13l10 6 10-6M2 17l10 6 10-6\"/></svg>", "download": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5\"/></svg>", "undo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12\"/></svg>", "redo": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m16 5 5 5-5 5m5-5H10a6 6 0 0 0 0 12\"/></svg>", "plus": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v16M4 12h16\"/></svg>", "profile": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/></svg>", "copy": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"2\"/><path d=\"M16 4H5a1 1 0 0 0-1 1v11\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7\"/></svg>", "lock": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"11\" rx=\"2\"/><path d=\"M8 10V6a4 4 0 0 1 8 0v4\"/></svg>", "up": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 15 6-6 6 6\"/></svg>", "down": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>"};
   const api = typeof moreApiBase === 'function' ? moreApiBase() : location.origin;
@@ -10,13 +10,15 @@
   let history = [], historyIndex = -1, timer = null, saving = false, dirty = false, conflicted = false;
   let chosenFormat = 'square', chosenTemplate = 'blank', binding = null, publishedTemplates = [], templateListLoaded = false, openingDesign = false;
   let activeTab = 'templates', templateCategory = 'All', exporting = false, workbench = null, activeSave = null, draftStorageFailed = false;
-  const currentPage = () => doc && doc.pages.find(page => page.id === pageId);
-  const selectedBlock = () => currentPage() && currentPage().blocks.find(block => block.id === selected[0]);
+  const currentPage = /** Compute current page. */ () => doc && doc.pages.find(/** Match page.id to page id. */ page => page.id === pageId);
+  const selectedBlock = /** Compute selected block. */ () => currentPage() && currentPage().blocks.find(/** Match block.id to selected. */ block => block.id === selected[0]);
+  /** Compute status. */
   function status(message) { $('save-status').textContent = message; }
+  /** Request path and options. Returns response. Performs a network request. */
   async function request(path, options) {
     const response = await fetch(api + path, Object.assign({}, options, { headers: Object.assign({ Authorization: 'Bearer ' + token }, options && options.headers) }));
     if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
+      const error = await response.json().catch(/** Handle a rejected request operation. */ () => ({}));
       throw Object.assign(new Error(error.error || 'Could not complete the request'), { status: response.status });
     }
     return response;
@@ -24,6 +26,7 @@
   // Keep keystrokes local to one layer; snapshot and save only after a pause.
   let textEdit = null, textEditTimer = null, textPaintFrame = null, textSettleTimer = null;
   const textPaints = new Map();
+  /** Paint text changes. */
   function paintTextChanges() {
     if (textPaintFrame) { cancelAnimationFrame(textPaintFrame); textPaintFrame = null; }
     for (const item of textPaints.values()) {
@@ -31,14 +34,16 @@
     }
     textPaints.clear();
   }
+  /** Compute settle text changes. */
   function settleTextChanges() {
     clearTimeout(textSettleTimer);
-    textSettleTimer = setTimeout(() => {
+    textSettleTimer = setTimeout(/** Defer renderPageList and renderLayers until this scheduled callback. */ () => {
       if (textEdit) return;
       renderPageList(); renderLayers();
       if (workbench) workbench.textChanged();
     }, 100);
   }
+  /** Flush text edit. */
   function flushTextEdit() {
     clearTimeout(textEditTimer); textEditTimer = null; paintTextChanges();
     if (!textEdit) return;
@@ -46,6 +51,7 @@
     if (edit.doc !== doc || !edit.page.blocks.includes(edit.block)) return;
     pushHistory(); scheduleSave(); settleTextChanges();
   }
+  /** Compute preview text. */
   function previewText(block, value) {
     const page = currentPage();
     if (!page || !page.blocks.includes(block) || StudioLayers.layerState(page, block).locked || block.text === value) return;
@@ -59,16 +65,19 @@
     if (field && field.dataset.blockId === block.id && field !== document.activeElement) field.value = value;
     clearTimeout(textEditTimer); textEditTimer = setTimeout(flushTextEdit, 600);
   }
+  /** Flush active text. */
   function flushActiveText() {
     if (binding?.finishEditing) binding.finishEditing(true);
     const field = $('prop-text'), block = selectedBlock();
     if (field === document.activeElement && block && field?.dataset.blockId === block.id) previewText(block, field.value);
     flushTextEdit();
   }
+  /** Compute remember draft. Updates browser storage. */
   function rememberDraft() {
     if (!fileId || !doc || !dirty) return;
     try { localStorage.setItem('studio-draft:' + fileId, JSON.stringify({ doc, revision, name: $('doc-title').value })); draftStorageFailed = false; } catch (_) { draftStorageFailed = true; status('Recovery storage full. Download a backup from History.'); }
   }
+  /** Push history. */
   function pushHistory() {
     const value = JSON.stringify(doc);
     if (history[historyIndex] === value) return;
@@ -77,13 +86,16 @@
     historyIndex = history.length - 1;
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = true;
   }
+  /** Schedule save. */
   function scheduleSave() { dirty = true; rememberDraft(); clearTimeout(timer); if (!conflicted) { if (!draftStorageFailed) status(navigator.onLine === false ? 'Offline · draft kept in this browser' : 'Saving…'); if (navigator.onLine !== false) timer = setTimeout(save, 900); } }
+  /** Save the supplied value. Returns active save. */
   function save() {
     flushActiveText();
-    if (activeSave) return activeSave.then(result => result && dirty && !conflicted ? save() : result);
-    activeSave = performSave().finally(() => { activeSave = null; });
+    if (activeSave) return activeSave.then(/** Save the supplied value or reuse result. */ result => result && dirty && !conflicted ? save() : result);
+    activeSave = performSave().finally(/** Finish the save operation; reset activeSave. */ () => { activeSave = null; });
     return activeSave;
   }
+  /** Compute perform save. Updates browser storage. */
   async function performSave() {
     if (!fileId || !doc || conflicted) return false;
     if (saving) return false;
@@ -104,34 +116,40 @@
       return false;
     } finally { saving = false; }
   }
+  /** Commit the supplied value. */
   function commit() {
     if (!doc) return;
     flushActiveText();
-    let blockedLink=false;if(window.StudioCompositing)doc.pages.forEach(page=>{if(StudioCompositing.sync(page,page===currentPage()?selected:[]))blockedLink=true;});
+    let blockedLink=false;if(window.StudioCompositing)doc.pages.forEach(/** Update blockedLink from doc.pages. */ page=>{if(StudioCompositing.sync(page,page===currentPage()?selected:[]))blockedLink=true;});
     doc.pages.forEach(StudioLayers.syncGroupBounds);
     pushHistory(); render(); scheduleSave();if(blockedLink)status('Unlock all linked copies to move them. Photos stayed aligned.');
   }
+  /** Compute undo. */
   function undo(direction) {
     flushActiveText();
     const next = historyIndex + direction;
     if (next < 0 || next >= history.length) return;
     historyIndex = next; doc = JSON.parse(history[next]);
     if (!currentPage()) pageId = doc.pages[0].id;
-    selected = selected.filter(id => currentPage().blocks.some(b => b.id === id));
+    selected = selected.filter(/** Compute some. */ id => currentPage().blocks.some(/** Match b.id to id. */ b => b.id === id));
     render(); scheduleSave();
     $('btn-undo').disabled = next <= 0; $('btn-redo').disabled = next >= history.length - 1;
   }
+  /** Choose id and additive. */
   function choose(id, additive) {
     if (Array.isArray(id)) selected = id;
     else if (!id) selected = [];
-    else if (additive) selected = selected.includes(id) ? selected.filter(value => value !== id) : selected.concat(id);
+    else if (additive) selected = selected.includes(id) ? selected.filter(/** Exclude matching value and id. */ value => value !== id) : selected.concat(id);
     else selected = [id];
   }
+  /** Set zoom. */
   function setZoom(value) { zoom = Math.max(.1, Math.min(4, value)); renderCanvas(); }
+  /** Compute fit. */
   function fit() {
     const page = currentPage(); if (!page) return;
     zoom = Math.max(.1, Math.min(1, ($('canvas-scroll').clientWidth - 92) / page.width, ($('canvas-scroll').clientHeight - 92) / page.height)); renderCanvas();
   }
+  /** Render canvas. */
   function renderCanvas() {
     const page = currentPage();
     $('empty-canvas').hidden = !!page; $('stage-wrap').hidden = !page;
@@ -143,21 +161,23 @@
     if (binding) binding.bindBlocks();
     $('zoom-label').textContent = Math.round(zoom * 100) + '%';
     $('canvas-label').textContent = page.name + ' · ' + Math.round(page.width) + ' × ' + Math.round(page.height);
-    const formatName = Object.values(StudioCatalog.FORMATS).find(format => format.width === page.width && format.height === page.height);
+    const formatName = Object.values(StudioCatalog.FORMATS).find(/** Match format.width to page.width and match format.height to page.height. */ format => format.width === page.width && format.height === page.height);
     $('format-badge').textContent = (formatName ? formatName.label : 'Custom') + ' · ' + Math.round(page.width) + ' × ' + Math.round(page.height);
   }
+  /** Bind canvas. */
   function bindCanvas() {
     if (binding) binding.destroy();
     binding = StudioEditor.attachStage({
-      stageEl: $('page-stage'), getPage: currentPage, getPages: () => [currentPage()], getDoc: () => doc,
-      getSelectedIds: () => selected, getSelectedId: () => selected[0], getZoom: () => zoom, getSnapEnabled: () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: () => 1,
-      isPageEditLocked: () => false, getTool: () => 'select',
-      onSelect: (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
+      stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
+      getSelectedIds: /** Read selected ids. Returns selected. */ () => selected, getSelectedId: /** Read selected id. Returns from selected. */ () => selected[0], getZoom: /** Read zoom. Returns zoom. */ () => zoom, getSnapEnabled: /** Read snap enabled. */ () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: /** Read grid size. */ () => 1,
+      isPageEditLocked: /** Check whether page edit locked. */ () => false, getTool: /** Read tool. */ () => 'select',
+      onSelect: /** Handle select. */ (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
       onHistoryPush: pushHistory, onDragEnd: commit,onSave:save,
-      onTextCommit:(block,text)=>{previewText(block,text);flushTextEdit();},
-      onBlockChange: (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
+      onTextCommit:/** Handle text commit. */ (block,text)=>{previewText(block,text);flushTextEdit();},
+      onBlockChange: /** Handle block change. */ (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
     });
   }
+  /** Render layers. */
   function renderLayers() {
     const page = currentPage();
     if (!page) { $('layer-list').innerHTML = ''; return; }
@@ -165,21 +185,25 @@
     const focusId = oldRow && oldRow.dataset.id, action = active && active.dataset.layer;
     $('layer-list').innerHTML = StudioLayers.renderLayerListHtml(page, { selectedIds: selected, search: $('sb-search').value, blockLabelFn: StudioData.blockLabel });
     StudioLayers.bindLayerList($('layer-list'), page, {
-      onSelect: (id, additive) => { choose(id, additive); render(); }, onCommit: commit,
-      prompt: (label, value) => MoreDialog.prompt(label, value),
-      nestSelectionUnder: id => { selected.forEach(child => StudioLayers.nestUnder(child, id, page)); commit(); },
-      openVersions: block => StudioLayers.openVersionModal(block, id => { StudioLayers.restoreLayerVersion(block, id); commit(); }),
+      onSelect: /** Handle select. */ (id, additive) => { choose(id, additive); render(); }, onCommit: commit,
+      prompt: /** Prompt for label and value. Returns the result of MoreDialog.prompt. */ (label, value) => MoreDialog.prompt(label, value),
+      nestSelectionUnder: /** Compute nest selection under. */ id => { selected.forEach(/** Apply StudioLayers.nestUnder to this entry. */ child => StudioLayers.nestUnder(child, id, page)); commit(); },
+      openVersions: /** Open versions. Returns the result of StudioLayers.openVersionModal. */ block => StudioLayers.openVersionModal(block, /** Complete StudioLayers.openVersionModal; run StudioLayers.restoreLayerVersion and commit. */ id => { StudioLayers.restoreLayerVersion(block, id); commit(); }),
     });
     if (focusId) {
-      const row = [...$('layer-list').querySelectorAll('.layer-item')].find(node => node.dataset.id === focusId);
-      if (row) { const control = [...row.querySelectorAll('[data-layer]')].find(node => node.dataset.layer === action); (control && !control.disabled ? control : row).focus({ preventScroll: true }); }
+      const row = [...$('layer-list').querySelectorAll('.layer-item')].find(/** Match node.dataset.id to focus id. */ node => node.dataset.id === focusId);
+      if (row) { const control = [...row.querySelectorAll('[data-layer]')].find(/** Match node.dataset.layer to action. */ node => node.dataset.layer === action); (control && !control.disabled ? control : row).focus({ preventScroll: true }); }
     }
   }
+  /** Compute field. */
   function field(label, key, value, type) { return '<label class="field">' + esc(label) + '<input data-prop="' + key + '" type="' + (type || 'number') + '" value="' + esc(value) + '"></label>'; }
+  /** Compute range field. */
   function rangeField(label, key, value, min, max, step) {
     return '<label class="field"><span class="field-label">' + esc(label) + '<output>' + esc(value) + '</output></span><input data-prop="' + key + '" type="range" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + value + '"></label>';
   }
+  /** Compute text block. */
   function textBlock(block) { return block && !['image', 'shape', 'divider', 'group', 'table', 'chart'].includes(block.type); }
+  /** Render selection tools. */
   function renderSelectionTools(block, locked) {
     const toolbar = $('selection-toolbar');
     toolbar.hidden = !block;
@@ -188,7 +212,7 @@
     let content = '';
     if (type === 'text') {
       content = '<select id="tool-font" aria-label="Font family"><option value="Arial, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="Courier New, monospace">Courier New</option></select><input id="tool-font-size" type="number" min="4" max="600" aria-label="Font size" value="' + (block.fontSize || 28) + '"><span class="tool-divider"></span><button data-style="bold" aria-label="Bold" title="Bold" aria-pressed="' + (Number(block.fontWeight) >= 600) + '"><b>B</b></button><button data-style="italic" aria-label="Italic" title="Italic" aria-pressed="' + (block.fontStyle === 'italic') + '"><i>I</i></button><span class="tool-divider"></span>' +
-        ['left', 'center', 'right'].map(align => '<button data-text-align="' + align + '" aria-label="Align text ' + align + '" title="Align text ' + align + '" aria-pressed="' + ((block.align || 'left') === align) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16M4 11h16M4 17h16M' + (align === 'left' ? '4' : align === 'center' ? '7' : '10') + ' 8h10M' + (align === 'left' ? '4' : align === 'center' ? '7' : '10') + ' 14h10"/></svg></button>').join('') +
+        ['left', 'center', 'right'].map(/** Complete map. */ align => '<button data-text-align="' + align + '" aria-label="Align text ' + align + '" title="Align text ' + align + '" aria-pressed="' + ((block.align || 'left') === align) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16M4 11h16M4 17h16M' + (align === 'left' ? '4' : align === 'center' ? '7' : '10') + ' 8h10M' + (align === 'left' ? '4' : align === 'center' ? '7' : '10') + ' 14h10"/></svg></button>').join('') +
         '<input id="tool-color" type="color" aria-label="Text color" title="Text color" value="' + (/^#[\da-f]{6}$/i.test(block.color) ? block.color : '#20211e') + '">';
     } else if (type === 'shape' || type === 'divider') {
       content = '<input id="tool-fill" type="color" aria-label="Shape fill" title="Shape fill" value="' + (/^#[\da-f]{6}$/i.test(block.fill) ? block.fill : '#7253c9') + '">';
@@ -196,28 +220,29 @@
       content = '<button id="tool-photo">' + icons.image + ' Edit photo</button><select id="tool-image-fit" aria-label="Image fit"><option value="cover">Fill frame</option><option value="contain">Fit image</option><option value="fill">Stretch</option></select>';
     } else content = '<span class="selection-type">' + esc(type === 'group' ? 'Group' : 'Selection') + '</span>';
     toolbar.innerHTML = content + '<span class="tool-divider"></span><button data-arrange="up" aria-label="Bring forward" title="Bring forward">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
-    toolbar.querySelectorAll('button,input,select').forEach(node => { if (node.id !== 'tool-lock') node.disabled = locked; });
+    toolbar.querySelectorAll('button,input,select').forEach(/** Update node.disabled from toolbar.querySelectorAll. */ node => { if (node.id !== 'tool-lock') node.disabled = locked; });
     const font = $('tool-font');
     if (font) {
-      if (![...font.options].some(option => option.value === block.fontFamily)) font.add(new Option(block.fontFamily || 'Arial', block.fontFamily || 'Arial, sans-serif'));
+      if (![...font.options].some(/** Match option.value to block.font family. */ option => option.value === block.fontFamily)) font.add(new Option(block.fontFamily || 'Arial', block.fontFamily || 'Arial, sans-serif'));
       font.value = block.fontFamily || 'Arial, sans-serif';
-      font.onchange = () => patch({ fontFamily: font.value });
-      $('tool-font-size').onchange = event => { const size = Number(event.target.value); if (size >= 4 && size <= 600) patch({ fontSize: size }); };
-      $('tool-color').onchange = event => patch({ color: event.target.value });
+      font.onchange = /** Compute font.onchange. Returns the result of patch. */ () => patch({ fontFamily: font.value });
+      $('tool-font-size').onchange = /** Compute $.onchange. */ event => { const size = Number(event.target.value); if (size >= 4 && size <= 600) patch({ fontSize: size }); };
+      $('tool-color').onchange = /** Compute $.onchange. Returns the result of patch. */ event => patch({ color: event.target.value });
     }
-    toolbar.querySelectorAll('[data-style]').forEach(button => button.onclick = () => patch(button.dataset.style === 'bold' ? { fontWeight: Number(block.fontWeight) >= 600 ? 400 : 700 } : { fontStyle: block.fontStyle === 'italic' ? 'normal' : 'italic' }));
-    toolbar.querySelectorAll('[data-text-align]').forEach(button => button.onclick = () => patch({ align: button.dataset.textAlign }));
-    if ($('tool-fill')) $('tool-fill').onchange = event => patch({ fill: event.target.value });
-    if ($('tool-photo')) $('tool-photo').onclick = () => editPhoto(block);
-    if ($('tool-image-fit')) { $('tool-image-fit').value = block.objectFit || 'cover'; $('tool-image-fit').onchange = event => patch({ objectFit: event.target.value }); }
-    toolbar.querySelectorAll('[data-arrange]').forEach(button => button.onclick = () => arrange(button.dataset.arrange));
+    toolbar.querySelectorAll('[data-style]').forEach(/** Update button.onclick from toolbar.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of patch. */ () => patch(button.dataset.style === 'bold' ? { fontWeight: Number(block.fontWeight) >= 600 ? 400 : 700 } : { fontStyle: block.fontStyle === 'italic' ? 'normal' : 'italic' }));
+    toolbar.querySelectorAll('[data-text-align]').forEach(/** Update button.onclick from toolbar.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of patch. */ () => patch({ align: button.dataset.textAlign }));
+    if ($('tool-fill')) $('tool-fill').onchange = /** Compute $.onchange. Returns the result of patch. */ event => patch({ fill: event.target.value });
+    if ($('tool-photo')) $('tool-photo').onclick = /** Compute $.onclick. Returns the result of editPhoto. */ () => editPhoto(block);
+    if ($('tool-image-fit')) { $('tool-image-fit').value = block.objectFit || 'cover'; $('tool-image-fit').onchange = /** Compute $.onchange. Returns the result of patch. */ event => patch({ objectFit: event.target.value }); }
+    toolbar.querySelectorAll('[data-arrange]').forEach(/** Update button.onclick from toolbar.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of arrange. */ () => arrange(button.dataset.arrange));
     $('tool-duplicate').onclick = duplicate; $('tool-delete').onclick = remove;
     $('tool-lock').disabled = locked && !block.locked;
-    $('tool-lock').onclick = () => { block.locked = !block.locked; commit(); };
+    $('tool-lock').onclick = /** Compute $.onclick. */ () => { block.locked = !block.locked; commit(); };
   }
   const expandedPropertySections = new Set();
+  /** Render props. */
   function renderProps() {
-    $('props').querySelectorAll('details:not([data-studio-extension])').forEach(section => {
+    $('props').querySelectorAll('details:not([data-studio-extension])').forEach(/** Apply section.querySelector and expandedPropertySections.add to this entry. */ section => {
       const name = section.querySelector('summary').textContent;
       if (section.open) expandedPropertySections.add(name); else expandedPropertySections.delete(name);
     });
@@ -243,48 +268,52 @@
       (block.type !== 'group' ? rangeField('Rotation', 'rotation', Math.round(block.rotation || 0), -180, 180) : '') +
       '</details><details class="property-section"><summary>Position &amp; size</summary><div class="field-row">' + field('X', 'x', Math.round(block.x)) + field('Y', 'y', Math.round(block.y)) + field('Width', 'width', Math.round(block.width)) + field('Height', 'height', Math.round(block.height)) + '</div></details>' +
       '<details class="property-section"><summary>Layer details</summary>' + field('Layer name', 'layerName', StudioLayers.layerDisplayName(block, StudioData.blockLabel), 'text') + '<div class="property-actions"><button id="prop-duplicate">Duplicate</button><button id="prop-delete">Delete</button><button id="prop-lock">' + (block.locked ? 'Unlock' : 'Lock') + '</button></div></details>';
-    $('props').querySelectorAll('details').forEach(section => { section.open = expandedPropertySections.has(section.querySelector('summary').textContent); });
-    $('props').querySelectorAll('input,textarea').forEach(input => { input.disabled = state.locked; });
+    $('props').querySelectorAll('details').forEach(/** Update section.open from $.querySelectorAll. */ section => { section.open = expandedPropertySections.has(section.querySelector('summary').textContent); });
+    $('props').querySelectorAll('input,textarea').forEach(/** Update input.disabled from $.querySelectorAll. */ input => { input.disabled = state.locked; });
     const text = $('prop-text'); if (text) {
       text.dataset.blockId=block.id;let composing=false;
-      text.addEventListener('input',event=>{if(!composing&&!event.isComposing)previewText(block,text.value);});
-      text.addEventListener('compositionstart',()=>{composing=true;clearTimeout(textEditTimer);clearTimeout(timer);});
-      text.addEventListener('compositionend',()=>{composing=false;previewText(block,text.value);});
-      text.addEventListener('change',()=>{previewText(block,text.value);flushTextEdit();});
-      text.addEventListener('blur',()=>{previewText(block,text.value);flushTextEdit();settleTextChanges();});
-      text.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save();}});
+      text.addEventListener('input',/** Handle input for text; run previewText. */ event=>{if(!composing&&!event.isComposing)previewText(block,text.value);});
+      text.addEventListener('compositionstart',/** Handle compositionstart for text; run clearTimeout. */ ()=>{composing=true;clearTimeout(textEditTimer);clearTimeout(timer);});
+      text.addEventListener('compositionend',/** Handle compositionend for text; run previewText. */ ()=>{composing=false;previewText(block,text.value);});
+      text.addEventListener('change',/** Handle change for text; run previewText and flushTextEdit. */ ()=>{previewText(block,text.value);flushTextEdit();});
+      text.addEventListener('blur',/** Handle blur for text; run previewText and flushTextEdit. */ ()=>{previewText(block,text.value);flushTextEdit();settleTextChanges();});
+      text.addEventListener('keydown',/** Handle keydown for text; run event.key.toLowerCase and event.preventDefault. */ event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save();}});
     }
-    $('props').querySelectorAll('[data-prop]').forEach(input => input.addEventListener('change', () => {
+    $('props').querySelectorAll('[data-prop]').forEach(/** Apply input.addEventListener to this entry. */ input => input.addEventListener('change', /** Handle change for input; run includes and Number. */ () => {
       const key = input.dataset.prop;
       let value = ['number', 'range'].includes(input.type) ? Number(input.value) : input.value;
       if (typeof value === 'number' && !Number.isFinite(value)) return;
       if (key === 'opacity') value /= 100;
       patch({ [key]: value });
     }));
-    if ($('prop-img-photolab')) { $('prop-img-photolab').disabled = state.locked; $('prop-img-photolab').onclick = () => editPhoto(block); }
+    if ($('prop-img-photolab')) { $('prop-img-photolab').disabled = state.locked; $('prop-img-photolab').onclick = /** Compute $.onclick. Returns the result of editPhoto. */ () => editPhoto(block); }
     $('prop-duplicate').disabled = $('prop-delete').disabled = state.locked;
     $('prop-duplicate').onclick = duplicate; $('prop-delete').onclick = remove;
     $('prop-lock').disabled = state.locked && !block.locked;
-    $('prop-lock').onclick = () => { block.locked = !block.locked; commit(); };
+    $('prop-lock').onclick = /** Compute $.onclick. */ () => { block.locked = !block.locked; commit(); };
   }
+  /** Compute arrange. */
   function arrange(direction) {
     const page = currentPage(), block = selectedBlock(); if (!page || !block) return;
-    const siblings = page.blocks.filter(b => (b.parentId || null) === (block.parentId || null)).sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+    const siblings = page.blocks.filter(/** Complete page.blocks.filter. */ b => (b.parentId || null) === (block.parentId || null)).sort(/** Complete page.blocks.filter.sort. */ (a, b) => (a.zIndex || 0) - (b.zIndex || 0));
     const target = siblings[siblings.indexOf(block) + (direction === 'up' ? 1 : -1)];
     if (target && StudioLayers.reorderLayer(page, block.id, target.id, direction === 'up' ? 'after' : 'before')) commit();
   }
+  /** Compute patch. */
   function patch(properties) {
     const block = selectedBlock(); if (!block) return;
     if (StudioLayers.layerState(currentPage(), block).locked) { status('Unlock this layer before editing'); renderProps(); return; }
     if ((properties.width != null && properties.width < 1) || (properties.height != null && properties.height < 1)) return;
     const styleKeys = ['fontFamily','fontSize','fontWeight','fontStyle','color','fill','opacity','lineHeight','letterSpacing'];
-    const targets = Object.keys(properties).every(key => styleKeys.includes(key)) ? currentPage().blocks.filter(item => selected.includes(item.id) && !StudioLayers.layerState(currentPage(), item).locked && (textBlock(block) ? textBlock(item) : item.type === block.type)) : [block];
-    targets.forEach(item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); }); commit();
+    const targets = Object.keys(properties).every(/** Check membership in style keys. */ key => styleKeys.includes(key)) ? currentPage().blocks.filter(/** Check membership in selected and exclude studio layers.layer state.locked and compute text block or match item.type to block.type. */ item => selected.includes(item.id) && !StudioLayers.layerState(currentPage(), item).locked && (textBlock(block) ? textBlock(item) : item.type === block.type)) : [block];
+    targets.forEach(/** Apply StudioLayers.transformGroup and currentPage to this entry. */ item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); }); commit();
   }
+  /** Compute preview markup. */
   function previewMarkup(page, document, width, height) {
     const scale = Math.min(width / page.width, height / page.height);
     return '<div class="preview-inner" style="width:' + page.width + 'px;height:' + page.height + 'px;transform:translate(-50%,-50%) scale(' + scale + ')">' + StudioEditor.renderPageInner(page, { doc: document, preview: true }) + '</div>';
   }
+  /** Synchronize design panels. */
   function syncDesignPanels() {
     const page = currentPage();
     if (!page) return;
@@ -296,9 +325,9 @@
     if (document.activeElement !== $('brand-color')) $('brand-color').value = brand.color || '#7253c9';
     if (document.activeElement !== $('brand-font')) $('brand-font').value = brand.font || 'Arial, sans-serif';
     $('btn-brand-apply').disabled = !selectedBlock() || StudioLayers.layerState(page, selectedBlock()).locked;
-    const sources = [...new Set(doc.pages.flatMap(item => item.blocks).filter(block => block.type === 'image' && block.src).map(block => block.src))];
-    $('upload-list').innerHTML = sources.map((src, index) => '<button data-upload-index="' + index + '" title="Add photo to canvas"><img src="' + esc(src) + '" alt="Uploaded photo"></button>').join('');
-    $('upload-list').querySelectorAll('button').forEach(button => button.onclick = async () => {
+    const sources = [...new Set(doc.pages.flatMap(/** Complete doc.pages.flatMap; select item.blocks. */ item => item.blocks).filter(/** Check block.type against image and select block.src. */ block => block.type === 'image' && block.src).map(/** Select block.src. */ block => block.src))];
+    $('upload-list').innerHTML = sources.map(/** Complete sources.map; run esc. */ (src, index) => '<button data-upload-index="' + index + '" title="Add photo to canvas"><img src="' + esc(src) + '" alt="Uploaded photo"></button>').join('');
+    $('upload-list').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ async () => {
       const src = sources[Number(button.dataset.uploadIndex)];
       try {
         const image = await moreImageOps.loadImage(src), width = Math.min(page.width * .7, image.naturalWidth);
@@ -308,10 +337,11 @@
     });
   }
   const pagePreviews = new Map();
+  /** Render page list. */
   function renderPageList() {
-    const pages=doc?doc.pages:[],ids=new Set(pages.map(page=>page.id)),shared=doc?JSON.stringify([doc.masters,doc.textStyles,doc.savedTextStyles,doc.customFonts]):'';
+    const pages=doc?doc.pages:[],ids=new Set(pages.map(/** Select page.id. */ page=>page.id)),shared=doc?JSON.stringify([doc.masters,doc.textStyles,doc.savedTextStyles,doc.customFonts]):'';
     for(const [id,entry] of pagePreviews)if(!ids.has(id)){entry.node.remove();pagePreviews.delete(id);}
-    pages.forEach((page,index)=>{
+    pages.forEach(/** Update node.dataset.page, entry, entry.node.innerHTML from pages. */ (page,index)=>{
       const signature=JSON.stringify(page)+shared;let entry=pagePreviews.get(page.id);
       if(!entry){const node=document.createElement('button');node.dataset.page=page.id;entry={node,signature:null};pagePreviews.set(page.id,entry);}
       if(entry.signature!==signature){entry.node.innerHTML='<span class="page-index">'+(index+1)+'</span>'+previewMarkup(page,doc,48,56);entry.signature=signature;}
@@ -319,7 +349,8 @@
       if($('page-list').children[index]!==entry.node)$('page-list').insertBefore(entry.node,$('page-list').children[index]||null);
     });
   }
-  $('page-list').addEventListener('click',event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render();fit();});
+  $('page-list').addEventListener('click',/** Handle click for $; run event.target.closest and render. */ event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(/** Match page.id to button.dataset.page. */ page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render();fit();});
+  /** Render the supplied value. */
   function render() {
     flushActiveText();
     syncShellControls();
@@ -328,50 +359,57 @@
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
     $('btn-export').disabled = !doc || exporting;
   }
+  /** Insert type. */
   function insert(type) {
     const page = currentPage(); if (!page) { showNew(); return; }
     const block = StudioData.createBlock(type, { x: page.margin || 60, y: page.margin || 60, width: Math.min(page.width * .7, 600), height: type === 'body' ? 160 : 100, text: type === 'headline' ? 'Your headline' : type === 'body' ? 'Write something worth sharing.' : '', fontSize: type === 'headline' ? 64 : 28, color: '#20211e', fill: type === 'shape' ? '#bfa8e8' : 'transparent', zIndex: StudioData.nextZIndex(page) });
     page.blocks.push(block); selected = [block.id]; commit();
   }
+  /** Duplicate the supplied value. */
   function duplicate() {
     if (!doc || !selected.length) return;
     selected = StudioLayers.duplicateLayers(currentPage(), selected, StudioData.cloneBlock); commit();
   }
   let clipboard = null;
+  /** Copy the supplied value. */
   function copy() {
     if (!doc || !selected.length) return;
     const blocks = JSON.parse(JSON.stringify(StudioLayers.descendants(currentPage(), selected)));
-    const ids = new Set(blocks.map(b => b.id));
-    blocks.forEach(b => { if (!ids.has(b.parentId)) { b.parentId = null; b.groupId = null; } });
+    const ids = new Set(blocks.map(/** Select b.id. */ b => b.id));
+    blocks.forEach(/** Update b.parentId, b.groupId from blocks. */ b => { if (!ids.has(b.parentId)) { b.parentId = null; b.groupId = null; } });
     clipboard = { blocks, roots: selected.slice() };
   }
+  /** Compute paste. */
   function paste() {
     if (!doc || !clipboard) return;
     const source = { blocks: JSON.parse(JSON.stringify(clipboard.blocks)) };
-    const originals = new Set(source.blocks.map(b => b.id));
+    const originals = new Set(source.blocks.map(/** Select b.id. */ b => b.id));
     selected = StudioLayers.duplicateLayers(source, clipboard.roots, StudioData.cloneBlock);
-    source.blocks.filter(b => !originals.has(b.id)).forEach(b => { b.zIndex = StudioData.nextZIndex(currentPage()); currentPage().blocks.push(b); });
+    source.blocks.filter(/** Exclude originals.has. */ b => !originals.has(b.id)).forEach(/** Update b.zIndex from source.blocks.filter. */ b => { b.zIndex = StudioData.nextZIndex(currentPage()); currentPage().blocks.push(b); });
     StudioLayers.reindexZ(currentPage()); commit();
   }
+  /** Remove the supplied value. */
   function remove() {
     const page = currentPage(); if (!page || !selected.length) return;
     const targets = StudioLayers.descendants(page, selected), removeIds = new Set();
-    targets.forEach(block => { if (!StudioLayers.layerState(page, block).locked) removeIds.add(block.id); });
-    targets.forEach(block => { if (removeIds.has(block.id)) return; let parent = block.parentId; const seen = new Set(); while (parent && !seen.has(parent)) { seen.add(parent); removeIds.delete(parent); const b = page.blocks.find(x => x.id === parent); parent = b && b.parentId; } });
+    targets.forEach(/** Apply StudioLayers.layerState and removeIds.add to this entry. */ block => { if (!StudioLayers.layerState(page, block).locked) removeIds.add(block.id); });
+    targets.forEach(/** Update parent from targets. */ block => { if (removeIds.has(block.id)) return; let parent = block.parentId; const seen = new Set(); while (parent && !seen.has(parent)) { seen.add(parent); removeIds.delete(parent); const b = page.blocks.find(/** Match x.id to parent. */ x => x.id === parent); parent = b && b.parentId; } });
     if (!removeIds.size) return;
-    page.blocks = page.blocks.filter(block => !removeIds.has(block.id)); selected = []; commit();
+    page.blocks = page.blocks.filter(/** Exclude remove ids.has. */ block => !removeIds.has(block.id)); selected = []; commit();
   }
+  /** Compute edit photo. */
   async function editPhoto(block) {
     if (StudioLayers.layerState(currentPage(), block).locked) { status('Unlock this photo before editing'); return; }
     const original = block.src;
     try {
-      await PhotoLabHandoff.open({ src: original, fileId: block.photolabFile || '', name: block.layerName || 'Photo', embedded: true, returnTo: 'studio', returnFile: fileId, returnTarget: block.id, returnHref: 'studio.html#file=' + encodeURIComponent(fileId), onApply: result => {
-        const target = doc.pages.flatMap(page => page.blocks).find(b => b.id === block.id);
+      await PhotoLabHandoff.open({ src: original, fileId: block.photolabFile || '', name: block.layerName || 'Photo', embedded: true, returnTo: 'studio', returnFile: fileId, returnTarget: block.id, returnHref: 'studio.html#file=' + encodeURIComponent(fileId), onApply: /** Handle apply. */ result => {
+        const target = doc.pages.flatMap(/** Complete doc.pages.flatMap; select page.blocks. */ page => page.blocks).find(/** Match b.id to block.id. */ b => b.id === block.id);
         if (!target || target.src !== original) throw new Error('This photo changed. Reopen it to edit the current version.');
         target.src = result.poster || result.src; target.photolabFile = result.photoFile; target.crop = null; if (result.width) target.sourceWidth = result.width; if (result.height) target.sourceHeight = result.height; commit();
       } });
     } catch (error) { status(error.message); }
   }
+  /** Upload file. */
   async function upload(file) {
     if (!file || !currentPage()) return;
     try {
@@ -384,7 +422,9 @@
       currentPage().blocks.push(block); selected = [block.id]; commit();
     } catch (error) { renderProps(); status(error.message); }
   }
-  function showNew() { $('new-design-status').textContent = chosenTemplate==='blank'?'':'This template keeps its designed dimensions. Use Resize after opening it.';$('format-list').querySelectorAll('button').forEach(node=>node.disabled=chosenTemplate!=='blank'); $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node.dataset.format === chosenFormat))); $('new-design-dialog').showModal(); }
+  /** Show new. */
+  function showNew() { $('new-design-status').textContent = chosenTemplate==='blank'?'':'This template keeps its designed dimensions. Use Resize after opening it.';$('format-list').querySelectorAll('button').forEach(/** Update node.disabled from $.querySelectorAll. */ node=>node.disabled=chosenTemplate!=='blank'); $('format-list').querySelectorAll('button').forEach(/** Apply node.setAttribute and String to this entry. */ node => node.setAttribute('aria-pressed', String(node.dataset.format === chosenFormat))); $('new-design-dialog').showModal(); }
+  /** Create design. May navigate the current page. */
   async function createDesign() {
     if (!token) { $('new-design-status').textContent = 'Sign in from the dashboard to save a design.'; return; }
     $('btn-create').disabled = true;
@@ -396,21 +436,23 @@
     } catch (error) { $('new-design-status').textContent = error.message; }
     finally { $('btn-create').disabled = false; }
   }
+  /** Load published templates. */
   async function loadPublishedTemplates(){
     $('template-library-status').textContent='Loading published templates…';$('template-library-retry').hidden=true;
     try{publishedTemplates=await StudioTemplateLibrary.list();templateListLoaded=true;$('template-library-status').textContent=publishedTemplates.length?'':'No published templates yet. Start blank, or ask your administrator to publish designs.';templates();}
     catch(error){publishedTemplates=[];templateListLoaded=false;$('template-library-status').textContent=error.message+' You can still start blank.';$('template-library-retry').hidden=false;templates();}
   }
+  /** Compute templates. */
   function templates() {
     const query=$('template-search').value.toLowerCase(),blank={id:'blank',name:'Blank canvas',category:'Blank',description:'Start a design from scratch.'};
-    const categories=['All',...new Set(publishedTemplates.map(t=>t.category))];
+    const categories=['All',...new Set(publishedTemplates.map(/** Select t.category. */ t=>t.category))];
     if(!categories.includes(templateCategory))templateCategory='All';
-    $('template-filters').innerHTML=categories.map(category=>'<button data-category="'+esc(category)+'" aria-pressed="'+(templateCategory===category)+'">'+esc(category)+'</button>').join('');
-    $('template-filters').querySelectorAll('button').forEach(button=>button.onclick=()=>{templateCategory=button.dataset.category;templates();});
-    const items=[blank,...publishedTemplates].filter(t=>(templateCategory==='All'||templateCategory===t.category)&&(t.name+t.category+(t.description||'')).toLowerCase().includes(query));
+    $('template-filters').innerHTML=categories.map(/** Complete categories.map; run esc. */ category=>'<button data-category="'+esc(category)+'" aria-pressed="'+(templateCategory===category)+'">'+esc(category)+'</button>').join('');
+    $('template-filters').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button=>button.onclick=/** Compute button.onclick. */ ()=>{templateCategory=button.dataset.category;templates();});
+    const items=[blank,...publishedTemplates].filter(/** Check template category against All or match template category to t.category and check membership in to lower case. */ t=>(templateCategory==='All'||templateCategory===t.category)&&(t.name+t.category+(t.description||'')).toLowerCase().includes(query));
     $('template-count').textContent=publishedTemplates.length+' published designs';
-    $('template-list').innerHTML=items.map(t=>'<button class="template-card" '+(openingDesign?'disabled ':'')+'data-template="'+esc(t.id)+'" title="'+esc(t.description||'')+'"><div class="template-art">'+(t.id==='blank'?'<span class="blank-preview">+</span>':t.preview_url?'<img loading="lazy" src="'+esc(t.preview_url)+'" alt="'+esc(t.name)+' preview" style="width:100%;height:100%;object-fit:contain">':'<span class="blank-preview" style="font-size:12px">'+esc(t.name)+'</span>')+'</div><div class="template-copy"><strong>'+esc(t.name)+'</strong><small>'+esc(t.category)+'</small></div></button>').join('')||'<p class="empty-panel">No published designs match this search.</p>';
-    $('template-list').querySelectorAll('button').forEach(button=>button.onclick=async()=>{
+    $('template-list').innerHTML=items.map(/** Complete items.map; run esc. */ t=>'<button class="template-card" '+(openingDesign?'disabled ':'')+'data-template="'+esc(t.id)+'" title="'+esc(t.description||'')+'"><div class="template-art">'+(t.id==='blank'?'<span class="blank-preview">+</span>':t.preview_url?'<img loading="lazy" src="'+esc(t.preview_url)+'" alt="'+esc(t.name)+' preview" style="width:100%;height:100%;object-fit:contain">':'<span class="blank-preview" style="font-size:12px">'+esc(t.name)+'</span>')+'</div><div class="template-copy"><strong>'+esc(t.name)+'</strong><small>'+esc(t.category)+'</small></div></button>').join('')||'<p class="empty-panel">No published designs match this search.</p>';
+    $('template-list').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button=>button.onclick=/** Compute button.onclick. */ async()=>{
       const id=button.dataset.template;
       if(id==='blank'){chosenTemplate='blank';chosenFormat='square';showNew();return;}
       button.disabled=true;
@@ -419,13 +461,14 @@
         if(!doc){chosenTemplate=id;chosenFormat=record.format||'square';$('new-design-name').value=record.name;showNew();return;}
         const template=StudioTemplateLibrary.instantiate(record),added=template.pages;
         doc.masters=(doc.masters||[]).concat(template.masters||[]);doc.textStyles=(doc.textStyles||[]).concat(template.textStyles||[]);
-        doc.customFonts=(doc.customFonts||[]).concat((template.customFonts||[]).filter(font=>!(doc.customFonts||[]).some(old=>(old.family||old.label)===(font.family||font.label))));
-        added.forEach(page=>{page.name=record.name+' · '+page.name;doc.pages.push(page);});pageId=added[0].id;selected=[];commit();fit();
+        doc.customFonts=(doc.customFonts||[]).concat((template.customFonts||[]).filter(/** Exclude some. */ font=>!(doc.customFonts||[]).some(/** Complete some. */ old=>(old.family||old.label)===(font.family||font.label))));
+        added.forEach(/** Update page.name from added. */ page=>{page.name=record.name+' · '+page.name;doc.pages.push(page);});pageId=added[0].id;selected=[];commit();fit();
         if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed');
       }catch(error){status(error.message);}finally{if(button.isConnected)button.disabled=false;}
     });
   }
   $('template-library-retry').onclick=loadPublishedTemplates;
+  /** Show panel. */
   function showPanel(tab) {
     const body = document.querySelector('.studio-body');
     body.classList.remove('focus-mode');
@@ -433,18 +476,20 @@
     else body.classList.remove('panel-collapsed');
     syncShellControls();
     activeTab = tab;
-    document.querySelectorAll('[data-tab]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.tab === tab)); });
-    document.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== tab; });
+    document.querySelectorAll('[data-tab]').forEach(/** Apply button.setAttribute and String to this entry. */ button => { button.setAttribute('aria-pressed', String(button.dataset.tab === tab)); });
+    document.querySelectorAll('[data-panel]').forEach(/** Update panel.hidden from document.querySelectorAll. */ panel => { panel.hidden = panel.dataset.panel !== tab; });
     if (tab === 'layers') renderLayers();
     if(tab==='templates'&&templateListLoaded)loadPublishedTemplates();
     syncDesignPanels();
     if (workbench) workbench.render();
   }
+  /** Resize canvas. */
   function resizeCanvas(width, height) {
     if (!doc) { showNew(); return; }
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 40 || height < 40 || width > 8192 || height > 8192) { status('Choose dimensions between 40 and 8192 pixels.'); return; }
     currentPage().width = Math.round(width); currentPage().height = Math.round(height); commit(); fit();
   }
+  /** Load id and options. */
   async function load(id, options) {
     flushActiveText();
     options = options || {};openingDesign=true;templates();
@@ -461,9 +506,10 @@
       history = []; historyIndex = -1; pushHistory(); bindCanvas(); if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed'); render(); fit(); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
       if (window.moreLoad) moreLoad.done();
       if (conflicted && workbench) workbench.conflict();
-    } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: () => load(id) }); }
+    } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: /** Retry the supplied value. Returns the result of load. */ () => load(id) }); }
     finally{openingDesign=false;templates();}
   }
+  /** Export design. */
   async function exportDesign(format) {
     if (!doc || exporting || !['png','jpg','pdf','html'].includes(format)) return;
     exporting = true; $('btn-export').disabled = true;
@@ -473,42 +519,42 @@
       if (dirty && !await save()) throw new Error('Save this design before exporting');
       const settings = workbench ? workbench.exportSettings() : { ids: [pageId], scale: 1, transparent: false, bleed: 0 };
       if(workbench&&!await workbench.reviewExportBounds(settings,format.toLowerCase())){status('Export cancelled');return;}
-      const checks = (workbench ? await workbench.checks() : []).filter(check=>(!check.page||settings.ids.includes(check.page)||check.code==='font')&&!((settings.outside||settings.cropReviewed)&&check.code==='outside'));
+      const checks = (workbench ? await workbench.checks() : []).filter(/** Exclude check.page or check membership in settings.ids or check check.code against font and exclude. */ check=>(!check.page||settings.ids.includes(check.page)||check.code==='font')&&!((settings.outside||settings.cropReviewed)&&check.code==='outside'));
       if (checks.length && !await MoreDialog.confirm(checks.length + ' design check(s) need review. Continue with this download?')) { status('Export cancelled. Open Checks to review.'); return; }
-      const filtered = Object.assign({}, doc, { pages: doc.pages.filter(page => settings.ids.includes(page.id)) });
+      const filtered = Object.assign({}, doc, { pages: doc.pages.filter(/** Check membership in settings.ids. */ page => settings.ids.includes(page.id)) });
       let blob;
       const query = '&pages=' + encodeURIComponent(settings.ids.join(','))+(settings.outside?'&outside=1&outsideBackground='+encodeURIComponent(settings.outsideBackground)+'&outsideColor='+encodeURIComponent(settings.outsideColor)+'&outsidePadding='+settings.outsidePadding:'');
-      const exportBlob=async path=>{const response=await request(path);if(settings.outside&&response.headers.get('X-Studio-Export-Bounds')!=='expanded')throw Object.assign(new Error('The server did not apply full-artwork export. Restart the updated server and reload Studio, then try again.'),{code:'STUDIO_EXPORT_NOT_EXPANDED'});return response.blob();};
+      const exportBlob=/** Export blob. Returns the result of response.blob. */ async path=>{const response=await request(path);if(settings.outside&&response.headers.get('X-Studio-Export-Bounds')!=='expanded')throw Object.assign(new Error('The server did not apply full-artwork export. Restart the updated server and reload Studio, then try again.'),{code:'STUDIO_EXPORT_NOT_EXPANDED'});return response.blob();};
       if (format.toLowerCase() === 'html') blob = new Blob([StudioExport.buildDocumentHtml(filtered, $('doc-title').value, location.origin)], { type: 'text/html' });
       else if (format.toLowerCase() === 'pdf') blob = await exportBlob('/files/' + fileId + '/export/pdf?sync=1' + query + (settings.bleed ? '&marks=1&bleed=' + settings.bleed : ''));
       else if (['png', 'jpg', 'jpeg'].includes(format.toLowerCase())) blob = await exportBlob('/files/' + fileId + '/export/image?format=' + format.toLowerCase() + query + '&scale=' + settings.scale + (settings.transparent ? '&transparent=1' : ''));
       else throw new Error('Choose png, jpg, pdf, or html');
-      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + (settings.outside&&format!=='html'?'-full-artwork':'') + '.' + (blob.type.includes('zip') ? 'zip' : format.toLowerCase()); link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); status(settings.outside&&format!=='html'?'Export ready · full artwork':'Export ready');
+      const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = ($('doc-title').value || 'design') + (settings.outside&&format!=='html'?'-full-artwork':'') + '.' + (blob.type.includes('zip') ? 'zip' : format.toLowerCase()); link.click(); setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ () => URL.revokeObjectURL(url), 4000); status(settings.outside&&format!=='html'?'Export ready · full artwork':'Export ready');
     } catch (error) { status(error.message);if(error.code==='STUDIO_EXPORT_NOT_EXPANDED')await MoreDialog.alert(error.message,{title:'Update the export server'}); }
     finally { exporting = false; $('btn-export').disabled = !doc; }
   }
-  $('btn-create').onclick = createDesign; $('btn-start').onclick = $('btn-new').onclick = ()=>{chosenTemplate='blank';showNew();};
-  $('format-list').innerHTML = Object.entries(StudioCatalog.FORMATS).map(([id, f]) => '<button type="button" data-format="' + id + '" aria-pressed="' + (id === chosenFormat) + '">' + esc(f.label) + '<small>' + f.width + ' × ' + f.height + ' px</small></button>').join('');
-  $('format-list').querySelectorAll('button').forEach(button => button.onclick = () => { chosenFormat = button.dataset.format; $('format-list').querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node === button))); });
-  document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => showPanel(button.dataset.tab));
+  $('btn-create').onclick = createDesign; $('btn-start').onclick = $('btn-new').onclick = /** Compute $.onclick. */ ()=>{chosenTemplate='blank';showNew();};
+  $('format-list').innerHTML = Object.entries(StudioCatalog.FORMATS).map(/** Complete Object.entries.map; run esc. */ ([id, f]) => '<button type="button" data-format="' + id + '" aria-pressed="' + (id === chosenFormat) + '">' + esc(f.label) + '<small>' + f.width + ' × ' + f.height + ' px</small></button>').join('');
+  $('format-list').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { chosenFormat = button.dataset.format; $('format-list').querySelectorAll('button').forEach(/** Apply node.setAttribute and String to this entry. */ node => node.setAttribute('aria-pressed', String(node === button))); });
+  document.querySelectorAll('[data-tab]').forEach(/** Update button.onclick from document.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of showPanel. */ () => showPanel(button.dataset.tab));
   $('template-search').oninput = templates; $('sb-search').oninput = renderLayers;
-  $('btn-add-heading').onclick = () => insert('headline'); $('btn-add-text').onclick = () => insert('body'); $('btn-add-shape').onclick = () => insert('shape');
-  $('btn-add-image').onclick = () => { if (!doc) showNew(); else $('image-upload').click(); };
-  $('image-upload').onchange = event => { upload(event.target.files[0]); event.target.value = ''; };
-  $('btn-add-page').onclick = () => { if (!doc) { showNew(); return; } const page = StudioData.clonePage(currentPage()); page.blocks = []; page.name = 'Design ' + (doc.pages.length + 1); doc.pages.push(page); pageId = page.id; selected = []; commit(); fit(); };
-  $('btn-layer-group').onclick = () => { if (!doc) return; const group = StudioLayers.createGroupFromBlocks(currentPage(), selected, StudioData.createBlock); if (group) { selected = [group.id]; commit(); } };
-  $('btn-layer-ungroup').onclick = () => { if (doc) { selected = StudioData.ungroupBlocks(currentPage(), selected); commit(); } };
-  $('btn-duplicate').onclick = duplicate; $('btn-undo').onclick = () => undo(-1); $('btn-redo').onclick = () => undo(1);
-  $('btn-fit').onclick = fit; $('btn-zoom-in').onclick = () => setZoom(zoom * 1.2); $('btn-zoom-out').onclick = () => setZoom(zoom / 1.2);
-  $('btn-export').onclick = event => { event.stopPropagation(); const open = $('download-menu').hidden; $('download-menu').hidden = !open; $('btn-export').setAttribute('aria-expanded', String(open)); $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); };
-  document.querySelectorAll('[data-export]').forEach(button => button.onclick = () => exportDesign(button.dataset.export));
-  $('download-menu').addEventListener('keydown', event => {
-    if (!event.target.closest('input,select,textarea') && ['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); const items = [...$('download-menu').querySelectorAll('button')].filter(button => button.offsetParent !== null); const index = items.indexOf(document.activeElement); items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+  $('btn-add-heading').onclick = /** Compute $.onclick. Returns the result of insert. */ () => insert('headline'); $('btn-add-text').onclick = /** Compute $.onclick. Returns the result of insert. */ () => insert('body'); $('btn-add-shape').onclick = /** Compute $.onclick. Returns the result of insert. */ () => insert('shape');
+  $('btn-add-image').onclick = /** Compute $.onclick. */ () => { if (!doc) showNew(); else $('image-upload').click(); };
+  $('image-upload').onchange = /** Compute $.onchange. */ event => { upload(event.target.files[0]); event.target.value = ''; };
+  $('btn-add-page').onclick = /** Compute $.onclick. */ () => { if (!doc) { showNew(); return; } const page = StudioData.clonePage(currentPage()); page.blocks = []; page.name = 'Design ' + (doc.pages.length + 1); doc.pages.push(page); pageId = page.id; selected = []; commit(); fit(); };
+  $('btn-layer-group').onclick = /** Compute $.onclick. */ () => { if (!doc) return; const group = StudioLayers.createGroupFromBlocks(currentPage(), selected, StudioData.createBlock); if (group) { selected = [group.id]; commit(); } };
+  $('btn-layer-ungroup').onclick = /** Compute $.onclick. */ () => { if (doc) { selected = StudioData.ungroupBlocks(currentPage(), selected); commit(); } };
+  $('btn-duplicate').onclick = duplicate; $('btn-undo').onclick = /** Compute $.onclick. Returns the result of undo. */ () => undo(-1); $('btn-redo').onclick = /** Compute $.onclick. Returns the result of undo. */ () => undo(1);
+  $('btn-fit').onclick = fit; $('btn-zoom-in').onclick = /** Compute $.onclick. Returns the result of setZoom. */ () => setZoom(zoom * 1.2); $('btn-zoom-out').onclick = /** Compute $.onclick. Returns the result of setZoom. */ () => setZoom(zoom / 1.2);
+  $('btn-export').onclick = /** Compute $.onclick. */ event => { event.stopPropagation(); const open = $('download-menu').hidden; $('download-menu').hidden = !open; $('btn-export').setAttribute('aria-expanded', String(open)); $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); };
+  document.querySelectorAll('[data-export]').forEach(/** Update button.onclick from document.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of exportDesign. */ () => exportDesign(button.dataset.export));
+  $('download-menu').addEventListener('keydown', /** Handle keydown for $; run event.target.closest and includes. */ event => {
+    if (!event.target.closest('input,select,textarea') && ['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); event.stopPropagation(); const items = [...$('download-menu').querySelectorAll('button')].filter(/** Complete filter. */ button => button.offsetParent !== null); const index = items.indexOf(document.activeElement); items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
   });
-  document.addEventListener('click', event => { if (!event.target.closest('.download-wrap')) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); } });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('download-menu').hidden) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); $('btn-export').focus(); } });
-  $('doc-title').onchange = () => { if (doc) scheduleSave(); };
-  document.addEventListener('keydown', event => {
+  document.addEventListener('click', /** Handle click for document; run event.target.closest and $. */ event => { if (!event.target.closest('.download-wrap')) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', /** Handle keydown for document; run $ and $.setAttribute. */ event => { if (event.key === 'Escape' && !$('download-menu').hidden) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); $('btn-export').focus(); } });
+  $('doc-title').onchange = /** Compute $.onchange. */ () => { if (doc) scheduleSave(); };
+  document.addEventListener('keydown', /** Handle keydown for document; run event.target.closest and document.querySelector. */ event => {
     if (event.defaultPrevented || event.target.closest('[role=menu]') || event.target.closest('dialog') || document.querySelector('dialog[open]')) return;
     const typing = event.target.closest('input,textarea,select,[contenteditable=true]');
     if (typing) return;
@@ -522,38 +568,39 @@
     if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); remove(); return; }
     if (doc && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
       event.preventDefault(); const amount = event.shiftKey ? 10 : 1;
-      StudioLayers.descendants(currentPage(), selected).forEach(block => { if (StudioLayers.layerState(currentPage(), block).locked) return; block.x += event.key === 'ArrowRight' ? amount : event.key === 'ArrowLeft' ? -amount : 0; block.y += event.key === 'ArrowDown' ? amount : event.key === 'ArrowUp' ? -amount : 0; }); commit();
+      StudioLayers.descendants(currentPage(), selected).forEach(/** Update block.x, block.y from StudioLayers.descendants. */ block => { if (StudioLayers.layerState(currentPage(), block).locked) return; block.x += event.key === 'ArrowRight' ? amount : event.key === 'ArrowLeft' ? -amount : 0; block.y += event.key === 'ArrowDown' ? amount : event.key === 'ArrowUp' ? -amount : 0; }); commit();
     }
   });
-  $('btn-close-properties').onclick = () => { selected = []; render(); };
-  $('format-badge').onclick = () => showPanel('resize');
-  $('resize-presets').innerHTML = Object.entries(StudioCatalog.FORMATS).map(([id, format]) => '<button data-resize="' + id + '"><span>' + esc(format.label) + '</span><small>' + format.width + ' × ' + format.height + '</small></button>').join('');
-  $('resize-presets').querySelectorAll('button').forEach(button => button.onclick = () => { const format = StudioCatalog.FORMATS[button.dataset.resize]; resizeCanvas(format.width, format.height); });
-  $('canvas-background').onchange = event => { if (!doc) return; currentPage().background = event.target.value; commit(); };
-  $('btn-resize').onclick = () => resizeCanvas(Number($('resize-width').value), Number($('resize-height').value));
-  document.querySelectorAll('[data-shape]').forEach(button => button.onclick = () => {
+  $('btn-close-properties').onclick = /** Compute $.onclick. */ () => { selected = []; render(); };
+  $('format-badge').onclick = /** Compute $.onclick. Returns the result of showPanel. */ () => showPanel('resize');
+  $('resize-presets').innerHTML = Object.entries(StudioCatalog.FORMATS).map(/** Complete Object.entries.map; run esc. */ ([id, format]) => '<button data-resize="' + id + '"><span>' + esc(format.label) + '</span><small>' + format.width + ' × ' + format.height + '</small></button>').join('');
+  $('resize-presets').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { const format = StudioCatalog.FORMATS[button.dataset.resize]; resizeCanvas(format.width, format.height); });
+  $('canvas-background').onchange = /** Compute $.onchange. */ event => { if (!doc) return; currentPage().background = event.target.value; commit(); };
+  $('btn-resize').onclick = /** Compute $.onclick. Returns the result of resizeCanvas. */ () => resizeCanvas(Number($('resize-width').value), Number($('resize-height').value));
+  document.querySelectorAll('[data-shape]').forEach(/** Update button.onclick from document.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => {
     if (!doc) { showNew(); return; }
     const block = StudioData.createBlock('shape', { shapeKind: button.dataset.shape, x: 60, y: 60, width: 220, height: button.dataset.shape === 'line' ? 8 : 220, fill: '#bfa8e8', stroke: button.dataset.shape === 'line' ? '#7253c9' : 'transparent', strokeWidth: button.dataset.shape === 'line' ? 3 : 0, zIndex: StudioData.nextZIndex(currentPage()) });
     currentPage().blocks.push(block); selected = [block.id]; commit();
   });
-  ['brand-name','brand-color','brand-font'].forEach(id => { $(id).onchange = () => { if (!doc) { status('Create or open a design to save your brand.'); return; } doc.brand = Object.assign({}, doc.brand, { name: $('brand-name').value, color: $('brand-color').value, font: $('brand-font').value }); commit(); }; });
-  $('btn-brand-apply').onclick = () => {
+  ['brand-name','brand-color','brand-font'].forEach(/** Update $.onchange from the current entry. */ id => { $(id).onchange = /** Compute $.onchange. */ () => { if (!doc) { status('Create or open a design to save your brand.'); return; } doc.brand = Object.assign({}, doc.brand, { name: $('brand-name').value, color: $('brand-color').value, font: $('brand-font').value }); commit(); }; });
+  $('btn-brand-apply').onclick = /** Compute $.onclick. */ () => {
     const block = selectedBlock(); if (!block) { status('Select a text or shape layer to apply your brand.'); return; }
     const brand = doc.brand || {};
     if (textBlock(block) || block.menuTable) patch({ color: brand.color || '#7253c9', fontFamily: brand.font || 'Arial, sans-serif' });
     else if (['shape','divider'].includes(block.type)) patch({ fill: brand.color || '#7253c9' });
     else status('Brand colors apply to text and shapes.');
   };
-  $('btn-profile').onclick = event => { event.stopPropagation(); $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); const open = $('profile-menu').hidden; $('profile-menu').hidden = !open; $('btn-profile').setAttribute('aria-expanded', String(open)); };
-  document.addEventListener('click', event => { if (!event.target.closest('.profile-wrap')) { $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); } });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('profile-menu').hidden) { $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); $('btn-profile').focus(); } });
-  if (token) request('/auth/me').then(response => response.json()).then(result => {
+  $('btn-profile').onclick = /** Compute $.onclick. */ event => { event.stopPropagation(); $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); const open = $('profile-menu').hidden; $('profile-menu').hidden = !open; $('btn-profile').setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', /** Handle click for document; run event.target.closest and $. */ event => { if (!event.target.closest('.profile-wrap')) { $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', /** Handle keydown for document; run $ and $.setAttribute. */ event => { if (event.key === 'Escape' && !$('profile-menu').hidden) { $('profile-menu').hidden = true; $('btn-profile').setAttribute('aria-expanded', 'false'); $('btn-profile').focus(); } });
+  if (token) request('/auth/me').then(/** Decode the response JSON. */ response => response.json()).then(/** Continue the studio workflow after completion. */ result => {
     const user = result.user; if (!user) return;
     $('profile-name').textContent = user.name || user.email || 'Your account';
-    $('btn-profile').textContent = (user.name || user.email || '?').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+    $('btn-profile').textContent = (user.name || user.email || '?').trim().split(/\s+/).slice(0, 2).map(/** Select word. */ word => word[0]).join('').toUpperCase();
     if (user.avatar_url) { const image = new Image(); image.alt = ''; image.src = user.avatar_url; $('btn-profile').replaceChildren(image); }
-  }).catch(() => {});
-  window.addEventListener('beforeunload', event => { rememberDraft(); if (dirty && draftStorageFailed) { event.preventDefault(); event.returnValue = ''; } });
+  }).catch(/** Ignore this rejected optional operation. */ () => {});
+  window.addEventListener('beforeunload', /** Handle beforeunload for window; run rememberDraft and event.preventDefault. */ event => { rememberDraft(); if (dirty && draftStorageFailed) { event.preventDefault(); event.returnValue = ''; } });
+  /** Save copy. Returns previous. May navigate the current page. */
   async function saveCopy() {
     if (!doc) return;
     const name = ($('doc-title').value || 'Design') + ' · recovered copy';
@@ -566,12 +613,14 @@
     status('Recovered copy saved. The original file was preserved.');
     return previous;
   }
+  /** Replace document. */
   function replaceDocument(next) {
     flushActiveText();
     if (!next || !Array.isArray(next.pages) || !next.pages.length) throw new Error('This backup has no design pages.');
     doc = StudioData.normalizeDocument(JSON.parse(JSON.stringify(next))); doc.product = 'studio';
     pageId = doc.pages[0].id; selected = []; commit(); fit();
   }
+  /** Compute recover draft. */
   async function recoverDraft() {
     let draft; try { draft = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null'); } catch (_) {}
     if (!draft || !draft.doc) { status('No local recovery draft for this file.'); return; }
@@ -580,16 +629,18 @@
     replaceDocument(draft.doc); $('doc-title').value = draft.name || $('doc-title').value;
     if (conflicted && workbench) workbench.conflict();
   }
+  /** Create from workflow. Returns id from result.file. May navigate the current page. */
   async function createFromWorkflow(data,name) {
     if(!token)throw new Error('Sign in from the dashboard to save a campaign.');
     if(dirty&&!await save())throw new Error('Finish saving the current design before creating another.');
     const result=await(await request('/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'studio',name:name||'Campaign',data})})).json();
     location.hash='file='+encodeURIComponent(result.file.id);await load(result.file.id,{serverOnly:true});return result.file.id;
   }
-  workbench = StudioWorkbench.mount({ document: () => doc, page: currentPage, selection: () => currentPage() ? currentPage().blocks.filter(block => selected.includes(block.id)) : [], ids: () => selected.slice(), fileId: () => fileId, status, request, patch, commit, render, fit, save, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: () => zoom, setZoom,
-    select: (ids, id) => { if (id) pageId = id; selected = ids; },
-    reloadServer: () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
+  workbench = StudioWorkbench.mount({ document: /** Compute document. Returns doc. */ () => doc, page: currentPage, selection: /** Compute selection. Returns the value selected by the condition. */ () => currentPage() ? currentPage().blocks.filter(/** Check membership in selected. */ block => selected.includes(block.id)) : [], ids: /** Compute ids. Returns the result of selected.slice. */ () => selected.slice(), fileId: /** Compute file id. Returns file id. */ () => fileId, status, request, patch, commit, render, fit, save, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: /** Compute zoom. Returns zoom. */ () => zoom, setZoom,
+    select: /** Select ids and id. */ (ids, id) => { if (id) pageId = id; selected = ids; },
+    reloadServer: /** Compute reload server. Returns the result of load. */ () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });
+  /** Synchronize shell controls. */
   function syncShellControls() {
     const body = document.querySelector('.studio-body');
     const collapsed = body.classList.contains('panel-collapsed') || body.classList.contains('focus-mode');
@@ -602,35 +653,35 @@
     $('btn-focus-canvas').setAttribute('aria-pressed', String(focused));
     $('btn-focus-canvas').setAttribute('aria-label', focused ? 'Exit focus mode' : 'Enter focus mode');
   }
-  $('btn-toggle-panel').onclick = () => {
+  $('btn-toggle-panel').onclick = /** Compute $.onclick. */ () => {
     const body = document.querySelector('.studio-body');
     if (body.classList.contains('focus-mode')) { body.classList.remove('focus-mode', 'panel-collapsed'); }
     else body.classList.toggle('panel-collapsed');
     syncShellControls(); requestAnimationFrame(fit);
   };
-  $('btn-toggle-properties').onclick = () => {
+  $('btn-toggle-properties').onclick = /** Compute $.onclick. */ () => {
     document.querySelector('.studio-body').classList.toggle('properties-open'); syncShellControls();
   };
-  $('btn-focus-canvas').onclick = () => {
+  $('btn-focus-canvas').onclick = /** Compute $.onclick. */ () => {
     document.querySelector('.studio-body').classList.toggle('focus-mode');
     syncShellControls(); requestAnimationFrame(fit);
   };
-  document.querySelectorAll('.studio-sidebar .panel-heading').forEach(heading => {
+  document.querySelectorAll('.studio-sidebar .panel-heading').forEach(/** Update close.className, close.textContent, close.title from document.querySelectorAll. */ heading => {
     const close = document.createElement('button');
     close.className = 'icon-button panel-close'; close.textContent = '×';
     close.setAttribute('aria-label', 'Close tool panel'); close.title = 'Close panel';
-    close.onclick = () => { document.querySelector('.studio-body').classList.add('panel-collapsed'); syncShellControls(); $('btn-toggle-panel').focus(); requestAnimationFrame(fit); };
+    close.onclick = /** Compute close.onclick. */ () => { document.querySelector('.studio-body').classList.add('panel-collapsed'); syncShellControls(); $('btn-toggle-panel').focus(); requestAnimationFrame(fit); };
     heading.appendChild(close);
   });
   // Keep creation tools together and document management at the foot of the rail.
   const rail = document.querySelector('.studio-rail');
-  ['templates','text','elements','library','uploads','brand','layers','resize','history'].forEach(tab => {
+  ['templates','text','elements','library','uploads','brand','layers','resize','history'].forEach(/** Apply rail.querySelector and rail.appendChild to this entry. */ tab => {
     const button = rail.querySelector('[data-tab="' + tab + '"]'); if (button) rail.appendChild(button);
   });
   syncShellControls();
   window.addEventListener('pagehide',flushActiveText);
   window.addEventListener('beforeunload',flushActiveText);
-  window.addEventListener('online', () => { if (dirty && !conflicted) save(); });
+  window.addEventListener('online', /** Handle online for window; run save. */ () => { if (dirty && !conflicted) save(); });
   templates(); render(); loadPublishedTemplates();
   const match = location.hash.match(/file=([^&]+)/); if (match) load(decodeURIComponent(match[1]));
 })();

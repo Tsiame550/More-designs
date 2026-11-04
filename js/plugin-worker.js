@@ -36,6 +36,7 @@
 const _pending = new Map();
 let   _callSeq = 0;
 
+/** Compute next call id. */
 function _nextCallId() {
   return ++_callSeq;
 }
@@ -45,12 +46,12 @@ function _nextCallId() {
  * Returns a Promise that resolves when the main thread posts { type:'result', callId }.
  */
 function _call(method, args) {
-  return new Promise((resolve, reject) => {
+  return new Promise(/** Connect completion and rejection for the call promise. */ (resolve, reject) => {
     const callId = _nextCallId();
     _pending.set(callId, { resolve, reject });
     self.postMessage({ type: 'call', callId, method, args });
     // Timeout safety: reject after 10 s to avoid hung plugins
-    setTimeout(() => {
+    setTimeout(/** Defer _pending.delete and reject until this scheduled callback. */ () => {
       if (_pending.has(callId)) {
         _pending.delete(callId);
         reject(new Error(`more.${method}() timed out`));
@@ -67,9 +68,11 @@ const _eventListeners = {}; // { 'selectionchange': [fn, ...] }
 // Sync-looking calls (createRect etc.) are actually async under the hood —
 // plugin authors use async/await or the proxy handles thenable chaining.
 
+/** Compute buildmore proxy. Returns more. */
 function _buildmoreProxy(permissions) {
 
   // Helper: throw if permission not granted
+  /** Check perm. */
   function _check(perm) {
     if (!permissions.includes(perm)) {
       throw new Error(`Permission '${perm}' not granted for this plugin. Declare it in your manifest.`);
@@ -78,32 +81,32 @@ function _buildmoreProxy(permissions) {
 
   // ── UI sub-object ────────────────────────────────────────────────────────
   const ui = {
-    show(htmlOrUrl, opts = {}) {
+    /** Show html or url and input. Returns undefined. */ show(htmlOrUrl, opts = {}) {
       _check('ui');
       const callId = _nextCallId();
       // Fire-and-forget — no result needed
       self.postMessage({ type: 'ui', callId, action: 'show', payload: { htmlOrUrl, opts } });
       return undefined;
     },
-    postMessage(msg) {
+    /** Compute post message. */ postMessage(msg) {
       const callId = _nextCallId();
       self.postMessage({ type: 'ui', callId, action: 'postMessage', payload: { msg } });
     },
-    hide() {
+    /** Hide the supplied value. */ hide() {
       const callId = _nextCallId();
       self.postMessage({ type: 'ui', callId, action: 'hide', payload: {} });
     },
-    close() {
+    /** Close the supplied value. */ close() {
       const callId = _nextCallId();
       self.postMessage({ type: 'ui', callId, action: 'close', payload: {} });
     },
-    resize(w, h) {
+    /** Resize w and h. */ resize(w, h) {
       const callId = _nextCallId();
       self.postMessage({ type: 'ui', callId, action: 'resize', payload: { w, h } });
     },
     // onmessage setter: plugin sets more.ui.onmessage = fn
     // We store the fn; main thread posts { type:'ui', action:'message', payload }
-    set onmessage(fn) {
+    /** Compute onmessage. */ set onmessage(fn) {
       _uiOnMessage = fn;
     },
   };
@@ -112,96 +115,96 @@ function _buildmoreProxy(permissions) {
 
   // ── Viewport sub-object ──────────────────────────────────────────────────
   const viewport = {
-    get zoom()    { return _call('viewport.getZoom', []); },
-    set zoom(v)   { _call('viewport.setZoom', [v]); },
-    scrollToNode(id) { return _call('viewport.scrollToNode', [id]); },
-    center(id)       { return _call('viewport.scrollToNode', [id]); },
+    /** Compute zoom. Returns the result of _call. */ get zoom()    { return _call('viewport.getZoom', []); },
+    /** Compute zoom. */ set zoom(v)   { _call('viewport.setZoom', [v]); },
+    /** Compute scroll to node. Returns the result of _call. */ scrollToNode(id) { return _call('viewport.scrollToNode', [id]); },
+    /** Compute center. Returns the result of _call. */ center(id)       { return _call('viewport.scrollToNode', [id]); },
   };
 
   // ── Plugin-scoped persistence (main thread localStorage) ─────────────────
   const storage = {
-    get(key)       { return _call('storage.get', [key]); },
-    set(key, value){ return _call('storage.set', [key, value]); },
+    /** Read key. Returns the result of _call. */ get(key)       { return _call('storage.get', [key]); },
+    /** Set key and value. Returns the result of _call. */ set(key, value){ return _call('storage.set', [key, value]); },
   };
 
   // ── Main more object ────────────────────────────────────────────────────
   const more = {
     // ── Identity ─────────────────────────────────────────────────────────
-    get pluginId() { return _currentPluginId; },
+    /** Compute plugin id. Returns current plugin id. */ get pluginId() { return _currentPluginId; },
 
     // ── Queries ──────────────────────────────────────────────────────────
-    getElements()        { _check('read');  return _call('getElements',  []); },
-    getSelected()        { _check('read');  return _call('getSelected',  []); },
-    getSelection()       { _check('read');  return _call('getSelection', []); },
-    getNodeById(id)      { _check('read');  return _call('getNodeById',  [id]); },
-    findAll(pred)        {
+    /** Read elements. Returns the result of _call. */ getElements()        { _check('read');  return _call('getElements',  []); },
+    /** Read selected. Returns the result of _call. */ getSelected()        { _check('read');  return _call('getSelected',  []); },
+    /** Read selection. Returns the result of _call. */ getSelection()       { _check('read');  return _call('getSelection', []); },
+    /** Read node by id. Returns the result of _call. */ getNodeById(id)      { _check('read');  return _call('getNodeById',  [id]); },
+    /** Find all. Returns the result of _call.then. */ findAll(pred)        {
       _check('read');
       // Predicates are functions — can't serialise. Send elements back, filter in worker.
-      return _call('getElements', []).then(els =>
-        (Array.isArray(els) ? els : Object.values(els)).filter(el => { try { return pred(el); } catch(e) { return false; } })
+      return _call('getElements', []).then(/** Keep matching collection entries. */ els =>
+        (Array.isArray(els) ? els : Object.values(els)).filter(/** Report a negative match. */ el => { try { return pred(el); } catch(e) { return false; } })
       );
     },
-    findOne(pred)        {
+    /** Find one. Returns the result of more.findAll.then. */ findOne(pred)        {
       _check('read');
-      return more.findAll(pred).then(arr => arr[0] || null);
+      return more.findAll(pred).then(/** Continue the buildmore proxy workflow after completion. */ arr => arr[0] || null);
     },
-    getParent(id)        { _check('read');  return _call('getParent',    [id]); },
-    getLayerOrder()      { _check('read');  return _call('getLayerOrder',[]); },
-    get currentPage()    { return _call('currentPage',   []); },
-    get pages()          { return _call('pages',         []); },
-    createPage(name)     { _check('write'); return _call('createPage',  [name]); },
-    deletePage(id)       { _check('write'); return _call('deletePage',  [id]); },
-    renamePage(id, name) { _check('write'); return _call('renamePage',  [id, name]); },
-    switchPage(id)       { _check('write'); return _call('switchPage',  [id]); },
-    get frameWidth()     { return _call('frameWidth',    []); },
-    get frameHeight()    { return _call('frameHeight',   []); },
+    /** Read parent. Returns the result of _call. */ getParent(id)        { _check('read');  return _call('getParent',    [id]); },
+    /** Read layer order. Returns the result of _call. */ getLayerOrder()      { _check('read');  return _call('getLayerOrder',[]); },
+    /** Compute current page. Returns the result of _call. */ get currentPage()    { return _call('currentPage',   []); },
+    /** Compute pages. Returns the result of _call. */ get pages()          { return _call('pages',         []); },
+    /** Create page. Returns the result of _call. */ createPage(name)     { _check('write'); return _call('createPage',  [name]); },
+    /** Delete page. Returns the result of _call. */ deletePage(id)       { _check('write'); return _call('deletePage',  [id]); },
+    /** Compute rename page. Returns the result of _call. */ renamePage(id, name) { _check('write'); return _call('renamePage',  [id, name]); },
+    /** Compute switch page. Returns the result of _call. */ switchPage(id)       { _check('write'); return _call('switchPage',  [id]); },
+    /** Compute frame width. Returns the result of _call. */ get frameWidth()     { return _call('frameWidth',    []); },
+    /** Compute frame height. Returns the result of _call. */ get frameHeight()    { return _call('frameHeight',   []); },
 
     // ── Element creation ─────────────────────────────────────────────────
-    createRect(props)      { _check('write'); return _call('createRect',      [props]); },
-    createFrame(props)     { _check('write'); return _call('createFrame',     [props]); },
-    createEllipse(props)   { _check('write'); return _call('createEllipse',   [props]); },
-    createText(props)      { _check('write'); return _call('createText',      [props]); },
-    createLine(props)      { _check('write'); return _call('createLine',      [props]); },
-    createPolygon(props)   { _check('write'); return _call('createPolygon',   [props]); },
-    createVector(props)    { _check('write'); return _call('createVector',    [props]); },
-    createComponent(props) { _check('write'); return _call('createComponent', [props]); },
-    createInstance(id, p)  { _check('write'); return _call('createInstance',  [id, p]); },
-    createGroup(ids)       { _check('write'); return _call('createGroup',     [ids]); },
+    /** Create rect. Returns the result of _call. */ createRect(props)      { _check('write'); return _call('createRect',      [props]); },
+    /** Create frame. Returns the result of _call. */ createFrame(props)     { _check('write'); return _call('createFrame',     [props]); },
+    /** Create ellipse. Returns the result of _call. */ createEllipse(props)   { _check('write'); return _call('createEllipse',   [props]); },
+    /** Create text. Returns the result of _call. */ createText(props)      { _check('write'); return _call('createText',      [props]); },
+    /** Create line. Returns the result of _call. */ createLine(props)      { _check('write'); return _call('createLine',      [props]); },
+    /** Create polygon. Returns the result of _call. */ createPolygon(props)   { _check('write'); return _call('createPolygon',   [props]); },
+    /** Create vector. Returns the result of _call. */ createVector(props)    { _check('write'); return _call('createVector',    [props]); },
+    /** Create component. Returns the result of _call. */ createComponent(props) { _check('write'); return _call('createComponent', [props]); },
+    /** Create instance. Returns the result of _call. */ createInstance(id, p)  { _check('write'); return _call('createInstance',  [id, p]); },
+    /** Create group. Returns the result of _call. */ createGroup(ids)       { _check('write'); return _call('createGroup',     [ids]); },
 
     // ── Mutation ─────────────────────────────────────────────────────────
-    updateElement(id, props)  { _check('write'); return _call('updateElement',  [id, props]); },
-    deleteElement(id)         { _check('write'); return _call('deleteElement',  [id]); },
-    duplicateElement(id)      { _check('write'); return _call('duplicateElement',[id]); },
-    selectElement(id)         { _check('write'); return _call('selectElement',  [id]); },
-    setSelection(ids)         { _check('write'); return _call('setSelection',   [ids]); },
-    clearSelection()          { _check('write'); return _call('clearSelection', []); },
+    /** Update element. Returns the result of _call. */ updateElement(id, props)  { _check('write'); return _call('updateElement',  [id, props]); },
+    /** Delete element. Returns the result of _call. */ deleteElement(id)         { _check('write'); return _call('deleteElement',  [id]); },
+    /** Duplicate element. Returns the result of _call. */ duplicateElement(id)      { _check('write'); return _call('duplicateElement',[id]); },
+    /** Select element. Returns the result of _call. */ selectElement(id)         { _check('write'); return _call('selectElement',  [id]); },
+    /** Set selection. Returns the result of _call. */ setSelection(ids)         { _check('write'); return _call('setSelection',   [ids]); },
+    /** Clear selection. Returns the result of _call. */ clearSelection()          { _check('write'); return _call('clearSelection', []); },
 
     // ── Layer ordering ────────────────────────────────────────────────────
-    bringForward(id) { _check('write'); return _call('bringForward', [id]); },
-    sendBackward(id) { _check('write'); return _call('sendBackward', [id]); },
-    bringToFront(id) { _check('write'); return _call('bringToFront', [id]); },
-    sendToBack(id)   { _check('write'); return _call('sendToBack',   [id]); },
+    /** Compute bring forward. Returns the result of _call. */ bringForward(id) { _check('write'); return _call('bringForward', [id]); },
+    /** Send backward. Returns the result of _call. */ sendBackward(id) { _check('write'); return _call('sendBackward', [id]); },
+    /** Compute bring to front. Returns the result of _call. */ bringToFront(id) { _check('write'); return _call('bringToFront', [id]); },
+    /** Send to back. Returns the result of _call. */ sendToBack(id)   { _check('write'); return _call('sendToBack',   [id]); },
 
     // ── Variables ─────────────────────────────────────────────────────────
-    getVariables()           { _check('read');  return _call('getVariables',           []); },
-    addVariable(v)           { _check('write'); return _call('addVariable',            [v]); },
-    updateVariable(id, p)    { _check('write'); return _call('updateVariable',         [id, p]); },
-    deleteVariable(id)       { _check('write'); return _call('deleteVariable',         [id]); },
-    getVariableCollections() { _check('read');  return _call('getVariableCollections', []); },
+    /** Read variables. Returns the result of _call. */ getVariables()           { _check('read');  return _call('getVariables',           []); },
+    /** Add variable. Returns the result of _call. */ addVariable(v)           { _check('write'); return _call('addVariable',            [v]); },
+    /** Update variable. Returns the result of _call. */ updateVariable(id, p)    { _check('write'); return _call('updateVariable',         [id, p]); },
+    /** Delete variable. Returns the result of _call. */ deleteVariable(id)       { _check('write'); return _call('deleteVariable',         [id]); },
+    /** Read variable collections. Returns the result of _call. */ getVariableCollections() { _check('read');  return _call('getVariableCollections', []); },
 
     // ── Assets ────────────────────────────────────────────────────────────
-    getAssets()            { _check('read');  return _call('getAssets',   []); },
-    uploadAsset(asset)     { _check('write'); return _call('uploadAsset', [asset]); },
+    /** Read assets. Returns the result of _call. */ getAssets()            { _check('read');  return _call('getAssets',   []); },
+    /** Upload asset. Returns the result of _call. */ uploadAsset(asset)     { _check('write'); return _call('uploadAsset', [asset]); },
 
     // ── Export / codegen ─────────────────────────────────────────────────
-    exportNode(id, fmt)  { _check('export'); return _call('exportNode',    [id, fmt]); },
-    generateHTML(id)     { _check('read');   return _call('generateHTML',  [id]); },
-    generateCSS(id)      { _check('read');   return _call('generateCSS',   [id]); },
+    /** Export node. Returns the result of _call. */ exportNode(id, fmt)  { _check('export'); return _call('exportNode',    [id, fmt]); },
+    /** Generate html. Returns the result of _call. */ generateHTML(id)     { _check('read');   return _call('generateHTML',  [id]); },
+    /** Generate css. Returns the result of _call. */ generateCSS(id)      { _check('read');   return _call('generateCSS',   [id]); },
 
     // ── Network (gated) ───────────────────────────────────────────────────
     // Plugins must declare 'network' permission. Requests are proxied through
     // the main thread which enforces an allowlist and blocks credentials.
-    fetch(url, opts = {}) {
+    /** Fetch url and input. Returns the result of _call. */ fetch(url, opts = {}) {
       _check('network');
       // Strip credentials before proxying
       const safeOpts = { ...opts };
@@ -211,32 +214,32 @@ function _buildmoreProxy(permissions) {
     },
 
     // ── History ──────────────────────────────────────────────────────────
-    undo() { _check('write'); return _call('undo', []); },
-    redo() { _check('write'); return _call('redo', []); },
+    /** Compute undo. Returns the result of _call. */ undo() { _check('write'); return _call('undo', []); },
+    /** Compute redo. Returns the result of _call. */ redo() { _check('write'); return _call('redo', []); },
 
     // ── Notify / close ───────────────────────────────────────────────────
-    notify(msg, opts = {}) {
+    /** Notify msg and input. */ notify(msg, opts = {}) {
       const callId = _nextCallId();
       self.postMessage({ type: 'notify', callId, msg: String(msg), opts });
     },
-    closePlugin(msg) {
+    /** Close plugin. */ closePlugin(msg) {
       if (msg) more.notify(msg);
       self.postMessage({ type: 'ui', callId: _nextCallId(), action: 'close', payload: {} });
       self.postMessage({ type: 'done', pluginId: _currentPluginId });
     },
 
     // ── Events ───────────────────────────────────────────────────────────
-    on(event, fn) {
+    /** Handle event and fn. */ on(event, fn) {
       if (!_eventListeners[event]) {
         _eventListeners[event] = [];
         self.postMessage({ type: 'event-subscribe', event });
       }
       _eventListeners[event].push(fn);
-      return () => more.off(event, fn);
+      return /** Compute off. */ () => more.off(event, fn);
     },
-    off(event, fn) {
+    /** Compute off. */ off(event, fn) {
       if (!_eventListeners[event]) return;
-      _eventListeners[event] = _eventListeners[event].filter(f => f !== fn);
+      _eventListeners[event] = _eventListeners[event].filter(/** Exclude matching f and fn. */ f => f !== fn);
       if (_eventListeners[event].length === 0) {
         delete _eventListeners[event];
         self.postMessage({ type: 'event-unsubscribe', event });
@@ -249,11 +252,11 @@ function _buildmoreProxy(permissions) {
     storage,
 
     // ── v1 compat ────────────────────────────────────────────────────────
-    toast(msg) { more.notify(msg); },
-    generateId() { return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6); },
+    /** Compute toast. */ toast(msg) { more.notify(msg); },
+    /** Generate id. */ generateId() { return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6); },
 
     // Internal: expose ui message handler so message dispatch can call it
-    _getUIOnMessage() { return _uiOnMessage; },
+    /** Read ui on message. Returns ui on message. */ _getUIOnMessage() { return _uiOnMessage; },
   };
 
   return more;
@@ -264,7 +267,7 @@ let _currentPluginId  = null;
 let _currentmore    = null;
 
 // ── Message handler ───────────────────────────────────────────────────────────
-self.onmessage = function(e) {
+self.onmessage = /** Compute self.onmessage. */ function(e) {
   const msg = e.data;
   if (!msg || !msg.type) return;
 
@@ -282,9 +285,9 @@ self.onmessage = function(e) {
         const sandbox = {
           more: _currentmore,
           console: {
-            log:   (...a) => self.postMessage({ type: 'log',   level: 'log',   args: a.map(String) }),
-            warn:  (...a) => self.postMessage({ type: 'log',   level: 'warn',  args: a.map(String) }),
-            error: (...a) => self.postMessage({ type: 'log',   level: 'error', args: a.map(String) }),
+            log:   /** Compute log. Returns the result of self.postMessage. */ (...a) => self.postMessage({ type: 'log',   level: 'log',   args: a.map(String) }),
+            warn:  /** Compute warn. Returns the result of self.postMessage. */ (...a) => self.postMessage({ type: 'log',   level: 'warn',  args: a.map(String) }),
+            error: /** Compute error. Returns the result of self.postMessage. */ (...a) => self.postMessage({ type: 'log',   level: 'error', args: a.map(String) }),
           },
           // Allow plugins to use Promise and async/await
           Promise,
@@ -346,7 +349,7 @@ self.onmessage = function(e) {
     case 'event': {
       const { event, data } = msg;
       const listeners = _eventListeners[event] || [];
-      listeners.forEach(fn => {
+      listeners.forEach(/** Apply fn and self.postMessage to this entry. */ fn => {
         try { fn(data); } catch(err) {
           self.postMessage({ type: 'log', level: 'error',
             args: [`[Plugin event handler error] ${event}: ${err.message}`] });
@@ -370,7 +373,7 @@ self.onmessage = function(e) {
     // ── Terminate cleanly ──────────────────────────────────────────────────
     case 'terminate': {
       // Reject all pending calls
-      _pending.forEach(({ reject }) => reject(new Error('Plugin terminated')));
+      _pending.forEach(/** Apply reject and Error to this entry. */ ({ reject }) => reject(new Error('Plugin terminated')));
       _pending.clear();
       self.close();
       break;

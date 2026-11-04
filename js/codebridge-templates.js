@@ -1,7 +1,7 @@
 /* codebridge-templates.js — Starter projects for Codebridge.
  * Every template is complete, working code and stays diagnostics-clean in CI
  * (see scripts/test-codebridge.js). */
-(function (global) {
+(/** Initialize the codebridge templates module in its private scope. */ function (global) {
   'use strict';
 
   const TEMPLATES = [

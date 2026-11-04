@@ -10,6 +10,7 @@ const { Pool } = require('pg');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
+/** Compute run. Accesses database state. */
 async function run(sql, label) {
   try {
     await pool.query(sql);
@@ -23,6 +24,7 @@ async function run(sql, label) {
   }
 }
 
+/** Migrate the supplied value. Accesses database state. */
 async function migrate() {
   console.log('Running announcements schema migration...\n');
 
@@ -45,7 +47,7 @@ async function migrate() {
   await pool.end();
 }
 
-migrate().catch(err => {
+migrate().catch(/** Handle a rejected migrate announcements columns operation; run process.exit. */ err => {
   console.error('Migration failed:', err);
   process.exit(1);
 });

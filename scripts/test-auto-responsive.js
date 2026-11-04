@@ -12,15 +12,17 @@ const vm = require('vm');
 let passed = 0;
 let failed = 0;
 
+/** Check cond and msg. */
 function assert(cond, msg) {
   if (cond) { passed++; return; }
   failed++;
   console.error('FAIL:', msg);
 }
 
+/** Load the supplied value. Returns auto responsive from sandbox. Accesses filesystem data. */
 function load() {
   const src = fs.readFileSync(path.join(__dirname, '../js/auto-responsive.js'), 'utf8');
-  const sandbox = { console, document: { createElement: () => ({}) } };
+  const sandbox = { console, document: { createElement: /** Create element. Returns an object. */ () => ({}) } };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
@@ -31,6 +33,7 @@ function load() {
 const AR = load();
 assert(AR && typeof AR.computeLayout === 'function', 'AutoResponsive loads in Node sandbox');
 
+/** Compute el. Returns a merged object. */
 function el(props) {
   return Object.assign({
     type: 'rect', x: 0, y: 0, width: 100, height: 100,
@@ -38,10 +41,11 @@ function el(props) {
   }, props);
 }
 
+/** Compute doc. Returns an object containing elements, layerOrder. */
 function doc(list) {
   const elements = {};
   const layerOrder = [];
-  list.forEach((e, i) => {
+  list.forEach(/** Update elements.id from list. */ (e, i) => {
     const id = e.id || 'el' + i;
     elements[id] = Object.assign({ id }, e);
     layerOrder.push(id);
@@ -49,6 +53,7 @@ function doc(list) {
   return { elements, layerOrder };
 }
 
+/** Compute fit. Returns the result of AR.computeLayout. */
 function fit(list, targetWidth, baseWidth) {
   const d = doc(list);
   return AR.computeLayout({
@@ -71,14 +76,14 @@ const basic = fit([
   el({ id: 'card2', x: 530, y: 560, width: 380,  height: 300 }),
   el({ id: 'card3', x: 980, y: 560, width: 380,  height: 300 }),
 ], 390);
-assert(['hero', 'card1', 'card2', 'card3'].every(id => basic.map[id]), 'every visible element is repositioned');
+assert(['hero', 'card1', 'card2', 'card3'].every(/** Select basic.map.id. */ id => basic.map[id]), 'every visible element is repositioned');
 assert(basic.height > 0, 'reflow reports a content height');
 
 // ── Mobile: rows of columns stack, nothing overflows the artboard ────
 const m = basic.map;
 assert(m.card1.y + m.card1.height <= m.card2.y, 'mobile stacks card1 above card2');
 assert(m.card2.y + m.card2.height <= m.card3.y, 'mobile stacks card2 above card3');
-assert([m.card1, m.card2, m.card3].every(c => c.x + c.width <= 390), 'stacked cards stay inside the artboard');
+assert([m.card1, m.card2, m.card3].every(/** Complete every. */ c => c.x + c.width <= 390), 'stacked cards stay inside the artboard');
 assert(m.card1.width === m.card2.width && m.card2.width === m.card3.width, 'stacked cards share one column width');
 assert(m.card1.width > 300, 'stacked cards fill the content column');
 assert(m.hero.x === 0 && m.hero.width === 390, 'full-bleed hero spans the artboard edge to edge');

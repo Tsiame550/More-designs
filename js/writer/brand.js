@@ -1,9 +1,10 @@
 /**
  * writer/brand.js — Apply Spine brand kits to Writer styles / page chrome.
  */
-const WriterBrand = (() => {
+const WriterBrand = (/** Initialize the brand module in its private scope. */ () => {
   'use strict';
 
+  /** Compute pick. */
   function pick(obj, keys) {
     if (!obj) return '';
     for (let i = 0; i < keys.length; i++) {
@@ -13,6 +14,7 @@ const WriterBrand = (() => {
     return '';
   }
 
+  /** Normalize kit. Returns an object containing id, label, colors, fonts, extra. */
   function normalizeKit(kit) {
     if (!kit) return null;
     const colors = Object.assign({}, kit.colors || {});
@@ -35,6 +37,7 @@ const WriterBrand = (() => {
     };
   }
 
+  /** Ensure spine. Returns doc. */
   function ensureSpine(doc) {
     if (!doc || typeof doc !== 'object') return doc;
     if (!('brandKitId' in doc)) doc.brandKitId = null;
@@ -44,10 +47,12 @@ const WriterBrand = (() => {
     return doc;
   }
 
+  /** Compute style by id. */
   function styleById(doc, id) {
-    return (doc.styles || []).find(function (s) { return s.id === id; }) || null;
+    return (doc.styles || []).find(/** Match s.id to id. */ function (s) { return s.id === id; }) || null;
   }
 
+  /** Apply kit. */
   function applyKit(doc, rawKit, opts) {
     opts = opts || {};
     if (!doc || !rawKit) return false;
@@ -65,7 +70,7 @@ const WriterBrand = (() => {
       if (kit.fonts.body) normal.fontFamily = kit.fonts.body;
       if (!soft && kit.colors.body) normal.color = kit.colors.body;
     }
-    [h1, h2, h3].forEach(function (st) {
+    [h1, h2, h3].forEach(/** Update st.fontFamily, st.color from the current entry. */ function (st) {
       if (!st) return;
       if (kit.fonts.headline) st.fontFamily = kit.fonts.headline;
       if (!soft && kit.colors.headline) st.color = kit.colors.headline;
@@ -94,15 +99,16 @@ const WriterBrand = (() => {
 
     if (typeof moreSpine !== 'undefined') {
       if (moreSpine.recordColor) {
-        Object.keys(kit.colors).forEach(function (k) { moreSpine.recordColor(kit.colors[k]); });
+        Object.keys(kit.colors).forEach(/** Apply moreSpine.recordColor to this entry. */ function (k) { moreSpine.recordColor(kit.colors[k]); });
       }
       if (moreSpine.recordFont) {
-        Object.keys(kit.fonts).forEach(function (k) { if (kit.fonts[k]) moreSpine.recordFont(kit.fonts[k]); });
+        Object.keys(kit.fonts).forEach(/** Apply moreSpine.recordFont to this entry. */ function (k) { if (kit.fonts[k]) moreSpine.recordFont(kit.fonts[k]); });
       }
     }
     return true;
   }
 
+  /** Compute list kits. Returns an array. */
   async function listKits() {
     if (typeof moreSpine === 'undefined' || !moreSpine.listBrandKits) return [];
     try {
@@ -113,6 +119,7 @@ const WriterBrand = (() => {
     }
   }
 
+  /** Resolve kit. */
   async function resolveKit(id) {
     if (!id) return null;
     if (typeof moreSpine !== 'undefined' && moreSpine.getBrandKit) {
@@ -122,9 +129,10 @@ const WriterBrand = (() => {
       } catch (_) { /* fall through */ }
     }
     const kits = await listKits();
-    return kits.find(function (k) { return k.id === id; }) || null;
+    return kits.find(/** Match k.id to id. */ function (k) { return k.id === id; }) || null;
   }
 
+  /** Compute hydrate on open. Returns the result of applyKit. */
   async function hydrateOnOpen(doc) {
     ensureSpine(doc);
     const id = doc.brandKitId || (doc.brandKit && doc.brandKit.id) || '';
@@ -142,6 +150,7 @@ const WriterBrand = (() => {
     return applyKit(doc, kit, { soft: true });
   }
 
+  /** Track asset. */
   function trackAsset(doc, assetId) {
     ensureSpine(doc);
     if (!assetId) return;
@@ -157,22 +166,25 @@ const WriterBrand = (() => {
     return { label: p.label || (doc.brandKit && doc.brandKit.label) || 'Brand', colors: p.colors, fonts: p.fonts || {} };
   }
 
+  /** Compute norm color. Returns s. */
   function normColor(c) {
     let s = String(c || '').trim().toLowerCase();
     if (!s) return '';
     const m = s.match(/^#([0-9a-f]{3})$/);
-    if (m) s = '#' + m[1].split('').map(function (ch) { return ch + ch; }).join('');
+    if (m) s = '#' + m[1].split('').map(/** Combine ch and ch. */ function (ch) { return ch + ch; }).join('');
     const rgb = s.match(/^rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
     if (rgb) {
-      s = '#' + [rgb[1], rgb[2], rgb[3]].map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join('');
+      s = '#' + [rgb[1], rgb[2], rgb[3]].map(/** Select a bounded part of. */ function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join('');
     }
     return s;
   }
 
+  /** Compute first family. Returns the result of String.split.replace.trim. */
   function firstFamily(stack) {
     return String(stack || '').split(',')[0].replace(/["']/g, '').trim();
   }
 
+  /** Compute same family. */
   function sameFamily(a, b) {
     return firstFamily(a).toLowerCase() === firstFamily(b).toLowerCase();
   }
@@ -198,20 +210,20 @@ const WriterBrand = (() => {
   /** Google Fonts stylesheet URL for every non-system family used by the styles. */
   function googleFontsHref(doc) {
     const fams = {};
-    (doc && doc.styles || []).forEach(function (s) {
+    (doc && doc.styles || []).forEach(/** Update fams.f from the current entry. */ function (s) {
       const f = firstFamily(s && s.fontFamily);
       if (f && SYSTEM_FAMILIES.indexOf(f.toLowerCase()) < 0) fams[f] = true;
     });
     const kit = palette(doc);
     if (kit) {
-      [kit.fonts.headline, kit.fonts.body].forEach(function (st) {
+      [kit.fonts.headline, kit.fonts.body].forEach(/** Update fams.f from the current entry. */ function (st) {
         const f = firstFamily(st);
         if (f && SYSTEM_FAMILIES.indexOf(f.toLowerCase()) < 0) fams[f] = true;
       });
     }
     const names = Object.keys(fams);
     if (!names.length) return '';
-    return 'https://fonts.googleapis.com/css2?' + names.map(function (n) {
+    return 'https://fonts.googleapis.com/css2?' + names.map(/** Complete names.map; run encodeURIComponent. */ function (n) {
       return 'family=' + encodeURIComponent(n).replace(/%20/g, '+') + ':wght@400;600;700';
     }).join('&') + '&display=swap';
   }
@@ -224,27 +236,27 @@ const WriterBrand = (() => {
     const kit = palette(doc);
     if (!kit) return [];
     const okColors = {};
-    Object.keys(kit.colors).forEach(function (k) { okColors[normColor(kit.colors[k])] = true; });
-    NEUTRALS.forEach(function (c) { okColors[c] = true; });
+    Object.keys(kit.colors).forEach(/** Update okColors from Object.keys. */ function (k) { okColors[normColor(kit.colors[k])] = true; });
+    NEUTRALS.forEach(/** Update okColors.c from NEUTRALS. */ function (c) { okColors[c] = true; });
     const okFonts = [kit.fonts.headline, kit.fonts.body].filter(Boolean);
-    const fontOk = function (f) { return !f || okFonts.some(function (k) { return sameFamily(k, f); }); };
+    const fontOk = /** Compute font ok. */ function (f) { return !f || okFonts.some(/** Compute same family. */ function (k) { return sameFamily(k, f); }); };
     const hits = [];
-    (doc.styles || []).forEach(function (s) {
+    (doc.styles || []).forEach(/** Apply normColor and fontOk to this entry. */ function (s) {
       if (!s) return;
       if (s.color && !okColors[normColor(s.color)]) hits.push({ kind: 'color', where: 'style', styleId: s.id, value: s.color });
       if (s.fontFamily && !fontOk(s.fontFamily)) hits.push({ kind: 'font', where: 'style', styleId: s.id, value: s.fontFamily });
     });
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply fontOk and normColor to this entry. */ function (b) {
       if (!b) return;
       if (b.fontFamily && !fontOk(b.fontFamily)) hits.push({ kind: 'font', where: 'block', blockId: b.id, value: b.fontFamily });
       if (b.color && !okColors[normColor(b.color)]) hits.push({ kind: 'color', where: 'block', blockId: b.id, value: b.color });
-      (b.marks || []).forEach(function (m) {
+      (b.marks || []).forEach(/** Apply normColor to this entry. */ function (m) {
         if (m && m.type === 'color' && m.color && !okColors[normColor(m.color)]) {
           hits.push({ kind: 'color', where: 'mark', blockId: b.id, value: m.color });
         }
       });
       if (b.type === 'table') {
-        ['headerBg', 'borderColor', 'stripeBg', 'headerColor'].forEach(function (k) {
+        ['headerBg', 'borderColor', 'stripeBg', 'headerColor'].forEach(/** Apply normColor to this entry. */ function (k) {
           if (b[k] && !okColors[normColor(b[k])]) hits.push({ kind: 'color', where: 'table', blockId: b.id, value: b[k] });
         });
       }
@@ -264,17 +276,17 @@ const WriterBrand = (() => {
     if (!hits.length) return 0;
     applyKit(doc, { id: doc.brandKitId || (doc.brandKit && doc.brandKit.id) || '', label: kit.label, colors: kit.colors, fonts: kit.fonts }, { soft: false });
     const byId = {};
-    (doc.content || []).forEach(function (b) { if (b && b.id) byId[b.id] = b; });
-    hits.forEach(function (h) {
+    (doc.content || []).forEach(/** Update byId from the current entry. */ function (b) { if (b && b.id) byId[b.id] = b; });
+    hits.forEach(/** Apply forEach to this entry. */ function (h) {
       const b = h.blockId ? byId[h.blockId] : null;
       if (!b) return;
       if (h.where === 'block' && h.kind === 'font') delete b.fontFamily;
       if (h.where === 'block' && h.kind === 'color') delete b.color;
       if (h.where === 'mark') {
-        (b.marks || []).forEach(function (m) { if (m && m.type === 'color' && m.color === h.value) m.color = kit.colors.accent; });
+        (b.marks || []).forEach(/** Update m.color from the current entry. */ function (m) { if (m && m.type === 'color' && m.color === h.value) m.color = kit.colors.accent; });
       }
       if (h.where === 'table') {
-        ['headerBg', 'borderColor', 'stripeBg', 'headerColor'].forEach(function (k) {
+        ['headerBg', 'borderColor', 'stripeBg', 'headerColor'].forEach(/** Update b.k from the current entry. */ function (k) {
           if (b[k] === h.value) b[k] = k === 'headerColor' ? kit.colors.headline : (k === 'headerBg' ? kit.colors.accent : kit.colors.body);
         });
       }

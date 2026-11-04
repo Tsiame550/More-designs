@@ -4,7 +4,7 @@
  * Proposals are native canvas elements or patches. Nothing is applied
  * until the designer chooses, and every apply goes through history.
  */
-const AIDesign = (function () {
+const AIDesign = (/** Initialize the ai design module in its private scope. */ function () {
   'use strict';
 
   const TYPES = { frame: 1, rect: 1, ellipse: 1, text: 1, image: 1, video: 1, 'form-input': 1, 'form-textarea': 1, 'form-checkbox': 1, 'form-button': 1 };
@@ -105,6 +105,7 @@ const AIDesign = (function () {
     },
   };
 
+  /** Compute hex lum. */
   function hexLum(hex) {
     const m = String(hex || '').trim().match(/^#([0-9a-f]{6})$/i);
     if (!m) return null;
@@ -115,6 +116,7 @@ const AIDesign = (function () {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   }
 
+  /** Compute as hex. Returns fallback. */
   function asHex(value, fallback) {
     const s = String(value || '').trim();
     if (/^#[0-9a-f]{6}$/i.test(s)) return s;
@@ -124,11 +126,13 @@ const AIDesign = (function () {
     return fallback;
   }
 
+  /** Compute ink on. Returns the value selected by the condition. */
   function inkOn(hex) {
     const lum = hexLum(hex);
     return lum != null && lum > 0.62 ? '#111827' : '#F7F4EF';
   }
 
+  /** Normalize palette. Returns p. */
   function normalizePalette(palette) {
     const p = {
       bg: asHex(palette && palette.bg, '#0C0C0D'),
@@ -151,10 +155,14 @@ const AIDesign = (function () {
     }
     return p;
   }
+  /** Clamp n and lo and hi. Returns the result of Math.min. */
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+  /** Compute round4. */
   function round4(n) { return Math.round((+n || 0) / 4) * 4; }
+  /** Compute num. Returns the value selected by the condition. */
   function num(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
 
+  /** Compute canvas box. Returns an object containing width, height. */
   function canvasBox() {
     let width = 1440;
     let height = 900;
@@ -173,6 +181,7 @@ const AIDesign = (function () {
     return { width: width, height: height };
   }
 
+  /** Compute live elements. Returns an array. */
   function liveElements() {
     try {
       if (typeof State !== 'undefined' && State.peekElements) return Object.values(State.peekElements()).filter(Boolean);
@@ -180,6 +189,7 @@ const AIDesign = (function () {
     return [];
   }
 
+  /** Compute selected ids. Returns an array. */
   function selectedIds() {
     try {
       if (typeof State !== 'undefined' && State.getSelectedIds) return State.getSelectedIds();
@@ -187,12 +197,13 @@ const AIDesign = (function () {
     return [];
   }
 
+  /** Compute context. Returns an object containing kind, title, kicker, width, height, elements. */
   function context() {
     const box = canvasBox();
     const all = liveElements();
     const ids = selectedIds();
-    const selected = ids.map(function (id) {
-      return all.find(function (el) { return el.id === id; });
+    const selected = ids.map(/** Find the supplied value. */ function (id) {
+      return all.find(/** Match el.id to id. */ function (el) { return el.id === id; });
     }).filter(Boolean);
     let kind = 'page';
     let title = 'Design with AI';
@@ -229,6 +240,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute actions for. Returns page actions. */
   function actionsFor(ctx) {
     const review = [
       { id: 'review', label: 'Review design' },
@@ -286,6 +298,7 @@ const AIDesign = (function () {
     return pageActions;
   }
 
+  /** Compute wants swap image. */
   function wantsSwapImage(text) {
     const t = String(text || '').toLowerCase();
     if (!/\b(picture|pictures|photo|photos|image|images|pic|pics)\b/.test(t)) return false;
@@ -294,6 +307,7 @@ const AIDesign = (function () {
       /\b(change|replace|swap|update)\s+(the\s+)?(picture|photo|image|pic)\b/.test(t);
   }
 
+  /** Compute infer. */
   function infer(text, ctx) {
     const t = String(text || '').toLowerCase().trim();
     const hasCanvas = !!(ctx && ctx.elements && ctx.elements.length);
@@ -339,25 +353,28 @@ const AIDesign = (function () {
     return 'ask';
   }
 
+  /** Compute content bottom. Returns bottom. */
   function contentBottom(elements) {
     let bottom = 0;
-    (elements || []).forEach(function (el) {
+    (elements || []).forEach(/** Update bottom from the current entry. */ function (el) {
       bottom = Math.max(bottom, (el.y || 0) + (el.height || 0));
     });
     return bottom;
   }
 
+  /** Compute shift below. Returns the result of map. */
   function shiftBelow(elements, bottom, bpBottoms) {
+    /** Compute gap after. Returns the value selected by the condition. */
     function gapAfter(b) { return b > 24 ? round4(b + 48) : 0; }
     const offset = gapAfter(bottom);
     const bpOffsets = {};
-    Object.keys(bpBottoms || {}).forEach(function (bp) { bpOffsets[bp] = gapAfter(bpBottoms[bp]); });
-    return (elements || []).map(function (el) {
+    Object.keys(bpBottoms || {}).forEach(/** Update bpOffsets.bp from Object.keys. */ function (bp) { bpOffsets[bp] = gapAfter(bpBottoms[bp]); });
+    return (elements || []).map(/** Reuse next. */ function (el) {
       const next = Object.assign({}, el);
       next.y = (el.height || 0) < 4 ? Math.round((el.y || 0) + offset) : round4((el.y || 0) + offset);
       if (el.responsive) {
         next.responsive = {};
-        Object.keys(el.responsive).forEach(function (bp) {
+        Object.keys(el.responsive).forEach(/** Update o.y, next.responsive.bp from Object.keys. */ function (bp) {
           const o = Object.assign({}, el.responsive[bp]);
           const bpOffset = bp in bpOffsets ? bpOffsets[bp] : offset;
           o.y = (o.y != null ? o.y : (el.y || 0)) + bpOffset;
@@ -368,15 +385,18 @@ const AIDesign = (function () {
     });
   }
 
+  /** Check whether heading. */
   function isHeading(el) {
     if (!el || el.type !== 'text') return false;
     return (el.fontSize || 0) >= 24;
   }
 
+  /** Check whether label. */
   function isLabel(el) {
     return !!(el && el.type === 'text' && (el.fontSize || 16) <= 18 && String(el.text || '').length <= 36 && (el.fontWeight || 400) >= 600);
   }
 
+  /** Check whether button. */
   function isButton(el) {
     if (!el || (el.type !== 'rect' && el.type !== 'frame')) return false;
     const h = el.height || 0;
@@ -384,13 +404,15 @@ const AIDesign = (function () {
     return h >= 32 && h <= 64 && w >= 72 && w <= 320;
   }
 
+  /** Check whether image. */
   function isImage(el) {
     return !!(el && (el.type === 'image' || el.imageSrc || el.src));
   }
 
+  /** Compute bounds. Returns an object containing x, y, width, height. */
   function bounds(elements) {
     let x = Infinity, y = Infinity, r = -Infinity, b = -Infinity;
-    elements.forEach(function (el) {
+    elements.forEach(/** Update x, y, r from elements. */ function (el) {
       x = Math.min(x, el.x || 0);
       y = Math.min(y, el.y || 0);
       r = Math.max(r, (el.x || 0) + (el.width || 0));
@@ -400,6 +422,7 @@ const AIDesign = (function () {
     return { x: x, y: y, width: r - x, height: b - y };
   }
 
+  /** Check whether. */
   function contains(outer, inner) {
     const pad = 8;
     return (inner.x || 0) >= (outer.x || 0) - pad &&
@@ -408,37 +431,41 @@ const AIDesign = (function () {
       (inner.y || 0) + (inner.height || 0) <= (outer.y || 0) + (outer.height || 0) + pad;
   }
 
+  /** Compute section members. Returns the value selected by the condition. */
   function sectionMembers(selected, all) {
     if (selected.length !== 1) return selected.slice();
     const root = selected[0];
     if (root.type === 'text' || isImage(root)) return selected.slice();
-    const inside = all.filter(function (el) { return el.id !== root.id && contains(root, el); });
+    const inside = all.filter(/** Exclude matching el.id and root.id and check whether. */ function (el) { return el.id !== root.id && contains(root, el); });
     return inside.length ? [root].concat(inside) : selected.slice();
   }
 
+  /** Compute nearest. Returns best. */
   function nearest(n, steps) {
     let best = steps[0];
     let dist = Infinity;
-    steps.forEach(function (s) {
+    steps.forEach(/** Update dist, best from steps. */ function (s) {
       const d = Math.abs(s - n);
       if (d < dist) { dist = d; best = s; }
     });
     return best;
   }
 
+  /** Compute uniq. Returns out. */
   function uniq(list) {
     const out = [];
-    list.forEach(function (v) { if (out.indexOf(v) === -1) out.push(v); });
+    list.forEach(/** Apply out.indexOf to this entry. */ function (v) { if (out.indexOf(v) === -1) out.push(v); });
     return out;
   }
 
+  /** Compute audit. Returns an object containing radii, colors, headingSizes, buttonStyles, spacingValues, issues. */
   function audit(elements) {
-    const radii = uniq(elements.map(function (el) { return el.borderRadius || 0; }).filter(function (n) { return n > 0; }));
-    const colors = uniq(elements.map(function (el) { return (el.fill && el.fill !== 'transparent') ? String(el.fill).toLowerCase() : ''; }).filter(Boolean));
-    const headingSizes = uniq(elements.filter(isHeading).map(function (el) { return el.fontSize || 16; }));
+    const radii = uniq(elements.map(/** Complete elements.map. */ function (el) { return el.borderRadius || 0; }).filter(/** Check n against 0. */ function (n) { return n > 0; }));
+    const colors = uniq(elements.map(/** Convert to lower case or build the formatted text. */ function (el) { return (el.fill && el.fill !== 'transparent') ? String(el.fill).toLowerCase() : ''; }).filter(Boolean));
+    const headingSizes = uniq(elements.filter(isHeading).map(/** Complete elements.filter.map. */ function (el) { return el.fontSize || 16; }));
     const buttons = elements.filter(isButton);
-    const buttonStyles = uniq(buttons.map(function (el) { return (el.fill || '') + '/' + (el.borderRadius || 0); }));
-    const spacingValues = uniq(elements.map(function (el) { return (el.x || 0) % 8; }).filter(function (n) { return n !== 0; }));
+    const buttonStyles = uniq(buttons.map(/** Complete buttons.map. */ function (el) { return (el.fill || '') + '/' + (el.borderRadius || 0); }));
+    const spacingValues = uniq(elements.map(/** Complete elements.map. */ function (el) { return (el.x || 0) % 8; }).filter(/** Exclude n against 0. */ function (n) { return n !== 0; }));
     const issues = [];
     if (buttonStyles.length > 2) issues.push({ title: buttonStyles.length + ' different button styles', detail: 'Buttons use different fills and corner radiuses.' });
     if (radii.length > 3) issues.push({ title: radii.length + ' different border radiuses', detail: 'Corners jump between ' + radii.join(', ') + '.' });
@@ -448,20 +475,22 @@ const AIDesign = (function () {
     return { radii: radii, colors: colors, headingSizes: headingSizes, buttonStyles: buttonStyles, spacingValues: spacingValues, issues: issues };
   }
 
+  /** Compute score list. Returns an object containing hierarchy, spacing, typography, consistency, composition, mobile. */
   function scoreList(elements) {
     if (!elements.length) {
       return { hierarchy: 0, spacing: 0, typography: 0, consistency: 0, composition: 0, mobile: 0 };
     }
     const found = audit(elements);
-    const texts = elements.filter(function (el) { return el.type === 'text'; });
-    const sizes = texts.map(function (el) { return el.fontSize || 14; });
+    const texts = elements.filter(/** Check el.type against text. */ function (el) { return el.type === 'text'; });
+    const sizes = texts.map(/** Complete texts.map. */ function (el) { return el.fontSize || 14; });
     const maxS = sizes.length ? Math.max.apply(null, sizes) : 16;
     const minS = sizes.length ? Math.min.apply(null, sizes) : 16;
-    const offGrid = elements.filter(function (el) { return ((el.x || 0) % 4) || ((el.y || 0) % 4); }).length;
-    const wideHeads = texts.filter(function (el) { return (el.fontSize || 0) >= 28 && (el.width || 0) > 680; }).length;
-    const tiny = texts.filter(function (el) { return (el.fontSize || 14) < 14; }).length;
-    const hasMobile = elements.some(function (el) { return el.responsive && el.responsive.mobile; });
-    const wide = elements.filter(function (el) { return (el.x || 0) + (el.width || 0) > 480; }).length;
+    const offGrid = elements.filter(/** Complete elements.filter. */ function (el) { return ((el.x || 0) % 4) || ((el.y || 0) % 4); }).length;
+    const wideHeads = texts.filter(/** Complete texts.filter. */ function (el) { return (el.fontSize || 0) >= 28 && (el.width || 0) > 680; }).length;
+    const tiny = texts.filter(/** Complete texts.filter. */ function (el) { return (el.fontSize || 14) < 14; }).length;
+    const hasMobile = elements.some(/** Select el.responsive and select el.responsive.mobile. */ function (el) { return el.responsive && el.responsive.mobile; });
+    const wide = elements.filter(/** Complete elements.filter. */ function (el) { return (el.x || 0) + (el.width || 0) > 480; }).length;
+    /** Compute one. */
     function one(n) { return Math.round(clamp(n, 0, 10) * 10) / 10; }
     return {
       hierarchy: one(texts.length < 2 ? 7 : 4 + Math.min(5, (maxS / Math.max(minS, 1)) * 1.4)),
@@ -473,10 +502,11 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute consistency patches. Returns an object containing patches, changes. */
   function consistencyPatches(elements) {
     const patches = [];
     const changes = [];
-    elements.forEach(function (el) {
+    elements.forEach(/** Update props.borderRadius, props.fontSize from elements. */ function (el) {
       const props = {};
       if (el.borderRadius) {
         const next = nearest(el.borderRadius, RADIUS_STEPS);
@@ -486,7 +516,7 @@ const AIDesign = (function () {
         const next = nearest(el.fontSize, TYPE_STEPS);
         if (next !== el.fontSize) props.fontSize = next;
       }
-      ['x', 'y', 'width', 'height'].forEach(function (key) {
+      ['x', 'y', 'width', 'height'].forEach(/** Update props.key from the current entry. */ function (key) {
         if (el[key] == null) return;
         const next = round4(el[key]);
         if (next !== el[key] && Math.abs(next - el[key]) <= 3) props[key] = next;
@@ -497,19 +527,21 @@ const AIDesign = (function () {
     return { patches: patches, changes: changes };
   }
 
+  /** Compute spread. Returns a derived array. */
   function spread(elements, gap) {
-    const sorted = elements.filter(function (el) { return el.type !== 'frame' || (el.height || 0) < 400; })
+    const sorted = elements.filter(/** Complete elements.filter. */ function (el) { return el.type !== 'frame' || (el.height || 0) < 400; })
       .slice()
-      .sort(function (a, b) { return (a.y || 0) - (b.y || 0) || (a.x || 0) - (b.x || 0); });
+      .sort(/** Complete elements.filter.slice.sort. */ function (a, b) { return (a.y || 0) - (b.y || 0) || (a.x || 0) - (b.x || 0); });
     if (sorted.length < 2) return [];
     let y = sorted[0].y || 0;
-    return sorted.map(function (el) {
+    return sorted.map(/** Reuse patch. */ function (el) {
       const patch = { id: el.id, props: { y: round4(y) } };
       y += (el.height || 40) + gap;
       return patch;
     });
   }
 
+  /** Compute style patch. Returns props. */
   function stylePatch(el, recipe) {
     const c = recipe.colors;
     const props = {};
@@ -561,16 +593,17 @@ const AIDesign = (function () {
     return props;
   }
 
+  /** Compute variation from. Returns an object containing id, label, summary, patches. */
   function variationFrom(elements, recipe) {
     const byId = {};
-    elements.forEach(function (el) {
+    elements.forEach(/** Update byId from elements. */ function (el) {
       const props = stylePatch(el, recipe);
       if (Object.keys(props).length) byId[el.id] = props;
     });
-    const patches = Object.keys(byId).map(function (id) { return { id: id, props: byId[id] }; });
+    const patches = Object.keys(byId).map(/** Build a result with id, props. */ function (id) { return { id: id, props: byId[id] }; });
     if (elements.length >= 2 && elements.length <= 8) {
-      spread(elements, recipe.gap).forEach(function (p) {
-        const existing = patches.find(function (item) { return item.id === p.id; });
+      spread(elements, recipe.gap).forEach(/** Update existing.props from spread. */ function (p) {
+        const existing = patches.find(/** Match item.id to p.id. */ function (item) { return item.id === p.id; });
         if (existing) existing.props = Object.assign(existing.props, p.props);
         else patches.push(p);
       });
@@ -583,6 +616,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute recipe for prompt. */
   function recipeForPrompt(prompt) {
     const mood = moodFromPrompt(prompt);
     if (mood && mood.recipe && RECIPES[mood.recipe]) return RECIPES[mood.recipe];
@@ -603,7 +637,7 @@ const AIDesign = (function () {
   function moodFromPrompt(prompt) {
     const t = String(prompt || '').toLowerCase().replace(/\s+/g, ' ').trim();
     if (!t) return null;
-    const base = function (id, label, summary, extras) {
+    const base = /** Compute base. Returns a merged object. */ function (id, label, summary, extras) {
       return Object.assign({
         id: id,
         label: label,
@@ -770,10 +804,12 @@ const AIDesign = (function () {
     return null;
   }
 
+  /** Compute wants improve. */
   function wantsImprove(text) {
     return !!moodFromPrompt(text);
   }
 
+  /** Compute wants surprise. Returns the result of test. */
   function wantsSurprise(text) {
     const t = String(text || '').toLowerCase();
     return /surprise me|i don'?t know what i want|significantly better|don'?t know what'?s wrong/.test(t);
@@ -786,18 +822,18 @@ const AIDesign = (function () {
     if (!list.length) {
       return [{ id: 'empty', title: 'The canvas is empty', detail: 'There is nothing to improve yet — start from a brief or paste a screenshot.' }];
     }
-    const texts = list.filter(function (el) { return el.type === 'text'; });
-    const headings = texts.filter(isHeading).slice().sort(function (a, b) { return (b.fontSize || 0) - (a.fontSize || 0); });
+    const texts = list.filter(/** Check el.type against text. */ function (el) { return el.type === 'text'; });
+    const headings = texts.filter(isHeading).slice().sort(/** Complete texts.filter.slice.sort. */ function (a, b) { return (b.fontSize || 0) - (a.fontSize || 0); });
     const hero = headings[0] || null;
-    const bodies = texts.filter(function (el) { return !isHeading(el); });
+    const bodies = texts.filter(/** Exclude is heading. */ function (el) { return !isHeading(el); });
     const avgBody = bodies.length
-      ? bodies.reduce(function (s, el) { return s + (el.fontSize || 14); }, 0) / bodies.length
+      ? bodies.reduce(/** Accumulate the next diagnose design result. */ function (s, el) { return s + (el.fontSize || 14); }, 0) / bodies.length
       : 16;
-    const nav = texts.filter(function (el) {
+    const nav = texts.filter(/** Complete texts.filter; run test and String. */ function (el) {
       return /^nav/i.test(String(el.label || '')) || ((el.y || 0) < 120 && (el.fontSize || 16) <= 18 && String(el.text || '').length < 28);
     });
     const buttons = list.filter(isButton);
-    const cta = buttons.sort(function (a, b) { return (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0); })[0] || null;
+    const cta = buttons.sort(/** Complete buttons.sort. */ function (a, b) { return (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0); })[0] || null;
     const images = list.filter(isImage);
 
     if (hero && (hero.fontSize || 0) < Math.max(40, avgBody * 2.4)) {
@@ -809,7 +845,7 @@ const AIDesign = (function () {
       });
     }
     if (hero && nav.length) {
-      const loudNav = nav.filter(function (el) {
+      const loudNav = nav.filter(/** Complete nav.filter. */ function (el) {
         return (el.fontSize || 14) >= Math.max(16, (hero.fontSize || 48) * 0.28) && (el.fontWeight || 400) >= 600;
       });
       if (loudNav.length >= 2) {
@@ -822,19 +858,19 @@ const AIDesign = (function () {
       }
     }
     if (cta) {
-      const nearby = list.filter(function (el) {
+      const nearby = list.filter(/** Check math.abs against 160. */ function (el) {
         if (el.id === cta.id) return false;
         const cy = (cta.y || 0) + (cta.height || 0) / 2;
         const ey = (el.y || 0) + (el.height || 0) / 2;
         return Math.abs(cy - ey) < 160;
       });
       const ctaFill = String(cta.fill || '').toLowerCase();
-      const rival = nearby.filter(function (el) {
+      const rival = nearby.filter(/** Select el.fill and match string.to lower case to cta fill and check whether button. */ function (el) {
         return el.fill && String(el.fill).toLowerCase() === ctaFill && isButton(el);
       });
       let lowContrast = false;
-      (function () {
-        const bg = list.find(function (el) {
+      (/** Initialize the local diagnoseDesign subtask immediately. */ function () {
+        const bg = list.find(/** Check el.type against frame or check el.type against rect and check whether. */ function (el) {
           return (el.type === 'frame' || el.type === 'rect') && contains(el, cta);
         });
         if (!bg || !ctaFill) return;
@@ -862,9 +898,9 @@ const AIDesign = (function () {
       });
     }
 
-    const content = list.filter(function (el) {
+    const content = list.filter(/** Complete list.filter. */ function (el) {
       return el.type !== 'frame' || (el.height || 0) < 500;
-    }).slice().sort(function (a, b) { return (a.y || 0) - (b.y || 0); });
+    }).slice().sort(/** Complete list.filter.slice.sort. */ function (a, b) { return (a.y || 0) - (b.y || 0); });
     let tight = 0;
     for (let i = 1; i < content.length; i++) {
       const prev = content[i - 1];
@@ -890,7 +926,7 @@ const AIDesign = (function () {
     }
 
     if (images.length && hero) {
-      const heroImg = images.find(function (el) { return /hero/i.test(String(el.label || '')); }) || images[0];
+      const heroImg = images.find(/** Test the text against this pattern. */ function (el) { return /hero/i.test(String(el.label || '')); }) || images[0];
       if (heroImg && Math.abs((heroImg.y || 0) - (hero.y || 0)) < 40 && (heroImg.width || 0) > 400) {
         // not always an issue — skip unless text overlaps roughly
         const overlap = !(
@@ -908,7 +944,7 @@ const AIDesign = (function () {
       }
     }
 
-    audit(list).issues.forEach(function (issue) {
+    audit(list).issues.forEach(/** Apply String to this entry. */ function (issue) {
       if (issues.length >= 5) return;
       issues.push({
         id: 'audit-' + String(issue.title || 'x').slice(0, 24),
@@ -936,21 +972,23 @@ const AIDesign = (function () {
     return issues.slice(0, 5);
   }
 
+  /** Merge patch map. */
   function mergePatchMap(map, id, props) {
     if (!id || !props || !Object.keys(props).length) return;
     if (!map[id]) map[id] = {};
     Object.assign(map[id], props);
   }
 
+  /** Compute breathe patches. Returns map. */
   function breathePatches(elements, minGap) {
     minGap = minGap == null ? 28 : minGap;
     const skip = {};
-    (elements || []).forEach(function (el) {
+    (elements || []).forEach(/** Update skip from the current entry. */ function (el) {
       if (el && el.type === 'frame' && (el.height || 0) >= 500) skip[el.id] = 1;
     });
-    const sorted = (elements || []).filter(function (el) { return el && el.id && !skip[el.id]; })
+    const sorted = (elements || []).filter(/** Reuse el and select el.id and exclude skip. */ function (el) { return el && el.id && !skip[el.id]; })
       .slice()
-      .sort(function (a, b) { return (a.y || 0) - (b.y || 0) || (a.x || 0) - (b.x || 0); });
+      .sort(/** Complete filter.slice.sort. */ function (a, b) { return (a.y || 0) - (b.y || 0) || (a.x || 0) - (b.x || 0); });
     const map = {};
     let shift = 0;
     for (let i = 0; i < sorted.length; i++) {
@@ -967,8 +1005,9 @@ const AIDesign = (function () {
     return map;
   }
 
+  /** Compute improve design. Returns an object containing title, summary, changes, issues, patches, scores. */
   function improveDesign(elements, prompt) {
-    const list = (elements || []).filter(function (el) { return el && el.id; });
+    const list = (elements || []).filter(/** Reuse el and select el.id. */ function (el) { return el && el.id; });
     const mood = moodFromPrompt(prompt) || {
       id: 'diagnose', label: 'Improve', summary: 'Fix what is weak on the canvas.',
       recipe: 'minimal', preserveBrand: true, preserveCopy: true, breathe: true, hierarchy: true, ctaPop: true, diagnose: true,
@@ -984,28 +1023,29 @@ const AIDesign = (function () {
     const diagnosis = diagnoseDesign(list);
     const map = {};
     const changes = [];
-    const texts = list.filter(function (el) { return el.type === 'text'; });
-    const headings = texts.filter(isHeading).slice().sort(function (a, b) { return (b.fontSize || 0) - (a.fontSize || 0); });
+    const texts = list.filter(/** Check el.type against text. */ function (el) { return el.type === 'text'; });
+    const headings = texts.filter(isHeading).slice().sort(/** Complete texts.filter.slice.sort. */ function (a, b) { return (b.fontSize || 0) - (a.fontSize || 0); });
     const hero = headings[0];
     const buttons = list.filter(isButton);
     const cta = buttons[0];
 
+    /** Check whether brand el. */
     function isBrandEl(el) {
       return el && el.type === 'text' && /^brand$/i.test(String(el.label || ''));
     }
 
     // Always tighten consistency lightly.
-    consistencyPatches(list).patches.forEach(function (p) {
+    consistencyPatches(list).patches.forEach(/** Apply mergePatchMap to this entry. */ function (p) {
       mergePatchMap(map, p.id, p.props || {});
     });
 
-    if (mood.breathe || diagnosis.some(function (i) { return i.id === 'crowded'; })) {
+    if (mood.breathe || diagnosis.some(/** Check i.id against crowded. */ function (i) { return i.id === 'crowded'; })) {
       const breathed = breathePatches(list, mood.expensive || mood.id === 'quiet' ? 36 : 28);
-      Object.keys(breathed).forEach(function (id) { mergePatchMap(map, id, breathed[id]); });
+      Object.keys(breathed).forEach(/** Apply mergePatchMap to this entry. */ function (id) { mergePatchMap(map, id, breathed[id]); });
       if (Object.keys(breathed).length) changes.push('Opened spacing between layers without removing content.');
     }
 
-    if (mood.hierarchy || diagnosis.some(function (i) { return i.id === 'hierarchy' || i.id === 'hierarchy-score' || i.id === 'measure' || i.id === 'nav-compete'; })) {
+    if (mood.hierarchy || diagnosis.some(/** Check i.id against hierarchy or check i.id against hierarchy-score or check i.id against measure or check i.id against nav-compete. */ function (i) { return i.id === 'hierarchy' || i.id === 'hierarchy-score' || i.id === 'measure' || i.id === 'nav-compete'; })) {
       if (hero && !isBrandEl(hero)) {
         const nextSize = Math.min(96, Math.max((hero.fontSize || 40) + 12, 56));
         const props = {
@@ -1019,7 +1059,7 @@ const AIDesign = (function () {
         mergePatchMap(map, hero.id, props);
         changes.push('Strengthened the hero headline so the eye knows where to start.');
       }
-      texts.forEach(function (el) {
+      texts.forEach(/** Apply isBrandEl and test to this entry. */ function (el) {
         if (isBrandEl(el) && mood.preserveBrand) return;
         if (el === hero) return;
         if (/^nav/i.test(String(el.label || '')) || ((el.y || 0) < 120 && (el.fontSize || 16) <= 18)) {
@@ -1036,12 +1076,12 @@ const AIDesign = (function () {
           });
         }
       });
-      if (diagnosis.some(function (i) { return i.id === 'nav-compete'; })) {
+      if (diagnosis.some(/** Check i.id against nav-compete. */ function (i) { return i.id === 'nav-compete'; })) {
         changes.push('Quieted the navigation so it stops competing with the headline.');
       }
     }
 
-    if (mood.ctaPop || diagnosis.some(function (i) { return i.id === 'cta-lost' || i.id === 'cta-missing'; })) {
+    if (mood.ctaPop || diagnosis.some(/** Check i.id against cta-lost or check i.id against cta-missing. */ function (i) { return i.id === 'cta-lost' || i.id === 'cta-missing'; })) {
       if (cta) {
         mergePatchMap(map, cta.id, {
           fill: colors.accent,
@@ -1051,7 +1091,7 @@ const AIDesign = (function () {
         });
         changes.push('Made the CTA noticeable with contrast and isolation — not a larger hit target.');
         // Soften rival buttons
-        buttons.forEach(function (el) {
+        buttons.forEach(/** Apply mergePatchMap to this entry. */ function (el) {
           if (el.id === cta.id) return;
           mergePatchMap(map, el.id, {
             fill: colors.surface,
@@ -1063,7 +1103,7 @@ const AIDesign = (function () {
     }
 
     if (mood.lighterType || mood.lockBackground) {
-      texts.forEach(function (el) {
+      texts.forEach(/** Apply isBrandEl and isHeading to this entry. */ function (el) {
         if (isBrandEl(el) && mood.preserveBrand) return;
         if (isHeading(el)) {
           mergePatchMap(map, el.id, {
@@ -1074,7 +1114,7 @@ const AIDesign = (function () {
           mergePatchMap(map, el.id, { fontWeight: Math.min(el.fontWeight || 400, 400), lineHeight: 1.6 });
         }
       });
-      list.forEach(function (el) {
+      list.forEach(/** Apply mergePatchMap to this entry. */ function (el) {
         if (el.shadow) mergePatchMap(map, el.id, { shadow: { x: 0, y: 0, blur: 0, spread: 0, color: 'rgba(0,0,0,0)' } });
       });
       changes.push('Lightened type weight and shadow — background fills left alone.');
@@ -1090,7 +1130,7 @@ const AIDesign = (function () {
         letterSpacing: mood.expensive ? 0.8 : recipe.letterSpacing,
         headingFont: mood.newer ? 'Geist, system-ui' : recipe.headingFont,
       });
-      list.forEach(function (el) {
+      list.forEach(/** Update selective, selective.fontFamily, selective.fontWeight from list. */ function (el) {
         if (isBrandEl(el) && mood.preserveBrand) return;
         if (mood.lockBackground && (el.type === 'frame' || el.type === 'rect') && (el.width || 0) >= 480) return;
         let selective;
@@ -1118,7 +1158,7 @@ const AIDesign = (function () {
     }
 
     if (mood.noAnimation) {
-      list.forEach(function (el) {
+      list.forEach(/** Apply mergePatchMap to this entry. */ function (el) {
         if (el.motion || el.animation || (el.interactions && el.interactions.length)) {
           mergePatchMap(map, el.id, { motion: null, animation: null });
         }
@@ -1126,12 +1166,12 @@ const AIDesign = (function () {
       changes.push('Kept the still composition — no animation timeline added.');
     }
 
-    const patches = Object.keys(map).map(function (id) { return { id: id, props: map[id] }; });
-    const named = diagnosis.filter(function (i) { return i.id !== 'empty'; });
+    const patches = Object.keys(map).map(/** Build a result with id, props. */ function (id) { return { id: id, props: map[id] }; });
+    const named = diagnosis.filter(/** Exclude i.id against empty. */ function (i) { return i.id !== 'empty'; });
     let summary;
     if (mood.surprise || mood.diagnose || /don'?t know what'?s wrong|look better|improve/i.test(String(prompt || ''))) {
       if (named.length) {
-        const titles = named.slice(0, 3).map(function (i) { return i.title.replace(/\.$/, ''); });
+        const titles = named.slice(0, 3).map(/** Replace the supplied value. */ function (i) { return i.title.replace(/\.$/, ''); });
         summary = 'I found ' + named.length + ' problem' + (named.length === 1 ? '' : 's') + ': ' +
           titles.join('; ') +
           (named.length > 3 ? '…' : '') +
@@ -1147,9 +1187,9 @@ const AIDesign = (function () {
       return {
         title: mood.surprise ? 'Surprise Me' : (mood.label || 'Improve'),
         summary: named.length
-          ? ('I found: ' + named.map(function (i) { return i.title; }).join('; ') + ' — but needed a clearer selection to patch them.')
+          ? ('I found: ' + named.map(/** Select i.title. */ function (i) { return i.title; }).join('; ') + ' — but needed a clearer selection to patch them.')
           : 'The page already matches that direction closely.',
-        changes: named.map(function (i) { return i.title; }),
+        changes: named.map(/** Select i.title. */ function (i) { return i.title; }),
         issues: named,
         patches: [],
         mode: 'patch',
@@ -1180,22 +1220,24 @@ const AIDesign = (function () {
     'coffee': '#4B3226', 'espresso': '#2B1B14',
   };
   const COLOR_RE = '(#[0-9a-f]{6}\\b|#[0-9a-f]{3}\\b|' + Object.keys(COLOR_NAMES)
-    .sort(function (a, b) { return b.length - a.length; })
-    .map(function (k) { return k.replace(/ /g, '[- ]?'); }).join('|') + ')';
+    .sort(/** Compare b.length with a.length. */ function (a, b) { return b.length - a.length; })
+    .map(/** Replace the supplied value. */ function (k) { return k.replace(/ /g, '[- ]?'); }).join('|') + ')';
   const SERIF_STACK = 'Fraunces, Georgia, serif';
   const SANS_STACK = 'Geist, system-ui';
 
+  /** Compute color word. Returns the value selected by the condition. */
   function colorWord(word) {
     if (!word) return null;
     const w = String(word).toLowerCase().replace(/[- ]+/g, ' ').trim();
     if (w.charAt(0) === '#') return asHex(w, null);
     if (COLOR_NAMES[w]) return COLOR_NAMES[w];
     const squashed = w.replace(/ /g, '');
-    const key = Object.keys(COLOR_NAMES).find(function (k) { return k.replace(/ /g, '') === squashed; });
+    const key = Object.keys(COLOR_NAMES).find(/** Match k.replace to squashed. */ function (k) { return k.replace(/ /g, '') === squashed; });
     return key ? COLOR_NAMES[key] : null;
   }
 
   // Hex for any solid CSS color the canvas stores; null for transparent.
+  /** Compute solid hex. */
   function solidHex(value) {
     const s = String(value || '').trim().toLowerCase();
     if (!s || s === 'transparent' || s === 'none') return null;
@@ -1204,12 +1246,13 @@ const AIDesign = (function () {
     const m = s.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+%?))?\s*\)$/);
     if (!m) return null;
     if (m[4] != null && parseFloat(m[4]) === 0) return null;
-    return '#' + [m[1], m[2], m[3]].map(function (v) {
+    return '#' + [m[1], m[2], m[3]].map(/** Complete map; run clamp and parseInt. */ function (v) {
       const n = clamp(parseInt(v, 10), 0, 255);
       return (n < 16 ? '0' : '') + n.toString(16);
     }).join('');
   }
 
+  /** Compute saturation. */
   function saturation(hex) {
     const n = parseInt(asHex(hex, '#000000').slice(1), 16);
     const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
@@ -1219,9 +1262,11 @@ const AIDesign = (function () {
     return (max - min) / (l > 0.5 ? 2 - max - min : max + min);
   }
 
+  /** Parse edit. Returns e. */
   function parseEdit(text, kind) {
     const t = ' ' + String(text || '').toLowerCase().replace(/[.,!?;]/g, ' ').replace(/\s+/g, ' ') + ' ';
     const e = {};
+    /** Compute color. */
     function color(patterns) {
       for (let i = 0; i < patterns.length; i++) {
         const m = t.match(new RegExp(patterns[i], 'i'));
@@ -1275,10 +1320,11 @@ const AIDesign = (function () {
     else if (/\b(upper ?case|all caps|capitals|caps)\b/.test(t)) e.caps = 'uppercase';
     const motion = parseMotion(text);
     if (Object.keys(motion).length) e.motion = motion;
-    Object.keys(e).forEach(function (k) { if (e[k] == null) delete e[k]; });
+    Object.keys(e).forEach(/** Visit each entry while preparing parse edit. */ function (k) { if (e[k] == null) delete e[k]; });
     return e;
   }
 
+  /** Parse motion. Returns m. */
   function parseMotion(text) {
     const t = ' ' + String(text || '').toLowerCase().replace(/[.,!?;]/g, ' ').replace(/\s+/g, ' ') + ' ';
     const m = {};
@@ -1348,10 +1394,12 @@ const AIDesign = (function () {
     return m;
   }
 
+  /** Compute wants motion. */
   function wantsMotion(text) {
     return Object.keys(parseMotion(text)).length > 0;
   }
 
+  /** Check whether create brief. */
   function isCreateBrief(text) {
     const t = String(text || '').toLowerCase().trim();
     if (!t) return false;
@@ -1367,26 +1415,29 @@ const AIDesign = (function () {
     return /\b(create|build|generate|design)\b/.test(t) && /\b(website|web site|landing|page|site)\b/.test(t);
   }
 
+  /** Check whether edit request. */
   function isEditRequest(text, kind) {
     if (isCreateBrief(text)) return false;
     const e = parseEdit(text, kind);
     return Object.keys(e).length > 0;
   }
 
+  /** Check whether fresh create. Returns the result of isCreateBrief. */
   function isFreshCreate(text) {
     return isCreateBrief(text);
   }
 
+  /** Apply local. Returns the result of map. */
   function applyLocal(elements, patches) {
     const map = {};
-    (patches || []).forEach(function (p) { if (p && p.id) map[p.id] = p; });
-    return (elements || []).map(function (el) {
+    (patches || []).forEach(/** Update map from the current entry. */ function (p) { if (p && p.id) map[p.id] = p; });
+    return (elements || []).map(/** Reuse next. */ function (el) {
       const patch = map[el.id];
       if (!patch) return el;
       const next = Object.assign({}, el, patch.props || {});
       if (patch.responsive) {
         next.responsive = Object.assign({}, el.responsive || {});
-        Object.keys(patch.responsive).forEach(function (bp) {
+        Object.keys(patch.responsive).forEach(/** Update next.responsive.bp from Object.keys. */ function (bp) {
           next.responsive[bp] = Object.assign({}, (el.responsive && el.responsive[bp]) || {}, patch.responsive[bp]);
         });
       }
@@ -1394,9 +1445,11 @@ const AIDesign = (function () {
     });
   }
 
+  /** Compute revise proposal. Returns an object containing changed. */
   async function reviseProposal(proposal, prompt) {
     if (!proposal) return { changed: false };
     const intent = parseEdit(prompt, 'page');
+    /** Pack pages and elements and changes and summary. Returns next. */
     function pack(pages, elements, changes, summary) {
       const next = Object.assign({}, proposal, {
         summary: summary || (changes && changes[0]) || 'Updated the design.',
@@ -1414,14 +1467,14 @@ const AIDesign = (function () {
     }
     const pages = proposal.mode === 'site' && proposal.pages && proposal.pages.length ? proposal.pages : null;
     const all = pages
-      ? pages.reduce(function (acc, pg) { return acc.concat(pg.elements || []); }, [])
+      ? pages.reduce(/** Compute concat. */ function (acc, pg) { return acc.concat(pg.elements || []); }, [])
       : (proposal.elements || []);
     if (!all.length) return { changed: false };
     if (Object.keys(intent).length) {
       const out = editPatches(intent, all);
       if (!out.patches.length) return { changed: false };
       if (pages) {
-        return pack(pages.map(function (pg) {
+        return pack(pages.map(/** Compute assign. */ function (pg) {
           return Object.assign({}, pg, { elements: applyLocal(pg.elements || [], out.patches) });
         }), null, out.changes, out.changes.join(' '));
       }
@@ -1432,7 +1485,7 @@ const AIDesign = (function () {
       if (!res.patches.length) return { changed: false };
       const summary = res.summary || 'Updated the design from your follow-up.';
       if (pages) {
-        return pack(pages.map(function (pg) {
+        return pack(pages.map(/** Compute assign. */ function (pg) {
           return Object.assign({}, pg, { elements: applyLocal(pg.elements || [], res.patches) });
         }), null, [summary], summary);
       }
@@ -1442,22 +1495,26 @@ const AIDesign = (function () {
     }
   }
 
+  /** Compute edit patches. Returns an object containing patches, changes. */
   function editPatches(e, target) {
     const props = {};
+    /** Set el and key and value. */
     function set(el, key, value) {
       if (value == null || el[key] === value) return;
       (props[el.id] = props[el.id] || {})[key] = value;
     }
+    /** Read el and key. Returns the value selected by the condition. */
     function get(el, key) { return props[el.id] && key in props[el.id] ? props[el.id][key] : el[key]; }
+    /** Compute area. */
     function area(el) { return (el.width || 0) * (el.height || 0); }
     const changes = [];
-    const texts = target.filter(function (el) { return el.type === 'text'; });
-    const isBlock = function (el) { return (el.type === 'rect' || el.type === 'frame') && !isImage(el); };
-    const blocks = target.filter(function (el) { return isBlock(el) && solidHex(el.fill); });
+    const texts = target.filter(/** Check el.type against text. */ function (el) { return el.type === 'text'; });
+    const isBlock = /** Check whether block. */ function (el) { return (el.type === 'rect' || el.type === 'frame') && !isImage(el); };
+    const blocks = target.filter(/** Check whether block and compute solid hex. */ function (el) { return isBlock(el) && solidHex(el.fill); });
     if (!blocks.length && target[0] && isBlock(target[0])) blocks.push(target[0]);
-    const largest = blocks.reduce(function (a, b) { return area(b) > area(a) ? b : a; }, blocks[0] || null);
+    const largest = blocks.reduce(/** Reuse b or reuse a. */ function (a, b) { return area(b) > area(a) ? b : a; }, blocks[0] || null);
     const bigArea = largest ? area(largest) : 0;
-    const isBtn = function (el) {
+    const isBtn = /** Check whether btn. */ function (el) {
       if (el.type === 'form-button') return true;
       if (!(isBlock(el) && isButton(el))) return false;
       if (target.length === 1) return true;
@@ -1465,11 +1522,12 @@ const AIDesign = (function () {
     };
 
     const origUnder = {};
+    /** Compute under. Returns the value selected by the condition. */
     function under(el, useNew) {
       const cx = (el.x || 0) + (el.width || 0) / 2;
       const cy = (el.y || 0) + (el.height || 0) / 2;
       let best = null;
-      target.forEach(function (b) {
+      target.forEach(/** Update best from target. */ function (b) {
         if (b === el || !(isBlock(b) || b.type === 'form-button')) return;
         const fill = solidHex(useNew ? get(b, 'fill') : b.fill);
         if (!fill) return;
@@ -1478,14 +1536,14 @@ const AIDesign = (function () {
       });
       return best ? best.fill : null;
     }
-    texts.forEach(function (el) { origUnder[el.id] = under(el, false); });
+    texts.forEach(/** Update origUnder from texts. */ function (el) { origUnder[el.id] = under(el, false); });
 
     if (e.bg || e.theme) {
       const bg = e.bg || (e.theme === 'light' ? '#F7F6F3' : '#111111');
       const light = (hexLum(bg) || 0) > 0.55;
       const surface = light ? ((hexLum(bg) || 0) > 0.97 ? '#F1F0EC' : '#FFFFFF') : mix(bg, '#FFFFFF', 0.07);
       const line = light ? mix(bg, '#000000', 0.12) : mix(bg, '#FFFFFF', 0.14);
-      blocks.forEach(function (el) {
+      blocks.forEach(/** Apply solidHex and set to this entry. */ function (el) {
         const fill = solidHex(el.fill);
         const thin = Math.min(el.width || 0, el.height || 0) <= 2;
         if (thin) { set(el, 'fill', line); return; }
@@ -1498,7 +1556,7 @@ const AIDesign = (function () {
         if (el.fillType === 'linear' || el.fillType === 'radial') set(el, 'fillType', 'solid');
         if ((el.borderWidth || 0) > 0) set(el, 'borderColor', line);
       });
-      target.forEach(function (el) {
+      target.forEach(/** Apply isBlock and solidHex to this entry. */ function (el) {
         if (isBlock(el) && !solidHex(el.fill) && (el.borderWidth || 0) > 0) {
           const edge = solidHex(el.borderColor);
           if (!edge || Math.abs((hexLum(edge) || 0) - (hexLum(bg) || 0)) < 0.3) {
@@ -1520,7 +1578,7 @@ const AIDesign = (function () {
     }
 
     if (e.accent) {
-      target.forEach(function (el) {
+      target.forEach(/** Apply isBtn and set to this entry. */ function (el) {
         if (!isBtn(el)) { if (el.type === 'form-checkbox') set(el, 'accentColor', e.accent); return; }
         const outline = el.type === 'form-button' ? el.variant === 'outline' : !solidHex(el.fill);
         if (outline) { set(el, 'borderColor', e.accent); return; }
@@ -1532,21 +1590,21 @@ const AIDesign = (function () {
     }
 
     if (e.text) {
-      texts.forEach(function (el) {
+      texts.forEach(/** Apply under and target.some to this entry. */ function (el) {
         const box = under(el, true);
-        if (box && target.some(function (b) { return isBtn(b) && contains(b, el); })) return;
+        if (box && target.some(/** Check whether btn and check whether. */ function (b) { return isBtn(b) && contains(b, el); })) return;
         if (e.sizeHeadings && !isHeading(el)) return;
         set(el, 'textColor', e.text);
       });
       changes.push('Text set to ' + e.text + '.');
     } else if (e.bg || e.theme || e.accent) {
       let fixed = 0;
-      texts.forEach(function (el) {
+      texts.forEach(/** Update fixed from texts. */ function (el) {
         const now = under(el, true) || (e.bg || (e.theme === 'light' ? '#F7F6F3' : '#111111'));
         const ink = solidHex(el.textColor) || '#111827';
         if (Math.abs((hexLum(ink) || 0) - (hexLum(now) || 0)) >= 0.42) return;
         const before = origUnder[el.id];
-        const onButton = target.some(function (b) { return isBtn(b) && solidHex(get(b, 'fill')) && contains(b, el); });
+        const onButton = target.some(/** Check whether btn and compute solid hex and check whether. */ function (b) { return isBtn(b) && solidHex(get(b, 'fill')) && contains(b, el); });
         const muted = !onButton && (el.fontSize || 16) < 28 && before != null &&
           Math.abs((hexLum(ink) || 0) - (hexLum(before) || 0)) < 0.72;
         const onLight = (hexLum(now) || 0) > 0.55;
@@ -1558,13 +1616,13 @@ const AIDesign = (function () {
 
     const sizePatches = {};
     if (e.size) {
-      texts.forEach(function (el) {
+      texts.forEach(/** Apply isHeading and clamp to this entry. */ function (el) {
         if (e.sizeHeadings && !isHeading(el)) return;
         const fs = clamp(Math.round((el.fontSize || 16) * e.size), 10, 160);
         set(el, 'fontSize', fs);
         if (el.height) set(el, 'height', Math.round(el.height * e.size));
         if (el.responsive) {
-          Object.keys(el.responsive).forEach(function (bp) {
+          Object.keys(el.responsive).forEach(/** Update bp, sizePatches from Object.keys. */ function (bp) {
             const o = el.responsive[bp];
             if (o && o.fontSize) (sizePatches[el.id] = sizePatches[el.id] || {})[bp] = { fontSize: clamp(Math.round(o.fontSize * e.size), 10, 160) };
           });
@@ -1575,7 +1633,7 @@ const AIDesign = (function () {
 
     if (e.radius) {
       const r = e.radius === 'round';
-      target.forEach(function (el) {
+      target.forEach(/** Apply set and isBtn to this entry. */ function (el) {
         if (el === largest && bigArea > 400 * 400) return;
         if (el.type === 'form-button') set(el, 'cornerRadius', r ? 999 : 0);
         else if (el.type === 'form-input' || el.type === 'form-textarea') set(el, 'cornerRadius', r ? 12 : 0);
@@ -1586,14 +1644,14 @@ const AIDesign = (function () {
     }
 
     if (e.space && target.length > 2) {
-      const root = largest && target.every(function (el) { return el === largest || contains(largest, el); }) ? largest : null;
-      const inner = target.filter(function (el) { return el !== root; });
+      const root = largest && target.every(/** Match el to largest or check whether. */ function (el) { return el === largest || contains(largest, el); }) ? largest : null;
+      const inner = target.filter(/** Exclude matching el and root. */ function (el) { return el !== root; });
       const box = bounds(inner);
       const cy = box.y + box.height / 2;
       let f = e.space;
       if (root && f > 1) f = Math.min(f, ((root.height || 0) - 32) / Math.max(1, box.height));
       if (f > 1.01 || f < 0.99) {
-        inner.forEach(function (el) {
+        inner.forEach(/** Apply set to this entry. */ function (el) {
           const mid = (el.y || 0) + (el.height || 0) / 2;
           set(el, 'y', Math.round(cy + (mid - cy) * f - (el.height || 0) / 2));
         });
@@ -1602,31 +1660,31 @@ const AIDesign = (function () {
     }
 
     if (e.weight) {
-      texts.forEach(function (el) { set(el, 'fontWeight', clamp((el.fontWeight || 400) + e.weight, 300, 900)); });
+      texts.forEach(/** Apply set and clamp to this entry. */ function (el) { set(el, 'fontWeight', clamp((el.fontWeight || 400) + e.weight, 300, 900)); });
       changes.push(e.weight > 0 ? 'Bolder text.' : 'Lighter text weight.');
     }
     if (e.align) {
-      texts.forEach(function (el) { set(el, 'textAlign', e.align); });
+      texts.forEach(/** Apply set to this entry. */ function (el) { set(el, 'textAlign', e.align); });
       changes.push('Text aligned ' + e.align + '.');
     }
     if (e.font) {
-      texts.forEach(function (el) { if (!e.sizeHeadings || isHeading(el)) set(el, 'fontFamily', e.font); });
-      target.forEach(function (el) { if (/^form-/.test(el.type)) set(el, 'fontFamily', e.font); });
+      texts.forEach(/** Apply isHeading and set to this entry. */ function (el) { if (!e.sizeHeadings || isHeading(el)) set(el, 'fontFamily', e.font); });
+      target.forEach(/** Apply test and set to this entry. */ function (el) { if (/^form-/.test(el.type)) set(el, 'fontFamily', e.font); });
       changes.push(e.font === SERIF_STACK ? 'Serif type.' : 'Sans-serif type.');
     }
     if (e.caps) {
-      texts.forEach(function (el) { if ((el.fontSize || 16) < 40) set(el, 'textTransform', e.caps); });
+      texts.forEach(/** Apply set to this entry. */ function (el) { if ((el.fontSize || 16) < 40) set(el, 'textTransform', e.caps); });
       changes.push(e.caps === 'uppercase' ? 'Uppercase text.' : 'Sentence case text.');
     }
 
     if (e.motion) {
-      const motionable = target.filter(function (el) {
+      const motionable = target.filter(/** Reuse el and select el.id and exclude el.type against pen and exclude el.type against group and exclude el.type against line. */ function (el) {
         return el && el.id && el.type !== 'pen' && el.type !== 'group' && el.type !== 'line';
       });
       if (e.motion.clear) {
         const clear = motionClearProps();
-        motionable.forEach(function (el) {
-          Object.keys(clear).forEach(function (k) { set(el, k, clear[k]); });
+        motionable.forEach(/** Visit each entry while preparing edit patches. */ function (el) {
+          Object.keys(clear).forEach(/** Apply set to this entry. */ function (k) { set(el, k, clear[k]); });
         });
         if (motionable.length) changes.push('Removed motion from ' + motionable.length + ' layer' + (motionable.length === 1 ? '' : 's') + '.');
       } else {
@@ -1638,21 +1696,21 @@ const AIDesign = (function () {
             template: preset,
             forceTemplate: true,
           });
-          rows.forEach(function (row) {
+          rows.forEach(/** Update patch.motion, patch.motionTrigger, patch.motionPresets from rows. */ function (row) {
             const patch = Object.assign({}, row.patch);
             if (patch.motion) {
               patch.motion = Object.assign({}, patch.motion, { trigger: trigger });
               patch.motionTrigger = trigger;
             }
             if (hover) patch.motionPresets = [preset, hover].filter(Boolean);
-            const el = motionable.find(function (x) { return x.id === row.id; });
-            if (el) Object.keys(patch).forEach(function (k) { set(el, k, patch[k]); });
+            const el = motionable.find(/** Match x.id to row.id. */ function (x) { return x.id === row.id; });
+            if (el) Object.keys(patch).forEach(/** Apply set to this entry. */ function (k) { set(el, k, patch[k]); });
           });
           changes.push('Staggered ' + preset + ' on scroll across ' + motionable.length + ' layers.');
         } else {
-          motionable.forEach(function (el) {
+          motionable.forEach(/** Apply motionPropsFor to this entry. */ function (el) {
             const patch = motionPropsFor(preset, trigger, hover, el);
-            Object.keys(patch).forEach(function (k) { set(el, k, patch[k]); });
+            Object.keys(patch).forEach(/** Apply set to this entry. */ function (k) { set(el, k, patch[k]); });
           });
           const triggerLabel = trigger === 'inView' ? 'on scroll' : (trigger === 'hover' ? 'on hover' : (trigger === 'click' ? 'on click' : 'on load'));
           const moved = Object.keys(props).length;
@@ -1664,7 +1722,7 @@ const AIDesign = (function () {
       }
     }
 
-    const patches = Object.keys(props).map(function (id) {
+    const patches = Object.keys(props).map(/** Reuse p. */ function (id) {
       const p = { id: id, props: props[id] };
       if (sizePatches[id]) p.responsive = sizePatches[id];
       return p;
@@ -1672,6 +1730,7 @@ const AIDesign = (function () {
     return { patches: patches, changes: changes };
   }
 
+  /** Compute motion clear props. Returns an object containing motion, motionPreset, motionPresets, motionClasses, motionDuration, motionTrigger. */
   function motionClearProps() {
     if (typeof MotionTimeline !== 'undefined' && MotionTimeline.clearMotionPatch) {
       return MotionTimeline.clearMotionPatch();
@@ -1686,6 +1745,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute motion props for. Returns patch. */
   function motionPropsFor(presetId, trigger, hoverId, existingEl) {
     const isHoverPreset = String(presetId || '').indexOf('hover-') === 0;
     if (typeof MotionTimeline === 'undefined' || !MotionTimeline.expandPreset) {
@@ -1719,6 +1779,7 @@ const AIDesign = (function () {
     return patch;
   }
 
+  /** Clean motion. Returns an object containing motionPreset, motionPresets, motionTrigger, motionDuration. */
   function cleanMotion(partial) {
     if (!partial) return {};
     if (partial.motion === null && partial.motionPreset === null) return motionClearProps();
@@ -1727,7 +1788,7 @@ const AIDesign = (function () {
       if (n) {
         const patch = MotionTimeline.applyMotionPatch(n, partial.motionPreset || n.fromPreset || null);
         if (Array.isArray(partial.motionPresets)) {
-          patch.motionPresets = partial.motionPresets.filter(function (id) {
+          patch.motionPresets = partial.motionPresets.filter(/** Complete partial.motionPresets.filter. */ function (id) {
             return typeof id === 'string' && id.length < 40;
           }).slice(0, 4);
         }
@@ -1741,7 +1802,7 @@ const AIDesign = (function () {
       : 'inView';
     if (typeof MotionTimeline !== 'undefined' && MotionTimeline.expandPreset) {
       return motionPropsFor(id, trigger, Array.isArray(partial.motionPresets)
-        ? partial.motionPresets.find(function (p) { return String(p).indexOf('hover') === 0; })
+        ? partial.motionPresets.find(/** Check string.index of against 0. */ function (p) { return String(p).indexOf('hover') === 0; })
         : null);
     }
     return {
@@ -1760,13 +1821,14 @@ const AIDesign = (function () {
     const trigger = opts.trigger || 'inView';
     const intent = opts.intent || null;
     if (intent && intent.clear) {
-      list.forEach(function (el) { Object.assign(el, motionClearProps()); });
+      list.forEach(/** Apply motionClearProps to this entry. */ function (el) { Object.assign(el, motionClearProps()); });
       return list;
     }
     const forcePreset = intent && intent.preset;
     const forceTrigger = (intent && intent.trigger) || trigger;
     const forceHover = intent && intent.hover;
 
+    /** Compute skip chrome. */
     function skipChrome(el) {
       const label = String(el.label || '').toLowerCase();
       if (el.type === 'pen' || el.type === 'group' || el.type === 'line') return true;
@@ -1777,6 +1839,7 @@ const AIDesign = (function () {
       return false;
     }
 
+    /** Compute pick. */
     function pick(el) {
       if (forcePreset) return { preset: forcePreset, hover: forceHover || null };
       const label = String(el.label || '').toLowerCase();
@@ -1790,7 +1853,7 @@ const AIDesign = (function () {
       return null;
     }
 
-    list.forEach(function (el) {
+    list.forEach(/** Apply skipChrome and pick to this entry. */ function (el) {
       if (!el || skipChrome(el)) return;
       if (!forcePreset && (el.motion || el.motionPreset)) return;
       const choice = pick(el);
@@ -1799,25 +1862,25 @@ const AIDesign = (function () {
     });
 
     const staggerRe = /^(product image|product title|product price|proof value|proof label|story title|feature title|offer card)$/i;
-    const staggerGroup = list.filter(function (el) { return el && staggerRe.test(String(el.label || '')); });
+    const staggerGroup = list.filter(/** Reuse el and test the text against this pattern. */ function (el) { return el && staggerRe.test(String(el.label || '')); });
     if (staggerGroup.length >= 2 && typeof MotionTimeline !== 'undefined' && MotionTimeline.expandPreset) {
       const byLabel = {};
-      staggerGroup.forEach(function (el) {
+      staggerGroup.forEach(/** Update byLabel.key from staggerGroup. */ function (el) {
         const key = String(el.label || '');
         (byLabel[key] = byLabel[key] || []).push(el);
       });
-      Object.keys(byLabel).forEach(function (key) {
-        const group = byLabel[key].slice().sort(function (a, b) { return (a.x || 0) - (b.x || 0); });
+      Object.keys(byLabel).forEach(/** Apply byLabel.key.slice.sort to this entry. */ function (key) {
+        const group = byLabel[key].slice().sort(/** Complete byLabel.key.slice.sort. */ function (a, b) { return (a.x || 0) - (b.x || 0); });
         if (group.length < 2) return;
-        group.forEach(function (el, i) {
+        group.forEach(/** Update motion.tracks, el.motion, el.motionTrigger from group. */ function (el, i) {
           const preset = el.motionPreset || 'fade-in-up';
           const motion = MotionTimeline.expandPreset(preset, { trigger: forceTrigger });
           if (!motion) return;
-          motion.tracks = (motion.tracks || []).map(function (tr) {
+          motion.tracks = (motion.tracks || []).map(/** Compute assign. */ function (tr) {
             return Object.assign({}, tr, { delayMs: i * 80, id: tr.id });
           });
           const hover = Array.isArray(el.motionPresets)
-            ? el.motionPresets.find(function (p) { return String(p).indexOf('hover') === 0; })
+            ? el.motionPresets.find(/** Check string.index of against 0. */ function (p) { return String(p).indexOf('hover') === 0; })
             : null;
           Object.assign(el, motionPropsFor(preset, forceTrigger, hover));
           el.motion = motion;
@@ -1828,6 +1891,7 @@ const AIDesign = (function () {
     return list;
   }
 
+  /** Compute motion proposal. Returns an object containing title, summary, changes, patches, mode, preview. */
   function motionProposal(elements, prompt) {
     const intent = Object.keys(parseMotion(prompt || '')).length
       ? parseMotion(prompt)
@@ -1840,7 +1904,7 @@ const AIDesign = (function () {
       const area = (root.width || 0) * (root.height || 0);
       const label = String(root.label || '').toLowerCase();
       if ((root.type === 'frame' || root.type === 'rect') && (area > 400 * 400 || /hero|section|band/.test(label))) {
-        const inner = target.slice(1).filter(function (el) {
+        const inner = target.slice(1).filter(/** Check t against text or check t against image or check t against video or check t against form-button or check whether button or check whether heading or test the text against this pattern. */ function (el) {
           const t = el.type;
           return t === 'text' || t === 'image' || t === 'video' || t === 'form-button'
             || isButton(el) || isHeading(el) || /button|cta|heading|title|image|card|product/.test(String(el.label || '').toLowerCase());
@@ -1857,7 +1921,7 @@ const AIDesign = (function () {
         mode: 'patch',
       };
     }
-    if (!target.some(function (el) { return el.id; })) {
+    if (!target.some(/** Select el.id. */ function (el) { return el.id; })) {
       dressMotion(target, { intent: intent });
       return {
         title: 'Motion',
@@ -1894,9 +1958,10 @@ const AIDesign = (function () {
     fontFamily: 'string', text: 'string', italic: 'bool',
   };
 
+  /** Clean edit props. Returns out. */
   function cleanEditProps(raw) {
     const out = {};
-    Object.keys(raw || {}).forEach(function (k) {
+    Object.keys(raw || {}).forEach(/** Update out.k from Object.keys. */ function (k) {
       const rule = EDIT_PROPS[k];
       const v = raw[k];
       if (!rule) return;
@@ -1910,8 +1975,9 @@ const AIDesign = (function () {
     return out;
   }
 
+  /** Compute model edit. Returns an object containing summary, patches. */
   async function modelEdit(prompt, target) {
-    const list = target.slice(0, 60).map(function (el) {
+    const list = target.slice(0, 60).map(/** Reuse o. */ function (el) {
       const o = { id: el.id, type: el.type, label: el.label || '', x: Math.round(el.x || 0), y: Math.round(el.y || 0), w: Math.round(el.width || 0), h: Math.round(el.height || 0) };
       if (solidHex(el.fill)) o.fill = solidHex(el.fill);
       if (el.type === 'text') { o.text = String(el.text || '').slice(0, 80); o.textColor = solidHex(el.textColor); o.fontSize = el.fontSize; o.fontWeight = el.fontWeight; }
@@ -1925,13 +1991,14 @@ const AIDesign = (function () {
     const raw = await ask(system, user);
     const data = extractJSON(raw);
     const ids = {};
-    target.forEach(function (el) { ids[el.id] = true; });
-    const patches = (Array.isArray(data.patches) ? data.patches : []).map(function (p) {
+    target.forEach(/** Update ids from target. */ function (el) { ids[el.id] = true; });
+    const patches = (Array.isArray(data.patches) ? data.patches : []).map(/** Choose the value for the matching condition. */ function (p) {
       return p && ids[p.id] ? { id: p.id, props: cleanEditProps(p.props) } : null;
-    }).filter(function (p) { return p && Object.keys(p.props).length; });
+    }).filter(/** Reuse p and select object.keys.length. */ function (p) { return p && Object.keys(p.props).length; });
     return { summary: typeof data.summary === 'string' ? data.summary.slice(0, 200) : '', patches: patches };
   }
 
+  /** Compute overlaps. */
   function overlaps(a, b) {
     if (!a || !b) return 0;
     const ax2 = (a.x || 0) + (a.width || 0);
@@ -1943,10 +2010,11 @@ const AIDesign = (function () {
     return ix * iy;
   }
 
+  /** Find image target. */
   function findImageTarget(ctx) {
     const all = (ctx && ctx.elements) || liveElements();
     const selected = (ctx && ctx.selected) || [];
-    const mediaish = function (el) {
+    const mediaish = /** Compute mediaish. Returns the result of test. */ function (el) {
       if (!el) return false;
       if (isImage(el) || el.type === 'image' || el.type === 'video') return true;
       return /image|photo|media|picture/i.test(String(el.label || ''));
@@ -1959,7 +2027,7 @@ const AIDesign = (function () {
       const s = selected[0];
       let best = null;
       let bestScore = 0;
-      candidates.forEach(function (img) {
+      candidates.forEach(/** Update bestScore, best from candidates. */ function (img) {
         const area = Math.max(1, (img.width || 0) * (img.height || 0));
         const ov = overlaps(s, img) / area;
         const cx = (s.x || 0) + (s.width || 0) / 2;
@@ -1972,13 +2040,14 @@ const AIDesign = (function () {
       });
       if (best && bestScore >= 0.35) return best;
     }
-    const hero = candidates.find(function (el) { return /hero/i.test(String(el.label || '')); });
+    const hero = candidates.find(/** Test the text against this pattern. */ function (el) { return /hero/i.test(String(el.label || '')); });
     if (hero) return hero;
-    return candidates.slice().sort(function (a, b) {
+    return candidates.slice().sort(/** Complete candidates.slice.sort. */ function (a, b) {
       return ((b.width || 0) * (b.height || 0)) - ((a.width || 0) * (a.height || 0));
     })[0] || null;
   }
 
+  /** Compute swap image. Returns an object containing title, summary, changes, patches, mode, preview. */
   async function swapImage(prompt, ctx) {
     ctx = ctx || context();
     const onStatus = ctx && typeof ctx.onStatus === 'function' ? ctx.onStatus : null;
@@ -2053,6 +2122,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute edit. Returns an object containing title, summary, note, changes, patches, mode. */
   async function edit(prompt, ctx) {
     if (wantsSwapImage(prompt)) return swapImage(prompt, ctx);
     const target = (ctx.selected && ctx.selected.length) ? ctx.selected : null;
@@ -2097,16 +2167,17 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute arrange. Returns an object containing title, summary, changes, patches, mode. */
   function arrange(elements, mode) {
-    const list = elements.filter(function (el) { return el && el.id; });
+    const list = elements.filter(/** Reuse el and select el.id. */ function (el) { return el && el.id; });
     if (list.length < 2) {
       return { title: 'Arrange', summary: 'Select the heading, text, image, and button together.', changes: [], patches: [], mode: 'patch' };
     }
     const box = bounds(list);
-    const heading = list.filter(isHeading).sort(function (a, b) { return (b.fontSize || 0) - (a.fontSize || 0); })[0];
+    const heading = list.filter(isHeading).sort(/** Complete list.filter.sort. */ function (a, b) { return (b.fontSize || 0) - (a.fontSize || 0); })[0];
     const image = list.filter(isImage)[0];
     const button = list.filter(isButton)[0];
-    const body = list.filter(function (el) { return el.type === 'text' && el !== heading; })[0];
+    const body = list.filter(/** Check el.type against text and exclude matching el and heading. */ function (el) { return el.type === 'text' && el !== heading; })[0];
     const cx = box.x + box.width / 2;
     let y = box.y;
     const patches = [];
@@ -2114,6 +2185,7 @@ const AIDesign = (function () {
       ? [heading, body, image, button]
       : [heading, body, image, button];
     const used = {};
+    /** Compute place. */
     function place(el, widthScale) {
       if (!el || used[el.id]) return;
       used[el.id] = true;
@@ -2131,7 +2203,7 @@ const AIDesign = (function () {
     place(body, 0.62);
     place(image, 0.7);
     place(button, 0.28);
-    list.forEach(function (el) { place(el, 0.7); });
+    list.forEach(/** Apply place to this entry. */ function (el) { place(el, 0.7); });
     return {
       title: mode === 'hierarchy' ? 'Visual hierarchy' : 'Arranged section',
       summary: mode === 'hierarchy'
@@ -2148,6 +2220,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute typography. Returns an object containing title, summary, changes, patches, mode. */
   function typography(el) {
     if (!el || el.type !== 'text') {
       return { title: 'Typography', summary: 'Select a heading or paragraph first.', changes: [], patches: [], mode: 'patch' };
@@ -2182,6 +2255,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute place image. Returns an object containing title, summary, changes, patches, mode. */
   function placeImage(image, all, frameW) {
     if (!image) {
       return { title: 'Image', summary: 'Select an image first.', changes: [], patches: [], mode: 'patch' };
@@ -2195,7 +2269,7 @@ const AIDesign = (function () {
       id: image.id,
       props: { x: imageX, y: round4(image.y || 80), width: imageW, height: image.height || 420 },
     }];
-    all.forEach(function (el) {
+    all.forEach(/** Apply round4 to this entry. */ function (el) {
       if (el.id === image.id || el.type !== 'text') return;
       const mid = (el.y || 0) + (el.height || 0) / 2;
       if (mid < bandTop || mid > bandBottom) return;
@@ -2213,6 +2287,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute frame image. Returns an object containing title, summary, changes, patches, mode. */
   function frameImage(image) {
     if (!image) return { title: 'Image', summary: 'Select an image first.', changes: [], patches: [], mode: 'patch' };
     return {
@@ -2230,14 +2305,15 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute mobile patches. Returns an object containing title, summary, changes, patches, mode, showMobile. */
   function mobilePatches(elements, frameW) {
-    const list = elements.filter(function (el) { return el && el.id; });
+    const list = elements.filter(/** Reuse el and select el.id. */ function (el) { return el && el.id; });
     if (!list.length) {
       return { title: 'Mobile', summary: 'There is nothing on the canvas to adapt.', changes: [], patches: [], mode: 'patch' };
     }
     const map = {};
-    list.forEach(function (el) { map[el.id] = el; });
-    const order = list.map(function (el) { return el.id; });
+    list.forEach(/** Update map from list. */ function (el) { map[el.id] = el; });
+    const order = list.map(/** Select el.id. */ function (el) { return el.id; });
     let computed = null;
     if (typeof AutoResponsive !== 'undefined' && AutoResponsive.computeLayout) {
       try {
@@ -2251,13 +2327,13 @@ const AIDesign = (function () {
     }
     const patches = [];
     if (computed && computed.map && Object.keys(computed.map).length) {
-      Object.keys(computed.map).forEach(function (id) {
+      Object.keys(computed.map).forEach(/** Collect this entry in patches. */ function (id) {
         patches.push({ id: id, responsive: { mobile: computed.map[id] } });
       });
     } else {
-      const sorted = list.slice().sort(function (a, b) { return (a.y || 0) - (b.y || 0); });
+      const sorted = list.slice().sort(/** Complete list.slice.sort. */ function (a, b) { return (a.y || 0) - (b.y || 0); });
       let y = 16;
-      sorted.forEach(function (el) {
+      sorted.forEach(/** Update y from sorted. */ function (el) {
         const width = Math.min(el.width || 358, 358);
         patches.push({
           id: el.id,
@@ -2276,37 +2352,42 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute size4. Returns the value selected by the condition. */
   function size4(v, fallback) {
     const n = +v || fallback;
     return n < 4 ? n : round4(n);
   }
 
+  /** Compute ceil4. */
   function ceil4(n) { return Math.ceil((+n || 0) / 4) * 4; }
 
+  /** Compute mix. */
   function mix(a, b, t) {
     const pa = parseInt(asHex(a, '#000000').slice(1), 16);
     const pb = parseInt(asHex(b, '#000000').slice(1), 16);
-    return '#' + [16, 8, 0].map(function (s) {
+    return '#' + [16, 8, 0].map(/** Complete map; run v.toString. */ function (s) {
       const v = Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
       return (v < 16 ? '0' : '') + v.toString(16);
     }).join('');
   }
 
+  /** Clean gradient. Returns the value selected by the condition. */
   function cleanGradient(g) {
     if (!g || !Array.isArray(g.stops)) return null;
-    const stops = g.stops.filter(function (s) { return s && asHex(s.color, ''); }).slice(0, 4).map(function (s) {
+    const stops = g.stops.filter(/** Reuse s and compute as hex. */ function (s) { return s && asHex(s.color, ''); }).slice(0, 4).map(/** Build a result with color, position. */ function (s) {
       return { color: asHex(s.color, '#000000'), position: clamp(num(s.position, 0), 0, 100) };
     });
     return stops.length >= 2 ? { angle: clamp(num(g.angle, 135), 0, 360), stops: stops } : null;
   }
 
+  /** Clean responsive. Returns the value selected by the condition. */
   function cleanResponsive(r) {
     if (!r || typeof r !== 'object') return null;
     const out = {};
-    Object.keys(r).forEach(function (bp) {
+    Object.keys(r).forEach(/** Update o.visible, out.bp from Object.keys. */ function (bp) {
       if (!/^(tablet|mobile|laptop)$/.test(bp) || !r[bp]) return;
       const o = {};
-      ['x', 'y', 'width', 'height', 'fontSize', 'letterSpacing'].forEach(function (k) {
+      ['x', 'y', 'width', 'height', 'fontSize', 'letterSpacing'].forEach(/** Update o.k from the current entry. */ function (k) {
         if (r[bp][k] != null && Number.isFinite(Number(r[bp][k]))) o[k] = Number(r[bp][k]);
       });
       if (typeof r[bp].visible === 'boolean') o.visible = r[bp].visible;
@@ -2315,6 +2396,7 @@ const AIDesign = (function () {
     return Object.keys(out).length ? out : null;
   }
 
+  /** Compute node. Returns out. */
   function node(partial) {
     const type = partial.type || 'rect';
     const isText = type === 'text';
@@ -2364,13 +2446,13 @@ const AIDesign = (function () {
       out.videoPaused = false;
     }
     if (/^form-/.test(type)) {
-      CONTROL_KEYS.forEach(function (k) { if (partial[k] != null) out[k] = partial[k]; });
+      CONTROL_KEYS.forEach(/** Update out.k from CONTROL_KEYS. */ function (k) { if (partial[k] != null) out[k] = partial[k]; });
     }
     if (typeof partial.link === 'string' && partial.link) out.link = partial.link;
     const responsive = cleanResponsive(partial.responsive);
     if (responsive) out.responsive = responsive;
     const motion = cleanMotion(partial);
-    Object.keys(motion).forEach(function (k) { out[k] = motion[k]; });
+    Object.keys(motion).forEach(/** Update out.k from Object.keys. */ function (k) { out[k] = motion[k]; });
     return out;
   }
 
@@ -2378,6 +2460,7 @@ const AIDesign = (function () {
 
   const PLACEHOLDER = /^(headline|heading|title|subtitle|text|text content|body|body text|description|brand|brand name|button|cta|link|name|item|lorem.*|\.\.\.|tbd|n\/a|your .*|insert .*)$/i;
 
+  /** Compute pick. Returns the result of replace. */
   function pick(value, fallback, max) {
     const s = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : (typeof value === 'number' ? String(value) : '');
     if (!s || PLACEHOLDER.test(s) || /lorem ipsum|<[^>]+>/i.test(s)) return fallback;
@@ -2389,12 +2472,14 @@ const AIDesign = (function () {
   }
 
   // Short UI labels are never cut mid-phrase: too long or dangling ("Learn about our") → fallback.
+  /** Compute label. Returns s. */
   function label(value, fallback, max) {
     const s = pick(value, '', 400);
     if (!s || s.length > max || /\s(our|the|a|an|of|to|and|for|your|with|in|at|by|on)$/i.test(s)) return fallback;
     return s;
   }
 
+  /** Compute list. Returns out. */
   function list(value, n, fallback, map) {
     const src = Array.isArray(value) ? value : [];
     const out = [];
@@ -2402,6 +2487,7 @@ const AIDesign = (function () {
     return out;
   }
 
+  /** Compute subject of. */
   function subjectOf(brief) {
     return String(brief || '')
       .replace(/^(please\s+)?(create|build|design|make|generate)\s+(me\s+)?(?:an|a|the)?\s*/i, '')
@@ -2412,6 +2498,7 @@ const AIDesign = (function () {
       .trim() || 'a modern brand';
   }
 
+  /** Check whether luxury brief. Returns the result of test. */
   function isLuxuryBrief(brief) {
     return /luxury|watch|jewel|fashion|couture|perfume|fragrance|hotel|premium|atelier|wine|editorial/i.test(brief || '');
   }
@@ -2425,6 +2512,7 @@ const AIDesign = (function () {
   };
 
   // Links resolve by this key, so "Log in", "Sign in" and "login" reach the same page.
+  /** Compute page key. */
   function pageKey(text) {
     const k = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     return PAGE_ALIASES[k] || k;
@@ -2444,6 +2532,7 @@ const AIDesign = (function () {
     portfolio: 1, rooms: 1, classes: 1, gallery: 1, features: 1,
   };
 
+  /** Compute offer name. */
   function offerName(brief, word) {
     if (word) return word.charAt(0).toUpperCase() + word.slice(1);
     const t = String(brief || '').toLowerCase();
@@ -2454,18 +2543,21 @@ const AIDesign = (function () {
     return 'Services';
   }
 
+  /** Compute title page name. Returns the result of String.split.filter.map.join. */
   function titlePageName(name) {
-    return String(name || '').split(/[\s_-]+/).filter(Boolean).map(function (w) {
+    return String(name || '').split(/[\s_-]+/).filter(Boolean).map(/** Combine w.char at.to upper case and w.slice.to lower case. */ function (w) {
       return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
     }).join(' ');
   }
 
+  /** Create page. Returns an object containing kind, name, slug. */
   function makePage(kind, name) {
     return { kind: kind, name: name, slug: kind === 'landing' ? 'home' : pageKey(name) };
   }
 
   const PAGE_KIND_ORDER = ['landing', 'about', 'offer', 'help', 'contact', 'login', 'signup'];
 
+  /** Compute kind from page name. */
   function kindFromPageName(name, slug) {
     const k = pageKey(slug || name);
     if (k === 'home' || k === 'landing' || k === 'index') return 'landing';
@@ -2480,12 +2572,13 @@ const AIDesign = (function () {
     return 'offer';
   }
 
+  /** Check whether site content. */
   function hasSiteContent(ctx) {
     if (ctx && ctx.elements && ctx.elements.length >= 4) return true;
     try {
       if (typeof State !== 'undefined' && State.get) {
         const pages = State.get('pages') || [];
-        if (pages.some(function (pg) { return pg && ((pg.layerOrder && pg.layerOrder.length) || pg.rawPageHtml); })) return true;
+        if (pages.some(/** Reuse pg and select pg.layer order and select pg.layer order.length or select pg.raw page html. */ function (pg) { return pg && ((pg.layerOrder && pg.layerOrder.length) || pg.rawPageHtml); })) return true;
       }
     } catch (_) {}
     return false;
@@ -2511,16 +2604,18 @@ const AIDesign = (function () {
     return makePage(kind, titlePageName(name));
   }
 
+  /** Parse add pages. Returns the result of sortPagesCanonically. */
   function parseAddPages(text, brief) {
     const t = ' ' + String(text || '').toLowerCase() + ' ';
     const out = [];
     const seen = {};
+    /** Push kind and name. */
     function push(kind, name) {
       if (seen[kind]) return;
       seen[kind] = 1;
       out.push(makePage(kind, name));
     }
-    PAGE_TYPES.forEach(function (type) {
+    PAGE_TYPES.forEach(/** Apply t.match and push to this entry. */ function (type) {
       if (!type.re.test(t)) return;
       const hit = t.match(type.re);
       push(type.kind, type.name || offerName(brief || text, type.kind === 'offer' && hit ? hit[1] : ''));
@@ -2540,6 +2635,7 @@ const AIDesign = (function () {
     return sortPagesCanonically(out);
   }
 
+  /** Compute wants add page. */
   function wantsAddPage(text, ctx) {
     const t = String(text || '').toLowerCase().trim();
     if (!t || !hasSiteContent(ctx)) return false;
@@ -2551,12 +2647,13 @@ const AIDesign = (function () {
     return false;
   }
 
+  /** Compute existing site pages. Returns out. */
   function existingSitePages() {
     const out = [];
     try {
       if (typeof State === 'undefined' || !State.get) return out;
       if (State._flushActivePage) State._flushActivePage();
-      (State.get('pages') || []).forEach(function (pg) {
+      (State.get('pages') || []).forEach(/** Apply pageKey and kindFromPageName to this entry. */ function (pg) {
         if (!pg) return;
         const slug = pg.slug || pageKey(pg.name) || 'page';
         out.push({
@@ -2570,8 +2667,9 @@ const AIDesign = (function () {
     return out;
   }
 
+  /** Sort pages canonically. Returns the result of slice.sort. */
   function sortPagesCanonically(pages) {
-    return (pages || []).slice().sort(function (a, b) {
+    return (pages || []).slice().sort(/** Compute locale compare. */ function (a, b) {
       const ia = PAGE_KIND_ORDER.indexOf(a.kind);
       const ib = PAGE_KIND_ORDER.indexOf(b.kind);
       const oa = ia < 0 ? 50 : ia;
@@ -2581,6 +2679,7 @@ const AIDesign = (function () {
     });
   }
 
+  /** Compute area of. */
   function areaOf(el) {
     return (el && el.width || 0) * (el && el.height || 0);
   }
@@ -2589,29 +2688,29 @@ const AIDesign = (function () {
   function specFromCanvas(elements, brief) {
     const list = Array.isArray(elements) ? elements : [];
     const base = fallbackSpec(brief || 'Continue this brand website.');
-    const brandEl = list.find(function (el) {
+    const brandEl = list.find(/** Reuse el and check el.type against text and test the text against this pattern. */ function (el) {
       return el && el.type === 'text' && /^(brand|footer brand|side brand)$/i.test(el.label || '');
-    }) || list.find(function (el) {
+    }) || list.find(/** Complete list.find; run String. */ function (el) {
       return el && el.type === 'text' && (el.fontWeight || 400) >= 600 && (el.fontSize || 0) >= 16 && String(el.text || '').length <= 28;
     });
     const brand = pick(brandEl && brandEl.text, base.brand, 28);
-    const blocks = list.filter(function (el) {
+    const blocks = list.filter(/** Reuse el and check el.type against frame or check el.type against rect and compute solid hex. */ function (el) {
       return el && (el.type === 'frame' || el.type === 'rect') && solidHex(el.fill);
-    }).slice().sort(function (a, b) { return areaOf(b) - areaOf(a); });
+    }).slice().sort(/** Compare area of with area of. */ function (a, b) { return areaOf(b) - areaOf(a); });
     const bg = solidHex(blocks[0] && blocks[0].fill) || base.palette.bg;
-    const surfaceBlock = blocks.find(function (el) {
+    const surfaceBlock = blocks.find(/** Complete blocks.find; run solidHex and areaOf. */ function (el) {
       const f = solidHex(el.fill);
       return f && f !== bg && areaOf(el) < areaOf(blocks[0]) * 0.85;
     });
     const surface = solidHex(surfaceBlock && surfaceBlock.fill) || base.palette.surface;
-    const btn = list.find(function (el) {
+    const btn = list.find(/** Reuse el and check el.type against rect or check el.type against form-button and test the text against this pattern and compute solid hex. */ function (el) {
       return el && (el.type === 'rect' || el.type === 'form-button') && /button|cta/i.test(el.label || '') && solidHex(el.fill || el.color);
     });
     const primary = solidHex((btn && (btn.fill || btn.color))) || base.palette.primary;
-    const heading = list.find(function (el) {
+    const heading = list.find(/** Complete list.find; run test. */ function (el) {
       return el && el.type === 'text' && (/heading/i.test(el.label || '') || (el.fontSize || 0) >= 36);
     });
-    const body = list.find(function (el) {
+    const body = list.find(/** Complete list.find; run test. */ function (el) {
       return el && el.type === 'text' && (/body|text|hero text/i.test(el.label || '') || ((el.fontSize || 0) >= 14 && (el.fontSize || 0) <= 20));
     });
     const text = solidHex(heading && heading.textColor) || solidHex(body && body.textColor) || base.palette.text;
@@ -2621,9 +2720,9 @@ const AIDesign = (function () {
     const headingStyle = heading && /serif|fraunces|playfair|garamond|georgia|editorial/i.test(heading.fontFamily || '')
       ? 'serif'
       : (base.headingStyle || 'sans');
-    const navLabels = list.filter(function (el) {
+    const navLabels = list.filter(/** Reuse el and check el.type against text and test the text against this pattern. */ function (el) {
       return el && el.type === 'text' && /nav link/i.test(el.label || '');
-    }).map(function (el) { return String(el.text || '').trim(); }).filter(Boolean);
+    }).map(/** Trim the supplied value. */ function (el) { return String(el.text || '').trim(); }).filter(Boolean);
     const raw = {
       brand: brand,
       headingStyle: headingStyle,
@@ -2637,6 +2736,7 @@ const AIDesign = (function () {
     return normalizeSpec(raw, brief || ('Continue the ' + brand + ' website.'));
   }
 
+  /** Compute plan brief. Returns an object containing site, pages. */
   function planBrief(brief) {
     const t = ' ' + String(brief || '').toLowerCase() + ' ';
     // Explicit single-page / auth-only asks stay one page; everything else ships a real site.
@@ -2644,14 +2744,14 @@ const AIDesign = (function () {
       (!/\bpages\b/.test(t) && /\b(log ?-?in|sign ?-?(in|up)|register|registration|contact|about|help|faq|support|services|pricing|menu|shop|products|collection|portfolio|rooms|classes|gallery|features) (page|screen|form)\b/.test(t));
     const listed = [];
     if (/\bpages\b/.test(t) || /\b(website|web site|multi-?page|full site)\b/.test(t)) {
-      PAGE_TYPES.map(function (type) {
+      PAGE_TYPES.map(/** Choose the value for the matching condition. */ function (type) {
         const hit = t.match(type.re);
         return hit ? { type: type, at: hit.index, word: hit[1] } : null;
-      }).filter(Boolean).sort(function (a, b) { return a.at - b.at; }).forEach(function (hit) {
+      }).filter(Boolean).sort(/** Compare a.at with b.at. */ function (a, b) { return a.at - b.at; }).forEach(/** Apply makePage and offerName to this entry. */ function (hit) {
         listed.push(makePage(hit.type.kind, hit.type.name || offerName(brief, hit.type.kind === 'offer' ? hit.word : '')));
       });
     }
-    const one = function (kind, name) { return { site: false, pages: [makePage(kind, name)] }; };
+    const one = /** Compute one. Returns an object containing site, pages. */ function (kind, name) { return { site: false, pages: [makePage(kind, name)] }; };
     if (single) {
     if (!/\blanding page\b/.test(t)) {
       if (PAGE_TYPES[0].re.test(t)) return one('login', 'Log in');
@@ -2665,25 +2765,25 @@ const AIDesign = (function () {
     return one('landing', 'Home');
     }
     const pages = listed.slice();
-    const authOnly = pages.length && pages.every(function (p) { return p.kind === 'login' || p.kind === 'signup'; });
+    const authOnly = pages.length && pages.every(/** Check p.kind against login or check p.kind against signup. */ function (p) { return p.kind === 'login' || p.kind === 'signup'; });
     if (!pages.length) {
       return { site: false, pages: [makePage('landing', 'Home')] };
     }
     if (!authOnly && /\b(home|homepage|landing|website|site)\b/.test(t)) {
-      if (!pages.some(function (p) { return p.kind === 'landing'; })) pages.unshift(makePage('landing', 'Home'));
+      if (!pages.some(/** Check p.kind against landing. */ function (p) { return p.kind === 'landing'; })) pages.unshift(makePage('landing', 'Home'));
     }
     return { site: pages.length > 1, pages: sortPagesCanonically(pages).slice(0, 6) };
   }
 
   /** Clone a multi-page proposal under alternate recipes so Apply can offer real design choices. */
   function siteVariations(pages, recipes) {
-    return (recipes || []).map(function (recipe) {
+    return (recipes || []).map(/** Build a result with id, label, summary, pages. */ function (recipe) {
       return {
         id: recipe.id,
         label: recipe.label,
         summary: recipe.summary,
-        pages: (pages || []).map(function (pg) {
-          const els = (pg.elements || []).map(function (el) {
+        pages: (pages || []).map(/** Build a result with name, slug, kind, elements. */ function (pg) {
+          const els = (pg.elements || []).map(/** Compute assign or reuse el. */ function (el) {
             const patch = stylePatch(el, recipe);
             return Object.keys(patch).length ? Object.assign({}, el, patch) : el;
           });
@@ -2729,14 +2829,14 @@ const AIDesign = (function () {
     raw = raw && typeof raw === 'object' ? raw : {};
     // Explicit imageSlots from the model wins — including [] meaning no photos.
     if (Array.isArray(raw.imageSlots)) {
-      return raw.imageSlots.map(function (s) { return String(s || '').toLowerCase().trim(); })
-        .filter(function (s) { return IMAGE_SLOT_RE.test(s); })
+      return raw.imageSlots.map(/** Trim the supplied value. */ function (s) { return String(s || '').toLowerCase().trim(); })
+        .filter(/** Test the text against this pattern. */ function (s) { return IMAGE_SLOT_RE.test(s); })
         .slice(0, 8);
     }
     if (raw.images === false || raw.imageCount === 0) return [];
     const keys = {};
     let productSlots = 0;
-    (pages || []).forEach(function (page) {
+    (pages || []).forEach(/** Update keys.hero, keys.story, productSlots from the current entry. */ function (page) {
       const s = Array.isArray(page.sections) && page.sections.length
         ? page.sections
         : [];
@@ -2756,15 +2856,18 @@ const AIDesign = (function () {
     return out;
   }
 
+  /** Compute email of. Returns the value selected by the condition. */
   function emailOf(value, domain) {
     const s = pick(value, '', 60);
     return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(s) ? s : 'hello@' + domain;
   }
 
+  /** Normalize extras. Returns out. */
   function normalizeExtras(raw, spec) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const b = spec.brand;
     const domain = (b.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '') || 'studio') + '.com';
+    /** Read k. Returns the value selected by the condition. */
     function get(k) { return raw[k] && typeof raw[k] === 'object' ? raw[k] : {}; }
     const about = get('about');
     const offer = get('offer');
@@ -2814,7 +2917,7 @@ const AIDesign = (function () {
       },
     };
     // Custom page kinds (blog, careers, …) keep their own intro copy when the model returns it.
-    Object.keys(raw).forEach(function (k) {
+    Object.keys(raw).forEach(/** Update out.k from Object.keys. */ function (k) {
       if (out[k] || typeof raw[k] !== 'object' || !raw[k]) return;
       const g = raw[k];
       if (!(g.heading || g.body || g.kicker)) return;
@@ -2827,6 +2930,7 @@ const AIDesign = (function () {
     return out;
   }
 
+  /** Compute brief kind. */
   function briefKind(brief) {
     const t = String(brief || '').toLowerCase();
     if (/bakery|bread|pastry|restaurant|cafe|café|coffee|tea\b|bar\b|bistro|kitchen|pizza|food|brew|roaster/.test(t)) return 'food';
@@ -2838,6 +2942,7 @@ const AIDesign = (function () {
     return 'general';
   }
 
+  /** Check whether generic brand name. */
   function isGenericBrandName(name) {
     const n = String(name || '').trim();
     if (!n || n.length < 2) return true;
@@ -2853,6 +2958,7 @@ const AIDesign = (function () {
     return false;
   }
 
+  /** Compute invent brand. Returns the result of words.map.join.slice. */
   function inventBrand(brief, subject) {
     const s = String(subject || subjectOf(brief) || brief || '');
     if (/watch|horolog/i.test(s) || isLuxuryBrief(brief)) {
@@ -2867,13 +2973,14 @@ const AIDesign = (function () {
     if (/restaurant|kitchen|bistro/i.test(s)) return 'Field & Ember';
     const stop = { a: 1, an: 1, the: 1, for: 1, and: 1, with: 1, of: 1, to: 1, my: 1, our: 1, in: 1, on: 1,
       luxury: 1, premium: 1, modern: 1, company: 1, brand: 1, business: 1, website: 1, page: 1, landing: 1, site: 1 };
-    const words = s.split(/\s+/).filter(function (w) { return w && !stop[w.toLowerCase()]; }).slice(0, 2);
+    const words = s.split(/\s+/).filter(/** Reuse w and exclude stop. */ function (w) { return w && !stop[w.toLowerCase()]; }).slice(0, 2);
     if (!words.length) return 'Fieldnote';
-    return words.map(function (w) {
+    return words.map(/** Combine w.char at.to upper case and w.slice.to lower case. */ function (w) {
       return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
     }).join(' ').slice(0, 28);
   }
 
+  /** Hash str. Returns h. */
   function hashStr(s) {
     let h = 0;
     const str = String(s || '');
@@ -2881,11 +2988,12 @@ const AIDesign = (function () {
     return h;
   }
 
+  /** Compute brand from. Returns the result of name.slice. */
   function brandFrom(subject) {
     const stop = { a: 1, an: 1, the: 1, for: 1, and: 1, with: 1, of: 1, to: 1, my: 1, our: 1, in: 1, on: 1,
       luxury: 1, premium: 1, modern: 1, company: 1, brand: 1, business: 1, website: 1, page: 1, landing: 1, site: 1 };
-    const words = String(subject || '').split(/\s+/).filter(function (w) { return w && !stop[w.toLowerCase()]; }).slice(0, 3);
-    const name = (words.length ? words : []).map(function (w) {
+    const words = String(subject || '').split(/\s+/).filter(/** Reuse w and exclude stop. */ function (w) { return w && !stop[w.toLowerCase()]; }).slice(0, 3);
+    const name = (words.length ? words : []).map(/** Combine w.char at.to upper case and w.slice. */ function (w) {
       return w.charAt(0).toUpperCase() + w.slice(1);
     }).join(' ');
     if (!name || isGenericBrandName(name)) return inventBrand(subject, subject);
@@ -2902,17 +3010,19 @@ const AIDesign = (function () {
     return false;
   }
 
+  /** Clean design brief. Returns the result of String.split.map.filter.join.trim. */
   function cleanDesignBrief(brief) {
     return String(brief || '')
       .split(/\n+/)
-      .map(function (line) { return line.replace(/^Follow-up:\s*/i, '').trim(); })
-      .filter(function (line) { return line && !isMetaChatCommand(line); })
+      .map(/** Trim the supplied value. */ function (line) { return line.replace(/^Follow-up:\s*/i, '').trim(); })
+      .filter(/** Reuse line and exclude is meta chat command. */ function (line) { return line && !isMetaChatCommand(line); })
       .join('\n')
       .trim();
   }
 
+  /** Compute brand from canvas. Returns the result of raw.slice. */
   function brandFromCanvas(elements) {
-    const brandEl = (elements || []).find(function (el) {
+    const brandEl = (elements || []).find(/** Reuse el and check el.type against text and test the text against this pattern. */ function (el) {
       return el && el.type === 'text' && /^brand$/i.test(String(el.label || ''));
     });
     const raw = brandEl && String(brandEl.text || '').trim();
@@ -2931,6 +3041,7 @@ const AIDesign = (function () {
     return inventBrand(clean || brief, subjectOf(clean || brief));
   }
 
+  /** Compute photo domain. Returns an object containing primary, fallbacks, required. */
   function photoDomain(brief, spec) {
     const t = [
       brief || '',
@@ -2974,6 +3085,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute photo query for slot. Returns the result of q.split.slice.join. */
   function photoQueryForSlot(slotPrompt, spec, brief) {
     const domain = photoDomain(brief, spec);
     let q = String(slotPrompt || (spec && spec.imageStyle) || domain.primary || '')
@@ -2990,6 +3102,7 @@ const AIDesign = (function () {
   }
 
   // Written from the brief. Each kind is a different page, not one template with new photos.
+  /** Compute draft spec. Returns an object containing brand, layout, headingStyle, palette, imageStyle, nav. */
   function draftSpec(brief, subject) {
     const kind = briefKind(brief);
     const brand = brandFrom(subject);
@@ -3335,6 +3448,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute fallback spec. Returns the result of draftSpec. */
   function fallbackSpec(brief) {
     const subject = subjectOf(brief);
     const luxury = isLuxuryBrief(brief);
@@ -3412,6 +3526,7 @@ const AIDesign = (function () {
     return draftSpec(brief, subject);
   }
 
+  /** Compute raw section. Returns an object. */
   function rawSection(raw, names) {
     for (let i = 0; i < names.length; i++) {
       const v = raw[names[i]];
@@ -3419,12 +3534,13 @@ const AIDesign = (function () {
     }
     const sections = Array.isArray(raw.sections) ? raw.sections : [];
     for (let i = 0; i < names.length; i++) {
-      const hit = sections.find(function (s) { return s && s.kind === names[i]; });
+      const hit = sections.find(/** Reuse s and match s.kind to names.i. */ function (s) { return s && s.kind === names[i]; });
       if (hit) return hit;
     }
     return {};
   }
 
+  /** Normalize spec. Returns an object containing brand, palette, headingStyle, layout, imageStyle, nav. */
   function normalizeSpec(raw, brief) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const base = fallbackSpec(brief);
@@ -3439,7 +3555,7 @@ const AIDesign = (function () {
     const brand = resolveBrand(brief, pick(raw.brand || raw.brandName || nav.brand || footer.brand, base.brand, 40));
     const palette = Object.assign({}, base.palette);
     if (raw.palette && typeof raw.palette === 'object') {
-      ['bg', 'surface', 'text', 'muted', 'primary'].forEach(function (k) {
+      ['bg', 'surface', 'text', 'muted', 'primary'].forEach(/** Update palette.k from the current entry. */ function (k) {
         const v = asHex(raw.palette[k] || (k === 'bg' ? raw.palette.background : k === 'primary' ? raw.palette.accent : ''), '');
         if (v) palette[k] = v;
       });
@@ -3459,7 +3575,7 @@ const AIDesign = (function () {
         ? raw.layout
         : (base.layout || 'split'),
       imageStyle: pick(raw.imageStyle, base.imageStyle, 160),
-      nav: list(rawLinks, 4, base.nav, function (v, fb) { return label(typeof v === 'object' && v ? v.label || v.title : v, fb, 18); }),
+      nav: list(rawLinks, 4, base.nav, /** Complete list; compute label. */ function (v, fb) { return label(typeof v === 'object' && v ? v.label || v.title : v, fb, 18); }),
       navCta: label(raw.navCta || nav.cta, base.navCta, 22),
       hero: {
         kicker: pick(hero.kicker || hero.eyebrow || hero.tagline, base.hero.kicker, 48),
@@ -3469,7 +3585,7 @@ const AIDesign = (function () {
         secondary: label(hero.secondary || hero.secondaryCta, base.hero.secondary, 28),
         image: pick(hero.image, base.hero.image, 200),
       },
-      stats: list(rawStats, 3, base.stats, function (v, fb) {
+      stats: list(rawStats, 3, base.stats, /** Complete list; build a result with value, label. */ function (v, fb) {
         v = v || {};
         return { value: pick(v.value || v.number, fb.value, 10), label: pick(v.label || v.text, fb.label, 40) };
       }),
@@ -3478,10 +3594,10 @@ const AIDesign = (function () {
         heading: pick(products.heading || products.title, base.products.heading, 70),
         body: pick(products.body || products.text || products.description, base.products.body, 180),
         // Only as many cards as the model returned — never pad to a fixed 3.
-        items: (function () {
+        items: (/** Initialize the local normalizeSpec subtask immediately. */ function () {
           const n = Array.isArray(rawItems) ? clamp(rawItems.length, 0, 6) : 0;
           if (!n) return [];
-          return list(rawItems, n, base.products.items, function (v, fb) {
+          return list(rawItems, n, base.products.items, /** Complete list; build a result with name, detail, price, image. */ function (v, fb) {
           v = v || {};
           return {
             name: pick(v.name || v.title, fb.name, 36),
@@ -3496,7 +3612,7 @@ const AIDesign = (function () {
         kicker: pick(story.kicker || story.eyebrow, base.story.kicker, 32),
         heading: pick(story.heading || story.title, base.story.heading, 70),
         body: pick(story.body || story.text || story.description, base.story.body, 300),
-        points: list(rawPoints, 3, base.story.points, function (v, fb) {
+        points: list(rawPoints, 3, base.story.points, /** Complete list; build a result with title, body. */ function (v, fb) {
           v = v || {};
           return { title: pick(v.title || v.name, fb.title, 36), body: pick(v.body || v.text || v.description, fb.body, 110) };
         }),
@@ -3514,11 +3630,11 @@ const AIDesign = (function () {
       },
       footer: {
         tagline: pick(footer.tagline || footer.body, base.footer.tagline, 90),
-        columns: list(rawCols, 3, base.footer.columns, function (v, fb) {
+        columns: list(rawCols, 3, base.footer.columns, /** Complete list; build a result with title, links. */ function (v, fb) {
           v = v || {};
           return {
             title: pick(v.title, fb.title, 20),
-            links: list(v.links, 3, fb.links, function (l, lfb) { return label(l, lfb, 22); }),
+            links: list(v.links, 3, fb.links, /** Complete list; compute label. */ function (l, lfb) { return label(l, lfb, 22); }),
           };
         }),
       },
@@ -3527,6 +3643,7 @@ const AIDesign = (function () {
 
   // ── Layout ────────────────────────────────────────────────────────────
 
+  /** Compute metrics. Returns an object containing W, mobile, tablet, pad, inner, display. */
   function metrics(W) {
     const mobile = W < 600;
     const tablet = !mobile && W < 1024;
@@ -3543,13 +3660,14 @@ const AIDesign = (function () {
   }
 
   // Word-by-word wrap estimate; errs wide so text never spills past its box.
+  /** Compute line count. Returns lines. */
   function lineCount(text, size, width, serif) {
     const perLine = Math.max(1, Math.floor(width / (size * (serif ? 0.56 : 0.55))));
     let lines = 0;
-    String(text || ' ').split('\n').forEach(function (p) {
+    String(text || ' ').split('\n').forEach(/** Update lines from String.split. */ function (p) {
       let n = 1;
       let used = 0;
-      p.split(/\s+/).filter(Boolean).forEach(function (word) {
+      p.split(/\s+/).filter(Boolean).forEach(/** Update used from p.split.filter. */ function (word) {
         const len = word.length;
         if (used && used + 1 + len > perLine) { n++; used = 0; }
         used += (used ? 1 : 0) + len;
@@ -3560,12 +3678,14 @@ const AIDesign = (function () {
     return lines;
   }
 
+  /** Compute text h. Returns the result of ceil4. */
   function textH(text, size, lh, width, serif) {
     return ceil4(lineCount(text, size, width, serif) * size * lh + 6);
   }
 
   const DEFAULT_TARGETS = { landing: 'home', about: 'about', help: 'help', contact: 'contact', login: 'login', signup: 'signup', offer: null };
 
+  /** Compute layout page. Returns an object containing elements, height. */
   function layoutPage(spec, W, images, page) {
     images = images || {};
     page = page || makePage('landing', 'Home');
@@ -3583,21 +3703,24 @@ const AIDesign = (function () {
       split: ['nav', 'hero', 'proof', 'products', 'story', 'quote', 'cta', 'footer'],
     };
     const customSections = Array.isArray(page.sections)
-      ? page.sections.map(function (s) { return String(s || '').toLowerCase().trim(); })
-          .filter(function (s) { return ALLOWED_SECTIONS[s]; })
+      ? page.sections.map(/** Trim the supplied value. */ function (s) { return String(s || '').toLowerCase().trim(); })
+          .filter(/** Select allowed sections.s. */ function (s) { return ALLOWED_SECTIONS[s]; })
       : null;
     const plan = (customSections && customSections.length)
       ? customSections
       : (page.kind === 'landing' && landingPlan[layout]
         ? landingPlan[layout]
         : (SECTIONS[page.kind] || (page.kind === 'landing' ? SECTIONS.landing : SECTIONS.about)));
+    /** Check whether. */
     function has(section) { return plan.indexOf(section) >= 0; }
     const site = page.site || null;
+    /** Compute target. */
     function target(kind) {
       if (site) return site.byKind[kind] || site.byKind[pageKey(kind)] || null;
       return DEFAULT_TARGETS[kind] || null;
     }
     const extra = spec.extra || normalizeExtras(null, spec);
+    /** Compute intro copy. Returns offer from extra. */
     function introCopy() {
       if (page.intro && (page.intro.heading || page.intro.body || page.intro.kicker)) {
         return {
@@ -3621,20 +3744,23 @@ const AIDesign = (function () {
     const radius = serif ? 2 : 14;
     const btnRadius = serif ? 0 : 999;
     const line = dark ? mix(p.bg, '#FFFFFF', 0.12) : mix(p.bg, '#000000', 0.1);
+    /** Compute tone. Returns an object containing text, muted. */
     function tone(fill) {
       const t = inkOn(fill);
       return { text: t, muted: t === '#111827' ? mix(fill, '#111827', 0.68) : mix(fill, '#F7F4EF', 0.66) };
     }
-    const accentOn = function (fill) {
+    const accentOn = /** Compute accent on. Returns the value selected by the condition. */ function (fill) {
       return Math.abs((hexLum(p.primary) || 0) - (hexLum(fill) || 0)) > 0.25 ? p.primary : tone(fill).muted;
     };
     const els = [];
     let y = 0;
 
+    /** Add o. */
     function add(o) {
       if (o.width === W) o.exactWidth = true;
       els.push(node(o));
     }
+    /** Compute txt. Returns height from o. */
     function txt(o) {
       o.type = 'text';
       o.lineHeight = o.lineHeight || 1.4;
@@ -3643,11 +3769,14 @@ const AIDesign = (function () {
       add(o);
       return o.height;
     }
+    /** Compute label w. Returns the result of ceil4. */
     function labelW(text, size) { return ceil4(String(text || '').length * size * 0.58 + 48); }
+    /** Compute button. */
     function button(label, text, x, by, w, h, fill, ink, outline, link) {
       add({ type: 'rect', label: label, x: x, y: by, width: w, height: h, fill: outline ? 'transparent' : fill, borderRadius: btnRadius, borderWidth: outline ? 1 : 0, borderColor: outline ? ink : 'transparent', link: link });
       txt({ label: label + ' label', x: x, y: by, width: w, height: h, text: text, fontSize: m.mobile ? 14 : 15, fontWeight: 600, textColor: ink, textAlign: 'center', verticalAlign: 'center', textWrap: false, link: link });
     }
+    /** Compute media. */
     function media(label, key, x, my, w, h, opts) {
       opts = opts || {};
       const r = opts.radius != null ? opts.radius : radius;
@@ -3670,15 +3799,19 @@ const AIDesign = (function () {
         ] },
       });
     }
+    /** Compute kicker. Returns the result of txt. */
     function kicker(label, value, x, ky, w, fill) {
       return txt({ label: label, x: x, y: ky, width: w, text: value, fontSize: 12, fontWeight: 600, letterSpacing: 2.2, textTransform: 'uppercase', textColor: accentOn(fill), lineHeight: 1.4 });
     }
 
     const onBg = tone(p.bg);
     const fieldRadius = serif ? 2 : 10;
+    /** Compute field fill. Returns the value selected by the condition. */
     function fieldFill(fill) { return dark ? mix(fill, '#000000', 0.28) : '#FFFFFF'; }
+    /** Compute field line. Returns the value selected by the condition. */
     function fieldLine(fill) { return dark ? mix(fill, '#FFFFFF', 0.22) : mix(fill, '#000000', 0.18); }
     // Label above a real input; returns the height used.
+    /** Compute field. */
     function field(f, x, fy, w, fill) {
       const t = tone(fill);
       txt({ label: f.label + ' label', x: x, y: fy, width: w, height: 20, text: f.label, fontSize: 14, fontWeight: 600, textColor: t.text, textWrap: false });
@@ -3691,6 +3824,7 @@ const AIDesign = (function () {
       });
       return 28 + (f.h || 48);
     }
+    /** Compute submit. */
     function submit(label, text, x, by, w, h, link) {
       add({
         type: 'form-button', label: text, text: text, buttonType: link ? 'button' : 'submit', variant: 'primary',
@@ -3702,12 +3836,12 @@ const AIDesign = (function () {
     let navCta;
     if (site) {
       const ctaKind = site.byKind.contact ? 'contact' : site.byKind.signup ? 'signup' : site.byKind.login ? 'login' : '';
-      navItems = site.pages.filter(function (pg) { return pg.kind !== 'landing' && pg.kind !== ctaKind; })
-        .map(function (pg) { return { label: pg.name, link: pg.slug }; });
-      if (!navItems.length) navItems = spec.nav.map(function (l) { return { label: l, link: null }; });
+      navItems = site.pages.filter(/** Exclude pg.kind against landing and exclude matching pg.kind and cta kind. */ function (pg) { return pg.kind !== 'landing' && pg.kind !== ctaKind; })
+        .map(/** Build a result with label, link. */ function (pg) { return { label: pg.name, link: pg.slug }; });
+      if (!navItems.length) navItems = spec.nav.map(/** Build a result with label, link. */ function (l) { return { label: l, link: null }; });
       navCta = { label: ctaKind === 'signup' ? 'Sign up' : ctaKind === 'login' ? 'Sign in' : spec.navCta, link: ctaKind ? site.byKind[ctaKind] : null };
     } else {
-      navItems = spec.nav.map(function (l) { return { label: l, link: pageKey(l) }; });
+      navItems = spec.nav.map(/** Build a result with label, link. */ function (l) { return { label: l, link: pageKey(l) }; });
       navCta = { label: spec.navCta, link: target('contact') };
     }
     navItems = navItems.slice(0, 5);
@@ -3724,7 +3858,7 @@ const AIDesign = (function () {
       const n = navItems.length;
       const room = ctaX - 32 - (m.pad + 260);
       const showLinks = !m.mobile && room >= linkW * n;
-      navItems.forEach(function (item, i) {
+      navItems.forEach(/** Apply add to this entry. */ function (item, i) {
         const current = item.link && item.link === page.slug;
         add({ type: 'text', label: 'Nav link', x: ctaX - 32 - (n - i) * linkW, y: y, width: linkW, height: h, text: item.label, fontSize: 14, fontWeight: current ? 600 : 400, fontFamily: BF, textColor: current ? onBg.text : onBg.muted, textAlign: 'center', verticalAlign: 'center', textWrap: false, visible: showLinks, link: item.link });
       });
@@ -3782,7 +3916,7 @@ const AIDesign = (function () {
         { label: 'Email', name: 'email', type: 'email', placeholder: 'you@example.com', auto: 'email' },
         { label: 'Message', name: 'message', type: 'textarea', placeholder: 'How can we help?', h: 140 },
       ];
-      const fieldsH = fields.reduce(function (a, f) { return a + 28 + (f.h || 48) + 20; }, 0);
+      const fieldsH = fields.reduce(/** Accumulate the next layout page result. */ function (a, f) { return a + 28 + (f.h || 48) + 20; }, 0);
       const cardH = cp * 2 + fieldsH + 8 + 52;
       const padTop = m.mobile ? 56 : round4(m.section * 0.75);
       const contentH = split ? Math.max(leftH, cardH) : leftH + 48 + cardH;
@@ -3792,7 +3926,7 @@ const AIDesign = (function () {
       ty += kicker('Contact kicker', c.kicker, m.pad, ty, leftW, fill) + 20;
       ty += txt({ label: 'Contact heading', x: m.pad, y: ty, width: leftW, height: headH, text: c.heading, fontSize: headSize, fontWeight: serif ? 400 : 600, lineHeight: 1.08, letterSpacing: -1, fontFamily: HF, textColor: t.text }) + 24;
       ty += txt({ label: 'Contact text', x: m.pad, y: ty, width: leftW, height: bodyH, text: c.body, fontSize: m.body, lineHeight: 1.6, textColor: t.muted }) + 40;
-      info.forEach(function (row) {
+      info.forEach(/** Update ty from info. */ function (row) {
         txt({ label: 'Contact label', x: m.pad, y: ty, width: leftW, height: 20, text: row[0], fontSize: 12, fontWeight: 600, letterSpacing: 1.6, textTransform: 'uppercase', textColor: t.muted, textWrap: false });
         txt({ label: 'Contact value', x: m.pad, y: ty + 24, width: leftW, height: 24, text: row[1], fontSize: 16, textColor: t.text, textWrap: false });
         ty += 64;
@@ -3800,7 +3934,7 @@ const AIDesign = (function () {
       const cardY = split ? top + padTop : top + padTop + leftH + 48;
       add({ type: 'rect', label: 'Form card', x: cardX, y: cardY, width: cardW, height: cardH, fill: p.surface, borderRadius: serif ? 2 : 20, borderWidth: 1, borderColor: line });
       let fy = cardY + cp;
-      fields.forEach(function (f) { fy += field(f, cardX + cp, fy, fw, p.surface) + 20; });
+      fields.forEach(/** Update fy from fields. */ function (f) { fy += field(f, cardX + cp, fy, fw, p.surface) + 20; });
       submit('Send button', c.submit, cardX + cp, fy + 8, fw, 52, null);
       y = top + h;
     }
@@ -3845,7 +3979,7 @@ const AIDesign = (function () {
       fy += brandH;
       fy += txt({ label: 'Form heading', x: colX, y: fy, width: colW, height: headH, text: c.heading, fontSize: headSize, fontWeight: serif ? 400 : 600, lineHeight: 1.1, letterSpacing: -0.8, fontFamily: HF, textColor: t.text }) + 12;
       fy += txt({ label: 'Form text', x: colX, y: fy, width: colW, height: bodyH, text: c.body, fontSize: 16, lineHeight: 1.55, textColor: t.muted }) + 36;
-      fields.forEach(function (f) { fy += field(f, colX, fy, colW, p.bg) + 20; });
+      fields.forEach(/** Update fy from fields. */ function (f) { fy += field(f, colX, fy, colW, p.bg) + 20; });
       fy += 4;
       if (signup) {
         add({ type: 'form-checkbox', label: 'I agree to the Terms and Privacy Policy', name: 'terms', required: true, x: colX, y: fy, width: colW, height: 24, color: t.muted, accentColor: p.primary, fontSize: 14, fontFamily: BF, fill: 'transparent' });
@@ -4044,7 +4178,7 @@ const AIDesign = (function () {
       const rows = Math.ceil(3 / cols);
       const h = ceil4(padY * 2 + rows * itemH + (rows - 1) * 32);
       add({ type: 'frame', label: 'Proof', x: 0, y: top, width: W, height: h, fill: fill });
-      spec.stats.forEach(function (s, i) {
+      spec.stats.forEach(/** Apply txt to this entry. */ function (s, i) {
         const col = i % cols;
         const row = Math.floor(i / cols);
         const x = m.pad + col * (colW + m.gap * 2);
@@ -4083,7 +4217,7 @@ const AIDesign = (function () {
       const imgH = layout === 'editorial' && cols === 1 ? 360 : round4(cardW * (m.mobile ? 1.05 : 1.22));
       const detailH = textH('x'.repeat(48), 15, 1.5, cardW, false);
       const cardH = imgH + 20 + 28 + 6 + detailH;
-      spec.products.items.forEach(function (item, i) {
+      spec.products.items.forEach(/** Apply media and txt to this entry. */ function (item, i) {
         const col = i % cols;
         const row = Math.floor(i / cols);
         const x = m.pad + col * (cardW + m.gap);
@@ -4112,8 +4246,8 @@ const AIDesign = (function () {
       const textW = split ? m.inner - round4(m.inner * 0.58) : m.inner;
       const headH = textH(spec.story.heading, m.h2, 1.12, textW, serif);
       const bodyH = textH(spec.story.body, 16, 1.65, textW, false);
-      const pointHs = spec.story.points.map(function (pt) { return 24 + 26 + 4 + textH(pt.body, 15, 1.5, textW, false); });
-      const blockH = 20 + 16 + headH + 20 + bodyH + 32 + pointHs.reduce(function (a, b) { return a + b; }, 0);
+      const pointHs = spec.story.points.map(/** Complete spec.story.points.map; run textH. */ function (pt) { return 24 + 26 + 4 + textH(pt.body, 15, 1.5, textW, false); });
+      const blockH = 20 + 16 + headH + 20 + bodyH + 32 + pointHs.reduce(/** Combine a and b. */ function (a, b) { return a + b; }, 0);
       const contentH = split ? Math.max(imgH, blockH) : imgH + 48 + blockH;
       const h = ceil4(m.section * 2 + contentH);
       add({ type: 'frame', label: 'Story', x: 0, y: top, width: W, height: h, fill: fill });
@@ -4122,7 +4256,7 @@ const AIDesign = (function () {
       ty += kicker('Story kicker', spec.story.kicker, textX, ty, textW, fill) + 16;
       ty += txt({ label: 'Story heading', x: textX, y: ty, width: textW, height: headH, text: spec.story.heading, fontSize: m.h2, fontWeight: serif ? 400 : 600, lineHeight: 1.12, letterSpacing: -0.8, fontFamily: HF, textColor: t.text }) + 20;
       ty += txt({ label: 'Story text', x: textX, y: ty, width: textW, height: bodyH, text: spec.story.body, fontSize: 16, lineHeight: 1.65, textColor: t.muted }) + 32;
-      spec.story.points.forEach(function (pt, i) {
+      spec.story.points.forEach(/** Update ty from spec.story.points. */ function (pt, i) {
         add({ type: 'rect', label: 'Point divider', x: textX, y: ty, width: textW, height: 1, fill: dark ? mix(fill, '#FFFFFF', 0.12) : mix(fill, '#000000', 0.1) });
         txt({ label: 'Point title', x: textX, y: ty + 20, width: textW, height: 26, text: pt.title, fontSize: 16, fontWeight: 600, textColor: t.text, textWrap: false });
         txt({ label: 'Point text', x: textX, y: ty + 50, width: textW, height: pointHs[i] - 54, text: pt.body, fontSize: 15, lineHeight: 1.5, textColor: t.muted });
@@ -4187,14 +4321,14 @@ const AIDesign = (function () {
       txt({ label: 'Footer tagline', x: m.pad, y: top + padY + 40, width: stacked ? m.inner : 320, text: spec.footer.tagline, fontSize: 15, lineHeight: 1.5, textColor: t.muted });
       const columns = spec.footer.columns.slice();
       if (site) {
-        const names = site.pages.filter(function (pg) { return pg.kind !== 'landing'; }).map(function (pg) { return pg.name; });
+        const names = site.pages.filter(/** Exclude pg.kind against landing. */ function (pg) { return pg.kind !== 'landing'; }).map(/** Select pg.name. */ function (pg) { return pg.name; });
         columns[0] = { title: 'Explore', links: names.concat(columns[0].links).slice(0, 3) };
       }
-      const known = site ? site.pages.map(function (pg) { return pg.slug; }) : null;
-      columns.forEach(function (col, i) {
+      const known = site ? site.pages.map(/** Select pg.slug. */ function (pg) { return pg.slug; }) : null;
+      columns.forEach(/** Apply txt to this entry. */ function (col, i) {
         const x = colsX + i * (colW + m.gap);
         txt({ label: 'Footer heading', x: x, y: colsY, width: colW, height: 20, text: col.title, fontSize: 12, fontWeight: 600, letterSpacing: 1.6, textTransform: 'uppercase', textColor: t.muted, textWrap: false });
-        col.links.forEach(function (link, j) {
+        col.links.forEach(/** Apply pageKey and txt to this entry. */ function (link, j) {
           const key = pageKey(link);
           txt({ label: 'Footer link', x: x, y: colsY + 36 + j * 30, width: colW, height: 22, text: link, fontSize: 15, textColor: t.text, textWrap: false, link: !known || known.indexOf(key) >= 0 ? key : null });
         });
@@ -4210,16 +4344,16 @@ const AIDesign = (function () {
     if (page && Array.isArray(page.sections)) {
       const names = { Navigation: 'nav', Hero: 'hero', Proof: 'proof', Products: 'products', Story: 'story', Testimonial: 'quote', 'Call to action': 'cta', Footer: 'footer' };
       const groups = [];
-      els.forEach(function (el, index) {
+      els.forEach(/** Collect this entry in groups. */ function (el, index) {
         if (el.type === 'frame' && names[el.label]) groups.push({ key: names[el.label], index: index, top: el.y, height: el.height });
       });
-      groups.forEach(function (group, index) { group.end = groups[index + 1] ? groups[index + 1].index : els.length; });
-      const ordered = groups.slice().sort(function (a, b) {
+      groups.forEach(/** Update group.end from groups. */ function (group, index) { group.end = groups[index + 1] ? groups[index + 1].index : els.length; });
+      const ordered = groups.slice().sort(/** Complete groups.slice.sort; run page.sections.indexOf. */ function (a, b) {
         const ai = page.sections.indexOf(a.key), bi = page.sections.indexOf(b.key);
         return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi);
       });
       let top = groups.length ? groups[0].top : 0;
-      ordered.forEach(function (group) {
+      ordered.forEach(/** Update els.i.y, top from ordered. */ function (group) {
         const delta = top - group.top;
         for (let i = group.index; i < group.end; i++) els[i].y += delta;
         top += group.height;
@@ -4230,19 +4364,20 @@ const AIDesign = (function () {
 
   const RESPONSIVE_KEYS = ['x', 'y', 'width', 'height', 'fontSize', 'letterSpacing'];
 
+  /** Build page. Returns base. */
   function buildPage(spec, opts) {
     opts = opts || {};
     const W = opts.width || 1440;
     const s = spec && spec.hero && spec.footer ? spec : normalizeSpec(spec, opts.brief || '');
     const base = layoutPage(s, W, opts.images, opts.page).elements;
     const bps = (opts.breakpoints || [{ id: 'tablet', width: 768 }, { id: 'mobile', width: 390 }])
-      .filter(function (bp) { return bp && bp.id && bp.id !== 'desktop' && bp.width && bp.width < W; });
-    bps.forEach(function (bp) {
+      .filter(/** Complete filter. */ function (bp) { return bp && bp.id && bp.id !== 'desktop' && bp.width && bp.width < W; });
+    bps.forEach(/** Apply layoutPage to this entry. */ function (bp) {
       const alt = layoutPage(s, bp.width, opts.images, opts.page).elements;
       if (alt.length !== base.length) return;
-      base.forEach(function (el, i) {
+      base.forEach(/** Update o.visible, el.responsive from base. */ function (el, i) {
         const o = { x: alt[i].x, y: alt[i].y, width: alt[i].width, height: alt[i].height };
-        RESPONSIVE_KEYS.forEach(function (k) { if (alt[i][k] !== el[k]) o[k] = alt[i][k]; });
+        RESPONSIVE_KEYS.forEach(/** Update o.k from RESPONSIVE_KEYS. */ function (k) { if (alt[i][k] !== el[k]) o[k] = alt[i][k]; });
         if (alt[i].visible !== el.visible) o.visible = alt[i].visible;
         el.responsive = el.responsive || {};
         el.responsive[bp.id] = o;
@@ -4251,12 +4386,13 @@ const AIDesign = (function () {
     return base;
   }
 
+  /** Sanitize elements. Returns a derived array. */
   function sanitizeElements(list) {
-    return (Array.isArray(list) ? list : []).filter(function (el) {
+    return (Array.isArray(list) ? list : []).filter(/** Reuse el and select types. */ function (el) {
       return el && TYPES[el.type];
-    }).slice(0, 240).map(function (el) {
+    }).slice(0, 240).map(/** Compute node. */ function (el) {
       const controls = {};
-      CONTROL_KEYS.forEach(function (k) { if (el[k] != null) controls[k] = el[k]; });
+      CONTROL_KEYS.forEach(/** Update controls.k from CONTROL_KEYS. */ function (k) { if (el[k] != null) controls[k] = el[k]; });
       return node(Object.assign(controls, {
         type: el.type,
         link: el.link,
@@ -4327,6 +4463,7 @@ const AIDesign = (function () {
     return s;
   }
 
+  /** Compute extract json. Returns the parsed JSON value. */
   function extractJSON(text) {
     const raw = String(text || '').trim();
     const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -4352,6 +4489,7 @@ const AIDesign = (function () {
     }
   }
 
+  /** Compute friendly ai error. Returns the result of String.slice. */
   function friendlyAiError(err) {
     if (!err) return 'Design failed. Try again.';
     if (err.code === 'AI_JSON' || /JSON|Unexpected|Expected|position \d+/i.test(err.message || '')) {
@@ -4363,6 +4501,7 @@ const AIDesign = (function () {
     return String(err.message || 'Design failed. Try again.').slice(0, 200);
   }
 
+  /** Resolve the API base URL used by this module’s requests. */
   function apiBase() {
     if (typeof window !== 'undefined' && window._more_API_BASE) return window._more_API_BASE;
     return 'http://localhost:3001';
@@ -4370,6 +4509,7 @@ const AIDesign = (function () {
 
   let quotaOutUntil = 0;
 
+  /** Compute quota error. Returns err. */
   function quotaError() {
     const err = new Error('Cloudflare’s free daily AI allowance is used up. It resets at 00:00 UTC, or upgrade to Workers Paid.');
     err.status = 429;
@@ -4377,6 +4517,7 @@ const AIDesign = (function () {
     return err;
   }
 
+  /** Compute note quota. */
   function noteQuota(code) {
     if (code !== 'AI_QUOTA') return;
     const reset = new Date();
@@ -4384,6 +4525,7 @@ const AIDesign = (function () {
     quotaOutUntil = reset.getTime();
   }
 
+  /** Compute ai reason. */
   function aiReason(err) {
     if (err && err.code === 'AI_QUOTA') return 'Cloudflare’s free daily AI allowance is used up (it resets at 00:00 UTC)';
     if (err && err.status === 429) return 'the hourly AI limit was reached';
@@ -4392,6 +4534,7 @@ const AIDesign = (function () {
     return 'the model reply could not be read';
   }
 
+  /** Compute ask. Performs a network request and writes the HTTP response. */
   async function ask(system, user, opts) {
     opts = opts || {};
     if (Date.now() < quotaOutUntil) throw quotaError();
@@ -4413,7 +4556,7 @@ const AIDesign = (function () {
           : [{ role: 'user', content: user }],
       }),
     });
-    const data = await res.json().catch(function () { return {}; });
+    const data = await res.json().catch(/** Handle a rejected ask operation. */ function () { return {}; });
     if (!res.ok) {
       noteQuota(data.code);
       const err = new Error(data.error || ('AI API error ' + res.status));
@@ -4467,38 +4610,41 @@ const AIDesign = (function () {
   // Labels a real page may share with the examples; scrubbing them would only swap in the same fallback.
   const SHARED_LABELS = ['serif', 'sans', 'sign in', 'send message', 'create account', 'create an account', 'already have an account?'];
 
-  const EXAMPLE_STRINGS = (function () {
+  const EXAMPLE_STRINGS = (/** Initialize the ai design module in its private scope. */ function () {
     const set = {};
-    (function walk(v) {
+    (/** Walk v. */ function walk(v) {
       if (typeof v === 'string') { if (v.length > 3) set[v.toLowerCase()] = 1; return; }
-      if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { walk(v[k]); });
+      if (v && typeof v === 'object') Object.keys(v).forEach(/** Apply walk to this entry. */ function (k) { walk(v[k]); });
     })([JSON.parse(PAGE_EXAMPLE), EXTRA_EXAMPLE, BRAND_EXAMPLE]);
-    SHARED_LABELS.forEach(function (k) { delete set[k]; });
+    SHARED_LABELS.forEach(/** Visit each entry while preparing ai design. */ function (k) { delete set[k]; });
     return set;
   })();
 
+  /** Compute extra example. Returns out. */
   function extraExample(kinds) {
     const out = {};
-    kinds.forEach(function (k) { if (EXTRA_EXAMPLE[k]) out[k] = EXTRA_EXAMPLE[k]; });
+    kinds.forEach(/** Update out.k from kinds. */ function (k) { if (EXTRA_EXAMPLE[k]) out[k] = EXTRA_EXAMPLE[k]; });
     return out;
   }
 
+  /** Compute scrub example. Returns v. */
   function scrubExample(v) {
     if (typeof v === 'string') return EXAMPLE_STRINGS[v.trim().toLowerCase()] && !/^#/.test(v) ? '' : v;
     if (Array.isArray(v)) return v.map(scrubExample);
     if (v && typeof v === 'object') {
       const out = {};
-      Object.keys(v).forEach(function (k) { out[k] = scrubExample(v[k]); });
+      Object.keys(v).forEach(/** Update out.k from Object.keys. */ function (k) { out[k] = scrubExample(v[k]); });
       return out;
     }
     return v;
   }
 
+  /** Compute fit image. Returns a new Promise value. */
   function fitImage(src, width, height) {
     if (typeof document === 'undefined' || typeof Image === 'undefined') return Promise.resolve(src);
-    return new Promise(function (resolve) {
+    return new Promise(/** Connect completion and rejection for the fit image promise. */ function (resolve) {
       const img = new Image();
-      img.onload = function () {
+      img.onload = /** Compute img.onload. */ function () {
         try {
           const scale = Math.max(width / img.width, height / img.height);
           const sw = width / scale;
@@ -4510,11 +4656,12 @@ const AIDesign = (function () {
           resolve(c.toDataURL('image/jpeg', 0.84));
         } catch (_) { resolve(src); }
       };
-      img.onerror = function () { resolve(src); };
+      img.onerror = /** Compute img.onerror. */ function () { resolve(src); };
       img.src = src;
     });
   }
 
+  /** Compute ask image. Returns the result of fitImage. Performs a network request and writes the HTTP response. */
   async function askImage(prompt, width, height, ms) {
     if (Date.now() < quotaOutUntil) throw quotaError();
     const headers = { 'Content-Type': 'application/json' };
@@ -4523,7 +4670,7 @@ const AIDesign = (function () {
       if (token) headers.Authorization = 'Bearer ' + token;
     } catch (_) {}
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 60000) : null;
+    const timer = ctrl ? setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, ms || 60000) : null;
     try {
       const res = await fetch(apiBase() + '/ai/image', {
         method: 'POST',
@@ -4532,7 +4679,7 @@ const AIDesign = (function () {
         signal: ctrl ? ctrl.signal : undefined,
         body: JSON.stringify({ prompt: prompt, width: width, height: height }),
       });
-      const data = await res.json().catch(function () { return {}; });
+      const data = await res.json().catch(/** Handle a rejected ask image operation. */ function () { return {}; });
       if (!res.ok || !data.image) {
         noteQuota(data.code);
         const err = new Error(data.error || ('Image error ' + res.status));
@@ -4586,24 +4733,25 @@ const AIDesign = (function () {
     ].filter(Boolean).join('. ').replace(/\s+/g, ' ').trim().slice(0, 900);
   }
 
+  /** Compute photograph. Returns an object containing images, failed, stock, generated, total, own. */
   async function photograph(spec, keys, media, onStatus, brief) {
     const domain = photoDomain(brief || '', spec);
     const wanted = [['hero', spec.hero && spec.hero.image, 768, 896], ['story', spec.story && spec.story.image, 768, 768]].concat(
-      ((spec.products && spec.products.items) || []).map(function (item, i) {
+      ((spec.products && spec.products.items) || []).map(/** Build a result tuple. */ function (item, i) {
         return ['product' + i, (item && (item.image || item.name)) || '', 640, 768];
       })
-    ).filter(function (job) { return !keys || keys.indexOf(job[0]) >= 0; });
+    ).filter(/** Exclude keys or check keys.index of against 0. */ function (job) { return !keys || keys.indexOf(job[0]) >= 0; });
     const images = {};
-    const own = (Array.isArray(media) ? media : []).filter(function (f) { return f && typeof f.src === 'string' && f.src; });
-    const video = own.find(function (f) { return f.kind === 'video'; });
-    if (video && wanted.some(function (job) { return job[0] === 'hero'; })) images.heroVideo = video.src;
-    const slots = wanted.map(function (job) { return job[0]; }).filter(function (k) { return !(k === 'hero' && images.heroVideo); });
+    const own = (Array.isArray(media) ? media : []).filter(/** Complete filter. */ function (f) { return f && typeof f.src === 'string' && f.src; });
+    const video = own.find(/** Check f.kind against video. */ function (f) { return f.kind === 'video'; });
+    if (video && wanted.some(/** Check job against hero. */ function (job) { return job[0] === 'hero'; })) images.heroVideo = video.src;
+    const slots = wanted.map(/** Select job. */ function (job) { return job[0]; }).filter(/** Exclude. */ function (k) { return !(k === 'hero' && images.heroVideo); });
     let used = images.heroVideo ? 1 : 0;
     // User attachments always win when they asked to place uploads.
-    own.filter(function (f) { return f.kind === 'image'; }).forEach(function (f, i) {
+    own.filter(/** Check f.kind against image. */ function (f) { return f.kind === 'image'; }).forEach(/** Update images, used from own.filter. */ function (f, i) {
       if (slots[i]) { images[slots[i]] = f.src; used++; }
     });
-    const jobs = wanted.filter(function (job) { return !images[job[0]] && !(job[0] === 'hero' && images.heroVideo); });
+    const jobs = wanted.filter(/** Exclude images and exclude. */ function (job) { return !images[job[0]] && !(job[0] === 'hero' && images.heroVideo); });
     let lastError = '';
     let lastErr = null;
     let limited = false;
@@ -4614,6 +4762,7 @@ const AIDesign = (function () {
     if (jobs.length) {
       if (onStatus) onStatus('Generating ' + jobs.length + ' photo' + (jobs.length > 1 ? 's' : '') + ' for this page…');
       const queue = jobs.slice();
+      /** Compute shoot. */
       async function shoot(job) {
         const prompt = imagePromptForSlot(job[0], job[1], spec, brief || '');
         try {
@@ -4625,12 +4774,12 @@ const AIDesign = (function () {
           if (err && err.status === 429) limited = true;
         }
       }
-      await Promise.all([0, 1].map(async function () {
+      await Promise.all([0, 1].map(/** Complete map; run shoot and queue.shift. */ async function () {
         while (queue.length && !limited) await shoot(queue.shift());
       }));
     }
 
-    const stillMissing = jobs.filter(function (job) { return !images[job[0]]; });
+    const stillMissing = jobs.filter(/** Exclude images. */ function (job) { return !images[job[0]]; });
     if (stillMissing.length && !limited) {
       if (onStatus) onStatus('Filling ' + stillMissing.length + ' gap' + (stillMissing.length > 1 ? 's' : '') + ' from the photo library…');
       for (let i = 0; i < stillMissing.length; i++) {
@@ -4646,7 +4795,7 @@ const AIDesign = (function () {
         stock++;
       }
     }
-    const failed = jobs.filter(function (job) { return !images[job[0]]; }).length;
+    const failed = jobs.filter(/** Exclude images. */ function (job) { return !images[job[0]]; }).length;
     return {
       images: images,
       failed: failed,
@@ -4660,14 +4809,17 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute sentence. */
   function sentence(text) {
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
+  /** Copy note. */
   function copyNote(err) {
     return sentence(aiReason(err)) + ', so the copy is a written draft for this brief. Edit any text directly.';
   }
 
+  /** Compute photos note. Returns msg. */
   function photosNote(shots, prior) {
     if (!shots || (!shots.stock && !shots.failed && !shots.generated && !shots.own)) return '';
     const why = shots.reason && prior.indexOf(shots.reason) < 0 ? sentence(shots.reason) + '. ' : '';
@@ -4683,22 +4835,25 @@ const AIDesign = (function () {
     return msg;
   }
 
+  /** Run with timeout. Returns the result of Promise.race. */
   function withTimeout(promise, ms, fallback) {
-    return Promise.race([promise, new Promise(function (resolve) { setTimeout(function () { resolve(fallback); }, ms); })]);
+    return Promise.race([promise, new Promise(/** Connect completion and rejection for the with timeout promise. */ function (resolve) { setTimeout(/** Defer resolve until this scheduled callback. */ function () { resolve(fallback); }, ms); })]);
   }
 
+  /** Compute stock photos. Returns the result of urls.slice. */
   async function stockPhotos(subject, count, opts) {
     opts = opts || {};
     if (typeof fetch === 'undefined' || !count) return [];
+    /** Compute list. Returns an array. Performs a network request and writes the HTTP response. */
     async function list(q) {
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 10000) : null;
+      const timer = ctrl ? setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 10000) : null;
       try {
         const url = apiBase() + '/media/items?category=photos&limit=' + Math.max(8, count * 3) +
           (q ? '&q=' + encodeURIComponent(q) : '&shuffle=1');
         const res = await fetch(url, { signal: ctrl ? ctrl.signal : undefined });
         const data = await res.json();
-        return (data.items || []).filter(function (it) { return it && it.src; }).map(function (it) {
+        return (data.items || []).filter(/** Reuse it and select it.src. */ function (it) { return it && it.src; }).map(/** Select it.src or combine api base and it.src. */ function (it) {
           return /^(https?:|data:)/.test(it.src) ? it.src : apiBase() + it.src;
         });
       } catch (_) {
@@ -4708,8 +4863,9 @@ const AIDesign = (function () {
       }
     }
     const seen = {};
+    /** Push list and into. */
     function push(list, into) {
-      (list || []).forEach(function (u) {
+      (list || []).forEach(/** Update seen.u from the current entry. */ function (u) {
         if (!u || seen[u]) return;
         seen[u] = 1;
         into.push(u);
@@ -4734,6 +4890,7 @@ const AIDesign = (function () {
     return urls.slice(0, count);
   }
 
+  /** Compute breakpoint list. Returns an array. */
   function breakpointList() {
     try {
       if (typeof State !== 'undefined' && State.get) {
@@ -4746,6 +4903,7 @@ const AIDesign = (function () {
 
   const OPEN_SECTION_LIST = Object.keys(ALLOWED_SECTIONS).join(', ');
 
+  /** Normalize open page. Returns an object containing kind, name, slug, sections, intro, elements. */
   function normalizeOpenPage(raw, brief, index) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const name = titlePageName(pick(raw.name || raw.title, index === 0 ? 'Home' : ('Page ' + (index + 1)), 40));
@@ -4757,8 +4915,8 @@ const AIDesign = (function () {
     let slug = pageKey(raw.slug || name || kind) || ('page' + (index + 1));
     if (kind === 'landing' && (slug === 'landing' || slug === 'index')) slug = 'home';
     let sections = Array.isArray(raw.sections)
-      ? raw.sections.map(function (s) { return String(s || '').toLowerCase().trim(); })
-          .filter(function (s) { return ALLOWED_SECTIONS[s]; })
+      ? raw.sections.map(/** Trim the supplied value. */ function (s) { return String(s || '').toLowerCase().trim(); })
+          .filter(/** Select allowed sections.s. */ function (s) { return ALLOWED_SECTIONS[s]; })
       : [];
     // Minimal fallback only — never expand into the full 8-section landing template.
     if (!sections.length) {
@@ -4780,6 +4938,7 @@ const AIDesign = (function () {
     return { kind: kind, name: name, slug: slug, sections: sections, intro: intro, elements: elements };
   }
 
+  /** Check whether junk copy. */
   function isJunkCopy(text) {
     const t = String(text || '').trim();
     if (t.length < 2) return true;
@@ -4802,6 +4961,7 @@ const AIDesign = (function () {
     return true;
   }
 
+  /** Compute coerce freeform el. Returns out. */
   function coerceFreeformEl(el) {
     if (!el || typeof el !== 'object') return null;
     const out = Object.assign({}, el);
@@ -4831,29 +4991,29 @@ const AIDesign = (function () {
     const list = Array.isArray(els) ? els : [];
     if (list.length < 12) return { ok: false, reason: 'too-few' };
     const texts = list.filter(isReadableText);
-    const headings = texts.filter(function (el) {
+    const headings = texts.filter(/** Complete texts.filter; run String. */ function (el) {
       return (el.fontSize || 0) >= 32 && String(el.text || '').trim().length >= 10;
     });
-    const images = list.filter(function (el) {
+    const images = list.filter(/** Complete list.filter; run test. */ function (el) {
       return el && (el.type === 'image' || (/image|photo|hero/i.test(el.label || '') && (el.width || 0) >= 280 && (el.height || 0) >= 200));
     });
-    const buttons = list.filter(function (el) {
+    const buttons = list.filter(/** Reuse el and check el.type against form-button or test the text against this pattern. */ function (el) {
       return el && (el.type === 'form-button' || /button|cta/i.test(el.label || ''));
     });
-    const maxY = list.reduce(function (m, el) {
+    const maxY = list.reduce(/** Compute max. */ function (m, el) {
       return Math.max(m, (el.y || 0) + (el.height || 0));
     }, 0);
-    const wide = list.filter(function (el) {
+    const wide = list.filter(/** Complete list.filter. */ function (el) {
       return el && (el.width || 0) >= width * 0.55;
     }).length;
-    const tiny = list.filter(function (el) {
+    const tiny = list.filter(/** Complete list.filter. */ function (el) {
       if (!el || el.type === 'text') return false;
       return (el.width || 0) < 24 || (el.height || 0) < 16;
     }).length;
-    const junkTexts = list.filter(function (el) {
+    const junkTexts = list.filter(/** Reuse el and check el.type against text and exclude is readable text. */ function (el) {
       return el && el.type === 'text' && !isReadableText(el);
     }).length;
-    const genericButtons = buttons.filter(function (el) {
+    const genericButtons = buttons.filter(/** Test the text against this pattern and check whether junk copy. */ function (el) {
       return /^button$/i.test(String(el.label || '')) && isJunkCopy(el.text);
     }).length;
     if (headings.length < 1) return { ok: false, reason: 'no-heading' };
@@ -4921,9 +5081,9 @@ const AIDesign = (function () {
   /** Infer current hero composition so Different design can refuse to repeat it. */
   function inferLayoutFromElements(elements) {
     const list = elements || [];
-    const heroImg = list.find(function (el) { return el && /^hero image$/i.test(String(el.label || '')); });
-    const storyImg = list.find(function (el) { return el && /^story image$/i.test(String(el.label || '')); });
-    const heroH = list.find(function (el) { return el && /^hero heading$/i.test(String(el.label || '')); });
+    const heroImg = list.find(/** Reuse el and test the text against this pattern. */ function (el) { return el && /^hero image$/i.test(String(el.label || '')); });
+    const storyImg = list.find(/** Reuse el and test the text against this pattern. */ function (el) { return el && /^story image$/i.test(String(el.label || '')); });
+    const heroH = list.find(/** Reuse el and test the text against this pattern. */ function (el) { return el && /^hero heading$/i.test(String(el.label || '')); });
     if (!heroImg || !heroH) return '';
     const imgW = heroImg.width || 0;
     const imgX = heroImg.x || 0;
@@ -4939,18 +5099,20 @@ const AIDesign = (function () {
     return 'split';
   }
 
+  /** Compute fingerprints too close. */
   function fingerprintsTooClose(a, b) {
     if (!a || !b) return false;
     if (a === b) return true;
     const ta = String(a).split('|').filter(Boolean);
     const setB = {};
-    String(b).split('|').forEach(function (t) { if (t) setB[t] = 1; });
+    String(b).split('|').forEach(/** Update setB.t from String.split. */ function (t) { if (t) setB[t] = 1; });
     if (!ta.length) return false;
     let hit = 0;
-    ta.forEach(function (t) { if (setB[t]) hit += 1; });
+    ta.forEach(/** Update hit from ta. */ function (t) { if (setB[t]) hit += 1; });
     return (hit / ta.length) >= 0.68;
   }
 
+  /** Compute pick vocab. Returns i from arr. */
   function pickVocab(list, n, avoid) {
     const arr = list.slice();
     if (!arr.length) return avoid || '';
@@ -4973,8 +5135,9 @@ const AIDesign = (function () {
       cover: 'full-bleed', rail: 'rail', mosaic: 'mosaic', poster: 'poster',
       stack: 'stack', editorial: 'editorial', split: 'split-screen',
     };
-    const labels = list.map(function (el) { return String(el.label || '').toLowerCase(); });
-    function hasLab(re) { return labels.some(function (l) { return re.test(l); }); }
+    const labels = list.map(/** Convert to lower case. */ function (el) { return String(el.label || '').toLowerCase(); });
+    /** Check whether lab. Returns whether the condition matches. */
+    function hasLab(re) { return labels.some(/** Test the text against this pattern. */ function (l) { return re.test(l); }); }
     const flow = [];
     if (hasLab(/^navigation$|^brand$|^nav /)) flow.push('nav');
     if (hasLab(/^hero/)) flow.push('hero');
@@ -4985,13 +5148,13 @@ const AIDesign = (function () {
     if (hasLab(/^call to action|^cta/)) flow.push('cta');
     if (hasLab(/^footer/)) flow.push('footer');
     const sectionNames = { Navigation: 'nav', Hero: 'hero', Proof: 'proof', Products: 'products', Story: 'story', Testimonial: 'quote', 'Call to action': 'cta', Footer: 'footer' };
-    const actualFlow = list.filter(el => el.type === 'frame' && sectionNames[el.label])
-      .sort((a, b) => a.y - b.y).map(el => sectionNames[el.label]);
-    const heroH = list.find(function (el) { return /^hero heading$/i.test(String(el.label || '')); });
+    const actualFlow = list.filter(/** Check el.type against frame and select section names. */ el => el.type === 'frame' && sectionNames[el.label])
+      .sort(/** Compare a.y with b.y. */ (a, b) => a.y - b.y).map(/** Select section names. */ el => sectionNames[el.label]);
+    const heroH = list.find(/** Test the text against this pattern. */ function (el) { return /^hero heading$/i.test(String(el.label || '')); });
     const centered = !!(heroH && (heroH.textAlign === 'center' || (heroH.x || 0) > 280));
     const images = list.filter(isImage);
-    const texts = list.filter(function (el) { return el.type === 'text'; });
-    const maxType = texts.reduce(function (m, el) { return Math.max(m, el.fontSize || 0); }, 0);
+    const texts = list.filter(/** Check el.type against text. */ function (el) { return el.type === 'text'; });
+    const maxType = texts.reduce(/** Compute max. */ function (m, el) { return Math.max(m, el.fontSize || 0); }, 0);
     return {
       hero: layoutToHero[layout] || layout || 'split-screen',
       navigation: layout === 'cover' ? 'overlay' : (centered ? 'centered' : 'standard'),
@@ -5010,6 +5173,7 @@ const AIDesign = (function () {
     if (!a || !b) return 0;
     let score = 0;
     let weight = 0;
+    /** Compute eq. */
     function eq(key, w) {
       weight += w;
       if (String(a[key] || '') === String(b[key] || '')) score += w;
@@ -5027,14 +5191,15 @@ const AIDesign = (function () {
     weight += 2;
     if (fa.join(',') === fb.join(',')) score += 2;
     else if (fa.length && fb.length) {
-      const pairs = new Set(fa.slice(1).map((s, i) => fa[i] + '>' + s));
+      const pairs = new Set(fa.slice(1).map(/** Complete fa.slice.map. */ (s, i) => fa[i] + '>' + s));
       let hit = 0;
-      fb.slice(1).forEach((s, i) => { if (pairs.has(fb[i] + '>' + s)) hit++; });
+      fb.slice(1).forEach(/** Update hit from fb.slice. */ (s, i) => { if (pairs.has(fb[i] + '>' + s)) hit++; });
       score += 2 * (hit / Math.max(fa.length - 1, fb.length - 1));
     }
     return weight ? score / weight : 0;
   }
 
+  /** Compute explore threshold. */
   function exploreThreshold(mode) {
     if (mode === 'safe') return 0.9;
     if (mode === 'experimental') return 0.42;
@@ -5058,12 +5223,12 @@ const AIDesign = (function () {
     const heroes = mode === 'safe' ? safeHeroes : (mode === 'experimental' ? experimentalHeroes : freshHeroes);
 
     const history = Array.isArray(opts.history) ? opts.history : [];
-    const ranked = heroes.map(function (hero, index) {
+    const ranked = heroes.map(/** Build a result with hero, score, tie. */ function (hero, index) {
       const layout = HERO_VOCAB[hero].layout;
-      const count = history.filter(dna => dna.layout === layout).length;
-      const recent = history.slice(-3).some(dna => dna.layout === layout);
+      const count = history.filter(/** Match dna.layout to layout. */ dna => dna.layout === layout).length;
+      const recent = history.slice(-3).some(/** Match dna.layout to layout. */ dna => dna.layout === layout);
       return { hero, score: count * 100 + (recent ? 1000 : 0) + (prior && prior.layout === layout ? 10000 : 0), tie: (index + heroes.length - seed % heroes.length) % heroes.length };
-    }).sort((a, b) => a.score - b.score || a.tie - b.tie);
+    }).sort(/** Compare a.score with b.score or compare a.tie with b.tie. */ (a, b) => a.score - b.score || a.tie - b.tie);
     const hero = history.length ? ranked[0].hero : pickVocab(heroes, seed, prior && prior.hero);
     const meta = HERO_VOCAB[hero] || HERO_VOCAB['split-screen'];
     const flowKeys = Object.keys(FLOW_VOCAB);
@@ -5114,6 +5279,7 @@ const AIDesign = (function () {
     return dna;
   }
 
+  /** Apply layout dna. Returns out. */
   function applyLayoutDNA(spec, dna, brief) {
     const recipe = RECIPES[dna.recipe] || RECIPES.minimal;
     const lockedBrand = (spec && spec.brand) || inventBrand(brief);
@@ -5221,6 +5387,7 @@ const AIDesign = (function () {
     return out;
   }
 
+  /** Compute redesign copy alts. Returns an array. */
   function redesignCopyAlts(brand, kind) {
     if (kind === 'education') {
       return [
@@ -5530,7 +5697,7 @@ const AIDesign = (function () {
         { maxTokens: 900 }
       );
     } catch (_) { raw = null; }
-    if (raw && raw.hero && banned.some(function (b) {
+    if (raw && raw.hero && banned.some(/** Check string.to lower case.index of against 0. */ function (b) {
       return String(raw.hero.heading || '').toLowerCase().indexOf(b.toLowerCase().replace(/\.$/, '')) >= 0;
     })) raw = null;
     if (raw && raw.hero && /clear page for/i.test(String(raw.hero.heading || ''))) raw = null;
@@ -5558,7 +5725,7 @@ const AIDesign = (function () {
         heading: pick(raw.products.heading, (spec.products && spec.products.heading) || '', 80),
       });
       if (Array.isArray(raw.products.items) && raw.products.items.length) {
-        next.products.items = raw.products.items.slice(0, 3).map(function (it, i) {
+        next.products.items = raw.products.items.slice(0, 3).map(/** Build a result with name, detail, price, image. */ function (it, i) {
           it = it || {};
           const fb = (spec.products && spec.products.items && spec.products.items[i]) || {};
           return {
@@ -5604,12 +5771,12 @@ const AIDesign = (function () {
     images = images || {};
     const pool = [];
     const order = ['hero', 'story', 'product0', 'product1', 'product2', 'product3', 'product4', 'product5'];
-    order.forEach(function (k) { if (images[k]) pool.push({ key: k, src: images[k] }); });
+    order.forEach(/** Collect this entry in pool. Accesses database state. */ function (k) { if (images[k]) pool.push({ key: k, src: images[k] }); });
     if (images.heroVideo) {
       // handled below for hero video slots
     }
     let pi = 0;
-    return (elements || []).map(function (el) {
+    return (elements || []).map(/** Reuse out. */ function (el) {
       if (!el) return el;
       const label = String(el.label || '');
       const isMedia = el.type === 'image' || el.type === 'video' ||
@@ -5642,7 +5809,7 @@ const AIDesign = (function () {
 
   /** Short layout signature so redesign can forbid echoing the current composition. */
   function compositionFingerprint(elements) {
-    const rows = (elements || []).slice(0, 28).map(function (el) {
+    const rows = (elements || []).slice(0, 28).map(/** Compute join. */ function (el) {
       if (!el) return '';
       return [
         el.type || '',
@@ -5661,7 +5828,7 @@ const AIDesign = (function () {
     const coerced = (Array.isArray(list) ? list : []).map(coerceFreeformEl).filter(Boolean);
     let els = sanitizeElements(coerced);
     // Fix form-button labels that sanitize may have set from type name.
-    els.forEach(function (el) {
+    els.forEach(/** Update el.text, el.label from els. */ function (el) {
       if (!el) return;
       if (el.type === 'form-button' && isJunkCopy(el.text)) el.text = 'Learn more';
       if (el.type === 'form-button' && (/^form-button$/i.test(el.label || '') || isJunkCopy(el.label))) {
@@ -5672,20 +5839,20 @@ const AIDesign = (function () {
     if (!quality.ok) return null;
     const pool = [];
     if (images) {
-      ['hero', 'story', 'product0', 'product1', 'product2', 'product3', 'product4', 'product5'].forEach(function (k) {
+      ['hero', 'story', 'product0', 'product1', 'product2', 'product3', 'product4', 'product5'].forEach(/** Collect this entry in pool. Accesses database state. */ function (k) {
         if (images[k]) pool.push(images[k]);
       });
     }
     let pi = 0;
-    els.forEach(function (el) {
+    els.forEach(/** Update el.src, pi, el.fill from els. */ function (el) {
       if (el.type !== 'image') return;
       if (!el.src && pool[pi]) { el.src = pool[pi]; pi += 1; }
       if (!el.src) el.fill = el.fill && el.fill !== 'transparent' ? el.fill : '#E5E7EB';
     });
-    const maxY = els.reduce(function (m, el) {
+    const maxY = els.reduce(/** Compute max. */ function (m, el) {
       return Math.max(m, (el.y || 0) + (el.height || 0));
     }, 0);
-    const hasBg = els.some(function (el) {
+    const hasBg = els.some(/** Complete els.some. */ function (el) {
       return (el.type === 'frame' || el.type === 'rect') &&
         (el.width || 0) >= width * 0.85 && (el.y || 0) <= 24 && (el.height || 0) >= Math.min(400, maxY * 0.35);
     });
@@ -5704,10 +5871,11 @@ const AIDesign = (function () {
     return dressMotion(els, {});
   }
 
+  /** Compute count freeform images. Returns the result of clamp. */
   function countFreeformImages(pages) {
     let n = 0;
-    (pages || []).forEach(function (pg) {
-      (pg.elements || []).forEach(function (el) {
+    (pages || []).forEach(/** Apply forEach to this entry. */ function (pg) {
+      (pg.elements || []).forEach(/** Apply String to this entry. */ function (el) {
         const t = String(el && el.type || '').toLowerCase();
         if (t === 'image' || t === 'photo' || t === 'img' || t === 'picture') n += 1;
       });
@@ -5715,6 +5883,7 @@ const AIDesign = (function () {
     return clamp(n, 0, 8);
   }
 
+  /** Compute slots for freeform count. Returns the result of keys.slice. */
   function slotsForFreeformCount(n) {
     if (!n) return [];
     const keys = [];
@@ -5724,6 +5893,7 @@ const AIDesign = (function () {
     return keys.slice(0, n);
   }
 
+  /** Compute unique open slug. */
   function uniqueOpenSlug(base, seen) {
     let s = pageKey(base) || 'page';
     if (!seen[s]) return s;
@@ -5732,16 +5902,17 @@ const AIDesign = (function () {
     return s + i;
   }
 
+  /** Normalize open plan. Returns an object containing pages, raw, pageCount. */
   function normalizeOpenPlan(raw, brief, opts) {
     opts = opts || {};
     raw = raw && typeof raw === 'object' ? raw : {};
     let pages = Array.isArray(raw.pages) ? raw.pages : [];
     const want = opts.pageCount || requestedPageCount(brief);
     const cap = want ? clamp(want, 1, 12) : 12;
-    pages = pages.slice(0, cap).map(function (pg, i) { return normalizeOpenPage(pg, brief, i); });
+    pages = pages.slice(0, cap).map(/** Normalize open page. */ function (pg, i) { return normalizeOpenPage(pg, brief, i); });
     // Dedup by slug, but rename instead of dropping (so “5 pages” stays 5).
     const seen = {};
-    pages = pages.map(function (pg) {
+    pages = pages.map(/** Compute assign. */ function (pg) {
       const slug = uniqueOpenSlug(pg.slug || pg.name, seen);
       seen[slug] = 1;
       return Object.assign({}, pg, { slug: slug });
@@ -5750,21 +5921,22 @@ const AIDesign = (function () {
     return { pages: pages, raw: raw, pageCount: want || pages.length };
   }
 
+  /** Build open proposal. Returns an object containing title, summary, changes, note, pages, elements. */
   function buildOpenProposal(spec, pagePlan, shots, opts) {
     opts = opts || {};
     const onStatus = opts.onStatus;
     const brief = opts.brief || '';
     const note = opts.note || '';
     const bps = breakpointList();
-    const desktop = bps.find(function (b) { return b.id === 'desktop'; });
+    const desktop = bps.find(/** Check b.id against desktop. */ function (b) { return b.id === 'desktop'; });
     const width = (desktop && desktop.width) || opts.width || 1440;
     const site = { pages: pagePlan, byKind: {} };
-    pagePlan.forEach(function (pg) { site.byKind[pg.kind] = pg.slug; site.byKind[pg.slug] = pg.slug; });
+    pagePlan.forEach(/** Update site.byKind from pagePlan. */ function (pg) { site.byKind[pg.kind] = pg.slug; site.byKind[pg.slug] = pg.slug; });
     if (onStatus) onStatus(opts.append ? 'Composing new pages…' : 'Composing freeform layouts…');
     const motionIntent = wantsMotion(brief) ? parseMotion(brief) : null;
     const images = (shots && shots.images) || {};
     let freeformCount = 0;
-    const pages = pagePlan.map(function (pg) {
+    const pages = pagePlan.map(/** Build a result with name, slug, kind, elements, freeform. */ function (pg) {
       // Production layout already chosen upstream (freeform failed quality / redesign).
       if (pg._ready && Array.isArray(pg.elements) && pg.elements.length >= 10) {
         const ready = bindPhotosToElements(sanitizeElements(pg.elements), images);
@@ -5794,7 +5966,7 @@ const AIDesign = (function () {
         freeform: false,
       };
     });
-    const names = pages.map(function (pg) { return pg.name; });
+    const names = pages.map(/** Select pg.name. */ function (pg) { return pg.name; });
     const photoLine = shots ? [
       shots.own ? shots.own + ' of your files' : '',
       shots.stock ? shots.stock + ' library photo' + (shots.stock > 1 ? 's' : '') : '',
@@ -5868,6 +6040,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute ask json. Returns the result of scrubExample. */
   async function askJSON(system, user, opts) {
     const text = await ask(system, user, opts);
     return scrubExample(extractJSON(text));
@@ -5893,7 +6066,7 @@ const AIDesign = (function () {
     let history = [];
     try {
       const stored = JSON.parse(sessionStorage.getItem(historyKey) || '[]');
-      if (Array.isArray(stored)) history = stored.filter(dna => dna && typeof dna.layout === 'string').slice(-12);
+      if (Array.isArray(stored)) history = stored.filter(/** Complete stored.filter. */ dna => dna && typeof dna.layout === 'string').slice(-12);
     } catch (_) {}
 
     let priorDna = dnaFromElements(prior);
@@ -5924,7 +6097,7 @@ const AIDesign = (function () {
         brief: clean,
       });
       tried.push(dna);
-      if (recent.some(previous => previous.layout === dna.layout)) continue;
+      if (recent.some(/** Match previous.layout to dna.layout. */ previous => previous.layout === dna.layout)) continue;
       sim = priorDna ? dnaSimilarity(dna, priorDna) : 0;
       if (priorDna && sim >= threshold) {
         if (onStatus) onStatus('Rejected similar DNA (' + Math.round(sim * 100) + '%)…');
@@ -5941,7 +6114,7 @@ const AIDesign = (function () {
       }
       if (!shots) {
         const slots = ['hero', 'story'].concat(
-          ((spec.products && spec.products.items) || []).slice(0, 3).map(function (_, i) { return 'product' + i; })
+          ((spec.products && spec.products.items) || []).slice(0, 3).map(/** Complete slice.map. */ function (_, i) { return 'product' + i; })
         );
         shots = await photograph(spec, slots, ctx.placeUploads ? ctx.media : null, onStatus, clean);
       }
@@ -5961,7 +6134,7 @@ const AIDesign = (function () {
         page: pageMeta,
       }), {});
       built = bindPhotosToElements(built, imgs);
-      built.forEach(function (el) {
+      built.forEach(/** Update el.letterSpacing from built. */ function (el) {
         if (el && el.type === 'text' && /hero heading/i.test(el.label || '')) {
           el.letterSpacing = clamp(num(el.letterSpacing, -1.8), -2.5, 0);
         }
@@ -6013,7 +6186,7 @@ const AIDesign = (function () {
       title: spec.brand,
       summary: 'NEW DIRECTION (' + mode + '): ' + dna.label +
         ' · ' + dna.recipe +
-        ' · ' + dna.sectionFlow.filter(function (s) { return s !== 'nav' && s !== 'footer'; }).join(' → ') +
+        ' · ' + dna.sectionFlow.filter(/** Exclude s against nav and exclude s against footer. */ function (s) { return s !== 'nav' && s !== 'footer'; }).join(' → ') +
         ' · ' + ((spec.hero && spec.hero.heading) || '').slice(0, 40) +
         ' · ' + photoBit +
         (priorHero ? ' · left ' + priorHero : '') +
@@ -6042,6 +6215,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute layout one freeform page. */
   async function layoutOneFreeformPage(pageMeta, brandCtx, brief, onStatus) {
     const name = pageMeta.name || 'Page';
     if (onStatus) onStatus('Drawing “' + name + '”…');
@@ -6072,6 +6246,7 @@ const AIDesign = (function () {
       '\nThis page: ' + name + ' (slug ' + (pageMeta.slug || pageKey(name)) + ', kind ' + (pageMeta.kind || 'page') + ')' +
       '\nComposition hint: ' + (pageMeta.hint || 'your choice') +
       (brandCtx && brandCtx.redesign ? '\nUser asked for a different design from what is on the canvas.' : '');
+    /** Accept raw. Returns els. */
     function accept(raw) {
       const els = raw && (Array.isArray(raw.elements) ? raw.elements : (Array.isArray(raw) ? raw : null));
       if (!els || els.length < 10) return null;
@@ -6095,6 +6270,7 @@ const AIDesign = (function () {
     return null;
   }
 
+  /** Open generate. Returns proposal. */
   async function openGenerate(prompt, ctx) {
     const brief = cleanDesignBrief(prompt) || String(prompt || '').trim();
     if (!brief) return null;
@@ -6152,7 +6328,7 @@ const AIDesign = (function () {
 
     let open = normalizeOpenPlan(planRaw, brief, { allowEmpty: true, pageCount: wantPages });
     // Carry composition hints through.
-    open.pages.forEach(function (pg, i) {
+    open.pages.forEach(/** Update pg.hint from open.pages. */ function (pg, i) {
       const src = planRaw.pages[i] || {};
       pg.hint = src.hint || pg.hint;
     });
@@ -6165,7 +6341,7 @@ const AIDesign = (function () {
       brand: resolveBrand(brief, planRaw.brand),
       palette: planRaw.palette || {},
       headingStyle: planRaw.headingStyle || 'sans',
-      slugs: open.pages.map(function (p) { return p.slug; }),
+      slugs: open.pages.map(/** Select p.slug. */ function (p) { return p.slug; }),
       redesign: redesign,
       avoidFingerprint: avoidFingerprint,
     };
@@ -6236,13 +6412,13 @@ const AIDesign = (function () {
         }
         if (!shots) {
           const slots = ['hero', 'story'].concat(
-            (spec.products && spec.products.items || []).slice(0, 3).map(function (_, i) { return 'product' + i; })
+            (spec.products && spec.products.items || []).slice(0, 3).map(/** Complete slice.map. */ function (_, i) { return 'product' + i; })
           );
           shots = await photograph(spec, slots, ctx && ctx.placeUploads ? ctx.media : null, onStatus, brief);
         }
         const imgs = (shots && shots.images) || {};
         const site = { pages: open.pages, byKind: {} };
-        open.pages.forEach(function (pg) { site.byKind[pg.kind] = pg.slug; site.byKind[pg.slug] = pg.slug; });
+        open.pages.forEach(/** Update site.byKind from open.pages. */ function (pg) { site.byKind[pg.kind] = pg.slug; site.byKind[pg.slug] = pg.slug; });
         let landingFp = '';
         for (let i = 0; i < open.pages.length; i++) {
           const sections = (open.pages[i].kind === 'landing' || i === 0)
@@ -6256,7 +6432,7 @@ const AIDesign = (function () {
             page: page,
           }), {});
           built = bindPhotosToElements(built, imgs);
-          built.forEach(function (el) {
+          built.forEach(/** Update el.letterSpacing from built. */ function (el) {
             if (el && el.type === 'text' && /hero heading/i.test(el.label || '')) {
               el.letterSpacing = clamp(num(el.letterSpacing, -1.8), -2.5, 0);
             }
@@ -6301,7 +6477,7 @@ const AIDesign = (function () {
           'Headline: ' + ((spec.hero && spec.hero.heading) || '').slice(0, 60),
           'Attempt #' + (chosenAttempt + 1) +
             (avoidLayout ? ' · avoided repeating “' + avoidLayout + '”' : ''),
-          'Pages (' + open.pages.length + '): ' + open.pages.map(function (p) { return p.name; }).join(', '),
+          'Pages (' + open.pages.length + '): ' + open.pages.map(/** Select p.name. */ function (p) { return p.name; }).join(', '),
         ];
       }
       return proposal;
@@ -6321,7 +6497,7 @@ const AIDesign = (function () {
         // Proven template layout beats painting junk freeform.
         if (onStatus) onStatus('Using a solid layout for “' + (open.pages[i].name || 'Page') + '”…');
         const site = { pages: open.pages, byKind: {} };
-        open.pages.forEach(function (pg) { site.byKind[pg.kind] = pg.slug; site.byKind[pg.slug] = pg.slug; });
+        open.pages.forEach(/** Update site.byKind from open.pages. */ function (pg) { site.byKind[pg.kind] = pg.slug; site.byKind[pg.slug] = pg.slug; });
         const page = Object.assign({}, open.pages[i], { site: site });
         const built = dressMotion(buildPage(spec, {
           width: width,
@@ -6361,6 +6537,7 @@ const AIDesign = (function () {
     return proposal;
   }
 
+  /** Open add pages. Returns proposal. */
   async function openAddPages(prompt, ctx) {
     ctx = ctx || context();
     const brief = String(prompt || '').trim();
@@ -6382,7 +6559,7 @@ const AIDesign = (function () {
         (wantPages ? ('Exactly ' + wantPages + ' new pages. ') : '') +
         'hint is a short composition idea. No elements yet. JSON only.',
         'Brand context: ' + (ctx.brief || brief) +
-        '\nExisting pages: ' + existing.map(function (p) { return p.name + ' (' + p.slug + ')'; }).join(', ') +
+        '\nExisting pages: ' + existing.map(/** Complete existing.map. */ function (p) { return p.name + ' (' + p.slug + ')'; }).join(', ') +
         '\nUser request: ' + brief,
         { maxTokens: 900 }
       );
@@ -6396,13 +6573,13 @@ const AIDesign = (function () {
       return null;
     }
     const open = normalizeOpenPlan(planRaw, brief, { append: true, allowEmpty: true, pageCount: wantPages });
-    open.pages.forEach(function (pg, i) {
+    open.pages.forEach(/** Update pg.hint from open.pages. */ function (pg, i) {
       const src = (planRaw.pages || [])[i] || {};
       pg.hint = src.hint || pg.hint;
     });
     const haveSlug = {};
-    existing.forEach(function (pg) { haveSlug[pageKey(pg.slug || pg.name)] = 1; });
-    const toAdd = open.pages.filter(function (pg) { return pg.slug && !haveSlug[pg.slug]; });
+    existing.forEach(/** Update haveSlug from existing. */ function (pg) { haveSlug[pageKey(pg.slug || pg.name)] = 1; });
+    const toAdd = open.pages.filter(/** Select pg.slug and exclude have slug. */ function (pg) { return pg.slug && !haveSlug[pg.slug]; });
     if (!toAdd.length) {
       if (typeof ctx.onLiveAbort === 'function') try { await ctx.onLiveAbort(); } catch (_) {}
       return null;
@@ -6412,7 +6589,7 @@ const AIDesign = (function () {
       brand: (ctx.brief || brief).slice(0, 48),
       palette: {},
       headingStyle: 'sans',
-      slugs: existing.map(function (p) { return p.slug; }).concat(toAdd.map(function (p) { return p.slug; })),
+      slugs: existing.map(/** Select p.slug. */ function (p) { return p.slug; }).concat(toAdd.map(/** Select p.slug. */ function (p) { return p.slug; })),
     };
     for (let i = 0; i < toAdd.length; i++) {
       const els = await layoutOneFreeformPage(toAdd[i], brandCtx, brief, onStatus);
@@ -6423,7 +6600,7 @@ const AIDesign = (function () {
         }
       }
     }
-    const drawn = toAdd.filter(function (pg) {
+    const drawn = toAdd.filter(/** Check whether array and check pg.elements.length against 5. */ function (pg) {
       return Array.isArray(pg.elements) && pg.elements.length >= 5;
     });
     if (!drawn.length) {
@@ -6454,6 +6631,7 @@ const AIDesign = (function () {
     return proposal;
   }
 
+  /** Compute empty design proposal. Returns an object containing title, summary, changes, pages, elements, patches. */
   function emptyDesignProposal(summary) {
     return {
       title: 'Design',
@@ -6468,6 +6646,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Generate prompt and ctx. Returns the result of emptyDesignProposal. */
   async function generate(prompt, ctx) {
     try {
       const open = await openGenerate(prompt, ctx);
@@ -6478,13 +6657,14 @@ const AIDesign = (function () {
     }
   }
 
+  /** Generate from template. Returns an object containing title, summary, changes, note, pages, elements. */
   async function generateFromTemplate(prompt, ctx) {
     const brief = String(prompt || '').trim() || 'Create a landing page for a luxury watch company.';
     const onStatus = ctx && typeof ctx.onStatus === 'function' ? ctx.onStatus : null;
     const plan = planBrief(brief);
-    const kinds = plan.pages.map(function (pg) { return pg.kind; });
-    const authOnly = kinds.every(function (k) { return k === 'login' || k === 'signup'; });
-    const extraKinds = kinds.filter(function (k) { return k !== 'landing'; });
+    const kinds = plan.pages.map(/** Select pg.kind. */ function (pg) { return pg.kind; });
+    const authOnly = kinds.every(/** Check k against login or check k against signup. */ function (k) { return k === 'login' || k === 'signup'; });
+    const extraKinds = kinds.filter(/** Exclude k against landing. */ function (k) { return k !== 'landing'; });
     let raw = null;
     let extraRaw = null;
     let note = '';
@@ -6522,7 +6702,7 @@ const AIDesign = (function () {
     }
     const spec = normalizeSpec(authOnly && raw ? Object.assign({}, raw, { hero: { image: raw.image } }) : raw, brief);
     if (!authOnly && extraKinds.length) {
-      if (onStatus) onStatus('Writing ' + plan.pages.filter(function (pg) { return pg.kind !== 'landing'; }).map(function (pg) { return pg.name; }).join(', ') + '…');
+      if (onStatus) onStatus('Writing ' + plan.pages.filter(/** Exclude pg.kind against landing. */ function (pg) { return pg.kind !== 'landing'; }).map(/** Select pg.name. */ function (pg) { return pg.name; }).join(', ') + '…');
       try {
         extraRaw = scrubExample(extractJSON(await ask(
           'You write website copy for real businesses. Here is an example for a bakery: ' + JSON.stringify(extraExample(extraKinds)) + ' ' +
@@ -6538,7 +6718,7 @@ const AIDesign = (function () {
     if (photoNote) note = (note ? note + ' ' : '') + photoNote;
     if (onStatus) onStatus('Laying out desktop, tablet, and mobile…');
     const bps = breakpointList();
-    const desktop = bps.find(function (b) { return b.id === 'desktop'; });
+    const desktop = bps.find(/** Check b.id against desktop. */ function (b) { return b.id === 'desktop'; });
     const width = (desktop && desktop.width) || (ctx && ctx.width) || 1440;
     const made = shots.generated || 0;
     const photoLine = [
@@ -6552,9 +6732,9 @@ const AIDesign = (function () {
       ? plan.pages
       : [makePage('landing', 'Home')];
     const site = { pages: pagePlan, byKind: {} };
-    pagePlan.forEach(function (pg) { site.byKind[pg.kind] = pg.slug; });
+    pagePlan.forEach(/** Update site.byKind from pagePlan. */ function (pg) { site.byKind[pg.kind] = pg.slug; });
     const motionIntent = wantsMotion(brief) ? parseMotion(brief) : null;
-    const pages = pagePlan.map(function (pg) {
+    const pages = pagePlan.map(/** Build a result with name, slug, kind, elements. */ function (pg) {
         const page = Object.assign({}, pg, { site: site });
       const els = dressMotion(
         buildPage(spec, { width: width, images: shots.images, breakpoints: bps, page: page }),
@@ -6564,12 +6744,12 @@ const AIDesign = (function () {
     });
     const primary = recipeForPrompt(brief) || RECIPES.minimal;
     const altRecipes = [primary, RECIPES.luxury, RECIPES.bold, RECIPES.editorial]
-      .filter(function (r, i, arr) { return r && arr.findIndex(function (x) { return x.id === r.id; }) === i; })
+      .filter(/** Reuse r and match arr.find index to i. */ function (r, i, arr) { return r && arr.findIndex(/** Match x.id to r.id. */ function (x) { return x.id === r.id; }) === i; })
       .slice(0, 3);
     const variations = siteVariations(pages, altRecipes);
     const chosen = variations[0] || null;
-    const names = pagePlan.map(function (pg) { return pg.name; });
-    const forms = pagePlan.map(function (pg) { return pg.kind; }).filter(function (k) {
+    const names = pagePlan.map(/** Select pg.name. */ function (pg) { return pg.name; });
+    const forms = pagePlan.map(/** Select pg.kind. */ function (pg) { return pg.kind; }).filter(/** Check k against contact or check k against login or check k against signup. */ function (k) {
       return k === 'contact' || k === 'login' || k === 'signup';
     });
       return {
@@ -6595,6 +6775,7 @@ const AIDesign = (function () {
       };
     }
 
+  /** Add pages. Returns the result of emptyDesignProposal. */
   async function addPages(prompt, ctx) {
     ctx = ctx || context();
     if (!hasSiteContent(ctx)) {
@@ -6610,6 +6791,7 @@ const AIDesign = (function () {
     }
   }
 
+  /** Add pages from catalog. Returns an object containing title, summary, changes, note, pages, elements. */
   async function addPagesFromCatalog(prompt, ctx) {
     ctx = ctx || context();
     const brief = String(prompt || '').trim() || 'Add About, Services, and Contact pages';
@@ -6629,11 +6811,11 @@ const AIDesign = (function () {
     const requested = parseAddPages(brief, ctx.brief || brief);
     const haveKind = {};
     const haveSlug = {};
-    existing.forEach(function (pg) {
+    existing.forEach(/** Update haveKind, haveSlug from existing. */ function (pg) {
       haveKind[pg.kind] = pg;
       haveSlug[pageKey(pg.slug || pg.name)] = pg;
     });
-    let toAdd = requested.filter(function (pg) {
+    let toAdd = requested.filter(/** Report success. */ function (pg) {
       const slug = pageKey(pg.slug || pg.name);
       if (haveSlug[slug]) return false;
       // Canonical kinds (about/offer/…) stay unique; custom kinds are slug-unique only.
@@ -6643,7 +6825,7 @@ const AIDesign = (function () {
     if (!toAdd.length && requested.length) {
       return {
         title: 'Pages',
-        summary: 'Those pages are already in this file: ' + requested.map(function (p) { return p.name; }).join(', ') + '.',
+        summary: 'Those pages are already in this file: ' + requested.map(/** Select p.name. */ function (p) { return p.name; }).join(', ') + '.',
         changes: [],
         pages: [],
         patches: [],
@@ -6660,11 +6842,11 @@ const AIDesign = (function () {
     }
     toAdd = sortPagesCanonically(toAdd);
     if (!toAdd.length) {
-      const have = existing.map(function (p) { return p.name; }).filter(Boolean);
+      const have = existing.map(/** Select p.name. */ function (p) { return p.name; }).filter(Boolean);
       return {
         title: 'Pages',
         summary: (have.length
-          ? 'Those pages are already here' + (requested.length ? ': ' + requested.map(function (p) { return p.name; }).join(', ') : '') + '.'
+          ? 'Those pages are already here' + (requested.length ? ': ' + requested.map(/** Select p.name. */ function (p) { return p.name; }).join(', ') : '') + '.'
           : 'Name the page to add — e.g. “create a Help page”.') +
           (have.length ? ' Ask for a different page by name.' : ''),
         changes: [],
@@ -6681,21 +6863,21 @@ const AIDesign = (function () {
         ? Object.values(State.peekElements()).filter(Boolean)
         : []);
     const spec = specFromCanvas(canvasEls, ctx.brief || brief);
-    const allPlan = sortPagesCanonically(existing.map(function (pg) {
+    const allPlan = sortPagesCanonically(existing.map(/** Build a result with kind, name, slug. */ function (pg) {
       return { kind: pg.kind, name: pg.name, slug: pg.slug };
     }).concat(toAdd));
     const site = { pages: allPlan, byKind: {} };
-    allPlan.forEach(function (pg) { site.byKind[pg.kind] = pg.slug; });
+    allPlan.forEach(/** Update site.byKind from allPlan. */ function (pg) { site.byKind[pg.kind] = pg.slug; });
     let extraRaw = null;
-    const extraKinds = toAdd.map(function (pg) { return pg.kind; }).filter(function (k) { return k !== 'landing'; });
+    const extraKinds = toAdd.map(/** Select pg.kind. */ function (pg) { return pg.kind; }).filter(/** Exclude k against landing. */ function (k) { return k !== 'landing'; });
     if (extraKinds.length) {
-      if (onStatus) onStatus('Writing ' + toAdd.map(function (pg) { return pg.name; }).join(', ') + '…');
+      if (onStatus) onStatus('Writing ' + toAdd.map(/** Select pg.name. */ function (pg) { return pg.name; }).join(', ') + '…');
       try {
         extraRaw = scrubExample(extractJSON(await ask(
           'You write website copy for real businesses. Here is an example for a bakery: ' + JSON.stringify(extraExample(extraKinds)) + ' ' +
           'Write the same keys for the brand ' + spec.brand + '. Match an existing ' + (spec.headingStyle === 'serif' ? 'serif luxury' : 'modern') + ' site. ' +
           'Every value must be about this brand, never copied from the bakery. Headings 3 to 7 words. Bodies one or two sentences. Reply with the JSON object only.',
-          'Brief: ' + brief + '\nBrand: ' + spec.brand + '\nPages: ' + toAdd.map(function (pg) { return pg.name; }).join(', ')
+          'Brief: ' + brief + '\nBrand: ' + spec.brand + '\nPages: ' + toAdd.map(/** Select pg.name. */ function (pg) { return pg.name; }).join(', ')
         )));
       } catch (_) {}
     }
@@ -6703,9 +6885,9 @@ const AIDesign = (function () {
     const shots = await photograph(spec, imageKeys(toAdd), ctx.placeUploads ? ctx.media : null, onStatus, brief);
     if (onStatus) onStatus('Laying out the new pages…');
     const bps = breakpointList();
-    const desktop = bps.find(function (b) { return b.id === 'desktop'; });
+    const desktop = bps.find(/** Check b.id against desktop. */ function (b) { return b.id === 'desktop'; });
     const width = (desktop && desktop.width) || ctx.width || 1440;
-    const pages = toAdd.map(function (pg) {
+    const pages = toAdd.map(/** Build a result with name, slug, kind, elements. */ function (pg) {
       const page = Object.assign({}, pg, { site: site });
       return {
         name: pg.name,
@@ -6717,14 +6899,14 @@ const AIDesign = (function () {
         ),
       };
     });
-    const names = pages.map(function (pg) { return pg.name; });
+    const names = pages.map(/** Select pg.name. */ function (pg) { return pg.name; });
     return {
       title: spec.brand,
       summary: 'Adding ' + names.join(', ') + ' in the same design as ' + spec.brand +
         '. Navigation and buttons will open these pages.',
       changes: [
         'New pages: ' + names.join(', '),
-        'Order: ' + allPlan.map(function (pg) { return pg.name; }).join(' → '),
+        'Order: ' + allPlan.map(/** Select pg.name. */ function (pg) { return pg.name; }).join(' → '),
         'Nav, footer, and CTA buttons wire to the matching page.',
         'Palette and type match the current home page.',
       ],
@@ -6738,6 +6920,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute style lines. Returns an array. */
   function styleLines(spec) {
     const p = spec.palette || {};
     return [
@@ -6754,6 +6937,7 @@ const AIDesign = (function () {
     ];
   }
 
+  /** Compute style system. Returns an object containing title, summary, changes, style, patches, elements. */
   async function styleSystem(prompt) {
     const brief = String(prompt || '').trim() || 'Make this website feel like a premium technology company.';
     const recipe = recipeForPrompt(brief) || RECIPES.minimal;
@@ -6784,6 +6968,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute review. Returns an object containing title, summary, changes, scores, issues, patches. */
   async function review(elements) {
     const scores = scoreList(elements);
     const found = audit(elements);
@@ -6792,13 +6977,13 @@ const AIDesign = (function () {
       try {
         const raw = await ask(
           'You are a design critic. Return ONLY JSON {"issues":[{"title":"","detail":""}]} with at most 3 issues. Be specific. No markdown.',
-          'Scores: ' + JSON.stringify(scores) + '\nElements: ' + elements.slice(0, 24).map(function (el) {
+          'Scores: ' + JSON.stringify(scores) + '\nElements: ' + elements.slice(0, 24).map(/** Complete elements.slice.map. */ function (el) {
             return (el.type || '') + ' ' + (el.text || el.label || '') + ' ' + (el.fontSize || '') + 'px';
           }).join('\n')
         );
         const parsed = extractJSON(raw);
         if (parsed && Array.isArray(parsed.issues)) {
-          parsed.issues.slice(0, 3).forEach(function (issue) {
+          parsed.issues.slice(0, 3).forEach(/** Apply String to this entry. */ function (issue) {
             if (issue && issue.title) issues.push({ title: String(issue.title), detail: String(issue.detail || '') });
           });
         }
@@ -6816,11 +7001,13 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute uses uploaded photos. Returns the result of test. */
   function usesUploadedPhotos(text) {
     const t = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
     return /\b(my photos?|my pictures?|product photos?|use (this|my|these|the) (photos?|images?|pictures?|files?)|place (this|these|my) (photos?|images?|files?)|as the hero|for the hero)\b/.test(t);
   }
 
+  /** Compute screenshot intent. Returns the result of test. */
   function screenshotIntent(text, imageCount) {
     const t = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const images = Number(imageCount) || 0;
@@ -6829,6 +7016,7 @@ const AIDesign = (function () {
     return /screenshot|recreate|rebuild|match this|turn this into|make this editable|convert this|from this (page|site|design|shot|image)/.test(t);
   }
 
+  /** Parse screenshot json. Returns repaired. */
   function parseScreenshotJSON(text) {
     let body = String(text || '').trim();
     const fenced = body.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -6836,6 +7024,7 @@ const AIDesign = (function () {
     const start = body.search(/[\[{]/);
     if (start < 0) throw new Error('The screenshot analysis was not usable.');
     body = body.slice(start);
+    /** Compute try parse. */
     function tryParse(value) {
       try { return JSON.parse(value); } catch (_) { return null; }
     }
@@ -6851,6 +7040,7 @@ const AIDesign = (function () {
     throw new Error('The screenshot analysis was not usable.');
   }
 
+  /** Compute screenshot font. */
   function screenshotFont(name) {
     const s = String(name || '').toLowerCase();
     if (/serif|georgia|times|garamond|playfair|merriweather/.test(s)) return 'Georgia, serif';
@@ -6859,6 +7049,7 @@ const AIDesign = (function () {
     return 'Inter, system-ui';
   }
 
+  /** Compute bands from activity. Returns a derived array. */
   function bandsFromActivity(values, opts) {
     opts = opts || {};
     const n = values && values.length;
@@ -6874,25 +7065,27 @@ const AIDesign = (function () {
       else if (start >= 0) { runs.push([start, i]); start = -1; }
     }
     const merged = [];
-    runs.forEach(function (run) {
+    runs.forEach(/** Update prev from runs. */ function (run) {
       const prev = merged[merged.length - 1];
       if (prev && run[0] - prev[1] <= gap) prev[1] = run[1];
       else merged.push([run[0], run[1]]);
     });
-    return merged.filter(function (run) { return run[1] - run[0] >= min; }).map(function (run) {
+    return merged.filter(/** Complete merged.filter. */ function (run) { return run[1] - run[0] >= min; }).map(/** Build a result with start, end. */ function (run) {
       return { start: run[0] / n, end: run[1] / n };
     });
   }
 
+  /** Compute maybe num. Returns the value selected by the condition. */
   function maybeNum(v) {
     if (v == null || v === '') return null;
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
   }
 
+  /** Compute screenshot section items. Returns items. */
   function screenshotSectionItems(parsed) {
     const list = Array.isArray(parsed) ? parsed : ((parsed && (parsed.items || parsed.elements)) || []);
-    const items = list.map(function (item) {
+    const items = list.map(/** Build a result with kind, text, role, fill, color, x. */ function (item) {
       if (!item || typeof item !== 'object') return null;
       let kind = String(item.kind || item.type || 'text').toLowerCase();
       if (kind === 'btn' || kind === 'button') kind = 'button';
@@ -6923,12 +7116,12 @@ const AIDesign = (function () {
         label: String(label || words || 'Image').slice(0, 40),
       };
     }).filter(Boolean);
-    const maxPos = items.reduce(function (max, item) {
+    const maxPos = items.reduce(/** Compute max. */ function (max, item) {
       return Math.max(max, item.x || 0, item.y || 0, item.w || 0, item.h || 0);
     }, 0);
     if (maxPos > 100) {
-      items.forEach(function (item) {
-        ['x', 'y', 'w', 'h'].forEach(function (key) {
+      items.forEach(/** Apply forEach to this entry. */ function (item) {
+        ['x', 'y', 'w', 'h'].forEach(/** Update item.key from the current entry. */ function (key) {
           if (item[key] != null) item[key] = item[key] / 10;
         });
       });
@@ -6936,6 +7129,7 @@ const AIDesign = (function () {
     return items;
   }
 
+  /** Compute strip screenshot narration. Returns the result of s.replace.trim. */
   function stripScreenshotNarration(line) {
     let s = String(line || '').trim();
     if (!s) return '';
@@ -6950,7 +7144,7 @@ const AIDesign = (function () {
     if (wordsAre) s = wordsAre[1].trim();
     const buttonList = s.match(/^buttons?\s*[:\-]\s*(.+)$/i);
     if (buttonList) {
-      return buttonList[1].split(/\s*(?:,|\/|\band\b)\s*/i).map(function (part) {
+      return buttonList[1].split(/\s*(?:,|\/|\band\b)\s*/i).map(/** Choose the value for the matching condition. */ function (part) {
         const label = part.replace(/^["']|["']$/g, '').trim();
         return label ? '[[BTN]]' + label : '';
       }).filter(Boolean).join('\n');
@@ -6973,6 +7167,7 @@ const AIDesign = (function () {
     return s.replace(/^["'“”]+|["'“”]+$/g, '').trim();
   }
 
+  /** Compute bare screenshot item. Returns an object containing kind, role, text, label. */
   function bareScreenshotItem(words) {
     let clean = stripScreenshotNarration(words);
     let forcedButton = false;
@@ -6995,14 +7190,15 @@ const AIDesign = (function () {
     return { kind: 'text', role: role, text: clean, label: clean };
   }
 
+  /** Parse screenshot lines. Returns the result of screenshotSectionItems. */
   function parseScreenshotLines(text) {
     let raw = String(text || '').trim();
     if (raw && raw.indexOf('\n') < 0 && raw.length > 80) raw = raw.replace(/([.!?])\s+/g, '$1\n');
     const items = [];
-    raw.split(/\r?\n/).forEach(function (line) {
+    raw.split(/\r?\n/).forEach(/** Apply stripScreenshotNarration to this entry. */ function (line) {
       let expanded = stripScreenshotNarration(line);
       if (!expanded) return;
-      expanded.split('\n').forEach(function (piece) {
+      expanded.split('\n').forEach(/** Update forcedButton, s, parts from expanded.split. */ function (piece) {
         let s = piece.trim();
         let forcedButton = false;
         if (/^\[\[BTN\]\]/.test(s)) {
@@ -7010,7 +7206,7 @@ const AIDesign = (function () {
           s = s.slice(7).trim();
         }
         if (!s || /^[{}\[\]]/.test(s) || /^```/.test(s)) return;
-        let parts = s.split('|').map(function (part) { return part.trim(); });
+        let parts = s.split('|').map(/** Trim the supplied value. */ function (part) { return part.trim(); });
         if (parts.length < 2) {
           const labeled = s.match(/^(button|text|image|photo|logo|icon|link|heading|label|body|caption)\s*[:\-]\s*(.+)$/i);
           if (!labeled) {
@@ -7033,7 +7229,7 @@ const AIDesign = (function () {
         } else if (kind === 'photo' || kind === 'logo' || kind === 'icon') {
           return;
         } else if (kind === 'button') {
-          words.split(/\s*(?:,|\/|\band\b)\s*/i).forEach(function (label) {
+          words.split(/\s*(?:,|\/|\band\b)\s*/i).forEach(/** Apply stripScreenshotNarration and test to this entry. */ function (label) {
             const clean = stripScreenshotNarration(label) || label.trim();
             const text = clean.replace(/^\[\[BTN\]\]/, '').trim();
             if (!text || /^(an?\s+)?(rectangular\s+)?button\b|^rectangle\b/i.test(text)) return;
@@ -7059,6 +7255,7 @@ const AIDesign = (function () {
     return screenshotSectionItems(items);
   }
 
+  /** Read screenshot items. Returns the result of parseScreenshotLines. */
   function readScreenshotItems(text) {
     const body = String(text || '').trim();
     if (/model agreement|submit the prompt ['"]agree['"]/i.test(body)) {
@@ -7072,16 +7269,19 @@ const AIDesign = (function () {
     return parseScreenshotLines(body);
   }
 
+  /** Compute shot text width. Returns the result of Math.min. */
   function shotTextWidth(text, fontSize, maxWidth) {
     return Math.min(maxWidth, Math.max(Math.round(fontSize * 2.4), Math.round(String(text || '').length * fontSize * 0.62)));
   }
 
+  /** Compute shot text height. Returns the result of Math.max. */
   function shotTextHeight(text, fontSize, width) {
     const per = Math.max(6, Math.floor(width / Math.max(7, fontSize * 0.62)));
     const lines = Math.max(1, Math.ceil(String(text || '').length / per));
     return Math.max(fontSize + 10, Math.round(lines * fontSize * 1.28));
   }
 
+  /** Compute layout screenshot sections. Returns an object containing ok, elements, width, height, summary, changes. */
   function layoutScreenshotSections(spec, opts) {
     opts = opts || {};
     spec = spec || {};
@@ -7106,6 +7306,7 @@ const AIDesign = (function () {
         fill: card.fill || '#f7f7f6', borderRadius: num(card.radius, 28), text: '',
       });
     }
+    /** Push text. */
     function pushText(text, box) {
       elements.push({
         type: 'text',
@@ -7118,6 +7319,7 @@ const AIDesign = (function () {
         textAlign: box.align || 'center',
       });
     }
+    /** Push button. Returns bw. */
     function pushButton(item, x, y, outline) {
       const bw = Math.min(Math.round(innerW * 0.42), Math.max(120, shotTextWidth(item.text, 15, innerW)));
       const dark = item.fill || (outline ? '#ffffff' : '#171717');
@@ -7133,7 +7335,7 @@ const AIDesign = (function () {
       });
       return bw;
     }
-    (spec.sections || []).forEach(function (section, sectionIndex) {
+    (spec.sections || []).forEach(/** Update cursor from the current entry. */ function (section, sectionIndex) {
       const sy = Math.round(num(section.y, 0) * H);
       const sh = Math.max(28, Math.round(num(section.h, 0.1) * H));
       const next = (spec.sections || [])[sectionIndex + 1];
@@ -7156,11 +7358,13 @@ const AIDesign = (function () {
           height: Math.max(sh, bot - top), fill: section.fill, text: '',
         });
       }
+      /** Compute place x. */
       function placeX(width) {
         if (align === 'left') return textX;
         if (align === 'right') return Math.max(textX, textRight - width);
         return innerX + Math.round((innerW - width) / 2);
       }
+      /** Push photo. */
       function pushPhoto(label, x, y, width, height, radius) {
         elements.push({
           type: 'image', label: label || 'Photo',
@@ -7169,9 +7373,9 @@ const AIDesign = (function () {
         });
       }
       const items = screenshotSectionItems(section.items || []);
-      const hasText = items.some(function (item) { return item.kind !== 'image' && item.text; });
+      const hasText = items.some(/** Exclude item.kind against image and select item.text. */ function (item) { return item.kind !== 'image' && item.text; });
       if (slices.length >= 3 && !hasText) {
-        slices.forEach(function (slice, index) {
+        slices.forEach(/** Apply num to this entry. */ function (slice, index) {
           const x0 = num(slice.start, 0);
           const x1 = num(slice.end, x0);
           elements.push({
@@ -7184,8 +7388,9 @@ const AIDesign = (function () {
         return;
       }
       const used = {};
+      /** Mark item. */
       function mark(item) { used[item.text || item.label] = 1; }
-      const ranked = items.map(function (item) {
+      const ranked = items.map(/** Build a result with item, y. */ function (item) {
         let y = item.y;
         if (y == null) {
           if (item.kind === 'image') y = 28;
@@ -7196,9 +7401,10 @@ const AIDesign = (function () {
           else y = 74;
         }
         return { item: item, y: y };
-      }).sort(function (a, b) { return a.y - b.y; });
+      }).sort(/** Compare a.y with b.y. */ function (a, b) { return a.y - b.y; });
       let cursor = sy + Math.round(Math.min(24, sh * 0.06));
       const bottom = Math.max(sy + sh, nextY) - 10;
+      /** Compute stack heading. */
       function stackHeading(item, size) {
         const width = align === 'center'
           ? Math.round(innerW * (item.text.length > 40 ? 0.84 : 0.9))
@@ -7214,12 +7420,12 @@ const AIDesign = (function () {
         });
         cursor += height + 18;
       }
-      const iconSlots = pictures.filter(function (pic) {
+      const iconSlots = pictures.filter(/** Complete pictures.filter; run num. */ function (pic) {
         return num(pic.end, 0) - num(pic.start, 0) <= 0.14;
       });
       if (iconSlots.length >= 3) {
         const slotH = Math.min(56, Math.max(28, Math.round(Math.min(sh * 0.22, 56))));
-        iconSlots.forEach(function (pic, index) {
+        iconSlots.forEach(/** Apply num and pushPhoto to this entry. */ function (pic, index) {
           const x0 = num(pic.start, 0);
           const x1 = Math.max(x0 + 0.03, num(pic.end, x0));
           pushPhoto('Photo ' + (index + 1), Math.round(cx + x0 * cw), cursor, Math.round((x1 - x0) * cw), slotH, 10);
@@ -7236,14 +7442,14 @@ const AIDesign = (function () {
             row.push(ranked[i].item);
             i += 1;
           }
-          const widths = row.map(function (entry) {
+          const widths = row.map(/** Choose the value for the matching condition. */ function (entry) {
             const textW = shotTextWidth(entry.text, 13, Math.round(innerW / Math.max(1, row.length)));
             return entry.text.length <= 4 ? textW + 22 : textW;
           });
-          const total = widths.reduce(function (sum, w) { return sum + w; }, 0);
+          const total = widths.reduce(/** Combine sum and w. */ function (sum, w) { return sum + w; }, 0);
           const gap = row.length > 1 ? Math.max(16, Math.floor((innerW - total) / Math.max(1, row.length - 1))) : 0;
           let x = innerX;
-          row.forEach(function (entry, index) {
+          row.forEach(/** Update x from row. */ function (entry, index) {
             if (entry.text.length <= 4) {
               elements.push({
                 type: 'rect', label: entry.text, x: x, y: cursor, width: widths[index], height: 28, borderRadius: 14,
@@ -7264,7 +7470,7 @@ const AIDesign = (function () {
         if (item.kind === 'image') {
           const row = [];
           while (i < ranked.length && ranked[i].item.kind === 'image') { row.push(ranked[i].item); i += 1; }
-          row.forEach(function (entry) {
+          row.forEach(/** Update cursor from row. */ function (entry) {
             if (entry.w == null) return;
             const w = Math.round((entry.w / 100) * cw);
             const h = entry.h != null ? Math.round((entry.h / 100) * sh) : w;
@@ -7278,14 +7484,14 @@ const AIDesign = (function () {
         }
         if (item.kind === 'text' && item.role === 'heading' && item.text.length <= 36) {
           const heads = [];
-          const bodies = items.filter(function (entry) { return entry.kind === 'text' && (entry.role === 'body' || entry.role === 'caption'); });
+          const bodies = items.filter(/** Check entry.kind against text and check entry.role against body or check entry.role against caption. */ function (entry) { return entry.kind === 'text' && (entry.role === 'body' || entry.role === 'caption'); });
           while (i < ranked.length && ranked[i].item.kind === 'text' && ranked[i].item.role === 'heading' && ranked[i].item.text.length <= 36) {
             heads.push(ranked[i].item);
             i += 1;
           }
           if (heads.length >= 3 && bodies.length >= heads.length) {
             const colW = Math.floor(innerW / heads.length);
-            heads.forEach(function (head, index) {
+            heads.forEach(/** Apply mark and shotTextHeight to this entry. */ function (head, index) {
               mark(head);
               const body = bodies[index];
               mark(body);
@@ -7300,7 +7506,7 @@ const AIDesign = (function () {
             continue;
           }
           if (heads.length === 1) stackHeading(heads[0], heads[0].text.length > 18 ? 44 : 26);
-          else heads.forEach(function (head) { stackHeading(head, 22); });
+          else heads.forEach(/** Apply stackHeading to this entry. */ function (head) { stackHeading(head, 22); });
           continue;
         }
         if (item.kind === 'text' && (item.role === 'heading' || item.role === 'label')) {
@@ -7321,11 +7527,11 @@ const AIDesign = (function () {
         if (item.kind === 'button') {
           const row = [];
           while (i < ranked.length && ranked[i].item.kind === 'button') { row.push(ranked[i].item); i += 1; }
-          const widths = row.map(function (entry) { return Math.min(Math.round(innerW * 0.42), Math.max(120, shotTextWidth(entry.text, 15, innerW))); });
+          const widths = row.map(/** Compute min. */ function (entry) { return Math.min(Math.round(innerW * 0.42), Math.max(120, shotTextWidth(entry.text, 15, innerW))); });
           const gap = 12;
-          const total = widths.reduce(function (sum, w) { return sum + w; }, 0) + gap * Math.max(0, row.length - 1);
+          const total = widths.reduce(/** Combine sum and w. */ function (sum, w) { return sum + w; }, 0) + gap * Math.max(0, row.length - 1);
           let x = align === 'center' ? innerX + Math.max(0, Math.round((innerW - total) / 2)) : placeX(total);
-          row.forEach(function (entry, index) {
+          row.forEach(/** Update shaped.fill, shaped.color, x from row. */ function (entry, index) {
             const shaped = Object.assign({}, entry);
             const outline = !entry.fill && index > 0 && !onDark;
             if (!entry.fill && onDark) {
@@ -7350,7 +7556,7 @@ const AIDesign = (function () {
         }
       }
     });
-    const texts = elements.filter(function (el) { return el.type === 'text' && el.text; });
+    const texts = elements.filter(/** Check el.type against text and select el.text. */ function (el) { return el.type === 'text' && el.text; });
     if (texts.length < 2) return { ok: false, reason: 'The screenshot reading was too coarse to rebuild as separate elements.' };
     return {
       ok: true,
@@ -7360,12 +7566,13 @@ const AIDesign = (function () {
       summary: 'Rebuilt the screenshot in its own alignment and colors. Picture areas are empty frames, ready for an upload.',
       changes: [
         texts.length + ' text layers copied from the screenshot.',
-        elements.filter(function (el) { return el.type === 'rect' && el.text; }).length + ' buttons.',
-        elements.filter(function (el) { return el.type === 'image'; }).length + ' picture frames left empty for uploads.',
+        elements.filter(/** Check el.type against rect and select el.text. */ function (el) { return el.type === 'rect' && el.text; }).length + ' buttons.',
+        elements.filter(/** Check el.type against image. */ function (el) { return el.type === 'image'; }).length + ' picture frames left empty for uploads.',
       ],
     };
   }
 
+  /** Compute elements from screenshot. Returns an object containing ok, elements, width, height, counts, summary. */
   function elementsFromScreenshot(analysis, opts) {
     opts = opts || {};
     const targetW = clamp(num(opts.width, 1440), 320, 2400);
@@ -7373,7 +7580,7 @@ const AIDesign = (function () {
     const list = Array.isArray(raw.elements) ? raw.elements : [];
     let maxX = 0;
     let maxY = 0;
-    list.forEach(function (el) {
+    list.forEach(/** Update maxX, maxY from list. */ function (el) {
       if (!el) return;
       maxX = Math.max(maxX, num(el.x, 0) + num(el.width, 0));
       maxY = Math.max(maxY, num(el.y, 0) + num(el.height, 0));
@@ -7387,7 +7594,7 @@ const AIDesign = (function () {
     const sy = targetH / spaceH;
     const pageArea = targetW * targetH;
     const elements = [];
-    list.forEach(function (el) {
+    list.forEach(/** Update type, fontSize, opacity from list. */ function (el) {
       if (!el || elements.length >= 80) return;
       let type = String(el.type || 'rect').toLowerCase();
       if (type === 'frame' || type === 'button' || type === 'input' || type === 'line' || type === 'container' || type === 'card') type = 'rect';
@@ -7433,7 +7640,7 @@ const AIDesign = (function () {
       }
       elements.push(item);
     });
-    const covered = elements.some(function (el) {
+    const covered = elements.some(/** Complete elements.some. */ function (el) {
       return el.type !== 'text' && el.type !== 'image' && (el.width * el.height) / pageArea > 0.75;
     });
     if (!covered) {
@@ -7450,17 +7657,17 @@ const AIDesign = (function () {
         text: '',
       });
     } else {
-      elements.sort(function (a, b) {
+      elements.sort(/** Compare ac with bc. */ function (a, b) {
         const ac = (a.width * a.height) / pageArea > 0.75 ? 0 : 1;
         const bc = (b.width * b.height) / pageArea > 0.75 ? 0 : 1;
         return ac - bc;
       });
     }
-    const content = elements.filter(function (el) {
+    const content = elements.filter(/** Complete elements.filter. */ function (el) {
       return (el.width * el.height) / pageArea < 0.75;
     });
     const counts = { text: 0, shape: 0, image: 0 };
-    content.forEach(function (el) {
+    content.forEach(/** Update counts.text, counts.image, counts.shape from content. */ function (el) {
       if (el.type === 'text') counts.text += 1;
       else if (el.type === 'image') counts.image += 1;
       else counts.shape += 1;
@@ -7483,6 +7690,7 @@ const AIDesign = (function () {
     };
   }
 
+  /** Compute run. Returns an object containing title, summary, changes, variations, mode. */
   async function run(action, prompt, ctx) {
     ctx = ctx || context();
     const scope = ctx.scope && ctx.scope.length ? ctx.scope : ctx.elements;
@@ -7495,7 +7703,7 @@ const AIDesign = (function () {
       return {
         title: 'Consistency',
         summary: found.issues.length ? 'The page is mixing systems.' : 'The page already shares one system.',
-        changes: found.issues.map(function (issue) { return issue.title; }).concat(fix.changes),
+        changes: found.issues.map(/** Select issue.title. */ function (issue) { return issue.title; }).concat(fix.changes),
         issues: found.issues,
         patches: fix.patches,
         mode: 'patch',

@@ -20,7 +20,7 @@
  * Output is a patch map { elementId: { x, y, width, height, fontSize?, … } }
  * that CanvasFeatures merges *under* the user's manual breakpoint overrides.
  */
-const AutoResponsive = (() => {
+const AutoResponsive = (/** Initialize the auto responsive module in its private scope. */ () => {
   'use strict';
 
   const CFG = {
@@ -47,12 +47,14 @@ const AutoResponsive = (() => {
     maxDepth:         4,
   };
 
+  /** Clamp v and lo and hi. Returns the result of Math.min. */
   function _clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
 
   // ── Text measurement ──────────────────────────────────────────────
   // Real glyph widths when a 2D context exists, table-free estimate in Node.
   let _ctx2d, _ctxTried = false;
 
+  /** Measure text. */
   function _measureText(text, el, fontSize) {
     if (!_ctxTried) {
       _ctxTried = true;
@@ -71,6 +73,7 @@ const AutoResponsive = (() => {
     return text.length * perChar + tracking;
   }
 
+  /** Check whether text. */
   function _hasText(el) {
     return !!(el && typeof el.text === 'string' && el.text.trim());
   }
@@ -83,7 +86,7 @@ const AutoResponsive = (() => {
     const pad = +el.padding || 0;
     const avail = Math.max(8, width - pad * 2);
     let lines = 0;
-    String(el.text).split('\n').forEach(para => {
+    String(el.text).split('\n').forEach(/** Update lines from String.split. */ para => {
       if (!para) { lines += 1; return; }
       lines += Math.max(1, Math.ceil(_measureText(para, el, fontSize) / avail));
     });
@@ -103,10 +106,11 @@ const AutoResponsive = (() => {
 
   // ── Element collection ────────────────────────────────────────────
 
+  /** Compute items. Returns out. */
   function _items(elements, layerOrder) {
     const ids = (layerOrder && layerOrder.length) ? layerOrder : Object.keys(elements || {});
     const out = [];
-    ids.forEach((id, z) => {
+    ids.forEach(/** Collect this entry in out. */ (id, z) => {
       const el = elements[id];
       if (!el || el._groupChild || el._isMain || el.visible === false) return;
       const w = +el.width, h = +el.height;
@@ -116,6 +120,7 @@ const AutoResponsive = (() => {
     return out;
   }
 
+  /** Compute overlap ratio. */
   function _overlapRatio(a, b) {
     const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     const iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -125,11 +130,11 @@ const AutoResponsive = (() => {
 
   /** Union-find over overlapping rects, swept in y so typical pages stay ~linear. */
   function _clusters(items) {
-    const parent = items.map((_, i) => i);
-    const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
-    const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+    const parent = items.map(/** Reuse i. */ (_, i) => i);
+    const find = /** Find i. Returns i. */ i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    const union = /** Compute union. */ (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
 
-    const order = items.map((_, i) => i).sort((a, b) => items[a].y - items[b].y);
+    const order = items.map(/** Reuse i. */ (_, i) => i).sort(/** Compare items.a.y with items.b.y. */ (a, b) => items[a].y - items[b].y);
     for (let oi = 0; oi < order.length; oi++) {
       const A = items[order[oi]];
       for (let oj = oi + 1; oj < order.length; oj++) {
@@ -140,7 +145,7 @@ const AutoResponsive = (() => {
     }
 
     const groups = new Map();
-    items.forEach((it, i) => {
+    items.forEach(/** Apply find to this entry. */ (it, i) => {
       const root = find(i);
       if (!groups.has(root)) groups.set(root, []);
       groups.get(root).push(it);
@@ -148,9 +153,10 @@ const AutoResponsive = (() => {
     return Array.from(groups.values());
   }
 
+  /** Compute bbox. Returns an object containing x, y, w, h. */
   function _bbox(list) {
     let x = Infinity, y = Infinity, r = -Infinity, b = -Infinity;
-    list.forEach(it => {
+    list.forEach(/** Update x, y, r from list. */ it => {
       x = Math.min(x, it.x); y = Math.min(y, it.y);
       r = Math.max(r, it.x + it.w); b = Math.max(b, it.y + it.h);
     });
@@ -161,7 +167,7 @@ const AutoResponsive = (() => {
   function _childItems(parent) {
     const kids = (parent.el && parent.el.children) || [];
     const out = [];
-    kids.forEach((c, z) => {
+    kids.forEach(/** Collect this entry in out. */ (c, z) => {
       if (!c || c.visible === false) return;
       const w = +c.width, h = +c.height;
       if (!(w > 0) || !(h > 0)) return;
@@ -178,6 +184,7 @@ const AutoResponsive = (() => {
     return out;
   }
 
+  /** Compute container unit. Returns an object containing kind, nested, item, inner, pad, x. */
   function _containerUnit(bg, innerItems, depth, nested) {
     const ib = _bbox(innerItems);
     return {
@@ -202,7 +209,7 @@ const AutoResponsive = (() => {
    *   rigid     — overlapping shapes with no clear background: scale as one
    */
   function _units(items, depth) {
-    return _clusters(items).map(members => {
+    return _clusters(items).map(/** Build a result with kind, members, x, y, w, h. */ members => {
       if (members.length === 1) {
         const it = members[0];
         const nested = (depth < CFG.maxDepth) ? _childItems(it) : [];
@@ -216,10 +223,10 @@ const AutoResponsive = (() => {
       const box = _bbox(members);
       const bg = members
         .slice()
-        .sort((a, b) => a.z - b.z)
-        .find(m => (m.w * m.h) >= CFG.containerCover * (box.w * box.h));
+        .sort(/** Compare a.z with b.z. */ (a, b) => a.z - b.z)
+        .find(/** Complete members.slice.sort.find. */ m => (m.w * m.h) >= CFG.containerCover * (box.w * box.h));
 
-      const inner = bg ? members.filter(m => m !== bg) : [];
+      const inner = bg ? members.filter(/** Exclude matching m and bg. */ m => m !== bg) : [];
       if (bg && inner.length && depth < CFG.maxDepth) {
         return _containerUnit(bg, inner, depth, false);
       }
@@ -229,10 +236,11 @@ const AutoResponsive = (() => {
 
   // ── Rows ──────────────────────────────────────────────────────────
 
+  /** Compute rows. Returns rows. */
   function _rows(units, designWidth) {
-    const sorted = units.slice().sort((a, b) => (a.y - b.y) || (a.x - b.x));
+    const sorted = units.slice().sort(/** Compare a.y with b.y or compare a.x with b.x. */ (a, b) => (a.y - b.y) || (a.x - b.x));
     const rows = [];
-    sorted.forEach(u => {
+    sorted.forEach(/** Update row.y, row.h from sorted. */ u => {
       const full = u.w >= designWidth * CFG.fullBleed;
       const row  = rows[rows.length - 1];
       if (row && !full && !row.full) {
@@ -250,20 +258,22 @@ const AutoResponsive = (() => {
     return rows;
   }
 
+  /** Compute similar widths. */
   function _similarWidths(units) {
     let min = Infinity, max = 0;
-    units.forEach(u => { min = Math.min(min, u.w); max = Math.max(max, u.w); });
+    units.forEach(/** Update min, max from units. */ u => { min = Math.min(min, u.w); max = Math.max(max, u.w); });
     return max / Math.max(1, min) <= CFG.gridSimilarity;
   }
 
   // ── Placement ─────────────────────────────────────────────────────
 
+  /** Compute layout. */
   function _layout(units, ctx) {
     const rows = _rows(units, ctx.designSpan + ctx.designLeft);
     let cursor = ctx.originY;
     let prevBase = null;
 
-    rows.forEach(row => {
+    rows.forEach(/** Update cursor, prevBase from rows. */ row => {
       if (prevBase !== null) {
         cursor += _clamp(Math.round(Math.max(0, row.y - prevBase) * ctx.scale), CFG.minGap, CFG.maxGap);
       }
@@ -273,10 +283,11 @@ const AutoResponsive = (() => {
     return cursor - ctx.originY;
   }
 
+  /** Compute place row. Returns the result of _placeInline. */
   function _placeRow(row, y, ctx) {
     const n = row.units.length;
     if (n > 1) {
-      const tooThin = row.units.some(u => u.w * ctx.scale < CFG.minColumnWidth);
+      const tooThin = row.units.some(/** Complete row.units.some. */ u => u.w * ctx.scale < CFG.minColumnWidth);
       if (ctx.availWidth < CFG.stackBelowWidth || tooThin) {
         if (n >= 3 && ctx.availWidth >= CFG.gridMinWidth && _similarWidths(row.units)) {
           return _placeGrid(row, y, ctx);
@@ -293,7 +304,7 @@ const AutoResponsive = (() => {
     // a usable size instead of shrinking with the artboard.
     const alone = row.units.length === 1;
     let bottom = y;
-    row.units.forEach(u => {
+    row.units.forEach(/** Update x, bottom from row.units. */ u => {
       const box = _fullBleed(u, ctx);
       const w = box ? box.w : _fitWidth(u, ctx, alone);
       let x = box ? box.x : ctx.originX + (u.x - ctx.designLeft) * ctx.scale;
@@ -306,10 +317,10 @@ const AutoResponsive = (() => {
 
   /** One per line, in reading order. */
   function _placeStack(row, y, ctx) {
-    const ordered = row.units.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    const ordered = row.units.slice().sort(/** Compare a.x with b.x or compare a.y with b.y. */ (a, b) => (a.x - b.x) || (a.y - b.y));
     const gap = ctx.availWidth < 480 ? 14 : 20;
     let cursor = y;
-    ordered.forEach((u, i) => {
+    ordered.forEach(/** Update cursor from ordered. */ (u, i) => {
       if (i) cursor += gap;
       const box = _stackBox(u, ctx);
       cursor += _emit(u, box.x, cursor, box.w / u.w, ctx);
@@ -319,11 +330,11 @@ const AutoResponsive = (() => {
 
   /** Equal columns wrapped 2-up — keeps tablet card grids from going one-up. */
   function _placeGrid(row, y, ctx) {
-    const ordered = row.units.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    const ordered = row.units.slice().sort(/** Compare a.x with b.x or compare a.y with b.y. */ (a, b) => (a.x - b.x) || (a.y - b.y));
     const gap  = ctx.availWidth < 700 ? 16 : 24;
     const colW = Math.floor((ctx.availWidth - gap) / 2);
     let cursor = y, lineH = 0;
-    ordered.forEach((u, i) => {
+    ordered.forEach(/** Update cursor, lineH from ordered. */ (u, i) => {
       const col = i % 2;
       if (col === 0 && i) { cursor += lineH + gap; lineH = 0; }
       const x = ctx.originX + col * (colW + gap);
@@ -332,6 +343,7 @@ const AutoResponsive = (() => {
     return cursor + lineH - y;
   }
 
+  /** Compute full bleed. Returns an object containing x, w. */
   function _fullBleed(u, ctx) {
     const designWidth = ctx.designLeft + ctx.designSpan;
     if (u.w < designWidth * CFG.fullBleed) return null;
@@ -352,6 +364,7 @@ const AutoResponsive = (() => {
     return Math.min(ctx.availWidth, Math.max(natural, u.w * CFG.smallScaleFloor));
   }
 
+  /** Compute stack box. Returns an object containing x, w. */
   function _stackBox(u, ctx) {
     const box = _fullBleed(u, ctx);
     if (box) return box;
@@ -370,7 +383,7 @@ const AutoResponsive = (() => {
 
     if (u.kind === 'rigid') {
       let bottom = y;
-      u.members.forEach(m => {
+      u.members.forEach(/** Update bottom from u.members. */ m => {
         const mx = x + (m.x - u.x) * k;
         const my = y + (m.y - u.y) * k;
         bottom = Math.max(bottom, my + _emitItem(m, mx, my, m.w * k, k, ctx));
@@ -412,7 +425,7 @@ const AutoResponsive = (() => {
   function _attachNestedChildren(parentItem, parentPatch, ctx) {
     const kids = parentItem.el && parentItem.el.children;
     if (!kids || !kids.length || !parentPatch) return;
-    parentPatch.children = kids.map((c, i) => {
+    parentPatch.children = kids.map(/** Reuse out. */ (c, i) => {
       const id = c.id || (parentItem.id + '__c' + i);
       const p = ctx.out[id];
       const out = Object.assign({}, c);
@@ -435,12 +448,14 @@ const AutoResponsive = (() => {
   /** Photos and animations keep their aspect ratio; boxes never grow taller. */
   const ASPECT_TYPES = { image: 1, video: 1, lottie: 1, svg: 1, icon: 1 };
 
+  /** Compute height factor. Returns the result of Math.min. */
   function _heightFactor(el, k) {
     if (el && /^form-(input|select|button|textarea)$/.test(el.type)) return Math.max(Math.min(k, 1), CFG.minControlH / Math.max(1, +el.height || 1));
     if (ASPECT_TYPES[el && el.type] || (el && el.src)) return k;
     return Math.min(k, 1);
   }
 
+  /** Emit item. Returns height from patch. */
   function _emitItem(it, x, y, w, k, ctx, forcedHeight, opts) {
     const el = it.el;
     const patch = {
@@ -472,7 +487,7 @@ const AutoResponsive = (() => {
 
   /** Frames / groups / components carry nested children — scale them with the parent. */
   function _scaleChildren(children, k, pageScale, depth) {
-    return children.map(c => {
+    return children.map(/** Reuse out. */ c => {
       const out = Object.assign({}, c);
       if (typeof c.x      === 'number') out.x      = Math.round(c.x * k);
       if (typeof c.y      === 'number') out.y      = Math.round(c.y * k);
@@ -514,14 +529,14 @@ const AutoResponsive = (() => {
     if (!items.length || !(targetWidth > 0)) return { map: out, height: 0 };
 
     let left = Infinity, right = -Infinity, top = Infinity;
-    items.forEach(it => {
+    items.forEach(/** Update left, right, top from items. */ it => {
       left  = Math.min(left, it.x);
       right = Math.max(right, it.x + it.w);
       top   = Math.min(top, it.y);
     });
 
     // A single element parked far off-canvas must not shrink the whole page.
-    const inFrame = items.filter(it => it.x + it.w <= baseWidth + 1).length;
+    const inFrame = items.filter(/** Complete items.filter. */ it => it.x + it.w <= baseWidth + 1).length;
     const designWidth = inFrame >= items.length * 0.9
       ? baseWidth
       : Math.max(baseWidth, Math.min(right, baseWidth * 2));

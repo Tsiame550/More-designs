@@ -5,16 +5,17 @@ const path = require('path');
 const vm = require('vm');
 const root = path.join(__dirname, '..');
 const saved = new Map();
-const storage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
+const storage = { getItem: /** Read item. */ key => saved.get(key) || null, setItem: /** Set item. Returns the result of saved.set. */ (key, value) => saved.set(key, value) };
+/** Load the supplied value. Returns an object containing sandbox, ai, requests. Accesses filesystem data. */
 function load() {
   const requests = [];
   const sandbox = {
     console, URLSearchParams, AbortSignal, sessionStorage: storage,
-    localStorage: { getItem: key => key === 'more_user_id' ? 'alice' : null },
+    localStorage: { getItem: /** Read item. Returns the value selected by the condition. */ key => key === 'more_user_id' ? 'alice' : null },
     window: { location: { hash: '#file=one' } },
-    fetch: async (url, options) => {
+    fetch: /** Fetch url and options. Returns an object containing ok, json. */ async (url, options) => {
       requests.push(JSON.parse(options.body));
-      return { ok: true, json: async () => ({ text: JSON.stringify({ action: 'suggest', message: 'Keep the green palette.' }) }) };
+      return { ok: true, json: /** Compute json. Returns an object containing text. */ async () => ({ text: JSON.stringify({ action: 'suggest', message: 'Keep the green palette.' }) }) };
     },
   };
   vm.createContext(sandbox);
@@ -22,7 +23,7 @@ function load() {
   vm.runInContext(fs.readFileSync(path.join(root, 'js/ai-design.js'), 'utf8'), sandbox);
   return { sandbox, ai: sandbox.AI, requests };
 }
-(async () => {
+(/** Initialize the test ai memory module in its private scope. */ async () => {
   let { sandbox, ai, requests } = load();
   await ai.chat('Design a green bakery website called Fern.');
   await ai.chat('Make the heading larger.');
@@ -35,7 +36,7 @@ function load() {
   const beforeGreeting = requests.length;
   assert.strictEqual((await ai.chat('hi')).action, 'suggest');
   assert.strictEqual(requests.length, beforeGreeting, 'greeting replies do not depend on an AI provider');
-  sandbox.fetch = async () => ({ ok: true, json: async () => ({ text: '{"action":"create","message":"Hello","elements":[{"type":"rect"}]}' }) });
+  sandbox.fetch = /** Compute sandbox.fetch. Returns an object containing ok, json. */ async () => ({ ok: true, json: /** Compute json. Returns an object containing text. */ async () => ({ text: '{"action":"create","message":"Hello","elements":[{"type":"rect"}]}' }) });
   const reply = await ai.chat('How are you?', { readOnly: true });
   assert.strictEqual(reply.action, 'suggest', 'conversation cannot turn into creation even if the provider returns create');
   assert.strictEqual(reply.elements, undefined);
@@ -46,9 +47,9 @@ function load() {
   sandbox.window.location.hash = '#file=two';
   assert.strictEqual(ai.conversationMessages('hello').length, 1, 'files are isolated');
   sandbox.window.location.hash = '#file=one';
-  sandbox.localStorage.getItem = () => 'bob';
+  sandbox.localStorage.getItem = /** Compute sandbox.local storage.get item. */ () => 'bob';
   assert.strictEqual(ai.conversationMessages('hello').length, 1, 'users are isolated');
-  sandbox.localStorage.getItem = key => key === 'more_user_id' ? 'alice' : null;
+  sandbox.localStorage.getItem = /** Compute sandbox.local storage.get item. Returns the value selected by the condition. */ key => key === 'more_user_id' ? 'alice' : null;
   for (let i = 0; i < 20; i++) await ai.chat('Follow-up ' + i);
   const bounded = ai.conversationMessages('latest');
   assert.ok(bounded.length <= 15);
@@ -56,8 +57,8 @@ function load() {
   ai.clearHistory();
   assert.strictEqual(ai.conversationMessages('new topic').length, 1);
   assert.strictEqual(load().ai.conversationMessages('new topic').length, 1, 'clear survives reload');
-  sandbox.sessionStorage = { getItem() { throw Error('disabled'); }, setItem() { throw Error('full'); } };
+  sandbox.sessionStorage = { /** Read item. */ getItem() { throw Error('disabled'); }, /** Set item. */ setItem() { throw Error('full'); } };
   await ai.chat('Remember blue.');
   assert.match(ai.conversationMessages('and now?')[0].content, /blue/, 'storage failure keeps in-memory follow-ups');
   console.log('AI memory: chat/design continuity, reload, isolation, trimming, clear and storage fallback passed');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(/** Handle a rejected test ai memory operation. */ error => { console.error(error); process.exitCode = 1; });

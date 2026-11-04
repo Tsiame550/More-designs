@@ -5,7 +5,7 @@
  * Excluded canvases: Design (app), Studio, Formbuilder editor, Present.
  * Tablet / desktop: unchanged.
  */
-(function (global) {
+(/** Initialize the mobile shell module in its private scope. */ function (global) {
   'use strict';
 
   var PHONE_MAX = 700;
@@ -42,11 +42,13 @@
     { id: 'codebridge', label: 'Code', href: 'dashboard.html#codebridge', hash: 'codebridge' }
   ];
 
+  /** Compute page name. */
   function pageName() {
     var path = (global.location.pathname || '').split('/').pop() || '';
     return path.split('?')[0] || 'index.html';
   }
 
+  /** Check whether phone. */
   function isPhone() {
     try {
       if (global.sessionStorage && global.sessionStorage.getItem('more_force_mobile') === '1') return true;
@@ -61,12 +63,14 @@
     return w <= PHONE_MAX;
   }
 
+  /** Mark shell. */
   function markShell() {
     var root = global.document && global.document.documentElement;
     if (root) root.classList.add('more-phone');
     if (global.document && global.document.body) global.document.body.classList.add('more-phone');
   }
 
+  /** Compute gate canvas. */
   function gateCanvas() {
     var page = pageName();
     var kind = CANVAS_PAGES[page];
@@ -80,6 +84,7 @@
     return true;
   }
 
+  /** Compute svg. */
   function svg(name) {
     var paths = {
       home: '<path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -91,6 +96,7 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[name] || paths.home) + '</svg>';
   }
 
+  /** Compute active nav id. */
   function activeNavId() {
     var page = pageName();
     if (page === 'writer.html') return 'writer';
@@ -110,6 +116,7 @@
     return 'home';
   }
 
+  /** Compute inject dock. */
   function injectDock() {
     if (!global.document || global.document.getElementById('more-phone-dock')) return;
     var dock = global.document.createElement('nav');
@@ -117,7 +124,7 @@
     dock.className = 'more-phone-dock';
     dock.setAttribute('aria-label', 'More on phone');
     var active = activeNavId();
-    dock.innerHTML = NAV.map(function (item) {
+    dock.innerHTML = NAV.map(/** Complete NAV.map; run svg. */ function (item) {
       var on = item.id === active ? ' is-on' : '';
       return '<a class="more-phone-dock-item' + on + '" href="' + item.href + '" data-nav="' + item.id + '">' +
         svg(item.id) + '<span>' + item.label + '</span></a>';
@@ -125,6 +132,7 @@
     global.document.body.appendChild(dock);
   }
 
+  /** Compute strip canvas links. */
   function stripCanvasLinks() {
     if (!global.document) return;
     var nodes = global.document.querySelectorAll('a[href="app.html"], a[href="formbuilder.html"], a[href="present.html"]');
@@ -136,6 +144,7 @@
     }
   }
 
+  /** Show canvas notice. */
   function showCanvasNotice() {
     try {
       var params = new URLSearchParams(global.location.search || '');
@@ -165,6 +174,7 @@
     } catch (_) { /* ignore */ }
   }
 
+  /** Build home. */
   function buildHome(root) {
     if (!root || root.querySelector('.more-phone-home')) return;
     var wrap = global.document.createElement('div');
@@ -189,6 +199,7 @@
     root.insertBefore(wrap, root.firstChild);
   }
 
+  /** Compute card. */
   function card(id, title, sub, href) {
     return '<a class="more-phone-card" href="' + href + '" data-dest="' + id + '">' +
       '<span class="more-phone-card-icon">' + svg(id) + '</span>' +
@@ -196,6 +207,7 @@
       '<span class="more-phone-card-go" aria-hidden="true">→</span></a>';
   }
 
+  /** Compute enhance dashboard. */
   function enhanceDashboard() {
     var doc = global.document;
     if (!doc) return;
@@ -256,7 +268,7 @@
     }
 
     // The library remains desktop-only; Studio supports responsive design editing.
-    ['view-library'].forEach(function (id) {
+    ['view-library'].forEach(/** Apply doc.getElementById and v.classList.add to this entry. */ function (id) {
       var v = doc.getElementById(id);
       if (v) v.classList.add('more-phone-hide');
     });
@@ -265,6 +277,7 @@
     patchSwitchTool();
   }
 
+  /** Set hero. */
   function setHero(viewId, title, lede) {
     var view = global.document.getElementById(viewId);
     if (!view) return;
@@ -274,6 +287,7 @@
     if (p) p.textContent = lede;
   }
 
+  /** Ensure tool tab. */
   function ensureToolTab(tool, label, index) {
     var nav = global.document.querySelector('.tool-tabs');
     if (!nav) return;
@@ -289,7 +303,7 @@
     btn.className = 'tool-tab';
     btn.setAttribute('data-phone-tool', tool);
     btn.setAttribute('type', 'button');
-    btn.onclick = function () {
+    btn.onclick = /** Compute btn.onclick. */ function () {
       if (typeof global.switchTool === 'function') global.switchTool(tool, btn);
       else global.location.hash = tool;
     };
@@ -299,6 +313,7 @@
     else nav.appendChild(btn);
   }
 
+  /** Ensure photo view. */
   function ensurePhotoView() {
     var doc = global.document;
     if (doc.getElementById('view-photo')) return;
@@ -330,10 +345,10 @@
 
     var uploadBtn = doc.getElementById('more-phone-photo-upload');
     if (uploadBtn) {
-      uploadBtn.addEventListener('click', function () {
+      uploadBtn.addEventListener('click', /** Handle click for uploadBtn; run doc.getElementById and input.click. */ function () {
         var input = doc.getElementById('library-upload-input');
         if (input) {
-          input.onchange = function () {
+          input.onchange = /** Compute input.onchange. Performs a network request. */ function () {
             if (typeof global.libraryUpload === 'function') {
               /* libraryUpload wires its own onchange via click — fall through */
             }
@@ -346,12 +361,12 @@
             fd.append('file', f);
             input.value = '';
             fetch(api + '/assets', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd })
-              .then(function (r) {
+              .then(/** Continue the ensure photo view workflow after completion. */ function (r) {
                 if (!r.ok) throw new Error();
                 renderPhotoGrid();
                 if (typeof global.toast === 'function') global.toast('Uploaded');
               })
-              .catch(function () {
+              .catch(/** Handle a rejected ensure photo view operation; run global.toast. */ function () {
                 if (typeof global.toast === 'function') global.toast('Upload failed');
               });
           };
@@ -364,7 +379,7 @@
     }
     var openLab = doc.getElementById('more-phone-open-photolab');
     if (openLab) {
-      openLab.addEventListener('click', function () {
+      openLab.addEventListener('click', /** Handle click for openLab; run doc.querySelector and global.switchTool. */ function () {
         if (typeof global.switchTool === 'function') {
           var tab = doc.querySelector('.tool-tab[data-phone-tool="photolab"]') ||
             doc.querySelector('.tool-tab[onclick*="photolab"]');
@@ -374,6 +389,7 @@
     }
   }
 
+  /** Render photo grid. Performs a network request. */
   function renderPhotoGrid() {
     var grid = global.document.getElementById('photo-grid');
     var empty = global.document.getElementById('photo-empty');
@@ -406,8 +422,8 @@
       return;
     }
     fetch(api + '/assets?type=image', { headers: { Authorization: 'Bearer ' + token } })
-      .then(function (r) { return r.ok ? r.json() : {}; })
-      .then(function (d) {
+      .then(/** Decode the response JSON or build a result with. */ function (r) { return r.ok ? r.json() : {}; })
+      .then(/** Continue the render photo grid workflow after completion. */ function (d) {
         assets = (d && (d.assets || d.items || d.files)) || [];
         if (!Array.isArray(assets)) assets = [];
         if (!assets.length) {
@@ -416,7 +432,7 @@
           return;
         }
         if (empty) empty.style.display = 'none';
-        grid.innerHTML = assets.map(function (a) {
+        grid.innerHTML = assets.map(/** Complete assets.map; run String. */ function (a) {
           var url = a.url || a.src || '';
           var name = a.name || 'Photo';
           var safeUrl = String(url).replace(/"/g, '&quot;');
@@ -426,8 +442,8 @@
             '<div class="file-info"><div class="file-name">' + safeName + '</div>' +
             '<div class="file-meta">Edit in Photolab</div></div></button>';
         }).join('');
-        grid.querySelectorAll('.more-phone-photo-card').forEach(function (card) {
-          card.addEventListener('click', function () {
+        grid.querySelectorAll('.more-phone-photo-card').forEach(/** Apply card.addEventListener to this entry. */ function (card) {
+          card.addEventListener('click', /** Handle click for card; run global.sessionStorage.setItem and card.getAttribute. Updates browser storage. */ function () {
             try {
               if (global.sessionStorage) {
                 global.sessionStorage.setItem('more_photolab_open', JSON.stringify({
@@ -444,21 +460,22 @@
           });
         });
       })
-      .catch(function () {
+      .catch(/** Handle a rejected render photo grid operation. */ function () {
         grid.innerHTML = '';
         if (empty) empty.style.display = 'block';
       });
   }
 
+  /** Compute patch switch tool. */
   function patchSwitchTool() {
     if (typeof global.switchTool !== 'function' || global.switchTool._morePhone) return;
     var orig = global.switchTool;
-    global.switchTool = function (tool, el) {
+    global.switchTool = /** Compute global.switch tool. */ function (tool, el) {
       if (tool === 'library' || tool === 'design') {
         if (tool === 'design') {
           showHomeOnly();
           if (el && el.classList) {
-            global.document.querySelectorAll('.tool-tab').forEach(function (t) { t.classList.remove('active'); });
+            global.document.querySelectorAll('.tool-tab').forEach(/** Apply t.classList.remove to this entry. */ function (t) { t.classList.remove('active'); });
             el.classList.add('active');
           }
           updateDock('home');
@@ -484,7 +501,7 @@
     // Hash routing for photo + home
     if (typeof global.applyHashTool === 'function' && !global.applyHashTool._morePhone) {
       var applyOrig = global.applyHashTool;
-      global.applyHashTool = function () {
+      global.applyHashTool = /** Compute global.apply hash tool. */ function () {
         var tool = (global.location.hash || '').replace('#', '');
         if (tool === 'photo') {
           var tab = global.document.querySelector('.tool-tab[data-phone-tool="photo"]');
@@ -510,9 +527,10 @@
     }
   }
 
+  /** Show home only. */
   function showHomeOnly() {
     var ids = ['design', 'photolab', 'writer', 'codebridge', 'photo', 'studio', 'library'];
-    ids.forEach(function (id) {
+    ids.forEach(/** Update v.style.display, home.style.display from ids. */ function (id) {
       var v = global.document.getElementById('view-' + id);
       if (!v) return;
       if (id === 'design') {
@@ -527,27 +545,30 @@
     if (sidebar) sidebar.style.display = 'none';
   }
 
+  /** Show photo only. */
   function showPhotoOnly(el) {
     var ids = ['design', 'photolab', 'writer', 'codebridge', 'photo', 'studio', 'library'];
-    ids.forEach(function (id) {
+    ids.forEach(/** Update v.style.display from ids. */ function (id) {
       var v = global.document.getElementById('view-' + id);
       if (!v) return;
       v.style.display = id === 'photo' ? 'flex' : 'none';
     });
-    global.document.querySelectorAll('.tool-tab').forEach(function (t) { t.classList.remove('active'); });
+    global.document.querySelectorAll('.tool-tab').forEach(/** Apply t.classList.remove to this entry. */ function (t) { t.classList.remove('active'); });
     if (el && el.classList) el.classList.add('active');
     var sidebar = global.document.getElementById('sidebar');
     if (sidebar) sidebar.style.display = 'none';
   }
 
+  /** Update dock. */
   function updateDock(id) {
     var dock = global.document.getElementById('more-phone-dock');
     if (!dock) return;
-    dock.querySelectorAll('.more-phone-dock-item').forEach(function (a) {
+    dock.querySelectorAll('.more-phone-dock-item').forEach(/** Apply a.classList.toggle and a.getAttribute to this entry. */ function (a) {
       a.classList.toggle('is-on', a.getAttribute('data-nav') === id);
     });
   }
 
+  /** Compute enhance editor. */
   function enhanceEditor(page) {
     stripCanvasLinks();
     injectDock();
@@ -568,6 +589,7 @@
     }
   }
 
+  /** Compute boot. Returns an object containing active, page. */
   function boot() {
     if (!isPhone()) return { active: false };
     markShell();
@@ -576,6 +598,7 @@
       gateCanvas();
       return { active: true, gated: true };
     }
+    /** Compute run. */
     function run() {
       markShell();
       injectDock();
@@ -590,14 +613,14 @@
     }
     // Re-run once after dashboard scripts define switchTool
     if (page === 'dashboard.html') {
-      global.setTimeout(function () {
+      global.setTimeout(/** Complete global.setTimeout; run enhanceDashboard and replace. */ function () {
         enhanceDashboard();
         var hash = (global.location.hash || '').replace('#', '');
         if (!hash || hash === 'home' || hash === 'design') showHomeOnly();
         else if (typeof global.applyHashTool === 'function') global.applyHashTool();
         updateDock(activeNavId());
       }, 0);
-      global.setTimeout(function () {
+      global.setTimeout(/** Complete global.setTimeout; run replace and renderPhotoGrid. */ function () {
         if ((global.location.hash || '').replace('#', '') === 'photo') renderPhotoGrid();
       }, 400);
     }

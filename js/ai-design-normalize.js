@@ -2,17 +2,19 @@
  * ai-design-normalize.js — OCR + vision → clean design items.
  * Vision may name structure. OCR owns visible words. The canvas never gets semantic labels.
  */
-const DesignNormalize = (function () {
+const DesignNormalize = (/** Initialize the ai design normalize module in its private scope. */ function () {
   'use strict';
 
   const JUNK = /^(cta|button|buttons|heading|headline|title|logo|navigation|nav(\s+item)?|image|photo|picture|icon|placeholder|hero|section|footer|header|primary|secondary|label|text|link|card|feature|menu|item)(\s+(button|cta|heading|title|logo|item|link|nav|section))?$/i;
   const SHAPE = /^(an?\s+)?(rectangular\s+)?buttons?\b|^a\s+rectangle\b|rounded(\s+corners?)?$|with rounded\b/i;
 
+  /** Compute num. Returns the value selected by the condition. */
   function num(v, fallback) {
     const n = Number(v);
     return Number.isFinite(n) ? n : (fallback == null ? null : fallback);
   }
 
+  /** Clean visible text. Returns s. */
   function cleanVisibleText(raw) {
     let s = String(raw || '').replace(/\s+/g, ' ').trim();
     if (!s) return '';
@@ -31,6 +33,7 @@ const DesignNormalize = (function () {
     return s;
   }
 
+  /** Check whether button label. */
   function isButtonLabel(text) {
     const s = String(text || '').trim();
     if (!s || s.length > 42 || /[.!?]$/.test(s)) return false;
@@ -38,6 +41,7 @@ const DesignNormalize = (function () {
       || /^(home|about|pricing|features|products|contact)$/i.test(s) === false && s.split(/\s+/).length <= 4 && /^[A-Z]/.test(s) && !/[.]$/.test(s) && /free|more|started|now|demo|trial/i.test(s);
   }
 
+  /** Compute role for. Returns an object containing kind, role. */
   function roleFor(text, hint) {
     const s = String(text || '');
     if (hint === 'button' || isButtonLabel(s)) return { kind: 'button', role: 'button' };
@@ -47,6 +51,7 @@ const DesignNormalize = (function () {
     return { kind: 'text', role: 'body' };
   }
 
+  /** Parse ocr payload. Returns out. */
   function parseOcrPayload(raw) {
     let data = raw;
     if (typeof raw === 'string') {
@@ -62,7 +67,7 @@ const DesignNormalize = (function () {
     }
     const list = Array.isArray(data) ? data : ((data && (data.texts || data.items || data.elements)) || []);
     const out = [];
-    list.forEach(function (row) {
+    list.forEach(/** Update x, y, w from list. */ function (row) {
       if (!row) return;
       if (typeof row === 'string') {
         const text = cleanVisibleText(row);
@@ -94,21 +99,24 @@ const DesignNormalize = (function () {
     return out;
   }
 
+  /** Parse ocr lines. Returns out. */
   function parseOcrLines(text) {
     const out = [];
-    String(text || '').split(/\r?\n/).forEach(function (line) {
+    String(text || '').split(/\r?\n/).forEach(/** Apply cleanVisibleText to this entry. */ function (line) {
       const clean = cleanVisibleText(line.replace(/^[\-*•\d.)\s]+/, ''));
       if (clean) out.push({ text: clean, x: null, y: null, w: null, h: null, confidence: 0.65 });
     });
     return out;
   }
 
+  /** Compute clamp01. Returns the result of Math.max. */
   function clamp01(n) {
     if (n == null || !Number.isFinite(n)) return 0.7;
     if (n > 1) return Math.max(0, Math.min(1, n / 100));
     return Math.max(0, Math.min(1, n));
   }
 
+  /** Compute score match. */
   function scoreMatch(a, b) {
     const left = String(a || '').toLowerCase();
     const right = String(b || '').toLowerCase();
@@ -118,14 +126,15 @@ const DesignNormalize = (function () {
     const aw = left.split(/\s+/);
     const bw = right.split(/\s+/);
     let hit = 0;
-    aw.forEach(function (w) { if (bw.indexOf(w) >= 0) hit += 1; });
+    aw.forEach(/** Update hit from aw. */ function (w) { if (bw.indexOf(w) >= 0) hit += 1; });
     return hit / Math.max(aw.length, bw.length);
   }
 
+  /** Compute nearest ocr. Returns the value selected by the condition. */
   function nearestOcr(ocr, item, used) {
     let best = null;
     let bestScore = 0;
-    (ocr || []).forEach(function (row, index) {
+    (ocr || []).forEach(/** Update score, bestScore, best from the current entry. */ function (row, index) {
       if (used[index]) return;
       if (row.confidence < 0.35) return;
       let score = scoreMatch(item && item.text, row.text);
@@ -141,10 +150,11 @@ const DesignNormalize = (function () {
     return bestScore >= 0.45 ? best : null;
   }
 
+  /** Compute expand button line. Returns a derived array. */
   function expandButtonLine(text) {
     const m = String(text || '').match(/^buttons?\s*[:\-]\s*(.+)$/i);
     if (!m) return null;
-    return m[1].split(/\s*(?:,|\/|\band\b)\s*/i).map(function (part) {
+    return m[1].split(/\s*(?:,|\/|\band\b)\s*/i).map(/** Clean visible text. */ function (part) {
       return cleanVisibleText(part);
     }).filter(Boolean);
   }
@@ -155,6 +165,7 @@ const DesignNormalize = (function () {
     const used = {};
     const out = [];
 
+    /** Push text. */
     function pushText(text, hint, meta) {
       const clean = cleanVisibleText(text);
       if (!clean) return;
@@ -164,7 +175,7 @@ const DesignNormalize = (function () {
       }
       const buttons = expandButtonLine(text);
       if (buttons) {
-        buttons.forEach(function (label) {
+        buttons.forEach(/** Collect this entry in out. */ function (label) {
           out.push({ kind: 'button', role: 'button', text: label, label: label, confidence: 0.9 });
         });
         return;
@@ -179,11 +190,11 @@ const DesignNormalize = (function () {
       }, meta || {}));
     }
 
-    (Array.isArray(visionItems) ? visionItems : []).forEach(function (item) {
+    (Array.isArray(visionItems) ? visionItems : []).forEach(/** Update used from the current entry. */ function (item) {
       if (!item || item.kind === 'image') return;
       const expanded = expandButtonLine(item.text);
       if (expanded) {
-        expanded.forEach(function (label) { pushText(label, 'button'); });
+        expanded.forEach(/** Apply pushText to this entry. */ function (label) { pushText(label, 'button'); });
         return;
       }
       const junk = !cleanVisibleText(item.text) || JUNK.test(String(item.text || '').trim()) || SHAPE.test(String(item.text || '').trim());
@@ -210,13 +221,13 @@ const DesignNormalize = (function () {
       }
     });
 
-    ocr.forEach(function (row, index) {
+    ocr.forEach(/** Apply pushText to this entry. */ function (row, index) {
       if (used[index]) return;
       if (!row || !row.text) return;
       pushText(row.text, null, { x: row.x, y: row.y, w: row.w, h: row.h, confidence: row.confidence });
     });
 
-    return out.filter(function (item) {
+    return out.filter(/** Reuse item and select item.text and exclude junk.test and exclude shape.test. */ function (item) {
       return item && item.text && !JUNK.test(item.text) && !SHAPE.test(item.text);
     });
   }
@@ -225,8 +236,8 @@ const DesignNormalize = (function () {
   function assignOcrToSections(sections, ocrRows) {
     const bands = Array.isArray(sections) ? sections : [];
     const rows = Array.isArray(ocrRows) ? ocrRows : [];
-    bands.forEach(function (section) { section.items = []; });
-    rows.forEach(function (row) {
+    bands.forEach(/** Update section.items from bands. */ function (section) { section.items = []; });
+    rows.forEach(/** Collect this entry in best.items. */ function (row) {
       if (!row || !row.text) return;
       let best = bands[0] || null;
       let bestDist = 1e9;
@@ -235,7 +246,7 @@ const DesignNormalize = (function () {
         if (best) best.items.push(row);
         return;
       }
-      bands.forEach(function (section) {
+      bands.forEach(/** Update bestDist, best from bands. */ function (section) {
         const y0 = num(section.y, 0);
         const y1 = y0 + num(section.h, 0.1);
         if (y >= y0 - 0.02 && y <= y1 + 0.02) {
@@ -250,7 +261,7 @@ const DesignNormalize = (function () {
       });
       if (best) best.items.push(row);
     });
-    bands.forEach(function (section) {
+    bands.forEach(/** Update section.items, section.slices from bands. */ function (section) {
       section.items = normalizeItems([], section.items || []);
       section.slices = [];
     });
@@ -262,7 +273,7 @@ const DesignNormalize = (function () {
     parseOcrPayload: parseOcrPayload,
     normalizeItems: normalizeItems,
     assignOcrToSections: assignOcrToSections,
-    isSemanticJunk: function (text) { return !cleanVisibleText(text); },
+    isSemanticJunk: /** Check whether semantic junk. */ function (text) { return !cleanVisibleText(text); },
   };
 })();
 

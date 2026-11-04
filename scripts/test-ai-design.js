@@ -25,23 +25,23 @@ const DesignNormalize = sandbox.DesignNormalize;
 const spec = AI.fallbackSpec('Create a landing page for a luxury watch company.');
 const page = AI.buildPage(spec, { width: 1440 });
 assert.ok(page.length >= 12, 'landing page has native elements');
-page.forEach(function (el) {
+page.forEach(/** Apply assert.ok and indexOf to this entry. */ function (el) {
   assert.ok(['frame', 'rect', 'text', 'ellipse', 'image'].indexOf(el.type) >= 0, el.type);
   assert.strictEqual(el.x % 4, 0);
   if (el.height >= 4) assert.strictEqual(el.y % 4, 0);
 });
-assert.ok(page.some(function (el) { return el.label === 'Navigation'; }));
-assert.ok(page.some(function (el) { return el.label === 'Hero'; }));
-assert.ok(page.some(function (el) { return el.label === 'Footer'; }));
-const labels = page.map(function (el) { return el.label; });
-['Proof', 'Products', 'Story', 'Testimonial', 'Call to action', 'Hero image', 'Product image', 'Product price'].forEach(function (l) {
+assert.ok(page.some(/** Check el.label against Navigation. */ function (el) { return el.label === 'Navigation'; }));
+assert.ok(page.some(/** Check el.label against Hero. */ function (el) { return el.label === 'Hero'; }));
+assert.ok(page.some(/** Check el.label against Footer. */ function (el) { return el.label === 'Footer'; }));
+const labels = page.map(/** Select el.label. */ function (el) { return el.label; });
+['Proof', 'Products', 'Story', 'Testimonial', 'Call to action', 'Hero image', 'Product image', 'Product price'].forEach(/** Apply assert.ok and labels.indexOf to this entry. */ function (l) {
   assert.ok(labels.indexOf(l) >= 0, 'page has ' + l);
 });
-page.filter(function (el) { return el.type === 'text'; }).forEach(function (el) {
+page.filter(/** Check el.type against text. */ function (el) { return el.type === 'text'; }).forEach(/** Apply assert.ok and test to this entry. */ function (el) {
   assert.ok(!/^(headline|text content|brand)$/i.test(el.text), 'no placeholder copy: ' + el.text);
 });
-const heroHeading = page.find(function (el) { return el.label === 'Hero heading'; });
-const heroFrame = page.find(function (el) { return el.label === 'Hero'; });
+const heroHeading = page.find(/** Check el.label against Hero heading. */ function (el) { return el.label === 'Hero heading'; });
+const heroFrame = page.find(/** Check el.label against Hero. */ function (el) { return el.label === 'Hero'; });
 assert.strictEqual(heroFrame.fill.toLowerCase(), '#0e0d0c');
 assert.ok(heroHeading.fontSize >= 64, 'display-size hero heading');
 assert.strictEqual(heroHeading.textWrap, true);
@@ -50,14 +50,14 @@ assert.ok(labels.indexOf('Hero') < labels.indexOf('Hero heading'), 'section fram
 assert.ok(labels.indexOf('Products') < labels.indexOf('Product image'), 'products frame sits under its cards');
 
 // Every element carries its own tablet and mobile geometry.
-page.forEach(function (el) {
+page.forEach(/** Apply assert.ok to this entry. */ function (el) {
   assert.ok(el.responsive && el.responsive.mobile && el.responsive.tablet, el.label + ' has breakpoint layouts');
   assert.ok(el.responsive.mobile.x + el.responsive.mobile.width <= 390 + 1, el.label + ' fits 390px');
 });
 const mobileHeading = heroHeading.responsive.mobile;
 assert.ok(mobileHeading.fontSize < heroHeading.fontSize, 'mobile heading is smaller');
-assert.ok(page.filter(function (el) { return el.label === 'Nav link'; }).every(function (el) { return el.responsive.mobile.visible === false; }), 'nav links collapse on mobile');
-const mobileImage = page.find(function (el) { return el.label === 'Hero image'; }).responsive.mobile;
+assert.ok(page.filter(/** Check el.label against Nav link. */ function (el) { return el.label === 'Nav link'; }).every(/** Check el.responsive.mobile.visible against false. */ function (el) { return el.responsive.mobile.visible === false; }), 'nav links collapse on mobile');
+const mobileImage = page.find(/** Check el.label against Hero image. */ function (el) { return el.label === 'Hero image'; }).responsive.mobile;
 assert.ok(mobileImage.y > mobileHeading.y, 'mobile hero stacks image under text');
 
 // Model output with alternate keys and placeholder copy is merged with real copy.
@@ -75,22 +75,22 @@ const labelled = AI.normalizeSpec({
 }, 'Create a landing page for a luxury watch company');
 assert.notStrictEqual(labelled.hero.cta, 'Learn about our', 'dangling button labels fall back');
 assert.ok(labelled.hero.secondary.length <= 28 && !/\s(of|the|our)$/.test(labelled.hero.secondary));
-const longHero = AI.buildPage(labelled, { width: 1440 }).find(function (el) { return el.label === 'Hero heading'; });
+const longHero = AI.buildPage(labelled, { width: 1440 }).find(/** Check el.label against Hero heading. */ function (el) { return el.label === 'Hero heading'; });
 assert.ok(longHero.fontSize < 76 && longHero.fontSize >= 54, 'long hero headings step down instead of overflowing');
 const washed = AI.buildPage(merged, { width: 1440 });
-assert.strictEqual(washed.find(function (el) { return el.label === 'Hero heading'; }).textColor, '#111827');
-assert.notStrictEqual(washed.find(function (el) { return el.label === 'Story'; }).fill.toLowerCase(), '#ffffff');
+assert.strictEqual(washed.find(/** Check el.label against Hero heading. */ function (el) { return el.label === 'Hero heading'; }).textColor, '#111827');
+assert.notStrictEqual(washed.find(/** Check el.label against Story. */ function (el) { return el.label === 'Story'; }).fill.toLowerCase(), '#ffffff');
 
 const withPhoto = AI.buildPage(spec, { width: 1440, images: { hero: 'data:image/jpeg;base64,AAAA' } });
-const heroImage = withPhoto.find(function (el) { return el.label === 'Hero image'; });
+const heroImage = withPhoto.find(/** Check el.label against Hero image. */ function (el) { return el.label === 'Hero image'; });
 assert.strictEqual(heroImage.type, 'image');
 assert.strictEqual(heroImage.src, 'data:image/jpeg;base64,AAAA');
 const kept = AI.sanitizeElements(withPhoto);
 assert.strictEqual(kept.length, withPhoto.length, 'sanitize keeps the full page');
-assert.strictEqual(kept.find(function (el) { return el.label === 'Hero image'; }).src, heroImage.src);
-assert.ok(kept.find(function (el) { return el.label === 'Divider'; }).height === 1, 'hairlines stay 1px');
+assert.strictEqual(kept.find(/** Check el.label against Hero image. */ function (el) { return el.label === 'Hero image'; }).src, heroImage.src);
+assert.ok(kept.find(/** Check el.label against Divider. */ function (el) { return el.label === 'Divider'; }).height === 1, 'hairlines stay 1px');
 const shifted = AI.shiftBelow(kept, 900, { mobile: 2000, tablet: 1500 });
-const sh = shifted.find(function (el) { return el.label === 'Hero heading'; });
+const sh = shifted.find(/** Check el.label against Hero heading. */ function (el) { return el.label === 'Hero heading'; });
 assert.strictEqual(sh.responsive.mobile.y, mobileHeading.y + 2048);
 
 const below = AI.shiftBelow(page, 900);
@@ -103,8 +103,9 @@ const arranged = AI.arrange([
   { id: 'p', type: 'text', x: 20, y: 260, width: 280, height: 40, fontSize: 16, text: 'A calm description of the piece.' },
   { id: 'b', type: 'rect', x: 20, y: 40, width: 140, height: 44 },
 ], 'hierarchy');
+/** Compute y of. Returns y from patch.props. */
 function yOf(id) {
-  const patch = arranged.patches.find(function (p) { return p.id === id; });
+  const patch = arranged.patches.find(/** Match p.id to id. */ function (p) { return p.id === id; });
   return patch.props.y;
 }
 assert.ok(yOf('h') < yOf('p'));
@@ -120,10 +121,10 @@ const messy = [
 ];
 const found = AI.audit(messy);
 assert.ok(found.radii.length >= 4);
-assert.ok(found.issues.some(function (issue) { return /button styles|border radius/i.test(issue.title); }));
+assert.ok(found.issues.some(/** Test the text against this pattern. */ function (issue) { return /button styles|border radius/i.test(issue.title); }));
 const fix = AI.consistencyPatches(messy);
-const radii = fix.patches.map(function (p) { return p.props.borderRadius; }).filter(function (n) { return n != null; });
-radii.forEach(function (n) { assert.ok([0, 8, 12, 16, 20, 24].indexOf(n) >= 0); });
+const radii = fix.patches.map(/** Select p.props.border radius. */ function (p) { return p.props.borderRadius; }).filter(/** Complete fix.patches.map.filter. */ function (n) { return n != null; });
+radii.forEach(/** Apply assert.ok and indexOf to this entry. */ function (n) { assert.ok([0, 8, 12, 16, 20, 24].indexOf(n) >= 0); });
 
 const typeFix = AI.typography({ id: 'head', type: 'text', x: 40, y: 40, width: 900, height: 80, fontSize: 48, text: 'A very wide headline' });
 assert.strictEqual(typeFix.patches[0].props.width, 560);
@@ -137,7 +138,7 @@ const placed = AI.placeImage(
   ],
   1440
 );
-const imagePatch = placed.patches.find(function (p) { return p.id === 'shot'; });
+const imagePatch = placed.patches.find(/** Check p.id against shot. */ function (p) { return p.id === 'shot'; });
 assert.ok(imagePatch.props.x >= 1440 * 0.5);
 assert.ok(imagePatch.props.width >= 1440 * 0.4);
 
@@ -145,45 +146,46 @@ const mobile = AI.mobilePatches([
   { id: 'a', type: 'text', x: 80, y: 40, width: 800, height: 48, fontSize: 40, text: 'Hello' },
   { id: 'b', type: 'rect', x: 80, y: 120, width: 400, height: 200, fill: '#eee' },
 ], 1440);
-assert.ok(mobile.patches.every(function (p) { return p.responsive && p.responsive.mobile && !p.props; }));
+assert.ok(mobile.patches.every(/** Select p.responsive and select p.responsive.mobile and exclude p.props. */ function (p) { return p.responsive && p.responsive.mobile && !p.props; }));
 
 const varied = AI.variationFrom([
   { id: 'card', type: 'rect', x: 10, y: 10, width: 240, height: 160, fill: '#ccc', borderRadius: 4 },
   { id: 'title', type: 'text', x: 24, y: 24, width: 200, height: 40, fontSize: 28, text: 'Title' },
 ], AI.RECIPES.luxury);
 assert.ok(varied.patches.length >= 2);
-assert.ok(!varied.patches.some(function (p) { return p.props && p.props.text === ''; }));
+assert.ok(!varied.patches.some(/** Select p.props and check p.props.text against. */ function (p) { return p.props && p.props.text === ''; }));
 
+/** Compute same. */
 function same(a, b) { assert.strictEqual(JSON.stringify(a), JSON.stringify(b)); }
 
 // A single named page stays a single page; "website" becomes linked pages.
-same(AI.planBrief('build just a login page').pages.map(function (p) { return p.kind; }), ['login']);
-same(AI.planBrief('Create a login page for my bakery website').pages.map(function (p) { return p.kind; }), ['login']);
+same(AI.planBrief('build just a login page').pages.map(/** Select p.kind. */ function (p) { return p.kind; }), ['login']);
+same(AI.planBrief('Create a login page for my bakery website').pages.map(/** Select p.kind. */ function (p) { return p.kind; }), ['login']);
 assert.strictEqual(AI.planBrief('contact page for a law firm').pages[0].kind, 'contact');
 const sitePlan = AI.planBrief('Create a website for a luxury watch company');
 assert.ok(sitePlan.pages.length >= 1);
 assert.strictEqual(sitePlan.pages[0].kind, 'landing');
-assert.ok(!sitePlan.pages.some(function (p) { return p.kind === 'about'; }), 'no default About page');
+assert.ok(!sitePlan.pages.some(/** Check p.kind against about. */ function (p) { return p.kind === 'about'; }), 'no default About page');
 assert.strictEqual(AI.planBrief('Create a landing page for a luxury watch company.').site, false);
 assert.strictEqual(AI.infer('Create a website for a premium coffee brand', { kind: 'multi' }), 'generate');
 assert.strictEqual(AI.infer('create apple store website', { kind: 'page' }), 'generate');
 assert.strictEqual(AI.infer('design a university landing page. light background.', { kind: 'page' }), 'generate');
 assert.strictEqual(AI.infer('add a contact page', {
   kind: 'page',
-  elements: new Array(8).fill(0).map(function (_, i) { return { id: 'e' + i, type: 'text', text: 'x' }; }),
+  elements: new Array(8).fill(0).map(/** Build a result with id, type, text. */ function (_, i) { return { id: 'e' + i, type: 'text', text: 'x' }; }),
 }), 'add-page');
 assert.strictEqual(AI.infer('add a contact page', { kind: 'page', elements: [] }), 'generate');
-same(AI.parseAddPages('add about and contact pages').map(function (p) { return p.kind; }), ['about', 'contact']);
-same(AI.parseAddPages('need a services page').map(function (p) { return p.kind; }), ['offer']);
-same(AI.parseAddPages('create a help page').map(function (p) { return p.kind; }), ['help']);
-same(AI.parseAddPages('create I help page').map(function (p) { return p.kind; }), ['help']);
-same(AI.parseAddPages('add FAQ page').map(function (p) { return p.kind; }), ['help']);
-same(AI.parseAddPages('create a blog page').map(function (p) { return p.kind; }), ['blog']);
+same(AI.parseAddPages('add about and contact pages').map(/** Select p.kind. */ function (p) { return p.kind; }), ['about', 'contact']);
+same(AI.parseAddPages('need a services page').map(/** Select p.kind. */ function (p) { return p.kind; }), ['offer']);
+same(AI.parseAddPages('create a help page').map(/** Select p.kind. */ function (p) { return p.kind; }), ['help']);
+same(AI.parseAddPages('create I help page').map(/** Select p.kind. */ function (p) { return p.kind; }), ['help']);
+same(AI.parseAddPages('add FAQ page').map(/** Select p.kind. */ function (p) { return p.kind; }), ['help']);
+same(AI.parseAddPages('create a blog page').map(/** Select p.kind. */ function (p) { return p.kind; }), ['blog']);
 assert.strictEqual(AI.kindFromPageName('Help', 'help'), 'help');
 assert.strictEqual(AI.kindFromPageName('Services', 'services'), 'offer');
 assert.strictEqual(AI.infer('create a help page', {
   kind: 'page',
-  elements: new Array(8).fill(0).map(function (_, i) { return { id: 'e' + i, type: 'text', text: 'x' }; }),
+  elements: new Array(8).fill(0).map(/** Build a result with id, type, text. */ function (_, i) { return { id: 'e' + i, type: 'text', text: 'x' }; }),
 }), 'add-page');
 assert.ok(typeof AI.normalizeOpenPlan === 'function', 'open plan normalizer exported');
 assert.ok(AI.wantsSwapImage('try another picture'));
@@ -272,14 +274,14 @@ const weakPage = [
 ];
 const diagnosed = AI.diagnoseDesign(weakPage);
 assert.ok(diagnosed.length >= 1, 'diagnose finds real problems');
-assert.ok(diagnosed.some(function (i) { return /hierarchy|crowded|CTA|navigation|measure/i.test(i.title); }));
+assert.ok(diagnosed.some(/** Test the text against this pattern. */ function (i) { return /hierarchy|crowded|CTA|navigation|measure/i.test(i.title); }));
 const improved = AI.improveDesign(weakPage, 'Make this page look better. I don\'t know what\'s wrong with it.');
 assert.ok(improved.patches && improved.patches.length, 'improve emits patches');
 assert.ok(/found \d+ problem/i.test(improved.summary), 'summary names problems: ' + improved.summary);
 assert.ok(!/what would you like/i.test(improved.summary));
 const expensive = AI.improveDesign(weakPage, 'Make this feel expensive without using gold');
 assert.ok(expensive.patches.length);
-const accentPatch = expensive.patches.find(function (p) { return p.props && p.props.fill; });
+const accentPatch = expensive.patches.find(/** Select p.props and select p.props.fill. */ function (p) { return p.props && p.props.fill; });
 if (accentPatch) assert.ok(!/^#c6a15b$/i.test(accentPatch.props.fill), 'no gold accent');
 const surpriseActions = AI.actionsFor({
   kind: 'page',
@@ -287,7 +289,7 @@ const surpriseActions = AI.actionsFor({
   kicker: '',
   title: '',
 });
-assert.ok(surpriseActions.some(function (a) { return a.id === 'improve' && /surprise/i.test(a.label); }));
+assert.ok(surpriseActions.some(/** Check a.id against improve and test the text against this pattern. */ function (a) { return a.id === 'improve' && /surprise/i.test(a.label); }));
 // Truncated freeform JSON should repair instead of throwing a raw parser position error.
 const truncated = AI.extractJSON('{"brand":"North","pages":[{"name":"Home","elements":[{"type":"text","text":"Hi"');
 assert.strictEqual(truncated.brand, 'North');
@@ -359,7 +361,7 @@ assert.strictEqual(AI.inferLayoutFromElements(railPage), 'rail');
 assert.strictEqual(AI.inferLayoutFromElements(mosaicPage), 'mosaic');
 const eduAlts = AI.redesignCopyAlts('Meridian University', 'education');
 assert.ok(eduAlts.length >= 3);
-assert.ok(eduAlts.every(function (a) { return !/watch|calibre|atelier/i.test(a.hero.heading + a.imageStyle); }));
+assert.ok(eduAlts.every(/** Exclude test. */ function (a) { return !/watch|calibre|atelier/i.test(a.hero.heading + a.imageStyle); }));
 const a0 = AI.redesignSpecVariant(uni, 'Meridian University', 0);
 const a1 = AI.redesignSpecVariant(uni, 'Meridian University', 1, a0.layout);
 assert.notStrictEqual(a0.layout, a1.layout);
@@ -406,12 +408,12 @@ const openHelp = AI.normalizeOpenPlan({
     { name: 'Help', kind: 'help', sections: ['nav', 'intro', 'products', 'footer'], intro: { heading: 'How can we help?', body: 'Common answers.' } },
   ],
 }, 'create a help-focused clinic site');
-same(openHelp.pages.map(function (p) { return p.kind; }), ['landing', 'help']);
+same(openHelp.pages.map(/** Select p.kind. */ function (p) { return p.kind; }), ['landing', 'help']);
 assert.ok(openHelp.pages[1].sections.indexOf('intro') >= 0);
 const openOnlyHelp = AI.normalizeOpenPlan({
   pages: [{ name: 'Help', kind: 'help', sections: ['nav', 'intro', 'footer'] }],
 }, 'create a help page');
-same(openOnlyHelp.pages.map(function (p) { return p.kind; }), ['help']);
+same(openOnlyHelp.pages.map(/** Select p.kind. */ function (p) { return p.kind; }), ['help']);
 const openEmpty = AI.normalizeOpenPlan({ brand: 'X' }, 'something', { allowEmpty: true });
 assert.strictEqual(openEmpty.pages.length, 0, 'no catalog pages invented when model omits pages');
 const fivePages = AI.normalizeOpenPlan({
@@ -424,7 +426,7 @@ const fivePages = AI.normalizeOpenPlan({
   ],
 }, 'make 5 pages');
 assert.strictEqual(fivePages.pages.length, 5, 'keeps all five pages');
-assert.strictEqual(new Set(fivePages.pages.map(function (p) { return p.slug; })).size, 5, 'unique slugs');
+assert.strictEqual(new Set(fivePages.pages.map(/** Select p.slug. */ function (p) { return p.slug; })).size, 5, 'unique slugs');
 // No default 5-image kit: hero-only page → only hero slot
 same(AI.imageKeys(
   [{ kind: 'landing', sections: ['nav', 'hero', 'footer'] }],
@@ -450,7 +452,7 @@ const customPage = AI.buildPage(AI.fallbackSpec('studio'), {
   width: 1440,
   page: { kind: 'help', name: 'Help', slug: 'help', sections: ['nav', 'intro', 'cta', 'footer'], intro: { heading: 'Help center', body: 'Find answers fast.' }, site: { pages: [], byKind: {} } },
 });
-assert.ok(customPage.some(function (el) { return el.label === 'Page heading' && /Help center/i.test(el.text); }));
+assert.ok(customPage.some(/** Check el.label against Page heading and test the text against this pattern. */ function (el) { return el.label === 'Page heading' && /Help center/i.test(el.text); }));
 const noProducts = AI.normalizeSpec({ brand: 'Solo', hero: { heading: 'Hello there friends' } }, 'solo');
 assert.strictEqual(noProducts.products.items.length, 0, 'does not invent three product cards');
 assert.ok(typeof AI.finalizeFreeformElements === 'function');
@@ -480,13 +482,13 @@ const freePage = AI.normalizeOpenPlan({
 assert.ok(Array.isArray(freePage.pages[0].elements) && freePage.pages[0].elements.length >= 5);
 const finalized = AI.finalizeFreeformElements(freeEls, 1440, { hero: 'data:image/jpeg;base64,AA' });
 assert.ok(finalized && finalized.length >= 10, 'complete freeform pages finalize');
-assert.ok(finalized.some(function (el) { return el.type === 'image' && el.src; }));
-assert.ok(!finalized.some(function (el) { return el.label === 'Quote' || el.label === 'Call to action'; }));
+assert.ok(finalized.some(/** Check el.type against image and select el.src. */ function (el) { return el.type === 'image' && el.src; }));
+assert.ok(!finalized.some(/** Check el.label against Quote or check el.label against Call to action. */ function (el) { return el.label === 'Quote' || el.label === 'Call to action'; }));
 same(AI.sortPagesCanonically([
   { kind: 'contact', name: 'Contact', slug: 'contact' },
   { kind: 'landing', name: 'Home', slug: 'home' },
   { kind: 'about', name: 'About', slug: 'about' },
-]).map(function (p) { return p.kind; }), ['landing', 'about', 'contact']);
+]).map(/** Select p.kind. */ function (p) { return p.kind; }), ['landing', 'about', 'contact']);
 const fromCanvas = AI.specFromCanvas([
   { type: 'frame', label: 'Hero', x: 0, y: 0, width: 1440, height: 800, fill: '#111111' },
   { type: 'text', label: 'Brand', x: 40, y: 20, width: 200, height: 28, text: 'Aether', fontSize: 18, fontWeight: 600, textColor: '#F5F5F5' },
@@ -520,10 +522,10 @@ assert.strictEqual(AI.parseMotion('fade in left').preset, 'fade-in-left');
 assert.strictEqual(AI.parseMotion('hover glow').preset, 'hover-glow');
 
 const dressed = AI.dressMotion(AI.buildPage(AI.fallbackSpec('Create a landing page for a bakery.'), { width: 1440 }));
-assert.ok(dressed.some(function (el) { return el.motionPreset || (el.motion && el.motion.tracks); }), 'generated pages get entrance motion');
-assert.ok(dressed.some(function (el) { return el.motionTrigger === 'inView'; }), 'scroll trigger is inView');
-const motionKept = AI.sanitizeElements(dressed.filter(function (el) { return el.motionPreset; }).slice(0, 3));
-assert.ok(motionKept.every(function (el) { return el.motionPreset || el.motion; }), 'sanitize keeps motion');
+assert.ok(dressed.some(/** Select el.motion preset or select el.motion and select el.motion.tracks. */ function (el) { return el.motionPreset || (el.motion && el.motion.tracks); }), 'generated pages get entrance motion');
+assert.ok(dressed.some(/** Check el.motion trigger against inView. */ function (el) { return el.motionTrigger === 'inView'; }), 'scroll trigger is inView');
+const motionKept = AI.sanitizeElements(dressed.filter(/** Select el.motion preset. */ function (el) { return el.motionPreset; }).slice(0, 3));
+assert.ok(motionKept.every(/** Select el.motion preset or select el.motion. */ function (el) { return el.motionPreset || el.motion; }), 'sanitize keeps motion');
 
 const motionEdit = AI.editPatches(
   { motion: { preset: 'fade-in-up', trigger: 'inView' } },
@@ -540,21 +542,21 @@ const heroScope = AI.motionProposal([
 ], 'fade in left');
 assert.ok(heroScope.patches.length >= 1, 'hero scope animates content');
 assert.ok(heroScope.preview, 'motion proposals auto-preview');
-assert.ok(!heroScope.patches.some(function (p) { return p.id === 'hero'; }) || heroScope.patches.length > 1);
+assert.ok(!heroScope.patches.some(/** Check p.id against hero. */ function (p) { return p.id === 'hero'; }) || heroScope.patches.length > 1);
 assert.strictEqual(AI.pageKey('Sign in'), 'login');
 assert.strictEqual(AI.pageKey('Create an account'), 'signup');
 
 const authSpec = AI.normalizeSpec(null, 'bakery');
 authSpec.extra = AI.normalizeExtras(null, authSpec);
 const login = AI.buildPage(authSpec, { width: 1440, page: { kind: 'login', name: 'Log in', slug: 'login' } });
-const inputs = login.filter(function (el) { return el.type === 'form-input'; });
-same(inputs.map(function (el) { return el.inputType; }), ['email', 'password']);
-assert.ok(login.some(function (el) { return el.type === 'form-button' && el.buttonType; }));
-assert.ok(!login.some(function (el) { return el.label === 'Hero heading' || el.label === 'Footer'; }), 'login page is not a landing page');
-assert.ok(login.every(function (el) { return el.responsive && el.responsive.mobile; }));
-const sideImage = login.find(function (el) { return el.label === 'Side image'; });
+const inputs = login.filter(/** Check el.type against form-input. */ function (el) { return el.type === 'form-input'; });
+same(inputs.map(/** Select el.input type. */ function (el) { return el.inputType; }), ['email', 'password']);
+assert.ok(login.some(/** Check el.type against form-button and select el.button type. */ function (el) { return el.type === 'form-button' && el.buttonType; }));
+assert.ok(!login.some(/** Check el.label against Hero heading or check el.label against Footer. */ function (el) { return el.label === 'Hero heading' || el.label === 'Footer'; }), 'login page is not a landing page');
+assert.ok(login.every(/** Select el.responsive and select el.responsive.mobile. */ function (el) { return el.responsive && el.responsive.mobile; }));
+const sideImage = login.find(/** Check el.label against Side image. */ function (el) { return el.label === 'Side image'; });
 assert.strictEqual(sideImage.responsive.mobile.visible, false);
-assert.ok(AI.sanitizeElements(login).some(function (el) { return el.type === 'form-input' && el.placeholder && el.inputType === 'password'; }));
+assert.ok(AI.sanitizeElements(login).some(/** Check el.type against form-input and select el.placeholder and check el.input type against password. */ function (el) { return el.type === 'form-input' && el.placeholder && el.inputType === 'password'; }));
 
 const sitePages = [
   { kind: 'landing', name: 'Home', slug: 'home' },
@@ -563,13 +565,13 @@ const sitePages = [
   { kind: 'contact', name: 'Contact', slug: 'contact' },
 ];
 const siteMap = { pages: sitePages, byKind: {} };
-sitePages.forEach(function (p) { siteMap.byKind[p.kind] = p.slug; });
+sitePages.forEach(/** Update siteMap.byKind from sitePages. */ function (p) { siteMap.byKind[p.kind] = p.slug; });
 const home = AI.buildPage(authSpec, { width: 1440, page: Object.assign({}, sitePages[0], { site: siteMap }) });
-const navLinks = home.filter(function (el) { return el.label === 'Nav link'; }).map(function (el) { return el.link; });
+const navLinks = home.filter(/** Check el.label against Nav link. */ function (el) { return el.label === 'Nav link'; }).map(/** Select el.link. */ function (el) { return el.link; });
 same(navLinks, ['about', 'collection']);
-assert.strictEqual(home.find(function (el) { return el.label === 'Nav button'; }).link, 'contact');
+assert.strictEqual(home.find(/** Check el.label against Nav button. */ function (el) { return el.label === 'Nav button'; }).link, 'contact');
 const contact = AI.buildPage(authSpec, { width: 1440, page: Object.assign({}, sitePages[3], { site: siteMap }) });
-assert.ok(contact.some(function (el) { return el.type === 'form-textarea'; }));
+assert.ok(contact.some(/** Check el.type against form-textarea. */ function (el) { return el.type === 'form-textarea'; }));
 
 // Follow-up instructions on a selection edit it instead of offering generic variations.
 assert.strictEqual(AI.infer('make it have light background', { kind: 'section' }), 'edit');
@@ -594,7 +596,7 @@ const darkHero = [
 ];
 const lightEdit = AI.editPatches(AI.parseEdit('make it have light background', 'section'), darkHero);
 const byId = {};
-lightEdit.patches.forEach(function (p) { byId[p.id] = p.props; });
+lightEdit.patches.forEach(/** Update byId from lightEdit.patches. */ function (p) { byId[p.id] = p.props; });
 assert.strictEqual(byId.s.fill, '#F7F6F3');
 assert.strictEqual(byId.h.textColor, '#18181B');
 assert.strictEqual(byId.b.textColor, '#52525B');
@@ -604,7 +606,7 @@ assert.strictEqual(byId.out.borderColor, '#18181B', 'outline button keeps a visi
 
 const blueEdit = AI.editPatches(AI.parseEdit('now make the buttons blue', 'section'), darkHero);
 const blue = {};
-blueEdit.patches.forEach(function (p) { blue[p.id] = p.props; });
+blueEdit.patches.forEach(/** Update blue from blueEdit.patches. */ function (p) { blue[p.id] = p.props; });
 assert.strictEqual(blue.btn.fill, '#2563EB');
 assert.strictEqual(blue.bl.textColor, '#FAFAFA', 'label on a blue button is light, not muted');
 assert.ok(!blue.out.fill, 'outline button stays an outline');
@@ -645,13 +647,13 @@ const rebuilt = AI.elementsFromScreenshot({
 }, { width: 1440, imageAspect: 900 / 1440 });
 assert.strictEqual(rebuilt.ok, true);
 assert.ok(rebuilt.elements.length >= 5);
-assert.ok(rebuilt.elements.some(function (el) { return el.type === 'text' && el.text === 'Quiet rooms' && /Georgia/.test(el.fontFamily); }));
-assert.ok(rebuilt.elements.some(function (el) { return el.type === 'rect' && el.text === 'View'; }));
-const photo = rebuilt.elements.find(function (el) { return el.label === 'Hero photo'; });
+assert.ok(rebuilt.elements.some(/** Check el.type against text and check el.text against Quiet rooms and test the text against this pattern. */ function (el) { return el.type === 'text' && el.text === 'Quiet rooms' && /Georgia/.test(el.fontFamily); }));
+assert.ok(rebuilt.elements.some(/** Check el.type against rect and check el.text against View. */ function (el) { return el.type === 'rect' && el.text === 'View'; }));
+const photo = rebuilt.elements.find(/** Check el.label against Hero photo. */ function (el) { return el.label === 'Hero photo'; });
 assert.strictEqual(photo.type, 'image');
 assert.ok(!photo.crop && !photo.src, 'a picture is an empty frame for an upload');
 const pageArea = rebuilt.width * rebuilt.height;
-assert.ok(!rebuilt.elements.some(function (el) {
+assert.ok(!rebuilt.elements.some(/** Complete rebuilt.elements.some. */ function (el) {
   return el.type === 'image' && (el.width * el.height) / pageArea > 0.82;
 }));
 assert.strictEqual(AI.elementsFromScreenshot({ elements: [{ type: 'image', x: 0, y: 0, width: 1000, height: 1000 }] }).ok, false);
@@ -661,11 +663,11 @@ assert.ok(split[0].end < split[1].start);
 const scaledItem = AI.screenshotSectionItems({ items: [{ kind: 'text', role: 'heading', text: 'Hello there friends of the page', x: 200, y: 300, w: 400, h: 80 }] });
 assert.strictEqual(scaledItem[0].x, 20);
 const spoken = AI.readScreenshotItems('Buttons: Get Started Free, Learn More\nA rectangular button\nA rectangle with rounded\nBuild something amazing, together.');
-assert.ok(spoken.some(function (item) { return item.kind === 'button' && item.text === 'Get Started Free'; }));
-assert.ok(spoken.some(function (item) { return item.kind === 'button' && item.text === 'Learn More'; }));
-assert.ok(!spoken.some(function (item) { return /button|rectangle|rounded/i.test(item.text || ''); }));
-assert.ok(spoken.some(function (item) { return /build something amazing/i.test(item.text); }));
-assert.ok(!spoken.some(function (item) { return item.kind === 'image'; }));
+assert.ok(spoken.some(/** Check item.kind against button and check item.text against Get Started Free. */ function (item) { return item.kind === 'button' && item.text === 'Get Started Free'; }));
+assert.ok(spoken.some(/** Check item.kind against button and check item.text against Learn More. */ function (item) { return item.kind === 'button' && item.text === 'Learn More'; }));
+assert.ok(!spoken.some(/** Test the text against this pattern. */ function (item) { return /button|rectangle|rounded/i.test(item.text || ''); }));
+assert.ok(spoken.some(/** Test the text against this pattern. */ function (item) { return /build something amazing/i.test(item.text); }));
+assert.ok(!spoken.some(/** Check item.kind against image. */ function (item) { return item.kind === 'image'; }));
 const spokenIr = DesignIR.buildDesignIR({
   background: '#ffffff',
   card: { x: 0, y: 0, w: 1, h: 1, fill: '#ffffff', radius: 0 },
@@ -673,8 +675,8 @@ const spokenIr = DesignIR.buildDesignIR({
 }, { width: 1440, imageAspect: 1.2 });
 const spokenPage = DesignIR.canvasFromDesignIR(spokenIr);
 assert.strictEqual(spokenPage.ok, true, spokenPage.reason);
-assert.ok(spokenPage.elements.some(function (el) { return el.type === 'rect' && el.text === 'Get Started Free'; }));
-assert.ok(!spokenPage.elements.some(function (el) { return /button|rectangle|rounded/i.test(el.text || ''); }));
+assert.ok(spokenPage.elements.some(/** Check el.type against rect and check el.text against Get Started Free. */ function (el) { return el.type === 'rect' && el.text === 'Get Started Free'; }));
+assert.ok(!spokenPage.elements.some(/** Test the text against this pattern. */ function (el) { return /button|rectangle|rounded/i.test(el.text || ''); }));
 assert.ok(DesignNormalize);
 assert.strictEqual(DesignNormalize.cleanVisibleText('CTA button'), '');
 assert.strictEqual(DesignNormalize.cleanVisibleText('Get Started'), 'Get Started');
@@ -685,9 +687,9 @@ const ocrMerged = DesignNormalize.normalizeItems(
     { text: 'Build something amazing, together.', x: 10, y: 20, confidence: 0.94 },
   ]
 );
-assert.ok(ocrMerged.some(function (item) { return item.kind === 'button' && item.text === 'Get Started Free'; }));
-assert.ok(ocrMerged.some(function (item) { return /build something amazing/i.test(item.text); }));
-assert.ok(!ocrMerged.some(function (item) { return /cta|heading/i.test(item.text); }));
+assert.ok(ocrMerged.some(/** Check item.kind against button and check item.text against Get Started Free. */ function (item) { return item.kind === 'button' && item.text === 'Get Started Free'; }));
+assert.ok(ocrMerged.some(/** Test the text against this pattern. */ function (item) { return /build something amazing/i.test(item.text); }));
+assert.ok(!ocrMerged.some(/** Test the text against this pattern. */ function (item) { return /cta|heading/i.test(item.text); }));
 const bands = DesignNormalize.assignOcrToSections(
   [{ y: 0.05, h: 0.2, items: [] }, { y: 0.4, h: 0.2, items: [] }],
   [
@@ -695,8 +697,8 @@ const bands = DesignNormalize.assignOcrToSections(
     { text: 'Easy to Use', y: 45, confidence: 0.9 },
   ]
 );
-assert.ok(bands[0].items.some(function (item) { return item.text === 'BrandName'; }));
-assert.ok(bands[1].items.some(function (item) { return item.text === 'Easy to Use'; }));
+assert.ok(bands[0].items.some(/** Check item.text against BrandName. */ function (item) { return item.text === 'BrandName'; }));
+assert.ok(bands[1].items.some(/** Check item.text against Easy to Use. */ function (item) { return item.text === 'Easy to Use'; }));
 const portfolio = AI.layoutScreenshotSections({
   background: '#d9d9d9',
   card: { x: 0.06, y: 0.03, w: 0.88, h: 0.94, fill: '#f6f6f4', radius: 32 },
@@ -739,28 +741,28 @@ const portfolio = AI.layoutScreenshotSections({
 assert.strictEqual(portfolio.ok, true);
 assert.ok(portfolio.elements.length > 12, 'portfolio rebuild has more than a handful of layers');
 assert.strictEqual(portfolio.elements[0].fill, '#d9d9d9');
-const card = portfolio.elements.find(function (el) { return el.label === 'Page card'; });
+const card = portfolio.elements.find(/** Check el.label against Page card. */ function (el) { return el.label === 'Page card'; });
 assert.ok(card && card.borderRadius >= 28);
-const builtHeading = portfolio.elements.find(function (el) { return el.text === 'Building digital products, brands, and experience.'; });
+const builtHeading = portfolio.elements.find(/** Check el.text against Building digital products, brands, and experience. */ function (el) { return el.text === 'Building digital products, brands, and experience.'; });
 assert.ok(builtHeading && builtHeading.fontSize >= 40 && builtHeading.textAlign === 'center');
 assert.ok(/Inter/.test(builtHeading.fontFamily));
-const works = portfolio.elements.find(function (el) { return el.text === 'Latest Works'; });
+const works = portfolio.elements.find(/** Check el.text against Latest Works. */ function (el) { return el.text === 'Latest Works'; });
 assert.strictEqual(works.type, 'rect');
 assert.ok(Math.abs((works.x + works.width / 2) - (card.x + card.width / 2)) < 24, 'button sits in the middle of the card');
-const portrait = portfolio.elements.find(function (el) { return el.label === 'Portrait'; });
+const portrait = portfolio.elements.find(/** Check el.label against Portrait. */ function (el) { return el.label === 'Portrait'; });
 assert.strictEqual(portrait.type, 'image');
 assert.ok(portrait.borderRadius >= portrait.width / 2 - 1);
 assert.ok(builtHeading.y > portrait.y);
 assert.ok(works.y > builtHeading.y);
-assert.ok(portfolio.elements.filter(function (el) { return el.type === 'image' && /^Logo /.test(el.label); }).length >= 3);
-['UX & UI', 'Web & Mobile App', 'Design & Creative', 'Development'].forEach(function (title) {
-  assert.ok(portfolio.elements.some(function (el) { return el.text === title; }), title);
+assert.ok(portfolio.elements.filter(/** Check el.type against image and test the text against this pattern. */ function (el) { return el.type === 'image' && /^Logo /.test(el.label); }).length >= 3);
+['UX & UI', 'Web & Mobile App', 'Design & Creative', 'Development'].forEach(/** Apply assert.ok and portfolio.elements.some to this entry. */ function (title) {
+  assert.ok(portfolio.elements.some(/** Match el.text to title. */ function (el) { return el.text === title; }), title);
 });
-const ux = portfolio.elements.find(function (el) { return el.text === 'UX & UI'; });
-const dev = portfolio.elements.find(function (el) { return el.text === 'Development'; });
+const ux = portfolio.elements.find(/** Check el.text against UX & UI. */ function (el) { return el.text === 'UX & UI'; });
+const dev = portfolio.elements.find(/** Check el.text against Development. */ function (el) { return el.text === 'Development'; });
 assert.ok(dev.x > ux.x);
-assert.ok(!portfolio.elements.some(function (el) { return /Learn More/i.test(el.text || ''); }));
-assert.ok(portfolio.elements.filter(function (el) { return el.type === 'image'; }).every(function (el) { return !el.src && !el.crop; }));
+assert.ok(!portfolio.elements.some(/** Test the text against this pattern. */ function (el) { return /Learn More/i.test(el.text || ''); }));
+assert.ok(portfolio.elements.filter(/** Check el.type against image. */ function (el) { return el.type === 'image'; }).every(/** Exclude el.src and exclude el.crop. */ function (el) { return !el.src && !el.crop; }));
 const saas = AI.layoutScreenshotSections({
   background: '#ffffff',
   card: { x: 0, y: 0, w: 1, h: 1, fill: '#ffffff', radius: 0 },
@@ -785,19 +787,19 @@ const saas = AI.layoutScreenshotSections({
   ],
 }, { width: 1440, imageAspect: 1.5 });
 assert.strictEqual(saas.ok, true);
-const saasHeading = saas.elements.find(function (el) { return el.text === 'Build something amazing, together.'; });
+const saasHeading = saas.elements.find(/** Check el.text against Build something amazing, together. */ function (el) { return el.text === 'Build something amazing, together.'; });
 assert.strictEqual(saasHeading.textAlign, 'left');
 assert.ok(saasHeading.fontSize >= 40);
 assert.ok(saasHeading.x < 220);
-const learn = saas.elements.find(function (el) { return el.text === 'Learn More'; });
+const learn = saas.elements.find(/** Check el.text against Learn More. */ function (el) { return el.text === 'Learn More'; });
 assert.strictEqual(learn.fill, '#ffffff');
 assert.ok(learn.borderWidth >= 1);
-const icon = saas.elements.find(function (el) { return el.label === 'Feature icon'; });
+const icon = saas.elements.find(/** Check el.label against Feature icon. */ function (el) { return el.label === 'Feature icon'; });
 assert.strictEqual(icon.type, 'image');
 assert.ok(!icon.src && !icon.crop);
-const banner = saas.elements.find(function (el) { return el.label === 'Section' && el.fill === '#0f172a'; });
+const banner = saas.elements.find(/** Check el.label against Section and check el.fill against #0f172a. */ function (el) { return el.label === 'Section' && el.fill === '#0f172a'; });
 assert.ok(banner);
-const ready = saas.elements.find(function (el) { return el.text === 'Ready to get started?'; });
+const ready = saas.elements.find(/** Check el.text against Ready to get started?. */ function (el) { return el.text === 'Ready to get started?'; });
 assert.strictEqual(ready.textAlign, 'center');
 assert.strictEqual(ready.textColor.toLowerCase(), '#ffffff');
 assert.ok(DesignIR, 'Design IR module loads');
@@ -852,19 +854,20 @@ assert.strictEqual(irPage.sections[2].type, 'features');
 assert.strictEqual(irPage.sections[3].type, 'cta');
 const fromIr = DesignIR.canvasFromDesignIR(irPage);
 assert.strictEqual(fromIr.ok, true, fromIr.reason);
-assert.ok(fromIr.elements.some(function (el) { return el.label === 'Logo' && el.text === 'BrandName'; }));
-assert.ok(fromIr.elements.some(function (el) { return el.text === 'Build something amazing, together.' && el.textAlign === 'left' && el.fontSize >= 40; }));
-assert.ok(fromIr.elements.some(function (el) { return el.text === 'Learn More' && el.borderWidth >= 1; }));
-assert.ok(fromIr.elements.filter(function (el) { return el.label === 'Feature photo'; }).length === 4);
-assert.ok(fromIr.elements.every(function (el) { return el.type !== 'image' || (!el.src && !el.crop); }));
-assert.ok(fromIr.elements.some(function (el) { return /cta background/i.test(el.label || '') && el.fill === '#111827'; }));
+assert.ok(fromIr.elements.some(/** Check el.label against Logo and check el.text against BrandName. */ function (el) { return el.label === 'Logo' && el.text === 'BrandName'; }));
+assert.ok(fromIr.elements.some(/** Check el.text against Build something amazing, together. and check el.text align against left and check el.font size against 40. */ function (el) { return el.text === 'Build something amazing, together.' && el.textAlign === 'left' && el.fontSize >= 40; }));
+assert.ok(fromIr.elements.some(/** Check el.text against Learn More and check el.border width against 1. */ function (el) { return el.text === 'Learn More' && el.borderWidth >= 1; }));
+assert.ok(fromIr.elements.filter(/** Check el.label against Feature photo. */ function (el) { return el.label === 'Feature photo'; }).length === 4);
+assert.ok(fromIr.elements.every(/** Exclude el.type against image or exclude el.src and exclude el.crop. */ function (el) { return el.type !== 'image' || (!el.src && !el.crop); }));
+assert.ok(fromIr.elements.some(/** Test the text against this pattern and check el.fill against #111827. */ function (el) { return /cta background/i.test(el.label || '') && el.fill === '#111827'; }));
 const fenced = AI.parseScreenshotJSON('```json\n{"background":"#fff","elements":[{"type":"text","text":"Hi","x":0,"y":0,"width":100,"height":20}]}\n```');
 assert.strictEqual(fenced.elements[0].text, 'Hi');
 assert.ok(fs.readFileSync(path.join(root, 'js/canvas.js'), 'utf8').indexOf('_dropEmptiedPage') >= 0);
 
+/** Compute hero text. Returns text from page.find. */
 function heroText(brief) {
   const page = AI.buildPage(AI.fallbackSpec(brief), { width: 1440 });
-  return page.find(function (el) { return el.label === 'Hero heading'; }).text;
+  return page.find(/** Check el.label against Hero heading. */ function (el) { return el.label === 'Hero heading'; }).text;
 }
 const bakeryHeading = heroText('Create a website for a bakery in Lisbon');
 const clinicHeading = heroText('Create a website for a dental clinic');
@@ -877,12 +880,12 @@ assert.ok(bakeryHeading.indexOf('calm workspace') < 0, 'bakery copy is not the s
 assert.ok(toolHeading.toLowerCase().indexOf('calm workspace') < 0);
 const bakeryPage = AI.buildPage(AI.fallbackSpec('Create a website for a bakery in Lisbon'), { width: 1440 });
 const toolPage = AI.buildPage(AI.fallbackSpec('Create a website for a project management tool'), { width: 1440 });
-const bakeryImage = bakeryPage.find(function (el) { return el.label === 'Hero image'; });
-const toolImage = toolPage.find(function (el) { return el.label === 'Hero image'; });
+const bakeryImage = bakeryPage.find(/** Check el.label against Hero image. */ function (el) { return el.label === 'Hero image'; });
+const toolImage = toolPage.find(/** Check el.label against Hero image. */ function (el) { return el.label === 'Hero image'; });
 assert.ok(bakeryImage.width > toolImage.width, 'a bakery uses a wider hero picture than a product page');
-assert.ok(bakeryPage.some(function (el) { return el.label === 'Hero shade'; }));
-assert.ok(bakeryPage.filter(function (el) { return el.label === 'Hero image'; }).length === 1);
-bakeryPage.forEach(function (el) {
+assert.ok(bakeryPage.some(/** Check el.label against Hero shade. */ function (el) { return el.label === 'Hero shade'; }));
+assert.ok(bakeryPage.filter(/** Check el.label against Hero image. */ function (el) { return el.label === 'Hero image'; }).length === 1);
+bakeryPage.forEach(/** Apply assert.ok to this entry. */ function (el) {
   assert.ok(el.responsive && el.responsive.mobile && el.responsive.tablet, el.label + ' keeps breakpoint layouts');
 });
 assert.strictEqual(AI.fallbackSpec('Create a landing page for a luxury watch company.').layout, undefined);
@@ -904,25 +907,25 @@ assert.strictEqual(AI.isFreshCreate('create a landing page for a bakery'), true)
 assert.strictEqual(AI.isFreshCreate('make the buttons blue'), false);
 assert.strictEqual(AI.isFreshCreate('add a footer'), false);
 
-AI.reviseProposal({ mode: 'create', title: 'Watches', elements: darkHero }, 'make the buttons blue').then(function (revised) {
+AI.reviseProposal({ mode: 'create', title: 'Watches', elements: darkHero }, 'make the buttons blue').then(/** Compute run. */ function (revised) {
   assert.ok(revised.changed, 'follow-up changes the current proposal');
-  const btn = revised.elements.find(function (el) { return el.id === 'btn'; });
+  const btn = revised.elements.find(/** Check el.id against btn. */ function (el) { return el.id === 'btn'; });
   assert.strictEqual(btn.fill, '#2563EB');
   return AI.run('edit', 'make the buttons blue', {
     kind: 'section',
     elements: darkHero,
-    selected: [darkHero.find(function (el) { return el.id === 'btn'; })],
+    selected: [darkHero.find(/** Check el.id against btn. */ function (el) { return el.id === 'btn'; })],
     scope: darkHero,
   });
-}).then(function (only) {
-  const ids = only.patches.map(function (p) { return p.id; });
+}).then(/** Compute run. */ function (only) {
+  const ids = only.patches.map(/** Select p.id. */ function (p) { return p.id; });
   assert.strictEqual(ids.join(','), 'btn', 'edit touches only the selected element, got ' + ids.join(','));
   return AI.run('edit', 'make the buttons blue', { kind: 'page', elements: darkHero, selected: [], scope: darkHero });
-}).then(function (none) {
+}).then(/** Continue the test ai design workflow after completion. */ function (none) {
   assert.strictEqual(none.patches.length, 0);
   assert.ok(/select the element/i.test(none.summary));
 console.log('ai design checks passed');
-}).catch(function (err) {
+}).catch(/** Handle a rejected test ai design operation; run process.exit. */ function (err) {
   console.error(err);
   process.exit(1);
 });

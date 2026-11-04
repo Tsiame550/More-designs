@@ -1,7 +1,7 @@
 /**
  * writer/command.js — Command palette + slash catalog (agency speed).
  */
-const WriterCommand = (() => {
+const WriterCommand = (/** Initialize the command module in its private scope. */ () => {
   'use strict';
 
   const CATALOG = [
@@ -51,28 +51,32 @@ const WriterCommand = (() => {
     { id: 'redo', title: 'Redo', group: 'Edit', keys: 'Ctrl+Y', slash: 'redo' },
   ];
 
+  /** Compute catalog. Returns the result of CATALOG.slice. */
   function catalog() {
     return CATALOG.slice();
   }
 
+  /** Filter query. Returns a derived array. */
   function filter(query) {
     const q = String(query || '').replace(/^\//, '').trim().toLowerCase();
     if (!q) return CATALOG.slice();
-    return CATALOG.filter(function (c) {
+    return CATALOG.filter(/** Check to lower case.index of against 0. */ function (c) {
       return (c.title + ' ' + c.id + ' ' + (c.slash || '') + ' ' + (c.group || '')).toLowerCase().indexOf(q) >= 0;
     });
   }
 
+  /** Parse slash. Returns an object containing id, args, unknown. */
   function parseSlash(text) {
     const raw = String(text || '').trim();
     const m = raw.match(/^\/([a-z0-9-]+)(?:\s+([\s\S]*))?$/i);
     if (!m) return null;
     const token = m[1].toLowerCase();
-    const item = CATALOG.find(function (c) { return c.slash === token || c.id === token; });
+    const item = CATALOG.find(/** Match c.slash to token or match c.id to token. */ function (c) { return c.slash === token || c.id === token; });
     if (!item) return { id: token, args: String(m[2] || '').trim(), unknown: true };
     return { id: item.id, args: String(m[2] || '').trim(), unknown: false };
   }
 
+  /** Parse table args. Returns an object containing rows, cols. */
   function parseTableArgs(args) {
     const m = String(args || '').match(/(\d+)\s*[x×,]\s*(\d+)/i);
     if (!m) return { rows: 3, cols: 3 };

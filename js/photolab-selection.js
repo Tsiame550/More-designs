@@ -1,7 +1,8 @@
 /* PhotoLab selection editor, shared by the embedded and standalone PhotoLab workspace. */
-(function (global) {
+(/** Initialize the photolab selection module in its private scope. */ function (global) {
   'use strict';
 
+  /** Compute combine mask. Returns output. */
   function combineMask(previous, incoming, mode) {
     const output = new Uint8ClampedArray(previous.length);
     for (let i = 0; i < output.length; i++) {
@@ -11,6 +12,7 @@
     return output;
   }
 
+  /** Compute adjust pixels. Returns output. */
   function adjustPixels(pixels, mask, exposure, saturation, erase) {
     const output = new Uint8ClampedArray(pixels);
     const gain = Math.pow(2, exposure / 50);
@@ -29,6 +31,7 @@
     return output;
   }
 
+  /** Compute install style. */
   function installStyle() {
     if (document.getElementById('pl-selection-style')) return;
     const style = document.createElement('style');
@@ -40,6 +43,7 @@
     document.head.appendChild(style);
   }
 
+  /** Open options. Returns a new Promise value. */
   async function open(options) {
     options = options || {};
     installStyle();
@@ -70,24 +74,29 @@
     const exposure = dialog.querySelector('[data-exposure]'), saturation = dialog.querySelector('[data-saturation]');
     const status = dialog.querySelector('[role=status]');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    /** Compute fit. */
     function fit() {
       const viewport = dialog.querySelector('.pls-viewport');
       const selectedZoom = dialog.querySelector('[data-zoom]').value;
       const scale = selectedZoom === 'fit' ? Math.min(1, (viewport.clientWidth - 32) / width, (viewport.clientHeight - 32) / height) : Number(selectedZoom);
       stage.style.width = Math.max(1, width * scale) + 'px'; stage.style.height = Math.max(1, height * scale) + 'px';
     }
+    /** Compute checkpoint. */
     function checkpoint() {
       undo.push({ pixels: new Uint8ClampedArray(pixels), mask: mask.slice(), dirty: dirty });
       if (undo.length > historyLimit) undo.shift();
       redo.length = 0;
     }
+    /** Clear sliders. */
     function clearSliders() { exposure.value = saturation.value = '0'; }
+    /** Compute preview. */
     function preview() {
       const rendered = adjustPixels(pixels, mask, Number(exposure.value), Number(saturation.value));
       ctx.putImageData(new ImageData(rendered, width, height), 0, 0);
       dialog.querySelector('[data-exposure-value]').textContent = exposure.value;
       dialog.querySelector('[data-saturation-value]').textContent = saturation.value;
     }
+    /** Compute outline. */
     function outline() {
       count = 0;
       const scale = Math.min(1, 768 / Math.max(width, height));
@@ -96,6 +105,7 @@
       for (let i = 0; i < mask.length; i++) if (mask[i]) count++;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) small[y * w + x] = mask[Math.min(height - 1, Math.floor(y / scale)) * width + Math.min(width - 1, Math.floor(x / scale))] >= 128 ? 1 : 0;
       let path = '';
+      /** Compute edge. */
       function edge(x1, y1, x2, y2) { path += 'M' + (x1 / scale).toFixed(1) + ',' + (y1 / scale).toFixed(1) + 'L' + (x2 / scale).toFixed(1) + ',' + (y2 / scale).toFixed(1); }
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         if (!small[y * w + x]) continue;
@@ -106,11 +116,12 @@
       }
       dialog.querySelector('.pls-outline').setAttribute('d', path);
       dialog.querySelector('.pls-ants').setAttribute('d', path);
-      [exposure, saturation, dialog.querySelector('[data-action="adjust"]'), dialog.querySelector('[data-action="erase"]')].forEach(function (node) { node.disabled = !count; });
+      [exposure, saturation, dialog.querySelector('[data-action="adjust"]'), dialog.querySelector('[data-action="erase"]')].forEach(/** Update node.disabled from the current entry. */ function (node) { node.disabled = !count; });
       dialog.querySelector('[data-action="undo"]').disabled = !undo.length;
       dialog.querySelector('[data-action="redo"]').disabled = !redo.length;
       status.textContent = count ? Math.round(count / mask.length * 100) + '% selected · edits affect this area only.' : 'Draw a rectangle or lasso around the area you want to edit.';
     }
+    /** Commit adjustment. */
     function commitAdjustment(erase) {
       if (!count || (!erase && !Number(exposure.value) && !Number(saturation.value))) return;
       checkpoint();
@@ -118,28 +129,29 @@
       dirty = true;
       clearSliders(); preview(); outline();
     }
+    /** Compute point. Returns an object containing x, y. */
     function point(event) {
       const rect = stage.getBoundingClientRect();
       return { x: Math.max(0, Math.min(width, (event.clientX - rect.left) * width / rect.width)), y: Math.max(0, Math.min(height, (event.clientY - rect.top) * height / rect.height)) };
     }
-    stage.addEventListener('pointerdown', function (event) {
+    stage.addEventListener('pointerdown', /** Handle pointerdown for stage; run event.preventDefault and commitAdjustment. */ function (event) {
       if (event.button !== 0 || busy) return;
       event.preventDefault();
       commitAdjustment(false);
       stage.setPointerCapture(event.pointerId);
       pointer = { id: event.pointerId, points: [point(event)], mode: event.altKey ? 'subtract' : event.shiftKey ? 'add' : dialog.querySelector('[data-mode]').value };
     });
-    stage.addEventListener('pointermove', function (event) {
+    stage.addEventListener('pointermove', /** Handle pointermove for stage; run point and dialog.querySelector.setAttribute. */ function (event) {
       if (!pointer || pointer.id !== event.pointerId) return;
       const p = point(event), points = pointer.points;
       if (tool === 'rectangle') points[1] = p;
       else points.push(p);
       const start = points[0];
       const path = tool === 'rectangle' ? 'M' + start.x + ',' + start.y + 'H' + p.x + 'V' + p.y + 'H' + start.x + 'Z'
-        : points.map(function (v, i) { return (i ? 'L' : 'M') + v.x + ',' + v.y; }).join('') + 'Z';
+        : points.map(/** Complete points.map. */ function (v, i) { return (i ? 'L' : 'M') + v.x + ',' + v.y; }).join('') + 'Z';
       dialog.querySelector('.pls-draft').setAttribute('d', path);
     });
-    stage.addEventListener('pointerup', function (event) {
+    stage.addEventListener('pointerup', /** Handle pointerup for stage; run dialog.querySelector.setAttribute and dialog.querySelector. */ function (event) {
       if (!pointer || pointer.id !== event.pointerId) return;
       const gesture = pointer; pointer = null;
       dialog.querySelector('.pls-draft').setAttribute('d', '');
@@ -151,25 +163,26 @@
       const feather = Math.max(0, Math.min(80, Number(dialog.querySelector('[data-feather]').value) || 0));
       if (feather) paint.filter = 'blur(' + feather + 'px)';
       if (tool === 'rectangle') paint.fillRect(Math.min(start.x, end.x), Math.min(start.y, end.y), Math.abs(end.x - start.x), Math.abs(end.y - start.y));
-      else { paint.beginPath(); gesture.points.forEach(function (p, i) { if (i) paint.lineTo(p.x, p.y); else paint.moveTo(p.x, p.y); }); paint.closePath(); paint.fill(); }
+      else { paint.beginPath(); gesture.points.forEach(/** Apply paint.lineTo and paint.moveTo to this entry. */ function (p, i) { if (i) paint.lineTo(p.x, p.y); else paint.moveTo(p.x, p.y); }); paint.closePath(); paint.fill(); }
       const data = paint.getImageData(0, 0, width, height).data;
       const incoming = new Uint8ClampedArray(mask.length);
       for (let i = 0; i < incoming.length; i++) incoming[i] = data[i * 4 + 3];
       checkpoint(); mask = combineMask(mask, incoming, gesture.mode); outline();
     });
-    stage.addEventListener('pointercancel', function () { pointer = null; dialog.querySelector('.pls-draft').setAttribute('d', ''); });
+    stage.addEventListener('pointercancel', /** Handle pointercancel for stage; run dialog.querySelector.setAttribute and dialog.querySelector. */ function () { pointer = null; dialog.querySelector('.pls-draft').setAttribute('d', ''); });
     dialog.querySelector('[data-zoom]').addEventListener('change', fit);
     exposure.addEventListener('input', preview); saturation.addEventListener('input', preview);
-    dialog.querySelectorAll('[data-tool]').forEach(function (button) { button.addEventListener('click', function () { tool = button.dataset.tool; dialog.querySelectorAll('[data-tool]').forEach(function (node) { node.setAttribute('aria-pressed', String(node === button)); }); }); });
+    dialog.querySelectorAll('[data-tool]').forEach(/** Apply button.addEventListener to this entry. */ function (button) { button.addEventListener('click', /** Handle click for button; run dialog.querySelectorAll. */ function () { tool = button.dataset.tool; dialog.querySelectorAll('[data-tool]').forEach(/** Apply node.setAttribute and String to this entry. */ function (node) { node.setAttribute('aria-pressed', String(node === button)); }); }); });
     document.body.appendChild(dialog); dialog.showModal();
     fit(); outline();
     const observer = new ResizeObserver(fit); observer.observe(dialog.querySelector('.pls-viewport'));
-    return new Promise(function (resolve) {
+    return new Promise(/** Connect completion and rejection for the open promise. */ function (resolve) {
+      /** Close the supplied value. */
       function close() { if (!busy) dialog.close(); }
-      dialog.addEventListener('cancel', function (event) { if (busy) event.preventDefault(); });
-      dialog.addEventListener('close', function () { observer.disconnect(); dialog.remove(); if (previousFocus && previousFocus.isConnected) previousFocus.focus(); resolve(); }, { once: true });
-      dialog.addEventListener('keydown', function (event) { event.stopPropagation(); if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); dialog.querySelector('[data-action="' + (event.shiftKey ? 'redo' : 'undo') + '"]').click(); } });
-      dialog.querySelectorAll('[data-action]').forEach(function (button) { button.addEventListener('click', async function () {
+      dialog.addEventListener('cancel', /** Handle cancel for dialog; run event.preventDefault. */ function (event) { if (busy) event.preventDefault(); });
+      dialog.addEventListener('close', /** Handle close for dialog; run observer.disconnect and dialog.remove. */ function () { observer.disconnect(); dialog.remove(); if (previousFocus && previousFocus.isConnected) previousFocus.focus(); resolve(); }, { once: true });
+      dialog.addEventListener('keydown', /** Handle keydown for dialog; run event.stopPropagation and event.key.toLowerCase. */ function (event) { event.stopPropagation(); if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); dialog.querySelector('[data-action="' + (event.shiftKey ? 'redo' : 'undo') + '"]').click(); } });
+      dialog.querySelectorAll('[data-action]').forEach(/** Apply button.addEventListener to this entry. */ function (button) { button.addEventListener('click', /** Handle click for button; run close and commitAdjustment. */ async function () {
         if (busy) return;
         const action = button.dataset.action;
         if (action === 'cancel') { close(); return; }
@@ -183,7 +196,7 @@
         }
         if (action === 'all' || action === 'none' || action === 'invert') {
           commitAdjustment(false); checkpoint();
-          mask = mask.map(function (v) { return action === 'all' ? 255 : action === 'none' ? 0 : 255 - v; });
+          mask = mask.map(/** Choose the value for the matching condition. */ function (v) { return action === 'all' ? 255 : action === 'none' ? 0 : 255 - v; });
           outline(); return;
         }
         if (action === 'apply') {
@@ -191,7 +204,7 @@
           if (!dirty) { close(); return; }
           busy = true; button.disabled = true; status.textContent = 'Applying photo…';
           try {
-            const blob = await new Promise(function (resolveBlob) { canvas.toBlob(resolveBlob, 'image/png'); });
+            const blob = await new Promise(/** Connect completion and rejection for the open promise. */ function (resolveBlob) { canvas.toBlob(resolveBlob, 'image/png'); });
             if (!blob) throw new Error('Could not create the edited photo');
             await options.onApply(blob);
             busy = false; close();

@@ -50,14 +50,16 @@ const PRICES = {
   team: { monthly: 35, annual: 348, label: 'Team' },
 };
 
+/** Set billing. */
 function setBilling(b) {
   billing = b;
-  document.querySelectorAll('#billing-toggle .docs-pill').forEach(p => {
+  document.querySelectorAll('#billing-toggle .docs-pill').forEach(/** Apply p.classList.toggle to this entry. */ p => {
     p.classList.toggle('active', p.dataset.b === b);
   });
   renderLines();
 }
 
+/** Render lines. */
 function renderLines() {
   const meta = PRICES[plan] || PRICES.pro;
   document.getElementById('line-plan').textContent = meta.label;
@@ -67,6 +69,7 @@ function renderLines() {
 renderLines();
 document.getElementById('line-total').textContent = '$0.00';
 
+/** Confirm checkout. May navigate the current page. */
 async function confirmCheckout() {
   const btn = document.getElementById('btn-pay');
   btn.disabled = true;

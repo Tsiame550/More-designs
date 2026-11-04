@@ -670,14 +670,16 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 <script src="/js/account-pages.js"></script>
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
-const API = (()=>{
+const API = (/** Initialize the team.html module in its private scope. */ ()=>{
   try{ const s=localStorage.getItem('more_api_base'); if(s) return s; } catch{}
   return 'http://localhost:3001';
 })();
 const TOKEN = localStorage.getItem('more_api_token');
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code){ window.location.href='error.html?code='+code; }
+/** Handle fetch error. */
 function handleFetchError(e, fallback){
   if(e && (e.name==='TypeError' || e.name==='NetworkError' || e.name==='AbortError')){
     redirectError('503'); return;
@@ -698,7 +700,7 @@ let CURRENT_ROLE_MEMBER_ID = null;
 let ACTIVE_TAB = 'members';
 
 // ── MAGIC LINK FORWARD ──
-(function(){
+(/** Initialize the team.html module in its private scope. */ function(){
   var p = new URLSearchParams(window.location.search);
   if(p.get('auth_token')) window.location.replace('verify.html?' + p.toString());
 })();
@@ -707,6 +709,7 @@ let ACTIVE_TAB = 'members';
 if (!TOKEN) { window.location.href = 'login.html'; }
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
+/** Initialize the supplied value. Performs a network request. */
 async function init() {
   try {
     const r = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -719,9 +722,10 @@ async function init() {
     document.getElementById('sidebar-name').textContent = USER.name || USER.email;
 
     await loadTeam();
-  } catch(e) { handleFetchError(e, ()=>{ toast('Could not reach server'); showNoTeam(); }); }
+  } catch(e) { handleFetchError(e, /** Complete handleFetchError; run toast and showNoTeam. */ ()=>{ toast('Could not reach server'); showNoTeam(); }); }
 }
 
+/** Set avatar. */
 function setAvatar(el, ini, url) {
   if (!el) return;
   if (url) {
@@ -730,7 +734,7 @@ function setAvatar(el, ini, url) {
     const img = document.createElement('img');
     img.src = url;
     img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-    img.onerror = () => { el.removeChild(img); el.textContent = ini; el.style.background = ''; };
+    img.onerror = /** Compute img.onerror. */ () => { el.removeChild(img); el.textContent = ini; el.style.background = ''; };
     el.appendChild(img);
   } else {
     el.textContent = ini;
@@ -738,6 +742,7 @@ function setAvatar(el, ini, url) {
 }
 
 // ── TEAM LOAD ────────────────────────────────────────────────────────────────
+/** Load team. Performs a network request. */
 async function loadTeam() {
   try {
     const r = await fetch(`${API}/teams`, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -768,6 +773,7 @@ async function loadTeam() {
   }
 }
 
+/** Load members. Performs a network request. */
 async function loadMembers() {
   try {
     const r = await fetch(`${API}/teams/${TEAM.id}/members`, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -777,6 +783,7 @@ async function loadMembers() {
   } catch { renderMembers(MEMBERS); }
 }
 
+/** Load invites. Performs a network request. */
 async function loadInvites() {
   try {
     const r = await fetch(`${API}/teams/${TEAM.id}/invites`, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -786,6 +793,7 @@ async function loadInvites() {
   } catch { renderInvites(); }
 }
 
+/** Load team billing. Performs a network request. */
 async function loadTeamBilling() {
   const planEl = document.getElementById('team-billing-plan');
   const seatsEl = document.getElementById('team-billing-seats');
@@ -816,11 +824,13 @@ async function loadTeamBilling() {
 }
 
 // ── SHOW STATES ──────────────────────────────────────────────────────────────
+/** Show no team. */
 function showNoTeam() {
   document.getElementById('view-no-team').style.display = 'flex';
   document.getElementById('view-team').style.display = 'none';
 }
 
+/** Show team. Updates browser storage. */
 function showTeam() {
   document.getElementById('view-no-team').style.display = 'none';
   document.getElementById('view-team').style.display = 'block';
@@ -840,6 +850,7 @@ function showTeam() {
   if (deleteRow) deleteRow.style.display = isOwner ? '' : 'none';
 }
 
+/** Load default brand kit options. Performs a network request. */
 async function loadDefaultBrandKitOptions() {
   const sel = document.getElementById('setting-default-brand-kit');
   if (!sel || !TEAM) return;
@@ -860,11 +871,11 @@ async function loadDefaultBrandKitOptions() {
     if (r2.ok) {
       const data2 = await r2.json();
       const personal = data2.kits || [];
-      personal.forEach(function (k) {
-        if (!kits.some(function (x) { return x.id === k.id; })) kits.push(k);
+      personal.forEach(/** Apply kits.some to this entry. */ function (k) {
+        if (!kits.some(/** Match x.id to k.id. */ function (x) { return x.id === k.id; })) kits.push(k);
       });
     }
-    kits.forEach(function (k) {
+    kits.forEach(/** Update opt.value, opt.textContent, opt.selected from kits. */ function (k) {
       const opt = document.createElement('option');
       opt.value = k.id;
       opt.textContent = k.label + (k.teamId ? '' : ' (personal)');
@@ -875,6 +886,7 @@ async function loadDefaultBrandKitOptions() {
 }
 
 // ── RENDER MEMBERS ───────────────────────────────────────────────────────────
+/** Render members. */
 function renderMembers(list) {
   document.getElementById('member-count').textContent = `(${list.length})`;
   const el = document.getElementById('member-list');
@@ -883,7 +895,7 @@ function renderMembers(list) {
     return;
   }
   const isOwner = !USER || (TEAM && TEAM.owner_id === USER.id);
-  el.innerHTML = list.map(m => {
+  el.innerHTML = list.map(/** Build the formatted text. */ m => {
     const ini = ((m.name || m.email) || '?')[0].toUpperCase();
     const avatarHtml = m.avatar_url
       ? `<img src="${m.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%" onerror="this.parentElement.textContent='${esc(ini)}'">`
@@ -927,22 +939,24 @@ function renderMembers(list) {
   }).join('');
 }
 
+/** Filter members. */
 function filterMembers(q) {
   if (!q.trim()) { renderMembers(MEMBERS); return; }
-  renderMembers(MEMBERS.filter(m =>
+  renderMembers(MEMBERS.filter(/** Check membership in to lower case or check membership in to lower case. */ m =>
     (m.name||'').toLowerCase().includes(q.toLowerCase()) ||
     (m.email||'').toLowerCase().includes(q.toLowerCase())
   ));
 }
 
 // ── RENDER INVITES ────────────────────────────────────────────────────────────
+/** Render invites. */
 function renderInvites() {
   const el = document.getElementById('invite-list-el');
   if (!INVITES.length) {
     el.innerHTML = `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;text-align:center;color:var(--text-tertiary);font-size:13px">No pending invites</div>`;
     return;
   }
-  el.innerHTML = `<div class="invite-list">${INVITES.map(inv => {
+  el.innerHTML = `<div class="invite-list">${INVITES.map(/** Build the formatted text. */ inv => {
     const token = inv.token || inv.id;
     const inviteUrl = `${window.location.origin}/invite.html?token=${encodeURIComponent(token)}`;
     return `
@@ -962,9 +976,10 @@ function renderInvites() {
 }
 
 // ── TABS ──────────────────────────────────────────────────────────────────────
+/** Compute switch tab. */
 function switchTab(tab, el) {
   ACTIVE_TAB = tab;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('tab-members').style.display  = tab === 'members'  ? '' : 'none';
   document.getElementById('tab-invites').style.display  = tab === 'invites'  ? '' : 'none';
@@ -974,18 +989,20 @@ function switchTab(tab, el) {
 }
 
 // ── CREATE TEAM ───────────────────────────────────────────────────────────────
+/** Open create team modal. */
 function openCreateTeamModal() {
   document.getElementById('new-team-name').value = '';
   document.getElementById('new-team-slug').value = '';
   document.getElementById('modal-create-team').classList.add('open');
-  setTimeout(() => document.getElementById('new-team-name').focus(), 80);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ () => document.getElementById('new-team-name').focus(), 80);
 }
 
-document.getElementById('new-team-name').addEventListener('input', function() {
+document.getElementById('new-team-name').addEventListener('input', /** Handle input for document.getElementById; run this.value.toLowerCase and document.getElementById. */ function() {
   const slug = this.value.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
   document.getElementById('new-team-slug').value = slug;
 });
 
+/** Create team. Performs a network request. */
 async function createTeam() {
   const name = document.getElementById('new-team-name').value.trim();
   const slug = document.getElementById('new-team-slug').value.trim();
@@ -1017,12 +1034,14 @@ async function createTeam() {
 }
 
 // ── INVITE ────────────────────────────────────────────────────────────────────
+/** Open invite modal. */
 function openInviteModal() {
   document.getElementById('modal-invite-email').value = '';
   document.getElementById('modal-invite').classList.add('open');
-  setTimeout(() => document.getElementById('modal-invite-email').focus(), 80);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ () => document.getElementById('modal-invite-email').focus(), 80);
 }
 
+/** Send modal invite. Performs a network request. */
 async function sendModalInvite() {
   const email = document.getElementById('modal-invite-email').value.trim();
   const role = document.getElementById('modal-invite-role').value;
@@ -1050,6 +1069,7 @@ async function sendModalInvite() {
   }
 }
 
+/** Send invite. Performs a network request. */
 async function sendInvite() {
   const email = document.getElementById('invite-email').value.trim();
   const role = document.getElementById('invite-role').value;
@@ -1067,6 +1087,7 @@ async function sendInvite() {
   toast(`Invite sent to ${email}`);
 }
 
+/** Revoke invite. Performs a network request. */
 async function revokeInvite(id, email) {
   if (!await MoreDialog.confirm(`Revoke invite for ${email}?`)) return;
   try {
@@ -1075,12 +1096,13 @@ async function revokeInvite(id, email) {
       headers: { Authorization: `Bearer ${TOKEN}` }
     });
   } catch {}
-  INVITES = INVITES.filter(i => i.id !== id);
+  INVITES = INVITES.filter(/** Exclude matching i.id and id. */ i => i.id !== id);
   renderInvites();
   toast('Invite revoked');
 }
 
 // ── ROLES ─────────────────────────────────────────────────────────────────────
+/** Open role modal. */
 function openRoleModal(memberId, memberName, currentRole) {
   CURRENT_ROLE_MEMBER_ID = memberId;
   document.getElementById('role-member-name').textContent = memberName;
@@ -1088,6 +1110,7 @@ function openRoleModal(memberId, memberName, currentRole) {
   document.getElementById('modal-change-role').classList.add('open');
 }
 
+/** Confirm role change. Performs a network request. */
 async function confirmRoleChange() {
   const role = document.getElementById('new-role-select').value;
   if (!CURRENT_ROLE_MEMBER_ID) return;
@@ -1098,7 +1121,7 @@ async function confirmRoleChange() {
       body: JSON.stringify({ role })
     });
   } catch {}
-  const m = MEMBERS.find(m => m.id === CURRENT_ROLE_MEMBER_ID);
+  const m = MEMBERS.find(/** Match m.id to current role member id. */ m => m.id === CURRENT_ROLE_MEMBER_ID);
   if (m) m.role = role;
   closeModal('modal-change-role');
   renderMembers(MEMBERS);
@@ -1106,6 +1129,7 @@ async function confirmRoleChange() {
 }
 
 // ── REMOVE MEMBER ─────────────────────────────────────────────────────────────
+/** Remove member. Performs a network request. */
 async function removeMember(id, name) {
   if (!await MoreDialog.confirm(`Remove ${name} from the team?`)) return;
   try {
@@ -1114,12 +1138,13 @@ async function removeMember(id, name) {
       headers: { Authorization: `Bearer ${TOKEN}` }
     });
   } catch {}
-  MEMBERS = MEMBERS.filter(m => m.id !== id);
+  MEMBERS = MEMBERS.filter(/** Exclude matching m.id and id. */ m => m.id !== id);
   renderMembers(MEMBERS);
   toast(`${name} removed`);
 }
 
 // ── SETTINGS ──────────────────────────────────────────────────────────────────
+/** Save team settings. Performs a network request. */
 async function saveTeamSettings() {
   const name = document.getElementById('setting-team-name').value.trim();
   const slug = document.getElementById('setting-team-slug').value.trim();
@@ -1148,6 +1173,7 @@ async function saveTeamSettings() {
 // ── COPY INVITE LINK ──────────────────────────────────────────────────────────
 // Sends a fresh invite (no email) to get a token, then copies the invite.html link.
 // Falls back to a generic invite link if token is unavailable.
+/** Copy invite link. Performs a network request. */
 async function copyInviteLink() {
   try {
     const r = await fetch(`${API}/teams/${TEAM.id}/invites`, {
@@ -1160,7 +1186,7 @@ async function copyInviteLink() {
       const inv  = data.invite || data;
       const token = inv.token || inv.id;
       const link  = `${window.location.origin}/invite.html?token=${encodeURIComponent(token)}`;
-      await navigator.clipboard.writeText(link).catch(() => MoreDialog.prompt('Copy this invite link:', link, { copy: true }));
+      await navigator.clipboard.writeText(link).catch(/** Handle a rejected copy invite link operation; run MoreDialog.prompt. */ () => MoreDialog.prompt('Copy this invite link:', link, { copy: true }));
       toast('Invite link copied!');
       await loadInvites();
       return;
@@ -1168,11 +1194,12 @@ async function copyInviteLink() {
   } catch { /* fall through */ }
   // Fallback: no token available
   const link = `${window.location.origin}/invite.html?team=${encodeURIComponent(TEAM?.slug || TEAM?.id || '')}`;
-  navigator.clipboard.writeText(link).catch(() => MoreDialog.prompt('Copy this invite link:', link, { copy: true }));
+  navigator.clipboard.writeText(link).catch(/** Handle a rejected copy invite link operation; run MoreDialog.prompt. */ () => MoreDialog.prompt('Copy this invite link:', link, { copy: true }));
   toast('Invite link copied!');
 }
 
 // ── LEAVE / DELETE ────────────────────────────────────────────────────────────
+/** Compute leave team. Performs a network request. */
 async function leaveTeam() {
   if (!await MoreDialog.confirm("Leave the team? You'll lose access to all team files.")) return;
   try {
@@ -1182,9 +1209,10 @@ async function leaveTeam() {
     });
   } catch {}
   toast('Left team');
-  setTimeout(() => window.location.href = 'dashboard.html', 1200);
+  setTimeout(/** Defer leave team work until this scheduled callback. May navigate the current page. */ () => window.location.href = 'dashboard.html', 1200);
 }
 
+/** Delete team. Performs a network request. */
 async function deleteTeam() {
   const confirmation = await MoreDialog.prompt(`Type the team name "${TEAM.name}" to confirm deletion:`);
   if (!confirmation || confirmation !== TEAM.name) { toast('Team name did not match'); return; }
@@ -1195,31 +1223,36 @@ async function deleteTeam() {
     });
   } catch {}
   toast('Team deleted');
-  setTimeout(() => window.location.href = 'dashboard.html', 1200);
+  setTimeout(/** Defer delete team work until this scheduled callback. May navigate the current page. */ () => window.location.href = 'dashboard.html', 1200);
 }
 
 // ── DROPDOWN ──────────────────────────────────────────────────────────────────
+/** Toggle dropdown. */
 function toggleDropdown(id, e) {
   e.stopPropagation();
   closeAllDropdowns();
   document.getElementById(id)?.querySelector('.dropdown-menu')?.classList.toggle('open');
 }
+/** Close all dropdowns. */
 function closeAllDropdowns() {
-  document.querySelectorAll('.dropdown-menu.open').forEach(d => d.classList.remove('open'));
+  document.querySelectorAll('.dropdown-menu.open').forEach(/** Apply d.classList.remove to this entry. */ d => d.classList.remove('open'));
 }
 document.addEventListener('click', closeAllDropdowns);
 
 // ── MODAL HELPERS ─────────────────────────────────────────────────────────────
+/** Close modal. */
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') document.querySelectorAll('.modal-bg.open').forEach(m => m.classList.remove('open'));
+document.addEventListener('keydown', /** Handle keydown for document; run document.querySelectorAll. */ e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-bg.open').forEach(/** Apply m.classList.remove to this entry. */ m => m.classList.remove('open'));
 });
 
 // ── LOGOUT ────────────────────────────────────────────────────────────────────
+/** Handle logout. */
 async function handleLogout() {
   if (!await MoreDialog.confirm('Sign out?')) return;
   clearAuth();
 }
+/** Clear auth. May navigate the current page. */
 function clearAuth() {
   if (window.AccountPages && typeof AccountPages.signOut === 'function') {
     AccountPages.signOut();
@@ -1227,13 +1260,16 @@ function clearAuth() {
   }
   window.location.href = 'login.html';
 }
-window.addEventListener('storage', e => {
+window.addEventListener('storage', /** Handle storage for window; update window.location.href. May navigate the current page. */ e => {
   if (e.key === 'more_api_token' && !e.newValue) window.location.href = 'login.html';
 });
 
 // ── UTILS ─────────────────────────────────────────────────────────────────────
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+/** Compute toast. */
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(/** Defer t.classList.remove until this scheduled callback. */ ()=>t.classList.remove('show'),2800); }
+/** Compute time ago. Returns the result of toLocaleDateString. */
 function timeAgo(ts){
   if(!ts) return '';
   const d=(Date.now()-new Date(ts.replace(' ','T')+'Z'))/1000;
@@ -1249,13 +1285,16 @@ function timeAgo(ts){
 // so they persist across sessions for this browser.
 // Shape: [{ id, fileId, fileName, note, sharedBy, sharedByName, sharedAt, thumbnail }]
 
+/** Compute lib key. Returns the value selected by the condition. */
 function _libKey() { return TEAM ? `more_team_library_${TEAM.id}` : null; }
 
+/** Save library. Updates browser storage. */
 function _saveLibrary() {
   const key = _libKey(); if (!key) return;
   try { localStorage.setItem(key, JSON.stringify(LIBRARY)); } catch {}
 }
 
+/** Load library. Performs a network request. */
 async function loadLibrary() {
   // 1. Try to restore from localStorage immediately (instant render)
   const key = _libKey();
@@ -1276,8 +1315,8 @@ async function loadLibrary() {
       const backendFiles = data.files || [];
       // Merge backend files into LIBRARY format, preserving any local-only metadata
       const localById = {};
-      LIBRARY.forEach(e => { localById[e.fileId] = e; });
-      backendFiles.forEach(f => {
+      LIBRARY.forEach(/** Update localById from LIBRARY. */ e => { localById[e.fileId] = e; });
+      backendFiles.forEach(/** Apply toISOString and Date to this entry. */ f => {
         if (!localById[f.id]) {
           LIBRARY.push({
             id:           'lib-' + f.id,
@@ -1299,6 +1338,7 @@ async function loadLibrary() {
   }
 }
 
+/** Render library. */
 function renderLibrary() {
   const grid = document.getElementById('lib-grid-el');
   if (!grid) return;
@@ -1309,16 +1349,16 @@ function renderLibrary() {
   let list = [...LIBRARY];
 
   // Filter
-  if (q) list = list.filter(f =>
+  if (q) list = list.filter(/** Check membership in to lower case or check membership in to lower case or check membership in to lower case. */ f =>
     (f.fileName||'').toLowerCase().includes(q) ||
     (f.sharedByName||'').toLowerCase().includes(q) ||
     (f.note||'').toLowerCase().includes(q)
   );
 
   // Sort
-  if (sort === 'name')  list.sort((a,b) => (a.fileName||'').localeCompare(b.fileName||''));
-  if (sort === 'owner') list.sort((a,b) => (a.sharedByName||'').localeCompare(b.sharedByName||''));
-  if (sort === 'recent') list.sort((a,b) => new Date(b.sharedAt||0) - new Date(a.sharedAt||0));
+  if (sort === 'name')  list.sort(/** Compute locale compare. */ (a,b) => (a.fileName||'').localeCompare(b.fileName||''));
+  if (sort === 'owner') list.sort(/** Compute locale compare. */ (a,b) => (a.sharedByName||'').localeCompare(b.sharedByName||''));
+  if (sort === 'recent') list.sort(/** Complete list.sort; run Date. */ (a,b) => new Date(b.sharedAt||0) - new Date(a.sharedAt||0));
 
   LIB_FILTERED = list;
 
@@ -1344,7 +1384,7 @@ function renderLibrary() {
     return;
   }
 
-  grid.innerHTML = list.map(f => {
+  grid.innerHTML = list.map(/** Build the formatted text. */ f => {
     const isOwner = USER && f.sharedBy === USER.id;
     const thumbHtml = f.thumbnail
       ? `<img src="${esc(f.thumbnail)}" alt="${esc(f.fileName)}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=lib-thumb-placeholder><svg width=28 height=28 viewBox=\\'0 0 22 22\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.4\\' stroke-linecap=\\'round\\'><rect x=\\'2\\' y=\\'3\\' width=\\'18\\' height=\\'16\\' rx=\\'2\\'/><path d=\\'M7 8h8M7 12h5\\'/></svg><span>${esc(f.fileName)}</span></div>'">`
@@ -1382,17 +1422,21 @@ function renderLibrary() {
   }).join('');
 }
 
+/** Filter library. */
 function filterLibrary(q) { renderLibrary(); }
+/** Sort library. */
 function sortLibrary(v)   { renderLibrary(); }
 
+/** Open library file. */
 async function openLibraryFile(fileId, libId) {
   if (!fileId) return;
   window.open(`app.html?file=${encodeURIComponent(fileId)}`, '_blank');
 }
 
+/** Remove from library. Performs a network request. */
 async function removeFromLibrary(libId, fileId, fileName) {
   if (!await MoreDialog.confirm(`Remove "${fileName}" from the team library?`)) return;
-  LIBRARY = LIBRARY.filter(f => f.id !== libId);
+  LIBRARY = LIBRARY.filter(/** Exclude matching f.id and lib id. */ f => f.id !== libId);
   _saveLibrary();
   renderLibrary();
   toast(`"${fileName}" removed from library`);
@@ -1401,10 +1445,11 @@ async function removeFromLibrary(libId, fileId, fileName) {
   fetch(`${API}/teams/${TEAM.id}/files/${encodeURIComponent(fileId)}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${TOKEN}` }
-  }).catch(() => {});
+  }).catch(/** Ignore this rejected optional operation. */ () => {});
 }
 
 // ── SHARE FILE MODAL ──────────────────────────────────────────────────────────
+/** Open share file modal. Performs a network request. */
 async function openShareFileModal() {
   const sel = document.getElementById('share-file-select');
   sel.innerHTML = '<option value="">Loading…</option>';
@@ -1426,17 +1471,18 @@ async function openShareFileModal() {
   _mergeLocalFiles();
 
   // Filter out files already in the library
-  const inLib = new Set(LIBRARY.map(f => f.fileId));
-  const choices = MY_FILES.filter(f => !inLib.has(f.id));
+  const inLib = new Set(LIBRARY.map(/** Select f.file id. */ f => f.fileId));
+  const choices = MY_FILES.filter(/** Exclude in lib.has. */ f => !inLib.has(f.id));
 
   if (!choices.length) {
     sel.innerHTML = '<option value="">No files to share (all already shared)</option>';
     return;
   }
   sel.innerHTML = '<option value="">— choose a file —</option>' +
-    choices.map(f => `<option value="${esc(f.id)}">${esc(f.name || 'Untitled')}</option>`).join('');
+    choices.map(/** Build the formatted text. */ f => `<option value="${esc(f.id)}">${esc(f.name || 'Untitled')}</option>`).join('');
 }
 
+/** Merge local files. */
 function _mergeLocalFiles() {
   // Pick up any file IDs stored in localStorage by the canvas app
   try {
@@ -1444,7 +1490,7 @@ function _mergeLocalFiles() {
       const k = localStorage.key(i);
       if (!k || !k.startsWith('more_file_')) continue;
       const fileId = k.replace('more_file_', '');
-      if (!MY_FILES.find(f => f.id === fileId)) {
+      if (!MY_FILES.find(/** Match f.id to file id. */ f => f.id === fileId)) {
         try {
           const raw = localStorage.getItem(k);
           const parsed = raw ? JSON.parse(raw) : null;
@@ -1457,20 +1503,21 @@ function _mergeLocalFiles() {
     const idx = localStorage.getItem('more_files');
     if (idx) {
       const list = JSON.parse(idx);
-      list.forEach(f => {
-        if (!MY_FILES.find(x => x.id === f.id)) MY_FILES.push(f);
+      list.forEach(/** Apply MY_FILES.find to this entry. */ f => {
+        if (!MY_FILES.find(/** Match x.id to f.id. */ x => x.id === f.id)) MY_FILES.push(f);
       });
     }
   } catch {}
 }
 
+/** Compute do share file to library. Performs a network request. */
 async function doShareFileToLibrary() {
   const sel   = document.getElementById('share-file-select');
   const note  = document.getElementById('share-file-note').value.trim();
   const fileId = sel.value;
   if (!fileId) { sel.focus(); return; }
 
-  const file = MY_FILES.find(f => f.id === fileId);
+  const file = MY_FILES.find(/** Match f.id to file id. */ f => f.id === fileId);
   const fileName = file?.name || 'Untitled';
 
   // Grab thumbnail from local save data if available
@@ -1505,7 +1552,7 @@ async function doShareFileToLibrary() {
       body: JSON.stringify({ file_id: fileId })
     });
     if (!r.ok && r.status !== 409) {
-      const err = await r.json().catch(() => ({}));
+      const err = await r.json().catch(/** Handle a rejected do share file to library operation. */ () => ({}));
       console.warn('Failed to share file with team backend:', err.error || r.status);
     }
   } catch (e) {

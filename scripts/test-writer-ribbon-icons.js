@@ -21,11 +21,11 @@ assert.ok(ribbonStart >= 0 && ribbonEnd > ribbonStart);
 const ribbon = html.slice(ribbonStart, ribbonEnd);
 
 const cmds = new Set();
-ribbon.replace(/data-cmd="([^"]+)"/g, function (_, c) { cmds.add(c); return _; });
-ribbon.replace(/data-intel="([^"]+)"/g, function (_, c) { cmds.add(c); return _; });
+ribbon.replace(/data-cmd="([^"]+)"/g, /** Complete ribbon.replace; reuse. */ function (_, c) { cmds.add(c); return _; });
+ribbon.replace(/data-intel="([^"]+)"/g, /** Complete ribbon.replace; reuse. */ function (_, c) { cmds.add(c); return _; });
 
 const missing = [];
-cmds.forEach(function (c) {
+cmds.forEach(/** Collect this entry in missing. */ function (c) {
   if (c === 'undo' || c === 'redo') return; // screen-reader only
   if (!Ribbon.ICONS[c]) missing.push(c);
 });

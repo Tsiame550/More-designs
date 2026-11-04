@@ -1,13 +1,15 @@
 /**
  * motion-compile.js — Compile element motion timelines to CSS (+ small trigger runtime).
  */
-(function (root) {
+(/** Initialize the motion compile module in its private scope. */ function (root) {
   'use strict';
 
+  /** Compute mt. Returns the value selected by the condition. */
   function _MT() {
     return typeof MotionTimeline !== 'undefined' ? MotionTimeline : null;
   }
 
+  /** Compute anim name for. */
   function animNameFor(el, className) {
     const base = (className || ('sv-' + String((el && el.label) || 'el')))
       .toLowerCase()
@@ -17,10 +19,12 @@
     return 'sv-m-' + base + '-' + id;
   }
 
+  /** Check whether runtime trigger. */
   function needsRuntimeTrigger(trigger) {
     return trigger === 'click' || trigger === 'inView';
   }
 
+  /** Resolve motion. */
   function resolveMotion(el) {
     const MT = _MT();
     if (!el) return null;
@@ -33,13 +37,15 @@
     return null;
   }
 
+  /** Track delay ms. */
   function trackDelayMs(motion, tr) {
     return Math.max(0, Number(tr && tr.delayMs) || 0) + Math.max(0, Number(motion && motion.staggerMs) || 0);
   }
 
+  /** Compute total span ms. */
   function totalSpanMs(motion) {
     let max = 0;
-    (motion.tracks || []).forEach(function (tr) {
+    (motion.tracks || []).forEach(/** Update max from the current entry. */ function (tr) {
       max = Math.max(max, trackDelayMs(motion, tr) + (Number(tr.durationMs) || 500));
     });
     return max || 500;
@@ -52,7 +58,7 @@
     const total = totalSpanMs(motion);
     const absMs = Math.max(0, Math.min(1, Number(t01) || 0)) * total;
     const byProp = {};
-    (motion.tracks || []).forEach(function (tr) {
+    (motion.tracks || []).forEach(/** Update localT, byProp from the current entry. */ function (tr) {
       const d = trackDelayMs(motion, tr);
       const dur = Math.max(1, Number(tr.durationMs) || 500);
       let localT;
@@ -75,29 +81,31 @@
     return parts.join(';');
   }
 
+  /** Collect absolute times. Returns the result of Array.from.map.filter.sort. */
   function collectAbsoluteTimes(motion) {
     const total = totalSpanMs(motion);
     const times = new Set([0, 1]);
-    (motion.tracks || []).forEach(function (tr) {
+    (motion.tracks || []).forEach(/** Apply trackDelayMs and Number to this entry. */ function (tr) {
       const d = trackDelayMs(motion, tr);
       const dur = Math.max(1, Number(tr.durationMs) || 500);
       times.add(d / total);
       times.add((d + dur) / total);
-      (tr.keyframes || []).forEach(function (kf) {
+      (tr.keyframes || []).forEach(/** Apply times.add and Number to this entry. */ function (kf) {
         times.add((d + (Number(kf.t) || 0) * dur) / total);
       });
     });
     return Array.from(times)
-      .map(function (t) { return Math.max(0, Math.min(1, t)); })
-      .filter(function (t, i, arr) { return arr.indexOf(t) === i; })
-      .sort(function (a, b) { return a - b; });
+      .map(/** Compute max. */ function (t) { return Math.max(0, Math.min(1, t)); })
+      .filter(/** Match arr.index of to i. */ function (t, i, arr) { return arr.indexOf(t) === i; })
+      .sort(/** Compare a with b. */ function (a, b) { return a - b; });
   }
 
+  /** Build keyframes. */
   function buildKeyframes(motion, name) {
     const MT = _MT();
     if (!MT || !motion) return '';
     const times = collectAbsoluteTimes(motion);
-    const lines = times.map(function (t) {
+    const lines = times.map(/** Complete times.map; run declsAtAbsolute. */ function (t) {
       const pct = Math.round(t * 1000) / 10;
       const decls = declsAtAbsolute(motion, t);
       return '  ' + pct + '%{' + decls + '}';
@@ -105,6 +113,7 @@
     return '@keyframes ' + name + '{\n' + lines.join('\n') + '\n}';
   }
 
+  /** Compute animation shorthand. */
   function animationShorthand(motion, name) {
     const MT = _MT();
     const animDur = totalSpanMs(motion);
@@ -119,19 +128,20 @@
       if (!preset || preset.category !== 'exit') fill = 'backwards';
     }
     let iter = 1;
-    (motion.tracks || []).forEach(function (tr) {
+    (motion.tracks || []).forEach(/** Update iter from the current entry. */ function (tr) {
       if (tr.iterations === 'infinite') iter = 'infinite';
     });
     // Delays are baked into keyframe timing — no separate animation-delay.
     return 'animation:' + name + ' ' + animDur + 'ms ' + ease + ' ' + iter + ' ' + fill;
   }
 
+  /** Compute scrub summary absolute. Returns the result of map.join. */
   function scrubSummaryAbsolute(motion, t01) {
     const MT = _MT();
     if (!MT || !motion) return '';
     const total = totalSpanMs(motion);
     const absMs = Math.max(0, Math.min(1, Number(t01) || 0)) * total;
-    return (motion.tracks || []).map(function (tr) {
+    return (motion.tracks || []).map(/** Complete map; run trackDelayMs and Number. */ function (tr) {
       const d = trackDelayMs(motion, tr);
       const dur = Math.max(1, Number(tr.durationMs) || 500);
       let localT;
@@ -143,6 +153,7 @@
     }).join(' · ');
   }
 
+  /** Compute reduced motion css. */
   function reducedMotionCSS() {
     return '@media (prefers-reduced-motion:reduce){'
       + '*,*::before,*::after{'
@@ -154,18 +165,20 @@
       + '}';
   }
 
+  /** Compute hover end decls. Returns the result of MT.declsAt. */
   function hoverEndDecls(motion) {
     const MT = _MT();
     if (!MT) return '';
     return MT.declsAt(motion, 1);
   }
 
+  /** Compute hover transition. */
   function hoverTransition(motion) {
     const MT = _MT();
     const dur = MT ? MT.primaryDuration(motion) : 200;
     const ease = MT ? MT.resolveEase(motion.ease) : 'ease';
     const props = ['opacity', 'transform', 'filter'];
-    return 'transition:' + props.map(function (p) {
+    return 'transition:' + props.map(/** Complete props.map. */ function (p) {
       return p + ' ' + dur + 'ms ' + ease;
     }).join(',');
   }
@@ -233,8 +246,8 @@
 
     if (trigger === 'hover') {
       // Multi-step hover (e.g. shake): prefer animation on :hover
-      const hasMid = (motion.tracks || []).some(function (tr) {
-        return (tr.keyframes || []).some(function (kf) { return kf.t > 0 && kf.t < 1; });
+      const hasMid = (motion.tracks || []).some(/** Compute some. */ function (tr) {
+        return (tr.keyframes || []).some(/** Check kf.t against 0 and check kf.t against 1. */ function (kf) { return kf.t > 0 && kf.t < 1; });
       });
       if (hasMid) {
         css += buildKeyframes(motion, name) + '\n';
@@ -260,19 +273,21 @@
     return css;
   }
 
+  /** Compute hover companion ids. Returns a derived array. */
   function _hoverCompanionIds(el) {
     if (!el || typeof MotionPresets === 'undefined' || !MotionPresets.resolveApplied) return [];
-    return MotionPresets.resolveApplied(el).filter(function (presetId) {
+    return MotionPresets.resolveApplied(el).filter(/** Reuse preset and check preset.category against hover. */ function (presetId) {
       const preset = MotionPresets.get(presetId);
       return preset && preset.category === 'hover';
     });
   }
 
+  /** Compute companion hover css. Returns the result of blocks.join. */
   function _companionHoverCSS(el, cls) {
     const ids = _hoverCompanionIds(el);
     if (!ids.length) return '';
     const blocks = [];
-    ids.forEach(function (presetId) {
+    ids.forEach(/** Update css from ids. */ function (presetId) {
       const preset = MotionPresets.get(presetId);
       if (!preset) return;
       const dur = preset.duration || 200;
@@ -287,9 +302,9 @@
         const hoverDecls = String(preset.hoverRule).replace(/;?\s*$/, '');
         const important = hoverDecls
           .split(';')
-          .map(function (d) { return d.trim(); })
+          .map(/** Trim the supplied value. */ function (d) { return d.trim(); })
           .filter(Boolean)
-          .map(function (d) { return /!important/.test(d) ? d : (d + ' !important'); })
+          .map(/** Choose the value for the matching condition. */ function (d) { return /!important/.test(d) ? d : (d + ' !important'); })
           .join(';');
         css += '.' + cls + ':hover{' + important + ';}\n';
         // After entrance settles, keep hover animations able to run
@@ -309,7 +324,7 @@
     const blocks = [];
     const seenAnim = {};
     let needsSettle = false;
-    Object.keys(elements || {}).forEach(function (id) {
+    Object.keys(elements || {}).forEach(/** Update needsSettle, seenAnim, seenAnim.name from Object.keys. */ function (id) {
       const el = elements[id];
       if (!el) return;
       const motion = resolveMotion(el);
@@ -359,9 +374,10 @@
     return body + '\n' + reducedMotionCSS();
   }
 
+  /** Compute page needs runtime. Returns need. */
   function pageNeedsRuntime(elements) {
     let need = false;
-    Object.keys(elements || {}).forEach(function (id) {
+    Object.keys(elements || {}).forEach(/** Update need from Object.keys. */ function (id) {
       const el = elements[id];
       const m = resolveMotion(el);
       if (m && needsRuntimeTrigger(m.trigger)) need = true;
@@ -371,6 +387,7 @@
     return need;
   }
 
+  /** Compute motion data attr. */
   function motionDataAttr(el) {
     const m = resolveMotion(el);
     if (!m) return '';

@@ -5,12 +5,13 @@
  * Item.src is a same-origin /media/file URL. toFile() and toDataUrl()
  * pull the bytes so a placed asset can live in the document or an upload.
  */
-(function (global) {
+(/** Initialize the more library module in its private scope. */ function (global) {
   'use strict';
 
   var STYLE_ID = 'more-library-style';
   var root = null;
 
+  /** Ensure style. */
   function ensureStyle() {
     if (document.getElementById(STYLE_ID)) return;
     var style = document.createElement('style');
@@ -46,22 +47,26 @@
     document.head.appendChild(style);
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Read json. Returns data. Performs a network request and writes the HTTP response. */
   async function getJson(path) {
     var res = await fetch(path);
-    var data = await res.json().catch(function () { return {}; });
+    var data = await res.json().catch(/** Handle a rejected get json operation. */ function () { return {}; });
     if (!res.ok) throw new Error(data.error || 'Library request failed');
     return data;
   }
 
+  /** Compute categories. */
   async function categories() {
     var data = await getJson('/media/categories');
     return data.categories || [];
   }
 
+  /** Compute list. Returns the result of getJson. */
   async function list(opts) {
     opts = opts || {};
     var q = new URLSearchParams();
@@ -73,12 +78,14 @@
     return getJson('/media/items?' + q.toString());
   }
 
+  /** Fetch blob. Returns the result of res.blob. Performs a network request. */
   async function fetchBlob(item) {
     var res = await fetch(item.src);
     if (!res.ok) throw new Error('Library file failed to load');
     return res.blob();
   }
 
+  /** Compute ext for. */
   function extFor(type) {
     if (type.indexOf('svg') >= 0) return 'svg';
     if (type.indexOf('png') >= 0) return 'png';
@@ -88,6 +95,7 @@
     return 'jpg';
   }
 
+  /** Convert to file. Returns a new File value. */
   async function toFile(item) {
     var blob = await fetchBlob(item);
     var type = blob.type || 'image/jpeg';
@@ -95,17 +103,19 @@
     return new File([blob], safe + '.' + extFor(type), { type: type });
   }
 
+  /** Convert to data url. Returns a new Promise value. */
   async function toDataUrl(item, maxBytes) {
     var blob = await fetchBlob(item);
     if (maxBytes && blob.size > maxBytes) return null;
-    return await new Promise(function (resolve, reject) {
+    return await new Promise(/** Connect completion and rejection for the to data url promise. */ function (resolve, reject) {
       var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { reject(new Error('Could not read library file')); };
+      reader.onload = /** Compute reader.onload. */ function () { resolve(reader.result); };
+      reader.onerror = /** Compute reader.onerror. */ function () { reject(new Error('Could not read library file')); };
       reader.readAsDataURL(blob);
     });
   }
 
+  /** Close the supplied value. */
   function close() {
     if (root) {
       var player = root.querySelector('[data-ml="player"]');
@@ -119,10 +129,12 @@
     document.removeEventListener('keydown', onKey);
   }
 
+  /** Handle key. */
   function onKey(e) {
     if (e.key === 'Escape') close();
   }
 
+  /** Open opts. */
   function open(opts) {
     opts = opts || {};
     close();
@@ -150,12 +162,14 @@
     var useBtn = root.querySelector('[data-ml="use"]');
     var search = root.querySelector('[data-ml="q"]');
 
+    /** Compute search hint. */
     function searchHint(cat) {
       if (cat === 'photos') return 'Search photos, like girl, car, running';
       if (cat === 'videos') return 'Search videos, like ocean, city, people';
       return 'Search this shelf';
     }
 
+    /** Compute clock. */
     function clock(sec) {
       sec = Math.max(0, Math.round(Number(sec) || 0));
       var m = Math.floor(sec / 60);
@@ -163,6 +177,7 @@
       return m + ':' + (s < 10 ? '0' : '') + s;
     }
 
+    /** Compute card html. */
     function cardHtml(item) {
       var thumb = item.kind === 'video'
         ? '<span class="ml-thumb"><img src="' + esc(item.poster || item.src) + '" alt="' + esc(item.name) + '" loading="lazy"/><b class="ml-dur">' + esc(clock(item.duration)) + '</b></span>'
@@ -170,6 +185,7 @@
       return '<button type="button" class="ml-card" data-id="' + esc(item.id) + '">' + thumb + '<span>' + esc(item.name) + '</span></button>';
     }
 
+    /** Show clip. */
     function showClip(item) {
       if (!player) return;
       if (item && item.kind === 'video' && item.src) {
@@ -177,7 +193,7 @@
         player.poster = item.poster || '';
         if (player.getAttribute('src') !== item.src) {
           player.src = item.src;
-          player.play().catch(function () {});
+          player.play().catch(/** Ignore this rejected optional operation. */ function () {});
         }
       } else {
         player.classList.remove('is-on');
@@ -186,16 +202,17 @@
       }
     }
 
-    root.addEventListener('click', function (e) {
+    root.addEventListener('click', /** Handle click for root; run e.target.closest and close. */ function (e) {
       if (e.target === root || e.target.closest('[data-ml="close"]')) close();
     });
 
+    /** Paint nav. */
     function paintNav(cats) {
-      nav.innerHTML = cats.map(function (c) {
+      nav.innerHTML = cats.map(/** Complete cats.map; run esc. */ function (c) {
         return '<button type="button" data-cat="' + esc(c.id) + '"' + (c.id === state.category ? ' class="is-on"' : '') + '>' + esc(c.label) + '</button>';
       }).join('');
-      nav.querySelectorAll('button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+      nav.querySelectorAll('button').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+        btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and searchHint. */ function () {
           state.category = btn.getAttribute('data-cat');
           state.page = 1;
           state.selected = null;
@@ -207,6 +224,7 @@
       });
     }
 
+    /** Choose item. */
     async function choose(item) {
       if (!opts.onPick) { close(); return; }
       credit.textContent = 'Adding…';
@@ -218,18 +236,19 @@
       }
     }
 
+    /** Bind card. */
     function bindCard(card, item) {
       if (!item) return;
-      card.addEventListener('click', function () {
+      card.addEventListener('click', /** Handle click for card; run grid.querySelectorAll and showClip. */ function () {
         state.selected = item;
-        grid.querySelectorAll('.ml-card').forEach(function (el) { el.classList.toggle('is-on', el === card); });
+        grid.querySelectorAll('.ml-card').forEach(/** Apply el.classList.toggle to this entry. */ function (el) { el.classList.toggle('is-on', el === card); });
         credit.textContent = item.credit || '';
         useBtn.disabled = false;
         showClip(item);
       });
-      card.addEventListener('dblclick', function () { choose(item); });
+      card.addEventListener('dblclick', /** Handle dblclick for card; run choose. */ function () { choose(item); });
       card.setAttribute('draggable', 'true');
-      card.addEventListener('dragstart', function (e) {
+      card.addEventListener('dragstart', /** Handle dragstart for card; run e.dataTransfer.setData. */ function (e) {
         e.dataTransfer.setData('application/more-library', JSON.stringify({
           type: item.kind === 'video' ? 'video' : 'image',
           src: item.src,
@@ -242,11 +261,12 @@
         e.dataTransfer.effectAllowed = 'copy';
         if (root) root.style.pointerEvents = 'none';
       });
-      card.addEventListener('dragend', function () {
+      card.addEventListener('dragend', /** Handle dragend for card; update root.style.pointerEvents. */ function () {
         if (root) root.style.pointerEvents = '';
       });
     }
 
+    /** Paint grid. */
     function paintGrid(data) {
       var items = (data && data.items) || [];
       if (!items.length) {
@@ -254,18 +274,19 @@
         return;
       }
       grid.innerHTML = items.map(cardHtml).join('') + (data.hasMore ? '<button type="button" class="ml-card" data-ml="more"><span>More</span></button>' : '');
-      grid.querySelectorAll('.ml-card[data-id]').forEach(function (card) {
-        var item = items.find(function (row) { return row.id === card.getAttribute('data-id'); });
+      grid.querySelectorAll('.ml-card[data-id]').forEach(/** Apply items.find and bindCard to this entry. */ function (card) {
+        var item = items.find(/** Match row.id to card.get attribute. */ function (row) { return row.id === card.getAttribute('data-id'); });
         bindCard(card, item);
       });
       var more = grid.querySelector('[data-ml="more"]');
-      if (more) more.addEventListener('click', function () {
+      if (more) more.addEventListener('click', /** Handle click for more; run loadGrid. */ function () {
         state.page += 1;
         state.shuffle = false;
         loadGrid(true);
       });
     }
 
+    /** Load grid. */
     async function loadGrid(append) {
       if (!append) {
         grid.innerHTML = '<div class="ml-status">Loading…</div>';
@@ -287,15 +308,15 @@
           var hold = document.createElement('div');
           hold.innerHTML = (data.items || []).map(cardHtml).join('') + (data.hasMore ? '<button type="button" class="ml-card" data-ml="more"><span>More</span></button>' : '');
           while (hold.firstChild) grid.appendChild(hold.firstChild);
-          grid.querySelectorAll('.ml-card[data-id]').forEach(function (card) {
+          grid.querySelectorAll('.ml-card[data-id]').forEach(/** Update card.dataset.bound from grid.querySelectorAll. */ function (card) {
             if (card.dataset.bound) return;
             card.dataset.bound = '1';
-            var item = (data.items || []).find(function (row) { return row.id === card.getAttribute('data-id'); });
+            var item = (data.items || []).find(/** Match row.id to card.get attribute. */ function (row) { return row.id === card.getAttribute('data-id'); });
             if (!item) return;
             bindCard(card, item);
           });
           var moreBtn = grid.querySelector('[data-ml="more"]');
-          if (moreBtn) moreBtn.addEventListener('click', function () {
+          if (moreBtn) moreBtn.addEventListener('click', /** Handle click for moreBtn; run loadGrid. */ function () {
             state.page += 1;
             state.shuffle = false;
             loadGrid(true);
@@ -308,10 +329,10 @@
       }
     }
 
-    useBtn.addEventListener('click', function () {
+    useBtn.addEventListener('click', /** Handle click for useBtn; run choose. */ function () {
       if (state.selected) choose(state.selected);
     });
-    root.querySelector('[data-ml="shuffle"]').addEventListener('click', function () {
+    root.querySelector('[data-ml="shuffle"]').addEventListener('click', /** Handle click for root.querySelector; run loadGrid. */ function () {
       state.shuffle = true;
       state.page = 1;
       state.q = '';
@@ -319,9 +340,9 @@
       loadGrid();
     });
     var timer = null;
-    search.addEventListener('input', function () {
+    search.addEventListener('input', /** Handle input for search; run clearTimeout and setTimeout. */ function () {
       clearTimeout(timer);
-      timer = setTimeout(function () {
+      timer = setTimeout(/** Defer loadGrid until this scheduled callback. */ function () {
         state.q = search.value.trim();
         state.page = 1;
         state.shuffle = false;
@@ -329,14 +350,14 @@
       }, 200);
     });
 
-    categories().then(function (cats) {
+    categories().then(/** Continue the open workflow after completion. */ function (cats) {
       if (!cats.length) throw new Error('No shelves');
-      if (!cats.some(function (c) { return c.id === state.category; })) state.category = cats[0].id;
+      if (!cats.some(/** Match c.id to state.category. */ function (c) { return c.id === state.category; })) state.category = cats[0].id;
       search.placeholder = searchHint(state.category);
       paintNav(cats);
       loadGrid();
       search.focus();
-    }).catch(function (err) {
+    }).catch(/** Handle a rejected open operation; run esc. */ function (err) {
       grid.innerHTML = '<div class="ml-status">' + esc((err && err.message) || 'Could not load the library') + '</div>';
     });
   }

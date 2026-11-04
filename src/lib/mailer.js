@@ -8,6 +8,7 @@ const nodemailer = require('nodemailer');
 let _transport = null;
 let _verified  = false;
 
+/** Read transport. Returns transport. */
 function _getTransport() {
   if (_transport) return _transport;
 
@@ -27,6 +28,7 @@ function _getTransport() {
 }
 
 // Call once on startup to surface credential errors immediately.
+/** Verify transport. */
 async function verifyTransport() {
   const t = _getTransport();
   if (!t) {
@@ -45,6 +47,7 @@ async function verifyTransport() {
   }
 }
 
+/** Send input. */
 async function _send({ to, subject, html, replyTo }) {
   const transport = _getTransport();
 
@@ -72,6 +75,7 @@ async function _send({ to, subject, html, replyTo }) {
   }
 }
 
+/** Send verification email. */
 async function sendVerificationEmail(email, link) {
   await _send({
     to: email,
@@ -92,6 +96,7 @@ async function sendVerificationEmail(email, link) {
   });
 }
 
+/** Send magic link. */
 async function sendMagicLink(email, link) {
   await _send({
     to: email,
@@ -112,6 +117,7 @@ async function sendMagicLink(email, link) {
   });
 }
 
+/** Send invite email. */
 async function sendInviteEmail(toEmail, inviterName, teamName, inviteLink) {
   await _send({
     to: toEmail,
@@ -132,6 +138,7 @@ async function sendInviteEmail(toEmail, inviterName, teamName, inviteLink) {
   });
 }
 
+/** Send share link email. */
 async function sendShareLinkEmail(toEmail, senderName, fileName, shareLink, opts) {
   opts = opts || {};
   const subject = opts.subjectOverride || `${senderName} shared "${fileName}" with you on more`;
@@ -151,6 +158,7 @@ async function sendShareLinkEmail(toEmail, senderName, fileName, shareLink, opts
   await _send({ to: toEmail, subject, html });
 }
 
+/** Send admin otp email. */
 async function sendAdminOtpEmail(email, code) {
   await _send({
     to: email,
@@ -170,10 +178,11 @@ async function sendAdminOtpEmail(email, code) {
   });
 }
 
+/** Send admin alert email. */
 async function sendAdminAlertEmail(email, { subject, body }) {
   const htmlBody = String(body)
     .split('\n')
-    .map(line => `<p style="color:#374151;margin:0 0 8px;font-size:14px">${line.replace(/</g, '&lt;')}</p>`)
+    .map(/** Build the formatted text. */ line => `<p style="color:#374151;margin:0 0 8px;font-size:14px">${line.replace(/</g, '&lt;')}</p>`)
     .join('');
   await _send({
     to: email,
@@ -191,6 +200,7 @@ async function sendAdminAlertEmail(email, { subject, body }) {
   });
 }
 
+/** Compute support inbox. */
 function supportInbox() {
   return (
     process.env.SUPPORT_EMAIL ||
@@ -200,6 +210,7 @@ function supportInbox() {
   );
 }
 
+/** Send support email. */
 async function sendSupportEmail(fromEmail, subject, message) {
   const to = supportInbox();
   if (!to) {
@@ -215,10 +226,11 @@ async function sendSupportEmail(fromEmail, subject, message) {
   });
 }
 
+/** Send form submission email. */
 async function sendFormSubmissionEmail(to, opts) {
   opts = opts || {};
   const answers = opts.answers || {};
-  const rows = Object.keys(answers).map(function (k) {
+  const rows = Object.keys(answers).map(/** Build the formatted text. */ function (k) {
     const v = answers[k];
     const shown = Array.isArray(v) ? v.join(', ') : String(v == null ? '' : v);
     return `<tr><td style="padding:6px 10px;border-bottom:1px solid #f3f4f6;font-weight:600">${String(k).replace(/</g, '&lt;')}</td><td style="padding:6px 10px;border-bottom:1px solid #f3f4f6">${shown.replace(/</g, '&lt;').slice(0, 2000)}</td></tr>`;

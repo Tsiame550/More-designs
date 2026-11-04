@@ -9,6 +9,7 @@ const path = require('path');
 const os   = require('os');
 const AdmZip = require('adm-zip');
 
+/** Walk dir. Returns files. Accesses filesystem data. */
 function walkDir(dir, base = '') {
   const files = [];
   if (!fs.existsSync(dir)) return files;
@@ -21,6 +22,7 @@ function walkDir(dir, base = '') {
   return files;
 }
 
+/** Compute extract zip. Returns an object containing tmpDir, files. Accesses filesystem data. */
 function extractZip(zipPath) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'more-deploy-'));
   const zip = new AdmZip(zipPath);
@@ -28,10 +30,12 @@ function extractZip(zipPath) {
   return { tmpDir, files: walkDir(tmpDir) };
 }
 
+/** Clean up dir. Accesses filesystem data. */
 function cleanupDir(dir) {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
 }
 
+/** Compute deploy netlify. Returns an object containing url, message, detail. Performs a network request and accesses filesystem data. */
 async function deployNetlify(cred, zipPath) {
   const siteName = cred.meta.site || cred.meta.siteName;
   let siteId = cred.meta.siteId;
@@ -80,6 +84,7 @@ async function deployNetlify(cred, zipPath) {
   return { url, message: 'Deployed to Netlify', detail: JSON.stringify(deployData).slice(0, 4000) };
 }
 
+/** Compute deploy ftp. Returns an object containing url, message, detail. Accesses database state. */
 async function deployFtp(cred, zipPath) {
   const { host, user, password, remotePath } = cred.meta;
   if (!host || !user || !password) {
@@ -117,6 +122,7 @@ async function deployFtp(cred, zipPath) {
   }
 }
 
+/** Compute deploy vercel. Returns an object containing url, message, detail. Performs a network request. */
 async function deployVercel(cred, zipPath) {
   const project = cred.meta.project || cred.meta.projectName;
   if (!project) throw new Error('Vercel project name required in deploy settings');
@@ -125,7 +131,7 @@ async function deployVercel(cred, zipPath) {
   try {
     if (!files.length) throw new Error('ZIP archive is empty');
 
-    const vercelFiles = files.slice(0, 500).map(f => ({
+    const vercelFiles = files.slice(0, 500).map(/** Build a result with file, data. Accesses filesystem data. */ f => ({
       file: f.rel,
       data: fs.readFileSync(f.full).toString('base64'),
     }));
@@ -159,6 +165,7 @@ async function deployVercel(cred, zipPath) {
   }
 }
 
+/** Compute github put file. Returns put data. Performs a network request. */
 async function githubPutFile(token, owner, repo, branch, filePath, contentBuf) {
   const apiPath = filePath.split('/').map(encodeURIComponent).join('/');
   const url = `https://api.github.com/repos/${owner}/${repo}/contents/${apiPath}`;
@@ -189,6 +196,7 @@ async function githubPutFile(token, owner, repo, branch, filePath, contentBuf) {
   return putData;
 }
 
+/** Compute deploy git hub. Returns an object containing url, message, detail. Accesses filesystem data. */
 async function deployGitHub(cred, zipPath) {
   const owner = cred.meta.user || cred.meta.owner;
   const repo = cred.meta.repo;
@@ -212,6 +220,7 @@ async function deployGitHub(cred, zipPath) {
   }
 }
 
+/** Compute deploy cloudflare. Returns an object containing url, message, detail. Performs a network request and accesses filesystem data. */
 async function deployCloudflare(cred, zipPath) {
   const accountId = cred.meta.accountId || cred.meta.account_id;
   const project = cred.meta.project || cred.meta.projectName;
@@ -261,6 +270,7 @@ const PROVIDER_META = {
   cloudflare: { name: 'Cloudflare Pages', automated: true, status: 'live' },
 };
 
+/** Compute run provider deploy. Returns the result of deployCloudflare. */
 async function runProviderDeploy(provider, cred, zipPath) {
   switch (provider) {
     case 'netlify':    return deployNetlify(cred, zipPath);
@@ -273,8 +283,9 @@ async function runProviderDeploy(provider, cred, zipPath) {
   }
 }
 
+/** Compute list provider status. Returns a derived array. */
 function listProviderStatus() {
-  return Object.entries(PROVIDER_META).map(([id, meta]) => ({ id, ...meta }));
+  return Object.entries(PROVIDER_META).map(/** Build a result with id. */ ([id, meta]) => ({ id, ...meta }));
 }
 
 /** Lightweight credential/API check without deploying */

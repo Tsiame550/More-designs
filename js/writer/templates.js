@@ -1,11 +1,13 @@
 /**
  * writer/templates.js — First-party Writer starters (Phase 3).
  */
-const WriterTemplates = (() => {
+const WriterTemplates = (/** Initialize the templates module in its private scope. */ () => {
   'use strict';
 
+  /** Compute m. Returns writer model. */
   function M() { return WriterModel; }
 
+  /** Pack title and blocks and opts. Returns doc. */
   function pack(title, blocks, opts) {
     opts = opts || {};
     const doc = {
@@ -30,6 +32,7 @@ const WriterTemplates = (() => {
     return doc;
   }
 
+  /** Compute list. Returns an array. */
   function list() {
     return [
       { id: 'blank', name: 'Blank', blurb: 'Empty letter page with header and footer.' },
@@ -47,9 +50,10 @@ const WriterTemplates = (() => {
     ];
   }
 
+  /** Pack with fields. Returns doc. */
   function packWithFields(title, blocks, fieldOpts) {
     const doc = pack(title, blocks);
-    (fieldOpts || []).forEach(function (opts) {
+    (fieldOpts || []).forEach(/** Apply M.fieldBlock and M to this entry. */ function (opts) {
       const f = M().fieldBlock(opts);
       doc.content.push(f);
       if (typeof WriterForms !== 'undefined' && WriterForms.upsertField) WriterForms.upsertField(doc, f);
@@ -57,6 +61,7 @@ const WriterTemplates = (() => {
     return doc;
   }
 
+  /** Build id. Returns blank. */
   function build(id) {
     const m = M();
     if (id === 'letter') {

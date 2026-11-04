@@ -3,18 +3,21 @@
  * The screenshot is a reference. The Design IR is the source of truth.
  * Vision only names words. Layout and components are built here.
  */
-const DesignIR = (function () {
+const DesignIR = (/** Initialize the ai design ir module in its private scope. */ function () {
   'use strict';
 
+  /** Compute num. Returns the value selected by the condition. */
   function num(v, fallback) {
     const n = Number(v);
     return Number.isFinite(n) ? n : fallback;
   }
 
+  /** Clamp n and min and max. Returns the result of Math.max. */
   function clamp(n, min, max) {
     return Math.max(min, Math.min(max, n));
   }
 
+  /** Compute as hex. Returns fallback. */
   function asHex(value, fallback) {
     const s = String(value || '').trim();
     if (/^#[0-9a-f]{6}$/i.test(s)) return s;
@@ -22,6 +25,7 @@ const DesignIR = (function () {
     return fallback;
   }
 
+  /** Compute hex lum. */
   function hexLum(hex) {
     const m = String(hex || '').match(/^#([0-9a-f]{6})$/i);
     if (!m) return null;
@@ -32,20 +36,24 @@ const DesignIR = (function () {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   }
 
+  /** Compute round4. */
   function round4(n) {
     return Math.round(num(n, 0) / 4) * 4;
   }
 
+  /** Compute text w. Returns the result of Math.min. */
   function textW(text, fontSize, max) {
     return Math.min(max, Math.max(Math.round(fontSize * 2.4), Math.round(String(text || '').length * fontSize * 0.55)));
   }
 
+  /** Compute text h. Returns the result of Math.max. */
   function textH(text, fontSize, width) {
     const per = Math.max(6, Math.floor(width / Math.max(7, fontSize * 0.55)));
     const lines = Math.max(1, Math.ceil(String(text || '').length / per));
     return Math.max(fontSize + 8, Math.round(lines * fontSize * 1.25));
   }
 
+  /** Clean copy. Returns s. */
   function cleanCopy(text) {
     let s = String(text || '').trim();
     if (!s) return '';
@@ -64,8 +72,9 @@ const DesignIR = (function () {
     return s;
   }
 
+  /** Compute items of. Returns a derived array. */
   function itemsOf(section) {
-    return (Array.isArray(section && section.items) ? section.items : []).map(function (it) {
+    return (Array.isArray(section && section.items) ? section.items : []).map(/** Compute assign. */ function (it) {
       if (!it) return null;
       const text = cleanCopy(it.text);
       if (it.kind === 'image') return null;
@@ -74,35 +83,37 @@ const DesignIR = (function () {
     }).filter(Boolean);
   }
 
+  /** Compute classify section. */
   function classifySection(section, index, total) {
     const items = itemsOf(section);
-    const texts = items.filter(function (it) { return it.kind !== 'image' && it.text; });
-    const buttons = items.filter(function (it) { return it.kind === 'button' || (it.role === 'button'); });
-    const links = texts.filter(function (it) { return it.role === 'link'; });
-    const heads = texts.filter(function (it) { return it.role === 'heading'; });
-    const bodies = texts.filter(function (it) { return it.role === 'body' || it.role === 'caption'; });
-    const labels = texts.filter(function (it) { return it.role === 'label'; });
-    const shortHeads = heads.filter(function (it) { return String(it.text).length <= 28; });
-    const longHeads = heads.filter(function (it) { return String(it.text).length > 28; });
+    const texts = items.filter(/** Exclude it.kind against image and select it.text. */ function (it) { return it.kind !== 'image' && it.text; });
+    const buttons = items.filter(/** Check it.kind against button or check it.role against button. */ function (it) { return it.kind === 'button' || (it.role === 'button'); });
+    const links = texts.filter(/** Check it.role against link. */ function (it) { return it.role === 'link'; });
+    const heads = texts.filter(/** Check it.role against heading. */ function (it) { return it.role === 'heading'; });
+    const bodies = texts.filter(/** Check it.role against body or check it.role against caption. */ function (it) { return it.role === 'body' || it.role === 'caption'; });
+    const labels = texts.filter(/** Check it.role against label. */ function (it) { return it.role === 'label'; });
+    const shortHeads = heads.filter(/** Check string.length against 28. */ function (it) { return String(it.text).length <= 28; });
+    const longHeads = heads.filter(/** Check string.length against 28. */ function (it) { return String(it.text).length > 28; });
     const fill = asHex(section.fill, null);
     const dark = fill && hexLum(fill) != null && hexLum(fill) < 0.4;
     const pictures = Array.isArray(section.pictures) ? section.pictures : [];
-    const iconRow = pictures.filter(function (p) { return num(p.end, 0) - num(p.start, 0) <= 0.14; }).length >= 3;
+    const iconRow = pictures.filter(/** Complete pictures.filter; run num. */ function (p) { return num(p.end, 0) - num(p.start, 0) <= 0.14; }).length >= 3;
 
-    const labelText = labels.concat(heads).map(function (it) { return it.text; }).join(' ');
+    const labelText = labels.concat(heads).map(/** Select it.text. */ function (it) { return it.text; }).join(' ');
     if (/about us/i.test(labelText)) return 'about';
     if (index === 0 && (links.length >= 2 || (links.length && buttons.length) || /brand|home|features|pricing/i.test(labelText))) return 'header';
     if (dark && (longHeads.length || buttons.length)) return 'cta';
     if (iconRow || (shortHeads.length >= 3 && pictures.length >= 3)) return 'features';
     if (shortHeads.length >= 3 && longHeads.length === 0 && index <= 3) return 'features';
     if (shortHeads.length >= 2 && index > 2) return 'about';
-    if (index >= total - 1 && (links.length || /©|rights|reserved/i.test(texts.map(function (t) { return t.text; }).join(' ')))) return 'footer';
+    if (index >= total - 1 && (links.length || /©|rights|reserved/i.test(texts.map(/** Select t.text. */ function (t) { return t.text; }).join(' ')))) return 'footer';
     if (longHeads.length && (bodies.length || buttons.length)) return index <= 2 ? 'hero' : 'about';
     if (longHeads.length) return 'hero';
     if (bodies.length && heads.length) return 'about';
     return 'section';
   }
 
+  /** Build design ir. Returns an object containing page, tokens, card, sections. */
   function buildDesignIR(measured, opts) {
     opts = opts || {};
     measured = measured || {};
@@ -111,28 +122,28 @@ const DesignIR = (function () {
     const height = clamp(Math.round(width * aspect), 480, 16000);
     const bg = asHex(measured.background, '#ffffff') || '#ffffff';
     const card = measured.card || { x: 0, y: 0, w: 1, h: 1, fill: bg, radius: 0 };
-    const sections = (measured.sections || []).map(function (section, index, list) {
+    const sections = (measured.sections || []).map(/** Build a result with id, type, bounds, fill, align, inset. */ function (section, index, list) {
       const kind = classifySection(section, index, list.length);
       const items = itemsOf(section);
       const children = [];
-      const links = items.filter(function (it) { return it.kind === 'text' && it.role === 'link'; });
-      const heads = items.filter(function (it) { return it.kind === 'text' && it.role === 'heading'; });
-      const bodies = items.filter(function (it) { return it.kind === 'text' && (it.role === 'body' || it.role === 'caption'); });
-      const labels = items.filter(function (it) { return it.kind === 'text' && it.role === 'label'; });
-      const buttons = items.filter(function (it) { return it.kind === 'button'; });
+      const links = items.filter(/** Check it.kind against text and check it.role against link. */ function (it) { return it.kind === 'text' && it.role === 'link'; });
+      const heads = items.filter(/** Check it.kind against text and check it.role against heading. */ function (it) { return it.kind === 'text' && it.role === 'heading'; });
+      const bodies = items.filter(/** Check it.kind against text and check it.role against body or check it.role against caption. */ function (it) { return it.kind === 'text' && (it.role === 'body' || it.role === 'caption'); });
+      const labels = items.filter(/** Check it.kind against text and check it.role against label. */ function (it) { return it.kind === 'text' && it.role === 'label'; });
+      const buttons = items.filter(/** Check it.kind against button. */ function (it) { return it.kind === 'button'; });
       const pictures = Array.isArray(section.pictures) ? section.pictures : [];
 
       if (kind === 'header') {
         const brand = links[0] || heads[0];
         if (brand) children.push({ type: 'logo', text: brand.text, color: brand.color });
-        const nav = links.slice(brand ? 1 : 0).filter(function (it) { return !/copy|cv|@|\.com/i.test(it.text); });
-        if (nav.length) children.push({ type: 'navigation', items: nav.map(function (it) { return it.text; }) });
-        buttons.forEach(function (btn) {
+        const nav = links.slice(brand ? 1 : 0).filter(/** Exclude test. */ function (it) { return !/copy|cv|@|\.com/i.test(it.text); });
+        if (nav.length) children.push({ type: 'navigation', items: nav.map(/** Select it.text. */ function (it) { return it.text; }) });
+        buttons.forEach(/** Collect this entry in children. */ function (btn) {
           children.push({ type: 'button', text: btn.text, fill: btn.fill || '#111827', color: btn.color || '#ffffff', variant: 'primary' });
         });
       } else if (kind === 'features') {
-        const shorts = heads.filter(function (it) { return String(it.text).length <= 36; });
-        const cols = Math.max(shorts.length, pictures.filter(function (p) { return num(p.end, 0) - num(p.start, 0) <= 0.14; }).length, 1);
+        const shorts = heads.filter(/** Check string.length against 36. */ function (it) { return String(it.text).length <= 36; });
+        const cols = Math.max(shorts.length, pictures.filter(/** Complete pictures.filter; run num. */ function (p) { return num(p.end, 0) - num(p.start, 0) <= 0.14; }).length, 1);
         const count = clamp(cols, 2, 4);
         const cards = [];
         for (let i = 0; i < count; i++) {
@@ -145,9 +156,9 @@ const DesignIR = (function () {
         }
         children.push({ type: 'grid', columns: count, cards: cards });
       } else if (kind === 'cta') {
-        heads.forEach(function (h) { children.push({ type: 'heading', text: h.text, color: h.color || '#ffffff' }); });
-        bodies.forEach(function (b) { children.push({ type: 'body', text: b.text, color: b.color || '#e5e7eb' }); });
-        buttons.forEach(function (btn, i) {
+        heads.forEach(/** Collect this entry in children. */ function (h) { children.push({ type: 'heading', text: h.text, color: h.color || '#ffffff' }); });
+        bodies.forEach(/** Collect this entry in children. */ function (b) { children.push({ type: 'body', text: b.text, color: b.color || '#e5e7eb' }); });
+        buttons.forEach(/** Collect this entry in children. */ function (btn, i) {
           children.push({
             type: 'button',
             text: btn.text,
@@ -157,10 +168,10 @@ const DesignIR = (function () {
           });
         });
       } else {
-        labels.forEach(function (l) { children.push({ type: 'label', text: l.text, color: l.color }); });
-        heads.forEach(function (h) { children.push({ type: 'heading', text: h.text, color: h.color }); });
-        bodies.forEach(function (b) { children.push({ type: 'body', text: b.text, color: b.color }); });
-        buttons.forEach(function (btn, i) {
+        labels.forEach(/** Collect this entry in children. */ function (l) { children.push({ type: 'label', text: l.text, color: l.color }); });
+        heads.forEach(/** Collect this entry in children. */ function (h) { children.push({ type: 'heading', text: h.text, color: h.color }); });
+        bodies.forEach(/** Collect this entry in children. */ function (b) { children.push({ type: 'body', text: b.text, color: b.color }); });
+        buttons.forEach(/** Collect this entry in children. */ function (btn, i) {
           children.push({
             type: 'button',
             text: btn.text,
@@ -171,11 +182,11 @@ const DesignIR = (function () {
           });
         });
         if (kind === 'about') {
-          const checks = heads.filter(function (h) { return String(h.text).length <= 36; }).slice(0, 3);
+          const checks = heads.filter(/** Check string.length against 36. */ function (h) { return String(h.text).length <= 36; }).slice(0, 3);
           if (checks.length >= 2) {
             children.push({
               type: 'checklist',
-              items: checks.map(function (h, i) {
+              items: checks.map(/** Build a result with title, body. */ function (h, i) {
                 return { title: h.text, body: (bodies[i + 1] && bodies[i + 1].text) || (bodies[i] && bodies[i].text) || '' };
               }),
             });
@@ -193,7 +204,7 @@ const DesignIR = (function () {
         color: asHex(section.color, null),
         children: children,
       };
-    }).filter(function (section) { return section.children.length > 0 || section.type === 'features'; });
+    }).filter(/** Check section.children.length against 0 or check section.type against features. */ function (section) { return section.children.length > 0 || section.type === 'features'; });
 
     return {
       page: { width: width, height: height, background: bg },
@@ -221,6 +232,7 @@ const DesignIR = (function () {
     };
   }
 
+  /** Compute fill or null. Returns a. */
   function fillOrNull(fill, pageFill) {
     const a = asHex(fill, null);
     const b = asHex(pageFill, null);
@@ -229,6 +241,7 @@ const DesignIR = (function () {
     return a;
   }
 
+  /** Compute canvas from design ir. Returns an object containing ok, elements, width, height, ir, summary. */
   function canvasFromDesignIR(ir, opts) {
     opts = opts || {};
     ir = ir || {};
@@ -253,6 +266,7 @@ const DesignIR = (function () {
     const ch = Math.max(80, round4(num(card.h, 1) * H));
     const elements = [];
 
+    /** Add el. Returns el. */
     function add(el) {
       elements.push(el);
       return el;
@@ -269,7 +283,7 @@ const DesignIR = (function () {
       });
     }
 
-    (ir.sections || []).forEach(function (section, index) {
+    (ir.sections || []).forEach(/** Update cursor from the current entry. */ function (section, index) {
       const sy = round4(num(section.bounds && section.bounds.y, 0) * H);
       const sh = Math.max(40, round4(num(section.bounds && section.bounds.h, 0.12) * H));
       const next = (ir.sections || [])[index + 1];
@@ -297,12 +311,14 @@ const DesignIR = (function () {
         });
       }
 
+      /** Compute place x. Returns x0. */
       function placeX(width) {
         if (align === 'center') return x0 + Math.round((innerW - width) / 2);
         if (align === 'right') return Math.max(x0, x0 + innerW - width);
         return x0;
       }
 
+      /** Push text. */
       function pushText(label, text, box) {
         add({
           type: 'text', label: label, x: box.x, y: box.y, width: box.width, height: box.height,
@@ -312,6 +328,7 @@ const DesignIR = (function () {
         });
       }
 
+      /** Push button. Returns bw. */
       function pushButton(node, x, y) {
         const primary = node.variant !== 'secondary';
         const bw = Math.min(Math.round(innerW * 0.38), Math.max(120, textW(node.text, 14, innerW)));
@@ -330,11 +347,11 @@ const DesignIR = (function () {
       }
 
       if (section.type === 'header') {
-        const logo = section.children.find(function (c) { return c.type === 'logo'; });
-        const nav = section.children.find(function (c) { return c.type === 'navigation'; });
-        const btns = section.children.filter(function (c) { return c.type === 'button'; });
+        const logo = section.children.find(/** Check c.type against logo. */ function (c) { return c.type === 'logo'; });
+        const nav = section.children.find(/** Check c.type against navigation. */ function (c) { return c.type === 'navigation'; });
+        const btns = section.children.filter(/** Check c.type against button. */ function (c) { return c.type === 'button'; });
         let right = x0 + innerW;
-        btns.slice().reverse().forEach(function (btn) {
+        btns.slice().reverse().forEach(/** Update right from btns.slice.reverse. */ function (btn) {
           const bw = Math.max(100, textW(btn.text, 13, 180) + 28);
           right -= bw;
           pushButton(btn, right, cursor);
@@ -348,7 +365,7 @@ const DesignIR = (function () {
         }
         if (nav && nav.items && nav.items.length) {
           const linkW = Math.min(90, Math.floor((right - x0 - 240) / nav.items.length));
-          nav.items.forEach(function (label, i) {
+          nav.items.forEach(/** Apply pushText to this entry. */ function (label, i) {
             pushText('Nav link', label, {
               x: x0 + 240 + i * Math.max(72, linkW), y: cursor + 12, width: Math.max(64, linkW - 8), height: 24,
               fontSize: 14, fontWeight: 500, color: muted, align: 'left',
@@ -360,12 +377,12 @@ const DesignIR = (function () {
       }
 
       if (section.type === 'features') {
-        const grid = section.children.find(function (c) { return c.type === 'grid'; });
+        const grid = section.children.find(/** Check c.type against grid. */ function (c) { return c.type === 'grid'; });
         const cards = (grid && grid.cards) || [];
         const cols = clamp((grid && grid.columns) || cards.length || 4, 2, 4);
         const gap = 28;
         const colW = Math.floor((innerW - gap * (cols - 1)) / cols);
-        cards.slice(0, cols).forEach(function (cardNode, i) {
+        cards.slice(0, cols).forEach(/** Apply add and pushText to this entry. */ function (cardNode, i) {
           const x = x0 + i * (colW + gap);
           add({
             type: 'image', label: 'Feature photo',
@@ -389,7 +406,7 @@ const DesignIR = (function () {
         return;
       }
 
-      section.children.forEach(function (child) {
+      section.children.forEach(/** Update cursor from section.children. */ function (child) {
         if (cursor >= bottom - 20) return;
         if (child.type === 'label') {
           pushText('Label', child.text, {
@@ -430,7 +447,7 @@ const DesignIR = (function () {
         }
         if (child.type === 'checklist') {
           const listX = x0 + Math.round(innerW * 0.52);
-          (child.items || []).forEach(function (item, i) {
+          (child.items || []).forEach(/** Apply add and pushText to this entry. */ function (item, i) {
             const y = cursor + i * 72;
             add({
               type: 'ellipse', label: 'Check', x: listX, y: y + 4, width: 24, height: 24,
@@ -450,21 +467,21 @@ const DesignIR = (function () {
         }
       });
 
-      const buttonRow = section.children.filter(function (c) { return c.type === 'button'; });
+      const buttonRow = section.children.filter(/** Check c.type against button. */ function (c) { return c.type === 'button'; });
       if (buttonRow.length) {
-        const widths = buttonRow.map(function (btn) { return Math.min(Math.round(innerW * 0.38), Math.max(120, textW(btn.text, 14, innerW))); });
+        const widths = buttonRow.map(/** Compute min. */ function (btn) { return Math.min(Math.round(innerW * 0.38), Math.max(120, textW(btn.text, 14, innerW))); });
         const gap = 12;
-        const total = widths.reduce(function (s, w) { return s + w; }, 0) + gap * Math.max(0, buttonRow.length - 1);
+        const total = widths.reduce(/** Combine s and w. */ function (s, w) { return s + w; }, 0) + gap * Math.max(0, buttonRow.length - 1);
         let x = placeX(total);
-        buttonRow.forEach(function (btn, i) {
+        buttonRow.forEach(/** Update x from buttonRow. */ function (btn, i) {
           pushButton(btn, x, Math.min(cursor, bottom - 52));
           x += widths[i] + gap;
         });
       }
     });
 
-    const texts = elements.filter(function (el) { return el.type === 'text' && el.text; });
-    const buttons = elements.filter(function (el) { return el.type === 'rect' && el.text; });
+    const texts = elements.filter(/** Check el.type against text and select el.text. */ function (el) { return el.type === 'text' && el.text; });
+    const buttons = elements.filter(/** Check el.type against rect and select el.text. */ function (el) { return el.type === 'rect' && el.text; });
     if (texts.length + buttons.length < 2) {
       return { ok: false, reason: 'The design model did not contain enough content to rebuild.' };
     }
@@ -479,7 +496,7 @@ const DesignIR = (function () {
         (ir.sections || []).length + ' sections in the design model.',
         texts.length + ' text layers.',
         buttons.length + ' buttons.',
-        elements.filter(function (el) { return el.type === 'image'; }).length + ' picture frames left empty for uploads.',
+        elements.filter(/** Check el.type against image. */ function (el) { return el.type === 'image'; }).length + ' picture frames left empty for uploads.',
       ],
     };
   }

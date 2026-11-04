@@ -22,6 +22,7 @@ const WORKER_ID = process.env.JOBS_WORKER_ID || `worker-${process.pid}-${Date.no
 let _active = 0;
 let _stopping = false;
 
+/** Compute process one. */
 async function processOne(job) {
   console.log(`[worker] start ${job.type} ${job.id} attempt=${job.attempts}`);
   try {
@@ -34,16 +35,18 @@ async function processOne(job) {
   }
 }
 
+/** Compute tick. */
 async function tick() {
   if (_stopping) return;
   while (_active < CONCURRENCY && !_stopping) {
     const job = await jobs.claimNext(WORKER_ID);
     if (!job) break;
     _active += 1;
-    processOne(job).finally(() => { _active -= 1; });
+    processOne(job).finally(/** Finish the tick operation; reset _active. */ () => { _active -= 1; });
   }
 }
 
+/** Run this module’s main workflow. Accesses database state. */
 async function main() {
   if (!process.env.DATABASE_URL) {
     console.error('[worker] DATABASE_URL is required');
@@ -52,20 +55,20 @@ async function main() {
   await db.init();
   console.log(`[worker] ready id=${WORKER_ID} concurrency=${CONCURRENCY} poll=${POLL_MS}ms`);
 
-  const loop = setInterval(() => {
-    tick().catch((err) => console.error('[worker] tick error:', err.message));
+  const loop = setInterval(/** Defer tick.catch and tick until this scheduled callback. */ () => {
+    tick().catch(/** Handle a rejected main operation. */ (err) => console.error('[worker] tick error:', err.message));
   }, POLL_MS);
 
-  tick().catch(() => {});
+  tick().catch(/** Ignore this rejected optional operation. */ () => {});
 
-  const shutdown = async () => {
+  const shutdown = /** Compute shutdown. Accesses database state. */ async () => {
     if (_stopping) return;
     _stopping = true;
     clearInterval(loop);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
     while (_active > 0 && Date.now() < waitUntil) {
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise(/** Connect completion and rejection for the main promise. */ (r) => setTimeout(r, 200));
     }
     await db.flushNow();
     process.exit(0);
@@ -74,7 +77,7 @@ async function main() {
   process.on('SIGTERM', shutdown);
 }
 
-main().catch((err) => {
+main().catch(/** Handle a rejected worker operation; run process.exit. */ (err) => {
   console.error('[worker] fatal:', err);
   process.exit(1);
 });

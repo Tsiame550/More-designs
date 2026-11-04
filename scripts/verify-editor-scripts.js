@@ -24,12 +24,12 @@ if (html.split(marker).length !== 2) {
 }
 
 const hardcoded = [...html.matchAll(/<script\s+src="\/?js\/[^"]+"/g)]
-  .map(m => m[0])
+  .map(/** Select m. */ m => m[0])
   // Mobile routing must run in the head, before the editor boots.
-  .filter(s => !/(?:error-handler|mobile-shell)\.js/.test(s));
+  .filter(/** Exclude test. */ s => !/(?:error-handler|mobile-shell)\.js/.test(s));
 if (hardcoded.length) {
   console.error('app.html still hardcodes editor scripts:');
-  hardcoded.forEach(s => console.error('  -', s));
+  hardcoded.forEach(/** Visit each entry while preparing verify editor scripts. */ s => console.error('  -', s));
   process.exit(1);
 }
 
@@ -49,10 +49,10 @@ if (!Array.isArray(canonical) || !canonical.length) {
   process.exit(1);
 }
 
-const missing = canonical.filter(src => !fs.existsSync(path.join(root, src)));
+const missing = canonical.filter(/** Exclude fs.exists sync. Accesses filesystem data. */ src => !fs.existsSync(path.join(root, src)));
 if (missing.length) {
   console.error('editor-scripts.js lists files that are not on disk:');
-  missing.forEach(s => console.error('  -', s));
+  missing.forEach(/** Visit each entry while preparing verify editor scripts. */ s => console.error('  -', s));
   process.exit(1);
 }
 

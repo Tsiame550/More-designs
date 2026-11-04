@@ -9,10 +9,17 @@
 
 const db = require('./db');
 
+/**
+ * Return a UTC database timestamp for save batch bookkeeping.
+ */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/**
+ * Look up a file/client save batch so retries can distinguish a completed operation from an unclaimed
+ * request.
+ */
 async function getBatch(fileId, saveBatchId) {
   if (!fileId || !saveBatchId) return null;
   return db.get(
@@ -54,6 +61,10 @@ async function claimOrReplay(fileId, saveBatchId, clientId, baseVersion) {
   }
 }
 
+/**
+ * Store the acknowledged result revision for a previously claimed batch; later retries can replay that
+ * result.
+ */
 async function completeBatch(fileId, saveBatchId, resultRevision) {
   await db.run(
     `UPDATE file_save_batches SET result_revision = ? WHERE file_id = ? AND save_batch_id = ?`,
@@ -61,6 +72,9 @@ async function completeBatch(fileId, saveBatchId, resultRevision) {
   );
 }
 
+/**
+ * Remove an unfinished batch claim without deleting a completed save result.
+ */
 async function abandonBatch(fileId, saveBatchId) {
   await db.run(
     `DELETE FROM file_save_batches WHERE file_id = ? AND save_batch_id = ? AND result_revision IS NULL`,

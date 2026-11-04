@@ -9,18 +9,20 @@
  * opts: { title, confirmLabel, cancelLabel, danger, placeholder,
  *         multiline, copy, choices, required }
  */
-(function (global) {
+(/** Initialize the dialogs module in its private scope. */ function (global) {
   'use strict';
 
   var STYLE_ID = 'more-dialog-styles';
   var queue = Promise.resolve();
 
+  /** Compute enqueue. Returns run. */
   function enqueue(task) {
     var run = queue.then(task, task);
-    queue = run.then(function () {}, function () {});
+    queue = run.then(/** Continue the enqueue workflow after completion. */ function () {}, /** Continue the enqueue workflow after completion. */ function () {});
     return run;
   }
 
+  /** Compute inject styles. */
   function injectStyles() {
     if (document.getElementById(STYLE_ID)) return;
     var style = document.createElement('style');
@@ -55,13 +57,15 @@
     document.head.appendChild(style);
   }
 
+  /** Compute when ready. Returns a new Promise value. */
   function whenReady() {
     if (document.body) return Promise.resolve();
-    return new Promise(function (resolve) {
-      document.addEventListener('DOMContentLoaded', function () { resolve(); }, { once: true });
+    return new Promise(/** Connect completion and rejection for the when ready promise. */ function (resolve) {
+      document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run resolve. */ function () { resolve(); }, { once: true });
     });
   }
 
+  /** Split message. Returns an object containing title, body. */
   function splitMessage(message, fallbackTitle) {
     var text = String(message == null ? '' : message).trim();
     if (!text) return { title: fallbackTitle, body: '' };
@@ -79,10 +83,12 @@
     return { title: fallbackTitle, body: text };
   }
 
+  /** Check whether dangerous. Returns the result of test. */
   function looksDangerous(text) {
     return /delete|revoke|purge|remove|permanently|sign out|leave the team|unpublish|clear all|clear this|to trash|cannot be undone/i.test(text);
   }
 
+  /** Compute infer confirm label. */
   function inferConfirmLabel(title, kind) {
     var t = String(title || '');
     if (kind === 'alert') return 'OK';
@@ -106,9 +112,10 @@
     return 'Confirm';
   }
 
+  /** Parse choices. Returns an object containing title, choices. */
   function parseChoices(label) {
     var raw = String(label || '');
-    var lines = raw.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var lines = raw.split(/\r?\n/).map(/** Trim the supplied value. */ function (l) { return l.trim(); }).filter(Boolean);
     if (lines.length < 2) return null;
     var choices = [];
     var title = lines[0].replace(/:\s*$/, '');
@@ -125,6 +132,7 @@
     return { title: title, choices: choices };
   }
 
+  /** Compute infer kind. */
   function inferKind(message, def, opts) {
     if (opts.kind) return opts.kind;
     if (opts.copy) return 'copy';
@@ -138,6 +146,7 @@
     return 'text';
   }
 
+  /** Compute el. Returns node. */
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -145,6 +154,7 @@
     return node;
   }
 
+  /** Compute trap tab. */
   function trapTab(overlay, event) {
     if (event.key !== 'Tab') return;
     var nodes = overlay.querySelectorAll('button, input, textarea, [href], [tabindex]:not([tabindex="-1"])');
@@ -165,10 +175,11 @@
     }
   }
 
+  /** Open config. Returns the result of enqueue. */
   function open(config) {
-    return enqueue(function () {
-      return whenReady().then(function () {
-        return new Promise(function (resolve) {
+    return enqueue(/** Complete enqueue; compute then. */ function () {
+      return whenReady().then(/** Create a new Promise. */ function () {
+        return new Promise(/** Connect completion and rejection for the open promise. */ function (resolve) {
           injectStyles();
           var previous = document.activeElement;
           var overlay = el('div', 'more-dialog-overlay');
@@ -192,7 +203,7 @@
           if (config.kind === 'choice') {
             var list = el('div', 'more-dialog-choices');
             list.setAttribute('role', 'listbox');
-            config.choices.forEach(function (choice, index) {
+            config.choices.forEach(/** Update selected, btn.type, btn.dataset.value from config.choices. */ function (choice, index) {
               var on = String(choice.value) === selected || (!selected && index === 0);
               if (on) selected = String(choice.value);
               var btn = el('button', 'more-dialog-choice' + (on ? ' is-selected' : ''));
@@ -204,7 +215,7 @@
               var lab = el('span', 'more-dialog-choice-label', choice.label);
               btn.appendChild(num);
               btn.appendChild(lab);
-              btn.addEventListener('click', function () {
+              btn.addEventListener('click', /** Handle click for btn; run list.querySelectorAll and all.n.classList.toggle. */ function () {
                 selected = btn.dataset.value;
                 var all = list.querySelectorAll('.more-dialog-choice');
                 var n;
@@ -214,7 +225,7 @@
                   all[n].setAttribute('aria-selected', hit ? 'true' : 'false');
                 }
               });
-              btn.addEventListener('dblclick', function () {
+              btn.addEventListener('dblclick', /** Handle dblclick for btn; run finish. */ function () {
                 selected = btn.dataset.value;
                 finish(selected);
               });
@@ -249,6 +260,7 @@
           overlay.appendChild(card);
 
           var settled = false;
+          /** Compute finish. */
           function finish(value) {
             if (settled) return;
             settled = true;
@@ -260,6 +272,7 @@
             resolve(value);
           }
 
+          /** Compute submit. */
           function submit() {
             if (config.kind === 'alert') {
               finish(true);
@@ -279,11 +292,12 @@
               return;
             }
             if (config.kind === 'copy' && global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
-              global.navigator.clipboard.writeText(val).catch(function () {});
+              global.navigator.clipboard.writeText(val).catch(/** Ignore this rejected optional operation. */ function () {});
             }
             finish(val);
           }
 
+          /** Handle key. */
           function onKey(event) {
             if (event.key === 'Escape') {
               event.preventDefault();
@@ -300,11 +314,11 @@
             trapTab(overlay, event);
           }
 
-          if (cancelBtn) cancelBtn.addEventListener('click', function () {
+          if (cancelBtn) cancelBtn.addEventListener('click', /** Handle click for cancelBtn; run finish. */ function () {
             finish(config.kind === 'confirm' ? false : null);
           });
           okBtn.addEventListener('click', submit);
-          overlay.addEventListener('click', function (event) {
+          overlay.addEventListener('click', /** Handle click for overlay; run finish. */ function (event) {
             if (event.target !== overlay) return;
             finish(config.kind === 'alert' ? true : (config.kind === 'confirm' ? false : null));
           });
@@ -325,6 +339,7 @@
     });
   }
 
+  /** Compute alert dialog. Returns the result of open.then. */
   function alertDialog(message, opts) {
     opts = opts || {};
     var parts = splitMessage(message, opts.title || 'Notice');
@@ -338,9 +353,10 @@
       body: body,
       confirmLabel: opts.confirmLabel || 'OK',
       danger: !!opts.danger
-    }).then(function () {});
+    }).then(/** Continue the alert dialog workflow after completion. */ function () {});
   }
 
+  /** Confirm dialog. Returns the result of open.then. */
   function confirmDialog(message, opts) {
     opts = opts || {};
     var parts = splitMessage(message, opts.title || 'Confirm');
@@ -359,9 +375,10 @@
       confirmLabel: opts.confirmLabel || inferConfirmLabel(title, 'confirm'),
       cancelLabel: opts.cancelLabel || 'Cancel',
       danger: danger
-    }).then(function (value) { return value === true; });
+    }).then(/** Check value against true. */ function (value) { return value === true; });
   }
 
+  /** Prompt for dialog. Returns the result of open.then. */
   function promptDialog(message, def, opts) {
     if (def && typeof def === 'object') {
       opts = def;
@@ -388,7 +405,7 @@
       cancelLabel: opts.cancelLabel || 'Cancel',
       required: !!opts.required,
       danger: !!opts.danger
-    }).then(function (value) {
+    }).then(/** Choose the value for the matching condition. */ function (value) {
       if (kind === 'confirm') return value;
       return value == null ? null : String(value);
     });

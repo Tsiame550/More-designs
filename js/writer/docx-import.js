@@ -1,15 +1,18 @@
 /**
  * writer/docx-import.js — Mammoth DOCX → Writer blocks (tables, images, basic styles).
  */
-const WriterDocxImport = (() => {
+const WriterDocxImport = (/** Initialize the docx import module in its private scope. */ () => {
   'use strict';
 
+  /** Compute text of. Returns the result of replace.trim. */
   function textOf(node) {
     return (node && (node.textContent || '') || '').replace(/\s+/g, ' ').trim();
   }
 
+  /** Compute marks from node. Returns an object containing text, marks. */
   function marksFromNode(node) {
     const marks = []; let text = '';
+    /** Walk inline. */
     function walkInline(n, active = {}) {
       if (n.nodeType === 3) {
         const chunk = String(n.nodeValue || '').replace(/\r\n?/g, '\n').replace(/[ \t\f\v]+/g, ' ');
@@ -26,18 +29,19 @@ const WriterDocxImport = (() => {
       if (tag === 'code') next.code = true;
       if (tag === 'a' && n.getAttribute('href')) next.href = n.getAttribute('href');
       if (tag === 'br') { text += '\n'; return; }
-      Array.prototype.forEach.call(n.childNodes || [], c => walkInline(c, next));
+      Array.prototype.forEach.call(n.childNodes || [], /** Complete Array.prototype.forEach.call; walk inline. */ c => walkInline(c, next));
     }
-    Array.prototype.forEach.call(node.childNodes || [], c => walkInline(c));
+    Array.prototype.forEach.call(node.childNodes || [], /** Complete Array.prototype.forEach.call; walk inline. */ c => walkInline(c));
     const leading = (text.match(/^\s*/) || [''])[0].length, result = text.trim();
-    return { text: result, marks: mergeMarks(marks.map(m => ({ ...m, from: m.from - leading, to: m.to - leading })), result) };
+    return { text: result, marks: mergeMarks(marks.map(/** Build a result with from, to. */ m => ({ ...m, from: m.from - leading, to: m.to - leading })), result) };
   }
 
+  /** Merge marks. Returns a derived array. */
   function mergeMarks(marks, text) {
     const len = text.length;
-    return (marks || []).filter(function (m) {
+    return (marks || []).filter(/** Complete filter. */ function (m) {
       return m && m.to > Math.max(0, m.from) && m.from < len;
-    }).map(function (m) {
+    }).map(/** Compute assign. */ function (m) {
       return Object.assign({}, m, {
         from: Math.max(0, m.from),
         to: Math.min(len, m.to),
@@ -45,6 +49,7 @@ const WriterDocxImport = (() => {
     });
   }
 
+  /** Compute blocks from html. Returns blocks. */
   function blocksFromHtml(html) {
     const blocks = [];
     if (typeof document === 'undefined') {
@@ -56,6 +61,7 @@ const WriterDocxImport = (() => {
     return blocks;
   }
 
+  /** Compute blocks from html node. Returns a derived array. */
   function blocksFromHtmlNode(root, htmlFallback) {
     // Node / test path without DOM: strip tags lightly, keep table rows if present
     const html = String(htmlFallback || '');
@@ -90,16 +96,17 @@ const WriterDocxImport = (() => {
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]+>/g, '')
       .split(/\n+/)
-      .map(function (s) { return s.replace(/\s+/g, ' ').trim(); })
+      .map(/** Trim the supplied value. */ function (s) { return s.replace(/\s+/g, ' ').trim(); })
       .filter(Boolean);
     if (!plain.length) return [{ type: 'paragraph', text: '', styleId: 'normal', marks: [] }];
-    return plain.map(function (t) {
+    return plain.map(/** Build a result with type, text, styleId, marks. */ function (t) {
       return { type: 'paragraph', text: t, styleId: 'normal', marks: [] };
     });
   }
 
+  /** Walk root and blocks and input. */
   function walk(root, blocks, listDepth = 0) {
-    Array.prototype.forEach.call(root.childNodes || [], function (node) {
+    Array.prototype.forEach.call(root.childNodes || [], /** Complete Array.prototype.forEach.call; run node.tagName.toLowerCase and walk. */ function (node) {
       if (node.nodeType !== 1) return;
       const tag = node.tagName.toLowerCase();
       if (tag === 'hr') { blocks.push({ type: 'pageBreak' }); return; }
@@ -136,9 +143,9 @@ const WriterDocxImport = (() => {
       }
       if (tag === 'ul' || tag === 'ol') {
         const ordered = tag === 'ol';
-        Array.prototype.forEach.call(node.children || [], function (li) {
+        Array.prototype.forEach.call(node.children || [], /** Complete Array.prototype.forEach.call; run li.tagName.toLowerCase and li.cloneNode. */ function (li) {
           if (li.tagName && li.tagName.toLowerCase() === 'li') {
-            const own = li.cloneNode(true); for (const nested of [...own.children].filter(n => /^(ul|ol)$/i.test(n.tagName))) nested.remove();
+            const own = li.cloneNode(true); for (const nested of [...own.children].filter(/** Test the text against this pattern. */ n => /^(ul|ol)$/i.test(n.tagName))) nested.remove();
             const inline = marksFromNode(own);
             if (inline.text) {
               blocks.push({
@@ -149,16 +156,16 @@ const WriterDocxImport = (() => {
                 marks: inline.marks,
               });
             }
-            for (const nested of [...li.children].filter(n => /^(ul|ol)$/i.test(n.tagName))) walk({ childNodes: [nested] }, blocks, listDepth + 1);
+            for (const nested of [...li.children].filter(/** Test the text against this pattern. */ n => /^(ul|ol)$/i.test(n.tagName))) walk({ childNodes: [nested] }, blocks, listDepth + 1);
           }
         });
         return;
       }
       if (tag === 'table') {
         const rows = [];
-        Array.prototype.forEach.call(node.querySelectorAll('tr'), function (tr) {
+        Array.prototype.forEach.call(node.querySelectorAll('tr'), /** Complete Array.prototype.forEach.call. */ function (tr) {
           const cells = [];
-          Array.prototype.forEach.call(tr.children || [], function (td) {
+          Array.prototype.forEach.call(tr.children || [], /** Complete Array.prototype.forEach.call; run test and marksFromNode. */ function (td) {
             if (td.tagName && /^(td|th)$/i.test(td.tagName)) {
               const inline = marksFromNode(td);
               cells.push({ text: inline.text, marks: inline.marks });
@@ -167,8 +174,8 @@ const WriterDocxImport = (() => {
           if (cells.length) rows.push(cells);
         });
         if (rows.length) {
-          const cols = rows.reduce(function (n, r) { return Math.max(n, r.length); }, 0);
-          rows.forEach(function (r) {
+          const cols = rows.reduce(/** Compute max. */ function (n, r) { return Math.max(n, r.length); }, 0);
+          rows.forEach(/** Collect this entry in r. */ function (r) {
             while (r.length < cols) r.push({ text: '', marks: [] });
           });
           blocks.push({
@@ -201,9 +208,10 @@ const WriterDocxImport = (() => {
     });
   }
 
+  /** Compute assign ids. Returns the result of map. */
   function assignIds(blocks) {
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
-    return (blocks || []).map(function (b) {
+    return (blocks || []).map(/** Compute assign. */ function (b) {
       if (b.id) return b;
       if (M && b.type === 'heading' && M.headingBlock) {
         const h = M.headingBlock(b.level || 1, b.text || '');
@@ -220,8 +228,8 @@ const WriterDocxImport = (() => {
         const r = rows.length || 2;
         const c = (rows[0] && rows[0].length) || 2;
         const tbl = M.tableBlock(r, c, { headerRow: !!b.headerRow, borders: b.borders || 'all' });
-        rows.forEach(function (row, ri) {
-          row.forEach(function (cell, ci) {
+        rows.forEach(/** Visit each entry while preparing assign ids. */ function (row, ri) {
+          row.forEach(/** Update tbl.rows.ri.ci.text, tbl.rows.ri.ci.marks from row. */ function (cell, ci) {
             if (tbl.rows[ri] && tbl.rows[ri][ci]) {
               tbl.rows[ri][ci].text = cell.text || '';
               tbl.rows[ri][ci].marks = cell.marks || [];
@@ -244,6 +252,7 @@ const WriterDocxImport = (() => {
     });
   }
 
+  /** Convert to document. Returns doc. */
   function toDocument(html, opts) {
     opts = opts || {};
     const raw = blocksFromHtml(html);
@@ -266,6 +275,7 @@ const WriterDocxImport = (() => {
     return doc;
   }
 
+  /** Compute mammoth api. */
   function mammothApi() {
     if (typeof mammoth !== 'undefined') return mammoth;
     if (typeof globalThis !== 'undefined' && globalThis.mammoth) return globalThis.mammoth;
@@ -276,6 +286,7 @@ const WriterDocxImport = (() => {
     }
   }
 
+  /** Convert from array buffer. Returns the result of api.convertToHtml.then. */
   function fromArrayBuffer(buffer, opts) {
     opts = opts || {};
     const api = mammothApi();
@@ -310,20 +321,20 @@ const WriterDocxImport = (() => {
     };
     if (opts.bookMode) convertOpts.styleMap.unshift("p[style-name='Title'] => p.book-title:fresh", 'u => u', 'strike => s', "br[type='page'] => hr:fresh");
     if (api.images && api.images.imgElement) {
-      convertOpts.convertImage = api.images.imgElement(function (image) {
-        return image.read('base64').then(function (imageBuffer) {
+      convertOpts.convertImage = api.images.imgElement(/** Complete api.images.imgElement; compute then. */ function (image) {
+        return image.read('base64').then(/** Build a result with src. */ function (imageBuffer) {
           return {
             src: 'data:' + image.contentType + ';base64,' + imageBuffer,
           };
         });
       });
     }
-    return api.convertToHtml(input, convertOpts).then(function (result) {
+    return api.convertToHtml(input, convertOpts).then(/** Build a result with doc, messages, warnings. */ function (result) {
       const doc = toDocument(result.value || '', opts);
       return {
         doc: doc,
         messages: result.messages || [],
-        warnings: (result.messages || []).map(function (m) { return m.message; }),
+        warnings: (result.messages || []).map(/** Select m.message. */ function (m) { return m.message; }),
       };
     });
   }

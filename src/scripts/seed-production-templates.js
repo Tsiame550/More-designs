@@ -18,10 +18,12 @@ const { getProductionTemplates } = require('../data/production-template-kit');
 
 const PREVIEW_DIR = path.resolve(__dirname, '../../template-previews');
 
+/** Read the current time for seed production templates. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/** Compute preview svg. */
 function previewSvg(title, accent, accent2) {
   const a2 = accent2 || accent;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
@@ -61,6 +63,7 @@ const PREVIEW_SPECS = [
   { file: 'launchpad.svg', title: 'Launchpad — Product Waitlist', accent: '#4F46E5', accent2: '#6366F1' },
 ];
 
+/** Write preview assets. Accesses filesystem data. */
 function writePreviewAssets() {
   if (!fs.existsSync(PREVIEW_DIR)) fs.mkdirSync(PREVIEW_DIR, { recursive: true });
   for (const spec of PREVIEW_SPECS) {
@@ -77,6 +80,7 @@ function writePreviewAssets() {
   }
 }
 
+/** Seed the supplied value. Accesses database state. */
 async function seed() {
   const force = process.argv.includes('--force');
   const noPurge = process.argv.includes('--no-purge');
@@ -135,7 +139,7 @@ async function seed() {
   process.exit(0);
 }
 
-seed().catch(function (err) {
+seed().catch(/** Handle a rejected seed production templates operation; run process.exit. */ function (err) {
   console.error('[seed] Failed:', err.message);
   process.exit(1);
 });

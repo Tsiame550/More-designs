@@ -29,15 +29,18 @@ const {
 
 const router = express.Router();
 
+/** Read the current time for admin content. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute share url. */
 function shareUrl(token) {
   const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
   return `${base}/shared/${token}`;
 }
 
+/** Compute share active. */
 function shareActive(share) {
   if (share.expires_at) {
     const expired = new Date(share.expires_at.replace(' ', 'T') + 'Z') < new Date();
@@ -48,7 +51,7 @@ function shareActive(share) {
 
 // ── GET /admin/content/files ──────────────────────────────────────────────────
 
-router.get('/files', async (req, res) => {
+router.get('/files', /** Handle GET /files requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     const owner = (req.query.owner || '').trim();
@@ -91,8 +94,8 @@ router.get('/files', async (req, res) => {
     sql += ` ORDER BY ${sortCol} ${order} LIMIT 300`;
 
     const rows = await db.all(sql, params);
-    const metaMap = await loadCanvasMetaMap(rows.map(r => r.id));
-    const files = await Promise.all(rows.map(async function (r) {
+    const metaMap = await loadCanvasMetaMap(rows.map(/** Select r.id. */ r => r.id));
+    const files = await Promise.all(rows.map(/** Format file row. */ async function (r) {
       return formatFileRow(r, {
         canvas_bytes: await getCanvasSizeBytes(r.id, metaMap),
         canvas_missing: !(await canvasExists(r.id, metaMap)),
@@ -103,7 +106,7 @@ router.get('/files', async (req, res) => {
       const minB = req.query.min_bytes ? parseInt(req.query.min_bytes, 10) : 0;
       const maxB = req.query.max_bytes ? parseInt(req.query.max_bytes, 10) : Infinity;
       return res.json({
-        files: files.filter(f => f.canvas_bytes >= minB && f.canvas_bytes <= maxB),
+        files: files.filter(/** Complete files.filter. */ f => f.canvas_bytes >= minB && f.canvas_bytes <= maxB),
       });
     }
 
@@ -115,7 +118,7 @@ router.get('/files', async (req, res) => {
 
 // ── GET /admin/content/orphans ────────────────────────────────────────────────
 
-router.get('/orphans', async (_req, res) => {
+router.get('/orphans', /** Handle GET /orphans requests. Writes the HTTP response. */ async (_req, res) => {
   try {
     const data = await scanOrphans();
     res.json(data);
@@ -126,11 +129,11 @@ router.get('/orphans', async (_req, res) => {
 
 // ── POST /admin/content/orphans/cleanup ───────────────────────────────────────
 
-router.post('/orphans/cleanup', requireOwnerOnly, async (req, res) => {
+router.post('/orphans/cleanup', requireOwnerOnly, /** Handle POST /orphans/cleanup requests. Accesses database state and accesses filesystem data and writes the HTTP response. */ async (req, res) => {
   const { kinds } = req.body || {};
   const allowed = new Set(['missing_canvas', 'disk_only', 'broken_team_links', 'missing_asset_files']);
   const selected = Array.isArray(kinds) && kinds.length
-    ? kinds.filter(k => allowed.has(k))
+    ? kinds.filter(/** Check membership in allowed. */ k => allowed.has(k))
     : ['missing_canvas', 'disk_only', 'broken_team_links', 'missing_asset_files'];
 
   try {
@@ -176,7 +179,7 @@ router.post('/orphans/cleanup', requireOwnerOnly, async (req, res) => {
 
 // ── GET /admin/content/assets ─────────────────────────────────────────────────
 
-router.get('/assets', async (req, res) => {
+router.get('/assets', /** Handle GET /assets requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     let sql = `
@@ -193,7 +196,7 @@ router.get('/assets', async (req, res) => {
     sql += ` ORDER BY a.created_at DESC LIMIT 500`;
     const rows = await db.all(sql, params);
     res.json({
-      assets: rows.map(a => ({
+      assets: rows.map(/** Build a result with size_label, file_missing. */ a => ({
         ...a,
         size_label: formatBytes(a.size),
         file_missing: !require('../lib/contentAdmin').assetFileExists(a.filename),
@@ -206,7 +209,7 @@ router.get('/assets', async (req, res) => {
 
 // ── GET /admin/content/assets/duplicates ──────────────────────────────────────
 
-router.get('/assets/duplicates', async (_req, res) => {
+router.get('/assets/duplicates', /** Handle GET /assets/duplicates requests. Writes the HTTP response. */ async (_req, res) => {
   try {
     const duplicates = await findDuplicateAssets();
     res.json({ duplicates });
@@ -217,7 +220,7 @@ router.get('/assets/duplicates', async (_req, res) => {
 
 // ── POST /admin/content/assets/purge-unused ───────────────────────────────────
 
-router.post('/assets/purge-unused', requireOwnerOnly, async (req, res) => {
+router.post('/assets/purge-unused', requireOwnerOnly, /** Handle POST /assets/purge-unused requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const dryRun = !!(req.body && req.body.dry_run);
   try {
     const unused = await findUnusedAssets();
@@ -239,7 +242,7 @@ router.post('/assets/purge-unused', requireOwnerOnly, async (req, res) => {
 
 // ── GET /admin/content/shares ─────────────────────────────────────────────────
 
-router.get('/shares', async (req, res) => {
+router.get('/shares', /** Handle GET /shares requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     const activeOnly = req.query.active !== '0' && req.query.active !== 'false';
@@ -260,7 +263,7 @@ router.get('/shares', async (req, res) => {
     sql += ` ORDER BY s.created_at DESC LIMIT 500`;
 
     const rows = await db.all(sql, params);
-    let shares = rows.map(s => ({
+    let shares = rows.map(/** Build a result with id, file_id, file_name, owner_email, token, role. */ s => ({
       id: s.id,
       file_id: s.file_id,
       file_name: s.file_name,
@@ -276,7 +279,7 @@ router.get('/shares', async (req, res) => {
       file_flagged: !!s.file_flagged,
     }));
 
-    if (activeOnly) shares = shares.filter(s => s.active);
+    if (activeOnly) shares = shares.filter(/** Select s.active. */ s => s.active);
 
     res.json({ shares });
   } catch (err) {
@@ -286,7 +289,7 @@ router.get('/shares', async (req, res) => {
 
 // ── PATCH /admin/content/shares/:id ─────────────────────────────────────────
 
-router.patch('/shares/:id', async (req, res) => {
+router.patch('/shares/:id', /** Handle PATCH /shares/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { role, expires_at } = req.body || {};
   if (role !== undefined && !['viewer', 'editor', 'commenter', 'suggester'].includes(role)) {
     return res.status(400).json({ error: 'role must be viewer, commenter, suggester, or editor' });
@@ -322,7 +325,7 @@ router.patch('/shares/:id', async (req, res) => {
 
 // ── DELETE /admin/content/shares/:id ──────────────────────────────────────────
 
-router.delete('/shares/:id', async (req, res) => {
+router.delete('/shares/:id', /** Handle DELETE /shares/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const share = await db.get(`SELECT id FROM shares WHERE id = ?`, [req.params.id]);
     if (!share) return res.status(404).json({ error: 'Share not found' });
@@ -335,7 +338,7 @@ router.delete('/shares/:id', async (req, res) => {
 
 // ── GET /admin/content/comments ─────────────────────────────────────────────────
 
-router.get('/comments', async (req, res) => {
+router.get('/comments', /** Handle GET /comments requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     const resolved = req.query.resolved;
@@ -362,7 +365,7 @@ router.get('/comments', async (req, res) => {
 
     const rows = await db.all(sql, params);
     res.json({
-      comments: rows.map(c => ({
+      comments: rows.map(/** Build a result with id, file_id, file_name, author_id, author_name, author_email. */ c => ({
         id: c.id,
         file_id: c.file_id,
         file_name: c.file_name,
@@ -383,7 +386,7 @@ router.get('/comments', async (req, res) => {
 
 // ── PATCH /admin/content/comments/:id ─────────────────────────────────────────
 
-router.patch('/comments/:id', async (req, res) => {
+router.patch('/comments/:id', /** Handle PATCH /comments/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { resolved, content } = req.body || {};
   try {
     const comment = await db.get(`SELECT * FROM comments WHERE id = ?`, [req.params.id]);
@@ -417,7 +420,7 @@ router.patch('/comments/:id', async (req, res) => {
 
 // ── DELETE /admin/content/comments/:id ────────────────────────────────────────
 
-router.delete('/comments/:id', async (req, res) => {
+router.delete('/comments/:id', /** Handle DELETE /comments/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const comment = await db.get(`SELECT id FROM comments WHERE id = ?`, [req.params.id]);
     if (!comment) return res.status(404).json({ error: 'Comment not found' });
@@ -433,7 +436,7 @@ router.delete('/comments/:id', async (req, res) => {
 const CREATION_STATUSES = ['pending', 'published', 'rejected', 'removed'];
 
 // GET /admin/content/creations?q=&status=&author=
-router.get('/creations', async (req, res) => {
+router.get('/creations', /** Handle GET /creations requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     const status = (req.query.status || '').trim();
@@ -468,7 +471,7 @@ router.get('/creations', async (req, res) => {
 
     const rows = await db.all(sql, params);
     res.json({
-      creations: rows.map(c => ({
+      creations: rows.map(/** Build a result with author_username, removed. */ c => ({
         ...c,
         author_username: c.author_username || null,
         removed: c.status === 'removed',
@@ -480,7 +483,7 @@ router.get('/creations', async (req, res) => {
 });
 
 // PATCH /admin/content/creations/comments/:id — hide/unhide a community comment
-router.patch('/creations/comments/:id', async (req, res) => {
+router.patch('/creations/comments/:id', /** Handle PATCH /creations/comments/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { hidden } = req.body || {};
   if (hidden === undefined) return res.status(400).json({ error: 'hidden is required' });
 
@@ -510,7 +513,7 @@ router.patch('/creations/comments/:id', async (req, res) => {
 });
 
 // PATCH /admin/content/creations/:id — soft-remove / restore / relist
-router.patch('/creations/:id', async (req, res) => {
+router.patch('/creations/:id', /** Handle PATCH /creations/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { status, visibility } = req.body || {};
   if (status === undefined && visibility === undefined) {
     return res.status(400).json({ error: 'No fields to update' });
@@ -547,7 +550,7 @@ router.patch('/creations/:id', async (req, res) => {
 
 // ── GET /admin/content/export ─────────────────────────────────────────────────
 
-router.get('/export', requireOwnerOnly, async (req, res) => {
+router.get('/export', requireOwnerOnly, /** Handle GET /export requests. Writes the HTTP response. */ async (req, res) => {
   const userId = (req.query.user_id || '').trim();
   if (!userId) return res.status(400).json({ error: 'user_id query parameter required' });
 
@@ -562,7 +565,7 @@ router.get('/export', requireOwnerOnly, async (req, res) => {
 
 // ── GET /admin/content/files/:id/versions ─────────────────────────────────────
 
-router.get('/files/:id/versions', async (req, res) => {
+router.get('/files/:id/versions', /** Handle GET /files/:id/versions requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (['orphans', 'assets', 'shares', 'comments', 'export', 'creations'].includes(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -579,7 +582,7 @@ router.get('/files/:id/versions', async (req, res) => {
 
     res.json({
       file: { id: file.id, name: file.name },
-      versions: versions.map(v => ({
+      versions: versions.map(/** Build a result with id, label, description, created_by, author_name, author_email. Accesses filesystem data. */ v => ({
         id: v.id,
         label: v.label || null,
         description: v.description || null,
@@ -598,7 +601,7 @@ router.get('/files/:id/versions', async (req, res) => {
 
 // ── GET /admin/content/files/:id/versions/:vId ────────────────────────────────
 
-router.get('/files/:id/versions/:vId', async (req, res) => {
+router.get('/files/:id/versions/:vId', /** Handle GET /files/:id/versions/:vId requests. Accesses database state and accesses filesystem data and writes the HTTP response. */ async (req, res) => {
   try {
     const version = await db.get(`
       SELECT v.*, u.name AS author_name, u.email AS author_email
@@ -634,7 +637,7 @@ router.get('/files/:id/versions/:vId', async (req, res) => {
 
 // ── GET /admin/content/files/:id ──────────────────────────────────────────────
 
-router.get('/files/:id', async (req, res) => {
+router.get('/files/:id', /** Handle GET /files/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (['orphans', 'assets', 'shares', 'comments', 'export', 'creations'].includes(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -662,7 +665,7 @@ router.get('/files/:id', async (req, res) => {
         comment_count: comments[0]?.n || 0,
         version_count: versions[0]?.n || 0,
       }),
-      shares: shares.map(s => ({
+      shares: shares.map(/** Build a result with id, role, token, url, created_at, expires_at. */ s => ({
         id: s.id, role: s.role, token: s.token, url: shareUrl(s.token),
         created_at: s.created_at, expires_at: s.expires_at, active: shareActive(s),
       })),
@@ -675,7 +678,7 @@ router.get('/files/:id', async (req, res) => {
 
 // ── PATCH /admin/content/files/:id ────────────────────────────────────────────
 
-router.patch('/files/:id', async (req, res) => {
+router.patch('/files/:id', /** Handle PATCH /files/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const file = await db.get(`SELECT id FROM files WHERE id = ?`, [req.params.id]);
     if (!file) return res.status(404).json({ error: 'File not found' });
@@ -705,7 +708,7 @@ router.patch('/files/:id', async (req, res) => {
 
 // ── DELETE /admin/content/files/:id ─────────────────────────────────────────────
 
-router.delete('/files/:id', requireOwnerOnly, async (req, res) => {
+router.delete('/files/:id', requireOwnerOnly, /** Handle DELETE /files/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const file = await db.get(`SELECT id FROM files WHERE id = ?`, [req.params.id]);
     if (!file) return res.status(404).json({ error: 'File not found' });

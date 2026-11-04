@@ -16,19 +16,22 @@ const saved = {
   CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
 };
 
+/** Set env. */
 function setEnv(map) {
-  Object.keys(map).forEach(function (key) {
+  Object.keys(map).forEach(/** Update process.env.key from Object.keys. */ function (key) {
     if (map[key] == null) delete process.env[key];
     else process.env[key] = map[key];
   });
 }
 
+/** Restore the supplied value. */
 function restore() {
   setEnv(saved);
 }
 
 let failed = 0;
 
+/** Test name and fn. */
 function test(name, fn) {
   try {
     fn();
@@ -41,7 +44,7 @@ function test(name, fn) {
 
 console.log('\nAI router:\n');
 
-test('Gemini mapping keeps system + image parts', function () {
+test('Gemini mapping keeps system + image parts', /** Verify Gemini mapping keeps system + image parts. */ function () {
   const mapped = router.mapGemini('You are a designer.', [{
     role: 'user',
     content: [
@@ -55,13 +58,13 @@ test('Gemini mapping keeps system + image parts', function () {
   assert.strictEqual(mapped.body.contents[0].parts[1].inline_data.data, 'abc');
 });
 
-test('textFromGemini reads candidates', function () {
+test('textFromGemini reads candidates', /** Verify textFromGemini reads candidates. */ function () {
   assert.strictEqual(router.textFromGemini({
     candidates: [{ content: { parts: [{ text: 'hello' }] } }],
   }), 'hello');
 });
 
-test('provider chain defaults to Gemini then Cloudflare despite existing Groq key', function () {
+test('provider chain defaults to Gemini then Cloudflare despite existing Groq key', /** Verify provider chain defaults to Gemini then Cloudflare despite existing Groq key. */ function () {
   setEnv({
     AI_ENABLE_GROQ: '0',
     GEMINI_API_KEY: 'g',
@@ -81,7 +84,7 @@ test('provider chain defaults to Gemini then Cloudflare despite existing Groq ke
   delete require.cache[require.resolve('../src/lib/cloudflareAi')];
 });
 
-test('missing Gemini uses Cloudflare and ignores disabled Groq', function () {
+test('missing Gemini uses Cloudflare and ignores disabled Groq', /** Verify missing Gemini uses Cloudflare and ignores disabled Groq. */ function () {
   setEnv({
     AI_ENABLE_GROQ: '0',
     GEMINI_API_KEY: '',

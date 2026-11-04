@@ -33,37 +33,38 @@ assert(scripts.includes('js/local-store.js'), 'editor-scripts lists local-store'
 assert(scripts.includes('js/image-optimize.js'), 'editor-scripts lists image-optimize');
 
 // ── Optimize with stub canvas (node) ─────────────────────────────
+/** Load optimize. Returns image optimize from sandbox. */
 function loadOptimize() {
   class FakeCanvas {
-    constructor() { this.width = 0; this.height = 0; }
-    getContext() {
+    /** Function Object() { [native code] } the supplied value. */ constructor() { this.width = 0; this.height = 0; }
+    /** Read context. Returns an object containing drawImage. */ getContext() {
       return {
-        drawImage() {},
+        /** Draw image. */ drawImage() {},
       };
     }
-    toDataURL(mime) {
+    /** Convert to data url. */ toDataURL(mime) {
       // Tiny fake payload
       if (mime === 'image/webp') return 'data:image/webp;base64,AAAA';
       return 'data:image/jpeg;base64,AAAA';
     }
   }
   class FakeImage {
-    constructor() {
+    /** Function Object() { [native code] } the supplied value. */ constructor() {
       this.naturalWidth = 4000;
       this.naturalHeight = 3000;
       this.width = 4000;
       this.height = 3000;
     }
-    set src(v) {
+    /** Compute src. */ set src(v) {
       this._src = v;
-      setTimeout(() => this.onload && this.onload(), 0);
+      setTimeout(/** Defer this.onload until this scheduled callback. */ () => this.onload && this.onload(), 0);
     }
-    get src() { return this._src; }
+    /** Compute src. Returns src from this. */ get src() { return this._src; }
   }
   class FakeFileReader {
-    readAsDataURL() {
+    /** Read as data url. */ readAsDataURL() {
       const self = this;
-      setTimeout(() => {
+      setTimeout(/** Defer repeat and self.onload until this scheduled callback. */ () => {
         self.result = 'data:image/jpeg;base64,' + 'A'.repeat(8000);
         if (self.onload) self.onload({ target: self });
       }, 0);
@@ -74,7 +75,7 @@ function loadOptimize() {
     setTimeout,
     clearTimeout,
     document: {
-      createElement(tag) {
+      /** Create element. Returns an object. */ createElement(tag) {
         if (tag === 'canvas') return new FakeCanvas();
         return {};
       },
@@ -88,7 +89,7 @@ function loadOptimize() {
   return sandbox.ImageOptimize;
 }
 
-(async () => {
+(/** Initialize the test image autosave module in its private scope. */ async () => {
   const IO = loadOptimize();
 
   // Drive decode via data-URL string (avoids FileReader quirks in vm)
@@ -103,7 +104,7 @@ function loadOptimize() {
   assert.ok(svg.skipped, 'svg skipped');
 
   console.log('test-image-autosave: ok');
-})().catch(err => {
+})().catch(/** Handle a rejected test image autosave operation; run process.exit. */ err => {
   console.error(err);
   process.exit(1);
 });

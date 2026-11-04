@@ -12,7 +12,7 @@
  *   - Press Escape to exit comment mode / close thread
  */
 
-const Comments = (() => {
+const Comments = (/** Initialize the comments module in its private scope. */ () => {
 
   const STORE_KEY   = 'more_comments';
   let   _active     = false;   // comment mode on/off
@@ -22,25 +22,30 @@ const Comments = (() => {
 
   // ── Cloud vs local ────────────────────────────────────────────────────────
 
+  /** Compute api. Returns the value selected by the condition. */
   function _api() {
     return (typeof API !== 'undefined') ? API : (typeof moreAPI !== 'undefined' ? moreAPI : null);
   }
 
+  /** Read file id. */
   function _getFileId() {
     if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) return ApiBridge.fileId;
     return null;
   }
 
+  /** Compute use cloud. */
   function _useCloud() {
     const api = _api();
     return !!(api && api.comments && _getFileId() && localStorage.getItem('more_api_token'));
   }
 
+  /** Compute author name. */
   function _authorName(author) {
     if (!author) return 'User';
     return author.name || author.email || 'User';
   }
 
+  /** Compute api msg to local. Returns an object containing id, author, text, ts. */
   function _apiMsgToLocal(row) {
     return {
       id:     row.id,
@@ -50,9 +55,10 @@ const Comments = (() => {
     };
   }
 
+  /** Compute api to pin. Returns an object containing id, x, y, resolved, messages. */
   function _apiToPin(c) {
     const messages = [_apiMsgToLocal(c)];
-    (c.replies || []).forEach(r => messages.push(_apiMsgToLocal(r)));
+    (c.replies || []).forEach(/** Apply _apiMsgToLocal to this entry. */ r => messages.push(_apiMsgToLocal(r)));
     return {
       id:       c.id,
       x:        c.pin_x ?? 0,
@@ -64,14 +70,17 @@ const Comments = (() => {
 
   // ── Persistence ──────────────────────────────────────────────────────────
 
+  /** Load local. Returns an array. */
   function _loadLocal() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch(e) { return []; }
   }
 
+  /** Save local. Updates browser storage. */
   function _saveLocal(list) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch(e) {}
   }
 
+  /** Refresh pins. */
   async function _refreshPins() {
     if (_useCloud()) {
       try {
@@ -88,13 +97,16 @@ const Comments = (() => {
     renderAllPins();
   }
 
+  /** Load the supplied value. Returns pins. */
   function _load() { return _pins; }
 
+  /** Save list. */
   function _save(list) {
     _pins = list;
     if (!_useCloud()) _saveLocal(list);
   }
 
+  /** Compute my name now. */
   function _myNameNow() {
     if (window.Sync && typeof Sync.getMyName === 'function') return Sync.getMyName() || 'You';
     return _myName || 'You';
@@ -102,6 +114,7 @@ const Comments = (() => {
 
   // ── Mode toggle ───────────────────────────────────────────────────────────
 
+  /** Set mode. */
   function setMode(on) {
     _active = on;
     document.body.classList.toggle('comment-mode', on);
@@ -113,7 +126,9 @@ const Comments = (() => {
     }
   }
 
+  /** Toggle the supplied value. */
   function toggle() { setMode(!_active); }
+  /** Check whether active. Returns active. */
   function isActive() { return _active; }
 
   // ── Pin management ────────────────────────────────────────────────────────
@@ -131,9 +146,10 @@ const Comments = (() => {
     return id;
   }
 
+  /** Add message. */
   async function _addMessage(pinId, text) {
     const list = _load();
-    const pin  = list.find(p => p.id === pinId);
+    const pin  = list.find(/** Match p.id to pin id. */ p => p.id === pinId);
     if (!pin) return;
 
     if (_useCloud()) {
@@ -177,10 +193,11 @@ const Comments = (() => {
     _fireMentions(text);
   }
 
+  /** Compute fire mentions. */
   function _fireMentions(text) {
     const mentions = text.match(/@([A-Za-z0-9_]+)/g);
     if (mentions && window.Notifications) {
-      mentions.forEach(m => {
+      mentions.forEach(/** Apply name.toLowerCase and _myNameNow.toLowerCase to this entry. */ m => {
         const name = m.slice(1);
         if (name.toLowerCase() !== _myNameNow().toLowerCase()) {
           Notifications.mention(_myNameNow(), text);
@@ -189,9 +206,10 @@ const Comments = (() => {
     }
   }
 
+  /** Resolve pin. */
   async function _resolvePin(pinId, resolved) {
     const list = _load();
-    const pin  = list.find(p => p.id === pinId);
+    const pin  = list.find(/** Match p.id to pin id. */ p => p.id === pinId);
     if (!pin) return;
 
     if (_useCloud() && !String(pinId).startsWith('c-')) {
@@ -211,13 +229,14 @@ const Comments = (() => {
     if (typeof UI !== 'undefined') UI.showToast(resolved ? '✓ Comment resolved' : 'Comment reopened');
   }
 
+  /** Delete pin. */
   async function _deletePin(pinId) {
     if (_useCloud() && !String(pinId).startsWith('c-')) {
       try { await _api().comments.delete(_getFileId(), pinId); } catch (e) {
         console.warn('[Comments] Cloud delete failed', e.message);
       }
     }
-    _save(_load().filter(p => p.id !== pinId));
+    _save(_load().filter(/** Exclude matching p.id and pin id. */ p => p.id !== pinId));
     closeThread();
     renderAllPins();
     if (typeof UI !== 'undefined') UI.showToast('Comment deleted');
@@ -225,9 +244,10 @@ const Comments = (() => {
 
   // ── Render all pins on canvas ─────────────────────────────────────────────
 
+  /** Render all pins. */
   function renderAllPins() {
     // Remove existing pins from DOM
-    document.querySelectorAll('.comment-pin').forEach(n => n.remove());
+    document.querySelectorAll('.comment-pin').forEach(/** Apply n.remove to this entry. */ n => n.remove());
 
     const surface = document.getElementById('canvas-surface');
     if (!surface) return;
@@ -235,10 +255,10 @@ const Comments = (() => {
     const showPins    = _active || _getShowPinsSetting();
     const showResolved = _getShowResolvedSetting();
     const list        = _load();
-    let   visible     = list.filter(p => showResolved || !p.resolved);
+    let   visible     = list.filter(/** Reuse show resolved or exclude p.resolved. */ p => showResolved || !p.resolved);
     if (!showPins) visible = [];
 
-    visible.forEach((pin, idx) => {
+    visible.forEach(/** Update dom.className, dom.dataset.pinId, dom.title from visible. */ (pin, idx) => {
       const dom  = document.createElement('div');
       dom.className   = 'comment-pin' + (pin.resolved ? ' resolved' : '') + (pin.id === _openPinId ? ' active' : '');
       dom.dataset.pinId = pin.id;
@@ -250,15 +270,17 @@ const Comments = (() => {
       dom.style.cssText = `left:${pin.x / 100 * sw - 14}px;top:${pin.y / 100 * sh - 14}px;`;
 
       dom.innerHTML = `<span class="pin-number">${idx + 1}</span>`;
-      dom.addEventListener('click', e => { e.stopPropagation(); openThread(pin.id, dom); });
+      dom.addEventListener('click', /** Handle click for dom; run e.stopPropagation and openThread. */ e => { e.stopPropagation(); openThread(pin.id, dom); });
       surface.appendChild(dom);
     });
   }
 
+  /** Read show pins setting. */
   function _getShowPinsSetting() {
     try { return JSON.parse(localStorage.getItem('more_prefs') || '{}').commentPins !== false; } catch(e) { return true; }
   }
 
+  /** Read show resolved setting. Returns the value selected by the condition. */
   function _getShowResolvedSetting() {
     const el = document.getElementById('s-show-resolved');
     return el ? el.checked : false;
@@ -266,11 +288,12 @@ const Comments = (() => {
 
   // ── Thread popover ────────────────────────────────────────────────────────
 
+  /** Open thread. */
   function openThread(pinId, pinDom) {
     _openPinId = pinId;
 
     // Highlight active pin
-    document.querySelectorAll('.comment-pin').forEach(p => p.classList.toggle('active', p.dataset.pinId === pinId));
+    document.querySelectorAll('.comment-pin').forEach(/** Apply p.classList.toggle to this entry. */ p => p.classList.toggle('active', p.dataset.pinId === pinId));
 
     const thread = document.getElementById('comment-thread');
     if (!thread) return;
@@ -283,9 +306,10 @@ const Comments = (() => {
 
     // Focus the reply input
     const input = document.getElementById('comment-reply-input');
-    if (input) setTimeout(() => input.focus(), 60);
+    if (input) setTimeout(/** Defer input.focus until this scheduled callback. */ () => input.focus(), 60);
   }
 
+  /** Position thread. */
   function _positionThread(pinDom, threadEl) {
     if (!pinDom || !threadEl) return;
     const pr  = pinDom.getBoundingClientRect();
@@ -306,16 +330,18 @@ const Comments = (() => {
     threadEl.style.top  = top  + 'px';
   }
 
+  /** Close thread. */
   function closeThread() {
     _openPinId = null;
     const thread = document.getElementById('comment-thread');
     if (thread) thread.classList.remove('visible');
-    document.querySelectorAll('.comment-pin').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.comment-pin').forEach(/** Apply p.classList.remove to this entry. */ p => p.classList.remove('active'));
   }
 
+  /** Render thread. */
   function _renderThread(pinId) {
     const list = _load();
-    const pin  = list.find(p => p.id === pinId);
+    const pin  = list.find(/** Match p.id to pin id. */ p => p.id === pinId);
     if (!pin) { closeThread(); return; }
 
     const listEl    = document.getElementById('comment-thread-list');
@@ -335,8 +361,8 @@ const Comments = (() => {
       return;
     }
 
-    listEl.innerHTML = pin.messages.map(msg => {
-      const initials = (msg.author || 'You').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+    listEl.innerHTML = pin.messages.map(/** Build the formatted text. */ msg => {
+      const initials = (msg.author || 'You').split(' ').map(/** Select w. */ w => w[0]).join('').toUpperCase().slice(0, 2);
       const color    = _authorColor(msg.author);
       const time     = _fmtTime(msg.ts);
       const body     = _renderText(msg.text);
@@ -359,18 +385,19 @@ const Comments = (() => {
     listEl.scrollTop = listEl.scrollHeight;
   }
 
+  /** Delete msg. */
   function _deleteMsg(pinId, msgId) {
     const list = _load();
-    const pin  = list.find(p => p.id === pinId);
+    const pin  = list.find(/** Match p.id to pin id. */ p => p.id === pinId);
     if (!pin) return;
 
     if (_useCloud() && !String(msgId).startsWith('m-')) {
-      _api().comments.delete(_getFileId(), msgId).catch(e => {
+      _api().comments.delete(_getFileId(), msgId).catch(/** Handle a rejected delete msg operation. */ e => {
         console.warn('[Comments] Cloud message delete failed', e.message);
       });
     }
 
-    pin.messages = pin.messages.filter(m => m.id !== msgId);
+    pin.messages = pin.messages.filter(/** Exclude matching m.id and msg id. */ m => m.id !== msgId);
     if (!pin.messages.length) { _deletePin(pinId); return; }
     _save(list);
     renderAllPins();
@@ -379,16 +406,19 @@ const Comments = (() => {
 
   // ── Text helpers ──────────────────────────────────────────────────────────
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
+  /** Render text. Returns the transformed text. */
   function _renderText(text) {
     // Escape first, then highlight @mentions
     return _esc(text)
       .replace(/@([A-Za-z0-9_]+)/g, '<span style="color:var(--accent,#7c3aed);font-weight:600;">@$1</span>');
   }
 
+  /** Compute fmt time. Returns the result of d.toLocaleDateString. */
   function _fmtTime(ts) {
     const d   = new Date(ts);
     const now = Date.now();
@@ -399,6 +429,7 @@ const Comments = (() => {
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
 
+  /** Compute author color. Returns from colors. */
   function _authorColor(name) {
     const colors = ['#7c3aed','#2563eb','#0891b2','#059669','#d97706','#dc2626','#db2777','#7c3aed'];
     let hash = 0;
@@ -408,6 +439,7 @@ const Comments = (() => {
 
   // ── Canvas click handler ──────────────────────────────────────────────────
 
+  /** Handle canvas click. */
   function _onCanvasClick(e) {
     if (!_active) return;
     const surface = document.getElementById('canvas-surface');
@@ -432,6 +464,7 @@ const Comments = (() => {
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     // Wire comment mode button
     const modeBtn = document.getElementById('btn-comment-mode');
@@ -443,15 +476,15 @@ const Comments = (() => {
 
     // Thread close button
     const closeBtn = document.getElementById('comment-thread-close');
-    if (closeBtn) closeBtn.addEventListener('click', () => { closeThread(); if (_active) setMode(false); });
+    if (closeBtn) closeBtn.addEventListener('click', /** Handle click for closeBtn; run closeThread and setMode. */ () => { closeThread(); if (_active) setMode(false); });
 
     // Resolve button
     const resolveBtn = document.getElementById('comment-resolve-btn');
     if (resolveBtn) {
-      resolveBtn.addEventListener('click', () => {
+      resolveBtn.addEventListener('click', /** Handle click for resolveBtn; run _load and list.find. */ () => {
         if (!_openPinId) return;
         const list = _load();
-        const pin  = list.find(p => p.id === _openPinId);
+        const pin  = list.find(/** Match p.id to open pin id. */ p => p.id === _openPinId);
         if (pin) _resolvePin(_openPinId, !pin.resolved);
       });
     }
@@ -460,6 +493,7 @@ const Comments = (() => {
     const sendBtn  = document.getElementById('comment-reply-btn');
     const inputEl  = document.getElementById('comment-reply-input');
 
+    /** Send reply. */
     function _sendReply() {
       const text = inputEl?.value.trim();
       if (!text || !_openPinId) return;
@@ -469,14 +503,14 @@ const Comments = (() => {
 
     if (sendBtn)  sendBtn.addEventListener('click', _sendReply);
     if (inputEl) {
-      inputEl.addEventListener('keydown', e => {
+      inputEl.addEventListener('keydown', /** Handle keydown for inputEl; run e.preventDefault and _sendReply. */ e => {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); _sendReply(); }
         if (e.key === 'Escape') { closeThread(); if (_active) setMode(false); }
       });
     }
 
     // Keyboard: C to toggle, Escape to exit
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run setMode and toggle. */ e => {
       if (e.key === 'Escape' && _active) { setMode(false); return; }
       if (e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const tag = document.activeElement?.tagName;
@@ -486,7 +520,7 @@ const Comments = (() => {
     });
 
     // Click outside thread to close
-    document.addEventListener('click', e => {
+    document.addEventListener('click', /** Handle click for document; run document.getElementById and thread.contains. */ e => {
       if (!_openPinId) return;
       const thread = document.getElementById('comment-thread');
       if (thread && !thread.contains(e.target) && !e.target.closest('.comment-pin')) {
@@ -497,18 +531,18 @@ const Comments = (() => {
     // Settings toggles
     const showPinsChk    = document.getElementById('s-comment-pins');
     const showResolvedChk = document.getElementById('s-show-resolved');
-    if (showPinsChk)     showPinsChk.addEventListener('change',     () => renderAllPins());
-    if (showResolvedChk) showResolvedChk.addEventListener('change', () => renderAllPins());
+    if (showPinsChk)     showPinsChk.addEventListener('change',     /** Handle change for showPinsChk; run renderAllPins. */ () => renderAllPins());
+    if (showResolvedChk) showResolvedChk.addEventListener('change', /** Handle change for showResolvedChk; run renderAllPins. */ () => renderAllPins());
 
     // Re-render pins when canvas redraws
     if (window.State && State.on) {
-      State.on('elements', () => renderAllPins());
+      State.on('elements', /** Handle elements for State; run renderAllPins. */ () => renderAllPins());
     }
 
     // Cloud file ready / realtime comment events
-    window.addEventListener('more:cloud-file-ready', () => { _refreshPins(); });
+    window.addEventListener('more:cloud-file-ready', /** Handle more:cloud-file-ready for window; run _refreshPins. */ () => { _refreshPins(); });
     if (typeof Realtime !== 'undefined') {
-      const onCommentEvent = () => { _refreshPins(); };
+      const onCommentEvent = /** Handle comment event. */ () => { _refreshPins(); };
       Realtime.on('comment:new',      onCommentEvent);
       Realtime.on('comment:deleted',   onCommentEvent);
       Realtime.on('comment:resolved',  onCommentEvent);

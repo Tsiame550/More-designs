@@ -16,10 +16,12 @@ const spine = require('../lib/spine');
 const router = express.Router();
 router.use(requireAuth);
 
+/** Compute now iso. Returns the result of toISOString. */
 function nowIso() {
   return new Date().toISOString();
 }
 
+/** Read membership. Returns the result of db.get. Accesses database state. */
 async function getMembership(teamId, userId) {
   if (!teamId || !userId) return null;
   return db.get(
@@ -28,6 +30,7 @@ async function getMembership(teamId, userId) {
   );
 }
 
+/** Check whether access kit. */
 async function canAccessKit(row, userId) {
   if (!row) return false;
   if (row.owner_id === userId) return true;
@@ -35,6 +38,7 @@ async function canAccessKit(row, userId) {
   return !!(await getMembership(row.team_id, userId));
 }
 
+/** Check whether edit kit. */
 async function canEditKit(row, userId) {
   if (!row) return false;
   if (row.owner_id === userId) return true;
@@ -45,7 +49,7 @@ async function canEditKit(row, userId) {
 
 // ── Brand kits ───────────────────────────────────────────────────────────────
 
-router.get('/brand-kits', async (req, res) => {
+router.get('/brand-kits', /** Handle GET /brand-kits requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const teamId = req.query.teamId ? String(req.query.teamId) : null;
   const mineOnly = req.query.mine === '1' || req.query.mine === 'true';
 
@@ -78,7 +82,7 @@ router.get('/brand-kits', async (req, res) => {
   res.json({ kits: (rows || []).map(spine.formatBrandKitRow) });
 });
 
-router.get('/brand-kits/:id', async (req, res) => {
+router.get('/brand-kits/:id', /** Handle GET /brand-kits/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const row = await db.get(`SELECT * FROM brand_kits WHERE id = ?`, [req.params.id]);
   if (!(await canAccessKit(row, req.user.id))) {
     return res.status(404).json({ error: 'Brand kit not found' });
@@ -86,7 +90,7 @@ router.get('/brand-kits/:id', async (req, res) => {
   res.json({ kit: spine.formatBrandKitRow(row) });
 });
 
-router.post('/brand-kits', async (req, res) => {
+router.post('/brand-kits', /** Handle POST /brand-kits requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const body = req.body || {};
   const label = String(body.label || 'My brand').trim().slice(0, 120) || 'My brand';
   const colors = body.colors && typeof body.colors === 'object' ? body.colors : {};
@@ -121,7 +125,7 @@ router.post('/brand-kits', async (req, res) => {
   res.status(201).json({ kit: spine.formatBrandKitRow(row) });
 });
 
-router.patch('/brand-kits/:id', async (req, res) => {
+router.patch('/brand-kits/:id', /** Handle PATCH /brand-kits/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const row = await db.get(`SELECT * FROM brand_kits WHERE id = ?`, [req.params.id]);
   if (!(await canEditKit(row, req.user.id))) {
     return res.status(404).json({ error: 'Brand kit not found' });
@@ -172,7 +176,7 @@ router.patch('/brand-kits/:id', async (req, res) => {
   res.json({ kit: spine.formatBrandKitRow(next) });
 });
 
-router.delete('/brand-kits/:id', async (req, res) => {
+router.delete('/brand-kits/:id', /** Handle DELETE /brand-kits/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const row = await db.get(`SELECT * FROM brand_kits WHERE id = ?`, [req.params.id]);
   if (!(await canEditKit(row, req.user.id))) {
     return res.status(404).json({ error: 'Brand kit not found' });
@@ -187,7 +191,7 @@ router.delete('/brand-kits/:id', async (req, res) => {
 
 // ── Usage signals ────────────────────────────────────────────────────────────
 
-router.get('/signals', async (req, res) => {
+router.get('/signals', /** Handle GET /signals requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const type = String(req.query.type || 'color');
   if (!spine.SIGNAL_TYPES.has(type)) {
     return res.status(400).json({ error: 'Invalid signal type' });
@@ -199,7 +203,7 @@ router.get('/signals', async (req, res) => {
      ORDER BY last_used DESC LIMIT 80`,
     [req.user.id, type]
   );
-  const mapped = (rows || []).map(function (r) {
+  const mapped = (rows || []).map(/** Build a result with type, value, count, lastUsed, sources. */ function (r) {
     let sources = [];
     try { sources = JSON.parse(r.sources_json || '[]'); } catch (_) {}
     return {
@@ -213,7 +217,7 @@ router.get('/signals', async (req, res) => {
   res.json({ signals: spine.rankSignals(mapped, limit) });
 });
 
-router.post('/signals', async (req, res) => {
+router.post('/signals', /** Handle POST /signals requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const body = req.body || {};
   const type = String(body.type || '');
   if (!spine.SIGNAL_TYPES.has(type)) {

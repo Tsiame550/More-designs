@@ -2,7 +2,7 @@
  * canvas-features.js — Responsive breakpoints, command palette, import,
  * version diff, collab conflicts, proto flows, import preview, WCAG a11y, perf.
  */
-const CanvasFeatures = (() => {
+const CanvasFeatures = (/** Initialize the canvas features module in its private scope. */ () => {
 
   const DEFAULT_BREAKPOINTS = [
     { id: 'desktop', name: 'Desktop', width: 1440, height: 900 },
@@ -20,6 +20,7 @@ const CanvasFeatures = (() => {
   let _origUpdateElement = null;
   let _origUpdateElementSilent = null;
 
+  /** Read the live els. Returns an object. */
   function _peekEls() {
     if (typeof State === 'undefined') return {};
     if (State.peekElements) return State.peekElements();
@@ -27,27 +28,31 @@ const CanvasFeatures = (() => {
     return {};
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s || '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute toast. */
   function _toast(msg) {
     if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg);
   }
 
+  /** Read breakpoints. Returns a derived array. */
   function getBreakpoints() {
     const stored = State.get('breakpoints');
     if (!stored || !stored.length) return JSON.parse(JSON.stringify(DEFAULT_BREAKPOINTS));
-    return DEFAULT_BREAKPOINTS.map(def => {
-      const hit = stored.find(b => b.id === def.id);
+    return DEFAULT_BREAKPOINTS.map(/** Build a result with width, height or build a result with. */ def => {
+      const hit = stored.find(/** Match b.id to def.id. */ b => b.id === def.id);
       return hit ? { ...def, ...hit, width: def.width, height: def.height } : { ...def };
     });
   }
 
+  /** Read preview width for breakpoint. Returns the value selected by the condition. */
   function getPreviewWidthForBreakpoint(bpId) {
-    const bp = getBreakpoints().find(b => b.id === bpId);
+    const bp = getBreakpoints().find(/** Match b.id to bp id. */ b => b.id === bpId);
     return bp ? bp.width : PREVIEW_WIDTH_BY_ID.desktop;
   }
 
@@ -59,7 +64,7 @@ const CanvasFeatures = (() => {
     if (!el) return props;
     const layout = {};
     const rest = {};
-    Object.entries(props).forEach(([k, v]) => {
+    Object.entries(props).forEach(/** Update layout.k, rest.k from Object.entries. */ ([k, v]) => {
       if (['x', 'y', 'width', 'height', 'fontSize', 'fill', 'textColor', 'visible', 'opacity', 'text', 'fontWeight'].includes(k)) {
         layout[k] = v;
       } else {
@@ -72,14 +77,17 @@ const CanvasFeatures = (() => {
     return { ...rest, responsive };
   }
 
+  /** Read resolved layout. Returns the result of resolveElement. */
   function getResolvedLayout(el) {
     return resolveElement(el);
   }
 
+  /** Read active breakpoint id. */
   function getActiveBreakpointId() {
     return State.get('activeBreakpointId') || 'desktop';
   }
 
+  /** Apply frame size. */
   function _applyFrameSize(w, h, preset) {
     State.set('frameWidth', w);
     State.set('frameHeight', h);
@@ -89,7 +97,7 @@ const CanvasFeatures = (() => {
       frame.dataset.width = w;
       frame.dataset.height = h;
     }
-    ['frame-preset', 'stb-frame-preset'].forEach(id => {
+    ['frame-preset', 'stb-frame-preset'].forEach(/** Update sel.value from the current entry. */ id => {
       const sel = document.getElementById(id);
       if (sel && preset) sel.value = preset;
     });
@@ -104,14 +112,14 @@ const CanvasFeatures = (() => {
   function _restoreDesignCanvasIfNeeded() {
     const fw = State.get('frameWidth') || 1440;
     const fh = State.get('frameHeight') || 900;
-    const bpWidths = new Set(getBreakpoints().map(b => b.width));
+    const bpWidths = new Set(getBreakpoints().map(/** Select b.width. */ b => b.width));
     if (!bpWidths.has(fw)) return false;
 
     const els = Object.values(State.peekElements()).filter(Boolean);
     if (!els.length) return false;
 
-    const maxRight = Math.max(...els.map(e => (e.x || 0) + (e.width || 0)));
-    const desktop = getBreakpoints().find(b => b.id === 'desktop') || DEFAULT_BREAKPOINTS[0];
+    const maxRight = Math.max(...els.map(/** Complete els.map. */ e => (e.x || 0) + (e.width || 0)));
+    const desktop = getBreakpoints().find(/** Check b.id against desktop. */ b => b.id === 'desktop') || DEFAULT_BREAKPOINTS[0];
     if (maxRight <= fw - 20) return false;
 
     _applyFrameSize(desktop.width, Math.max(desktop.height, fh), '1440x900');
@@ -128,13 +136,16 @@ const CanvasFeatures = (() => {
   let _autoDirty  = true;
   let _autoResolved = null;
 
+  /** Compute invalidate auto layout. */
   function invalidateAutoLayout() { _autoDirty = true; }
 
+  /** Check whether auto fit enabled. Returns the value selected by the condition. */
   function isAutoFitEnabled() {
     const v = State.get('autoResponsive');
     return (v === undefined || v === null) ? true : !!v;
   }
 
+  /** Set auto fit. */
   function setAutoFit(on) {
     State.set('autoResponsive', !!on);
     invalidateAutoLayout();
@@ -157,6 +168,7 @@ const CanvasFeatures = (() => {
     const text = String(value ?? ""); mix(text.length);
     for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
   }
+  /** Compute mix typography. */
   function _mixTypography(el, mix) {
     mix(el.fontSize || 0); mix(el.fontWeight || 0); mix(el.padding || 0);
     mix(Math.round((el.lineHeight || 0) * 100)); mix(Math.round((el.letterSpacing || 0) * 100));
@@ -164,6 +176,7 @@ const CanvasFeatures = (() => {
     _mixText(el.text, mix); _mixText(el.fontFamily, mix); _mixText(el.type, mix);
     _mixText(el.fill,mix);_mixText(el.textColor,mix);mix(el.borderRadius||0);mix(el.opacity??100);
   }
+  /** Compute mix children. */
   function _mixChildren(children, mix, depth) {
     if (!children || !children.length || depth > 4) return;
     mix(children.length);
@@ -177,9 +190,10 @@ const CanvasFeatures = (() => {
     }
   }
 
+  /** Compute auto signature. Returns h. */
   function _autoSignature(elements, layerOrder) {
     let h = 2166136261;
-    const mix = n => { h = ((h ^ (n | 0)) * 16777619) >>> 0; };
+    const mix = /** Compute mix. */ n => { h = ((h ^ (n | 0)) * 16777619) >>> 0; };
     const ids = (layerOrder && layerOrder.length) ? layerOrder : Object.keys(elements);
     mix(ids.length);
     for (let i = 0; i < ids.length; i++) {
@@ -194,27 +208,28 @@ const CanvasFeatures = (() => {
     return h;
   }
 
+  /** Compute auto layout for. Returns result. */
   function _autoLayoutFor(bpId) {
     if (!bpId || bpId === 'desktop') return null;
     if (!isAutoFitEnabled() || _isLiveHtmlPage()) return null;
     if (typeof AutoResponsive === 'undefined') return null;
 
     const rawElements = _peekEls();
-    const resolveForLayout=(el,depth=0)=>{if(depth>20)return el;const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;return resolved.children?.length?{...resolved,children:resolved.children.map(child=>resolveForLayout(child,depth+1))}:resolved;};
+    const resolveForLayout=/** Resolve for layout. Returns the value selected by the condition. */ (el,depth=0)=>{if(depth>20)return el;const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;return resolved.children?.length?{...resolved,children:resolved.children.map(/** Resolve for layout. */ child=>resolveForLayout(child,depth+1))}:resolved;};
     const layerOrder = State.getLayerOrder ? State.getLayerOrder() : Object.keys(rawElements);
 
     if (_autoDirty) {
       _autoDirty = false;
-      _autoResolved = Object.fromEntries(Object.entries(rawElements).map(([id,el])=>[id,resolveForLayout(el)]));
+      _autoResolved = Object.fromEntries(Object.entries(rawElements).map(/** Build a result tuple. */ ([id,el])=>[id,resolveForLayout(el)]));
       const sig = _autoSignature(_autoResolved, layerOrder);
       if (sig !== _autoSig) { _autoSig = sig; _autoCache = {}; }
     }
     if (_autoCache[bpId]) return _autoCache[bpId];
 
     const bps = getBreakpoints();
-    const bp = bps.find(b => b.id === bpId);
+    const bp = bps.find(/** Match b.id to bp id. */ b => b.id === bpId);
     if (!bp) return null;
-    const desktop = bps.find(b => b.id === 'desktop');
+    const desktop = bps.find(/** Check b.id against desktop. */ b => b.id === 'desktop');
 
     let result;
     try {
@@ -238,6 +253,7 @@ const CanvasFeatures = (() => {
     return r ? r.map : null;
   }
 
+  /** Read auto layout height. Returns the value selected by the condition. */
   function getAutoLayoutHeight(bpId) {
     const r = _autoLayoutFor(bpId);
     return r ? r.height : 0;
@@ -262,7 +278,7 @@ const CanvasFeatures = (() => {
     if (!list.length) { _toast('Select an element first'); return 0; }
     State.pushHistory?.();
     let n = 0;
-    list.forEach(id => {
+    list.forEach(/** Apply State.getElement and call to this entry. */ id => {
       const el = State.getElement(id);
       if (!el || !el.responsive || !el.responsive[bpId]) return;
       const responsive = JSON.parse(JSON.stringify(el.responsive));
@@ -279,6 +295,7 @@ const CanvasFeatures = (() => {
 
   // ── Responsive breakpoints ────────────────────────────────────────
 
+  /** Resolve element. Returns the value selected by the condition. */
   function resolveElement(el) {
     if (!el) return el;
     const bpId = getActiveBreakpointId();
@@ -290,9 +307,10 @@ const CanvasFeatures = (() => {
     return manual ? { ...el, ...auto, ...manual } : { ...el, ...auto };
   }
 
+  /** Set active breakpoint. */
   function setActiveBreakpoint(bpId, opts = {}) {
     const bps = getBreakpoints();
-    const bp = bps.find(b => b.id === bpId);
+    const bp = bps.find(/** Match b.id to bp id. */ b => b.id === bpId);
     if (!bp) return;
 
     // Leaving desktop: keep its artboard size so a tall design isn't clipped
@@ -316,7 +334,7 @@ const CanvasFeatures = (() => {
       _applyFrameSize(bp.width, Math.max(bp.height, autoH ? autoH + 48 : 0), preset);
     }
 
-    document.querySelectorAll('#breakpoint-bar .bp-chip').forEach(chip => {
+    document.querySelectorAll('#breakpoint-bar .bp-chip').forEach(/** Apply chip.classList.toggle to this entry. */ chip => {
       chip.classList.toggle('active', chip.dataset.bp === bpId);
     });
     _updateBreakpointBtn();
@@ -341,6 +359,7 @@ const CanvasFeatures = (() => {
     }
   }
 
+  /** Update canvas breakpoint badge. */
   function updateCanvasBreakpointBadge() {
     const host = document.getElementById('canvas-surface');
     if (!host) return;
@@ -350,12 +369,13 @@ const CanvasFeatures = (() => {
       badge.id = 'canvas-bp-badge';
       host.appendChild(badge);
     }
-    const bp = getBreakpoints().find(b => b.id === getActiveBreakpointId());
+    const bp = getBreakpoints().find(/** Match b.id to get active breakpoint id. */ b => b.id === getActiveBreakpointId());
     const fw = State.get('frameWidth') || 1440;
     const fh = State.get('frameHeight') || 900;
     badge.textContent = (bp ? bp.name : 'Desktop') + ' · ' + fw + '×' + fh + 'px artboard';
   }
 
+  /** Initialize breakpoints. */
   function initBreakpoints() {
     if (!State.get('breakpoints')) State.set('breakpoints', JSON.parse(JSON.stringify(DEFAULT_BREAKPOINTS)));
     else State.set('breakpoints', getBreakpoints());
@@ -363,7 +383,7 @@ const CanvasFeatures = (() => {
 
     if (!_origUpdateElement && State.updateElement) {
       _origUpdateElement = State.updateElement.bind(State);
-      State.updateElement = function (id, props) {
+      State.updateElement = /** Compute state.update element. Returns the result of _origUpdateElement. */ function (id, props) {
         const muted = typeof Sync !== 'undefined' && Sync.isMuted && Sync.isMuted();
         if (!muted) props = routeElementUpdate(id, props);
         return _origUpdateElement(id, props);
@@ -372,7 +392,7 @@ const CanvasFeatures = (() => {
 
     if (!_origUpdateElementSilent && State.updateElementSilent) {
       _origUpdateElementSilent = State.updateElementSilent.bind(State);
-      State.updateElementSilent = function (id, props) {
+      State.updateElementSilent = /** Compute state.update element silent. Returns the result of _origUpdateElementSilent. */ function (id, props) {
         props = routeElementUpdate(id, props);
         return _origUpdateElementSilent(id, props);
       };
@@ -380,8 +400,8 @@ const CanvasFeatures = (() => {
 
     if (!initBreakpoints._subscribed) {
       initBreakpoints._subscribed = true;
-      ['elements', 'layerOrder', 'activePageId', 'rawPageHtml', 'breakpoints'].forEach(key => {
-        State.subscribe?.(key, () => { invalidateAutoLayout(); _scheduleFrameFit(); });
+      ['elements', 'layerOrder', 'activePageId', 'rawPageHtml', 'breakpoints'].forEach(/** Visit each entry while preparing init breakpoints. */ key => {
+        State.subscribe?.(key, /** Complete State.subscribe; run invalidateAutoLayout and _scheduleFrameFit. */ () => { invalidateAutoLayout(); _scheduleFrameFit(); });
       });
     }
 
@@ -393,28 +413,29 @@ const CanvasFeatures = (() => {
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Responsive breakpoints');
     bar.innerHTML = `<span class="bp-label">Breakpoints</span>` +
-      getBreakpoints().map(bp => `
+      getBreakpoints().map(/** Build the formatted text. */ bp => `
         <button type="button" class="bp-chip${bp.id === getActiveBreakpointId() ? ' active' : ''}"
           data-bp="${bp.id}" title="${bp.width}×${bp.height}">
           ${bp.name}<span class="bp-size">${bp.width}</span>
         </button>`).join('');
 
     stb.parentNode.insertBefore(bar, stb.nextSibling);
-    bar.querySelectorAll('.bp-chip').forEach(chip => {
-      chip.addEventListener('click', () => setActiveBreakpoint(chip.dataset.bp));
+    bar.querySelectorAll('.bp-chip').forEach(/** Apply chip.addEventListener to this entry. */ chip => {
+      chip.addEventListener('click', /** Handle click for chip; run setActiveBreakpoint. */ () => setActiveBreakpoint(chip.dataset.bp));
     });
   }
 
   /** Keep the artboard tall enough for reflowed content, at most once per frame. */
   let _frameFitQueued = false;
+  /** Schedule frame fit. */
   function _scheduleFrameFit() {
     if (_frameFitQueued) return;
     _frameFitQueued = true;
-    const run = () => {
+    const run = /** Compute run. */ () => {
       _frameFitQueued = false;
       const bpId = getActiveBreakpointId();
       if (bpId === 'desktop') return;
-      const bp = getBreakpoints().find(b => b.id === bpId);
+      const bp = getBreakpoints().find(/** Match b.id to bp id. */ b => b.id === bpId);
       if (!bp) return;
       const autoH = getAutoLayoutHeight(bpId);
       const want = Math.max(bp.height, autoH ? autoH + 48 : 0);
@@ -429,40 +450,41 @@ const CanvasFeatures = (() => {
 
   // ── Command palette ───────────────────────────────────────────────
 
+  /** Build commands. Returns an array. */
   function _buildCommands() {
     return [
-      { label: 'Command palette', section: 'General', shortcut: 'Ctrl+K', action: () => openCommandPalette() },
-      { label: 'Save file', section: 'File', shortcut: 'Ctrl+S', action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true })) },
-      { label: 'Open file…', section: 'File', shortcut: 'Ctrl+O', action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', ctrlKey: true })) },
-      { label: 'Export code…', section: 'File', shortcut: 'Ctrl+E', action: () => UI?.openExportModal?.() },
-      { label: 'Version history', section: 'File', shortcut: 'Ctrl+Alt+S', action: () => {
-        if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(vh => vh?.open?.());
+      { label: 'Command palette', section: 'General', shortcut: 'Ctrl+K', action: /** Compute action. Returns the result of openCommandPalette. */ () => openCommandPalette() },
+      { label: 'Save file', section: 'File', shortcut: 'Ctrl+S', action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true })) },
+      { label: 'Open file…', section: 'File', shortcut: 'Ctrl+O', action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', ctrlKey: true })) },
+      { label: 'Export code…', section: 'File', shortcut: 'Ctrl+E', action: /** Compute action. Returns the result of UI.openExportModal. */ () => UI?.openExportModal?.() },
+      { label: 'Version history', section: 'File', shortcut: 'Ctrl+Alt+S', action: /** Compute action. */ () => {
+        if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(/** Open the supplied value. */ vh => vh?.open?.());
         else VersionHistory?.open?.();
       }},
-      { label: 'Import HTML…', section: 'Import', action: () => importHtmlFile() },
-      { label: 'Import Figma JSON…', section: 'Import', action: () => importFigmaFile() },
-      { label: 'Import design tokens…', section: 'Import', action: () => importTokensFile() },
-      { label: 'Manage brand kits…', section: 'Design', action: () => {
+      { label: 'Import HTML…', section: 'Import', action: /** Compute action. Returns the result of importHtmlFile. */ () => importHtmlFile() },
+      { label: 'Import Figma JSON…', section: 'Import', action: /** Compute action. Returns the result of importFigmaFile. */ () => importFigmaFile() },
+      { label: 'Import design tokens…', section: 'Import', action: /** Compute action. Returns the result of importTokensFile. */ () => importTokensFile() },
+      { label: 'Manage brand kits…', section: 'Design', action: /** Compute action. */ () => {
         if (typeof BrandKitsUI !== 'undefined' && BrandKitsUI.openManager) BrandKitsUI.openManager();
         else _toast('Brand kits unavailable');
       }},
-      { label: 'Undo', section: 'Edit', shortcut: 'Ctrl+Z', action: () => State.undo() },
-      { label: 'Redo', section: 'Edit', shortcut: 'Ctrl+Shift+Z', action: () => State.redo() },
-      { label: 'Toggle grid', section: 'View', shortcut: "'", action: () => Canvas?.toggleGrid?.() },
-      { label: 'Zoom to 100%', section: 'View', shortcut: 'Ctrl+0', action: () => Canvas?.zoomReset?.() },
-      { label: 'Design view', section: 'View', action: () => Panel?.setViewMode?.('design') },
-      { label: 'Prototype view', section: 'View', shortcut: 'P', action: () => Panel?.setViewMode?.('proto') },
-      { label: 'Prototype flows', section: 'Prototype', action: () => openProtoFlowsPanel() },
-      { label: 'Accessibility checker', section: 'View', shortcut: 'Ctrl+Shift+A', action: () => openA11yPanel() },
-      { label: 'Inspect mode', section: 'View', shortcut: 'Ctrl+Shift+I', action: () => Inspect?.toggle?.() },
-      { label: 'Switch component variant', section: 'Components', action: () => cycleSelectedVariant() },
-      { label: 'Breakpoint: Desktop', section: 'Breakpoints', action: () => setActiveBreakpoint('desktop') },
-      { label: 'Breakpoint: Tablet', section: 'Breakpoints', action: () => setActiveBreakpoint('tablet') },
-      { label: 'Breakpoint: Mobile', section: 'Breakpoints', action: () => setActiveBreakpoint('mobile') },
-      { label: 'Toggle auto-fit for breakpoints', section: 'Breakpoints', action: () => setAutoFit(!isAutoFitEnabled()) },
-      { label: 'Reset selection to auto-fit', section: 'Breakpoints', action: () => resetToAuto() },
-      { label: 'AI layout from description…', section: 'AI', action: () => aiGenerateLayout() },
-      { label: 'Edit path points (pen)', section: 'Tools', shortcut: 'Dbl-click path', action: () => {
+      { label: 'Undo', section: 'Edit', shortcut: 'Ctrl+Z', action: /** Compute action. Returns the result of State.undo. */ () => State.undo() },
+      { label: 'Redo', section: 'Edit', shortcut: 'Ctrl+Shift+Z', action: /** Compute action. Returns the result of State.redo. */ () => State.redo() },
+      { label: 'Toggle grid', section: 'View', shortcut: "'", action: /** Compute action. Returns the result of Canvas.toggleGrid. */ () => Canvas?.toggleGrid?.() },
+      { label: 'Zoom to 100%', section: 'View', shortcut: 'Ctrl+0', action: /** Compute action. Returns the result of Canvas.zoomReset. */ () => Canvas?.zoomReset?.() },
+      { label: 'Design view', section: 'View', action: /** Compute action. Returns the result of Panel.setViewMode. */ () => Panel?.setViewMode?.('design') },
+      { label: 'Prototype view', section: 'View', shortcut: 'P', action: /** Compute action. Returns the result of Panel.setViewMode. */ () => Panel?.setViewMode?.('proto') },
+      { label: 'Prototype flows', section: 'Prototype', action: /** Compute action. Returns the result of openProtoFlowsPanel. */ () => openProtoFlowsPanel() },
+      { label: 'Accessibility checker', section: 'View', shortcut: 'Ctrl+Shift+A', action: /** Compute action. Returns the result of openA11yPanel. */ () => openA11yPanel() },
+      { label: 'Inspect mode', section: 'View', shortcut: 'Ctrl+Shift+I', action: /** Compute action. Returns the result of Inspect.toggle. */ () => Inspect?.toggle?.() },
+      { label: 'Switch component variant', section: 'Components', action: /** Compute action. Returns the result of cycleSelectedVariant. */ () => cycleSelectedVariant() },
+      { label: 'Breakpoint: Desktop', section: 'Breakpoints', action: /** Compute action. Returns the result of setActiveBreakpoint. */ () => setActiveBreakpoint('desktop') },
+      { label: 'Breakpoint: Tablet', section: 'Breakpoints', action: /** Compute action. Returns the result of setActiveBreakpoint. */ () => setActiveBreakpoint('tablet') },
+      { label: 'Breakpoint: Mobile', section: 'Breakpoints', action: /** Compute action. Returns the result of setActiveBreakpoint. */ () => setActiveBreakpoint('mobile') },
+      { label: 'Toggle auto-fit for breakpoints', section: 'Breakpoints', action: /** Compute action. Returns the result of setAutoFit. */ () => setAutoFit(!isAutoFitEnabled()) },
+      { label: 'Reset selection to auto-fit', section: 'Breakpoints', action: /** Compute action. Returns the result of resetToAuto. */ () => resetToAuto() },
+      { label: 'AI layout from description…', section: 'AI', action: /** Compute action. Returns the result of aiGenerateLayout. */ () => aiGenerateLayout() },
+      { label: 'Edit path points (pen)', section: 'Tools', shortcut: 'Dbl-click path', action: /** Compute action. */ () => {
         const id = State.get('selectedElementId');
         const el = id && State.getElement(id);
         if (el && el.type === 'pen') {
@@ -474,6 +496,7 @@ const CanvasFeatures = (() => {
     ];
   }
 
+  /** Open command palette. */
   function openCommandPalette() {
     if (_cmdOpen) return;
     _cmdOpen = true;
@@ -491,25 +514,27 @@ const CanvasFeatures = (() => {
     const input = overlay.querySelector('#cmd-palette-input');
     const results = overlay.querySelector('#cmd-palette-results');
 
+    /** Close the supplied value. */
     function close() {
       _cmdOpen = false;
       overlay.remove();
     }
 
+    /** Render query. */
     function render(query) {
       const q = (query || '').trim().toLowerCase();
-      _cmdFiltered = _buildCommands().filter(c =>
+      _cmdFiltered = _buildCommands().filter(/** Exclude q or check membership in c.label.to lower case or check membership in to lower case. */ c =>
         !q || c.label.toLowerCase().includes(q) || (c.section || '').toLowerCase().includes(q)
       );
       if (_cmdIndex >= _cmdFiltered.length) _cmdIndex = Math.max(0, _cmdFiltered.length - 1);
-      results.innerHTML = _cmdFiltered.length ? _cmdFiltered.map((c, i) => `
+      results.innerHTML = _cmdFiltered.length ? _cmdFiltered.map(/** Build the formatted text. */ (c, i) => `
         <div class="cmd-item${i === _cmdIndex ? ' active' : ''}" data-idx="${i}">
           <span class="cmd-label">${_esc(c.label)}</span>
           ${c.shortcut ? `<span class="cmd-shortcut">${_esc(c.shortcut)}</span>` : ''}
         </div>`).join('') : `<div style="padding:16px;color:#9ca3af;font-size:13px;">No commands found</div>`;
 
-      results.querySelectorAll('.cmd-item').forEach(row => {
-        row.addEventListener('click', () => {
+      results.querySelectorAll('.cmd-item').forEach(/** Apply row.addEventListener to this entry. */ row => {
+        row.addEventListener('click', /** Handle click for row; run close. */ () => {
           const cmd = _cmdFiltered[+row.dataset.idx];
           close();
           cmd?.action?.();
@@ -517,21 +542,22 @@ const CanvasFeatures = (() => {
       });
     }
 
-    input.addEventListener('input', () => { _cmdIndex = 0; render(input.value); });
-    input.addEventListener('keydown', e => {
+    input.addEventListener('input', /** Handle input for input; run render. */ () => { _cmdIndex = 0; render(input.value); });
+    input.addEventListener('keydown', /** Handle keydown for input; run e.preventDefault and close. */ e => {
       if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); _cmdIndex = Math.min(_cmdIndex + 1, _cmdFiltered.length - 1); render(input.value); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); _cmdIndex = Math.max(_cmdIndex - 1, 0); render(input.value); }
       else if (e.key === 'Enter') { e.preventDefault(); const cmd = _cmdFiltered[_cmdIndex]; if (cmd) { close(); cmd.action?.(); } }
     });
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ e => { if (e.target === overlay) close(); });
 
     render('');
-    requestAnimationFrame(() => input.focus());
+    requestAnimationFrame(/** Defer input.focus until this scheduled callback. */ () => input.focus());
   }
 
+  /** Initialize command palette. */
   function initCommandPalette() {
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.key.toLowerCase and e.preventDefault. */ e => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k') return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
@@ -540,21 +566,22 @@ const CanvasFeatures = (() => {
     });
   }
 
+  /** Initialize center toolbar. */
   function initCenterToolbar() {
-    document.getElementById('tb-cmd-palette')?.addEventListener('click', () => openCommandPalette());
-    document.getElementById('tb-version-history')?.addEventListener('click', () => {
-      if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(vh => vh?.open?.());
+    document.getElementById('tb-cmd-palette')?.addEventListener('click', /** Handle click for document.getElementById; run openCommandPalette. */ () => openCommandPalette());
+    document.getElementById('tb-version-history')?.addEventListener('click', /** Handle click for document.getElementById; run LazyLoader.versionHistory.then and LazyLoader.versionHistory. */ () => {
+      if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(/** Open the supplied value. */ vh => vh?.open?.());
       else VersionHistory?.open?.();
     });
-    document.getElementById('tb-a11y')?.addEventListener('click', () => openA11yPanel());
-    document.getElementById('tb-proto-flows')?.addEventListener('click', () => openProtoFlowsPanel());
-    document.getElementById('tb-variant')?.addEventListener('click', () => cycleSelectedVariant());
-    document.getElementById('tb-grid')?.addEventListener('click', () => {
+    document.getElementById('tb-a11y')?.addEventListener('click', /** Handle click for document.getElementById; run openA11yPanel. */ () => openA11yPanel());
+    document.getElementById('tb-proto-flows')?.addEventListener('click', /** Handle click for document.getElementById; run openProtoFlowsPanel. */ () => openProtoFlowsPanel());
+    document.getElementById('tb-variant')?.addEventListener('click', /** Handle click for document.getElementById; run cycleSelectedVariant. */ () => cycleSelectedVariant());
+    document.getElementById('tb-grid')?.addEventListener('click', /** Handle click for document.getElementById; run _syncGridBtn. */ () => {
       Canvas?.toggleGrid?.();
       _syncGridBtn();
     });
-    document.getElementById('tb-breakpoint')?.addEventListener('click', () => cycleBreakpoint());
-    document.getElementById('tb-import')?.addEventListener('click', e => openImportMenu(e.currentTarget));
+    document.getElementById('tb-breakpoint')?.addEventListener('click', /** Handle click for document.getElementById; run cycleBreakpoint. */ () => cycleBreakpoint());
+    document.getElementById('tb-import')?.addEventListener('click', /** Handle click for document.getElementById; run openImportMenu. */ e => openImportMenu(e.currentTarget));
     _syncGridBtn();
     _updateBreakpointBtn();
   }
@@ -562,6 +589,7 @@ const CanvasFeatures = (() => {
   const _BP_CYCLE = ['desktop', 'tablet', 'mobile'];
   const _BP_ICONS = { desktop: 'monitor', tablet: 'tablet', mobile: 'smartphone' };
 
+  /** Compute cycle breakpoint. */
   function cycleBreakpoint() {
     const cur = getActiveBreakpointId();
     const idx = _BP_CYCLE.indexOf(cur);
@@ -569,11 +597,12 @@ const CanvasFeatures = (() => {
     setActiveBreakpoint(next);
   }
 
+  /** Update breakpoint btn. */
   function _updateBreakpointBtn() {
     const btn = document.getElementById('tb-breakpoint');
     const label = document.getElementById('tb-breakpoint-label');
     if (!btn) return;
-    const bp = getBreakpoints().find(b => b.id === getActiveBreakpointId());
+    const bp = getBreakpoints().find(/** Match b.id to get active breakpoint id. */ b => b.id === getActiveBreakpointId());
     const previewW = getPreviewWidthForBreakpoint(bp?.id || 'desktop');
     if (label && bp) {
       label.textContent = bp.id === 'desktop' ? bp.name : `${bp.name} · ${previewW}`;
@@ -592,12 +621,14 @@ const CanvasFeatures = (() => {
     document.body.dataset.activeBreakpoint = bp?.id || 'desktop';
   }
 
+  /** Synchronize grid btn. */
   function _syncGridBtn() {
     const on = !!State.get('showGrid');
     document.getElementById('tb-grid')?.classList.toggle('active', on);
     document.getElementById('tb-grid')?.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 
+  /** Open import menu. */
   function openImportMenu(anchor) {
     const existing = document.getElementById('tb-import-menu');
     if (existing) { existing.remove(); return; }
@@ -626,20 +657,20 @@ const CanvasFeatures = (() => {
 
     anchor.setAttribute('aria-expanded', 'true');
 
-    const close = () => {
+    const close = /** Close the supplied value. */ () => {
       menu.remove();
       anchor.setAttribute('aria-expanded', 'false');
       document.removeEventListener('click', onOutside);
       document.removeEventListener('keydown', onEsc);
     };
 
-    const onOutside = e => {
+    const onOutside = /** Handle outside. */ e => {
       if (!menu.contains(e.target) && e.target !== anchor) close();
     };
-    const onEsc = e => { if (e.key === 'Escape') close(); };
+    const onEsc = /** Handle esc. */ e => { if (e.key === 'Escape') close(); };
 
-    menu.querySelectorAll('[data-import]').forEach(item => {
-      item.addEventListener('click', () => {
+    menu.querySelectorAll('[data-import]').forEach(/** Apply item.addEventListener to this entry. */ item => {
+      item.addEventListener('click', /** Handle click for item; run close and importHtmlFile. */ () => {
         const kind = item.dataset.import;
         close();
         if (kind === 'html') importHtmlFile();
@@ -648,10 +679,10 @@ const CanvasFeatures = (() => {
       });
     });
 
-    requestAnimationFrame(() => {
+    requestAnimationFrame(/** Defer setTimeout until this scheduled callback. */ () => {
       const w = menu.offsetWidth || 180;
       menu.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, rect.left + rect.width / 2 - w / 2))}px`;
-      setTimeout(() => {
+      setTimeout(/** Defer document.addEventListener until this scheduled callback. */ () => {
         document.addEventListener('click', onOutside);
         document.addEventListener('keydown', onEsc);
       }, 0);
@@ -660,9 +691,10 @@ const CanvasFeatures = (() => {
 
   // ── Accessibility panel ─────────────────────────────────────────────
 
+  /** Check canvas a11y. Returns issues. */
   function _checkCanvasA11y() {
     const issues = [];
-    Object.values(State.peekElements()).forEach(el => {
+    Object.values(State.peekElements()).forEach(/** Apply Components.resolve to this entry. */ el => {
       const resolved = typeof Components !== 'undefined' ? Components.resolve(el) : el;
       if (resolved.type === 'image' && !resolved.alt && !resolved.label) {
         issues.push({ rule: 'missingAlt', label: 'Image missing alt text', el: resolved });
@@ -688,11 +720,11 @@ const CanvasFeatures = (() => {
     const domRules = {
       missingAlt: {
         label: 'Missing alt text (rendered)',
-        check: el => el.tagName === 'IMG' && !el.getAttribute('alt'),
+        check: /** Check el. */ el => el.tagName === 'IMG' && !el.getAttribute('alt'),
       },
       lowContrast: {
         label: 'Potential low contrast (rendered)',
-        check: el => {
+        check: /** Check el. */ el => {
           const style = window.getComputedStyle(el);
           const color = style.color;
           const bg = style.backgroundColor;
@@ -701,7 +733,7 @@ const CanvasFeatures = (() => {
       },
       missingLabel: {
         label: 'Form input missing label',
-        check: el =>
+        check: /** Find the DOM element matching the supplied selector. */ el =>
           ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) &&
           !el.getAttribute('aria-label') &&
           !el.getAttribute('aria-labelledby') &&
@@ -709,7 +741,7 @@ const CanvasFeatures = (() => {
       },
       smallTapTarget: {
         label: 'Tap target too small (<24px)',
-        check: el => {
+        check: /** Check el. */ el => {
           if (!['BUTTON', 'A'].includes(el.tagName)) return false;
           const r = el.getBoundingClientRect();
           return r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24);
@@ -718,8 +750,8 @@ const CanvasFeatures = (() => {
     };
 
     const issues = [];
-    root.querySelectorAll('*').forEach(node => {
-      Object.entries(domRules).forEach(([rule, { label, check }]) => {
+    root.querySelectorAll('*').forEach(/** Visit each entry while preparing run dom checks. */ node => {
+      Object.entries(domRules).forEach(/** Apply check and node.closest to this entry. */ ([rule, { label, check }]) => {
         try {
           if (!check(node)) return;
           const canvasId = node.dataset?.elementId || node.closest('[data-element-id]')?.dataset?.elementId;
@@ -737,17 +769,20 @@ const CanvasFeatures = (() => {
     return issues;
   }
 
+  /** Compute highlight dom issues. */
   function highlightDomIssues(root) {
-    runDomChecks(root).forEach(({ domNode, rule }) => {
+    runDomChecks(root).forEach(/** Update domNode.dataset.a11y from runDomChecks. */ ({ domNode, rule }) => {
       if (domNode) domNode.dataset.a11y = rule;
     });
   }
 
+  /** Clear dom highlights. */
   function clearDomHighlights(root) {
     root = root || document.getElementById('canvas-preview') || document.getElementById('canvas-surface') || document.body;
-    root.querySelectorAll('[data-a11y]').forEach(el => { delete el.dataset.a11y; });
+    root.querySelectorAll('[data-a11y]').forEach(/** Visit each entry while preparing clear dom highlights. */ el => { delete el.dataset.a11y; });
   }
 
+  /** Open a11y panel. */
   function openA11yPanel() {
     const existing = document.getElementById('cf-a11y-panel');
     if (existing) { existing.remove(); return; }
@@ -763,7 +798,7 @@ const CanvasFeatures = (() => {
           <button type="button" class="cf-panel-close" aria-label="Close">✕</button>
         </div>
         <div class="cf-panel-body">
-          ${issues.length ? issues.map(i => `
+          ${issues.length ? issues.map(/** Build the formatted text. */ i => `
             <div class="cf-issue-row" data-id="${i.el.id}">
               <strong>${_esc(i.label)}</strong><br>
               <span style="color:#6b7280;">${_esc(i.el.label || i.el.id)} · ${i.el.type}</span>
@@ -772,10 +807,10 @@ const CanvasFeatures = (() => {
       </div>`;
 
     document.body.appendChild(overlay);
-    overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-    overlay.querySelectorAll('.cf-issue-row').forEach(row => {
-      row.addEventListener('click', () => {
+    overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+    overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
+    overlay.querySelectorAll('.cf-issue-row').forEach(/** Apply row.addEventListener to this entry. */ row => {
+      row.addEventListener('click', /** Handle click for row; run overlay.remove. */ () => {
         Canvas?.selectElement?.(row.dataset.id);
         overlay.remove();
       });
@@ -784,6 +819,7 @@ const CanvasFeatures = (() => {
 
   // ── Prototype flows ───────────────────────────────────────────────
 
+  /** Open proto flows panel. */
   function openProtoFlowsPanel() {
     const existing = document.getElementById('cf-proto-panel');
     if (existing) { existing.remove(); return; }
@@ -801,9 +837,9 @@ const CanvasFeatures = (() => {
           <button type="button" class="cf-panel-close" aria-label="Close">✕</button>
         </div>
         <div class="cf-panel-body">
-          ${links.length ? links.map(l => {
+          ${links.length ? links.map(/** Build the formatted text. */ l => {
             const src = State.getElement(l.sourceId);
-            const tgtPage = pages.find(p => p.id === l.targetPageId);
+            const tgtPage = pages.find(/** Match p.id to l.target page id. */ p => p.id === l.targetPageId);
             return `<div class="cf-issue-row" data-src="${l.sourceId}">
               <strong>${_esc(src?.label || l.sourceId)}</strong>
               <span style="color:#6b7280;"> → ${_esc(tgtPage?.name || l.action || 'link')}</span>
@@ -813,10 +849,10 @@ const CanvasFeatures = (() => {
       </div>`;
 
     document.body.appendChild(overlay);
-    overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-    overlay.querySelectorAll('.cf-issue-row').forEach(row => {
-      row.addEventListener('click', () => {
+    overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+    overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
+    overlay.querySelectorAll('.cf-issue-row').forEach(/** Apply row.addEventListener to this entry. */ row => {
+      row.addEventListener('click', /** Handle click for row; run overlay.remove. */ () => {
         Canvas?.selectElement?.(row.dataset.src);
         Panel?.setViewMode?.('proto');
         overlay.remove();
@@ -826,6 +862,7 @@ const CanvasFeatures = (() => {
 
   // ── Component variants ────────────────────────────────────────────
 
+  /** Compute cycle selected variant. */
   function cycleSelectedVariant() {
     const id = State.get('selectedElementId');
     if (!id) { _toast('Select a component instance'); return; }
@@ -834,7 +871,7 @@ const CanvasFeatures = (() => {
     const main = State.getElement(el.mainId);
     const variants = main?.variants || [];
     if (!variants.length) { _toast('Main component has no variants'); return; }
-    const idx = variants.findIndex(v => v.id === el._activeVariant);
+    const idx = variants.findIndex(/** Match v.id to el. active variant. */ v => v.id === el._activeVariant);
     const next = variants[(idx + 1) % variants.length];
     Components.applyVariant(id, next.id);
     _toast(`Variant: ${next.name}`);
@@ -842,6 +879,7 @@ const CanvasFeatures = (() => {
 
   // ── Version compare ───────────────────────────────────────────────
 
+  /** Capture summary. */
   function _snapshotSummary(snapshotJson) {
     try {
       const data = typeof snapshotJson === 'string' ? JSON.parse(snapshotJson) : snapshotJson;
@@ -850,6 +888,7 @@ const CanvasFeatures = (() => {
     } catch { return null; }
   }
 
+  /** Compute diff snapshots. Returns an object containing added, removed, changed, otherCount, currentCount. */
   function diffSnapshots(_currentSnap, otherSnap) {
     const other = _snapshotSummary(otherSnap);
     if (!other) return { error: 'Invalid snapshot' };
@@ -862,14 +901,14 @@ const CanvasFeatures = (() => {
     const removed = [];
     const changed = [];
 
-    allIds.forEach(id => {
+    allIds.forEach(/** Collect this entry in removed and added. */ id => {
       const a = live[id];
       const b = otherEls[id];
       if (a && !b) removed.push(id);
       else if (!a && b) added.push(id);
       else if (a && b) {
         const props = ['x', 'y', 'width', 'height', 'fill', 'text', 'label', 'fontSize', 'visible'];
-        const diffs = props.filter(p => JSON.stringify(a[p]) !== JSON.stringify(b[p]));
+        const diffs = props.filter(/** Exclude matching json.stringify and json.stringify. */ p => JSON.stringify(a[p]) !== JSON.stringify(b[p]));
         if (diffs.length) changed.push({ id, label: a.label || b.label || id, props: diffs });
       }
     });
@@ -877,6 +916,7 @@ const CanvasFeatures = (() => {
     return { added, removed, changed, otherCount: other.count, currentCount: Object.keys(live).length };
   }
 
+  /** Show version diff. */
   function showVersionDiff(versionEntry) {
     const snap = versionEntry.snapshot;
     if (!snap) { _toast('No snapshot data'); return; }
@@ -895,65 +935,70 @@ const CanvasFeatures = (() => {
           <p>Current: <strong>${diff.currentCount}</strong> · Version: <strong>${diff.otherCount}</strong> elements</p>
           ${diff.added.length ? `<p class="cf-diff-added">In version only (${diff.added.length}): ${diff.added.slice(0, 6).map(_esc).join(', ')}</p>` : ''}
           ${diff.removed.length ? `<p class="cf-diff-removed">In current only (${diff.removed.length}): ${diff.removed.slice(0, 6).map(_esc).join(', ')}</p>` : ''}
-          ${diff.changed.length ? `<p class="cf-diff-changed">Changed: ${diff.changed.slice(0, 12).map(c => _esc(c.label)).join(', ')}</p>` : '<p style="color:#6b7280;">No tracked property differences.</p>'}
+          ${diff.changed.length ? `<p class="cf-diff-changed">Changed: ${diff.changed.slice(0, 12).map(/** Compute esc. */ c => _esc(c.label)).join(', ')}</p>` : '<p style="color:#6b7280;">No tracked property differences.</p>'}
         </div>
       </div>`;
 
     document.body.appendChild(overlay);
-    overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+    overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
   }
 
   // ── Import ────────────────────────────────────────────────────────
 
+  /** Compute pick file. */
   function _pickFile(accept, onLoad) {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
     input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
     document.body.appendChild(input);
-    input.addEventListener('change', () => {
+    input.addEventListener('change', /** Handle change for input; run document.body.removeChild and FileReader. */ () => {
       const file = input.files[0];
       document.body.removeChild(input);
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => onLoad(e.target.result, file.name);
+      reader.onload = /** Compute reader.onload. Returns the result of onLoad. */ e => onLoad(e.target.result, file.name);
       reader.readAsText(file);
     });
     input.click();
   }
 
+  /** Compute new id. */
   function _newId() {
     return 'el-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
   }
 
+  /** Compute more color. */
   function _moreColor(fill) {
     if (!fill || fill.type !== 'SOLID' || !fill.color) return '#E5E7EB';
     const { r, g, b, a = 1 } = fill.color;
     if (a < 1) return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${a})`;
-    return '#' + [r, g, b].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+    return '#' + [r, g, b].map(/** Compute pad start. */ c => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
   }
 
+  /** Compute more stroke. Returns an object containing color, width. */
   function _moreStroke(node) {
-    const stroke = (node.strokes || []).find(s => s.visible !== false && s.type === 'SOLID');
+    const stroke = (node.strokes || []).find(/** Exclude s.visible against false and check s.type against SOLID. */ s => s.visible !== false && s.type === 'SOLID');
     if (!stroke) return null;
     return { color: _moreColor(stroke), width: node.strokeWeight || 1 };
   }
 
+  /** Compute more to elements. */
   function _moreToElements(node, ox, oy, out, order) {
     if (!node || node.visible === false) return;
     if (node.type === 'GROUP' || node.type === 'BOOLEAN_OPERATION') {
-      (node.children || []).forEach(c => _moreToElements(c, ox, oy, out, order));
+      (node.children || []).forEach(/** Apply _moreToElements to this entry. */ c => _moreToElements(c, ox, oy, out, order));
       return;
     }
     const box = node.absoluteBoundingBox;
     if (!box) {
-      (node.children || []).forEach(c => _moreToElements(c, ox, oy, out, order));
+      (node.children || []).forEach(/** Apply _moreToElements to this entry. */ c => _moreToElements(c, ox, oy, out, order));
       return;
     }
 
     const id = _newId();
-    const solid = (node.fills || []).find(f => f.visible !== false && f.type === 'SOLID');
+    const solid = (node.fills || []).find(/** Exclude f.visible against false and check f.type against SOLID. */ f => f.visible !== false && f.type === 'SOLID');
     const stroke = _moreStroke(node);
     let type = 'rect';
     const extra = {};
@@ -996,9 +1041,10 @@ const CanvasFeatures = (() => {
 
     const childOx = ['FRAME', 'COMPONENT', 'INSTANCE'].includes(node.type) ? box.x : ox;
     const childOy = ['FRAME', 'COMPONENT', 'INSTANCE'].includes(node.type) ? box.y : oy;
-    (node.children || []).forEach(c => _moreToElements(c, childOx, childOy, out, order));
+    (node.children || []).forEach(/** Apply _moreToElements to this entry. */ c => _moreToElements(c, childOx, childOy, out, order));
   }
 
+  /** Compute ai generate layout. */
   async function aiGenerateLayout() {
     const brief = await MoreDialog.prompt('Describe the layout to generate', 'Hero with nav, headline, subtext, and primary CTA button');
     if (!brief || !brief.trim()) return;
@@ -1013,7 +1059,7 @@ const CanvasFeatures = (() => {
       if (!elements || !elements.length) { _toast('No layout returned'); return; }
       State.pushHistory?.();
       let n = 0;
-      elements.forEach(el => {
+      elements.forEach(/** Apply State.addElement and Number to this entry. */ el => {
         try {
           State.addElement({
             type: el.type || 'rect',
@@ -1039,8 +1085,9 @@ const CanvasFeatures = (() => {
     }
   }
 
+  /** Import figma file. */
   function importFigmaFile() {
-    _pickFile('.json,application/json', raw => {
+    _pickFile('.json,application/json', /** Complete _pickFile; run _toast and _figmaToElements. */ raw => {
       let json;
       try { json = JSON.parse(raw); } catch { _toast('Invalid JSON'); return; }
       const doc = json.document || json;
@@ -1049,9 +1096,9 @@ const CanvasFeatures = (() => {
       const elements = {};
       const layerOrder = [];
       State.pushHistory?.();
-      if (root.children) root.children.forEach(c => _moreToElements(c, box.x, box.y, elements, layerOrder));
+      if (root.children) root.children.forEach(/** Apply _moreToElements to this entry. */ c => _moreToElements(c, box.x, box.y, elements, layerOrder));
       else _figmaToElements(root, box.x, box.y, elements, layerOrder);
-      Object.values(elements).forEach(el => State.addElement(el));
+      Object.values(elements).forEach(/** Apply State.addElement to this entry. */ el => State.addElement(el));
       State.set('layerOrder', [...State.getLayerOrder(), ...layerOrder]);
       Canvas?.renderAll?.();
       Panel?.rebuildLayers?.();
@@ -1059,6 +1106,7 @@ const CanvasFeatures = (() => {
     });
   }
 
+  /** Import tokens. */
   function importTokens(data) {
     let tokens;
     if (typeof data === 'string') {
@@ -1068,7 +1116,7 @@ const CanvasFeatures = (() => {
     if (!merged || typeof merged !== 'object') { _toast('No tokens object found'); return false; }
     const current = State.get('tokens') || {};
     const next = { ...current };
-    Object.keys(merged).forEach(cat => {
+    Object.keys(merged).forEach(/** Update next.cat from Object.keys. */ cat => {
       if (typeof merged[cat] === 'object') next[cat] = { ...(next[cat] || {}), ...merged[cat] };
     });
     State.set('tokens', next);
@@ -1077,27 +1125,31 @@ const CanvasFeatures = (() => {
     return true;
   }
 
+  /** Import tokens file. */
   function importTokensFile() {
-    _pickFile('.json,application/json', raw => importTokens(raw));
+    _pickFile('.json,application/json', /** Complete _pickFile; import tokens. */ raw => importTokens(raw));
   }
 
   // ── Collab conflicts ──────────────────────────────────────────────
 
+  /** Hash element. Returns the result of map.join. */
   function _hashElement(el) {
     if (!el) return '';
     return ['x', 'y', 'width', 'height', 'fill', 'text', 'label', 'visible', 'rotation']
-      .map(k => JSON.stringify(el[k])).join('|');
+      .map(/** Compute stringify. */ k => JSON.stringify(el[k])).join('|');
   }
 
+  /** Refresh fingerprints. */
   function refreshFingerprints() {
-    Object.entries(State.peekElements()).forEach(([id, el]) => {
+    Object.entries(State.peekElements()).forEach(/** Update _elementHashes.id from Object.entries. */ ([id, el]) => {
       _elementHashes[id] = _hashElement(el);
     });
   }
 
+  /** Check patch conflicts. Returns conflicts. */
   function checkPatchConflicts(patch) {
     const conflicts = [];
-    (patch.updated || []).forEach(({ id, props }) => {
+    (patch.updated || []).forEach(/** Apply State.getElement and _hashElement to this entry. */ ({ id, props }) => {
       const local = State.getElement(id);
       if (!local) return;
       const saved = _elementHashes[id];
@@ -1110,6 +1162,7 @@ const CanvasFeatures = (() => {
     return conflicts;
   }
 
+  /** Apply patch with conflict guard. */
   function applyPatchWithConflictGuard(patch) {
     const conflicts = checkPatchConflicts(patch);
     if (!conflicts.length) return true;
@@ -1117,6 +1170,7 @@ const CanvasFeatures = (() => {
     return false;
   }
 
+  /** Show conflict banner. */
   function _showConflictBanner(conflicts, patch) {
     if (!_conflictBanner) {
       _conflictBanner = document.createElement('div');
@@ -1130,19 +1184,20 @@ const CanvasFeatures = (() => {
       <button type="button" data-action="mine">Keep mine</button>
       <button type="button" data-action="dismiss">Dismiss</button>`;
 
-    _conflictBanner.querySelector('[data-action="theirs"]').onclick = () => {
+    _conflictBanner.querySelector('[data-action="theirs"]').onclick = /** Compute conflict banner.query selector.onclick. */ () => {
       _conflictBanner.className = '';
       if (typeof Sync !== 'undefined' && Sync._forceApplyPatch) Sync._forceApplyPatch(patch);
       refreshFingerprints();
     };
-    _conflictBanner.querySelector('[data-action="mine"]').onclick = () => {
+    _conflictBanner.querySelector('[data-action="mine"]').onclick = /** Compute conflict banner.query selector.onclick. */ () => {
       _conflictBanner.className = '';
       refreshFingerprints();
       _toast('Kept your local changes');
     };
-    _conflictBanner.querySelector('[data-action="dismiss"]').onclick = () => { _conflictBanner.className = ''; };
+    _conflictBanner.querySelector('[data-action="dismiss"]').onclick = /** Compute conflict banner.query selector.onclick. */ () => { _conflictBanner.className = ''; };
   }
 
+  /** Build extended sync state. Returns an object containing pages, activePageId, variables, variableCollections, textStyles, protoLinks. */
   function buildExtendedSyncState(base) {
     return {
       ...base,
@@ -1158,6 +1213,7 @@ const CanvasFeatures = (() => {
     };
   }
 
+  /** Apply extended sync state. */
   function applyExtendedSyncState(data) {
     if (data.variables) State.set('variables', data.variables);
     if (data.variableCollections) State.set('variableCollections', data.variableCollections);
@@ -1178,14 +1234,16 @@ const CanvasFeatures = (() => {
 
   // ── Breakpoints: override badges + copy ───────────────────────────
 
+  /** Compute count overrides. Returns length from Object.values.filter. */
   function countOverrides(bpId) {
-    return Object.values(State.peekElements()).filter(el => el.responsive && el.responsive[bpId]).length;
+    return Object.values(State.peekElements()).filter(/** Select el.responsive and select el.responsive.bp id. */ el => el.responsive && el.responsive[bpId]).length;
   }
 
+  /** Copy breakpoint overrides. */
   function copyBreakpointOverrides(fromId, toId) {
     if (fromId === toId) return;
     State.pushHistory?.();
-    Object.values(State.peekElements()).forEach(el => {
+    Object.values(State.peekElements()).forEach(/** Update responsive.toId from Object.values. */ el => {
       const src = el.responsive?.[fromId];
       if (!src) return;
       const responsive = JSON.parse(JSON.stringify(el.responsive || {}));
@@ -1201,6 +1259,7 @@ const CanvasFeatures = (() => {
     _refreshBreakpointBar();
   }
 
+  /** Refresh breakpoint bar. */
   function _refreshBreakpointBar() {
     const bar = document.getElementById('breakpoint-bar');
     if (!bar) return;
@@ -1218,7 +1277,7 @@ const CanvasFeatures = (() => {
           ? 'Tablet and mobile are re-flowed from the desktop layout. Click to turn off.'
           : 'Breakpoints keep desktop coordinates. Click to auto-fit.';
     }
-    bar.querySelectorAll('.bp-chip').forEach(chip => {
+    bar.querySelectorAll('.bp-chip').forEach(/** Update badge.textContent, span.className, span.textContent from bar.querySelectorAll. */ chip => {
       const n = countOverrides(chip.dataset.bp);
       const badge = chip.querySelector('.bp-override-count');
       if (badge) badge.textContent = n ? String(n) : '';
@@ -1233,6 +1292,7 @@ const CanvasFeatures = (() => {
     });
   }
 
+  /** Compute enhance breakpoint bar. */
   function enhanceBreakpointBar() {
     const bar = document.getElementById('breakpoint-bar');
     if (!bar || bar.dataset.polish) return;
@@ -1247,23 +1307,23 @@ const CanvasFeatures = (() => {
       <button type="button" class="bp-tool-btn" id="bp-show-overrides" title="Select elements with overrides">Show overrides</button>`;
     bar.appendChild(tools);
 
-    document.getElementById('bp-auto-fit')?.addEventListener('click', () => {
+    document.getElementById('bp-auto-fit')?.addEventListener('click', /** Handle click for document.getElementById; run setAutoFit and isAutoFitEnabled. */ () => {
       setAutoFit(!isAutoFitEnabled());
     });
 
-    document.getElementById('bp-reset-auto')?.addEventListener('click', () => resetToAuto());
+    document.getElementById('bp-reset-auto')?.addEventListener('click', /** Handle click for document.getElementById; run resetToAuto. */ () => resetToAuto());
 
-    document.getElementById('bp-copy-overrides')?.addEventListener('click', () => {
+    document.getElementById('bp-copy-overrides')?.addEventListener('click', /** Handle click for document.getElementById; run CanvasFeatures.getActiveBreakpointId and _toast. */ () => {
       const to = CanvasFeatures.getActiveBreakpointId();
       if (to === 'desktop') { _toast('Switch to tablet or mobile first'); return; }
       copyBreakpointOverrides('desktop', to);
     });
 
-    document.getElementById('bp-show-overrides')?.addEventListener('click', () => {
+    document.getElementById('bp-show-overrides')?.addEventListener('click', /** Handle click for document.getElementById; run CanvasFeatures.getActiveBreakpointId and State.peekElements. */ () => {
       const bp = CanvasFeatures.getActiveBreakpointId();
       const ids = Object.values(State.peekElements())
-        .filter(el => el.responsive?.[bp])
-        .map(el => el.id);
+        .filter(/** Select el.responsive.bp. */ el => el.responsive?.[bp])
+        .map(/** Select el.id. */ el => el.id);
       if (!ids.length) { _toast('No overrides on this breakpoint'); return; }
       State.set('selectedElementIds', ids);
       State.set('selectedElementId', ids[0]);
@@ -1271,12 +1331,13 @@ const CanvasFeatures = (() => {
       _toast(`${ids.length} element(s) with overrides`);
     });
 
-    if (State.subscribe) State.subscribe('elements', () => _refreshBreakpointBar());
+    if (State.subscribe) State.subscribe('elements', /** Complete State.subscribe; refresh breakpoint bar. */ () => _refreshBreakpointBar());
     _refreshBreakpointBar();
   }
 
   // ── Import preview + smarter parsers ──────────────────────────────
 
+  /** Show import preview. */
   function showImportPreview(title, elements, layerOrder, onConfirm) {
     const ids = layerOrder || Object.keys(elements);
     const overlay = document.createElement('div');
@@ -1291,7 +1352,7 @@ const CanvasFeatures = (() => {
         <div class="cf-panel-body">
           <p style="font-size:13px;margin-bottom:10px;"><strong>${ids.length}</strong> layers will be added to the canvas.</p>
           <div style="max-height:240px;overflow:auto;border:1px solid var(--border-subtle,#e5e7eb);border-radius:8px;padding:8px;font-size:12px;">
-            ${ids.slice(0, 40).map(id => {
+            ${ids.slice(0, 40).map(/** Build the formatted text. */ id => {
               const el = elements[id];
               return `<div style="padding:4px 0;border-bottom:1px solid #f3f4f6;display:flex;gap:8px;">
                 <span style="color:#6b7280;width:52px;">${_esc(el?.type)}</span>
@@ -1308,16 +1369,17 @@ const CanvasFeatures = (() => {
       </div>`;
 
     document.body.appendChild(overlay);
-    const close = () => overlay.remove();
+    const close = /** Close the supplied value. Returns the result of overlay.remove. */ () => overlay.remove();
     overlay.querySelector('.cf-panel-close').addEventListener('click', close);
     overlay.querySelector('#import-preview-cancel').addEventListener('click', close);
-    overlay.querySelector('#import-preview-confirm').addEventListener('click', () => {
+    overlay.querySelector('#import-preview-confirm').addEventListener('click', /** Handle click for overlay.querySelector; run close. */ () => {
       close();
       onConfirm?.();
     });
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ e => { if (e.target === overlay) close(); });
   }
 
+  /** Parse html smart. Returns an object containing elements, layerOrder. */
   function parseHtmlSmart(html) {
     if (typeof moreHtmlImport !== 'undefined' && moreHtmlImport.parseHtmlSmart) {
       return moreHtmlImport.parseHtmlSmart(html);
@@ -1327,20 +1389,23 @@ const CanvasFeatures = (() => {
     const layerOrder = [];
     let yOff = 24;
 
+    /** Compute style map. Returns out. */
     function _styleMap(node) {
       const style = node.getAttribute('style') || '';
       const out = {};
-      style.split(';').forEach(part => {
-        const [k, v] = part.split(':').map(s => s?.trim());
+      style.split(';').forEach(/** Update out.k from style.split. */ part => {
+        const [k, v] = part.split(':').map(/** Trim the supplied value. */ s => s?.trim());
         if (k && v) out[k] = v;
       });
       return out;
     }
 
+    /** Compute tag font. */
     function _tagFont(tag) {
       return { h1: 32, h2: 24, h3: 20, h4: 18, h5: 16, h6: 14 }[tag] || 14;
     }
 
+    /** Walk node and depth and parent flex. Returns id. */
     function walk(node, depth, parentFlex) {
       if (node.nodeType !== 1) return null;
       const tag = node.tagName.toLowerCase();
@@ -1352,8 +1417,8 @@ const CanvasFeatures = (() => {
       const isFlex = display.includes('flex') || ['flex', 'section', 'nav', 'header', 'footer', 'main'].includes(tag);
       const x = 24 + depth * 20;
       const y = yOff;
-      const text = Array.from(node.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
-      const childEls = Array.from(node.children).map(c => walk(c, depth + 1, isFlex)).filter(Boolean);
+      const text = Array.from(node.childNodes).filter(/** Check n.node type against 3. */ n => n.nodeType === 3).map(/** Trim the supplied value. */ n => n.textContent.trim()).join(' ').trim();
+      const childEls = Array.from(node.children).map(/** Walk the supplied value. */ c => walk(c, depth + 1, isFlex)).filter(Boolean);
 
       let el;
       if (tag === 'img') {
@@ -1387,14 +1452,15 @@ const CanvasFeatures = (() => {
       return id;
     }
 
-    Array.from(doc.body.children).forEach(c => walk(c, 0, false));
+    Array.from(doc.body.children).forEach(/** Apply walk to this entry. */ c => walk(c, 0, false));
     return { elements, layerOrder };
   }
 
+  /** Apply import. */
   function applyImport(elements, layerOrder) {
     State.pushHistory?.();
-    Object.values(elements).forEach(el => State.addElement(el));
-    State.set('layerOrder', [...State.getLayerOrder(), ...layerOrder.filter(id => !State.getLayerOrder().includes(id))]);
+    Object.values(elements).forEach(/** Apply State.addElement to this entry. */ el => State.addElement(el));
+    State.set('layerOrder', [...State.getLayerOrder(), ...layerOrder.filter(/** Exclude state.get layer order.includes. */ id => !State.getLayerOrder().includes(id))]);
     Canvas?.renderAll?.();
     Panel?.rebuildLayers?.();
   }
@@ -1408,30 +1474,32 @@ const CanvasFeatures = (() => {
     return { ok: false };
   }
 
+  /** Import html file. */
   function importHtmlFile() {
     if (typeof moreHtmlImport !== 'undefined') {
       moreHtmlImport.pickHtmlFile();
       return;
     }
-    _pickFile('.html,.htm,text/html', raw => importHtmlContent(raw));
+    _pickFile('.html,.htm,text/html', /** Complete _pickFile; import html content. */ raw => importHtmlContent(raw));
   }
 
+  /** Compute patch import. */
   function patchImport() {
     if (!window.CanvasFeatures) return;
 
     const origFigma = CanvasFeatures.importFigmaFile.bind(CanvasFeatures);
-    CanvasFeatures.importFigmaFile = function () {
+    CanvasFeatures.importFigmaFile = /** Compute canvas features.import figma file. */ function () {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = '.json,application/json';
       input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
       document.body.appendChild(input);
-      input.addEventListener('change', () => {
+      input.addEventListener('change', /** Handle change for input; run document.body.removeChild and FileReader. */ () => {
         const file = input.files[0];
         document.body.removeChild(input);
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = e => {
+        reader.onload = /** Compute reader.onload. */ e => {
           try {
             const json = JSON.parse(e.target.result);
             const doc = json.document || json;
@@ -1439,19 +1507,19 @@ const CanvasFeatures = (() => {
             const box = root.absoluteBoundingBox || { x: 0, y: 0 };
             const elements = {};
             const layerOrder = [];
-            const walk = (node, ox, oy) => {
+            const walk = /** Walk node and ox and oy. */ (node, ox, oy) => {
               if (!node || node.visible === false) return;
               const b = node.absoluteBoundingBox;
-              if (!b) { (node.children || []).forEach(c => walk(c, ox, oy)); return; }
+              if (!b) { (node.children || []).forEach(/** Apply walk to this entry. */ c => walk(c, ox, oy)); return; }
               const id = 'el-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
               elements[id] = { id, type: node.type === 'TEXT' ? 'text' : 'rect', label: node.name || node.type, x: Math.round(b.x - ox), y: Math.round(b.y - oy), width: Math.round(b.width), height: Math.round(b.height), fill: '#E5E7EB' };
               layerOrder.push(id);
-              (node.children || []).forEach(c => walk(c, ox, oy));
+              (node.children || []).forEach(/** Apply walk to this entry. */ c => walk(c, ox, oy));
             };
-            if (root.children) root.children.forEach(c => walk(c, box.x, box.y));
+            if (root.children) root.children.forEach(/** Apply walk to this entry. */ c => walk(c, box.x, box.y));
             else walk(root, box.x, box.y);
             if (!layerOrder.length) { origFigma(); return; }
-            showImportPreview('Import Figma JSON', elements, layerOrder, () => {
+            showImportPreview('Import Figma JSON', elements, layerOrder, /** Complete showImportPreview; run applyImport and _toast. */ () => {
               applyImport(elements, layerOrder);
               _toast(`Imported ${layerOrder.length} layers`);
             });
@@ -1465,6 +1533,7 @@ const CanvasFeatures = (() => {
 
   // ── Full snapshot diff + side-by-side compare ─────────────────────
 
+  /** Compute diff full snapshot. Returns an object containing tokensChanged, protoLinksChanged, pagesChanged, snapElements. */
   function diffFullSnapshot(snapshotJson) {
     const data = typeof snapshotJson === 'string' ? JSON.parse(snapshotJson) : snapshotJson;
     const base = CanvasFeatures?.diffSnapshots?.(null, data) || {};
@@ -1478,16 +1547,17 @@ const CanvasFeatures = (() => {
       ...base,
       tokensChanged: liveTokens !== snapTokens,
       protoLinksChanged: JSON.stringify(liveLinks) !== JSON.stringify(snapLinks),
-      pagesChanged: JSON.stringify(livePages.map(p => p.name)) !== JSON.stringify(snapPages.map(p => p.name)),
+      pagesChanged: JSON.stringify(livePages.map(/** Select p.name. */ p => p.name)) !== JSON.stringify(snapPages.map(/** Select p.name. */ p => p.name)),
       snapElements: data.elements || {},
     };
   }
 
+  /** Compute mini canvas html. */
   function _miniCanvasHtml(elements, ids, title) {
     const maxW = 200;
     const fw = State.get('frameWidth') || 1440;
     const scale = maxW / fw;
-    const items = (ids || Object.keys(elements)).slice(0, 30).map(id => {
+    const items = (ids || Object.keys(elements)).slice(0, 30).map(/** Build the formatted text. */ id => {
       const el = elements[id];
       if (!el) return '';
       const w = Math.max(4, (el.width || 40) * scale);
@@ -1501,9 +1571,10 @@ const CanvasFeatures = (() => {
       <div style="position:relative;width:100%;height:140px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">${items || '<span style="padding:8px;font-size:11px;color:#9ca3af;">Empty</span>'}</div></div>`;
   }
 
+  /** Compute patch version diff. */
   function patchVersionDiff() {
     if (!window.CanvasFeatures) return;
-    CanvasFeatures.showVersionDiff = function (versionEntry) {
+    CanvasFeatures.showVersionDiff = /** Compute canvas features.show version diff. */ function (versionEntry) {
       const snap = versionEntry.snapshot;
       if (!snap) { _toast('No snapshot data'); return; }
       const diff = diffFullSnapshot(snap);
@@ -1532,39 +1603,42 @@ const CanvasFeatures = (() => {
               <li>Pages ${diff.pagesChanged ? '<span class="cf-diff-changed">changed</span>' : 'unchanged'}</li>
             </ul>
             ${diff.changed?.length ? `<div style="margin-top:10px;max-height:120px;overflow:auto;"><strong>Property changes</strong><ul style="padding-left:16px;margin-top:4px;">
-              ${diff.changed.slice(0, 15).map(c => `<li>${_esc(c.label)}: ${c.props.join(', ')}</li>`).join('')}
+              ${diff.changed.slice(0, 15).map(/** Build the formatted text. */ c => `<li>${_esc(c.label)}: ${c.props.join(', ')}</li>`).join('')}
             </ul></div>` : ''}
           </div>
         </div>`;
       document.body.appendChild(overlay);
-      overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-      overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+      overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+      overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
     };
   }
 
   // ── A11y: WCAG contrast + fixes ───────────────────────────────────
 
+  /** Parse color. Returns an object containing r, g, b. */
   function _parseColor(c) {
     c = String(c || '#111827').trim();
     if (c.startsWith('#')) {
       let h = c.slice(1);
-      if (h.length === 3) h = h.split('').map(x => x + x).join('');
+      if (h.length === 3) h = h.split('').map(/** Combine x and x. */ x => x + x).join('');
       const n = parseInt(h, 16);
       return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
     }
     const m = c.match(/rgba?\(([^)]+)\)/);
     if (m) {
-      const p = m[1].split(',').map(x => parseFloat(x.trim()));
+      const p = m[1].split(',').map(/** Parse float. */ x => parseFloat(x.trim()));
       return { r: p[0], g: p[1], b: p[2] };
     }
     return { r: 17, g: 24, b: 39 };
   }
 
+  /** Compute luminance. */
   function _luminance({ r, g, b }) {
-    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const f = /** Compute f. Returns the value selected by the condition. */ v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
   }
 
+  /** Compute contrast ratio. */
   function contrastRatio(fg, bg) {
     const L1 = _luminance(_parseColor(fg));
     const L2 = _luminance(_parseColor(bg));
@@ -1573,11 +1647,12 @@ const CanvasFeatures = (() => {
     return (lighter + 0.05) / (darker + 0.05);
   }
 
+  /** Check canvas a11y full. Returns issues. */
   function checkCanvasA11yFull() {
     const issues = [];
     const headings = [];
 
-    Object.values(State.peekElements()).forEach(el => {
+    Object.values(State.peekElements()).forEach(/** Apply Components.resolve and contrastRatio to this entry. */ el => {
       const r = typeof Components !== 'undefined' ? Components.resolve(el) : el;
       if (r.type === 'image' && !r.alt && !r.label) {
         issues.push({ rule: 'missingAlt', label: 'Image missing alt text', el: r, fix: 'alt' });
@@ -1604,7 +1679,7 @@ const CanvasFeatures = (() => {
       }
     });
 
-    headings.sort((a, b) => a.level - b.level);
+    headings.sort(/** Compare a.level with b.level. */ (a, b) => a.level - b.level);
     for (let i = 1; i < headings.length; i++) {
       if (headings[i].level > headings[i - 1].level + 1) {
         issues.push({
@@ -1623,6 +1698,7 @@ const CanvasFeatures = (() => {
     return issues;
   }
 
+  /** Apply a11y fix. */
   function applyA11yFix(issue) {
     State.pushHistory?.();
     const id = issue.el.id;
@@ -1646,11 +1722,12 @@ const CanvasFeatures = (() => {
     return true;
   }
 
+  /** Compute patch a11y. */
   function patchA11y() {
     if (!window.A11yChecker) return;
     A11yChecker.run = checkCanvasA11yFull;
-    A11yChecker.count = () => checkCanvasA11yFull().length;
-    A11yChecker.open = function () {
+    A11yChecker.count = /** Compute a11y checker.count. Returns length from checkCanvasA11yFull. */ () => checkCanvasA11yFull().length;
+    A11yChecker.open = /** Compute a11y checker.open. */ function () {
       const issues = checkCanvasA11yFull();
       const overlay = document.createElement('div');
       overlay.id = 'cf-a11y-panel';
@@ -1662,7 +1739,7 @@ const CanvasFeatures = (() => {
             <button type="button" class="cf-panel-close">✕</button>
           </div>
           <div class="cf-panel-body">
-            ${issues.length ? issues.map((i, idx) => `
+            ${issues.length ? issues.map(/** Build the formatted text. */ (i, idx) => `
               <div class="cf-issue-row" data-idx="${idx}">
                 <div style="display:flex;justify-content:space-between;gap:8px;">
                   <div><strong>${_esc(i.label)}</strong><br><span style="color:#6b7280;font-size:11px;">${_esc(i.el.label)} · ${i.el.type}</span></div>
@@ -1673,15 +1750,15 @@ const CanvasFeatures = (() => {
           </div>
         </div>`;
       document.body.appendChild(overlay);
-      overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-      overlay.querySelectorAll('.cf-issue-row').forEach(row => {
-        row.addEventListener('click', e => {
+      overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+      overlay.querySelectorAll('.cf-issue-row').forEach(/** Apply row.addEventListener to this entry. */ row => {
+        row.addEventListener('click', /** Handle click for row; run e.target.classList.contains. */ e => {
           if (e.target.classList.contains('a11y-fix-btn')) return;
           Canvas?.selectElement?.(issues[+row.dataset.idx].el.id);
         });
       });
-      overlay.querySelectorAll('.a11y-fix-btn').forEach(btn => {
-        btn.addEventListener('click', e => {
+      overlay.querySelectorAll('.a11y-fix-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+        btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and applyA11yFix. */ e => {
           e.stopPropagation();
           if (applyA11yFix(issues[+btn.dataset.idx])) {
             _toast('Fixed');
@@ -1690,9 +1767,9 @@ const CanvasFeatures = (() => {
           }
         });
       });
-      overlay.querySelector('#a11y-fix-all')?.addEventListener('click', () => {
+      overlay.querySelector('#a11y-fix-all')?.addEventListener('click', /** Handle click for overlay.querySelector; run _toast and overlay.remove. */ () => {
         let n = 0;
-        issues.forEach(i => { if (i.fix && applyA11yFix(i)) n++; });
+        issues.forEach(/** Apply applyA11yFix to this entry. */ i => { if (i.fix && applyA11yFix(i)) n++; });
         _toast(`Fixed ${n} issue(s)`);
         overlay.remove();
         if (n) A11yChecker.open();
@@ -1702,25 +1779,26 @@ const CanvasFeatures = (() => {
 
   // ── Proto flow diagram ────────────────────────────────────────────
 
+  /** Compute patch proto flows. */
   function patchProtoFlows() {
     if (!window.CanvasFeatures) return;
-    CanvasFeatures.openProtoFlowsPanel = function () {
+    CanvasFeatures.openProtoFlowsPanel = /** Compute canvas features.open proto flows panel. */ function () {
       const links = State.getProtoLinks?.() || [];
       const pages = State.getPages?.() || [];
       const overlay = document.createElement('div');
       overlay.id = 'cf-proto-panel';
       overlay.className = 'cf-panel-overlay';
 
-      const pageNodes = pages.map((p, i) => {
+      const pageNodes = pages.map(/** Build the formatted text. */ (p, i) => {
         const x = 40 + (i % 3) * 140;
         const y = 40 + Math.floor(i / 3) * 90;
-        const outCount = links.filter(l => l.targetPageId === p.id).length;
+        const outCount = links.filter(/** Match l.target page id to p.id. */ l => l.targetPageId === p.id).length;
         return `<g transform="translate(${x},${y})"><rect width="110" height="48" rx="8" fill="#eff6ff" stroke="#1a56db"/><text x="55" y="22" text-anchor="middle" font-size="11" fill="#1e3a8a">${_esc(p.name.slice(0, 14))}</text><text x="55" y="38" text-anchor="middle" font-size="9" fill="#64748b">${outCount} in</text></g>`;
       }).join('');
 
-      const edges = links.map((l, i) => {
+      const edges = links.map(/** Build the formatted text. */ (l, i) => {
         const src = State.getElement(l.sourceId);
-        const tgtIdx = pages.findIndex(p => p.id === l.targetPageId);
+        const tgtIdx = pages.findIndex(/** Match p.id to l.target page id. */ p => p.id === l.targetPageId);
         if (tgtIdx < 0) return '';
         const x1 = 95 + (i % 3) * 140;
         const y1 = 64 + Math.floor(i / 3) * 90;
@@ -1738,9 +1816,9 @@ const CanvasFeatures = (() => {
               ${edges}${pageNodes}
             </svg>` : '<p style="color:#6b7280;font-size:13px;">No flows yet.</p>'}
             <div style="margin-top:12px;max-height:160px;overflow:auto;">
-              ${links.map(l => {
+              ${links.map(/** Build the formatted text. */ l => {
                 const src = State.getElement(l.sourceId);
-                const pg = pages.find(p => p.id === l.targetPageId);
+                const pg = pages.find(/** Match p.id to l.target page id. */ p => p.id === l.targetPageId);
                 return `<div class="cf-issue-row" data-src="${l.sourceId}" style="font-size:12px;">
                   <strong>${_esc(src?.label || l.sourceId)}</strong>
                   <span style="color:#6b7280;"> · ${_esc(l.trigger || 'click')} → ${_esc(pg?.name || '—')}</span>
@@ -1751,10 +1829,10 @@ const CanvasFeatures = (() => {
         </div>`;
 
       document.body.appendChild(overlay);
-      overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-      overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-      overlay.querySelectorAll('.cf-issue-row').forEach(row => {
-        row.addEventListener('click', () => {
+      overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+      overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
+      overlay.querySelectorAll('.cf-issue-row').forEach(/** Apply row.addEventListener to this entry. */ row => {
+        row.addEventListener('click', /** Handle click for row; run overlay.remove. */ () => {
           Canvas?.selectElement?.(row.dataset.src);
           Panel?.setViewMode?.('proto');
           overlay.remove();
@@ -1765,6 +1843,7 @@ const CanvasFeatures = (() => {
 
   // ── Command palette: fuzzy + recent + jump ──────────────────────
 
+  /** Compute fuzzy score. Returns the value selected by the condition. */
   function _fuzzyScore(q, text) {
     q = q.toLowerCase();
     text = text.toLowerCase();
@@ -1777,38 +1856,40 @@ const CanvasFeatures = (() => {
     return qi === q.length ? 50 : 0;
   }
 
+  /** Save recent. Updates browser storage. */
   function _saveRecent(label) {
     try {
       const list = JSON.parse(localStorage.getItem(CMD_RECENT_KEY) || '[]');
-      const next = [label, ...list.filter(x => x !== label)].slice(0, 8);
+      const next = [label, ...list.filter(/** Exclude matching x and label. */ x => x !== label)].slice(0, 8);
       localStorage.setItem(CMD_RECENT_KEY, JSON.stringify(next));
     } catch (_) {}
   }
 
+  /** Compute jump commands. Returns cmds. */
   function _jumpCommands(q) {
     const cmds = [];
     if (q.startsWith('@') || q.startsWith('#')) {
       const term = q.slice(1).toLowerCase();
       if (q.startsWith('@')) {
-        Object.values(State.peekElements()).forEach(el => {
+        Object.values(State.peekElements()).forEach(/** Apply toLowerCase to this entry. */ el => {
           if ((el.label || '').toLowerCase().includes(term) || el.id.includes(term)) {
             cmds.push({
               label: `Go to @${el.label || el.id}`,
               section: 'Layers',
               score: 200,
-              action: () => { Canvas?.selectElement?.(el.id); Panel?.setSidebarTab?.('layers'); },
+              action: /** Compute action. */ () => { Canvas?.selectElement?.(el.id); Panel?.setSidebarTab?.('layers'); },
             });
           }
         });
       }
       if (q.startsWith('#')) {
-        (State.getPages?.() || []).forEach(p => {
+        (State.getPages?.() || []).forEach(/** Apply toLowerCase to this entry. */ p => {
           if ((p.name || '').toLowerCase().includes(term) || p.id.includes(term)) {
             cmds.push({
               label: `Open page #${p.name}`,
               section: 'Pages',
               score: 200,
-              action: () => { Pages?.switchTo?.(p.id); },
+              action: /** Compute action. */ () => { Pages?.switchTo?.(p.id); },
             });
           }
         });
@@ -1817,41 +1898,42 @@ const CanvasFeatures = (() => {
     return cmds;
   }
 
+  /** Compute patch command palette. */
   function patchCommandPalette() {
     if (!window.CanvasFeatures) return;
 
-    CanvasFeatures._buildCommands = function () {
+    CanvasFeatures._buildCommands = /** Compute canvas features. build commands. Returns cmds. */ function () {
       const cmds = [
-        { label: 'Command palette', section: 'General', shortcut: 'Ctrl+K', action: () => CanvasFeatures.openCommandPalette() },
-        { label: 'Save file', section: 'File', shortcut: 'Ctrl+S', action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true })) },
-        { label: 'Import HTML…', section: 'Import', action: () => CanvasFeatures.importHtmlFile() },
-        { label: 'Import Figma JSON…', section: 'Import', action: () => CanvasFeatures.importFigmaFile() },
-        { label: 'Import tokens…', section: 'Import', action: () => CanvasFeatures.importTokensFile() },
-        { label: 'Manage brand kits…', section: 'Design', action: () => {
+        { label: 'Command palette', section: 'General', shortcut: 'Ctrl+K', action: /** Compute action. Returns the result of CanvasFeatures.openCommandPalette. */ () => CanvasFeatures.openCommandPalette() },
+        { label: 'Save file', section: 'File', shortcut: 'Ctrl+S', action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true })) },
+        { label: 'Import HTML…', section: 'Import', action: /** Compute action. Returns the result of CanvasFeatures.importHtmlFile. */ () => CanvasFeatures.importHtmlFile() },
+        { label: 'Import Figma JSON…', section: 'Import', action: /** Compute action. Returns the result of CanvasFeatures.importFigmaFile. */ () => CanvasFeatures.importFigmaFile() },
+        { label: 'Import tokens…', section: 'Import', action: /** Compute action. Returns the result of CanvasFeatures.importTokensFile. */ () => CanvasFeatures.importTokensFile() },
+        { label: 'Manage brand kits…', section: 'Design', action: /** Compute action. */ () => {
           if (typeof BrandKitsUI !== 'undefined' && BrandKitsUI.openManager) BrandKitsUI.openManager();
         }},
-        { label: 'Prototype flows', section: 'Prototype', action: () => CanvasFeatures.openProtoFlowsPanel() },
-        { label: 'Accessibility checker', section: 'View', shortcut: 'Ctrl+Shift+A', action: () => A11yChecker?.open?.() },
-        { label: 'Switch component variant', section: 'Components', action: () => CanvasFeatures.cycleSelectedVariant() },
-        { label: 'Breakpoint: Desktop', section: 'Breakpoints', action: () => CanvasFeatures.setActiveBreakpoint('desktop') },
-        { label: 'Breakpoint: Tablet', section: 'Breakpoints', action: () => CanvasFeatures.setActiveBreakpoint('tablet') },
-        { label: 'Breakpoint: Mobile', section: 'Breakpoints', action: () => CanvasFeatures.setActiveBreakpoint('mobile') },
-        { label: 'Copy desktop → active BP', section: 'Breakpoints', action: () => {
+        { label: 'Prototype flows', section: 'Prototype', action: /** Compute action. Returns the result of CanvasFeatures.openProtoFlowsPanel. */ () => CanvasFeatures.openProtoFlowsPanel() },
+        { label: 'Accessibility checker', section: 'View', shortcut: 'Ctrl+Shift+A', action: /** Compute action. Returns the result of A11yChecker.open. */ () => A11yChecker?.open?.() },
+        { label: 'Switch component variant', section: 'Components', action: /** Compute action. Returns the result of CanvasFeatures.cycleSelectedVariant. */ () => CanvasFeatures.cycleSelectedVariant() },
+        { label: 'Breakpoint: Desktop', section: 'Breakpoints', action: /** Compute action. Returns the result of CanvasFeatures.setActiveBreakpoint. */ () => CanvasFeatures.setActiveBreakpoint('desktop') },
+        { label: 'Breakpoint: Tablet', section: 'Breakpoints', action: /** Compute action. Returns the result of CanvasFeatures.setActiveBreakpoint. */ () => CanvasFeatures.setActiveBreakpoint('tablet') },
+        { label: 'Breakpoint: Mobile', section: 'Breakpoints', action: /** Compute action. Returns the result of CanvasFeatures.setActiveBreakpoint. */ () => CanvasFeatures.setActiveBreakpoint('mobile') },
+        { label: 'Copy desktop → active BP', section: 'Breakpoints', action: /** Compute action. */ () => {
           const to = CanvasFeatures.getActiveBreakpointId();
           if (to !== 'desktop') copyBreakpointOverrides('desktop', to);
         }},
-        { label: 'Toggle auto-fit for breakpoints', section: 'Breakpoints', action: () => setAutoFit(!isAutoFitEnabled()) },
-        { label: 'Reset selection to auto-fit', section: 'Breakpoints', action: () => resetToAuto() },
-        { label: 'Version history', section: 'File', action: () => {
-          if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(vh => vh?.open?.());
+        { label: 'Toggle auto-fit for breakpoints', section: 'Breakpoints', action: /** Compute action. Returns the result of setAutoFit. */ () => setAutoFit(!isAutoFitEnabled()) },
+        { label: 'Reset selection to auto-fit', section: 'Breakpoints', action: /** Compute action. Returns the result of resetToAuto. */ () => resetToAuto() },
+        { label: 'Version history', section: 'File', action: /** Compute action. */ () => {
+          if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(/** Open the supplied value. */ vh => vh?.open?.());
           else VersionHistory?.open?.();
         }},
-        { label: 'Export code…', section: 'File', shortcut: 'Ctrl+E', action: () => UI?.openExportModal?.() },
+        { label: 'Export code…', section: 'File', shortcut: 'Ctrl+E', action: /** Compute action. Returns the result of UI.openExportModal. */ () => UI?.openExportModal?.() },
       ];
       return cmds;
     };
 
-    CanvasFeatures.openCommandPalette = function () {
+    CanvasFeatures.openCommandPalette = /** Compute canvas features.open command palette. */ function () {
       let _cmdIndex = 0;
       let _filtered = [];
 
@@ -1867,36 +1949,38 @@ const CanvasFeatures = (() => {
       const input = overlay.querySelector('#cmd-palette-input');
       const results = overlay.querySelector('#cmd-palette-results');
 
-      const close = () => overlay.remove();
+      const close = /** Close the supplied value. Returns the result of overlay.remove. */ () => overlay.remove();
 
+      /** Collect q. Returns the result of scored.sort. */
       function collect(q) {
         const jump = _jumpCommands(q);
         if (jump.length) return jump;
         const built = CanvasFeatures._buildCommands();
         const scored = built
-          .map(c => ({ ...c, score: _fuzzyScore(q, c.label + ' ' + (c.section || '')) }))
-          .filter(c => c.score > 0 || !q);
+          .map(/** Build a result with score. */ c => ({ ...c, score: _fuzzyScore(q, c.label + ' ' + (c.section || '')) }))
+          .filter(/** Check c.score against 0 or exclude q. */ c => c.score > 0 || !q);
         if (!q) {
           try {
-            JSON.parse(localStorage.getItem(CMD_RECENT_KEY) || '[]').forEach(label => {
-              const c = built.find(x => x.label === label);
+            JSON.parse(localStorage.getItem(CMD_RECENT_KEY) || '[]').forEach(/** Apply built.find and scored.unshift to this entry. */ label => {
+              const c = built.find(/** Match x.label to label. */ x => x.label === label);
               if (c) scored.unshift({ ...c, score: 300, section: 'Recent' });
             });
           } catch (_) {}
         }
-        return scored.sort((a, b) => b.score - a.score);
+        return scored.sort(/** Compare b.score with a.score. */ (a, b) => b.score - a.score);
       }
 
+      /** Render the supplied value. */
       function render() {
         _filtered = collect(input.value.trim());
         if (_cmdIndex >= _filtered.length) _cmdIndex = Math.max(0, _filtered.length - 1);
-        results.innerHTML = _filtered.length ? _filtered.map((c, i) => `
+        results.innerHTML = _filtered.length ? _filtered.map(/** Build the formatted text. */ (c, i) => `
           <div class="cmd-item${i === _cmdIndex ? ' active' : ''}" data-idx="${i}">
             <span class="cmd-label">${_esc(c.label)}</span>
             <span class="cmd-shortcut">${_esc(c.shortcut || c.section || '')}</span>
           </div>`).join('') : `<div style="padding:16px;color:#9ca3af;font-size:13px;">No matches</div>`;
-        results.querySelectorAll('.cmd-item').forEach(row => {
-          row.addEventListener('click', () => {
+        results.querySelectorAll('.cmd-item').forEach(/** Apply row.addEventListener to this entry. */ row => {
+          row.addEventListener('click', /** Handle click for row; run close and _saveRecent. */ () => {
             const cmd = _filtered[+row.dataset.idx];
             close();
             _saveRecent(cmd.label);
@@ -1905,8 +1989,8 @@ const CanvasFeatures = (() => {
         });
       }
 
-      input.addEventListener('input', () => { _cmdIndex = 0; render(); });
-      input.addEventListener('keydown', e => {
+      input.addEventListener('input', /** Handle input for input; run render. */ () => { _cmdIndex = 0; render(); });
+      input.addEventListener('keydown', /** Handle keydown for input; run e.preventDefault and close. */ e => {
         if (e.key === 'Escape') { e.preventDefault(); close(); }
         else if (e.key === 'ArrowDown') { e.preventDefault(); _cmdIndex = Math.min(_cmdIndex + 1, _filtered.length - 1); render(); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); _cmdIndex = Math.max(_cmdIndex - 1, 0); render(); }
@@ -1916,23 +2000,24 @@ const CanvasFeatures = (() => {
           if (cmd) { close(); _saveRecent(cmd.label); cmd.action?.(); }
         }
       });
-      overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+      overlay.addEventListener('click', /** Handle click for overlay; run close. */ e => { if (e.target === overlay) close(); });
       render();
-      requestAnimationFrame(() => input.focus());
+      requestAnimationFrame(/** Defer input.focus until this scheduled callback. */ () => input.focus());
     };
   }
 
   // ── Collab: per-field merge modal ─────────────────────────────────
 
+  /** Compute patch collab conflicts. */
   function patchCollabConflicts() {
     if (!window.CanvasFeatures) return;
     const origCheck = CanvasFeatures.checkPatchConflicts.bind(CanvasFeatures);
-    CanvasFeatures.checkPatchConflicts = function (patch) {
+    CanvasFeatures.checkPatchConflicts = /** Compute canvas features.check patch conflicts. Returns the value selected by the condition. */ function (patch) {
       const conflicts = [];
-      (patch.updated || []).forEach(({ id, props }) => {
+      (patch.updated || []).forEach(/** Apply State.getElement to this entry. */ ({ id, props }) => {
         const local = State.getElement(id);
         if (!local) return;
-        TRACK_PROPS.forEach(prop => {
+        TRACK_PROPS.forEach(/** Collect this entry in conflicts. */ prop => {
           if (props[prop] === undefined) return;
           if (JSON.stringify(local[prop]) !== JSON.stringify(props[prop])) {
             const saved = CanvasFeatures._fieldHashes?.[id]?.[prop];
@@ -1943,25 +2028,25 @@ const CanvasFeatures = (() => {
           }
         });
       });
-      return conflicts.length ? conflicts : origCheck(patch).map(c => ({ ...c, prop: '*' }));
+      return conflicts.length ? conflicts : origCheck(patch).map(/** Build a result with prop. */ c => ({ ...c, prop: '*' }));
     };
 
     CanvasFeatures._fieldHashes = {};
-    CanvasFeatures.refreshFieldFingerprints = function () {
-      Object.entries(State.peekElements()).forEach(([id, el]) => {
+    CanvasFeatures.refreshFieldFingerprints = /** Compute canvas features.refresh field fingerprints. */ function () {
+      Object.entries(State.peekElements()).forEach(/** Update CanvasFeatures._fieldHashes.id from Object.entries. */ ([id, el]) => {
         CanvasFeatures._fieldHashes[id] = {};
-        TRACK_PROPS.forEach(p => { CanvasFeatures._fieldHashes[id][p] = JSON.stringify(el[p]); });
+        TRACK_PROPS.forEach(/** Update CanvasFeatures._fieldHashes.id.p from TRACK_PROPS. */ p => { CanvasFeatures._fieldHashes[id][p] = JSON.stringify(el[p]); });
       });
     };
     CanvasFeatures.refreshFieldFingerprints();
 
     const origGuard = CanvasFeatures.applyPatchWithConflictGuard.bind(CanvasFeatures);
-    CanvasFeatures.applyPatchWithConflictGuard = function (patch) {
+    CanvasFeatures.applyPatchWithConflictGuard = /** Compute canvas features.apply patch with conflict guard. */ function (patch) {
       const detailed = [];
-      (patch.updated || []).forEach(({ id, props }) => {
+      (patch.updated || []).forEach(/** Apply State.getElement to this entry. */ ({ id, props }) => {
         const local = State.getElement(id);
         if (!local) return;
-        TRACK_PROPS.forEach(prop => {
+        TRACK_PROPS.forEach(/** Collect this entry in detailed. */ prop => {
           if (props[prop] === undefined) return;
           const saved = CanvasFeatures._fieldHashes[id]?.[prop];
           const cur = JSON.stringify(local[prop]);
@@ -1978,7 +2063,7 @@ const CanvasFeatures = (() => {
         <div class="cf-panel" style="width:min(480px,96vw);">
           <div class="cf-panel-header"><h2>Merge conflicts (${detailed.length})</h2><button type="button" class="cf-panel-close">✕</button></div>
           <div class="cf-panel-body" style="font-size:12px;max-height:360px;overflow:auto;">
-            ${detailed.map((c, i) => `
+            ${detailed.map(/** Build the formatted text. */ (c, i) => `
               <div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-bottom:8px;">
                 <strong>${_esc(c.label)}</strong> · <code>${_esc(c.prop)}</code>
                 <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
@@ -1990,20 +2075,20 @@ const CanvasFeatures = (() => {
           </div>
         </div>`;
       document.body.appendChild(overlay);
-      overlay.querySelector('.cf-panel-close').addEventListener('click', () => overlay.remove());
-      overlay.querySelectorAll('.merge-theirs').forEach(btn => {
-        btn.addEventListener('click', () => {
+      overlay.querySelector('.cf-panel-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+      overlay.querySelectorAll('.merge-theirs').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+        btn.addEventListener('click', /** Handle click for btn; run State.updateElement. */ () => {
           const c = detailed[+btn.dataset.i];
           State.updateElement(c.id, { [c.prop]: c.remote });
         });
       });
-      overlay.querySelectorAll('.merge-mine').forEach(btn => {
-        btn.addEventListener('click', () => {
+      overlay.querySelectorAll('.merge-mine').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+        btn.addEventListener('click', /** Handle click for btn; update CanvasFeatures._fieldHashes. */ () => {
           const c = detailed[+btn.dataset.i];
           CanvasFeatures._fieldHashes[c.id][c.prop] = JSON.stringify(c.local);
         });
       });
-      overlay.querySelector('#merge-all-theirs').addEventListener('click', () => {
+      overlay.querySelector('#merge-all-theirs').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => {
         overlay.remove();
         Sync?._forceApplyPatch?.(patch);
         CanvasFeatures.refreshFieldFingerprints?.();
@@ -2014,9 +2099,10 @@ const CanvasFeatures = (() => {
 
   // ── Performance ───────────────────────────────────────────────────
 
+  /** Initialize performance. */
   function initPerformance() {
     const warnAt = 250;
-    const check = () => {
+    const check = /** Check the supplied value. Updates browser storage. */ () => {
       const n = (State.elementCount)
         ? State.elementCount()
         : Object.keys(_peekEls()).length;
@@ -2032,14 +2118,15 @@ const CanvasFeatures = (() => {
     if (typeof Canvas !== 'undefined' && Canvas.renderAll) {
       const orig = Canvas.renderAll.bind(Canvas);
       let pending = false;
-      Canvas.renderAll = function () {
+      Canvas.renderAll = /** Compute canvas.render all. */ function () {
         if (pending) return;
         pending = true;
-        requestAnimationFrame(() => { pending = false; orig(); });
+        requestAnimationFrame(/** Defer orig until this scheduled callback. */ () => { pending = false; orig(); });
       };
     }
   }
 
+  /** Initialize the supplied value. */
   function init() {
     if (typeof moreHtmlImport !== 'undefined') {
       moreHtmlImport.registerPreviewHandlers({
@@ -2053,22 +2140,22 @@ const CanvasFeatures = (() => {
     initCenterToolbar();
     window.A11yChecker = {
       open: openA11yPanel,
-      run: () => [..._checkCanvasA11y(), ...runDomChecks()],
+      run: /** Compute run. Returns an array. */ () => [..._checkCanvasA11y(), ...runDomChecks()],
       runCanvas: _checkCanvasA11y,
       runDom: runDomChecks,
-      count: () => _checkCanvasA11y().length + runDomChecks().length,
+      count: /** Compute count. */ () => _checkCanvasA11y().length + runDomChecks().length,
       highlight: highlightDomIssues,
       clearHighlights: clearDomHighlights,
     };
     globalThis.moreA11y = A11yChecker;
     refreshFingerprints();
     if (State.subscribe) {
-      State.subscribe('elements', () => {
+      State.subscribe('elements', /** Complete State.subscribe; run Sync.isMuted and refreshFingerprints. */ () => {
         if (typeof Sync !== 'undefined' && Sync.isMuted && Sync.isMuted()) return;
         refreshFingerprints();
       });
     }
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.key.toLowerCase and e.preventDefault. */ e => {
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'a') return;
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -2082,7 +2169,7 @@ const CanvasFeatures = (() => {
       State.on('frameWidth', updateCanvasBreakpointBadge);
       State.on('frameHeight', updateCanvasBreakpointBadge);
     }
-    setTimeout(() => {
+    setTimeout(/** Defer setActiveBreakpoint and getActiveBreakpointId until this scheduled callback. */ () => {
       setActiveBreakpoint(getActiveBreakpointId());
     }, 150);
     patchImport();

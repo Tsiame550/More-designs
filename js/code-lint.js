@@ -10,17 +10,25 @@
  *
  * diagnostic = { line, col, severity: 'error'|'warning'|'info', message, rule, source }
  */
-(function (global) {
+(/** Initialize the code lint module in its private scope. */ function (global) {
   'use strict';
 
   // ── Position helpers ────────────────────────────────────────────────────────
 
+  /**
+   * Index newline offsets once so diagnostics can convert source positions into human readable coordinates
+   * efficiently.
+   */
   function lineStarts(src) {
     const starts = [0];
     for (let i = 0; i < src.length; i++) if (src[i] === '\n') starts.push(i + 1);
     return starts;
   }
 
+  /**
+   * Use binary search over line starts to convert a zero based character offset into one based line and
+   * column coordinates.
+   */
   function locAt(starts, index) {
     let lo = 0;
     let hi = starts.length - 1;
@@ -32,14 +40,18 @@
     return { line: lo + 1, col: index - starts[lo] + 1 };
   }
 
+  /**
+   * Create a diagnostic collector tied to one source and optional line offset, exposing position lookup and
+   * normalized diagnostic insertion.
+   */
   function makeReporter(src, source, opts) {
     const starts = lineStarts(src);
     const offset = (opts && opts.lineOffset) || 0;
     const out = [];
     return {
       list: out,
-      at: function (index) { return locAt(starts, Math.max(0, Math.min(index, src.length))); },
-      push: function (severity, index, message, rule) {
+      at: /** Compute at. Returns the result of locAt. */ function (index) { return locAt(starts, Math.max(0, Math.min(index, src.length))); },
+      push: /** Push severity and index and message and rule. */ function (severity, index, message, rule) {
         const loc = locAt(starts, Math.max(0, Math.min(index, src.length)));
         out.push({
           line: loc.line + offset,
@@ -53,6 +65,9 @@
     };
   }
 
+  /**
+   * Order diagnostics by error/warning/info severity, then by their source line and column.
+   */
   function bySeverityThenLine(a, b) {
     const rank = { error: 0, warning: 1, info: 2 };
     if (rank[a.severity] !== rank[b.severity]) return rank[a.severity] - rank[b.severity];
@@ -73,6 +88,9 @@
     return best;
   }
 
+  /**
+   * Compute bounded Levenshtein distance, stopping once the current row cannot improve the supplied limit.
+   */
   function distance(a, b, limit) {
     const row = new Array(b.length + 1);
     for (let j = 0; j <= b.length; j++) row[j] = j;
@@ -127,9 +145,16 @@
     let prevSig = '';
     let prevWord = '';
 
+    /**
+     * Replace a scanned non-code range with whitespace while preserving newline positions for later
+     * diagnostics.
+     */
     function blank(from, to) {
       for (let k = from; k < to && k < src.length; k++) out[k] = src[k] === '\n' ? '\n' : ' ';
     }
+    /**
+     * Preserve a scanned JavaScript source range in the mask so later structural rules can inspect it.
+     */
     function keep(from, to) {
       for (let k = from; k < to && k < src.length; k++) out[k] = src[k];
     }
@@ -259,6 +284,14 @@
     return out.join('');
   }
 
+  /**
+   * Run lightweight JavaScript structure and common-mistake checks and return source-positioned diagnostics;
+   * this is not code execution or a full language parser.
+   *
+   * @param {string} src JavaScript source; never evaluated.
+   * @param {Object} opts Optional diagnostic line offset.
+   * @returns {Array<Object>} Severity, message, rule and one based source coordinates.
+   */
   function lintJs(src, opts) {
     src = String(src == null ? '' : src);
     const report = makeReporter(src, 'js', opts);
@@ -287,7 +320,7 @@
       report.push('info', m.index, 'Prefer "const" or "let" over "var"', 'js/no-var');
     }
 
-    JS_TYPOS.forEach(function (pair) {
+    JS_TYPOS.forEach(/** Update hit from JS_TYPOS. */ function (pair) {
       const re = new RegExp('\\b' + pair[0].replace(/\./g, '\\.') + '\\b', 'g');
       let hit;
       while ((hit = re.exec(masked))) {
@@ -356,9 +389,16 @@
     'container', 'property', 'page', 'namespace', 'scope', 'starting-style', 'counter-style', 'font-feature-values',
     'view-transition']);
 
+  /**
+   * Mask CSS strings/comments while retaining locations for syntax and declaration checks.
+   */
   function maskCss(src, report) {
     const out = new Array(src.length);
     let i = 0;
+    /**
+     * Replace a scanned non-code range with whitespace while preserving newline positions for later
+     * diagnostics.
+     */
     function blank(from, to) {
       for (let k = from; k < to && k < src.length; k++) out[k] = src[k] === '\n' ? '\n' : ' ';
     }
@@ -400,6 +440,14 @@
     return out.join('');
   }
 
+  /**
+   * Check CSS structure, declarations, selectors and likely typos, returning diagnostics with original source
+   * coordinates.
+   *
+   * @param {string} src CSS source to analyze.
+   * @param {Object} opts Optional diagnostic line offset.
+   * @returns {Array<Object>} Source-positioned stylesheet diagnostics.
+   */
   function lintCss(src, opts) {
     src = String(src == null ? '' : src);
     const report = makeReporter(src, 'css', opts);
@@ -411,6 +459,9 @@
     let bufStart = 0;
     let paren = 0;
 
+    /**
+     * Validate one CSS declaration or at-rule and append findings at its original source offset.
+     */
     function checkDeclaration(text, startIndex) {
       const trimmed = text.trim();
       if (!trimmed) return;
@@ -451,7 +502,7 @@
           'css/unknown-property');
       }
       const hex = value.match(/#[0-9a-zA-Z]+/g) || [];
-      hex.forEach(function (h) {
+      hex.forEach(/** Apply test and indexOf to this entry. */ function (h) {
         const digits = h.slice(1);
         if (!/^[0-9a-fA-F]+$/.test(digits) || [3, 4, 6, 8].indexOf(digits.length) < 0) {
           report.push('error', lead + trimmed.indexOf(h), 'Invalid hex color "' + h + '"', 'css/bad-hex');
@@ -465,6 +516,10 @@
       }
     }
 
+    /**
+     * Check a selector fragment for supported spelling/structure warnings without treating declaration values
+     * as selectors.
+     */
     function checkSelector(text, startIndex) {
       const trimmed = text.trim();
       const lead = startIndex + Math.max(0, text.indexOf(trimmed.charAt(0)));
@@ -523,7 +578,7 @@
     else if (buf.trim() && buf.indexOf(':') >= 0 && buf.trim().charAt(0) !== '@') {
       report.push('warning', bufStart, 'Declaration outside of a rule — wrap it in a selector block', 'css/orphan-declaration');
     }
-    openers.forEach(function (open) {
+    openers.forEach(/** Collect this entry in report. */ function (open) {
       report.push('error', open.index, 'Unclosed "{" — add a matching "}"', 'css/unclosed-brace');
     });
 
@@ -552,6 +607,14 @@
 
   const OBSOLETE_TAGS = { center: 'CSS text-align', font: 'CSS font properties', marquee: 'CSS animations', big: 'CSS font-size', strike: '<del> or CSS', tt: '<code>', frame: '<iframe>', frameset: '<iframe>', acronym: '<abbr>', blink: 'CSS animations' };
 
+  /**
+   * Check tag nesting and attributes, account for common implicit closes, and merge diagnostics from embedded
+   * CSS/JavaScript.
+   *
+   * @param {string} src HTML source to analyze.
+   * @param {Object} opts Optional diagnostic line offset.
+   * @returns {Array<Object>} HTML and embedded-language diagnostics.
+   */
   function lintHtml(src, opts) {
     src = String(src == null ? '' : src);
     const report = makeReporter(src, 'html', opts);
@@ -563,6 +626,10 @@
     const nested = [];
     let i = 0;
 
+    /**
+     * Pop optional-close HTML tags when the incoming tag legally closes them, avoiding false mismatched-tag
+     * reports.
+     */
     function implicitClose(tag) {
       const top = stack[stack.length - 1];
       if (!top) return;
@@ -675,11 +742,15 @@
       i = gt + 1;
     }
 
-    stack.forEach(function (open) {
+    stack.forEach(/** Collect this entry in report. */ function (open) {
       if (OPTIONAL_CLOSE.has(open.tag)) return;
       report.push('error', open.index, 'Unclosed "<' + open.tag + '>" — add "</' + open.tag + '>"', 'html/unclosed-element');
     });
 
+    /**
+     * Inspect one opening tag's attribute text for duplicates, missing accessibility hints and likely mistakes
+     * using original offsets.
+     */
     function checkAttributes(body, bodyStart, tagName) {
       const seen = Object.create(null);
       const attr = /([A-Za-z_@:$][-A-Za-z0-9_:.@$]*)(\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
@@ -733,6 +804,10 @@
       }
     }
 
+    /**
+     * Identify SVG-related tag names so HTML validation does not incorrectly treat supported vector elements as
+     * unknown HTML.
+     */
     function isSvgish(tag) {
       return ['path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'use', 'stop', 'image',
         'feGaussianBlur', 'animate'].indexOf(tag) >= 0;
@@ -742,11 +817,17 @@
     return all.sort(bySeverityThenLine);
   }
 
+  /**
+   * Find the most recent matching open tag in the nesting stack, returning its index or the missing sentinel.
+   */
   function findLast(stack, tag) {
     for (let i = stack.length - 1; i >= 0; i--) if (stack[i].tag === tag) return i;
     return -1;
   }
 
+  /**
+   * Locate a raw-text element's closing tag from a supplied source offset.
+   */
   function indexOfClose(src, tag, from) {
     const re = new RegExp('</\\s*' + tag + '\\s*>', 'i');
     const rest = src.slice(from);
@@ -754,6 +835,9 @@
     return m ? from + m.index : -1;
   }
 
+  /**
+   * Find the end of a closing tag so embedded-language scanning can resume at the correct HTML offset.
+   */
   function indexOfCloseEnd(src, tag, closeAt) {
     const gt = src.indexOf('>', closeAt);
     return gt < 0 ? src.length : gt + 1;
@@ -765,7 +849,7 @@
     js: lintJs,
     css: lintCss,
     html: lintHtml,
-    run: function (language, src, opts) {
+    run: /** Compute run. Returns an array. */ function (language, src, opts) {
       if (language === 'css') return lintCss(src, opts);
       if (language === 'js' || language === 'javascript') return lintJs(src, opts);
       if (language === 'html') return lintHtml(src, opts);

@@ -6,17 +6,20 @@
 
 const { v4: uuidv4 } = require('uuid');
 
+/** Generate id. */
 function _genId() {
   return 'el-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
 }
 
+/** Compute strip tags. Returns the result of String.replace.replace.trim. */
 function _stripTags(html) {
   return String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Parse style. Returns out. */
 function _parseStyle(styleStr) {
   const out = {};
-  String(styleStr || '').split(';').forEach(part => {
+  String(styleStr || '').split(';').forEach(/** Update out.k from String.split. */ part => {
     const i = part.indexOf(':');
     if (i < 0) return;
     const k = part.slice(0, i).trim().toLowerCase();
@@ -40,7 +43,7 @@ function htmlToElements(html) {
     const tag = (m[1] || 'img').toLowerCase();
     const inner = m[2] || '';
     const id = _genId();
-    const attr = (name) => {
+    const attr = /** Compute attr. Returns the value selected by the condition. */ (name) => {
       const r = new RegExp(name + '=["\']([^"\']*)["\']', 'i').exec(full);
       return r ? r[1] : '';
     };
@@ -97,6 +100,7 @@ function htmlToElements(html) {
   return { elements, layerOrder };
 }
 
+/** Compute html to canvas data. Returns an object containing version, elements, layerOrder, pages, activePageId. */
 function htmlToCanvasData(htmlOrJson) {
   const raw = String(htmlOrJson || '').trim();
   if (!raw) {

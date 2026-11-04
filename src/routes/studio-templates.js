@@ -20,41 +20,46 @@ const {
   toClientTemplate,
 } = require('../lib/studioTemplates');
 const {renderCover,coverFailureResponse}=require('../lib/studioTemplatePreview');
-function sendCoverFailure(res,error){const response=coverFailureResponse(error);if(!response)return false;const detail=String(error.cause?.message||error.message).replace(/https?:\/\/[^\s]+/g,value=>{try{const u=new URL(value);return u.origin+u.pathname;}catch(_){return '[URL]';}}).slice(0,1500);console.error('[studio-templates] '+error.code+': '+detail);res.status(response.status).json(response.body);return true;}
+/** Send cover failure. Writes the HTTP response. */
+function sendCoverFailure(res,error){const response=coverFailureResponse(error);if(!response)return false;const detail=String(error.cause?.message||error.message).replace(/https?:\/\/[^\s]+/g,/** Complete String.replace; build the formatted text. */ value=>{try{const u=new URL(value);return u.origin+u.pathname;}catch(_){return '[URL]';}}).slice(0,1500);console.error('[studio-templates] '+error.code+': '+detail);res.status(response.status).json(response.body);return true;}
 const objectStorage = require('../lib/objectStorage');
 
 const adminRouter = Router();
 const publicRouter = Router();
 
+/** Read the current time for studio templates. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
 const upload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, objectStorage.uploadsDir()),
-    filename: (_req, file, cb) => {
+    destination: /** Compute destination. Returns the result of cb. */ (_req, _file, cb) => cb(null, objectStorage.uploadsDir()),
+    filename: /** Compute filename. */ (_req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
       cb(null, crypto.randomBytes(12).toString('hex') + ext);
     },
   }),
   limits: { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
+  fileFilter: /** Compute file filter. Returns the result of cb. */ (_req, file, cb) => {
     if (/^image\//.test(file.mimetype)) return cb(null, true);
     cb(new Error('Only image uploads are allowed'));
   },
 });
 
+/** Compute template content. Returns the result of parseContent. */
 function templateContent(tpl) {
   return parseContent(tpl.content || { images: tpl.images, text: tpl.text, document: tpl.document });
 }
 
+/** Compute preview from content. */
 function previewFromContent(tpl, content) {
   if (tpl.preview_url) return tpl.preview_url;
   const hero = content.images && (content.images['cover-hero'] || content.images['news-photo']);
   return (hero && hero.src) || '';
 }
 
+/** Insert template. Accesses database state. */
 async function insertTemplate(tpl, { published, ts }) {
   const content = templateContent(tpl);
   await db.run(
@@ -83,6 +88,7 @@ async function insertTemplate(tpl, { published, ts }) {
   );
 }
 
+/** Update template from pack. Accesses database state. */
 async function updateTemplateFromPack(id, tpl, { published, ts }) {
   const content = templateContent(tpl);
   await db.run(
@@ -123,7 +129,7 @@ async function importArtPack() {
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 
-adminRouter.get('/', async (_req, res) => {
+adminRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const rows = await db.all(
       `SELECT * FROM studio_templates ORDER BY sort_order ASC, name ASC`
@@ -135,7 +141,7 @@ adminRouter.get('/', async (_req, res) => {
   }
 });
 
-adminRouter.post('/seed-designs', async (req, res) => {
+adminRouter.post('/seed-designs', /** Handle POST /seed-designs requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const result = await importArtPack();
     const rows = await db.all(
@@ -153,12 +159,12 @@ adminRouter.post('/seed-designs', async (req, res) => {
   }
 });
 
-adminRouter.post('/retire-starters',async(_req,res)=>{
-  const slugs=require('../../js/studio-catalog').TEMPLATES.map(t=>t.id),placeholders=slugs.map(()=>'?').join(',');
+adminRouter.post('/retire-starters',/** Handle POST /retire-starters requests. Accesses database state and writes the HTTP response. */ async(_req,res)=>{
+  const slugs=require('../../js/studio-catalog').TEMPLATES.map(/** Select t.id. */ t=>t.id),placeholders=slugs.map(/** Build the formatted text. */ ()=>'?').join(',');
   try{const rows=await db.all(`SELECT id FROM studio_templates WHERE published = 1 AND slug IN (${placeholders})`,slugs);await db.run(`UPDATE studio_templates SET published = 0, updated_at = ? WHERE slug IN (${placeholders})`,[now(),...slugs]);res.json({unpublished:rows.length});}catch(error){res.status(500).json({error:'Could not move old starters to drafts.'});}
 });
 
-adminRouter.post('/', async (req, res) => {
+adminRouter.post('/', /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!validateTemplatePayload(req.body, res)) return;
   const body = req.body;
   const ts = now();
@@ -202,7 +208,7 @@ adminRouter.post('/', async (req, res) => {
   }
 });
 
-adminRouter.put('/:id', async (req, res) => {
+adminRouter.put('/:id', /** Handle PUT /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!validateTemplatePayload(req.body, res)) return;
   const { id } = req.params;
   const body = req.body;
@@ -248,7 +254,7 @@ adminRouter.put('/:id', async (req, res) => {
   }
 });
 
-adminRouter.post('/:id/toggle-publish', async (req, res) => {
+adminRouter.post('/:id/toggle-publish', /** Handle POST /:id/toggle-publish requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const row = await db.get(`SELECT * FROM studio_templates WHERE id = ?`, [req.params.id]);
   if (!row) return res.status(404).json({ error: 'Template not found' });
   const next = row.published ? 0 : 1;
@@ -256,12 +262,12 @@ adminRouter.post('/:id/toggle-publish', async (req, res) => {
   try{const preview=next?await renderCover(parseContent(row.content_json),req.protocol+'://'+req.get('host')):row.preview_url;await db.run(`UPDATE studio_templates SET published = ?, preview_url = ?, updated_at = ? WHERE id = ?`, [next,preview,now(),req.params.id]);res.json({published:!!next,preview_url:preview});}catch(error){if(sendCoverFailure(res,error))return;console.error('[studio-templates] publish failed:',error.code||error.name);res.status(500).json({error:'Could not save the template publication. Check the server logs and retry.'});}
 });
 
-adminRouter.delete('/:id', async (req, res) => {
+adminRouter.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   await db.run(`DELETE FROM studio_templates WHERE id = ?`, [req.params.id]);
   res.json({ ok: true });
 });
 
-adminRouter.post('/:id/slot-image', upload.single('file'), async (req, res) => {
+adminRouter.post('/:id/slot-image', upload.single('file'), /** Handle POST /:id/slot-image requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { id } = req.params;
   const slot = (req.body && req.body.slot) || '';
   if (!slot) return res.status(400).json({ error: 'slot is required' });
@@ -292,13 +298,13 @@ adminRouter.post('/:id/slot-image', upload.single('file'), async (req, res) => {
 
 // ── Public ────────────────────────────────────────────────────────────────────
 
-publicRouter.get('/', async (_req, res) => {
+publicRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const rows = await db.all(
       `SELECT * FROM studio_templates WHERE published = 1 ORDER BY sort_order ASC, name ASC`
     );
     res.json({
-      templates: rows.map((r) => {
+      templates: rows.map(/** Build a result with id, slug, name, description, category, format. */ (r) => {
         const t = toClientTemplate(r);
         return {
           id: t.id,
@@ -323,7 +329,7 @@ publicRouter.get('/', async (_req, res) => {
   }
 });
 
-publicRouter.get('/:slugOrId', async (req, res) => {
+publicRouter.get('/:slugOrId', /** Handle GET /:slugOrId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const key = req.params.slugOrId;
     const row = await db.get(

@@ -33,15 +33,18 @@ const PLAN_META = {
 /** Tool workspaces (Studio, Photolab, etc.) have their own file cap on free tier. */
 const TOOL_KINDS = ['studio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
 
+/** Check whether tool kind. Returns whether the condition matches. */
 function isToolKind(kind) {
   return TOOL_KINDS.includes(kind);
 }
 
+/** Compute file limit for plan. Returns files from meta. */
 function fileLimitForPlan(plan) {
   const meta = PLAN_META[normalizePlan(plan)];
   return meta.files;
 }
 
+/** Compute count owned files for limit. Accesses database state. */
 async function countOwnedFilesForLimit(userId, kind) {
   const fileKind = isToolKind(kind) ? kind : 'design';
   if (isToolKind(fileKind)) {
@@ -88,6 +91,7 @@ async function assertCanCreateFile(userId, plan, kind = 'design') {
   };
 }
 
+/** Read billing summary. Returns an object containing plan, plan_label, features, feature_flags, usage, stripe_enabled. Accesses database state. */
 async function getBillingSummary(userId, plan) {
   const tier = isBillingDisabled() ? bypassPlan() : normalizePlan(plan);
   const meta = PLAN_META[tier];

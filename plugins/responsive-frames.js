@@ -11,6 +11,7 @@ const BREAKPOINTS = [
   { name: 'Desktop', width: 1440, height: 900,  fill: '#FFFFFF' },
 ];
 
+/** Compute run. */
 async function run(more) {
   const gap = 48;
   let x = 80;

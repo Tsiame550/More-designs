@@ -1,20 +1,23 @@
 /**
  * writer/model.js — Canonical document mutations (no DOM).
  */
-const WriterModel = (() => {
+const WriterModel = (/** Initialize the model module in its private scope. */ () => {
   'use strict';
 
   const TEXT_TYPES = { paragraph: 1, heading: 1, listItem: 1 };
   const MAX_BLOCKS = 10000;
 
+  /** Clone doc. Returns the parsed JSON value. */
   function clone(doc) {
     return JSON.parse(JSON.stringify(doc));
   }
 
+  /** Compute uid. */
   function uid(prefix) {
     return (prefix || 'blk') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
+  /** Ensure doc. Returns doc. */
   function ensureDoc(doc) {
     if (!doc || typeof doc !== 'object') return doc;
     if (!Array.isArray(doc.content) || !doc.content.length) {
@@ -41,7 +44,7 @@ const WriterModel = (() => {
     if (typeof WriterSections !== 'undefined' && WriterSections.ensureSections) {
       WriterSections.ensureSections(doc);
     } else {
-      doc.sections.forEach(function (sec) {
+      doc.sections.forEach(/** Update sec.header, sec.footer, sec.header.content from doc.sections. */ function (sec) {
         if (!sec.header) sec.header = { enabled: false, content: [] };
         if (!sec.footer) sec.footer = { enabled: false, content: [], pageNumbers: false };
         if (!Array.isArray(sec.header.content)) sec.header.content = [];
@@ -71,7 +74,7 @@ const WriterModel = (() => {
     if (!doc.citations || typeof doc.citations !== 'object') doc.citations = { style: 'apa', sources: [] };
     if (!doc.citations.style) doc.citations.style = 'apa';
     if (!Array.isArray(doc.citations.sources)) doc.citations.sources = [];
-    doc.citations.sources = doc.citations.sources.filter(function (s) {
+    doc.citations.sources = doc.citations.sources.filter(/** Reuse s and select s.verified and select s.doi and select s.title. */ function (s) {
       return s && s.verified && s.doi && s.title;
     });
     if (!Array.isArray(doc.fields)) doc.fields = [];
@@ -88,7 +91,7 @@ const WriterModel = (() => {
     if (!Array.isArray(doc.libraryRefs)) doc.libraryRefs = [];
     if (!doc.brandKit || typeof doc.brandKit !== 'object') doc.brandKit = { id: '', label: '' };
     if (!doc.meta) doc.meta = { title: 'Untitled document', locale: 'en' };
-    doc.content.forEach(function (b) {
+    doc.content.forEach(/** Update b.text, b.marks from doc.content. */ function (b) {
       if (TEXT_TYPES[b.type]) {
         if (typeof b.text !== 'string') b.text = '';
         if (!Array.isArray(b.marks)) b.marks = [];
@@ -97,39 +100,48 @@ const WriterModel = (() => {
     return doc;
   }
 
+  /** Compute style by id. */
   function styleById(doc, id) {
-    return (doc.styles || []).find(function (s) { return s.id === id; }) || null;
+    return (doc.styles || []).find(/** Match s.id to id. */ function (s) { return s.id === id; }) || null;
   }
 
+  /** Block index. Returns the result of doc.content.findIndex. */
   function blockIndex(doc, id) {
-    return doc.content.findIndex(function (b) { return b.id === id; });
+    return doc.content.findIndex(/** Match b.id to id. */ function (b) { return b.id === id; });
   }
 
+  /** Check whether text block. */
   function isTextBlock(b) {
     return !!(b && TEXT_TYPES[b.type]);
   }
 
+  /** Compute empty paragraph. Returns an object containing id, type, styleId, text, marks. */
   function emptyParagraph() {
     return { id: uid('blk'), type: 'paragraph', styleId: 'normal', text: '', marks: [] };
   }
 
+  /** Compute heading block. Returns an object containing id, type, styleId, level, text, marks. */
   function headingBlock(level, text) {
     const styleId = level === 1 ? 'h1' : level === 2 ? 'h2' : 'h3';
     return { id: uid('blk'), type: 'heading', styleId: styleId, level: level, text: text || '', marks: [] };
   }
 
+  /** Compute list item block. Returns an object containing id, type, ordered, indent, text, marks. */
   function listItemBlock(ordered, text) {
     return { id: uid('blk'), type: 'listItem', ordered: !!ordered, indent: 0, text: text || '', marks: [] };
   }
 
+  /** Compute page break block. Returns an object containing id, type. */
   function pageBreakBlock() {
     return { id: uid('brk'), type: 'pageBreak' };
   }
 
+  /** Compute column break block. Returns an object containing id, type. */
   function columnBreakBlock() {
     return { id: uid('cbrk'), type: 'columnBreak' };
   }
 
+  /** Compute section break block. Returns block. */
   function sectionBreakBlock(opts) {
     opts = opts || {};
     const block = { id: uid('sbrk'), type: 'sectionBreak', startPage: true };
@@ -140,10 +152,12 @@ const WriterModel = (() => {
     return block;
   }
 
+  /** Compute citation group block. Returns an object containing id, type, heading. */
   function citationGroupBlock() {
     return { id: uid('bib'), type: 'citationGroup', heading: 'References' };
   }
 
+  /** Compute toc block. Returns an object containing id, type, title, maxLevel, entries. */
   function tocBlock(opts) {
     if (typeof WriterToc !== 'undefined' && WriterToc.tocBlock) return WriterToc.tocBlock(opts);
     opts = opts || {};
@@ -156,6 +170,7 @@ const WriterModel = (() => {
     };
   }
 
+  /** Compute figure block. Returns an object containing id, type, src, alt, caption, width. */
   function figureBlock(src, opts) {
     opts = opts || {};
     return {
@@ -171,6 +186,7 @@ const WriterModel = (() => {
     };
   }
 
+  /** Compute field block. Returns field. */
   function fieldBlock(opts) {
     const F = typeof WriterForms !== 'undefined' ? WriterForms : null;
     const raw = Object.assign({ id: uid('fld') }, opts || {});
@@ -180,6 +196,7 @@ const WriterModel = (() => {
     return field;
   }
 
+  /** Compute chart block. Returns an object containing id, type, chartType, title, color, color2. */
   function chartBlock(opts) {
     opts = opts || {};
     return {
@@ -201,10 +218,12 @@ const WriterModel = (() => {
     };
   }
 
+  /** Compute qr block. Returns an object containing id, type, value, size. */
   function qrBlock(value, size) {
     return { id: uid('obj'), type: 'qr', value: value || '', size: size || 128 };
   }
 
+  /** Compute barcode block. Returns an object containing id, type, value, format, height, barWidth. */
   function barcodeBlock(value, opts) {
     opts = opts || {};
     return {
@@ -218,6 +237,7 @@ const WriterModel = (() => {
     };
   }
 
+  /** Compute stamp block. Returns an object containing id, type, label, src, color, size. */
   function stampBlock(label, opts) {
     opts = opts || {};
     const design = Object.assign({
@@ -244,6 +264,7 @@ const WriterModel = (() => {
     };
   }
 
+  /** Compute signature block. Returns an object containing id, type, name, src, method. */
   function signatureBlock(opts) {
     opts = opts || {};
     return {
@@ -255,12 +276,14 @@ const WriterModel = (() => {
     };
   }
 
+  /** Register object. */
   function registerObject(doc, block) {
     if (!Array.isArray(doc.objects)) doc.objects = [];
-    doc.objects = doc.objects.filter(function (o) { return o && o.blockId !== block.id; });
+    doc.objects = doc.objects.filter(/** Reuse o and exclude matching o.block id and block.id. */ function (o) { return o && o.blockId !== block.id; });
     doc.objects.push({ id: block.id, kind: block.type, blockId: block.id });
   }
 
+  /** Compute table block. Returns an object containing id, type, rows, headerRow, headerCol, footerRow. */
   function tableBlock(rows, cols, opts) {
     opts = opts || {};
     const r = Math.max(1, Math.min(50, Number(rows) || 2));
@@ -325,10 +348,11 @@ const WriterModel = (() => {
     };
   }
 
+  /** Normalize marks. Returns the result of filter.map.sort. */
   function normalizeMarks(marks) {
     return (marks || [])
-      .filter(function (m) { return m && m.to > m.from; })
-      .map(function (m) {
+      .filter(/** Complete filter. */ function (m) { return m && m.to > m.from; })
+      .map(/** Reuse n. */ function (m) {
         const n = { type: m.type, from: m.from, to: m.to };
         if (m.href) n.href = m.href;
         if (m.sourceId) n.sourceId = m.sourceId;
@@ -337,13 +361,14 @@ const WriterModel = (() => {
         if (m.kind) n.kind = m.kind;
         return n;
       })
-      .sort(function (a, b) { return a.from - b.from || a.to - b.to; });
+      .sort(/** Compare a.from with b.from or compare a.to with b.to. */ function (a, b) { return a.from - b.from || a.to - b.to; });
   }
 
+  /** Compute range has mark. */
   function rangeHasMark(marks, from, to, type) {
     if (to <= from) return false;
     let covered = 0;
-    (marks || []).forEach(function (m) {
+    (marks || []).forEach(/** Update covered from the current entry. */ function (m) {
       if (m.type !== type) return;
       const a = Math.max(from, m.from);
       const b = Math.min(to, m.to);
@@ -352,9 +377,10 @@ const WriterModel = (() => {
     return covered >= (to - from);
   }
 
+  /** Remove mark type. Returns the result of normalizeMarks. */
   function removeMarkType(marks, from, to, type) {
     const next = [];
-    (marks || []).forEach(function (m) {
+    (marks || []).forEach(/** Collect this entry in next. */ function (m) {
       if (m.type !== type) { next.push(m); return; }
       if (m.to <= from || m.from >= to) { next.push(m); return; }
       if (m.from < from) next.push(Object.assign({}, m, { to: from }));
@@ -363,6 +389,7 @@ const WriterModel = (() => {
     return normalizeMarks(next);
   }
 
+  /** Add mark. Returns the result of normalizeMarks. */
   function addMark(marks, from, to, type, attrs) {
     if (to <= from) return normalizeMarks(marks);
     const cleaned = removeMarkType(marks, from, to, type);
@@ -377,6 +404,7 @@ const WriterModel = (() => {
     return normalizeMarks(cleaned);
   }
 
+  /** Toggle mark. Returns the result of addMark. */
   function toggleMark(marks, from, to, type, attrs) {
     if (rangeHasMark(marks, from, to, type) && !(type === 'link' && attrs && attrs.href)) {
       return removeMarkType(marks, from, to, type);
@@ -384,9 +412,10 @@ const WriterModel = (() => {
     return addMark(marks, from, to, type, attrs);
   }
 
+  /** Compute shift marks. Returns the result of normalizeMarks. */
   function shiftMarks(marks, index, delta) {
     if (!delta) return normalizeMarks(marks);
-    return normalizeMarks((marks || []).map(function (m) {
+    return normalizeMarks((marks || []).map(/** Compute assign. */ function (m) {
       let from = m.from;
       let to = m.to;
       if (from >= index) from += delta;
@@ -395,6 +424,7 @@ const WriterModel = (() => {
     }));
   }
 
+  /** Set block style. Returns block. */
   function setBlockStyle(block, styleId) {
     if (styleId === 'h1' || styleId === 'h2' || styleId === 'h3') {
       block.type = 'heading';
@@ -415,12 +445,13 @@ const WriterModel = (() => {
     return block;
   }
 
+  /** Split text block. Returns next. */
   function splitTextBlock(block, offset) {
     const text = block.text || '';
     const i = Math.max(0, Math.min(offset, text.length));
     const leftMarks = [];
     const rightMarks = [];
-    (block.marks || []).forEach(function (m) {
+    (block.marks || []).forEach(/** Collect this entry in leftMarks and rightMarks. */ function (m) {
       if (m.to <= i) leftMarks.push(m);
       else if (m.from >= i) rightMarks.push(Object.assign({}, m, { from: m.from - i, to: m.to - i }));
       else {
@@ -437,16 +468,18 @@ const WriterModel = (() => {
     return next;
   }
 
+  /** Merge text blocks. Returns a. */
   function mergeTextBlocks(a, b) {
     const len = (a.text || '').length;
     a.text = (a.text || '') + (b.text || '');
-    const shifted = (b.marks || []).map(function (m) {
+    const shifted = (b.marks || []).map(/** Compute assign. */ function (m) {
       return Object.assign({}, m, { from: m.from + len, to: m.to + len });
     });
     a.marks = normalizeMarks((a.marks || []).concat(shifted));
     return a;
   }
 
+  /** Insert text. Returns block. */
   function insertText(block, index, str, markAttrs) {
     const text = block.text || '';
     const at = Math.max(0, Math.min(text.length, index == null ? text.length : index));
@@ -459,6 +492,7 @@ const WriterModel = (() => {
     return block;
   }
 
+  /** Delete text. Returns block. */
   function deleteText(block, from, to) {
     const text = block.text || '';
     const a = Math.max(0, Math.min(Number(from) || 0, text.length));
@@ -466,7 +500,7 @@ const WriterModel = (() => {
     if (b <= a) return block;
     const delta = b - a;
     const next = [];
-    (block.marks || []).forEach(function (m) {
+    (block.marks || []).forEach(/** Collect this entry in next. */ function (m) {
       if (m.to <= a) next.push(m);
       else if (m.from >= b) {
         next.push(Object.assign({}, m, { from: m.from - delta, to: m.to - delta }));
@@ -481,6 +515,7 @@ const WriterModel = (() => {
     return block;
   }
 
+  /** Insert after. Returns new block. */
   function insertAfter(doc, blockId, newBlock) {
     if ((doc.content || []).length >= MAX_BLOCKS) return null;
     const i = blockIndex(doc, blockId);
@@ -505,12 +540,13 @@ const WriterModel = (() => {
     return newBlock;
   }
 
+  /** Remove block. Returns removed. */
   function removeBlock(doc, blockId) {
     const i = blockIndex(doc, blockId);
     if (i < 0) return null;
     const [removed] = doc.content.splice(i, 1);
     if (Array.isArray(doc.objects)) {
-      doc.objects = doc.objects.filter(function (o) { return o && o.blockId !== blockId; });
+      doc.objects = doc.objects.filter(/** Reuse o and exclude matching o.block id and block id. */ function (o) { return o && o.blockId !== blockId; });
     }
     if (removed && removed.type === 'field' && typeof WriterForms !== 'undefined') {
       WriterForms.removeField(doc, blockId);
@@ -519,6 +555,7 @@ const WriterModel = (() => {
     return removed;
   }
 
+  /** Clone block. Returns next. */
   function cloneBlock(block) {
     if (!block) return null;
     const next = JSON.parse(JSON.stringify(block));
@@ -526,6 +563,7 @@ const WriterModel = (() => {
     return next;
   }
 
+  /** Move block. */
   function moveBlock(doc, fromId, toId, place) {
     if (!fromId || fromId === toId) return false;
     const from = blockIndex(doc, fromId);
@@ -541,25 +579,29 @@ const WriterModel = (() => {
     return true;
   }
 
+  /** Compute header text. Returns the result of c.map.join. */
   function headerText(doc) {
     const sec = (doc.sections || [])[0];
     const c = sec && sec.header && sec.header.content;
     if (!c || !c.length) return (sec && sec.header && sec.header.text) || '';
-    return c.map(function (b) { return b.text || ''; }).join(' ');
+    return c.map(/** Select b.text or build the formatted text. */ function (b) { return b.text || ''; }).join(' ');
   }
 
+  /** Compute footer text. Returns the result of c.map.join. */
   function footerText(doc) {
     const sec = (doc.sections || [])[0];
     const c = sec && sec.footer && sec.footer.content;
     if (!c || !c.length) return (sec && sec.footer && sec.footer.text) || '';
-    return c.map(function (b) { return b.text || ''; }).join(' ');
+    return c.map(/** Select b.text or build the formatted text. */ function (b) { return b.text || ''; }).join(' ');
   }
 
+  /** Compute header right. */
   function headerRight(doc) {
     const sec = (doc.sections || [])[0];
     return (sec && sec.header && sec.header.right) || '';
   }
 
+  /** Set chrome text. */
   function setChromeText(doc, which, text, opts) {
     if (typeof WriterSections !== 'undefined' && WriterSections.setChrome) {
       WriterSections.setChrome(doc, which, text, opts || {});
@@ -576,6 +618,7 @@ const WriterModel = (() => {
       : [];
   }
 
+  /** Set different first page. Returns sec. */
   function setDifferentFirstPage(doc, on, sectionIndex) {
     if (typeof WriterSections !== 'undefined' && WriterSections.setDifferentFirstPage) {
       return WriterSections.setDifferentFirstPage(doc, on, sectionIndex);
@@ -585,25 +628,29 @@ const WriterModel = (() => {
     return sec;
   }
 
+  /** Set header enabled. */
   function setHeaderEnabled(doc, on) {
     doc.sections[0].header.enabled = !!on;
   }
 
+  /** Set footer enabled. */
   function setFooterEnabled(doc, on) {
     doc.sections[0].footer.enabled = !!on;
   }
 
+  /** Set page numbers. */
   function setPageNumbers(doc, on) {
     doc.sections[0].footer.pageNumbers = !!on;
   }
 
+  /** Compute word count. Returns length from parts. */
   function wordCount(doc) {
     let t = '';
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Update t from the current entry. */ function (b) {
       if (typeof b.text === 'string') t += b.text + ' ';
       if (b.type === 'table') {
-        (b.rows || []).forEach(function (row) {
-          row.forEach(function (cell) { t += (cell.text || '') + ' '; });
+        (b.rows || []).forEach(/** Visit each entry while preparing word count. */ function (row) {
+          row.forEach(/** Update t from row. */ function (cell) { t += (cell.text || '') + ' '; });
         });
       }
     });
@@ -611,17 +658,20 @@ const WriterModel = (() => {
     return parts.length;
   }
 
+  /** Set block align. Returns block. */
   function setBlockAlign(block, align) {
     block.align = align === 'center' || align === 'right' || align === 'justify' ? align : 'left';
     return block;
   }
 
+  /** Set block font. Returns block. */
   function setBlockFont(block, family, size) {
     if (family) block.fontFamily = family;
     if (size) block.fontSize = size;
     return block;
   }
 
+  /** Find replace. Returns count. */
   function findReplace(doc, query, replacement, opts) {
     opts = opts || {};
     if (!query) return 0;
@@ -635,23 +685,25 @@ const WriterModel = (() => {
     } catch (_) {
       return 0;
     }
+    /** Compute in text. */
     function inText(obj, key) {
       const src = obj[key] || '';
-      const next = src.replace(re, function () { count += 1; return replacement; });
+      const next = src.replace(re, /** Complete src.replace; reuse replacement. */ function () { count += 1; return replacement; });
       obj[key] = next;
       if (next !== src) obj.marks = [];
     }
-    doc.content.forEach(function (b) {
+    doc.content.forEach(/** Apply isTextBlock and inText to this entry. */ function (b) {
       if (isTextBlock(b)) inText(b, 'text');
       if (b.type === 'table') {
-        (b.rows || []).forEach(function (row) {
-          row.forEach(function (cell) { inText(cell, 'text'); });
+        (b.rows || []).forEach(/** Visit each entry while preparing find replace. */ function (row) {
+          row.forEach(/** Apply inText to this entry. */ function (cell) { inText(cell, 'text'); });
         });
       }
     });
     return count;
   }
 
+  /** Compute page sizes. Returns an object containing letter, a4, legal. */
   function pageSizes() {
     return {
       letter: { width: 816, height: 1056 },
@@ -660,6 +712,7 @@ const WriterModel = (() => {
     };
   }
 
+  /** Apply page size. */
   function applyPageSize(doc, sizeId, orientation) {
     const sizes = pageSizes();
     const sz = sizes[sizeId] || sizes.letter;

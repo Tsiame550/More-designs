@@ -13,6 +13,7 @@ const db = require('./lib/db');
 
 const DB_PATH = process.env.DB_PATH || './more.db';
 
+/** Migrate the supplied value. Accesses database state. */
 async function migrate() {
   await db.init(DB_PATH);
 
@@ -69,7 +70,7 @@ async function migrate() {
   console.log('  node src/promote-owner.js your@email.com\n');
 }
 
-migrate().catch(err => {
+migrate().catch(/** Handle a rejected migrate announcements sqlite operation; run process.exit. */ err => {
   console.error('[Migrate] FAILED:', err.message);
   process.exit(1);
 });

@@ -15,10 +15,12 @@ const router = express.Router();
 const aiRouter = require('../lib/aiRouter');
 const cloudflareAi = require('../lib/cloudflareAi');
 
+/** Compute ai configured. */
 function aiConfigured() {
   return !!aiRouter.activeProvider();
 }
 
+/** Require ai access. Returns the result of res.status.json. Writes the HTTP response. */
 function requireAiAccess(req, res, next) {
   if (!aiConfigured()) {
     return res.status(503).json({ error: aiRouter.missingConfigError() });
@@ -29,7 +31,7 @@ function requireAiAccess(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Login required for AI features' });
   }
-  assertPlanFeature(req.user.id, 'ai').then(async (check) => {
+  assertPlanFeature(req.user.id, 'ai').then(/** Decode the response JSON. Writes the HTTP response. */ async (check) => {
     // Free provider tiers are available for signed-in testing, including the free plan.
     const freeOk = ['cloudflare', 'gemini', 'groq'].indexOf(aiRouter.activeProvider()) >= 0;
     if (!check.ok && !freeOk) {
@@ -53,10 +55,10 @@ function requireAiAccess(req, res, next) {
       }
     }
     next();
-  }).catch(() => res.status(500).json({ error: 'Plan check failed' }));
+  }).catch(/** Handle a rejected require ai access operation; run res.status.json and res.status. Writes the HTTP response. */ () => res.status(500).json({ error: 'Plan check failed' }));
 }
 
-router.get('/status', optionalAuth, (_req, res) => {
+router.get('/status', optionalAuth, /** Handle GET /status requests. Writes the HTTP response. */ (_req, res) => {
   const provider = aiRouter.activeProvider();
   const freeAccess = ['gemini', 'groq', 'cloudflare'].indexOf(provider) >= 0;
   res.json({
@@ -72,7 +74,7 @@ router.get('/status', optionalAuth, (_req, res) => {
   });
 });
 
-router.post('/messages', optionalAuth, requireAiAccess, async (req, res) => {
+router.post('/messages', optionalAuth, requireAiAccess, /** Handle POST /messages requests. Writes the HTTP response. */ async (req, res) => {
   const { max_tokens, system, messages, response_format } = req.body || {};
 
   if (!Array.isArray(messages) || messages.length === 0) {
@@ -88,7 +90,7 @@ router.post('/messages', optionalAuth, requireAiAccess, async (req, res) => {
   }
 });
 
-router.post('/image', optionalAuth, requireAiAccess, async (req, res) => {
+router.post('/image', optionalAuth, requireAiAccess, /** Handle POST /image requests. Writes the HTTP response. */ async (req, res) => {
   if (!cloudflareAi.configured()) {
     return res.status(503).json({
       error: 'Image generation needs Cloudflare FLUX keys. More prefers Library / Openverse photos by default.',

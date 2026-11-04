@@ -1,9 +1,10 @@
 /**
  * writer/stamp.js — SVG stamp from a design object.
  */
-const WriterStamp = (() => {
+const WriterStamp = (/** Initialize the stamp module in its private scope. */ () => {
   'use strict';
 
+  /** Compute defaults. Returns an object containing shape, ink, fill, innerFill, textInk, outer. */
   function defaults(d) {
     d = d || {};
     return {
@@ -50,6 +51,7 @@ const WriterStamp = (() => {
     };
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -58,11 +60,13 @@ const WriterStamp = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  /** Compute case text. Returns the value selected by the condition. */
   function caseText(s, d) {
     s = String(s || '');
     return d.uppercase ? s.toUpperCase() : s;
   }
 
+  /** Compute dash attr. */
   function dashAttr(dash) {
     if (dash === 'dashed') return ' stroke-dasharray="10 6"';
     if (dash === 'dotted') return ' stroke-dasharray="2 5"';
@@ -70,6 +74,7 @@ const WriterStamp = (() => {
     return '';
   }
 
+  /** Compute font style. */
   function fontStyle(d, size, weight) {
     const fam = String(d.fontFamily || 'Calibri, sans-serif').replace(/'/g, '');
     return 'font-family="' + esc(fam) + '" font-size="' + size +
@@ -78,13 +83,14 @@ const WriterStamp = (() => {
       ' letter-spacing="' + d.letterSpacing + '"';
   }
 
+  /** Compute arc letters. Returns out. */
   function arcLetters(text, cx, cy, r, fill, fontSize, sweep, d) {
     const chars = caseText(text, d).split('');
     if (!chars.length) return '';
     const start = -sweep / 2 - 90;
     const step = chars.length === 1 ? 0 : sweep / (chars.length - 1);
     let out = '';
-    chars.forEach(function (ch, i) {
+    chars.forEach(/** Update out from chars. */ function (ch, i) {
       const a = start + step * i;
       out += '<text x="' + cx + '" y="' + cy + '" fill="' + fill + '" ' + fontStyle(d, fontSize, 700) +
         ' text-anchor="middle" transform="rotate(' + a + ' ' + cx + ' ' + cy + ') translate(0 ' + (-r) + ')">' +
@@ -93,6 +99,7 @@ const WriterStamp = (() => {
     return out;
   }
 
+  /** Compute poly. */
   function poly(cx, cy, r, n, rot) {
     const pts = [];
     for (let i = 0; i < n; i++) {
@@ -102,6 +109,7 @@ const WriterStamp = (() => {
     return 'M' + pts.join(' L') + ' Z';
   }
 
+  /** Compute star path. */
   function starPath(cx, cy, r, n) {
     const pts = [];
     const inner = r * 0.52;
@@ -113,6 +121,7 @@ const WriterStamp = (() => {
     return 'M' + pts.join(' L') + ' Z';
   }
 
+  /** Compute scallop path. */
   function scallopPath(cx, cy, r, n) {
     const pts = [];
     const inner = r - 7;
@@ -125,23 +134,28 @@ const WriterStamp = (() => {
     return pts.join(' ') + ' Z';
   }
 
+  /** Compute shield path. */
   function shieldPath(cx, cy) {
     return 'M' + cx + ' 18 L182 42 L176 118 Q' + cx + ' 186 24 118 L18 42 Z';
   }
 
+  /** Compute wax path. */
   function waxPath() {
     return 'M100 22 C148 22 178 52 178 92 C178 128 150 148 128 158 L118 186 L100 168 L82 186 L72 158 C50 148 22 128 22 92 C22 52 52 22 100 22 Z';
   }
 
+  /** Compute ribbon path. */
   function ribbonPath(notch) {
     const n = Math.max(4, Number(notch) || 10);
     return 'M18 78 L182 78 L' + (182 - n) + ' 100 L182 122 L18 122 L' + (18 + n) + ' 100 Z';
   }
 
+  /** Compute triangle path. */
   function trianglePath() {
     return 'M100 22 L186 176 L14 176 Z';
   }
 
+  /** Compute emblem svg. */
   function emblemSvg(kind, cx, cy, ink, size) {
     const s = size || 14;
     if (kind === 'star') {
@@ -170,6 +184,7 @@ const WriterStamp = (() => {
     return '';
   }
 
+  /** Compute shadow filter. */
   function shadowFilter(kind) {
     if (kind === 'soft') {
       return '<filter id="stsh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".28"/></filter>';
@@ -180,6 +195,7 @@ const WriterStamp = (() => {
     return '';
   }
 
+  /** Convert to svg. Returns svg. */
   function toSvg(design) {
     const d = defaults(design);
     const s = 200;
@@ -253,7 +269,7 @@ const WriterStamp = (() => {
     if (!curved && d.showOuter && d.outer && shape !== 'banner' && shape !== 'ribbon' && shape !== 'pill') {
       body += '<text x="' + cx + '" y="' + (lineStart - 22) + '" text-anchor="middle" fill="' + textInk + '" ' + fontStyle(d, d.outerSize, 600) + '>' + esc(caseText(d.outer, d).slice(0, 28)) + '</text>';
     }
-    lines.forEach(function (line, i) {
+    lines.forEach(/** Update body from lines. */ function (line, i) {
       body += '<text x="' + cx + '" y="' + (lineStart + i * 18) + '" text-anchor="middle" fill="' + textInk + '" ' + fontStyle(d, d.centerSize) + '>' + esc(line) + '</text>';
     });
     if (d.showSub && d.sub) {

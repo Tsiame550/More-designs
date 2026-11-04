@@ -15,6 +15,7 @@ const { getUserQuota, formatBytes } = require('../lib/userStorage');
 
 const router = express.Router();
 
+/** Parse tags. Returns an array. */
 function parseTags(raw) {
   if (!raw) return [];
   try {
@@ -25,26 +26,31 @@ function parseTags(raw) {
   }
 }
 
+/** Serialize tags. Returns serialized JSON. */
 function serializeTags(tags) {
   return JSON.stringify(
-    [...new Set((tags || []).map(t => String(t).trim().toLowerCase()).filter(Boolean))]
+    [...new Set((tags || []).map(/** Convert to lower case. */ t => String(t).trim().toLowerCase()).filter(Boolean))]
   );
 }
 
+/** Read the current time for admin users. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Hash token. Returns the result of crypto.createHash.update.digest. */
 function hashToken(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+/** Compute login method. */
 function loginMethod(user) {
   if (user.password_hash) return 'password';
   if (user.avatar_url) return 'google';
   return 'magic';
 }
 
+/** Format user row. Returns an object containing id, email, name, avatar_url, role, plan. */
 function formatUserRow(row, storage = null) {
   return {
     id:             row.id,
@@ -68,6 +74,7 @@ function formatUserRow(row, storage = null) {
   };
 }
 
+/** Create session. Returns token. Accesses database state. */
 async function createSession(userId, sessionKind = 'user') {
   const { token, jti, expiresAt } = sign(userId);
   await db.run(
@@ -78,7 +85,7 @@ async function createSession(userId, sessionKind = 'user') {
 }
 
 // GET /admin/users?q=&plan=
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q    = (req.query.q || '').trim().toLowerCase();
     const plan = (req.query.plan || '').trim().toLowerCase();
@@ -101,7 +108,7 @@ router.get('/', async (req, res) => {
     sql += ` ORDER BY created_at DESC LIMIT 500`;
 
     const rows = await db.all(sql, params);
-    res.json({ users: rows.map(r => formatUserRow(r)) });
+    res.json({ users: rows.map(/** Format user row. */ r => formatUserRow(r)) });
   } catch (err) {
     console.error('[admin/users] list', err.message);
     res.status(500).json({ error: 'Failed to load users' });
@@ -109,7 +116,7 @@ router.get('/', async (req, res) => {
 });
 
 // POST /admin/users/bulk — suspend, verify, set plan
-router.post('/bulk', async (req, res) => {
+router.post('/bulk', /** Handle POST /bulk requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { user_ids, action, plan, email_verified, suspended } = req.body || {};
   if (!Array.isArray(user_ids) || !user_ids.length) {
     return res.status(400).json({ error: 'user_ids array required' });
@@ -168,7 +175,7 @@ router.post('/bulk', async (req, res) => {
       return res.status(400).json({ error: 'action required: suspend, unsuspend, verify, set_plan' });
     }
 
-    const placeholders = ids.map(() => '?').join(',');
+    const placeholders = ids.map(/** Build the formatted text. */ () => '?').join(',');
     await db.run(
       `UPDATE users SET ${updates.join(', ')} WHERE id IN (${placeholders})`,
       [...params, ...ids]
@@ -180,7 +187,7 @@ router.post('/bulk', async (req, res) => {
 });
 
 // GET /admin/users/inactive?days=90
-router.get('/inactive', async (req, res) => {
+router.get('/inactive', /** Handle GET /inactive requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const days = Math.max(1, parseInt(req.query.days || '90', 10));
   const cutoff = new Date(Date.now() - days * 86400000)
     .toISOString().replace('T', ' ').replace('Z', '');
@@ -200,7 +207,7 @@ router.get('/inactive', async (req, res) => {
       LIMIT 500
     `);
 
-    const inactive = rows.filter(r => {
+    const inactive = rows.filter(/** Complete rows.filter. */ r => {
       const last = r.last_active_at || r.created_at;
       return last && last < cutoff;
     });
@@ -212,7 +219,7 @@ router.get('/inactive', async (req, res) => {
 });
 
 // POST /admin/users/inactive/cleanup — archive or delete
-router.post('/inactive/cleanup', requireOwnerOnly, async (req, res) => {
+router.post('/inactive/cleanup', requireOwnerOnly, /** Handle POST /inactive/cleanup requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { user_ids, action } = req.body || {};
   if (!Array.isArray(user_ids) || !user_ids.length) {
     return res.status(400).json({ error: 'user_ids required' });
@@ -247,7 +254,7 @@ router.post('/inactive/cleanup', requireOwnerOnly, async (req, res) => {
 });
 
 // GET /admin/users/export
-router.get('/export', async (req, res) => {
+router.get('/export', /** Handle GET /export requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const rows = await db.all(
       `SELECT id, email, name, role, plan, email_verified, suspended, signup_country,
@@ -255,8 +262,8 @@ router.get('/export', async (req, res) => {
        FROM users ORDER BY created_at DESC`
     );
     const header = 'id,email,name,role,plan,email_verified,suspended,login_method,signup_country,created_at';
-    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = rows.map(u => {
+    const esc = /** Compute esc. */ v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = rows.map(/** Compute join. */ u => {
       const f = formatUserRow(u);
       return [f.id, f.email, f.name, f.role, f.plan, f.email_verified ? 1 : 0,
         f.suspended ? 1 : 0, f.login_method, f.signup_country, f.created_at].map(esc).join(',');
@@ -270,7 +277,7 @@ router.get('/export', async (req, res) => {
 });
 
 // POST /admin/users/merge  { keep_id, merge_id }
-router.post('/merge', requireOwnerOnly, async (req, res) => {
+router.post('/merge', requireOwnerOnly, /** Handle POST /merge requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { keep_id, merge_id } = req.body || {};
   if (!keep_id || !merge_id || keep_id === merge_id) {
     return res.status(400).json({ error: 'keep_id and merge_id required and must differ' });
@@ -281,7 +288,7 @@ router.post('/merge', requireOwnerOnly, async (req, res) => {
     const merge = await db.get(`SELECT * FROM users WHERE id = ?`, [merge_id]);
     if (!keep || !merge) return res.status(404).json({ error: 'User not found' });
 
-    await db.transaction(async (tx) => {
+    await db.transaction(/** Complete db.transaction; run tx.run and tx.all. */ async (tx) => {
       await tx.run(`UPDATE files SET owner_id = ? WHERE owner_id = ?`, [keep_id, merge_id]);
 
       const memberships = await tx.all(`SELECT * FROM team_members WHERE user_id = ?`, [merge_id]);
@@ -308,7 +315,7 @@ router.post('/merge', requireOwnerOnly, async (req, res) => {
 });
 
 // GET /admin/users/:id/activity
-router.get('/:id/activity', async (req, res) => {
+router.get('/:id/activity', /** Handle GET /:id/activity requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT id FROM users WHERE id = ?`, [req.params.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -340,8 +347,8 @@ router.get('/:id/activity', async (req, res) => {
     ]);
 
     const events = [...logins, ...fileEvents, ...deploys, ...comments]
-      .filter(e => e.at)
-      .sort((a, b) => (a.at < b.at ? 1 : -1))
+      .filter(/** Select e.at. */ e => e.at)
+      .sort(/** Choose the value for the matching condition. */ (a, b) => (a.at < b.at ? 1 : -1))
       .slice(0, 50);
 
     res.json({ events });
@@ -351,7 +358,7 @@ router.get('/:id/activity', async (req, res) => {
 });
 
 // GET /admin/users/:id
-router.get('/:id', async (req, res) => {
+router.get('/:id', /** Handle GET /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (['export', 'inactive', 'bulk'].includes(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -397,7 +404,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // PATCH /admin/users/:id
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', /** Handle PATCH /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT id FROM users WHERE id = ?`, [req.params.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -464,7 +471,7 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
-router.post('/:id/revoke-sessions', async (req, res) => {
+router.post('/:id/revoke-sessions', /** Handle POST /:id/revoke-sessions requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     await db.run(`DELETE FROM sessions WHERE user_id = ?`, [req.params.id]);
     res.json({ ok: true });
@@ -473,7 +480,7 @@ router.post('/:id/revoke-sessions', async (req, res) => {
   }
 });
 
-router.post('/:id/send-reset-link', async (req, res) => {
+router.post('/:id/send-reset-link', /** Handle POST /:id/send-reset-link requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT * FROM users WHERE id = ?`, [req.params.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -506,7 +513,7 @@ router.post('/:id/send-reset-link', async (req, res) => {
   }
 });
 
-router.post('/:id/impersonate', requireOwnerOnly, async (req, res) => {
+router.post('/:id/impersonate', requireOwnerOnly, /** Handle POST /:id/impersonate requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT * FROM users WHERE id = ?`, [req.params.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -526,7 +533,7 @@ router.post('/:id/impersonate', requireOwnerOnly, async (req, res) => {
   }
 });
 
-router.get('/:id/gdpr-export', async (req, res) => {
+router.get('/:id/gdpr-export', /** Handle GET /:id/gdpr-export requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT * FROM users WHERE id = ?`, [req.params.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -565,7 +572,7 @@ router.get('/:id/gdpr-export', async (req, res) => {
   }
 });
 
-router.delete('/:id/gdpr', requireOwnerOnly, async (req, res) => {
+router.delete('/:id/gdpr', requireOwnerOnly, /** Handle DELETE /:id/gdpr requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT id, email FROM users WHERE id = ?`, [req.params.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });

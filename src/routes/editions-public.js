@@ -31,7 +31,7 @@ const router = express.Router();
 
 // ── GET /editions/catalog — public publication index ─────────────────────────
 
-router.get('/catalog', async (_req, res) => {
+router.get('/catalog', /** Handle GET /catalog requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   const rows = await db.all(
     `SELECT publication_slug,
             COUNT(*)::int AS edition_count,
@@ -44,11 +44,11 @@ router.get('/catalog', async (_req, res) => {
      LIMIT 200`
   );
   res.json({
-    publications: rows.map(function (r) {
+    publications: rows.map(/** Build a result with publication_slug, title, edition_count, latest_published_at, total_views, hub_url. */ function (r) {
       const slug = r.publication_slug;
       const title = String(slug || '')
         .split('-').filter(Boolean)
-        .map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })
+        .map(/** Combine w.char at.to upper case and w.slice. */ function (w) { return w.charAt(0).toUpperCase() + w.slice(1); })
         .join(' ');
       return {
         publication_slug: slug,
@@ -64,7 +64,7 @@ router.get('/catalog', async (_req, res) => {
 
 // ── GET /editions/mine ────────────────────────────────────────────────────────
 
-router.get('/mine', requireAuth, async (req, res) => {
+router.get('/mine', requireAuth, /** Handle GET /mine requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const rows = await db.all(
     `SELECT e.* FROM publication_editions e
      WHERE e.owner_id = ? AND e.status = 'published'
@@ -76,7 +76,7 @@ router.get('/mine', requireAuth, async (req, res) => {
 
 // ── GET /editions/:publicationSlug ────────────────────────────────────────────
 
-router.get('/:publicationSlug', async (req, res) => {
+router.get('/:publicationSlug', /** Handle GET /:publicationSlug requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const pub = req.params.publicationSlug;
   if (pub === 'mine') return res.status(404).json({ error: 'Not found' });
 
@@ -98,7 +98,7 @@ const {
   GRANT_COOKIE,
 } = require('../lib/entitlements');
 
-router.post('/access/confirm', async (req, res) => {
+router.post('/access/confirm', /** Handle POST /access/confirm requests. Writes the HTTP response. */ async (req, res) => {
   const sessionId = (req.body && req.body.session_id) || req.query.session_id;
   if (!sessionId) return res.status(400).json({ error: 'session_id required' });
   try {
@@ -124,7 +124,7 @@ module.exports = router;
 // Separate router for /e/* paths (mounted at app root)
 const hostedRouter = express.Router();
 
-hostedRouter.get('/:publicationSlug/:editionSlug/read', async (req, res) => {
+hostedRouter.get('/:publicationSlug/:editionSlug/read', /** Handle GET /:publicationSlug/:editionSlug/read requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const edition = await findEditionBySlugs(req.params.publicationSlug, req.params.editionSlug);
   if (!edition) return res.status(404).type('html').send('<h1>Edition not found</h1>');
 
@@ -159,7 +159,7 @@ hostedRouter.get('/:publicationSlug/:editionSlug/read', async (req, res) => {
   res.type('html').send(buildReaderDocumentHtml(canvas, file?.name || edition.title, base));
 });
 
-hostedRouter.get('/:publicationSlug/:editionSlug/feed', async (req, res) => {
+hostedRouter.get('/:publicationSlug/:editionSlug/feed', /** Handle GET /:publicationSlug/:editionSlug/feed requests. Writes the HTTP response. */ async (req, res) => {
   const edition = await findEditionBySlugs(req.params.publicationSlug, req.params.editionSlug);
   if (!edition) return res.status(404).json({ error: 'Edition not found' });
 

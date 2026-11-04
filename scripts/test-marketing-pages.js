@@ -37,7 +37,7 @@ assert(!sitemap.includes(MARKETING_PAGES.login.path), 'login excluded from sitem
 
 const { getProductionTemplates } = require('../src/data/production-template-kit');
 const { canvasFromTemplateCode } = require('../src/lib/htmlToCanvas');
-const saas = getProductionTemplates().find(t => t.category === 'SaaS' && t.name.includes('Northline'));
+const saas = getProductionTemplates().find(/** Check t.category against SaaS and check membership in t.name. */ t => t.category === 'SaaS' && t.name.includes('Northline'));
 assert(saas, 'northline saas template');
 const bundle = JSON.parse(saas.code);
 assert(bundle.moreTemplate === 2, 'saas bundle version');

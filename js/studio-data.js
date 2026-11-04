@@ -1,5 +1,5 @@
 /* studio-data.js — Magazine document model, templates, presets */
-(function (global) {
+(/** Initialize the studio data module in its private scope. */ function (global) {
   'use strict';
 
   const FORMATS = {
@@ -58,10 +58,12 @@
     { id: 'neon',    label: 'Neon zine', pageBg: '#1a1a2e', headline: '#f472b6', body: '#e9d5ff', accent: '#22d3ee' },
   ];
 
+  /** Compute uid. */
   function uid(prefix) {
     return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
   }
 
+  /** Block type and props. Returns a merged object. */
   function block(type, props) {
     return Object.assign({
       id: uid('blk'),
@@ -158,6 +160,7 @@
     }, props || {});
   }
 
+  /** Compute page. Returns p. */
   function page(name, preset, fmt) {
     const f = FORMATS[fmt || 'letter'] || (global.StudioCatalog && StudioCatalog.FORMATS[fmt]) || FORMATS.letter;
     const p = {
@@ -402,7 +405,7 @@
         }),
       ];
       if (!aura) {
-        p.blocks = p.blocks.filter(function (b) {
+        p.blocks = p.blocks.filter(/** Exclude b.template slot against cover-date and exclude b.template slot against cover-dots and exclude b.template slot against cover-quote and exclude b.template slot against cover-aside. */ function (b) {
           return b.templateSlot !== 'cover-date' && b.templateSlot !== 'cover-dots' && b.templateSlot !== 'cover-quote' && b.templateSlot !== 'cover-aside';
         });
       }
@@ -491,12 +494,13 @@
     'sports-photo': 'Sports photo',
   };
 
+  /** Apply template content. Returns doc. */
   function applyTemplateContent(doc, content) {
     if (!doc || !content) return doc;
     const images = content.images || {};
     const text = content.text || {};
-    (doc.pages || []).forEach(function (pg) {
-      (pg.blocks || []).forEach(function (b) {
+    (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (pg) {
+      (pg.blocks || []).forEach(/** Update b.src, b.assetCredit, b.sourceWidth from the current entry. */ function (b) {
         if (!b.templateSlot) return;
         const img = images[b.templateSlot];
         if (b.type === 'image' && img) {
@@ -517,18 +521,20 @@
     return doc;
   }
 
+  /** Clone fresh document. Returns the result of normalizeDocument. */
   function cloneFreshDocument(src) {
     const doc=JSON.parse(JSON.stringify(src)),ids=new Map(),groups=new Map(),styles=new Map();doc.product='studio';
-    (doc.textStyles||[]).forEach(style=>{styles.set(style.id,uid('style'));style.id=styles.get(style.id);});
+    (doc.textStyles||[]).forEach(/** Update style.id from the current entry. */ style=>{styles.set(style.id,uid('style'));style.id=styles.get(style.id);});
     const scopes=(doc.pages||[]).concat(doc.masters||[]);
-    scopes.forEach(p=>{ids.set(p.id,uid('page'));(p.blocks||[]).forEach(b=>ids.set(b.id,uid('blk')));if(p.campaignGroup&&!groups.has(p.campaignGroup))groups.set(p.campaignGroup,uid('campaign'));});
-    scopes.forEach(p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(b=>{b.id=ids.get(b.id);if(b.photoLink?.id){const key='photo:'+b.photoLink.id;if(!groups.has(key))groups.set(key,uid('photo-link'));b.photoLink.id=groups.get(key);}if(b.generatedText?.sourceLayerId)b.generatedText.sourceLayerId=ids.get(b.generatedText.sourceLayerId)||null;if(b.adjustmentTargets)b.adjustmentTargets=b.adjustmentTargets.map(id=>ids.get(id)||id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev','clipTo'].forEach(key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
+    scopes.forEach(/** Apply uid and forEach to this entry. */ p=>{ids.set(p.id,uid('page'));(p.blocks||[]).forEach(/** Apply uid to this entry. */ b=>ids.set(b.id,uid('blk')));if(p.campaignGroup&&!groups.has(p.campaignGroup))groups.set(p.campaignGroup,uid('campaign'));});
+    scopes.forEach(/** Update p.id, p.masterId, p.campaignGroup from scopes. */ p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(/** Update b.id, b.photoLink.id, b.generatedText.sourceLayerId from the current entry. */ b=>{b.id=ids.get(b.id);if(b.photoLink?.id){const key='photo:'+b.photoLink.id;if(!groups.has(key))groups.set(key,uid('photo-link'));b.photoLink.id=groups.get(key);}if(b.generatedText?.sourceLayerId)b.generatedText.sourceLayerId=ids.get(b.generatedText.sourceLayerId)||null;if(b.adjustmentTargets)b.adjustmentTargets=b.adjustmentTargets.map(/** Read the supplied value or reuse id. */ id=>ids.get(id)||id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev','clipTo'].forEach(/** Update b.key from the current entry. */ key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
     return normalizeDocument(doc);
   }
 
+  /** Compute stamp publication. Returns doc. */
   function stampPublication(doc) {
-    (doc.pages || []).forEach(function (pg) {
-      (pg.blocks || []).forEach(function (b) {
+    (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (pg) {
+      (pg.blocks || []).forEach(/** Update doc.mastheadText from the current entry. */ function (b) {
         if (b.type === 'masthead' && b.text && !doc.mastheadText) doc.mastheadText = b.text;
       });
     });
@@ -536,6 +542,7 @@
     return doc;
   }
 
+  /** Create document from template. Returns the result of stampPublication. */
   function createDocumentFromTemplate(def) {
     def = def || {};
     if (def.document && Array.isArray(def.document.pages) && def.document.pages.length) {
@@ -569,19 +576,20 @@
       comments: [],
       autoToc: true,
       onboardingComplete: false,
-      pages: tplPages.map(function (pg) { return page(pg.name, pg.preset, fmt); }),
+      pages: tplPages.map(/** Compute page. */ function (pg) { return page(pg.name, pg.preset, fmt); }),
     });
     applyTemplateContent(doc, { images: def.images || {}, text: def.text || {} });
     if (def.publicationMode) doc.publicationMode = def.publicationMode;
     return stampPublication(doc);
   }
 
+  /** Compute enumerate template slots. Returns an object containing images, text. */
   function enumerateTemplateSlots(pages, format) {
     const doc = createDocumentFromTemplate({ pages: pages || [], format: format || 'letter' });
     const images = [];
     const textSlots = [];
-    (doc.pages || []).forEach(function (pg, pi) {
-      (pg.blocks || []).forEach(function (b) {
+    (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (pg, pi) {
+      (pg.blocks || []).forEach(/** Collect this entry in images and textSlots. */ function (b) {
         if (!b.templateSlot) return;
         const label = SLOT_LABELS[b.templateSlot] || b.templateSlot;
         const row = {
@@ -599,11 +607,12 @@
     return { images: images, text: textSlots };
   }
 
+  /** Compute enumerate slots from doc. Returns an object containing images, text. */
   function enumerateSlotsFromDoc(doc) {
     const images = [];
     const textSlots = [];
-    (doc && doc.pages || []).forEach(function (pg, pi) {
-      (pg.blocks || []).forEach(function (b) {
+    (doc && doc.pages || []).forEach(/** Apply forEach to this entry. */ function (pg, pi) {
+      (pg.blocks || []).forEach(/** Collect this entry in images and textSlots. */ function (b) {
         if (!b.templateSlot) return;
         const label = SLOT_LABELS[b.templateSlot] || b.templateSlot;
         const row = {
@@ -621,9 +630,10 @@
     return { images: images, text: textSlots };
   }
 
+  /** Create document. Returns the result of createDocumentFromTemplate. */
   function createDocument(templateId, format) {
-    if (global.StudioCatalog && StudioCatalog.TEMPLATES.some(t => t.id === templateId) || global.StudioCatalog && !templateId) return normalizeDocument(StudioCatalog.create(templateId, format));
-    const tpl = TEMPLATES.find(function (t) { return t.id === templateId; }) || TEMPLATES[0];
+    if (global.StudioCatalog && StudioCatalog.TEMPLATES.some(/** Match t.id to template id. */ t => t.id === templateId) || global.StudioCatalog && !templateId) return normalizeDocument(StudioCatalog.create(templateId, format));
+    const tpl = TEMPLATES.find(/** Match t.id to template id. */ function (t) { return t.id === templateId; }) || TEMPLATES[0];
     return createDocumentFromTemplate({
       format: format || tpl.format || 'letter',
       theme: 'classic',
@@ -632,20 +642,23 @@
     });
   }
 
+  /** Apply template to document. Returns doc. */
   function applyTemplateToDocument(doc, templateId) {
-    const tpl = TEMPLATES.find(function (t) { return t.id === templateId; });
+    const tpl = TEMPLATES.find(/** Match t.id to template id. */ function (t) { return t.id === templateId; });
     if (!tpl || !doc) return doc;
     const fmt = tpl.format || doc.format || 'letter';
     doc.format = fmt;
-    doc.pages = tpl.pages.map(function (pg) { return page(pg.name, pg.preset, fmt); });
+    doc.pages = tpl.pages.map(/** Compute page. */ function (pg) { return page(pg.name, pg.preset, fmt); });
     assignSpreadRoles(doc);
     return doc;
   }
 
+  /** Clone page. Returns p. */
   function clonePage(source) {
     const doc=cloneFreshDocument({product:'studio',version:1,pages:[source],masters:[],textStyles:[]});const p=doc.pages[0];p.name=(source.name||'Page')+' copy';if(source.campaignGroup)p.campaignGroup=source.campaignGroup;return p;
   }
 
+  /** Clone block. Returns c. */
   function cloneBlock(source, offset) {
     const c = JSON.parse(JSON.stringify(source));
     c.id = uid('blk');
@@ -656,6 +669,7 @@
     return c;
   }
 
+  /** Normalize block. Returns b. */
   function normalizeBlock(b, index) {
     if (b.zIndex == null) b.zIndex = index + 1;
     if (b.opacity == null) b.opacity = 1;
@@ -748,6 +762,7 @@
     return b;
   }
 
+  /** Normalize document. Returns doc. */
   function normalizeDocument(doc) {
     if (!doc) return doc;
     if (doc.designType) {
@@ -755,10 +770,10 @@
       if (!Array.isArray(doc.masters)) doc.masters = [];
       if (!Array.isArray(doc.textStyles)) doc.textStyles = [];
       if (!Array.isArray(doc.pages)) doc.pages = [];
-      doc.pages.forEach(function (page) {
+      doc.pages.forEach(/** Update page.id, page.blocks from doc.pages. */ function (page) {
         if (!page.id) page.id = uid('page');
         if (!Array.isArray(page.blocks)) page.blocks = [];
-        page.blocks.forEach(function (block, index) { normalizeBlock(block, index); });
+        page.blocks.forEach(/** Apply normalizeBlock to this entry. */ function (block, index) { normalizeBlock(block, index); });
       });
       return doc;
     }
@@ -775,8 +790,8 @@
     }
     if (!Array.isArray(doc.masters)) doc.masters = JSON.parse(JSON.stringify(DEFAULT_MASTERS));
     if (!Array.isArray(doc.textStyles)) doc.textStyles = JSON.parse(JSON.stringify(DEFAULT_TEXT_STYLES));
-    DEFAULT_TEXT_STYLES.forEach(function (style) {
-      if (!doc.textStyles.some(function (s) { return s.id === style.id; })) {
+    DEFAULT_TEXT_STYLES.forEach(/** Apply doc.textStyles.some to this entry. */ function (style) {
+      if (!doc.textStyles.some(/** Match s.id to style.id. */ function (s) { return s.id === style.id; })) {
         doc.textStyles.push(JSON.parse(JSON.stringify(style)));
       }
     });
@@ -802,36 +817,39 @@
     if (!doc.publicationMode || ['magazine', 'newspaper', 'newsletter'].indexOf(doc.publicationMode) < 0) {
       doc.publicationMode = 'magazine';
     }
-    doc.masters.forEach(function (m) {
+    doc.masters.forEach(/** Update m.id, m.blocks from doc.masters. */ function (m) {
       if (!m.id) m.id = uid('master');
       if (!Array.isArray(m.blocks)) m.blocks = [];
-      m.blocks.forEach(function (b, i) {
+      m.blocks.forEach(/** Update b.id from m.blocks. */ function (b, i) {
         if (!b.id) b.id = uid('mblk');
         normalizeBlock(b, i);
       });
     });
-    (doc.pages || []).forEach(function (p, i) {
+    (doc.pages || []).forEach(/** Update p.id, p.margin, p.approvalStatus from the current entry. */ function (p, i) {
       if (!p.id) p.id = uid('page');
       if (p.margin == null) p.margin = 56;
       if (!p.approvalStatus) p.approvalStatus = 'draft';
       if (p.editLocked == null) p.editLocked = false;
       if (p.spreadRole == null) assignSpreadRole(p, i);
-      (p.blocks || []).forEach(function (b, j) { normalizeBlock(b, j); });
+      (p.blocks || []).forEach(/** Apply normalizeBlock to this entry. */ function (b, j) { normalizeBlock(b, j); });
     });
     return doc;
   }
 
+  /** Compute assign spread role. */
   function assignSpreadRole(page, index) {
     if (index === 0) page.spreadRole = 'single';
     else page.spreadRole = index % 2 === 1 ? 'left' : 'right';
   }
 
+  /** Compute assign spread roles. */
   function assignSpreadRoles(doc) {
-    (doc.pages || []).forEach(function (p, i) { assignSpreadRole(p, i); });
+    (doc.pages || []).forEach(/** Apply assignSpreadRole to this entry. */ function (p, i) { assignSpreadRole(p, i); });
   }
 
+  /** Read spread pair. Returns an array. */
   function getSpreadPair(doc, pageId) {
-    const i = (doc.pages || []).findIndex(function (p) { return p.id === pageId; });
+    const i = (doc.pages || []).findIndex(/** Match p.id to page id. */ function (p) { return p.id === pageId; });
     if (i < 0) return [];
     const page = doc.pages[i];
     if (page.spreadRole === 'single') return [page];
@@ -848,6 +866,7 @@
     return [page];
   }
 
+  /** Add text style. Returns style. */
   function addTextStyle(doc, name) {
     if (!doc.textStyles) doc.textStyles = [];
     const style = {
@@ -867,32 +886,37 @@
     return style;
   }
 
+  /** Update text style. Returns style. */
   function updateTextStyle(doc, styleId, props) {
-    const style = (doc.textStyles || []).find(function (s) { return s.id === styleId; });
+    const style = (doc.textStyles || []).find(/** Match s.id to style id. */ function (s) { return s.id === styleId; });
     if (!style || !props) return null;
     Object.assign(style, props);
     return style;
   }
 
+  /** Delete text style. */
   function deleteTextStyle(doc, styleId) {
     if (!doc.textStyles) return;
-    doc.textStyles = doc.textStyles.filter(function (s) { return s.id !== styleId; });
-    (doc.pages || []).forEach(function (p) {
-      (p.blocks || []).forEach(function (b) {
+    doc.textStyles = doc.textStyles.filter(/** Exclude matching s.id and style id. */ function (s) { return s.id !== styleId; });
+    (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (p) {
+      (p.blocks || []).forEach(/** Update b.textStyleId from the current entry. */ function (b) {
         if (b.textStyleId === styleId) b.textStyleId = null;
       });
     });
   }
 
+  /** Read master. */
   function getMaster(doc, masterId) {
-    return (doc.masters || []).find(function (m) { return m.id === masterId; }) || null;
+    return (doc.masters || []).find(/** Match m.id to master id. */ function (m) { return m.id === masterId; }) || null;
   }
 
+  /** Compute pages using master. Returns the result of filter. */
   function pagesUsingMaster(doc, masterId) {
     if (!doc || !masterId) return [];
-    return (doc.pages || []).filter(function (p) { return p.masterId === masterId; });
+    return (doc.pages || []).filter(/** Match p.master id to master id. */ function (p) { return p.masterId === masterId; });
   }
 
+  /** Compute spread role label. */
   function spreadRoleLabel(role) {
     if (role === 'left') return 'Left';
     if (role === 'right') return 'Right';
@@ -900,31 +924,33 @@
     return 'Page';
   }
 
+  /** Format spread nav label. */
   function formatSpreadNavLabel(doc, pageId, spreadOn) {
     const pages = doc && doc.pages ? doc.pages : [];
-    const idx = pages.findIndex(function (p) { return p.id === pageId; });
+    const idx = pages.findIndex(/** Match p.id to page id. */ function (p) { return p.id === pageId; });
     if (idx < 0) return '';
     if (!spreadOn) return 'Page ' + (idx + 1) + ' of ' + pages.length;
     const pair = getSpreadPair(doc, pageId);
     if (pair.length > 1) {
-      const a = pages.findIndex(function (p) { return p.id === pair[0].id; }) + 1;
-      const b = pages.findIndex(function (p) { return p.id === pair[1].id; }) + 1;
+      const a = pages.findIndex(/** Match p.id to pair.id. */ function (p) { return p.id === pair[0].id; }) + 1;
+      const b = pages.findIndex(/** Match p.id to pair.id. */ function (p) { return p.id === pair[1].id; }) + 1;
       return 'Spread ' + a + '–' + b + ' · ' + pages.length + 'p';
     }
     return 'Page ' + (idx + 1) + ' of ' + pages.length + ' · single';
   }
 
+  /** Find or create next frame. Returns an object containing page, block, pageIndex. */
   function findOrCreateNextFrame(doc, pageIndex, refBlock) {
     if (global.StudioLayout && StudioLayout.findOrCreateNextFrame) {
       return StudioLayout.findOrCreateNextFrame(doc, pageIndex, refBlock);
     }
     const nextPage = doc.pages[pageIndex + 1];
     if (!nextPage) return null;
-    let target = (nextPage.blocks || []).find(function (b) {
+    let target = (nextPage.blocks || []).find(/** Check b.type against body and match b.thread id to ref block.thread id. */ function (b) {
       return b.type === 'body' && b.threadId === refBlock.threadId;
     });
     if (target) return { page: nextPage, block: target, pageIndex: pageIndex + 1 };
-    target = (nextPage.blocks || []).find(function (b) {
+    target = (nextPage.blocks || []).find(/** Check b.type against body and exclude b.thread next and exclude b.text. */ function (b) {
       return b.type === 'body' && !b.threadNext && !b.text;
     });
     if (target) {
@@ -943,6 +969,7 @@
     return { page: nextPage, block: nb, pageIndex: pageIndex + 1 };
   }
 
+  /** Read thread chain. Returns chain. */
   function getThreadChain(doc, blockId) {
     const start = findBlockById(doc, blockId);
     if (!start) return [];
@@ -957,25 +984,27 @@
     return chain;
   }
 
+  /** Resolve block props. Returns merged. */
   function resolveBlockProps(b, doc) {
     if (!b || !doc || !b.textStyleId || !doc.textStyles) return b;
-    const style = doc.textStyles.find(function (s) { return s.id === b.textStyleId; });
+    const style = doc.textStyles.find(/** Match s.id to b.text style id. */ function (s) { return s.id === b.textStyleId; });
     if (!style) return b;
     const merged = Object.assign({}, style, b);
     delete merged.name;
     return merged;
   }
 
+  /** Read effective blocks. Returns the result of sortedBlocks. */
   function getEffectiveBlocks(page, doc) {
     const blocks = (page.blocks || []).slice();
     if (page.masterId && doc && doc.masters) {
-      const master = doc.masters.find(function (m) { return m.id === page.masterId; });
+      const master = doc.masters.find(/** Match m.id to page.master id. */ function (m) { return m.id === page.masterId; });
       if (master && master.blocks) {
-        master.blocks.forEach(function (mb) {
+        master.blocks.forEach(/** Apply map to this entry. */ function (mb) {
           blocks.push(Object.assign({}, mb, {
             id: 'master-' + mb.id,
             parentId: mb.parentId ? 'master-' + mb.parentId : null,
-          clipTo:mb.clipTo?'master-'+mb.clipTo:null,adjustmentTargets:(mb.adjustmentTargets||[]).map(id=>'master-'+id),
+          clipTo:mb.clipTo?'master-'+mb.clipTo:null,adjustmentTargets:(mb.adjustmentTargets||[]).map(/** Complete map. */ id=>'master-'+id),
             fromMaster: true,
             locked: true,
             zIndex: (mb.zIndex || 1) - 100,
@@ -986,20 +1015,22 @@
     return sortedBlocks({ blocks: global.StudioLayers ? StudioLayers.effectiveBlocks(blocks) : blocks });
   }
 
+  /** Apply text style. */
   function applyTextStyle(block, styleId, doc) {
-    const style = (doc.textStyles || []).find(function (s) { return s.id === styleId; });
+    const style = (doc.textStyles || []).find(/** Match s.id to style id. */ function (s) { return s.id === styleId; });
     if (!style || !block) return;
     block.textStyleId = styleId;
-    ['fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'lineHeight', 'color', 'align', 'letterSpacing', 'uppercase', 'kerning', 'hyphenate', 'openTypeFeatures', 'fontKerning', 'textScrim'].forEach(function (k) {
+    ['fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'lineHeight', 'color', 'align', 'letterSpacing', 'uppercase', 'kerning', 'hyphenate', 'openTypeFeatures', 'fontKerning', 'textScrim'].forEach(/** Update block.k from the current entry. */ function (k) {
       if (style[k] != null) block[k] = style[k];
     });
   }
 
+  /** Create master. Returns an object containing id, name, blocks. */
   function createMaster(name, blocks) {
     return {
       id: uid('master'),
       name: name || 'Master',
-      blocks: (blocks || []).map(function (b) {
+      blocks: (blocks || []).map(/** Reuse c. */ function (b) {
         const c = JSON.parse(JSON.stringify(b));
         c.id = uid('mblk');
         return c;
@@ -1007,15 +1038,17 @@
     };
   }
 
+  /** Find block by id. */
   function findBlockById(doc, blockId) {
     for (let pi = 0; pi < (doc.pages || []).length; pi++) {
       const page = doc.pages[pi];
-      const b = (page.blocks || []).find(function (x) { return x.id === blockId; });
+      const b = (page.blocks || []).find(/** Match x.id to block id. */ function (x) { return x.id === blockId; });
       if (b) return { page: page, block: b, pageIndex: pi };
     }
     return null;
   }
 
+  /** Compute link thread. */
   function linkThread(fromBlock, toBlock) {
     if (!fromBlock || !toBlock) return;
     const tid = fromBlock.threadId || uid('thread');
@@ -1024,27 +1057,30 @@
     fromBlock.threadNext = toBlock.id;
   }
 
+  /** Compute sorted blocks. Returns the result of slice.sort. */
   function sortedBlocks(pageObj) {
-    return (pageObj.blocks || []).slice().sort(function (a, b) {
+    return (pageObj.blocks || []).slice().sort(/** Complete slice.sort. */ function (a, b) {
       return (a.zIndex || 0) - (b.zIndex || 0);
     });
   }
 
+  /** Compute next z index. */
   function nextZIndex(pageObj) {
     let max = 0;
-    (pageObj.blocks || []).forEach(function (b) { max = Math.max(max, b.zIndex || 0); });
+    (pageObj.blocks || []).forEach(/** Update max from the current entry. */ function (b) { max = Math.max(max, b.zIndex || 0); });
     return max + 1;
   }
 
+  /** Apply theme. */
   function applyTheme(doc, themeId) {
-    const theme = THEMES.find(function (t) { return t.id === themeId; });
+    const theme = THEMES.find(/** Match t.id to theme id. */ function (t) { return t.id === themeId; });
     if (!theme || !doc) return;
     doc.theme = themeId;
-    doc.pages.forEach(function (p) {
+    doc.pages.forEach(/** Update p.background from doc.pages. */ function (p) {
       if (p.background === '#ffffff' || p.background === '#faf7f2' || p.background === '#f0f9ff' || p.background === '#1a1a2e' || p.background === '#0f0f0f') {
         p.background = theme.pageBg;
       }
-      (p.blocks || []).forEach(function (b) {
+      (p.blocks || []).forEach(/** Update b.color from the current entry. */ function (b) {
         if (b.type === 'headline' || b.type === 'subhead') b.color = theme.headline;
         else if (b.type === 'body' || b.type === 'caption') b.color = theme.body;
         else if (b.type === 'pullquote') b.color = theme.accent;
@@ -1052,6 +1088,7 @@
     });
   }
 
+  /** Block label. */
   function blockLabel(b) {
     if (!b) return 'Block';
     if (b.layerName && String(b.layerName).trim()) return String(b.layerName).trim();
@@ -1065,19 +1102,21 @@
     return b.type.charAt(0).toUpperCase() + b.type.slice(1);
   }
 
+  /** Synchronize page numbers. Returns doc. */
   function syncPageNumbers(doc) {
     if (!doc || !doc.pages) return doc;
-    doc.pages.forEach(function (page, i) {
+    doc.pages.forEach(/** Apply String and forEach to this entry. */ function (page, i) {
       const num = String(i + 1).padStart(2, '0');
-      (page.blocks || []).forEach(function (b) {
+      (page.blocks || []).forEach(/** Update b.text from the current entry. */ function (b) {
         if (b.type === 'pagenum') b.text = num;
       });
     });
     return doc;
   }
 
+  /** Generate toc text. Returns the result of map.join. */
   function generateTocText(doc) {
-    return (doc.pages || []).map(function (p, i) {
+    return (doc.pages || []).map(/** Complete map; run String and slice. */ function (p, i) {
       const num = String(i + 1).padStart(2, '0');
       const label = (p.name || 'Page ' + (i + 1)).slice(0, 28);
       const dots = '.'.repeat(Math.max(4, 36 - label.length));
@@ -1085,23 +1124,26 @@
     }).join('\n');
   }
 
+  /** Check whether toc block. */
   function isTocBlock(b) {
     return b && b.type === 'body' && (b.tocMarker || (b.text && /Cover story ·/.test(b.text)));
   }
 
+  /** Apply toc to document. */
   function applyTocToDocument(doc) {
     if (!doc || !doc.pages) return;
     const text = generateTocText(doc);
-    doc.pages.forEach(function (page) {
-      (page.blocks || []).forEach(function (b) {
+    doc.pages.forEach(/** Apply forEach to this entry. */ function (page) {
+      (page.blocks || []).forEach(/** Update b.text from the current entry. */ function (b) {
         if (isTocBlock(b)) b.text = text;
       });
     });
   }
 
+  /** Compute auto apply toc if enabled. */
   function autoApplyTocIfEnabled(doc) {
     if (!doc || !doc.autoToc) return false;
-    const hasToc = (doc.pages || []).some(function (p) {
+    const hasToc = (doc.pages || []).some(/** Compute some. */ function (p) {
       return (p.blocks || []).some(isTocBlock);
     });
     if (!hasToc) return false;
@@ -1109,6 +1151,7 @@
     return true;
   }
 
+  /** Compute group blocks. Returns gid. */
   function groupBlocks(page, blockIds) {
     if (!page || !blockIds || blockIds.length < 2) return null;
     if (global.StudioLayers) {
@@ -1117,23 +1160,24 @@
     }
     const gid = uid('grp');
     const set = {};
-    blockIds.forEach(function (id) { set[id] = true; });
-    (page.blocks || []).forEach(function (b) {
+    blockIds.forEach(/** Update set.id from blockIds. */ function (id) { set[id] = true; });
+    (page.blocks || []).forEach(/** Update b.groupId from the current entry. */ function (b) {
       if (set[b.id]) b.groupId = gid;
     });
     return gid;
   }
 
+  /** Compute ungroup blocks. Returns result. */
   function ungroupBlocks(page, blockIds) {
     if (!page || !blockIds || !blockIds.length) return [];
     const selected = new Set(blockIds);
-    const groups = (page.blocks || []).filter(function (b) {
+    const groups = (page.blocks || []).filter(/** Check b.type against group and check membership in selected and exclude. */ function (b) {
       return b.type === 'group' && selected.has(b.id) &&
         !(global.StudioLayers && StudioLayers.layerState(page, b).locked);
     });
-    const removed = new Map(groups.map(function (b) { return [b.id, b]; }));
+    const removed = new Map(groups.map(/** Build a result tuple. */ function (b) { return [b.id, b]; }));
     const result = [];
-    (page.blocks || []).forEach(function (b) {
+    (page.blocks || []).forEach(/** Update parent, b.parentId, b.groupId from the current entry. */ function (b) {
       if (removed.has(b.id)) return;
       if (removed.has(b.parentId)) {
         let parent = b.parentId;
@@ -1151,28 +1195,31 @@
         result.push(b.id);
       }
     });
-    page.blocks = (page.blocks || []).filter(function (b) { return !removed.has(b.id); });
+    page.blocks = (page.blocks || []).filter(/** Exclude removed.has. */ function (b) { return !removed.has(b.id); });
     if (global.StudioLayers) StudioLayers.reindexZ(page);
     return result;
   }
 
+  /** Read bleed size. */
   function getBleedSize(doc) {
     if (!doc) return 9;
     if (doc.bleedSize != null) return doc.bleedSize;
     return 9;
   }
 
+  /** Parse story paste. Returns blocks. */
   function parseStoryPaste(raw) {
     const lines = String(raw || '').split(/\r?\n/);
     const blocks = [];
     let body = [];
+    /** Flush body. */
     function flushBody() {
       if (body.length) {
         blocks.push({ type: 'body', text: body.join('\n\n') });
         body = [];
       }
     }
-    lines.forEach(function (line, i) {
+    lines.forEach(/** Apply flushBody and test to this entry. */ function (line, i) {
       const t = line.trim();
       if (!t) return;
       if (i === 0 && t.length < 120) {
@@ -1196,12 +1243,13 @@
     return blocks;
   }
 
+  /** Apply folios all. */
   function applyFoliosAll(doc, title) {
     if (!doc || !doc.pages) return;
     const pub = title || 'Publication';
-    doc.pages.forEach(function (page, i) {
+    doc.pages.forEach(/** Update folio, folio.text, folio.align from doc.pages. */ function (page, i) {
       const num = String(i + 1).padStart(2, '0');
-      let folio = (page.blocks || []).find(function (b) { return b.type === 'folio'; });
+      let folio = (page.blocks || []).find(/** Check b.type against folio. */ function (b) { return b.type === 'folio'; });
       if (!folio) {
         folio = block('folio', {
           x: page.margin || 56,
@@ -1218,13 +1266,14 @@
     syncPageNumbers(doc);
   }
 
+  /** Check whether onboarding. */
   function needsOnboarding(doc) {
     if (!doc || doc.onboardingComplete) return false;
     const pages = doc.pages || [];
     if (pages.length > 2) return false;
     let content = 0;
-    pages.forEach(function (p) {
-      (p.blocks || []).forEach(function (b) {
+    pages.forEach(/** Apply forEach to this entry. */ function (p) {
+      (p.blocks || []).forEach(/** Update content from the current entry. */ function (b) {
         if (b.type === 'pagenum' || b.type === 'folio') return;
         if (b.text && String(b.text).trim()) content++;
         else if (b.src) content++;
@@ -1233,6 +1282,7 @@
     return content < 2;
   }
 
+  /** Finalize new document. Returns doc. */
   function finalizeNewDocument(doc, options) {
     if (!doc) return doc;
     options = options || {};
@@ -1245,7 +1295,7 @@
     if (options.theme) applyTheme(doc, options.theme);
     const pub = doc.mastheadText || (doc.issue && doc.issue.publication) || 'Publication';
     if (options.folios !== false) applyFoliosAll(doc, pub);
-    const hasTocPage = (doc.pages || []).some(function (p) {
+    const hasTocPage = (doc.pages || []).some(/** Check to lower case.index of against 0 or compute some. */ function (p) {
       return (p.name || '').toLowerCase().indexOf('content') >= 0 ||
         (p.blocks || []).some(isTocBlock);
     });
@@ -1270,9 +1320,10 @@
     return doc;
   }
 
+  /** Compute document stats. Returns an object containing words, readMin, pages. */
   function documentStats(doc) {
     let words = 0;
-    (doc.pages || []).forEach(function (p) {
+    (doc.pages || []).forEach(/** Update words from the current entry. */ function (p) {
       words += pageStats(p, doc).words;
     });
     return {
@@ -1282,9 +1333,10 @@
     };
   }
 
+  /** Compute page stats. Returns an object containing words, readMin. */
   function pageStats(page, doc) {
     let words = 0;
-    (page && page.blocks || []).forEach(function (b) {
+    (page && page.blocks || []).forEach(/** Update words from the current entry. */ function (b) {
       if (b.type === 'body' || b.type === 'sidebar' || b.type === 'pullquote') {
         if (b.text) words += String(b.text).trim().split(/\s+/).filter(Boolean).length;
       }
@@ -1297,6 +1349,7 @@
 
   const SPREAD_SPINE = 18;
 
+  /** Compute editorial grid. Returns an object containing columns, gutter, marginTop, marginBottom, marginInside, marginOutside. */
   function editorialGrid(doc) {
     const g = (doc && doc.editorialGrid) || {};
     return {
@@ -1310,6 +1363,7 @@
     };
   }
 
+  /** Compute column edges. Returns an object containing edges, baselines, colW, baseline, marginTop, marginBottom. */
   function columnEdges(page, doc) {
     if (!page) return null;
     const g = editorialGrid(doc);
@@ -1343,6 +1397,7 @@
     };
   }
 
+  /** Compute visual spread box. Returns an object containing x, width. */
   function visualSpreadBox(block, pageWidth, spine) {
     const x = block && block.x || 0;
     const w = block && block.width || 0;
@@ -1353,6 +1408,7 @@
     return { x: x, width: w };
   }
 
+  /** Compute spread span shift. Returns an object containing x, y, width, height. */
   function spreadSpanShift(block, pageWidth) {
     if (!block || !block.spreadSpan) return null;
     return {

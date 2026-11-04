@@ -1,5 +1,5 @@
 /* General design formats and editable starter layouts, shared with the server. */
-(function (global) {
+(/** Initialize the studio catalog module in its private scope. */ function (global) {
   'use strict';
   const FORMATS = {
     square: { label: 'Social post', width: 1080, height: 1080 },
@@ -31,18 +31,21 @@
     { id: 'menu-rows', label: 'Fresh from the kitchen', desc: 'A polished menu with editable, aligned prices.', format: 'a4', category: 'Menus', color: '#f7efe2' },
     { id: 'service-list', label: 'Your services, clearly', desc: 'An elegant price list with structured service rows.', format: 'a4', category: 'Price lists', color: '#eef2ec' },
   ];
+  /** Create id and format. Returns an object containing product, version, format, designType, onboardingComplete, pages. */
   function create(id, format) {
     if (Campaign && ['product-campaign','event-campaign','service-campaign'].includes(id)) return Campaign.createFamily(id, format || 'square');
-    const template = TEMPLATES.find(t => t.id === id) || TEMPLATES[0];
+    const template = TEMPLATES.find(/** Match t.id to id. */ t => t.id === id) || TEMPLATES[0];
     const formatId = FORMATS[format] ? format : template.format;
     const size = FORMATS[formatId];
     let sequence = 0;
     const page = { id: 'page-' + Date.now().toString(36), name: 'Design 1', width: size.width, height: size.height, margin: Math.round(size.width * .08), background: id === 'blank' ? '#ffffff' : template.color, blocks: [] };
     const scale = size.width / 1080;
+    /** Compute text. */
     function text(value, x, y, w, h, fontSize, extra) {
       page.blocks.push(Object.assign({ id: 'block-' + (++sequence), type: 'headline', text: value, x: x * scale, y: y * scale, width: w * scale, height: h * scale, fontSize: fontSize * scale, fontFamily: 'Arial, sans-serif', fontWeight: 700, lineHeight: 1.08, color: '#20211e', opacity: 1, zIndex: sequence, rotation: 0, parentId: null, locked: false }, extra));
     }
     const bottom = size.height / scale;
+    /** Compute shape. */
     function shape(kind, x, y, w, h, fill) {
       page.blocks.push({ id: 'block-' + (++sequence), type: 'shape', shapeKind: kind, x: x * scale, y: y * scale, width: w * scale, height: h * scale, fill, stroke: 'transparent', strokeWidth: 0, zIndex: sequence });
     }
@@ -85,7 +88,7 @@
       text('A LITTLE KNOW-HOW', 80, 80, 900, 60, 26, { letterSpacing: 4 });
       text('Small ideas.\nBig difference.', 80, 300, 920, 340, 122);
       text('Three things worth sharing.\nSwipe to get started →', 80, 780, 920, 150, 34, { fontWeight: 400, lineHeight: 1.5 });
-      extraPages = [1, 2].map(index => { const copy = JSON.parse(JSON.stringify(page)); copy.id += '-' + index; copy.name = 'Card ' + (index + 1); copy.background = index === 1 ? '#e8f0c8' : '#f4d5bc'; copy.blocks.forEach((block, i) => { block.id += '-card-' + index; if (i === 0) block.text = '0' + index + ' / YOUR IDEA'; if (i === 1) block.text = index === 1 ? 'Start with\nsomething simple.' : 'Make it\nyour own.'; if (i === 2) block.text = 'Add a practical tip your audience can use.\nKeep it clear. Keep it useful.'; }); return copy; });
+      extraPages = [1, 2].map(/** Reuse copy. */ index => { const copy = JSON.parse(JSON.stringify(page)); copy.id += '-' + index; copy.name = 'Card ' + (index + 1); copy.background = index === 1 ? '#e8f0c8' : '#f4d5bc'; copy.blocks.forEach(/** Update block.id, block.text from copy.blocks. */ (block, i) => { block.id += '-card-' + index; if (i === 0) block.text = '0' + index + ' / YOUR IDEA'; if (i === 1) block.text = index === 1 ? 'Start with\nsomething simple.' : 'Make it\nyour own.'; if (i === 2) block.text = 'Add a practical tip your audience can use.\nKeep it clear. Keep it useful.'; }); return copy; });
     } else if (id === 'menu-rows' || id === 'service-list') {
       text('YOUR BRAND', 80, 80, 920, 60, 25, { letterSpacing: 5 });
       text(id === 'menu-rows' ? 'Fresh &\nfamiliar.' : 'Good things,\nwell done.', 80, 230, 920, 250, 110, { fontFamily: 'Georgia, serif' });

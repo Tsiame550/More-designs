@@ -36,19 +36,23 @@ router.use(requireAuth);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** Read the current time for teams. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Read team member. Returns the result of db.get. Accesses database state. */
 async function getTeamMember(teamId, userId) {
   return await db.get(`SELECT * FROM team_members WHERE team_id = ? AND user_id = ?`, [teamId, userId]);
 }
 
+/** Check whether owner or admin. */
 async function isOwnerOrAdmin(teamId, userId) {
   const m = await getTeamMember(teamId, userId);
   return m && ['owner', 'admin'].includes(m.role);
 }
 
+/** Compute team at seat limit. Accesses database state. */
 async function teamAtSeatLimit(team) {
   if (team.seat_limit == null) return false;
   const row = await db.get(
@@ -58,6 +62,7 @@ async function teamAtSeatLimit(team) {
   return row.n >= Number(team.seat_limit);
 }
 
+/** Format team. Returns an object containing id, name, slug, avatar_url, editors_can_invite, public_discovery. */
 function formatTeam(team, members = []) {
   return {
     id:                  team.id,
@@ -68,7 +73,7 @@ function formatTeam(team, members = []) {
     public_discovery:    !!team.public_discovery,
     default_brand_kit_id: team.default_brand_kit_id || null,
     created_at:          team.created_at,
-    members:             members.map(m => ({
+    members:             members.map(/** Build a result with user_id, role, joined_at, name, email, avatar_url. */ m => ({
       user_id:    m.user_id,
       role:       m.role,
       joined_at:  m.joined_at,
@@ -79,6 +84,7 @@ function formatTeam(team, members = []) {
   };
 }
 
+/** Read team with members. Returns the result of formatTeam. Accesses database state. */
 async function getTeamWithMembers(teamId) {
   const team = await db.get(`SELECT * FROM teams WHERE id = ?`, [teamId]);
   if (!team) return null;
@@ -92,6 +98,7 @@ async function getTeamWithMembers(teamId) {
   return formatTeam(team, members);
 }
 
+/** Compute invite url. */
 function inviteUrl(token) {
   const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
   return `${base}/invite.html?token=${encodeURIComponent(token)}`;
@@ -101,7 +108,7 @@ function inviteUrl(token) {
 
 // ── POST /teams ───────────────────────────────────────────────────────────────
 
-router.post('/', async (req, res) => {
+router.post('/', /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { name } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
 
@@ -110,7 +117,7 @@ router.post('/', async (req, res) => {
 
   // FIX #6: Wrap both inserts atomically — if the second fails the team is not
   // left in the DB without an owner member.
-  await db.transaction(async (client) => {
+  await db.transaction(/** Complete db.transaction; run client.run and uuidv4. Accesses database state. */ async (client) => {
     await client.run(`INSERT INTO teams (id, name, owner_id, created_at) VALUES (?, ?, ?, ?)`,
       [id, name.trim(), req.user.id, ts]);
     await client.run(`INSERT INTO team_members (id, team_id, user_id, role, joined_at) VALUES (?, ?, ?, 'owner', ?)`,
@@ -122,7 +129,7 @@ router.post('/', async (req, res) => {
 
 // ── GET /teams ────────────────────────────────────────────────────────────────
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const teams = await db.all(`
     SELECT t.* FROM teams t
     JOIN team_members tm ON tm.team_id = t.id
@@ -130,12 +137,12 @@ router.get('/', async (req, res) => {
     ORDER BY t.created_at DESC
   `, [req.user.id]);
 
-  res.json({ teams: teams.map(t => formatTeam(t)) });
+  res.json({ teams: teams.map(/** Format team. */ t => formatTeam(t)) });
 });
 
 // ── GET /teams/:id ────────────────────────────────────────────────────────────
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', /** Handle GET /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const member = await getTeamMember(req.params.id, req.user.id);
   if (!member) return res.status(403).json({ error: 'Not a member of this team' });
 
@@ -151,7 +158,7 @@ router.get('/:id', async (req, res) => {
 
 // ── PATCH /teams/:id ──────────────────────────────────────────────────────────
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', /** Handle PATCH /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!(await isOwnerOrAdmin(req.params.id, req.user.id)))
     return res.status(403).json({ error: 'Admin or owner required' });
 
@@ -214,7 +221,7 @@ router.patch('/:id', async (req, res) => {
 
 // ── DELETE /teams/:id ─────────────────────────────────────────────────────────
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const team = await db.get(`SELECT * FROM teams WHERE id = ?`, [req.params.id]);
   if (!team) return res.status(404).json({ error: 'Team not found' });
   if (team.owner_id !== req.user.id) return res.status(403).json({ error: 'Only owner can delete team' });
@@ -225,7 +232,7 @@ router.delete('/:id', async (req, res) => {
 
 // ── POST /teams/:id/invites ───────────────────────────────────────────────────
 
-router.post('/:id/invites', async (req, res) => {
+router.post('/:id/invites', /** Handle POST /:id/invites requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!(await isOwnerOrAdmin(req.params.id, req.user.id)))
     return res.status(403).json({ error: 'Admin or owner required' });
 
@@ -293,7 +300,7 @@ router.post('/:id/invites', async (req, res) => {
 
 // ── GET /teams/:id/invites ────────────────────────────────────────────────────
 
-router.get('/:id/invites', async (req, res) => {
+router.get('/:id/invites', /** Handle GET /:id/invites requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!(await isOwnerOrAdmin(req.params.id, req.user.id)))
     return res.status(403).json({ error: 'Admin or owner required' });
 
@@ -305,7 +312,7 @@ router.get('/:id/invites', async (req, res) => {
 
 // ── DELETE /teams/:id/invites/:inviteId ───────────────────────────────────────
 
-router.delete('/:id/invites/:inviteId', async (req, res) => {
+router.delete('/:id/invites/:inviteId', /** Handle DELETE /:id/invites/:inviteId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!(await isOwnerOrAdmin(req.params.id, req.user.id)))
     return res.status(403).json({ error: 'Admin or owner required' });
 
@@ -319,6 +326,7 @@ router.delete('/:id/invites/:inviteId', async (req, res) => {
 
 // ── POST /invites/:token/accept ───────────────────────────────────────────────
 
+/** Accept invite token. Returns the result of res.status.json. Accesses database state and writes the HTTP response. */
 async function acceptInviteToken(req, res) {
   const invite = await db.get(`SELECT * FROM team_invites WHERE token = ? AND accepted_at IS NULL AND declined_at IS NULL AND (expires_at || 'Z')::timestamptz > NOW()`,
     [req.params.token]);
@@ -330,7 +338,7 @@ async function acceptInviteToken(req, res) {
 
   let finalTeam;
   try {
-    await db.transaction(async (client) => {
+    await db.transaction(/** Complete db.transaction; run uuidv4 and now. Accesses database state. */ async (client) => {
     let user = invite.email
       ? await client.get(`SELECT * FROM users WHERE email = ?`, [invite.email])
       : await client.get(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
@@ -370,7 +378,7 @@ router.post('/invites/:token/accept', acceptInviteToken);
 
 // ── POST /invites/:token/decline ──────────────────────────────────────────────
 
-router.post('/invites/:token/decline', async (req, res) => {
+router.post('/invites/:token/decline', /** Handle POST /invites/:token/decline requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const invite = await db.get(`SELECT * FROM team_invites WHERE token = ? AND accepted_at IS NULL AND declined_at IS NULL`,
     [req.params.token]);
   if (!invite) return res.status(404).json({ error: 'Invite not found' });
@@ -381,7 +389,7 @@ router.post('/invites/:token/decline', async (req, res) => {
 
 // ── GET /teams/:id/members ───────────────────────────────────────────────────
 
-router.get('/:id/members', async (req, res) => {
+router.get('/:id/members', /** Handle GET /:id/members requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const member = await getTeamMember(req.params.id, req.user.id);
   if (!member) return res.status(403).json({ error: 'Not a member of this team' });
 
@@ -394,7 +402,7 @@ router.get('/:id/members', async (req, res) => {
   `, [req.params.id]);
 
   res.json({
-    members: members.map(m => ({
+    members: members.map(/** Build a result with user_id, role, joined_at, name, email, avatar_url. */ m => ({
       user_id:    m.user_id,
       role:       m.role,
       joined_at:  m.joined_at,
@@ -407,7 +415,7 @@ router.get('/:id/members', async (req, res) => {
 
 // ── PATCH /teams/:id/members/:userId ─────────────────────────────────────────
 
-router.patch('/:id/members/:userId', async (req, res) => {
+router.patch('/:id/members/:userId', /** Handle PATCH /:id/members/:userId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const team = await db.get(`SELECT * FROM teams WHERE id = ?`, [req.params.id]);
   if (!team) return res.status(404).json({ error: 'Team not found' });
   if (team.owner_id !== req.user.id) return res.status(403).json({ error: 'Only owner can change roles' });
@@ -427,7 +435,7 @@ router.patch('/:id/members/:userId', async (req, res) => {
 
 // ── DELETE /teams/:id/members/:userId ────────────────────────────────────────
 
-router.delete('/:id/members/:userId', async (req, res) => {
+router.delete('/:id/members/:userId', /** Handle DELETE /:id/members/:userId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const team = await db.get(`SELECT * FROM teams WHERE id = ?`, [req.params.id]);
   if (!team) return res.status(404).json({ error: 'Team not found' });
 
@@ -444,7 +452,7 @@ router.delete('/:id/members/:userId', async (req, res) => {
 
 // ── POST /teams/:id/files ─────────────────────────────────────────────────────
 
-router.post('/:id/files', async (req, res) => {
+router.post('/:id/files', /** Handle POST /:id/files requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!(await isOwnerOrAdmin(req.params.id, req.user.id)))
     return res.status(403).json({ error: 'Admin or owner required' });
 
@@ -465,7 +473,7 @@ router.post('/:id/files', async (req, res) => {
 
 // ── GET /teams/:id/files ──────────────────────────────────────────────────────
 
-router.get('/:id/files', async (req, res) => {
+router.get('/:id/files', /** Handle GET /:id/files requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const member = await getTeamMember(req.params.id, req.user.id);
   if (!member) return res.status(403).json({ error: 'Not a member of this team' });
 
@@ -481,7 +489,7 @@ router.get('/:id/files', async (req, res) => {
 
 // ── DELETE /teams/:id/files/:fileId ──────────────────────────────────────────
 
-router.delete('/:id/files/:fileId', async (req, res) => {
+router.delete('/:id/files/:fileId', /** Handle DELETE /:id/files/:fileId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!(await isOwnerOrAdmin(req.params.id, req.user.id)))
     return res.status(403).json({ error: 'Admin or owner required' });
 
@@ -491,7 +499,7 @@ router.delete('/:id/files/:fileId', async (req, res) => {
 
 // ── GET /teams/:id/billing — team plan & seat usage ───────────────────────────
 
-router.get('/:id/billing', async (req, res) => {
+router.get('/:id/billing', /** Handle GET /:id/billing requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const member = await getTeamMember(req.params.id, req.user.id);
   if (!member) return res.status(403).json({ error: 'Not a member of this team' });
 
@@ -520,7 +528,7 @@ module.exports = router;
 // ── Public invite routes (mounted at /invites) ────────────────────────────────
 const invitePublicRouter = express.Router();
 
-invitePublicRouter.get('/:token', async (req, res) => {
+invitePublicRouter.get('/:token', /** Handle GET /:token requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const invite = await db.get(
       `SELECT ti.*, t.name AS team_name, t.suspended
@@ -568,7 +576,7 @@ invitePublicRouter.get('/:token', async (req, res) => {
 
 invitePublicRouter.post('/:token/accept', requireAuth, acceptInviteToken);
 
-invitePublicRouter.post('/:token/decline', async (req, res) => {
+invitePublicRouter.post('/:token/decline', /** Handle POST /:token/decline requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const invite = await db.get(
     `SELECT * FROM team_invites WHERE token = ? AND accepted_at IS NULL AND declined_at IS NULL`,
     [req.params.token]

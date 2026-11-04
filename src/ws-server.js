@@ -21,6 +21,7 @@ const WsRelay = require('./lib/wsRelay');
 
 const PORT = parseInt(process.env.WS_PORT || '3002', 10);
 
+/** Run this module’s main workflow. Accesses database state. */
 async function main() {
   if (!process.env.DATABASE_URL) {
     console.error('[ws-server] DATABASE_URL is required (join auth)');
@@ -36,7 +37,7 @@ async function main() {
   const relay = new WsRelay();
   await relay.initBus();
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(/** Complete http.createServer; run res.writeHead and res.end. Writes the HTTP response. */ (req, res) => {
     if (req.url === '/health/ws' || req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, role: 'ws', ...relay.getStats(), ts: new Date().toISOString() }));
@@ -49,20 +50,20 @@ async function main() {
   relay.attach(server);
   global.wsRelay = relay;
 
-  server.listen(PORT, () => {
+  server.listen(PORT, /** Complete server.listen. */ () => {
     console.log(`[ws-server] listening on :${PORT} (path /ws)`);
   });
 
-  const shutdown = async () => {
+  const shutdown = /** Compute shutdown. */ async () => {
     console.log('[ws-server] shutting down…');
     await relay.stop();
-    server.close(() => process.exit(0));
+    server.close(/** Complete server.close; exit the supplied value. */ () => process.exit(0));
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
 
-main().catch((err) => {
+main().catch(/** Handle a rejected ws server operation; run process.exit. */ (err) => {
   console.error('[ws-server] fatal:', err);
   process.exit(1);
 });

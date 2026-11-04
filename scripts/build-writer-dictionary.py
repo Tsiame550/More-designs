@@ -13,6 +13,7 @@ for line in (root / 'en_US.aff').read_text().splitlines():
         kind, flag, strip, add, cond = pieces[:5]
         rules.setdefault((kind, flag), []).append(('' if strip == '0' else strip, '' if add == '0' else add, re.compile(('^' + cond) if kind == 'PFX' else (cond + '$'))))
 def apply(word, kind, flag):
+    """Return word variants matching a Hunspell prefix/suffix flag without mutating the source word or global affix rules."""
     result = []
     for strip, add, condition in rules.get((kind, flag), []):
         if not condition.search(word): continue

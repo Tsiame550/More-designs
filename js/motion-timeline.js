@@ -2,7 +2,7 @@
  * motion-timeline.js — Timeline-as-source-of-truth for Design element motion.
  * Presets expand into timelines; legacy motionPreset fields migrate via ensureMotion.
  */
-(function (root) {
+(/** Initialize the motion timeline module in its private scope. */ function (root) {
   'use strict';
 
   const PROPS = ['opacity', 'x', 'y', 'scale', 'rotate', 'blur'];
@@ -20,17 +20,20 @@
   };
 
   let _seq = 0;
+  /** Compute uid. */
   function uid(prefix) {
     _seq += 1;
     return (prefix || 't') + '-' + Date.now().toString(36) + '-' + _seq;
   }
 
+  /** Compute clamp01. Returns the result of Math.max. */
   function clamp01(t) {
     const n = Number(t);
     if (!isFinite(n)) return 0;
     return Math.max(0, Math.min(1, n));
   }
 
+  /** Compute default rest. */
   function defaultRest(prop) {
     if (prop === 'opacity') return 1;
     if (prop === 'scale') return 1;
@@ -38,6 +41,7 @@
     return 0;
   }
 
+  /** Normalize keyframe. Returns out. */
   function normalizeKeyframe(kf) {
     if (!kf || typeof kf !== 'object') return null;
     const out = { t: clamp01(kf.t), v: Number(kf.v) };
@@ -46,6 +50,7 @@
     return out;
   }
 
+  /** Normalize track. Returns an object containing id, prop, keyframes, delayMs, durationMs, iterations. */
   function normalizeTrack(track) {
     if (!track || typeof track !== 'object') return null;
     const prop = PROPS.indexOf(track.prop) >= 0 ? track.prop : null;
@@ -53,7 +58,7 @@
     const keyframes = (Array.isArray(track.keyframes) ? track.keyframes : [])
       .map(normalizeKeyframe)
       .filter(Boolean)
-      .sort(function (a, b) { return a.t - b.t; });
+      .sort(/** Compare a.t with b.t. */ function (a, b) { return a.t - b.t; });
     if (!keyframes.length) {
       keyframes.push({ t: 0, v: defaultRest(prop) }, { t: 1, v: defaultRest(prop) });
     } else if (keyframes.length === 1) {
@@ -73,6 +78,7 @@
     };
   }
 
+  /** Normalize motion. Returns an object containing version, trigger, fillMode, tracks, staggerMs, fromPreset. */
   function normalizeMotion(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const tracks = (Array.isArray(raw.tracks) ? raw.tracks : [])
@@ -94,139 +100,139 @@
 
   /** Built-in expand tables for each MotionPresets id. */
   const PRESET_EXPAND = {
-    'fade-in': function (d) {
+    'fade-in': /** Compute fade in. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
       ] };
     },
-    'fade-in-up': function (d) {
+    'fade-in-up': /** Compute fade in up. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'smooth', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'y', durationMs: d, keyframes: [{ t: 0, v: 16 }, { t: 1, v: 0 }] },
       ] };
     },
-    'fade-in-down': function (d) {
+    'fade-in-down': /** Compute fade in down. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'smooth', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'y', durationMs: d, keyframes: [{ t: 0, v: -16 }, { t: 1, v: 0 }] },
       ] };
     },
-    'fade-in-left': function (d) {
+    'fade-in-left': /** Compute fade in left. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'smooth', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'x', durationMs: d, keyframes: [{ t: 0, v: -20 }, { t: 1, v: 0 }] },
       ] };
     },
-    'fade-in-right': function (d) {
+    'fade-in-right': /** Compute fade in right. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'smooth', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'x', durationMs: d, keyframes: [{ t: 0, v: 20 }, { t: 1, v: 0 }] },
       ] };
     },
-    'scale-in': function (d) {
+    'scale-in': /** Scale in. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'spring', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'scale', durationMs: d, keyframes: [{ t: 0, v: 0.92 }, { t: 1, v: 1 }] },
       ] };
     },
-    'scale-in-spring': function (d) {
+    'scale-in-spring': /** Scale in spring. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'bouncy', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 0.7, v: 1 }, { t: 1, v: 1 }] },
         { prop: 'scale', durationMs: d, keyframes: [{ t: 0, v: 0.85 }, { t: 0.7, v: 1.03 }, { t: 1, v: 1 }] },
       ] };
     },
-    'slide-in-up': function (d) {
+    'slide-in-up': /** Compute slide in up. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'soft', tracks: [
         { prop: 'y', durationMs: d, keyframes: [{ t: 0, v: 100 }, { t: 1, v: 0 }] },
       ] };
     },
-    'slide-in-down': function (d) {
+    'slide-in-down': /** Compute slide in down. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'soft', tracks: [
         { prop: 'y', durationMs: d, keyframes: [{ t: 0, v: -100 }, { t: 1, v: 0 }] },
       ] };
     },
-    'blur-in': function (d) {
+    'blur-in': /** Unfocus in. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'blur', durationMs: d, keyframes: [{ t: 0, v: 8 }, { t: 1, v: 0 }] },
       ] };
     },
-    'flip-in': function (d) {
+    'flip-in': /** Compute flip in. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'smooth', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'rotate', durationMs: d, keyframes: [{ t: 0, v: -12 }, { t: 1, v: 0 }] },
         { prop: 'scale', durationMs: d, keyframes: [{ t: 0, v: 0.98 }, { t: 1, v: 1 }] },
       ] };
     },
-    'stagger-fade': function (d) {
+    'stagger-fade': /** Compute stagger fade. Returns an object containing trigger, ease, staggerMs, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease', staggerMs: 80, tracks: [
         { prop: 'opacity', durationMs: d, delayMs: 80, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'y', durationMs: d, delayMs: 80, keyframes: [{ t: 0, v: 8 }, { t: 1, v: 0 }] },
       ] };
     },
-    'pulse-soft': function (d) {
+    'pulse-soft': /** Compute pulse soft. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease-in-out', tracks: [
         { prop: 'opacity', durationMs: d, iterations: 'infinite',
           keyframes: [{ t: 0, v: 1 }, { t: 0.5, v: 0.72 }, { t: 1, v: 1 }] },
       ] };
     },
-    'bounce-in': function (d) {
+    'bounce-in': /** Compute bounce in. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'bouncy', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 0.5, v: 1 }, { t: 1, v: 1 }] },
         { prop: 'scale', durationMs: d,
           keyframes: [{ t: 0, v: 0.3 }, { t: 0.5, v: 1.05 }, { t: 0.7, v: 0.95 }, { t: 1, v: 1 }] },
       ] };
     },
-    'rotate-in': function (d) {
+    'rotate-in': /** Rotate in. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'smooth', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 1 }] },
         { prop: 'rotate', durationMs: d, keyframes: [{ t: 0, v: -6 }, { t: 1, v: 0 }] },
         { prop: 'scale', durationMs: d, keyframes: [{ t: 0, v: 0.96 }, { t: 1, v: 1 }] },
       ] };
     },
-    'fade-out': function (d) {
+    'fade-out': /** Compute fade out. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 0 }] },
       ] };
     },
-    'scale-out': function (d) {
+    'scale-out': /** Scale out. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 0 }] },
         { prop: 'scale', durationMs: d, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 0.9 }] },
       ] };
     },
-    'slide-out-down': function (d) {
+    'slide-out-down': /** Compute slide out down. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'load', ease: 'ease', tracks: [
         { prop: 'opacity', durationMs: d, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 0 }] },
         { prop: 'y', durationMs: d, keyframes: [{ t: 0, v: 0 }, { t: 1, v: 100 }] },
       ] };
     },
-    'hover-lift': function (d) {
+    'hover-lift': /** Compute hover lift. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'hover', ease: 'ease', tracks: [
         { prop: 'y', durationMs: d || 200, keyframes: [{ t: 0, v: 0 }, { t: 1, v: -4 }] },
       ] };
     },
-    'hover-glow': function (d) {
+    'hover-glow': /** Compute hover glow. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'hover', ease: 'ease', tracks: [
         { prop: 'scale', durationMs: d || 220, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 1.01 }] },
       ] };
     },
-    'hover-scale': function (d) {
+    'hover-scale': /** Compute hover scale. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'hover', ease: 'spring', tracks: [
         { prop: 'scale', durationMs: d || 180, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 1.04 }] },
       ] };
     },
-    'hover-brighten': function (d) {
+    'hover-brighten': /** Compute hover brighten. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'hover', ease: 'ease', tracks: [
         { prop: 'opacity', durationMs: d || 180, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 1 }] },
       ] };
     },
-    'hover-press': function (d) {
+    'hover-press': /** Compute hover press. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'hover', ease: 'ease', tracks: [
         { prop: 'scale', durationMs: d || 120, keyframes: [{ t: 0, v: 1 }, { t: 1, v: 0.97 }] },
       ] };
     },
-    'hover-shake': function (d) {
+    'hover-shake': /** Compute hover shake. Returns an object containing trigger, ease, tracks. */ function (d) {
       return { trigger: 'hover', ease: 'ease', tracks: [
         { prop: 'x', durationMs: d || 400,
           keyframes: [{ t: 0, v: 0 }, { t: 0.25, v: -2 }, { t: 0.75, v: 2 }, { t: 1, v: 0 }] },
@@ -234,6 +240,7 @@
     },
   };
 
+  /** Resolve ease. Returns smooth from EASES. */
   function resolveEase(nameOrCss) {
     if (!nameOrCss) return EASES.smooth;
     if (EASES[nameOrCss]) return EASES[nameOrCss];
@@ -241,6 +248,7 @@
     return EASES.smooth;
   }
 
+  /** Compute expand preset. Returns motion. */
   function expandPreset(presetOrId, opts) {
     opts = opts || {};
     let preset = presetOrId;
@@ -277,6 +285,7 @@
     return motion;
   }
 
+  /** Check whether timeline. */
   function hasTimeline(el) {
     return !!(el && el.motion && Array.isArray(el.motion.tracks) && el.motion.tracks.length);
   }
@@ -298,6 +307,7 @@
     return null;
   }
 
+  /** Ensure motion. */
   function ensureMotion(el) {
     if (!el) return null;
     if (hasTimeline(el)) {
@@ -313,6 +323,7 @@
     return null;
   }
 
+  /** Clear motion patch. Returns an object containing motion, motionPreset, motionPresets, motionClasses, motionDuration, motionTrigger. */
   function clearMotionPatch() {
     return {
       motion: null,
@@ -324,6 +335,7 @@
     };
   }
 
+  /** Apply motion patch. Returns an object containing motion, motionPreset, motionPresets, motionDuration, motionTrigger. */
   function applyMotionPatch(motion, breadcrumbPresetId) {
     const n = normalizeMotion(motion);
     if (!n) return clearMotionPatch();
@@ -337,13 +349,15 @@
     };
   }
 
+  /** Compute primary duration. */
   function primaryDuration(motion) {
     if (!motion || !motion.tracks || !motion.tracks.length) return 500;
-    return motion.tracks.reduce(function (max, t) {
+    return motion.tracks.reduce(/** Compute max. */ function (max, t) {
       return Math.max(max, (t.durationMs || 0) + (t.delayMs || 0));
     }, 0) || 500;
   }
 
+  /** Compute sample track. Returns v from kfs. */
   function sampleTrack(track, t) {
     const kfs = track.keyframes;
     if (!kfs || !kfs.length) return defaultRest(track.prop);
@@ -361,14 +375,16 @@
     return kfs[kfs.length - 1].v;
   }
 
+  /** Collect times. Returns the result of Array.from.sort. */
   function collectTimes(motion) {
     const times = new Set([0, 1]);
-    (motion.tracks || []).forEach(function (tr) {
-      (tr.keyframes || []).forEach(function (kf) { times.add(clamp01(kf.t)); });
+    (motion.tracks || []).forEach(/** Apply forEach to this entry. */ function (tr) {
+      (tr.keyframes || []).forEach(/** Apply times.add and clamp01 to this entry. */ function (kf) { times.add(clamp01(kf.t)); });
     });
-    return Array.from(times).sort(function (a, b) { return a - b; });
+    return Array.from(times).sort(/** Compare a with b. */ function (a, b) { return a - b; });
   }
 
+  /** Compute css value for prop. Returns the result of String. */
   function cssValueForProp(prop, v) {
     if (prop === 'opacity') return String(v);
     if (prop === 'x') return 'translateX(' + v + 'px)';
@@ -382,7 +398,7 @@
   /** Merge tracks into per-time CSS declarations (opacity / transform / filter). */
   function declsAt(motion, t) {
     const byProp = {};
-    (motion.tracks || []).forEach(function (tr) {
+    (motion.tracks || []).forEach(/** Update byProp from the current entry. */ function (tr) {
       byProp[tr.prop] = sampleTrack(tr, t);
     });
     const parts = [];
@@ -399,6 +415,7 @@
     return parts.join(';');
   }
 
+  /** Mark custom. Returns n. */
   function markCustom(motion) {
     const n = normalizeMotion(motion);
     if (!n) return null;
@@ -406,6 +423,7 @@
     return n;
   }
 
+  /** Add track. Returns n. */
   function addTrack(motion, prop) {
     const n = normalizeMotion(motion) || {
       version: 1, trigger: 'load', fillMode: 'both', tracks: [], staggerMs: 0, fromPreset: null,
@@ -423,34 +441,37 @@
     return n;
   }
 
+  /** Update track. Returns n. */
   function updateTrack(motion, trackId, patch) {
     const n = normalizeMotion(motion);
     if (!n) return null;
     n.fromPreset = null;
-    n.tracks = n.tracks.map(function (tr) {
+    n.tracks = n.tracks.map(/** Normalize track. */ function (tr) {
       if (tr.id !== trackId) return tr;
       return normalizeTrack(Object.assign({}, tr, patch, { id: tr.id }));
     });
     return n;
   }
 
+  /** Remove track. Returns the value selected by the condition. */
   function removeTrack(motion, trackId) {
     const n = normalizeMotion(motion);
     if (!n) return null;
     n.fromPreset = null;
-    n.tracks = n.tracks.filter(function (tr) { return tr.id !== trackId; });
+    n.tracks = n.tracks.filter(/** Exclude matching tr.id and track id. */ function (tr) { return tr.id !== trackId; });
     return n.tracks.length ? n : null;
   }
 
+  /** Add keyframe. Returns n. */
   function addKeyframe(motion, trackId, t, v) {
     const n = normalizeMotion(motion);
     if (!n) return null;
     n.fromPreset = null;
     const tt = clamp01(t == null ? 0.5 : t);
-    n.tracks = n.tracks.map(function (tr) {
+    n.tracks = n.tracks.map(/** Normalize track. */ function (tr) {
       if (tr.id !== trackId) return tr;
       const kfs = (tr.keyframes || []).slice();
-      const existing = kfs.findIndex(function (kf) { return Math.abs(kf.t - tt) < 0.001; });
+      const existing = kfs.findIndex(/** Check math.abs against 0.001. */ function (kf) { return Math.abs(kf.t - tt) < 0.001; });
       const val = v != null && isFinite(Number(v)) ? Number(v) : sampleTrack(tr, tt);
       if (existing >= 0) {
         kfs[existing] = Object.assign({}, kfs[existing], { v: val });
@@ -462,14 +483,15 @@
     return n;
   }
 
+  /** Remove keyframe. Returns n. */
   function removeKeyframe(motion, trackId, t) {
     const n = normalizeMotion(motion);
     if (!n) return null;
     n.fromPreset = null;
     const tt = clamp01(t);
-    n.tracks = n.tracks.map(function (tr) {
+    n.tracks = n.tracks.map(/** Normalize track. */ function (tr) {
       if (tr.id !== trackId) return tr;
-      let kfs = (tr.keyframes || []).filter(function (kf) { return Math.abs(kf.t - tt) >= 0.001; });
+      let kfs = (tr.keyframes || []).filter(/** Check math.abs against 0.001. */ function (kf) { return Math.abs(kf.t - tt) >= 0.001; });
       // Keep at least endpoints
       if (kfs.length < 2) {
         kfs = [
@@ -482,6 +504,7 @@
     return n;
   }
 
+  /** Set keyframe value. Returns the result of addKeyframe. */
   function setKeyframeValue(motion, trackId, t, v) {
     return addKeyframe(motion, trackId, t, v);
   }
@@ -491,7 +514,7 @@
     const n = normalizeMotion(motion);
     if (!n) return '';
     const tt = clamp01(t);
-    return (n.tracks || []).map(function (tr) {
+    return (n.tracks || []).map(/** Complete map; run sampleTrack. */ function (tr) {
       const v = sampleTrack(tr, tt);
       const rounded = Math.round(v * 1000) / 1000;
       return tr.prop + '=' + rounded;
@@ -519,6 +542,7 @@
     return u;
   }
 
+  /** Sort for stagger. Returns ordered. */
   function _sortForStagger(list, opts) {
     const order = opts.order || 'position';
     const axis = opts.axis || 'auto';
@@ -528,12 +552,12 @@
       /* keep array order */
     } else if (order === 'layer' && Array.isArray(opts.layerOrder) && opts.layerOrder.length) {
       const rank = {};
-      opts.layerOrder.forEach(function (id, i) { rank[id] = i; });
-      ordered.sort(function (a, b) {
+      opts.layerOrder.forEach(/** Update rank.id from opts.layerOrder. */ function (id, i) { rank[id] = i; });
+      ordered.sort(/** Complete ordered.sort. */ function (a, b) {
         return (rank[a.id] != null ? rank[a.id] : 1e9) - (rank[b.id] != null ? rank[b.id] : 1e9);
       });
     } else {
-      ordered.sort(function (a, b) {
+      ordered.sort(/** Compare ax with bx. */ function (a, b) {
         const ax = a.x || 0, ay = a.y || 0, bx = b.x || 0, by = b.y || 0;
         if (axis === 'horizontal') {
           const dx = ax - bx;
@@ -553,6 +577,7 @@
     return ordered;
   }
 
+  /** Compute stagger delay for index. Returns the result of Math.round. */
   function staggerDelayForIndex(index, count, stepMs, opts) {
     opts = opts || {};
     const n = Math.max(1, count);
@@ -578,6 +603,7 @@
     return Math.round(_curveUnit(u, curve) * maxDelay);
   }
 
+  /** Compute stagger elements. Returns a derived array. */
   function staggerElements(elements, stepMs, opts) {
     opts = opts || {};
     const step = Math.max(0, Number(stepMs) != null && isFinite(Number(stepMs)) ? Number(stepMs) : 80);
@@ -604,7 +630,7 @@
     }
     if (!template) template = expandPreset('fade-in-up');
 
-    return ordered.map(function (el, index) {
+    return ordered.map(/** Build a result with id, patch, delayMs, index, orderId. */ function (el, index) {
       const existing = motionFromElement(el);
       const useExisting = !forceTemplate && existing && existing.trigger !== 'hover';
       const base = useExisting
@@ -615,7 +641,7 @@
       const next = Object.assign({}, base, {
         fromPreset: null,
         staggerMs: 0,
-        tracks: (base.tracks || []).map(function (tr) {
+        tracks: (base.tracks || []).map(/** Normalize track. */ function (tr) {
           return normalizeTrack(Object.assign({}, tr, {
             id: tr.id || uid('trk'),
             delayMs: delay,

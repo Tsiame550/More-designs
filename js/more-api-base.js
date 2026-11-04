@@ -2,13 +2,15 @@
  * Resolve API base for localhost, LAN phone, and production.
  * Same-origin (server.js) when not on loopback — never point a phone at localhost.
  */
-(function (global) {
+(/** Initialize the more api base module in its private scope. */ function (global) {
   'use strict';
 
+  /** Check whether loopback host. */
   function isLoopbackHost(h) {
     return h === 'localhost' || h === '127.0.0.1' || h === '::1';
   }
 
+  /** Check whether private host. */
   function isPrivateHost(h) {
     h = String(h || '').toLowerCase();
     if (isLoopbackHost(h)) return true;
@@ -18,10 +20,12 @@
     return false;
   }
 
+  /** Compute origin host. */
   function originHost(origin) {
     try { return new URL(origin).hostname; } catch (_) { return ''; }
   }
 
+  /** Compute more api base. Updates browser storage. */
   function moreApiBase() {
     try {
       var h = global.location && global.location.hostname;

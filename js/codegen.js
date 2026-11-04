@@ -12,51 +12,51 @@
  *   js       — Vanilla JS interaction layer
  */
 
-const CodeGen = (function () {
+const CodeGen = (/** Initialize the codegen module in its private scope. */ function () {
 
   // ── Syntax highlighter ────────────────────────
   const Highlight = {
-    html(raw) {
+    /** Compute html. Returns the transformed text. */ html(raw) {
       return raw
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/(&lt;\/?)([\w-]+)/g, (_, p, t) => `${p}<span class="tok-tag">${t}</span>`)
+        .replace(/(&lt;\/?)([\w-]+)/g, /** Complete raw.replace.replace.replace.replace; build the formatted text. */ (_, p, t) => `${p}<span class="tok-tag">${t}</span>`)
         .replace(/ ([\w-:@.#]+)=/g, ' <span class="tok-attr">$1</span>=')
         .replace(/"([^"]*)"/g, '"<span class="tok-val">$1</span>"')
         .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-cmt">$1</span>');
     },
-    css(raw) {
+    /** Compute css. Returns the transformed text. */ css(raw) {
       return raw
-        .replace(/\/\*[\s\S]*?\*\//g, m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/\/\*[\s\S]*?\*\//g, /** Complete raw.replace; build the formatted text. */ m => `<span class="tok-cmt">${m}</span>`)
         .replace(/([\w-]+)(?=\s*:(?!:))/g, '<span class="tok-prop">$1</span>')
-        .replace(/:\s*([^;{\n]+)/g, (_, v) => {
+        .replace(/:\s*([^;{\n]+)/g, /** Complete raw.replace.replace.replace; build the formatted text. */ (_, v) => {
           const val = v
-            .replace(/#[0-9a-fA-F]{3,8}/g, c => `<span class="tok-str">${c}</span>`)
-            .replace(/rgba?\([^)]+\)/g,      c => `<span class="tok-str">${c}</span>`)
+            .replace(/#[0-9a-fA-F]{3,8}/g, /** Complete v.replace; build the formatted text. */ c => `<span class="tok-str">${c}</span>`)
+            .replace(/rgba?\([^)]+\)/g,      /** Complete v.replace.replace; build the formatted text. */ c => `<span class="tok-str">${c}</span>`)
             .replace(/\b(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|deg|s|ms)?)\b/g,
-                     n => `<span class="tok-num">${n}</span>`);
+                     /** Complete v.replace.replace.replace; build the formatted text. */ n => `<span class="tok-num">${n}</span>`);
           return `: ${val}`;
         });
     },
-    js(raw) {
+    /** Compute js. Returns out. */ js(raw) {
       const kws = ['const','let','var','function','return','if','else','for','while',
                    'class','import','export','default','from','new','this','true',
                    'false','null','undefined','async','await','typeof','instanceof',
                    'interface','type','extends','implements'];
       let out = raw
-        .replace(/\/\/.*/g,            m => `<span class="tok-cmt">${m}</span>`)
-        .replace(/\/\*[\s\S]*?\*\//g,  m => `<span class="tok-cmt">${m}</span>`)
-        .replace(/`([^`]*)`/g,         (_, s) => `<span class="tok-str">\`${s}\`</span>`)
-        .replace(/'([^']*)'/g,         (_, s) => `<span class="tok-str">'${s}'</span>`)
-        .replace(/"([^"]*)"/g,         (_, s) => `<span class="tok-str">"${s}"</span>`)
+        .replace(/\/\/.*/g,            /** Complete raw.replace; build the formatted text. */ m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/\/\*[\s\S]*?\*\//g,  /** Complete raw.replace.replace; build the formatted text. */ m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/`([^`]*)`/g,         /** Complete raw.replace.replace.replace; build the formatted text. */ (_, s) => `<span class="tok-str">\`${s}\`</span>`)
+        .replace(/'([^']*)'/g,         /** Complete raw.replace.replace.replace.replace; build the formatted text. */ (_, s) => `<span class="tok-str">'${s}'</span>`)
+        .replace(/"([^"]*)"/g,         /** Complete raw.replace.replace.replace.replace.replace; build the formatted text. */ (_, s) => `<span class="tok-str">"${s}"</span>`)
         .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
-      kws.forEach(k => {
+      kws.forEach(/** Update out from kws. */ k => {
         out = out.replace(new RegExp(`\\b(${k})\\b`, 'g'), '<span class="tok-kw">$1</span>');
       });
       return out;
     },
-    react(raw) {
+    /** Compute react. Returns the transformed text. */ react(raw) {
       return this.js(raw)
-        .replace(/(&lt;\/?)([\w.]+)/g, (m, s, t) => {
+        .replace(/(&lt;\/?)([\w.]+)/g, /** Complete this.js.replace; build the formatted text. */ (m, s, t) => {
           const cls = /^[A-Z]/.test(t) ? 'tok-fn' : 'tok-tag';
           return `${s}<span class="${cls}">${t}</span>`;
         });
@@ -75,11 +75,12 @@ const CodeGen = (function () {
   /** Primary tablet breakpoint width from State.breakpoints (fallback 768). */
   function _tabletMaxWidth() {
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const tablet = bps.find(b => b.id === 'tablet')
-      || bps.filter(b => b.id && b.id !== 'desktop').sort((a, b) => (b.width || 0) - (a.width || 0))[0];
+    const tablet = bps.find(/** Check b.id against tablet. */ b => b.id === 'tablet')
+      || bps.filter(/** Select b.id and exclude b.id against desktop. */ b => b.id && b.id !== 'desktop').sort(/** Complete bps.filter.sort. */ (a, b) => (b.width || 0) - (a.width || 0))[0];
     return tablet?.width || 768;
   }
 
+  /** Compute responsive width block. */
   function _responsiveWidthBlock(className, el) {
     return `\n\n@media (max-width: ${_tabletMaxWidth()}px) {\n  .${className} {\n    width: 100%;\n    max-width: ${px(el.width)};\n  }\n}`;
   }
@@ -105,14 +106,16 @@ const CodeGen = (function () {
     return 'sv-' + cls(el);
   }
 
+  /** Compute safe link href. */
   function safeLinkHref(value) {
     if(typeof value!=='string')return null;
     const href=value.trim();if(!href||/[\x00-\x1f\x7f]/.test(href))return null;
     try{const url=new URL(href,'https://more.invalid/');return ['http:','https:','mailto:','tel:'].includes(url.protocol)?href:null;}catch(_){return null;}
   }
+  /** Compute native link. */
   function _nativeLink(el) {
     const links=typeof State!=='undefined'&&State.getProtoLinksFrom?State.getProtoLinksFrom(el.id):[];
-    const link=links.find(link=>(link.trigger||'click')==='click'&&['url','scroll'].includes(link.action));
+    const link=links.find(/** Complete links.find; run includes. */ link=>(link.trigger||'click')==='click'&&['url','scroll'].includes(link.action));
     if(link?.action==='url'){const href=safeLinkHref(link.url);return href?{href,blank:link.externalTarget!=='_self'}:null;}
     if(link?.action==='scroll'){
       const target=link.scrollTargetId&&State.getElement(link.scrollTargetId);
@@ -122,13 +125,16 @@ const CodeGen = (function () {
     if(!links.length&&el.link){const href=safeLinkHref(el.link);return href?{href,blank:false}:null;}
     return null;
   }
+  /** Compute link attrs. Returns the value selected by the condition. */
   function _linkAttrs(link) {return link?' href="'+_escHtml(link.href)+'"'+(link.blank?' target="_blank" rel="noopener noreferrer"':'')+(link.scroll?' data-more-scroll="'+(link.smooth?'smooth':'auto')+'"':''):'';}
 
+  /** Compute data id attr. */
   function dataIdAttr(el) {
     if (!el || !el.id) return '';
     return ` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild&&el.type!=='form-container'?' id="'+_escHtml('more-'+el.id)+'"':'');
   }
 
+  /** Compute motion attr. */
   function motionAttr(el) {
     if (typeof MotionCompile !== 'undefined' && MotionCompile.motionDataAttr) {
       return MotionCompile.motionDataAttr(el) || '';
@@ -143,24 +149,29 @@ const CodeGen = (function () {
   function _resolveExport(el,depth=0) {
     if(!el||depth>20)return el;
     const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;
-    return resolved.children?.length?{...resolved,children:resolved.children.map(child=>_resolveExport(child,depth+1))}:resolved;
+    return resolved.children?.length?{...resolved,children:resolved.children.map(/** Resolve export. */ child=>_resolveExport(child,depth+1))}:resolved;
   }
 
+  /** Compute group child class. */
   function groupChildClass(parentName, child, idx) {
     return `${parentName}-${cls(child)}-${idx + 1}`;
   }
 
+  /** Check whether nesting container. */
   function _isNestingContainer(el) {
     return !!(el && el.children && el.children.length &&
       (el.type === 'group' || el.type === 'frame' || el.type === 'component'));
   }
 
+  /** Compute grid css. Returns an array. */
   function _gridCSS(al) {
     return ['display: grid;','grid-template-columns: repeat('+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+', minmax(0, 1fr));','grid-auto-rows: max-content;','align-content: start;'];
   }
+  /** Compute grid child css. Returns an array. */
   function _gridChildCSS(child,al) {
     return ['grid-column: span '+Math.max(1,Math.min(12,Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)))+';','position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.alCounterSizing==='stretch'?'100%':px(child.height))+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
   }
+  /** Compute child auto layout. Returns the value selected by the condition. */
   function _childAutoLayout(el) {
     return el && el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
   }
@@ -177,7 +188,7 @@ const CodeGen = (function () {
    *  _buildGroupChildCSS, which must stay in lockstep with this function. */
   function _renderGroupChildrenHTML(children, parentName, parentAL, opts) {
     opts = opts || {};
-    return children.map((child, ci) => {
+    return children.map(/** Build the formatted text. */ (child, ci) => {
       if (child.visible === false) return '';
       const cn = groupChildClass(parentName, child, ci);
       // Geometry belongs in CSS so breakpoint rules can override desktop values.
@@ -197,7 +208,7 @@ const CodeGen = (function () {
     const isRow = parentAL ? (parentAL.direction || 'row') !== 'column' : true;
     let out = [];
 
-    children.forEach((child, ci) => {
+    children.forEach(/** Update out from children. */ (child, ci) => {
       if (child.visible === false) return;
       const cn            = groupChildClass(parentName, child, ci);
       const isNestedGroup  = _isNestingContainer(child);
@@ -273,7 +284,7 @@ const CodeGen = (function () {
         lines.push(`box-sizing: border-box;`);
         lines.push(`overflow: ${child.clipContent === true ? 'hidden' : 'visible'};`);
 
-        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(l => '  ' + l).join('\n')}\n}`);
+        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`);
         out = out.concat(_buildGroupChildCSS(child.children, cn, childAL));
       } else {
         if (child.type === 'text') {
@@ -299,7 +310,7 @@ const CodeGen = (function () {
         lines.push(`box-sizing: border-box;`);
         lines.push(`overflow: ${child.clipContent === true && !vectorChild ? 'hidden' : 'visible'};`);
 
-        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(l => '  ' + l).join('\n')}\n}`);
+        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`);
         if (child.type === 'image') out.push(_imageFillRule(cn, child));
         if (child.type === 'video') out.push(_videoFillRule(cn, child));
         if (child.type === 'svg') {
@@ -317,8 +328,8 @@ const CodeGen = (function () {
   /** Element label → valid JS/React identifier. */
   function camel(el) {
     return el.label
-      .replace(/\s+(.)/g, (_, c) => c.toUpperCase())
-      .replace(/^(.)/, c => c.toLowerCase())
+      .replace(/\s+(.)/g, /** Complete el.label.replace; convert to upper case. */ (_, c) => c.toUpperCase())
+      .replace(/^(.)/, /** Complete el.label.replace.replace; convert to lower case. */ c => c.toLowerCase())
       .replace(/[^a-zA-Z0-9]/g, '') || 'element';
   }
 
@@ -331,11 +342,11 @@ const CodeGen = (function () {
   /** CSS background value from element fill/gradient. */
   function fillCSS(el) {
     if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
-      const stops = el.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      const stops = el.gradient.stops.map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       return `linear-gradient(${el.gradient.angle ?? 90}deg, ${stops})`;
     }
     if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
-      const stops = el.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      const stops = el.gradient.stops.map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       return `radial-gradient(circle at center, ${stops})`;
     }
     // Token-bound fill: emit var(--token-name) so generated code uses the token
@@ -349,6 +360,7 @@ const CodeGen = (function () {
     return `${sh.x}px ${sh.y}px ${sh.blur}px ${sh.spread}px ${sh.color}`;
   }
 
+  /** Compute abs asset url. Returns s. */
   function _absAssetUrl(src) {
     const s = String(src || '');
     if (!s || /^(?:data:|blob:|https?:)/i.test(s)) return s;
@@ -368,6 +380,7 @@ const CodeGen = (function () {
     return `.${className} {\n  overflow: hidden;\n}\n.${className} img {\n  width: 100%;\n  height: 100%;\n  object-fit: ${objectFit};\n  object-position: ${ox}% ${oy}%;\n  display: block;\n}`;
   }
 
+  /** Compute video fill rule. */
   function _videoFillRule(className, el) {
     const fit = el && el.imageFit;
     const objectFit = (fit === 'contain' || fit === 'fill' || fit === 'none' || fit === 'scale-down')
@@ -391,7 +404,7 @@ const CodeGen = (function () {
   /** Indent every line by `n` spaces. */
   function indent(str, n = 2) {
     const pad = ' '.repeat(n);
-    return str.split('\n').map(l => (l.trim() ? pad + l : '')).join('\n');
+    return str.split('\n').map(/** Combine pad and l or build the formatted text. */ l => (l.trim() ? pad + l : '')).join('\n');
   }
 
   /** Semantic HTML tag for element type. Optional el.htmlTag / el.exportTag override. */
@@ -404,6 +417,7 @@ const CodeGen = (function () {
     return { frame: 'section', text: 'p', component: 'article' }[type] || 'div';
   }
 
+  /** Compute element text align. */
   function elementTextAlign(el) {
     if (el.type === 'text') return el.textAlign || 'left';
     return el.textAlign || 'left';
@@ -412,6 +426,7 @@ const CodeGen = (function () {
   // ── CSS property builder ──────────────────────
   // Returns only the CSS lines that are non-default / meaningful.
 
+  /** Build css props. Returns lines. */
   function _buildCSSProps(el, opts = {}) {
     const lines = [];
     if(_nativeLink(el))lines.push('text-decoration: none;','color: inherit;','cursor: pointer;');
@@ -517,7 +532,7 @@ const CodeGen = (function () {
     // goes on the inner <span> child (built in _htmlInner), NOT the container.
     if (el.type === 'text') {
       if (window.TextEngine) {
-        TextEngine.toCSS(el).forEach(decl => lines.push(decl + ';'));
+        TextEngine.toCSS(el).forEach(/** Collect this entry in lines. */ decl => lines.push(decl + ';'));
       } else {
         if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') lines.push(`font-family: ${el.fontFamily};`);
         if (el.fontSize   && el.fontSize   !== 14)  lines.push(`font-size: ${px(el.fontSize)};`);
@@ -547,7 +562,7 @@ const CodeGen = (function () {
     if (_getLink(el)) lines.push(`cursor: pointer;`);
 
     if (typeof MotionCompile !== 'undefined' && MotionCompile.cssPropLines) {
-      MotionCompile.cssPropLines(el, opts.motionClass).forEach(function (line) { lines.push(line); });
+      MotionCompile.cssPropLines(el, opts.motionClass).forEach(/** Collect this entry in lines. */ function (line) { lines.push(line); });
     } else if (el.motionPreset && typeof MotionPresets !== 'undefined') {
       const preset = MotionPresets.get(el.motionPreset);
       if (preset) {
@@ -567,6 +582,7 @@ const CodeGen = (function () {
 
   // ── HTML generator ────────────────────────────
 
+  /** Generate html. */
   function generateHTML(el, opts) {
     el=_resolveExport(el);
     const name    = cls(el);
@@ -584,7 +600,7 @@ const CodeGen = (function () {
       if (tok.length) css += `:root {\n${tok.join('\n')}\n}\n\n`;
     }
 
-    css += `.${name} {\n${cssLines.map(l => '  ' + l).join('\n')}\n}`;
+    css += `.${name} {\n${cssLines.map(/** Complete cssLines.map. */ l => '  ' + l).join('\n')}\n}`;
 
     if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) css += '\n' + Forms.exportFieldCSS(name, el);
     if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
@@ -593,7 +609,7 @@ const CodeGen = (function () {
       css += `\n\n.${name} .sv-lottie-host,\n.${name} [data-sv-lottie] {\n  width: 100%;\n  height: 100%;\n  display: block;\n}`;
     }
     if (typeof MotionCompile !== 'undefined' && MotionCompile.collectPageCSS) {
-      const motionCss = MotionCompile.collectPageCSS({ [el.id]: el }, function () { return name; });
+      const motionCss = MotionCompile.collectPageCSS({ [el.id]: el }, /** Complete MotionCompile.collectPageCSS; reuse name. */ function () { return name; });
       if (motionCss) css += '\n\n' + motionCss;
     } else if (el.motionPreset && typeof MotionPresets !== 'undefined') {
       const preset = MotionPresets.get(el.motionPreset);
@@ -634,11 +650,12 @@ const CodeGen = (function () {
   }
 
   // Build HTML for rich inline text spans
+  /** Compute rich text html. Returns the result of segments.map.join. */
   function _richTextHTML(el) {
     const text = el.text || 'Text content';
     if (!window.TextStyles || !el.textSpans || !el.textSpans.length) return _escHtml(text);
     const segments = TextStyles.buildSegments(el);
-    return segments.map(({ text: t, props: p }) => {
+    return segments.map(/** Build the formatted text. */ ({ text: t, props: p }) => {
       if (!Object.keys(p).length) return _escHtml(t);
       const styles = [];
       if (p.bold)        styles.push('font-weight:700');
@@ -661,6 +678,7 @@ const CodeGen = (function () {
     }).join('');
   }
 
+  /** Compute esc html. Returns the transformed text. */
   function _escHtml(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
@@ -671,18 +689,21 @@ const CodeGen = (function () {
     return Geometry.elementToExportSvg(el);
   }
 
+  /** Compute pen fill rule. */
   function _penFillRule(el) {
     if (typeof Geometry !== 'undefined' && Geometry.penNeedsEvenOdd) {
       return Geometry.penNeedsEvenOdd(el) ? 'evenodd' : 'nonzero';
     }
-    if (el.penEvenOdd || (el.points && el.points.some(p => p.moveTo))) return 'evenodd';
+    if (el.penEvenOdd || (el.points && el.points.some(/** Select p.move to. */ p => p.moveTo))) return 'evenodd';
     return 'nonzero';
   }
 
+  /** Compute pen is filled shape. */
   function _penIsFilledShape(el) {
     return !!(el.penClosed && (el.penFill || el.fill) && (el.borderWidth == null || el.borderWidth === 0));
   }
 
+  /** Compute pen css path block. */
   function _penCssPathBlock(el, name) {
     const fillRule = _penFillRule(el);
     const fill = el.penFill || el.fill || '#374151';
@@ -711,6 +732,7 @@ const CodeGen = (function () {
     return `<svg viewBox="0 0 ${w} ${h}" fill="none" style={{ width: '100%', height: '100%' }}>\n      <path d="${d}" fill="${fill}" fillRule="${fillRule}" />\n    </svg>`;
   }
 
+  /** Compute text span html. */
   function _textSpanHTML(el) {
     const styles = [];
     styles.push(`display:block`);
@@ -733,6 +755,7 @@ const CodeGen = (function () {
     return `<span${styleAttr}>${_escHtml(el.text)}</span>`;
   }
 
+  /** Check whether stroke icon svg. */
   function _isStrokeIconSvg(el) {
     if (typeof Geometry !== 'undefined' && Geometry.svgLooksStrokeIcon) {
       return Geometry.svgLooksStrokeIcon(el);
@@ -742,8 +765,9 @@ const CodeGen = (function () {
     return /fill=["']none["']/i.test(raw) && /stroke=/i.test(raw) && !/stroke=["']none["']/i.test(raw);
   }
 
+  /** Normalize export svg. Returns the transformed text. */
   function _normalizeExportSvg(raw) {
-    return String(raw || '').replace(/<svg\b([^>]*)>/i, function (_, attrs) {
+    return String(raw || '').replace(/<svg\b([^>]*)>/i, /** Complete String.replace; run String and test. */ function (_, attrs) {
       var a = String(attrs)
         .replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, '');
@@ -754,6 +778,7 @@ const CodeGen = (function () {
     });
   }
 
+  /** Export svg markup. Returns the result of _normalizeExportSvg. */
   function _exportSvgMarkup(el) {
     if (el.svgContent && _isStrokeIconSvg(el)) return _normalizeExportSvg(el.svgContent);
     const geo = _geometryExportSvg(el);
@@ -764,10 +789,12 @@ const CodeGen = (function () {
   }
 
   // Text renders with white-space: pre / pre-wrap, so its body must not be pretty-printed.
+  /** Compute body of. Returns the value selected by the condition. */
   function _bodyOf(el, content) {
     return el.type === 'text' ? content : `\n${indent(content)}\n`;
   }
 
+  /** Compute html inner. Returns the value selected by the condition. */
   function _htmlInner(el, name, opts) {
     switch (el.type) {
       case 'text':
@@ -797,7 +824,7 @@ const CodeGen = (function () {
         if (geo) return geo;
         if (!el.points || el.points.length < 2) return `<!-- SVG path -->`;
         let d = '';
-        el.points.forEach((p, i) => {
+        el.points.forEach(/** Update d from el.points. */ (p, i) => {
           if (i === 0) { d += `M${p.x} ${p.y}`; return; }
           const prev = el.points[i - 1];
           const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
@@ -906,6 +933,7 @@ const CodeGen = (function () {
 
   // ── CSS generator ─────────────────────────────
 
+  /** Generate css. Returns css. */
   function generateCSS(el, opts) {
     el=_resolveExport(el);
     const name = cls(el);
@@ -938,7 +966,7 @@ const CodeGen = (function () {
       // Container CSS
       const containerLines = [];
       if (al) {
-        containerLines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']).map(line=>'  '+line));
+        containerLines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']).map(/** Complete map. */ line=>'  '+line));
         if (alDir === 'column')   containerLines.push(`  flex-direction: column;`);
         if (alDir === 'row-wrap') containerLines.push(`  flex-wrap: wrap;`);
         if (al.gap)               containerLines.push(`  gap: ${px(al.gap)};`);
@@ -966,7 +994,7 @@ const CodeGen = (function () {
       const containerRule = `/* ${el.label} */\n.${name} {\n${containerLines.join('\n')}\n}`;
 
       // Child CSS
-      const childRules = (el.children || []).map((child, ci) => {
+      const childRules = (el.children || []).map(/** Build the formatted text. */ (child, ci) => {
         // Append index to avoid class name collisions when siblings share a label
         const cn     = cls(child) + (ci > 0 ? '-' + (ci + 1) : '');
         const sizing = child.alSizing        || 'fixed';
@@ -1007,7 +1035,7 @@ const CodeGen = (function () {
           lines.push(`  height: ${px(child.height)};`);
         }
 
-        if(al?.direction==='grid')lines.push(..._gridChildCSS(child,al).map(line=>'  '+line));
+        if(al?.direction==='grid')lines.push(..._gridChildCSS(child,al).map(/** Complete _gridChildCSS.map. */ line=>'  '+line));
         const cf = fillCSS(child);
         if (cf && cf !== 'transparent') lines.push(`  background: ${cf};`);
         if (child.type === 'ellipse') lines.push(`  border-radius: 50%;`);
@@ -1017,7 +1045,7 @@ const CodeGen = (function () {
         if (cs) lines.push(`  box-shadow: ${cs};`);
         if (child.text) {
           if (window.TextEngine) {
-            TextEngine.toCSS(child).forEach(decl => lines.push('  ' + decl + ';'));
+            TextEngine.toCSS(child).forEach(/** Collect this entry in lines. */ decl => lines.push('  ' + decl + ';'));
           } else {
             lines.push(`  color: ${child.textColor || '#111827'};`);
             if (child.fontSize   && child.fontSize   !== 14)  lines.push(`  font-size: ${px(child.fontSize)};`);
@@ -1049,7 +1077,7 @@ const CodeGen = (function () {
     }
 
     const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
-    css += `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+    css += `/* ${el.label} */\n.${name} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`;
 
     if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) css += '\n' + Forms.exportFieldCSS(name, el);
     if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
@@ -1067,11 +1095,12 @@ const CodeGen = (function () {
 
   // ── CSS Modules generator ─────────────────────
 
+  /** Generate css modules. Returns css. */
   function generateCSSModules(el, opts) {
     el=_resolveExport(el);
     const name  = pascal(el);
     const lines = _buildCSSProps(el, opts);
-    let css = `/* ${el.label}.module.css */\n\n.root {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+    let css = `/* ${el.label}.module.css */\n\n.root {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`;
 
     if (el.type === 'image') {
       css += `\n\n.img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}`;
@@ -1096,6 +1125,7 @@ const CodeGen = (function () {
 
   // ── React generator ───────────────────────────
 
+  /** Generate react. */
   function generateReact(el, opts, forMultiExport = false) {
     el=_resolveExport(el);
     const name    = pascal(el);
@@ -1105,10 +1135,10 @@ const CodeGen = (function () {
     // Build inline style object lines
     const cssLines = _buildCSSProps(el, opts);
     // Convert CSS syntax to JS object syntax
-    const styleLines = cssLines.map(line => {
+    const styleLines = cssLines.map(/** Build the formatted text. */ line => {
       const m = line.match(/^\s*([\w-]+):\s*(.+?);\s*$/);
       if (!m) return null;
-      const jsKey = m[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      const jsKey = m[1].replace(/-([a-z])/g, /** Complete m.replace; convert to upper case. */ (_, c) => c.toUpperCase());
       const jsVal = m[2].replace(/'/g, '"');
       // Numbers that don't need units stay as numbers
       const numericOnly = /^\d+$/.test(jsVal);
@@ -1140,7 +1170,7 @@ const CodeGen = (function () {
       jsxContent = `<img\n      src={src}\n      alt={alt}\n      style={styles.img}\n    />`;
     } else if (el.type === 'group' && el.children && el.children.length) {
       const groupAL = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
-      const childLines = el.children.map(child => {
+      const childLines = el.children.map(/** Build the formatted text. */ child => {
         const ctag  = child.type === 'text' ? 'span' : child.type === 'image' ? 'img' : 'div';
         let cStyle;
         if (groupAL) {
@@ -1160,7 +1190,7 @@ const CodeGen = (function () {
         jsxContent = geoJsx;
       } else if (el.type === 'pen' && el.points && el.points.length >= 2) {
         let d = '';
-        el.points.forEach((p, i) => {
+        el.points.forEach(/** Update d from el.points. */ (p, i) => {
           if (i === 0) { d += `M${p.x} ${p.y}`; return; }
           const prev = el.points[i - 1];
           const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
@@ -1269,6 +1299,7 @@ ${reactLinkHandler}
 
   // ── Tailwind generator ────────────────────────
 
+  /** Generate tailwind. Returns the value selected by the condition. */
   function generateTailwind(el) {
     el=_resolveExport(el);
     const link    = _getLink(el);
@@ -1348,6 +1379,7 @@ ${reactLinkHandler}
       : base;
   }
 
+  /** Compute tailwind classes. Returns the result of classes.filter.join. */
   function _tailwindClasses(el) {
     const classes = [];
     const al = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
@@ -1423,7 +1455,7 @@ ${reactLinkHandler}
       const opMap = {0:'opacity-0',5:'opacity-5',10:'opacity-10',20:'opacity-20',25:'opacity-25',
         30:'opacity-30',40:'opacity-40',50:'opacity-50',60:'opacity-60',70:'opacity-70',
         75:'opacity-75',80:'opacity-80',90:'opacity-90',95:'opacity-95'};
-      const nearest = Object.keys(opMap).reduce((p, c) =>
+      const nearest = Object.keys(opMap).reduce(/** Reuse c or reuse p. */ (p, c) =>
         Math.abs(+c - el.opacity) < Math.abs(+p - el.opacity) ? c : p);
       classes.push(opMap[nearest]);
     }
@@ -1468,6 +1500,7 @@ ${reactLinkHandler}
     '#f8fafc':'slate-50','transparent':'transparent',
   };
 
+  /** Compute tw color. */
   function _twColor(prefix, color) {
     if (!color) return null;
     const key = TW_COLORS[color.toLowerCase()];
@@ -1481,6 +1514,7 @@ ${reactLinkHandler}
     16:'4',20:'5',24:'6',28:'7',32:'8',36:'9',40:'10',48:'12',56:'14',64:'16',
     72:'18',80:'20',96:'24'};
 
+  /** Compute tw spacing. Returns the value selected by the condition. */
   function _twSpacing(prefix, val) {
     if (val === 0) return `${prefix}-0`;
     return TW_SPACING[val] ? `${prefix}-${TW_SPACING[val]}` : `${prefix}-[${val}px]`;
@@ -1494,12 +1528,14 @@ ${reactLinkHandler}
     '40':'h-10','44':'h-11','48':'h-12','56':'h-14','64':'h-16','80':'h-20',
     '96':'h-24','128':'h-32','160':'h-40','192':'h-48','256':'h-64','320':'h-80','384':'h-96'};
 
+  /** Compute tw size. */
   function _twSize(axis, val) {
     if (val === 'auto') return `${axis}-auto`;
     const map = axis === 'w' ? TW_SIZES_W : TW_SIZES_H;
     return map[String(val)] || `${axis}-[${val}px]`;
   }
 
+  /** Compute tw radius. */
   function _twRadius(r) {
     if (!r) return 'rounded-none';
     const m = {0:'rounded-none',2:'rounded-sm',4:'rounded',6:'rounded-md',8:'rounded-lg',
@@ -1508,14 +1544,16 @@ ${reactLinkHandler}
     return m[r] || `rounded-[${r}px]`;
   }
 
+  /** Compute tw gradient dir. */
   function _twGradientDir(angle) {
     const dirs = [[0,'to-t'],[45,'to-tr'],[90,'to-r'],[135,'to-br'],
                   [180,'to-b'],[225,'to-bl'],[270,'to-l'],[315,'to-tl']];
-    const nearest = dirs.reduce((p, c) =>
+    const nearest = dirs.reduce(/** Reuse c or reuse p. */ (p, c) =>
       Math.abs(c[0] - angle) < Math.abs(p[0] - angle) ? c : p);
     return `bg-gradient-${nearest[1]}`;
   }
 
+  /** Compute tw font size. */
   function _twFontSize(fs) {
     const m = {10:'text-[10px]',11:'text-[11px]',12:'text-xs',13:'text-[13px]',
                14:'text-sm',15:'text-[15px]',16:'text-base',18:'text-lg',
@@ -1525,6 +1563,7 @@ ${reactLinkHandler}
     return m[fs] || `text-[${fs}px]`;
   }
 
+  /** Compute tw font weight. */
   function _twFontWeight(fw) {
     const m = {100:'font-thin',200:'font-extralight',300:'font-light',400:'font-normal',
                500:'font-medium',600:'font-semibold',700:'font-bold',800:'font-extrabold',900:'font-black'};
@@ -1533,12 +1572,13 @@ ${reactLinkHandler}
 
   // ── JS interaction generator ──────────────────
 
+  /** Generate js. Returns the value selected by the condition. */
   function generateJS(el) {
     const name  = cls(el);
     const ref   = camel(el);
 
     const snippets = {
-      rect: () => `  // Hover lift
+      rect: /** Compute rect. */ () => `  // Hover lift
   ${ref}.addEventListener('mouseenter', () => {
     ${ref}.style.transition = 'transform 0.18s ease, box-shadow 0.18s ease';
     ${ref}.style.transform  = 'translateY(-2px)';
@@ -1549,7 +1589,7 @@ ${reactLinkHandler}
     ${ref}.style.boxShadow = '';
   });`,
 
-      component: () => `  // Ripple click effect
+      component: /** Compute component. */ () => `  // Ripple click effect
   ${ref}.style.position = 'relative';
   ${ref}.style.overflow = 'hidden';
   ${ref}.addEventListener('click', (e) => {
@@ -1572,7 +1612,7 @@ ${reactLinkHandler}
     ripple.addEventListener('animationend', () => ripple.remove());
   });`,
 
-      text: () => `  // Typewriter reveal on scroll
+      text: /** Compute text. */ () => `  // Typewriter reveal on scroll
   const originalText  = ${ref}.textContent;
   ${ref}.textContent  = '';
   let charIndex = 0;
@@ -1592,7 +1632,7 @@ ${reactLinkHandler}
   });
   observer.observe(${ref});`,
 
-      image: () => `  // Zoom on hover + lightbox
+      image: /** Compute image. */ () => `  // Zoom on hover + lightbox
   ${ref}.style.transition = 'transform 0.3s ease';
   ${ref}.style.cursor     = 'zoom-in';
 
@@ -1618,7 +1658,7 @@ ${reactLinkHandler}
     document.body.appendChild(overlay);
   });`,
 
-      ellipse: () => `  // Pulse on hover
+      ellipse: /** Compute ellipse. */ () => `  // Pulse on hover
   ${ref}.style.transition = 'transform 0.2s ease, box-shadow 0.2s ease';
   ${ref}.addEventListener('mouseenter', () => {
     ${ref}.style.transform = 'scale(1.08)';
@@ -1629,7 +1669,7 @@ ${reactLinkHandler}
     ${ref}.style.boxShadow = '';
   });`,
 
-      frame: () => `  // Fade-in on scroll
+      frame: /** Compute frame. */ () => `  // Fade-in on scroll
   Object.assign(${ref}.style, {
     opacity: '0',
     transform: 'translateY(20px)',
@@ -1662,18 +1702,20 @@ ${linkJS}` : base;
 
   // ── Breakpoint-aware responsive CSS (from State.breakpoints + el.responsive) ──
 
+  /** Generate breakpoint responsive css. Returns the value selected by the condition. */
   function _generateBreakpointResponsiveCSS(elements, elClsFn) {
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const targets = bps.filter(b => b.id && b.id !== 'desktop' && b.width).sort((a,b)=>b.width-a.width);
+    const targets = bps.filter(/** Select b.id and exclude b.id against desktop and select b.width. */ b => b.id && b.id !== 'desktop' && b.width).sort(/** Compare b.width with a.width. */ (a,b)=>b.width-a.width);
     if (!targets.length) return '';
 
     const clsFn = elClsFn || cls;
     let css = '\n    /* more breakpoint overrides */\n';
-    targets.forEach(bp => {
+    targets.forEach(/** Update css from targets. */ bp => {
       const rules = [];
       // Auto-fit produces the same geometry the canvas shows; manual overrides win.
       const auto = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
         ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
+      /** Emit el and derived and name and parent width and parent layout. */
       function emit(el, derived, name, parentWidth, parentLayout) {
         const manual = el.responsive && el.responsive[bp.id];
         const ov = Object.assign({}, derived, manual);
@@ -1694,13 +1736,13 @@ ${linkJS}` : base;
         if (ov.padding != null) lines.push(`padding: ${px(ov.padding)};`);
         if (ov.borderRadius != null) lines.push(`border-radius: ${px(ov.borderRadius)};`);
         if (lines.length) rules.push(`  .${name} {\n    ${lines.join('\n    ')}\n  }`);
-        if (_isNestingContainer(el)) (el.children || []).forEach((child, index) => {
+        if (_isNestingContainer(el)) (el.children || []).forEach(/** Apply children.find and emit to this entry. */ (child, index) => {
           const children=ov.children || [];
-          const patch=children.find(candidate=>candidate.id===child.id) || children[index];
+          const patch=children.find(/** Match candidate.id to child.id. */ candidate=>candidate.id===child.id) || children[index];
           emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,el.autoLayout);
         });
       }
-      Object.values(elements).forEach(el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
+      Object.values(elements).forEach(/** Apply emit and clsFn to this entry. */ el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
       if (rules.length) {
         css += `\n    @media (max-width: ${bp.width}px) {\n${rules.join('\n')}\n    }\n`;
       }
@@ -1716,7 +1758,7 @@ ${linkJS}` : base;
     if (typeof CanvasFeatures === 'undefined' || !CanvasFeatures.getAutoLayoutHeight) return '';
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
     let css = '';
-    bps.filter(b => b.id && b.id !== 'desktop' && b.width).forEach(bp => {
+    bps.filter(/** Select b.id and exclude b.id against desktop and select b.width. */ b => b.id && b.id !== 'desktop' && b.width).forEach(/** Update css from bps.filter. */ bp => {
       const h = CanvasFeatures.getAutoLayoutHeight(bp.id);
       css += `\n    @media (max-width: ${bp.width}px) {\n      ${selector} {\n` +
              `        width: ${bp.width}px;\n        max-width: none;\n` +
@@ -1779,17 +1821,18 @@ ${linkJS}` : base;
     if (active === 'desktop') return live;
     if (saved && saved.width) return { width: saved.width, height: saved.height || live.height };
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const desk = bps.find(b => b.id === 'desktop');
+    const desk = bps.find(/** Check b.id against desktop. */ b => b.id === 'desktop');
     return desk ? { width: desk.width, height: desk.height } : live;
   }
 
   // ── Full-page export ──────────────────────────
 
+  /** Generate page. */
   function generatePage(lang) {
-    const elements   = Object.fromEntries(Object.entries(State.getAllElements()).map(([id,el])=>[id,_resolveExport(el)]));
+    const elements   = Object.fromEntries(Object.entries(State.getAllElements()).map(/** Build a result tuple. */ ([id,el])=>[id,_resolveExport(el)]));
     const layerOrder = State.getLayerOrder();
     // Skip internal group children
-    const ids = layerOrder.filter(id => {
+    const ids = layerOrder.filter(/** Reuse el and exclude el.visible against false and exclude el. group child. */ id => {
       const el = elements[id];
       return el && el.visible !== false && !el._groupChild;
     });
@@ -1816,10 +1859,10 @@ ${linkJS}` : base;
         // flex children — never page placement. (Earlier bbox "containment"
         // reparented freehand into AL frames in document flow; that matched
         // neither the canvas DOM nor handmade layouts, and clipped overlays.)
-        const numW = el => (typeof el.width  === 'number' ? el.width  : 0);
-        const numH = el => (typeof el.height === 'number' ? el.height : 0);
+        const numW = /** Compute num w. Returns the value selected by the condition. */ el => (typeof el.width  === 'number' ? el.width  : 0);
+        const numH = /** Compute num h. Returns the value selected by the condition. */ el => (typeof el.height === 'number' ? el.height : 0);
 
-        const topEls = ids.map(id => elements[id]);
+        const topEls = ids.map(/** Select elements.id. */ id => elements[id]);
         // Include corner layers that sit on / slightly past the frame edge.
         // Do not skip them: VS / iframe panes clip anything outside the page box.
         const pad = 24;
@@ -1827,7 +1870,7 @@ ${linkJS}` : base;
         let originY = 0;
         let canvasW = fw;
         let canvasH = fh;
-        topEls.forEach(el => {
+        topEls.forEach(/** Update originX, originY, canvasW from topEls. */ el => {
           const x = el.x || 0;
           const y = el.y || 0;
           const r = x + numW(el);
@@ -1845,7 +1888,7 @@ ${linkJS}` : base;
         canvasW = Math.round(canvasW - originX + pad);
         canvasH = Math.round(canvasH - originY + pad);
 
-        const cssBlocks = ids.map(id => {
+        const cssBlocks = ids.map(/** Reuse block. */ id => {
           const el   = elements[id];
           const name = elCls(el);
           const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
@@ -1886,7 +1929,7 @@ ${linkJS}` : base;
             if (sh) tok.push(`  --${name}-shadow: ${sh};`);
           }
           const tokBlock = tok.length ? `:root {\n${tok.join('\n')}\n}\n\n` : '';
-          let block = tokBlock + `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+          let block = tokBlock + `/* ${el.label} */\n.${name} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`;
           // Canvas paints images as a background clipped to the element box.
           // A bare <img> would use the file's intrinsic size and spill across the page.
           if (el.type === 'image') block += '\n' + _imageFillRule(name, el);
@@ -1902,7 +1945,7 @@ ${linkJS}` : base;
 
         // ── Group children — matching CSS rules ──────────────────────────
         let groupChildCSSBlocks = [];
-        ids.forEach(id => {
+        ids.forEach(/** Update groupChildCSSBlocks from ids. */ id => {
           const el = elements[id];
           if (!_isNestingContainer(el)) return;
           const groupAL = _childAutoLayout(el);
@@ -1910,7 +1953,7 @@ ${linkJS}` : base;
           groupChildCSSBlocks = groupChildCSSBlocks.concat(_buildGroupChildCSS(el.children, pname, groupAL));
         });
 
-        const artboardBlocks = ids.map((id, idx) => {
+        const artboardBlocks = ids.map(/** Build the formatted text. */ (id, idx) => {
           const el      = elements[id];
           const name    = elCls(el);
           const nativeLink=_nativeLink(el);
@@ -1947,7 +1990,7 @@ ${linkJS}` : base;
         const motionRuntime = (typeof MotionCompile !== 'undefined' && MotionCompile.pageNeedsRuntime(elements))
           ? '<script>' + MotionCompile.runtimeScript() + '<\/script>'
           : '';
-        const hasLottie = ids.some(function (id) { return elements[id] && elements[id].type === 'lottie'; });
+        const hasLottie = ids.some(/** Select elements.id and check elements.id.type against lottie. */ function (id) { return elements[id] && elements[id].type === 'lottie'; });
         const lottieBoot = (hasLottie && typeof moreLottie !== 'undefined') ? moreLottie.exportBootstrap() : '';
         const hasForms = typeof Forms !== 'undefined' && Forms.pageHasForms(elements);
         const protoLinks = (typeof State !== 'undefined' && State.getProtoLinks) ? State.getProtoLinks() : [];
@@ -1957,7 +2000,7 @@ ${linkJS}` : base;
 
         const scrollBoot='<script>document.addEventListener("click",function(event){var link=event.target.closest("a[data-more-scroll]");if(!link)return;var id;try{id=decodeURIComponent(link.hash.slice(1));}catch(_){return;}var target=document.getElementById(id);if(target){event.preventDefault();target.scrollIntoView({behavior:link.dataset.moreScroll,block:"start"});}});<\/script>';
         const fitBoot = scrollBoot+'<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
-        const hasVideo = ids.some(function (id) { return elements[id] && elements[id].type === 'video'; });
+        const hasVideo = ids.some(/** Select elements.id and check elements.id.type against video. */ function (id) { return elements[id] && elements[id].type === 'video'; });
         const videoBoot = hasVideo
           ? '<script>(function(){function start(){document.querySelectorAll("video").forEach(function(v){v.playsInline=true;if(v.hasAttribute("autoplay")&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();})();<\/script>'
           : '';
@@ -1998,7 +2041,7 @@ ${fitBoot}
         const motionCSS = (typeof MotionCompile !== 'undefined')
           ? MotionCompile.collectPageCSS(elements, elementClass)
           : '';
-        const blocks = ids.map((id, i) => {
+        const blocks = ids.map(/** Reuse raw or replace the supplied value. */ (id, i) => {
           const raw = generateReact(elements[id], opts, i > 0);
           return i === 0 ? raw : raw.replace(/^import React from 'react';\n\n/, '');
         });
@@ -2009,7 +2052,7 @@ ${fitBoot}
       }
 
       case 'css': {
-        const blocks = ids.map(id => {
+        const blocks = ids.map(/** Combine generate css and pos block. */ id => {
           const el   = elements[id];
           const name = cls(el);
           const isAL = el.autoLayout && el.autoLayout.enabled;
@@ -2022,25 +2065,25 @@ ${fitBoot}
         });
         const bpCss = _generateBreakpointResponsiveCSS(elements);
         const motionCSS = (typeof MotionCompile !== 'undefined')
-          ? MotionCompile.collectPageCSS(elements, (e) => cls(e))
+          ? MotionCompile.collectPageCSS(elements, /** Complete MotionCompile.collectPageCSS; compute cls. */ (e) => cls(e))
           : ((typeof MotionPresets !== 'undefined')
-            ? MotionPresets.collectPageCSS(elements, (e) => cls(e))
+            ? MotionPresets.collectPageCSS(elements, /** Complete MotionPresets.collectPageCSS; compute cls. */ (e) => cls(e))
             : '');
         return `/* more CSS Export — ${ids.length} element${ids.length > 1 ? 's' : ''} */\n/* Canvas: ${fw}×${fh}px */\n\n/* Freehand artboard — freehand elements are absolute inside this */\n.frame {\n  position: relative;\n  width: 100%;\n  max-width: ${fw}px;\n  height: ${fh}px;\n  margin: 0 auto;\n}\n\n${motionCSS ? motionCSS + '\n\n' : ''}${blocks.join('\n\n')}${bpCss ? '\n\n' + bpCss.trim() : ''}`;
       }
 
       case 'js': {
-        return ids.map(id => generateJS(elements[id])).join('\n\n');
+        return ids.map(/** Generate js. */ id => generateJS(elements[id])).join('\n\n');
       }
 
       case 'tailwind': {
-        const twEls = ids.map(id => elements[id]);
-        const twCanvasW = Math.max(fw, ...twEls.map(el => (el.x || 0) + (el.width  || 0)));
-        const twCanvasH = Math.max(fh, ...twEls.map(el => (el.y || 0) + (el.height || 0)));
+        const twEls = ids.map(/** Select elements.id. */ id => elements[id]);
+        const twCanvasW = Math.max(fw, ...twEls.map(/** Complete twEls.map. */ el => (el.x || 0) + (el.width  || 0)));
+        const twCanvasH = Math.max(fh, ...twEls.map(/** Complete twEls.map. */ el => (el.y || 0) + (el.height || 0)));
 
-        const _isAL = el => el.autoLayout && el.autoLayout.enabled;
+        const _isAL = /** Check whether al. */ el => el.autoLayout && el.autoLayout.enabled;
 
-        const autoLayoutBlocks = ids.filter(id => _isAL(elements[id])).map(id => {
+        const autoLayoutBlocks = ids.filter(/** Check whether al. */ id => _isAL(elements[id])).map(/** Build the formatted text. */ id => {
           const el    = elements[id];
           const tw    = _tailwindClasses(el);
           const tag   = el.type === 'image' ? 'img' : 'div';
@@ -2049,7 +2092,7 @@ ${fitBoot}
           return `<${tag} class="${tw}"${attrs}>${inner}</${tag}>`;
         });
 
-        const freehandBlocks = ids.filter(id => !_isAL(elements[id])).map(id => {
+        const freehandBlocks = ids.filter(/** Exclude is al. */ id => !_isAL(elements[id])).map(/** Build the formatted text. */ id => {
           const el    = elements[id];
           const tw    = _tailwindClasses(el);
           const tag   = el.type === 'image' ? 'img' : 'div';
@@ -2087,6 +2130,7 @@ ${fitBoot}
 
   // ── Interaction / link helpers ─────────────────
   // Returns the first proto-link for this element (if any)
+  /** Read link. Returns the value selected by the condition. */
   function _getLink(el) {
     if (!el || !State.getProtoLinksFrom) return null;
     const links = State.getProtoLinksFrom(el.id);
@@ -2094,6 +2138,7 @@ ${fitBoot}
   }
 
   // Build a human-readable href string from a link
+  /** Compute link href. */
   function _linkHref(link) {
     if (!link) return null;
     switch (link.action) {
@@ -2106,6 +2151,7 @@ ${fitBoot}
   }
 
   // Wrap HTML string in <a> if element has a link interaction
+  /** Wrap html with link. */
   function _wrapHTMLWithLink(el, inner) {
     const link = _getLink(el);
     if (!link) return inner;
@@ -2117,6 +2163,7 @@ ${fitBoot}
   }
 
   // Generate onClick / event handler comment for HTML/CSS output
+  /** Compute link comment html. */
   function _linkCommentHTML(link) {
     if (!link) return '';
     switch (link.action) {
@@ -2136,6 +2183,7 @@ ${fitBoot}
   }
 
   // Generate clean JS interaction handler for an element
+  /** Generate link js. */
   function _generateLinkJS(el) {
     const link = _getLink(el);
     if (!link) return '';
@@ -2179,6 +2227,7 @@ ${fitBoot}
   }
 
   // Generate React onClick/handler for an element
+  /** Generate react link props. Returns an object containing handlerCode, props, evtProp, fnName. */
   function _generateReactLinkProps(el) {
     const link = _getLink(el);
     if (!link) return { handlerCode: '', props: '' };
@@ -2215,11 +2264,13 @@ ${fitBoot}
   }
 
   // Tailwind cursor class for linked elements
+  /** Compute tailwind link classes. Returns the value selected by the condition. */
   function _tailwindLinkClasses(el) {
     const link = _getLink(el);
     return link ? ' cursor-pointer' : '';
   }
 
+  /** Read raw. */
   function _getRaw(lang, elementId) {
     const el = State.getElement(elementId) || State.getSelectedElement();
     if (!el) return '';
@@ -2236,7 +2287,7 @@ ${fitBoot}
   }
 
   return {
-    generate(lang, elementId) {
+    /** Generate lang and element id. Returns raw. */ generate(lang, elementId) {
       const raw = _getRaw(lang, elementId);
       if (!raw) return '<span class="tok-cmt">// Select an element to generate code</span>';
       switch (lang) {
@@ -2248,7 +2299,7 @@ ${fitBoot}
       }
     },
 
-    generatePageHighlighted(lang) {
+    /** Generate page highlighted. Returns raw. */ generatePageHighlighted(lang) {
       const raw = generatePage(lang);
       if (!raw) return '<span class="tok-cmt">// No elements on canvas</span>';
       switch (lang) {
@@ -2266,7 +2317,7 @@ ${fitBoot}
     cls,
     elementClass,
 
-    getLineCount(lang, elementId) {
+    /** Read line count. Returns length from _getRaw.split. */ getLineCount(lang, elementId) {
       return _getRaw(lang, elementId).split('\n').length;
     },
   };

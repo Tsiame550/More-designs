@@ -5,7 +5,7 @@
  * Times New Roman, and the rest). Fonts installed on this computer are added
  * on the first open of the menu, which is the same set Word reads.
  */
-const WriterFonts = (() => {
+const WriterFonts = (/** Initialize the fonts module in its private scope. */ () => {
   'use strict';
 
   const WORD_FONTS = [
@@ -72,11 +72,13 @@ const WriterFonts = (() => {
   let installed = [];
   let installStarted = false;
 
+  /** Compute css name. */
   function cssName(name) {
     if (/^[A-Za-z][A-Za-z0-9-]*$/.test(name)) return name;
     return '"' + String(name).replace(/"/g, '') + '"';
   }
 
+  /** Compute generic. */
   function generic(name) {
     const n = String(name || '').toLowerCase();
     if (/courier|consolas|lucida console|typewriter|ocr a/.test(n)) return 'monospace';
@@ -85,33 +87,37 @@ const WriterFonts = (() => {
     return 'sans-serif';
   }
 
+  /** Compute stack. */
   function stack(name) {
     return cssName(name) + ', ' + generic(name);
   }
 
+  /** Compute label of. */
   function labelOf(value) {
     const raw = String(value || '').split(',')[0].trim().replace(/^["']|["']$/g, '');
     return raw || 'Calibri';
   }
 
+  /** Compute names. Returns out. */
   function names() {
     const seen = {};
     const out = [];
-    WORD_FONTS.concat(installed).forEach(function (name) {
+    WORD_FONTS.concat(installed).forEach(/** Update seen.name from WORD_FONTS.concat. */ function (name) {
       if (!name || seen[name]) return;
       seen[name] = 1;
       out.push(name);
     });
-    out.sort(function (a, b) { return a.localeCompare(b); });
+    out.sort(/** Compute locale compare. */ function (a, b) { return a.localeCompare(b); });
     return out;
   }
 
+  /** Compute fill select. */
   function fillSelect(el) {
     if (!el) return;
     const current = el.value;
     const list = names();
     el.innerHTML = '';
-    list.forEach(function (name) {
+    list.forEach(/** Update opt.value, opt.textContent, opt.style.fontFamily from list. */ function (name) {
       const opt = document.createElement('option');
       opt.value = stack(name);
       opt.textContent = name;
@@ -130,21 +136,23 @@ const WriterFonts = (() => {
     }
   }
 
+  /** Compute fill all. */
   function fillAll() {
     if (typeof document === 'undefined') return;
-    SELECTS.forEach(function (id) { fillSelect(document.getElementById(id)); });
+    SELECTS.forEach(/** Apply fillSelect and document.getElementById to this entry. */ function (id) { fillSelect(document.getElementById(id)); });
   }
 
+  /** Add installed. Returns the result of window.queryLocalFonts.then.catch. */
   function addInstalled() {
     if (installStarted || typeof window === 'undefined' || !window.queryLocalFonts) {
       return Promise.resolve(installed);
     }
     installStarted = true;
-    return window.queryLocalFonts().then(function (fonts) {
+    return window.queryLocalFonts().then(/** Reuse installed. */ function (fonts) {
       const extra = [];
       const seen = {};
-      WORD_FONTS.forEach(function (name) { seen[name] = 1; });
-      (fonts || []).forEach(function (font) {
+      WORD_FONTS.forEach(/** Update seen.name from WORD_FONTS. */ function (name) { seen[name] = 1; });
+      (fonts || []).forEach(/** Update seen.name from the current entry. */ function (font) {
         const name = font && font.family;
         if (!name || seen[name]) return;
         seen[name] = 1;
@@ -153,7 +161,7 @@ const WriterFonts = (() => {
       installed = extra;
       fillAll();
       return installed;
-    }).catch(function () {
+    }).catch(/** Handle a rejected add installed operation. */ function () {
       installStarted = false;
       return installed;
     });
@@ -167,6 +175,7 @@ const WriterFonts = (() => {
     return Math.round(clamped * 10) / 10;
   }
 
+  /** Compute boot. */
   function boot() {
     fillAll();
   }

@@ -5,6 +5,7 @@
 
 'use strict';
 
+/** Compute env int. Returns the value selected by the condition. */
 function envInt(name, fallback) {
   const raw = process.env[name];
   if (raw == null || String(raw).trim() === '') return fallback;

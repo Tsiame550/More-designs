@@ -35,6 +35,7 @@ const PROFILE_MAP = {
   },
 };
 
+/** Resolve intent. Returns an object containing pdfx, iccKey, condition. */
 function resolveIntent(doc, opts) {
   opts = opts || {};
   const pe = (doc && doc.printExport) || {};
@@ -48,6 +49,7 @@ function resolveIntent(doc, opts) {
   };
 }
 
+/** Build xmp packet. */
 function buildXmpPacket(title, intent) {
   const version = intent.pdfx === '1a' ? 'PDF/X-1a:2003' : 'PDF/X-4';
   const now = new Date().toISOString();
@@ -73,6 +75,7 @@ function buildXmpPacket(title, intent) {
   );
 }
 
+/** Escape xml. Returns the transformed text. */
 function escapeXml(s) {
   return String(s || '')
     .replace(/&/g, '&amp;')
@@ -164,6 +167,7 @@ async function applyPdfxIntent(pdfBuffer, doc, opts) {
   return { pdf: outBuf, report: report, intent: intent };
 }
 
+/** Compute inspect pdfx. Returns an object containing phase, ok, pdfx, condition, hasOutputIntent, hasGtsMarker. */
 function inspectPdfx(pdfBuffer, intent) {
   const text = Buffer.isBuffer(pdfBuffer) ? pdfBuffer.toString('latin1') : String(pdfBuffer);
   const issues = [];
@@ -200,6 +204,7 @@ function inspectPdfx(pdfBuffer, intent) {
   };
 }
 
+/** Render pdf with pdfx. Returns pdf from result. */
 async function renderPdfWithPdfx(renderPdfFn, html, doc, opts) {
   opts = opts || {};
   const raw = await renderPdfFn(html, doc, opts);

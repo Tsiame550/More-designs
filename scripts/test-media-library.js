@@ -13,19 +13,21 @@ const mediaRoutes = require('../src/routes/mediaLibrary');
 let passed = 0;
 let failed = 0;
 
+/** Test name and cond. */
 function test(name, cond) {
   if (cond) { passed++; console.log('  ✓', name); }
   else { failed++; console.error('  ✗', name); }
 }
 
+/** Compute listen. Returns an object containing server, port. */
 async function listen(app) {
   const server = http.createServer(app);
-  await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
+  await new Promise(/** Connect completion and rejection for the listen promise. */ function (resolve) { server.listen(0, '127.0.0.1', resolve); });
   const port = server.address().port;
   return { server: server, port: port };
 }
 
-(async function () {
+(/** Initialize the test media library module in its private scope. Performs a network request. */ async function () {
   console.log('\nMore Library:\n');
 
   test('exposes 23 shelves', catalog.CATEGORIES.length === 23);
@@ -38,13 +40,13 @@ async function listen(app) {
   test('circle is an svg document', svg && svg.indexOf('<svg') >= 0 && svg.indexOf('</svg>') > 0);
 
   const logos = await catalog.items({ category: 'logos', q: 'stripe' });
-  test('logo search finds Stripe', logos.items.some(function (item) { return item.id === 'stripe'; }));
+  test('logo search finds Stripe', logos.items.some(/** Check item.id against stripe. */ function (item) { return item.id === 'stripe'; }));
   test('stripe logo comes from Simple Icons', catalog.remoteUrl('logos', 'stripe') === 'https://cdn.simpleicons.org/stripe');
   test('photo url is a picsum id', catalog.remoteUrl('photos', '1015') === 'https://picsum.photos/id/1015/1200/800');
   test('openverse ids are not sent to picsum', catalog.remoteUrl('photos', 'ov-0d6afa92667849b086df37154a083a32') === null);
   const cars = await catalog.items({ category: 'photos', q: 'car', limit: 8 });
   test('searching car returns photos', cars.items.length > 0);
-  test('search label is the picture title', cars.items.every(function (item) {
+  test('search label is the picture title', cars.items.every(/** Check item.id.index of against 0 and select item.name and check item.credit.index of against 0. */ function (item) {
     return item.id.indexOf('ov-') === 0 && item.name && item.credit.indexOf('Openverse') === 0;
   }));
   const carFile = await catalog.load('photos', cars.items[0].id);
@@ -57,7 +59,7 @@ async function listen(app) {
   test('shuffle mints different faces', faces.items[0].id !== facesAgain.items[0].id);
   test('avatars keep coming', faces.hasMore === true);
   const named = await catalog.items({ category: 'avatars', q: 'ada' });
-  test('avatar search keeps the typed seed', named.items.some(function (item) { return item.id === 'ada'; }));
+  test('avatar search keeps the typed seed', named.items.some(/** Check item.id against ada. */ function (item) { return item.id === 'ada'; }));
 
   let blocked = false;
   try { catalog.remoteUrl('logos', '../etc'); } catch (_) { blocked = true; }
@@ -130,12 +132,12 @@ async function listen(app) {
       test('videos shelf responds', clips.status === 200 && Array.isArray(clipBody.items));
     }
   } finally {
-    await new Promise(function (resolve) { live.server.close(resolve); });
+    await new Promise(/** Connect completion and rejection for the test media library promise. */ function (resolve) { live.server.close(resolve); });
   }
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
   process.exit(failed ? 1 : 0);
-})().catch(function (err) {
+})().catch(/** Handle a rejected test media library operation; run process.exit. */ function (err) {
   console.error(err);
   process.exit(1);
 });

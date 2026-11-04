@@ -28,18 +28,20 @@ const requireExternalDeploy = requireFeature('external_deploy');
 
 const upload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, os.tmpdir()),
-    filename: (_req, file, cb) => cb(null, `more-deploy-${Date.now()}-${file.originalname || 'site.zip'}`),
+    destination: /** Compute destination. Returns the result of cb. */ (_req, _file, cb) => cb(null, os.tmpdir()),
+    filename: /** Compute filename. Returns the result of cb. */ (_req, file, cb) => cb(null, `more-deploy-${Date.now()}-${file.originalname || 'site.zip'}`),
   }),
   limits: { fileSize: 50 * 1024 * 1024 },
 });
 
+/** Read the current time for deploy. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
 const DEPLOY_PROVIDERS = ['netlify', 'ftp', 'vercel', 'github', 'cloudflare'];
 
+/** Compute enqueue deploy job. Returns the result of res.status.json. Accesses filesystem data and writes the HTTP response. */
 async function enqueueDeployJob(req, res, { type, provider, extraPayload }) {
   if (!req.file) return res.status(400).json({ error: 'zip file required (field name: zip)' });
   const format = req.body?.format || 'html';
@@ -98,19 +100,20 @@ async function enqueueDeployJob(req, res, { type, provider, extraPayload }) {
   }
 }
 
+/** Handle deploy. Returns the result of enqueueDeployJob. */
 async function handleDeploy(req, res, provider) {
   return enqueueDeployJob(req, res, { type: 'deploy.provider', provider });
 }
 
 // GET /deploy/credentials
-router.get('/credentials', async (req, res) => {
+router.get('/credentials', /** Handle GET /credentials requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const rows = await db.all(
     `SELECT provider, meta, updated_at FROM deploy_credentials WHERE user_id = ?`,
     [req.user.id]
   );
   const quota = await getUserDeployQuota(req.user.id);
   res.json({
-    credentials: rows.map(r => ({
+    credentials: rows.map(/** Build a result with provider, meta, updated_at, connected. */ r => ({
       provider: r.provider,
       meta: maskMeta(r.provider, r.meta ? JSON.parse(r.meta) : {}),
       updated_at: r.updated_at,
@@ -121,7 +124,7 @@ router.get('/credentials', async (req, res) => {
 });
 
 // POST /deploy/credentials — external providers require Pro/Team
-router.post('/credentials', requireExternalDeploy, async (req, res) => {
+router.post('/credentials', requireExternalDeploy, /** Handle POST /credentials requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { provider, token, meta } = req.body || {};
   if (!provider || !DEPLOY_PROVIDERS.includes(provider)) {
     return res.status(400).json({ error: 'Invalid provider' });
@@ -154,7 +157,7 @@ router.post('/credentials', requireExternalDeploy, async (req, res) => {
 });
 
 // DELETE /deploy/credentials/:provider — external providers require Pro/Team
-router.delete('/credentials/:provider', requireExternalDeploy, async (req, res) => {
+router.delete('/credentials/:provider', requireExternalDeploy, /** Handle DELETE /credentials/:provider requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   await db.run(
     `DELETE FROM deploy_credentials WHERE user_id = ? AND provider = ?`,
     [req.user.id, req.params.provider]
@@ -163,11 +166,11 @@ router.delete('/credentials/:provider', requireExternalDeploy, async (req, res) 
 });
 
 for (const provider of DEPLOY_PROVIDERS) {
-  router.post(`/${provider}`, requireExternalDeploy, upload.single('zip'), (req, res) => handleDeploy(req, res, provider));
+  router.post(`/${provider}`, requireExternalDeploy, upload.single('zip'), /** Complete router.post; handle deploy. */ (req, res) => handleDeploy(req, res, provider));
 }
 
 // POST /deploy/more — instant hosting on more (queued — Phase D)
-router.post('/more', upload.single('zip'), async (req, res) => {
+router.post('/more', upload.single('zip'), /** Handle POST /more requests. Accesses database state. */ async (req, res) => {
   let title = req.body?.title || 'design';
   if (req.body?.file_id) {
     const file = await db.get(
@@ -184,7 +187,7 @@ router.post('/more', upload.single('zip'), async (req, res) => {
 });
 
 // GET /deploy/more/url?file_id= — latest deploy URL for a file
-router.get('/more/url', async (req, res) => {
+router.get('/more/url', /** Handle GET /more/url requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const fileId = req.query.file_id;
   if (!fileId) return res.status(400).json({ error: 'file_id query required' });
   const row = await db.get(
@@ -202,7 +205,7 @@ router.get('/more/url', async (req, res) => {
 });
 
 // GET /deploy/history
-router.get('/history', async (req, res) => {
+router.get('/history', /** Handle GET /history requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const rows = await db.all(
     `SELECT id, provider, status, url, message, format, error_detail, created_at
      FROM deploy_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 50`,
@@ -212,7 +215,7 @@ router.get('/history', async (req, res) => {
 });
 
 // DELETE /deploy/history/:id
-router.delete('/history/:id', async (req, res) => {
+router.delete('/history/:id', /** Handle DELETE /history/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   await db.run(
     `DELETE FROM deploy_history WHERE id = ? AND user_id = ?`,
     [req.params.id, req.user.id]

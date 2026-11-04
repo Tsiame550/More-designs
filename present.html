@@ -28,9 +28,9 @@ const p = new URLSearchParams(location.search);
 const fileId = p.get('file') || (location.hash.match(/file=([^&]+)/) || [])[1];
 const token = p.get('token') || localStorage.getItem('more_api_token');
 const base = location.hostname === 'localhost' ? 'http://localhost:3001' : location.origin;
-document.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.(); });
+document.addEventListener('keydown', /** Handle keydown for document. */ e => { if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.(); });
 LoadingUI.show(document.getElementById('frame'), LoadingUI.block('Loading prototype…', { tight: true }));
-(async function () {
+(/** Initialize the present.html module in its private scope. Performs a network request. */ async function () {
   if (!fileId) { document.getElementById('frame').innerHTML = '<p style="padding:40px">No file specified. Use <code>?file=ID</code></p>'; return; }
   const h = token ? { Authorization: 'Bearer ' + token } : {};
   const r = await fetch(base + '/files/' + fileId, { headers: h });
@@ -41,7 +41,7 @@ LoadingUI.show(document.getElementById('frame'), LoadingUI.block('Loading protot
   const els = canvas.elements || {};
   const order = canvas.layerOrder || Object.keys(els);
   let html = '<div style="position:relative;width:1440px;min-height:900px;background:#f5f4f0;margin:0 auto">';
-  order.forEach(id => {
+  order.forEach(/** Update html from order. */ id => {
     const el = els[id]; if (!el) return;
     const style = 'position:absolute;left:' + (el.x||0) + 'px;top:' + (el.y||0) + 'px;width:' + (el.width||100) + 'px;';
     if (el.type === 'text') html += '<div style="' + style + 'font-size:' + (el.fontSize||16) + 'px;color:' + (el.textColor||'#111') + '">' + (el.text||'') + '</div>';

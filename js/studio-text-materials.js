@@ -1,9 +1,9 @@
 /* Editable, deterministic text materials shared by editor and exports. */
-(function(g){
+(/** Initialize the studio text materials module in its private scope. */ function(g){
  'use strict';
- const clamp=(v,a,b,f)=>Number.isFinite(Number(v))?Math.max(a,Math.min(b,Number(v))):f;
- const hex=(v,f)=>/^#[a-f0-9]{6}$/i.test(v||'')?v:f;
- const esc=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+ const clamp=/** Clamp v and a and b and f. Returns the value selected by the condition. */ (v,a,b,f)=>Number.isFinite(Number(v))?Math.max(a,Math.min(b,Number(v))):f;
+ const hex=/** Compute hex. Returns the value selected by the condition. */ (v,f)=>/^#[a-f0-9]{6}$/i.test(v||'')?v:f;
+ const esc=/** Escape text before inserting it into generated markup. Returns the transformed text. */ v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
  const groups=[
  ['Metals',[
   ['chrome','Chrome','metal','#aebdca','#ffffff','#252d38'],['gold','Gold','metal','#d6a63d','#fff2b0','#69430e'],['silver','Brushed silver','grain','#bbc5cd','#ffffff','#697883'],['copper','Copper','metal','#c57650','#ffe1b8','#61342e'],['bronze','Bronze','metal','#9c7741','#e9c990','#3e3027']]],
@@ -26,12 +26,14 @@
  ['Playful',[
   ['bubble','Bubblegum','glass','#ed91c0','#ffe7f4','#b44a85'],['balloon','Balloon','glass','#f0af4f','#fff0bd','#b56a29'],['rubber','Rubber','grain','#40545e','#8597a2','#1c2c34'],['pixel','Pixel blocks','pixel','#66af98','#d2e7aa','#2c706d'],['confetti','Confetti','confetti','#e3749e','#f3d980','#557cb5']]]
  ];
- const presets=groups.flatMap(([category,rows])=>rows.map(([id,label,texture,base,light,dark])=>({id,label,category,texture,base,light,dark})));
- const lookup=new Map(presets.map(p=>[p.id,p]));
+ const presets=groups.flatMap(/** Complete groups.flatMap; transform the collection into result values. */ ([category,rows])=>rows.map(/** Build a result with id, label, category, texture, base, light. */ ([id,label,texture,base,light,dark])=>({id,label,category,texture,base,light,dark})));
+ const lookup=new Map(presets.map(/** Build a result tuple. */ p=>[p.id,p]));
+ /** Compute settings. Returns the value selected by the condition. */
  function settings(block){const e=block.textMaterial,p=lookup.get(e?.id);return p?{p,color:hex(e.color,p.base),scale:clamp(e.scale,24,500,140),depth:clamp(e.depth,0,12,3),intensity:clamp(e.intensity,0,100,65)}:null;}
+ /** Compute texture. */
  function texture(s){
   const {p,color}=s,l=p.light,d=p.dark;let art='';
-  const path=(dta,ink,width=1,opacity=.5)=>'<path d="'+dta+'" fill="none" stroke="'+ink+'" stroke-width="'+width+'" opacity="'+opacity+'"/>';
+  const path=/** Compute path. */ (dta,ink,width=1,opacity=.5)=>'<path d="'+dta+'" fill="none" stroke="'+ink+'" stroke-width="'+width+'" opacity="'+opacity+'"/>';
   switch(p.texture){
    case 'metal':art='<linearGradient id="g" x2="0" y2="1"><stop stop-color="'+d+'"/><stop offset=".25" stop-color="'+l+'"/><stop offset=".44" stop-color="'+color+'"/><stop offset=".5" stop-color="'+d+'"/><stop offset=".61" stop-color="'+l+'"/><stop offset="1" stop-color="'+color+'"/></linearGradient><rect width="128" height="128" fill="url(#g)"/>';break;
    case 'glass':art=path('M-20 80L80 -20M0 128L128 0M75 150L150 75',l,13,.55)+path('M0 110L110 0',l,2,.9);break;
@@ -52,11 +54,13 @@
   }
   return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'+art+'</svg>').replace(/'/g,'%27');
  }
+ /** Compute css. */
  function css(block){const s=settings(block);if(!s)return '';const {p,color,depth,intensity,scale}=s,size=clamp(block.fontSize,4,500,64),unit=size/80,shadows=[];
   if(depth){shadows.push('drop-shadow(0 '+(depth*unit)+'px '+(depth*.5*unit)+'px '+p.dark+')');if(p.texture==='light'||p.texture==='flame')shadows.push('drop-shadow(0 0 '+((4+depth)*unit)+'px '+color+')');}
   const matte=['Nature','Fabric','Stone & clay','Print & craft'].includes(p.category)&&p.id!=='foil',gradient=matte?'linear-gradient(135deg,'+color+' 0%,'+color+' 65%,'+p.dark+' 100%)':'linear-gradient(165deg,'+p.light+' 0%,'+color+' 36%,'+p.dark+' 72%,'+p.light+' 100%)';
   return 'display:block;color:transparent;-webkit-text-fill-color:transparent;background-color:'+color+';background-image:url("'+texture(s)+'"),'+gradient+';background-size:'+scale+'px '+scale+'px,100% 100%;background-repeat:repeat,no-repeat;background-blend-mode:'+(['metal','iridescent','fur','knit','weave','wood','marble','leaf'].includes(p.texture)?'normal':'soft-light')+';background-clip:text;-webkit-background-clip:text;-webkit-text-stroke:'+((p.category==='Glass & crystal'?.65:.15)*unit)+'px '+p.light+';filter:contrast('+(0.8+intensity/150)+') '+shadows.join(' ')+';';
  }
+ /** Wrap b and html. Returns the value selected by the condition. */
  function wrap(b,html){return settings(b)?'<div class="studio-text-material" data-material="'+b.textMaterial.id+'" style="'+esc(css(b))+'">'+html+'</div>':html;}
- const api={presets,groups:groups.map(([name])=>name),settings,css,wrap};g.StudioTextMaterials=api;if(typeof module!=='undefined')module.exports=api;
+ const api={presets,groups:groups.map(/** Reuse name. */ ([name])=>name),settings,css,wrap};g.StudioTextMaterials=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

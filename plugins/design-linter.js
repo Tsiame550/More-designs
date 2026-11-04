@@ -8,23 +8,26 @@
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+/** Compute hex to rgb. Returns an object containing r, g, b. */
 function hexToRgb(hex) {
   if (!hex || typeof hex !== 'string') return null;
   hex = hex.replace(/^#/, '');
-  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+  if (hex.length === 3) hex = hex.split('').map(/** Combine c and c. */ c => c + c).join('');
   if (hex.length !== 6) return null;
   const n = parseInt(hex, 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
+/** Compute luminance. */
 function luminance({ r, g, b }) {
-  const c = [r, g, b].map(v => {
+  const c = [r, g, b].map(/** Choose the value for the matching condition. */ v => {
     v /= 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 
+/** Compute contrast ratio. */
 function contrastRatio(hex1, hex2) {
   const a = hexToRgb(hex1), b = hexToRgb(hex2);
   if (!a || !b) return null;
@@ -33,6 +36,7 @@ function contrastRatio(hex1, hex2) {
   return (bright + 0.05) / (dark + 0.05);
 }
 
+/** Compute overlaps. */
 function overlaps(a, b) {
   return (
     a.x < b.x + b.width  &&
@@ -44,19 +48,20 @@ function overlaps(a, b) {
 
 // ── Lint rules ────────────────────────────────────────────────────────────────
 
+/** Compute lint. Returns issues. */
 function lint(elements) {
   const els = Object.values(elements);
   const issues = [];
   let id = 0;
-  const push = (severity, category, elementId, label, message, suggestion) =>
+  const push = /** Push severity and category and element id and label and message and suggestion. Returns the result of issues.push. */ (severity, category, elementId, label, message, suggestion) =>
     issues.push({ id: ++id, severity, category, elementId, label, message, suggestion });
 
   // 1. Collect font sizes used on text elements
   const fontSizes = els
-    .filter(e => e.type === 'text' && e.fontSize)
-    .map(e => e.fontSize);
+    .filter(/** Check e.type against text and select e.font size. */ e => e.type === 'text' && e.fontSize)
+    .map(/** Select e.font size. */ e => e.fontSize);
 
-  const uniqueSizes = [...new Set(fontSizes)].sort((a, b) => a - b);
+  const uniqueSizes = [...new Set(fontSizes)].sort(/** Compare a with b. */ (a, b) => a - b);
   if (uniqueSizes.length > 6) {
     push(
       'warning', 'Typography', null, 'Canvas',
@@ -66,7 +71,7 @@ function lint(elements) {
   }
 
   // 2. Per-element checks
-  const rects = els.filter(e =>
+  const rects = els.filter(/** Complete els.filter; run includes. */ e =>
     ['rect', 'frame', 'ellipse', 'polygon'].includes(e.type) &&
     typeof e.x === 'number' && typeof e.width === 'number'
   );
@@ -500,9 +505,10 @@ const UI_HTML = `
 // Shared state so rerun can re-push results to UI
 let _lastIssues = null;
 
+/** Notify issues. */
 function _notify(issues) {
-  const errors   = issues.filter(i => i.severity === 'error').length;
-  const warnings = issues.filter(i => i.severity === 'warning').length;
+  const errors   = issues.filter(/** Check i.severity against error. */ i => i.severity === 'error').length;
+  const warnings = issues.filter(/** Check i.severity against warning. */ i => i.severity === 'warning').length;
   if (errors === 0 && warnings === 0) {
     more.notify('✓ Design Linter: no issues found!');
   } else {
@@ -514,12 +520,13 @@ function _notify(issues) {
 }
 
 // Push results to UI, retrying until the iframe acknowledges or 10 attempts pass
+/** Push results. */
 function _pushResults(issues, attempts) {
   attempts = attempts || 0;
   if (attempts > 10) return;
   more.ui.postMessage({ type: 'results', issues });
   // Retry after 300ms in case iframe wasn't ready yet
-  setTimeout(() => {
+  setTimeout(/** Defer more.ui.postMessage until this scheduled callback. */ () => {
     if (_lastIssues === issues) {
       // still the same run — push again just in case
       more.ui.postMessage({ type: 'results', issues });
@@ -527,6 +534,7 @@ function _pushResults(issues, attempts) {
   }, 300);
 }
 
+/** Compute run lint. */
 async function runLint() {
   // Run the audit first — no UI dependency
   const elements = await more.getElements();
@@ -538,7 +546,7 @@ async function runLint() {
 }
 
 // Wire up message handler
-more.ui.onmessage = async (msg) => {
+more.ui.onmessage = /** Compute more.ui.onmessage. */ async (msg) => {
   if (msg.action === 'ready') {
     // UI is mounted — (re)send whatever results we already have
     if (_lastIssues !== null) {
@@ -558,6 +566,6 @@ more.ui.onmessage = async (msg) => {
 more.ui.show(UI_HTML, { width: 340, height: 480 });
 
 // Small delay so panel has a head start before we hammer getElements()
-setTimeout(async () => {
+setTimeout(/** Defer runLint until this scheduled callback. */ async () => {
   await runLint();
 }, 600);

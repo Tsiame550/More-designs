@@ -2,11 +2,12 @@
  * image-optimize.js — Downscale / re-encode images before they enter the document.
  * Caps long edge, prefers WebP, keeps SVG/GIF untouched.
  */
-const ImageOptimize = (() => {
+const ImageOptimize = (/** Initialize the image optimize module in its private scope. */ () => {
   const MAX_EDGE = 2048;
   const QUALITY = 0.85;
   const SKIP_UNDER_BYTES = 350 * 1024;
 
+  /** Check whether web p. */
   function _supportsWebP() {
     try {
       const c = document.createElement('canvas');
@@ -16,24 +17,27 @@ const ImageOptimize = (() => {
     }
   }
 
+  /** Read as data url. Returns a new Promise value. */
   function _readAsDataURL(blob) {
-    return new Promise((resolve, reject) => {
+    return new Promise(/** Connect completion and rejection for the read as data url promise. */ (resolve, reject) => {
       const r = new FileReader();
-      r.onload = () => resolve(r.result);
-      r.onerror = () => reject(r.error || new Error('read failed'));
+      r.onload = /** Compute r.onload. Returns the result of resolve. */ () => resolve(r.result);
+      r.onerror = /** Compute r.onerror. Returns the result of reject. */ () => reject(r.error || new Error('read failed'));
       r.readAsDataURL(blob);
     });
   }
 
+  /** Load image. Returns a new Promise value. */
   function _loadImage(src) {
-    return new Promise((resolve, reject) => {
+    return new Promise(/** Connect completion and rejection for the load image promise. */ (resolve, reject) => {
       const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('image decode failed'));
+      img.onload = /** Compute img.onload. Returns the result of resolve. */ () => resolve(img);
+      img.onerror = /** Compute img.onerror. Returns the result of reject. */ () => reject(new Error('image decode failed'));
       img.src = src;
     });
   }
 
+  /** Convert to drawable. Returns the result of _loadImage. */
   async function _toDrawable(source) {
     if (typeof source === 'string') return _loadImage(source);
     if (typeof createImageBitmap === 'function') {
@@ -43,6 +47,7 @@ const ImageOptimize = (() => {
     return _loadImage(dataUrl);
   }
 
+  /** Compute svg pixel size. Returns an object containing width, height. */
   function _svgPixelSize(dataUrl) {
     try {
       const comma = String(dataUrl).indexOf(',');
@@ -62,6 +67,7 @@ const ImageOptimize = (() => {
     }
   }
 
+  /** Close bitmap. */
   function _closeBitmap(bmp) {
     if (bmp && typeof bmp.close === 'function') {
       try { bmp.close(); } catch (_) {}
@@ -150,10 +156,12 @@ const ImageOptimize = (() => {
     };
   }
 
+  /** Compute optimize image file. Returns the result of optimizeImageSource. */
   function optimizeImageFile(file, opts) {
     return optimizeImageSource(file, opts);
   }
 
+  /** Format savings. */
   function formatSavings(result) {
     if (!result || result.skipped || !result.bytesBefore) return '';
     const beforeKb = Math.round(result.bytesBefore / 1024);

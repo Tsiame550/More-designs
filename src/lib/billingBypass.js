@@ -5,6 +5,7 @@
 
 'use strict';
 
+/** Check whether billing disabled. */
 function isBillingDisabled() {
   const v = String(process.env.more_BILLING_DISABLED || '').trim().toLowerCase();
   return v === '1' || v === 'true' || v === 'yes' || v === 'on';

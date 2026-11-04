@@ -61,28 +61,30 @@ document.getElementById('tmpl-loading').innerHTML = L.templateGrid(6);
 
 const CATEGORIES = ['Business','Portfolio','Agency','Ecommerce','Restaurant','Blog','Landing Page','SaaS','Education'];
 const catEl = document.getElementById('cat-filters');
-CATEGORIES.forEach(c => {
+CATEGORIES.forEach(/** Update b.type, b.className, b.dataset.cat from CATEGORIES. */ c => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'docs-pill';
   b.dataset.cat = c;
   b.textContent = c;
-  b.onclick = () => filterCat(c, b);
+  b.onclick = /** Compute b.onclick. Returns the result of filterCat. */ () => filterCat(c, b);
   catEl.appendChild(b);
 });
-catEl.querySelector('[data-cat=""]').onclick = () => filterCat('', catEl.querySelector('[data-cat=""]'));
+catEl.querySelector('[data-cat=""]').onclick = /** Find the DOM element matching the supplied selector. Returns the result of filterCat. */ () => filterCat('', catEl.querySelector('[data-cat=""]'));
 
 let ALL = [];
 let activeCat = '';
 let _autoUsedHash = false;
 
+/** Filter cat. */
 function filterCat(cat, btn) {
   activeCat = cat;
-  catEl.querySelectorAll('.docs-pill').forEach(p => p.classList.remove('active'));
+  catEl.querySelectorAll('.docs-pill').forEach(/** Apply p.classList.remove to this entry. */ p => p.classList.remove('active'));
   btn.classList.add('active');
-  render(ALL.filter(t => !cat || t.category === cat));
+  render(ALL.filter(/** Exclude cat or match t.category to cat. */ t => !cat || t.category === cat));
 }
 
+/** Render list. */
 function render(list) {
   const grid = document.getElementById('tmpl-grid');
   const empty = document.getElementById('tmpl-empty');
@@ -94,7 +96,7 @@ function render(list) {
   }
   empty.style.display = 'none';
   grid.style.display = 'grid';
-  grid.innerHTML = list.map(t => {
+  grid.innerHTML = list.map(/** Complete list.map; run AP.esc. */ t => {
     const thumb = t.preview_url
       ? '<img src="' + AP.esc(t.preview_url) + '" alt="">'
       : '<span style="font-size:28px;opacity:0.35">◇</span>';
@@ -103,16 +105,18 @@ function render(list) {
       '<div class="tmpl-info"><div class="tmpl-name">' + AP.esc(t.name) + '</div>' +
       '<div class="tmpl-cat">' + AP.esc(t.category) + '</div></div></div>';
   }).join('');
-  grid.querySelectorAll('.tmpl-card').forEach(card => {
-    card.addEventListener('click', () => useTemplate(card.dataset.id));
+  grid.querySelectorAll('.tmpl-card').forEach(/** Apply card.addEventListener to this entry. */ card => {
+    card.addEventListener('click', /** Handle click for card; run useTemplate. */ () => useTemplate(card.dataset.id));
   });
 }
 
+/** Compute login redirect for. */
 function loginRedirectFor(id) {
   const dest = 'templates.html#' + id;
   return 'login.html?mode=signin&redirect=' + encodeURIComponent(dest);
 }
 
+/** Load the supplied value. Performs a network request and updates browser storage and writes the HTTP response. */
 async function load() {
   try {
     const res = await fetch(AP.apiBase() + '/templates');
@@ -127,11 +131,11 @@ async function load() {
     render(ALL);
     const hashId = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (hashId) {
-      const match = ALL.find(t => t.id === hashId);
+      const match = ALL.find(/** Match t.id to hash id. */ t => t.id === hashId);
       if (match) {
         const catBtn = catEl.querySelector('[data-cat="' + (match.category || '') + '"]') || catEl.querySelector('[data-cat=""]');
         filterCat(match.category || '', catBtn);
-        requestAnimationFrame(function () {
+        requestAnimationFrame(/** Defer document.querySelector and card.scrollIntoView until this scheduled callback. */ function () {
           const card = document.querySelector('.tmpl-card[data-id="' + hashId + '"]');
           if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
@@ -160,6 +164,7 @@ async function load() {
   }
 }
 
+/** Compute use template. May navigate the current page. */
 async function useTemplate(id) {
   if (!AP.token()) {
     window.location.href = loginRedirectFor(id);

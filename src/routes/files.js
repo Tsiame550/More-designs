@@ -23,10 +23,16 @@ const { emptyWriterDocument, validateWriterDocument } = require('../lib/writerDo
 const saveBatches = require('../lib/saveBatches');
 const saveMetrics = require('../lib/saveMetrics');
 
+/**
+ * Build the permission message explaining which requested operation is restricted to the file owner.
+ */
 function ownerOnlyMessage(action) {
   return `Only the file owner can ${action}. Collaborators can edit the canvas but not change file settings.`;
 }
 
+/**
+ * Return the current UTC timestamp in database date/time format.
+ */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
@@ -37,6 +43,10 @@ router.use(blockImpersonateWrites);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/**
+ * Project a database file row into API metadata and optionally attach canvas data when a second argument
+ * was supplied.
+ */
 function formatFile(row, canvas) {
   const out = {
     id:           row.id,
@@ -82,6 +92,10 @@ async function getAccessibleFile(fileId, userId, res) {
 // ── Validate canvas payload ────────────────────────────────────────────────────
 // FIX #7: Reject obviously malformed canvas payloads before writing to disk.
 
+/**
+ * Validate the minimum Studio document/page shape before writing it; send a 400 response and return false
+ * for malformed data.
+ */
 function validateStudio(data, res) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     res.status(400).json({ error: 'data must be a JSON object' });
@@ -112,6 +126,10 @@ function validateStudio(data, res) {
   return true;
 }
 
+/**
+ * Validate Flowmap product data before persistence, reporting malformed input through the supplied
+ * response.
+ */
 function validateFlowmap(data, res) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     res.status(400).json({ error: 'data must be a JSON object' });
@@ -155,6 +173,10 @@ function validateFlowmap(data, res) {
   return true;
 }
 
+/**
+ * Check that tool data is an object with the expected product identifier and delegate specialized product
+ * validation when required.
+ */
 function validateToolProduct(data, product, res) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     res.status(400).json({ error: 'data must be a JSON object' });
@@ -173,6 +195,10 @@ function validateToolProduct(data, product, res) {
   return true;
 }
 
+/**
+ * Choose the validation rules for the incoming product instead of treating every tool payload as a Webworks
+ * design document.
+ */
 function validateCanvas(data, res) {
   if (data?.product === 'studio') {
     return validateStudio(data, res);
@@ -186,7 +212,7 @@ function validateCanvas(data, res) {
 // ── GET /files ────────────────────────────────────────────────────────────────
 // FIX #4: Return owned files PLUS files shared into any team the user belongs to.
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const ownFiles = await db.all(
     `SELECT * FROM files
      WHERE owner_id = ? AND COALESCE(hidden, 0) = 0 AND deleted_at IS NULL
@@ -211,24 +237,24 @@ router.get('/', async (req, res) => {
     if (!seen.has(f.id)) { seen.add(f.id); files.push(f); }
   }
 
-  res.json({ files: files.map(f => formatFile(f)) });
+  res.json({ files: files.map(/** Format file. */ f => formatFile(f)) });
 });
 
 // ── GET /files/trash ──────────────────────────────────────────────────────────
 
-router.get('/trash', async (req, res) => {
+router.get('/trash', /** Handle GET /trash requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const rows = await db.all(
     `SELECT * FROM files
      WHERE owner_id = ? AND deleted_at IS NOT NULL
      ORDER BY deleted_at DESC`,
     [req.user.id]
   );
-  res.json({ files: rows.map(f => ({ ...formatFile(f), deleted_at: f.deleted_at })) });
+  res.json({ files: rows.map(/** Build a result with deleted_at. */ f => ({ ...formatFile(f), deleted_at: f.deleted_at })) });
 });
 
 // ── POST /files ───────────────────────────────────────────────────────────────
 
-router.post('/', async (req, res) => {
+router.post('/', /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { name, data, kind } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: 'name is required' });
@@ -312,7 +338,7 @@ router.post('/', async (req, res) => {
 // ── GET /files/:id ────────────────────────────────────────────────────────────
 // FIX #2: Team members can now fetch file data (not just the owner).
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', /** Handle GET /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const access = await getAccessibleFile(req.params.id, req.user.id, res);
   if (!access) return;
   const { file } = access;
@@ -329,7 +355,7 @@ router.get('/:id', async (req, res) => {
 // ── PUT /files/:id ────────────────────────────────────────────────────────────
 // Full document replace with optional revision lock + idempotent save_batch_id (Phase B).
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', /** Handle PUT /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const t0 = Date.now();
   const access = await getAccessibleFile(req.params.id, req.user.id, res);
   if (!access) return;
@@ -433,7 +459,7 @@ router.put('/:id', async (req, res) => {
 // ── PATCH /files/:id ─────────────────────────────────────────────────────────
 // Metadata-only update — owner only (renaming/thumbnail is an ownership action)
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', /** Handle PATCH /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) {
@@ -455,7 +481,7 @@ router.patch('/:id', async (req, res) => {
 // ── DELETE /files/:id ─────────────────────────────────────────────────────────
 // Soft-delete — moves to trash (owner only)
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) {
@@ -470,7 +496,7 @@ router.delete('/:id', async (req, res) => {
 
 // ── POST /files/:id/restore ─────────────────────────────────────────────────────
 
-router.post('/:id/restore', async (req, res) => {
+router.post('/:id/restore', /** Handle POST /:id/restore requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) {
@@ -500,7 +526,7 @@ router.post('/:id/restore', async (req, res) => {
 
 // ── DELETE /files/:id/permanent ─────────────────────────────────────────────────
 
-router.delete('/:id/permanent', async (req, res) => {
+router.delete('/:id/permanent', /** Handle DELETE /:id/permanent requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) {

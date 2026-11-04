@@ -1,43 +1,49 @@
 /**
  * writer/intel.js — Phase 4 document intelligence (preview, then apply).
  */
-const WriterIntel = (() => {
+const WriterIntel = (/** Initialize the intel module in its private scope. */ () => {
   'use strict';
 
+  /** Compute m. Returns the value selected by the condition. */
   function M() { return typeof WriterModel !== 'undefined' ? WriterModel : null; }
 
+  /** Check whether text. */
   function isText(b) {
     return b && (b.type === 'paragraph' || b.type === 'heading' || b.type === 'listItem');
   }
 
+  /** Compute plain text. Returns the result of lines.join. */
   function plainText(doc) {
     const lines = [];
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply trim and isText to this entry. */ function (b) {
       if (b.type === 'heading') lines.push((b.text || '').trim());
       else if (isText(b)) lines.push(b.text || '');
       else if (b.type === 'table') {
-        (b.rows || []).forEach(function (row) {
-          lines.push(row.map(function (c) { return c.text || ''; }).join(' | '));
+        (b.rows || []).forEach(/** Collect this entry in lines. */ function (row) {
+          lines.push(row.map(/** Select c.text or build the formatted text. */ function (c) { return c.text || ''; }).join(' | '));
         });
       }
     });
     return lines.join('\n');
   }
 
+  /** Compute catalog. Returns a derived array. */
   function catalog(doc) {
-    return (doc.content || []).filter(isText).map(function (b) {
+    return (doc.content || []).filter(isText).map(/** Build a result with id, type, level, text. */ function (b) {
       return { id: b.id, type: b.type, level: b.level || null, text: b.text || '' };
     });
   }
 
+  /** Compute headings. Returns a derived array. */
   function headings(doc) {
-    return (doc.content || []).filter(function (b) {
+    return (doc.content || []).filter(/** Check b.type against heading and trim the supplied value and exclude string.trim.to lower case against contents. */ function (b) {
       return b.type === 'heading' && String(b.text || '').trim() && String(b.text).trim().toLowerCase() !== 'contents';
-    }).map(function (b) {
+    }).map(/** Build a result with id, level, text. */ function (b) {
       return { id: b.id, level: b.level || 1, text: String(b.text).trim() };
     });
   }
 
+  /** Compute strip leading toc. Returns the result of content.slice. */
   function stripLeadingToc(content) {
     content = content || [];
     if (!content.length) return content;
@@ -49,25 +55,27 @@ const WriterIntel = (() => {
     return content.slice(i);
   }
 
+  /** Compute toc plan. Returns an object containing kind, title, summary, before, after, blocks. */
   function tocPlan(doc) {
     const m = M();
     const T = typeof WriterToc !== 'undefined' ? WriterToc : null;
     const items = T ? T.headings(doc) : headings(doc);
     const block = T ? T.tocBlock({ title: 'Contents' }) : m.tocBlock({ title: 'Contents' });
     if (T) T.refresh(block, doc);
-    else block.entries = items.map(function (it) {
+    else block.entries = items.map(/** Build a result with headingId, level, text, anchor. */ function (it) {
       return { headingId: it.id, level: it.level, text: it.text, anchor: it.id };
     });
     return {
       kind: 'insertToc',
       title: 'Table of contents',
       summary: items.length ? (items.length + ' heading' + (items.length === 1 ? '' : 's')) : 'No headings',
-      before: items.map(function (h) { return h.text; }).join('\n') || '(none)',
-      after: (T && T.plain) ? T.plain(block) : ('Contents\n' + items.map(function (h) { return h.text; }).join('\n')),
+      before: items.map(/** Select h.text. */ function (h) { return h.text; }).join('\n') || '(none)',
+      after: (T && T.plain) ? T.plain(block) : ('Contents\n' + items.map(/** Select h.text. */ function (h) { return h.text; }).join('\n')),
       blocks: [block],
     };
   }
 
+  /** Compute tidy text. Returns the transformed text. */
   function tidyText(s) {
     return String(s || '')
       .replace(/[ \t]+/g, ' ')
@@ -77,9 +85,10 @@ const WriterIntel = (() => {
       .replace(/^[ \t]+|[ \t]+$/g, '');
   }
 
+  /** Compute consistency plan. Returns an object containing kind, title, summary, before, after, fixes. */
   function consistencyPlan(doc) {
     const fixes = [];
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply isText and tidyText to this entry. */ function (b) {
       if (!isText(b)) return;
       const next = tidyText(b.text);
       if (next !== (b.text || '')) {
@@ -90,12 +99,13 @@ const WriterIntel = (() => {
       kind: 'replaceTexts',
       title: 'Clean spacing',
       summary: fixes.length ? (fixes.length + ' change' + (fixes.length === 1 ? '' : 's')) : 'Already clean',
-      before: fixes.map(function (f) { return f.from; }).join('\n') || '(no changes)',
-      after: fixes.map(function (f) { return f.to; }).join('\n') || '(no changes)',
+      before: fixes.map(/** Select f.from. */ function (f) { return f.from; }).join('\n') || '(no changes)',
+      after: fixes.map(/** Select f.to. */ function (f) { return f.to; }).join('\n') || '(no changes)',
       fixes: fixes,
     };
   }
 
+  /** Apply plan. Returns next. */
   function applyPlan(doc, plan, selectedIds) {
     const m = M();
     const next = m.clone(doc);
@@ -105,8 +115,8 @@ const WriterIntel = (() => {
       return next;
     }
     if (plan.kind === 'insertToc') {
-      const rest = stripLeadingToc(next.content).filter(function (b) { return !b || b.type !== 'toc'; });
-      const blocks = (plan.blocks || []).map(function (b) {
+      const rest = stripLeadingToc(next.content).filter(/** Exclude b or exclude b.type against toc. */ function (b) { return !b || b.type !== 'toc'; });
+      const blocks = (plan.blocks || []).map(/** Reuse b. */ function (b) {
         if (b && b.type === 'toc' && typeof WriterToc !== 'undefined' && WriterToc.refresh) {
           return WriterToc.refresh(b, { content: rest });
         }
@@ -117,13 +127,13 @@ const WriterIntel = (() => {
     }
     if (plan.kind === 'replaceTexts') {
       const allow = selectedIds ? {} : null;
-      if (selectedIds) selectedIds.forEach(function (id) { allow[id] = true; });
+      if (selectedIds) selectedIds.forEach(/** Update allow.id from selectedIds. */ function (id) { allow[id] = true; });
       const map = {};
-      (plan.fixes || []).forEach(function (f) {
+      (plan.fixes || []).forEach(/** Update map from the current entry. */ function (f) {
         if (allow && !allow[f.id]) return;
         map[f.id] = f.to;
       });
-      next.content.forEach(function (b) {
+      next.content.forEach(/** Update b.text, b.marks from next.content. */ function (b) {
         if (map[b.id] == null) return;
         b.text = map[b.id];
         b.marks = [];
@@ -131,7 +141,7 @@ const WriterIntel = (() => {
       return next;
     }
     if (plan.kind === 'replaceRange') {
-      const b = next.content.find(function (x) { return x.id === plan.blockId; });
+      const b = next.content.find(/** Match x.id to plan.block id. */ function (x) { return x.id === plan.blockId; });
       if (b && isText(b)) {
         const from = plan.from == null ? 0 : plan.from;
         const to = plan.to == null ? (b.text || '').length : plan.to;
@@ -142,7 +152,7 @@ const WriterIntel = (() => {
     }
     if (plan.kind === 'insertSummary') {
       const blocks = [m.headingBlock(1, plan.heading || 'Summary')];
-      (plan.paragraphs || []).forEach(function (p) {
+      (plan.paragraphs || []).forEach(/** Update para.text, para.color from the current entry. */ function (p) {
         const para = m.emptyParagraph();
         para.text = p;
         para.color = '#111827';
@@ -161,10 +171,10 @@ const WriterIntel = (() => {
         return next;
       }
       let after = plan.afterId;
-      if (!after || !next.content.some(function (b) { return b.id === after; })) {
+      if (!after || !next.content.some(/** Match b.id to after. */ function (b) { return b.id === after; })) {
         after = next.content[next.content.length - 1].id;
       }
-      made.forEach(function (b) {
+      made.forEach(/** Update after from made. */ function (b) {
         m.insertAfter(next, after, b);
         after = b.id;
       });
@@ -173,8 +183,9 @@ const WriterIntel = (() => {
     return next;
   }
 
+  /** Compute materialize blocks. Returns a derived array. */
   function materializeBlocks(m, specs) {
-    return (specs || []).map(function (spec) {
+    return (specs || []).map(/** Reuse block. */ function (spec) {
       if (!spec) return null;
       if (spec.type === 'figure' && (spec.src || spec.url) && m.figureBlock) {
         return m.figureBlock(spec.src || spec.url, {
@@ -198,6 +209,7 @@ const WriterIntel = (() => {
     }).filter(Boolean);
   }
 
+  /** Check whether write request. Returns the result of test. */
   function isWriteRequest(prompt) {
     const s = String(prompt || '').trim();
     if (!s) return false;
@@ -207,6 +219,7 @@ const WriterIntel = (() => {
     return /^(please\s+)?(make|create|generate)\b.+\b(me|a|an)\b/i.test(s);
   }
 
+  /** Compute continues writing. Returns the result of test. */
   function continuesWriting(prompt, doc, history) {
     if (isWriteRequest(prompt)) return true;
     const prior = (history || []).length > 1;
@@ -217,6 +230,7 @@ const WriterIntel = (() => {
     return /^(add|also|now|then|and|make|change|rewrite|expand|shorten|continue|fix|include|remove|update|revise|try)\b/i.test(s);
   }
 
+  /** Check whether revision. Returns the result of test. */
   function isRevision(prompt) {
     return /^(make|change|rewrite|shorten|expand|fix|improve|update|revise|try)\b/i.test(String(prompt || '').trim());
   }
@@ -228,14 +242,16 @@ const WriterIntel = (() => {
     'palatino linotype', 'century gothic',
   ];
 
+  /** Compute known font. */
   function knownFont(raw, names) {
     const want = String(raw || '').replace(/^(?:the|a|an|my|our)\s+/i, '').replace(/[.,!?]+$/, '').trim().toLowerCase();
     if (!want || /^(to|size|it|this|that|text|page|document|bigger|smaller|larger|increase|decrease)$/i.test(want)) return null;
     const list = Array.isArray(names) && names.length ? names : FONT_NAMES;
-    return list.find(function (name) { return String(name).toLowerCase() === want; }) || null;
+    return list.find(/** Match string.to lower case to want. */ function (name) { return String(name).toLowerCase() === want; }) || null;
   }
 
   // A font name is applied only when it is a real family. "font size to 20" changes the size and leaves the family alone.
+  /** Format request. Returns an object containing family, size. */
   function formatRequest(prompt, names) {
     const s = String(prompt || '').replace(/\s+/g, ' ').trim();
     if (!s) return null;
@@ -263,6 +279,7 @@ const WriterIntel = (() => {
     return { family: family, size: size };
   }
 
+  /** Compute page request. */
   function pageRequest(prompt) {
     const s = String(prompt || '').replace(/\s+/g, ' ').trim();
     if (!s) return null;
@@ -275,6 +292,7 @@ const WriterIntel = (() => {
     return null;
   }
 
+  /** Align request. Returns an object containing align, scope. */
   function alignRequest(prompt) {
     const s = String(prompt || '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
     if (!s || s.length > 140) return null;
@@ -300,6 +318,7 @@ const WriterIntel = (() => {
     return { align: align, scope: scope };
   }
 
+  /** Mark request. Returns an object containing op, mark, on. */
   function markRequest(prompt) {
     const s = String(prompt || '').replace(/\s+/g, ' ').trim();
     if (!s || s.length > 80 || /\b(write|draft|story|essay)\b/i.test(s)) return null;
@@ -311,6 +330,7 @@ const WriterIntel = (() => {
     return { op: 'mark', mark: mark, on: !/\b(remove|clear|undo|not)\b/i.test(s) };
   }
 
+  /** Compute image request. Returns an object containing op, query, alt. */
   function imageRequest(prompt) {
     const s = String(prompt || '').replace(/\s+/g, ' ').trim();
     if (!s) return null;
@@ -328,6 +348,7 @@ const WriterIntel = (() => {
     return { op: 'image', query: subject, alt: subject };
   }
 
+  /** Compute command request. */
   function commandRequest(prompt, names) {
     const page = pageRequest(prompt);
     if (page) return { op: 'page', action: page.action, which: page.which, index: page.index };
@@ -344,13 +365,14 @@ const WriterIntel = (() => {
     return null;
   }
 
+  /** Apply align. Returns next. */
   function applyAlign(doc, align, scope, blockIds) {
     const next = JSON.parse(JSON.stringify(doc || {}));
     const value = align === 'center' || align === 'right' || align === 'justify' ? align : 'left';
     const allow = Array.isArray(blockIds) && blockIds.length
-      ? blockIds.reduce(function (m, id) { m[id] = true; return m; }, {})
+      ? blockIds.reduce(/** Reuse m. */ function (m, id) { m[id] = true; return m; }, {})
       : null;
-    (next.content || []).forEach(function (block) {
+    (next.content || []).forEach(/** Update block.align from the current entry. */ function (block) {
       if (!block || typeof block.text !== 'string') return;
       if (allow && !allow[block.id]) return;
       if (scope === 'heading' && block.type !== 'heading') return;
@@ -360,6 +382,7 @@ const WriterIntel = (() => {
     return next;
   }
 
+  /** Resolve image. Performs a network request and writes the HTTP response. */
   async function resolveImage(cmd) {
     cmd = cmd || {};
     if (cmd.src && /^(https?:|data:)/i.test(cmd.src)) {
@@ -370,8 +393,8 @@ const WriterIntel = (() => {
     try {
       const url = apiBase() + '/media/items?category=photos&limit=8&q=' + encodeURIComponent(q);
       const res = await fetch(url, { credentials: 'include' });
-      const data = await res.json().catch(function () { return {}; });
-      const item = (data.items || []).find(function (it) { return it && it.src; });
+      const data = await res.json().catch(/** Handle a rejected resolve image operation. */ function () { return {}; });
+      const item = (data.items || []).find(/** Reuse it and select it.src. */ function (it) { return it && it.src; });
       if (!item) return null;
       const src = /^(https?:|data:)/.test(item.src) ? item.src : (apiBase() + item.src);
       return { src: src, alt: cmd.alt || item.title || q };
@@ -380,6 +403,7 @@ const WriterIntel = (() => {
     }
   }
 
+  /** Normalize action. Returns an object containing op, text. */
   function normalizeAction(raw, prompt, names) {
     const local = commandRequest(prompt, names);
     if (local) return local;
@@ -416,6 +440,7 @@ const WriterIntel = (() => {
     return { op: 'answer', text: text };
   }
 
+  /** Compute plan follow up. Returns the result of normalizeAction. */
   async function planFollowUp(prompt, history, info) {
     info = info || {};
     const local = commandRequest(prompt, info.names);
@@ -436,21 +461,22 @@ const WriterIntel = (() => {
     return normalizeAction(parsed, prompt, info.names);
   }
 
+  /** Apply format. Returns next. */
   function applyFormat(doc, format, blockIds) {
     format = format || {};
     const next = JSON.parse(JSON.stringify(doc || {}));
     const allow = Array.isArray(blockIds) && blockIds.length
-      ? blockIds.reduce(function (m, id) { m[id] = true; return m; }, {})
+      ? blockIds.reduce(/** Reuse m. */ function (m, id) { m[id] = true; return m; }, {})
       : null;
     // Only restyle document defaults when editing the whole page.
     if (!allow) {
-      (next.styles || []).forEach(function (st) {
+      (next.styles || []).forEach(/** Update st.fontFamily, st.fontSize from the current entry. */ function (st) {
         if (!st) return;
         if (format.family) st.fontFamily = format.family;
         if (format.size) st.fontSize = format.size;
       });
     }
-    (next.content || []).forEach(function (block) {
+    (next.content || []).forEach(/** Update block.fontFamily, block.fontSize from the current entry. */ function (block) {
       if (!block || typeof block.text !== 'string') return;
       if (allow && !allow[block.id]) return;
       if (format.family) block.fontFamily = format.family;
@@ -459,6 +485,7 @@ const WriterIntel = (() => {
     return next;
   }
 
+  /** Compute blocks from draft. Returns a derived array. */
   function blocksFromDraft(raw) {
     let text = String(raw || '').replace(/\r\n/g, '\n').trim();
     text = text.replace(/^```[a-z]*\n?/i, '').replace(/\n```$/, '').trim();
@@ -469,10 +496,10 @@ const WriterIntel = (() => {
         const arr = Array.isArray(parsed) ? parsed : (parsed.blocks || parsed.paragraphs || []);
         if (Array.isArray(arr) && arr.length) {
           if (typeof arr[0] === 'string') {
-            return arr.filter(Boolean).map(function (p) { return { type: 'paragraph', text: String(p).trim() }; })
-              .filter(function (b) { return b.text; });
+            return arr.filter(Boolean).map(/** Build a result with type, text. */ function (p) { return { type: 'paragraph', text: String(p).trim() }; })
+              .filter(/** Select b.text. */ function (b) { return b.text; });
           }
-          const mapped = arr.map(function (item) {
+          const mapped = arr.map(/** Build a result with type, level, ordered, text. */ function (item) {
             if (!item) return null;
             if ((item.type === 'figure' || item.type === 'image') && (item.src || item.url)) {
               return {
@@ -495,12 +522,12 @@ const WriterIntel = (() => {
       } catch (_) {}
     }
     const blocks = [];
-    text.split(/\n{2,}/).forEach(function (chunk) {
-      const lines = chunk.split('\n').map(function (line) { return line.replace(/\s+$/, ''); }).filter(function (line) {
+    text.split(/\n{2,}/).forEach(/** Visit each entry while preparing blocks from draft. */ function (chunk) {
+      const lines = chunk.split('\n').map(/** Replace the supplied value. */ function (line) { return line.replace(/\s+$/, ''); }).filter(/** Trim the supplied value. */ function (line) {
         return line.trim();
       });
       if (!lines.length) return;
-      lines.forEach(function (line) {
+      lines.forEach(/** Apply exec and test to this entry. */ function (line) {
         const t = line.trim();
         const mdImg = /^!\[([^\]]*)\]\((https?:[^)\s]+|data:image\/[^)\s]+)\)/.exec(t);
         if (mdImg) {
@@ -523,12 +550,13 @@ const WriterIntel = (() => {
         blocks.push({ type: 'paragraph', text: t });
       });
     });
-    return blocks.filter(function (b) { return b.text || b.src; });
+    return blocks.filter(/** Select b.text or select b.src. */ function (b) { return b.text || b.src; });
   }
 
+  /** Compute compose plan. Returns an object containing kind, title, summary, blocks. */
   async function composePlan(doc, prompt, history) {
     const context = plainText(doc).trim().slice(0, 4000);
-    const earlier = (history || []).slice(0, -1).map(function (m) {
+    const earlier = (history || []).slice(0, -1).map(/** Complete slice.map; run String. */ function (m) {
       return (m.role === 'assistant' ? 'Assistant' : 'User') + ': ' + String(m.content || '').slice(0, 1500);
     }).join('\n').slice(0, 4000);
     const raw = await ask(
@@ -550,6 +578,7 @@ const WriterIntel = (() => {
     };
   }
 
+  /** Resolve the API base URL used by this module’s requests. Returns the value selected by the condition. */
   function apiBase() {
     if (typeof location === 'undefined') return 'http://localhost:3001';
     return location.hostname === 'localhost' || location.hostname === '127.0.0.1'
@@ -557,6 +586,7 @@ const WriterIntel = (() => {
       : ((typeof document !== 'undefined' && document.querySelector('meta[name="more-api"]') || {}).content || 'http://localhost:3001');
   }
 
+  /** Compute auth headers. Returns headers. */
   function authHeaders() {
     const headers = { 'Content-Type': 'application/json' };
     if (typeof localStorage !== 'undefined') {
@@ -566,17 +596,19 @@ const WriterIntel = (() => {
     return headers;
   }
 
+  /** Compute extract json. Returns the parsed JSON value. */
   function extractJSON(text) {
     const m = String(text || '').match(/```(?:json)?\s*([\s\S]*?)```/);
     return JSON.parse(m ? m[1].trim() : String(text).trim());
   }
 
+  /** Compute ask. Returns text. Performs a network request and writes the HTTP response. */
   async function ask(system, user, maxTokens, history) {
     if (typeof window !== 'undefined' && typeof window.moreBookAiConsent === 'function' && !await window.moreBookAiConsent()) throw new Error('AI assistance is off for this project. No manuscript was sent.');
     let messages = Array.isArray(history) && history.length
-      ? history.slice(-8).map(function (m) {
+      ? history.slice(-8).map(/** Build a result with role, content. */ function (m) {
         return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 4000) };
-      }).filter(function (m) { return m.content; })
+      }).filter(/** Select m.content. */ function (m) { return m.content; })
       : [];
     const latest = String(user || '').trim();
     if (latest) {
@@ -585,7 +617,7 @@ const WriterIntel = (() => {
     }
     if (!messages.length) messages.push({ role: 'user', content: latest });
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 50000) : null;
+    const timer = ctrl ? setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 50000) : null;
     try {
       const res = await fetch(apiBase() + '/ai/messages', {
         method: 'POST',
@@ -598,7 +630,7 @@ const WriterIntel = (() => {
         }),
         signal: ctrl ? ctrl.signal : undefined,
       });
-      const data = await res.json().catch(function () { return {}; });
+      const data = await res.json().catch(/** Handle a rejected ask operation. */ function () { return {}; });
       if (!res.ok) throw new Error(data.error || ('AI error ' + res.status));
       const text = String(data.text || '').trim();
       if (!text) throw new Error('The assistant returned an empty reply.');
@@ -611,14 +643,16 @@ const WriterIntel = (() => {
     }
   }
 
+  /** Compute status. Returns the result of res.json.catch. Performs a network request and writes the HTTP response. */
   async function status() {
     const res = await fetch(apiBase() + '/ai/status', {
       headers: authHeaders(),
       credentials: 'include',
     });
-    return res.json().catch(function () { return { configured: false }; });
+    return res.json().catch(/** Handle a rejected status operation. */ function () { return { configured: false }; });
   }
 
+  /** Compute rewrite plan. Returns an object containing kind, title, summary, before, after, blockId. */
   async function rewritePlan(doc, opts) {
     opts = opts || {};
     const source = String(opts.text || '').trim();
@@ -650,6 +684,7 @@ const WriterIntel = (() => {
     };
   }
 
+  /** Compute summarize plan. Returns an object containing kind, title, summary, before, after, heading. */
   async function summarizePlan(doc) {
     const source = plainText(doc).slice(0, 12000);
     if (!source.trim()) throw new Error('The document is empty.');
@@ -674,6 +709,7 @@ const WriterIntel = (() => {
     };
   }
 
+  /** Compute improve plan. Returns an object containing kind, title, summary, before, after, fixes. */
   async function improvePlan(doc) {
     const items = catalog(doc);
     if (!items.length) throw new Error('No text to improve.');
@@ -687,18 +723,18 @@ const WriterIntel = (() => {
       throw new Error('The model did not return a usable edit list.');
     }
     const byId = {};
-    items.forEach(function (it) { byId[it.id] = it.text; });
-    const fixes = (parsed.fixes || []).filter(function (f) {
+    items.forEach(/** Update byId from items. */ function (it) { byId[it.id] = it.text; });
+    const fixes = (parsed.fixes || []).filter(/** Complete filter; run String. */ function (f) {
       return f && f.id && byId[f.id] != null && String(f.text || '') !== byId[f.id];
-    }).map(function (f) {
+    }).map(/** Build a result with id, from, to, reason. */ function (f) {
       return { id: f.id, from: byId[f.id], to: String(f.text), reason: f.reason || 'Clarity' };
     });
     return {
       kind: 'replaceTexts',
       title: 'Improve writing',
       summary: fixes.length ? (fixes.length + ' suggested edit' + (fixes.length === 1 ? '' : 's')) : 'No edits suggested',
-      before: fixes.map(function (f) { return f.from; }).join('\n\n') || '(no changes)',
-      after: fixes.map(function (f) { return f.to; }).join('\n\n') || '(no changes)',
+      before: fixes.map(/** Select f.from. */ function (f) { return f.from; }).join('\n\n') || '(no changes)',
+      after: fixes.map(/** Select f.to. */ function (f) { return f.to; }).join('\n\n') || '(no changes)',
       fixes: fixes,
     };
   }

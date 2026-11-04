@@ -1,6 +1,7 @@
 /* Photo Art / Volume 02: authored native layers, imported as admin drafts. */
 'use strict';
 const {composition,DISPLAY}=require('./studio-art-builder');
+/** Compute velocity. Returns the result of c.finish. */
 function velocity(){
  const c=composition('velocity-launch','Velocity / Built for motion','Campaigns','product'),{text,shape,photo}=c;
  c.page('Launch / Feed',1080,1350,'#d5f84d');
@@ -26,6 +27,7 @@ function velocity(){
  text('NEW SEASON / AVAILABLE NOW',65,1840,950,40,19,{color:'#d5f84d',align:'center',letterSpacing:3});
  return c.finish('sneaker','A bold two-format sports launch: floating product photography, orbital vectors, layered display typography and a matching vertical story.',['Transparent product compositing','Vector paths','Editable shadows','Mixed page sizes','Campaign roles']);
 }
+/** Compute ritual. Returns the result of c.finish. */
 function ritual(){
  const c=composition('ritual-coffee','Ritual / The slow morning','Campaigns','product'),{text,shape,photo}=c;
  c.page('Morning / Promotion',1080,1350,'#f3ead9');
@@ -49,13 +51,14 @@ function ritual(){
  text('COFFEE',65,300,430,55,27,{fontWeight:700,letterSpacing:3,color:'#e8c89c'});
  text('FROM THE OVEN',575,300,440,55,27,{fontWeight:700,letterSpacing:3,color:'#e8c89c'});
  const rows=[['Espresso','$3.00','Butter croissant','$4.50'],['Flat white','$4.00','Almond croissant','$5.50'],['Cappuccino','$4.00','Cinnamon bun','$4.50'],['Oat latte','$4.50','Banana bread','$5.00']];
- rows.forEach((r,i)=>{const y=385+i*111;text(r[0],65,y,315,50,27,{color:'#fff1d8'});text(r[1],360,y,130,50,27,{align:'right',color:'#fff1d8'});text(r[2],575,y,310,50,27,{color:'#fff1d8'});text(r[3],885,y,130,50,27,{align:'right',color:'#fff1d8'});shape('rect',65,y+68,425,1,'#986c4e');shape('rect',575,y+68,440,1,'#986c4e');});
+ rows.forEach(/** Apply text and shape to this entry. */ (r,i)=>{const y=385+i*111;text(r[0],65,y,315,50,27,{color:'#fff1d8'});text(r[1],360,y,130,50,27,{align:'right',color:'#fff1d8'});text(r[2],575,y,310,50,27,{color:'#fff1d8'});text(r[3],885,y,130,50,27,{align:'right',color:'#fff1d8'});shape('rect',65,y+68,425,1,'#986c4e');shape('rect',575,y+68,440,1,'#986c4e');});
  photo('coffee',-45,833,610,390,{layerName:'Menu / coffee still life'});
  text('A little time\nfor yourself.',575,900,440,160,57,{fontFamily:'Georgia, serif',color:'#fff1d8',lineHeight:1.1});
  text('Ask us about oat milk\nand today’s fresh bakes.',575,1100,440,100,25,{color:'#e8c89c',lineHeight:1.4,campaignRole:'description'});
  text('OPEN DAILY / 07:00—16:00',65,1270,950,45,20,{color:'#e8c89c',letterSpacing:3,campaignRole:'cta'});
  return c.finish('coffee','An art-directed café promotion and practical matching menu. Realistic food photography, warm paper tones, editable offer badge and individual menu items and prices.',['Photographic food styling','Editable menu prices','Multi-page branding','Foreground overlap','Offer badges']);
 }
+/** Compute retreat. Returns the result of c.finish. */
 function retreat(){
  const c=composition('still-retreat','Still / Somewhere slower','Campaigns','event'),{text,shape,photo}=c;
  c.page('Stay / Campaign',1080,1350,'#eee1cd');

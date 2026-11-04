@@ -16,10 +16,12 @@ const { assertCanCreateFile } = require('../lib/planLimits');
 
 const router = express.Router();
 
+/** Read the current time for shared. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Resolve share. Returns an object containing share, file. Accesses database state and writes the HTTP response. */
 async function resolveShare(token, res) {
   const share = await db.get(`SELECT * FROM shares WHERE token = ?`, [token]);
   if (!share) { res.status(404).json({ error: 'Share link not found' }); return null; }
@@ -36,6 +38,7 @@ async function resolveShare(token, res) {
   return { share, file };
 }
 
+/** Validate canvas. Writes the HTTP response. */
 function validateCanvas(data, res) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     res.status(400).json({ error: 'data must be a JSON object' }); return false;
@@ -76,7 +79,7 @@ function validateCanvas(data, res) {
   return true;
 }
 
-router.get('/:token', async (req, res) => {
+router.get('/:token', /** Handle GET /:token requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { share, file } = result;
@@ -115,7 +118,7 @@ router.get('/:token', async (req, res) => {
   });
 });
 
-router.put('/:token', async (req, res) => {
+router.put('/:token', /** Handle PUT /:token requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { share, file } = result;
@@ -158,7 +161,7 @@ const {
 } = require('../lib/studioExport');
 const megExport = require('./studio-export');
 
-router.get('/:token/preview', async (req, res) => {
+router.get('/:token/preview', /** Handle GET /:token/preview requests. Writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
@@ -170,7 +173,7 @@ router.get('/:token/preview', async (req, res) => {
   res.type('html').send(buildDocumentHtml(canvas, file.name, base));
 });
 
-router.get('/:token/read', async (req, res) => {
+router.get('/:token/read', /** Handle GET /:token/read requests. Writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { share, file } = result;
@@ -223,7 +226,7 @@ router.get('/:token/read', async (req, res) => {
   res.type('html').send(buildReaderDocumentHtml(canvas, file.name, base));
 });
 
-router.get('/:token/feed', async (req, res) => {
+router.get('/:token/feed', /** Handle GET /:token/feed requests. Writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
@@ -248,7 +251,7 @@ router.get('/:token/feed', async (req, res) => {
   }));
 });
 
-router.get('/:token/pdf', async (req, res) => {
+router.get('/:token/pdf', /** Handle GET /:token/pdf requests. Writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
@@ -265,7 +268,7 @@ router.get('/:token/pdf', async (req, res) => {
   res.send(pdf);
 });
 
-router.get('/:token/epub', async (req, res) => {
+router.get('/:token/epub', /** Handle GET /:token/epub requests. Writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;
@@ -280,7 +283,7 @@ router.get('/:token/epub', async (req, res) => {
   res.send(buffer);
 });
 
-router.post('/:token/duplicate', requireAuth, async (req, res) => {
+router.post('/:token/duplicate', requireAuth, /** Handle POST /:token/duplicate requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const result = await resolveShare(req.params.token, res);
   if (!result) return;
   const { file } = result;

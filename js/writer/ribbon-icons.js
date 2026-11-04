@@ -1,9 +1,10 @@
 /**
  * Writer ribbon — pink SVG icon for every tool under every category.
  */
-(function () {
+(/** Initialize the ribbon icons module in its private scope. */ function () {
   'use strict';
 
+  /** Compute svg. */
   function svg(inner) {
     return (
       '<svg class="wr-tico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" ' +
@@ -148,6 +149,7 @@
     'chk-diff-first': 'diff-first',
   };
 
+  /** Compute icon key. */
   function iconKey(el) {
     if (el.getAttribute('data-customize')) return 'customize';
     if (el.getAttribute('data-icon')) return el.getAttribute('data-icon');
@@ -160,19 +162,22 @@
     return 'generic';
   }
 
+  /** Compute icon html. */
   function iconHtml(key) {
     return ICONS[key] || ICONS.generic;
   }
 
+  /** Compute label text. Returns the result of replace.trim. */
   function labelText(el) {
     if (el.getAttribute('title')) return el.getAttribute('title');
     var clone = el.cloneNode(true);
-    clone.querySelectorAll('input,select,svg,.wr-tico,.wr-tico-svg,.wr-style-preview').forEach(function (n) {
+    clone.querySelectorAll('input,select,svg,.wr-tico,.wr-tico-svg,.wr-style-preview').forEach(/** Apply n.remove to this entry. */ function (n) {
       n.remove();
     });
     return (clone.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
+  /** Compute enhance button. */
   function enhanceButton(el) {
     if (!el || el.classList.contains('wr-iconized')) return;
     if (el.classList.contains('wr-sr')) return;
@@ -248,6 +253,7 @@
     el.innerHTML = '<span class="wr-tico">' + ico + '</span><span class="wr-tlabel">' + text + '</span>';
   }
 
+  /** Compute enhance field label. */
   function enhanceFieldLabel(lab) {
     if (!lab || lab.classList.contains('wr-iconized')) return;
     if (lab.classList.contains('file-btn')) return;
@@ -260,6 +266,7 @@
     lab.insertBefore(tico, lab.firstChild);
   }
 
+  /** Compute enhance ribbon. */
   function enhanceRibbon() {
     var root = document.querySelector('.wr-ribbon');
     if (!root) return;
@@ -268,7 +275,7 @@
     root.querySelectorAll('.toolbar label.field, .toolbar label.wr-check, .toolbar label.wr-inline').forEach(enhanceFieldLabel);
 
     // Font / size selects: wrap with icon chip if not already
-    root.querySelectorAll('#font-select, #size-select').forEach(function (sel) {
+    root.querySelectorAll('#font-select, #size-select').forEach(/** Update wrap.className, wrap.innerHTML from root.querySelectorAll. */ function (sel) {
       if (sel.parentElement && sel.parentElement.classList.contains('wr-ticon-select')) return;
       var wrap = document.createElement('span');
       wrap.className = 'wr-ticon-select';
@@ -279,6 +286,7 @@
     });
   }
 
+  /** Initialize the supplied value. */
   function init() {
     enhanceRibbon();
   }

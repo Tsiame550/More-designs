@@ -1,7 +1,7 @@
 /**
  * writer/translate.js — Provider-agnostic structured translation.
  */
-const WriterTranslate = (() => {
+const WriterTranslate = (/** Initialize the translate module in its private scope. */ () => {
   'use strict';
 
   const LOCALES = [
@@ -31,15 +31,17 @@ const WriterTranslate = (() => {
     { id: 'zu', label: 'Zulu' },
   ];
 
+  /** Check whether text. */
   function isText(b) {
     return b && (b.type === 'paragraph' || b.type === 'heading' || b.type === 'listItem');
   }
 
+  /** Collect doc and opts. Returns a derived array. */
   function collect(doc, opts) {
     opts = opts || {};
     const items = [];
     const only = opts.blockId ? { [opts.blockId]: true } : null;
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply isText and String to this entry. */ function (b) {
       if (only && !only[b.id]) {
         if (b.type === 'table' && !only) { /* fall through */ } else if (only) return;
       }
@@ -52,8 +54,8 @@ const WriterTranslate = (() => {
         return;
       }
       if (b.type === 'table' && (!only || only[b.id])) {
-        (b.rows || []).forEach(function (row, ri) {
-          row.forEach(function (cell, ci) {
+        (b.rows || []).forEach(/** Visit each entry while preparing collect. */ function (row, ri) {
+          row.forEach(/** Collect this entry in items. */ function (cell, ci) {
             items.push({ id: b.id + ':' + ri + ':' + ci, part: 'cell', tableId: b.id, r: ri, c: ci, text: cell.text || '' });
           });
         });
@@ -66,16 +68,17 @@ const WriterTranslate = (() => {
         items.push({ id: b.id + ':title', part: 'title', chartId: b.id, text: b.title });
       }
     });
-    return items.filter(function (it) { return String(it.text || '').trim(); });
+    return items.filter(/** Trim the supplied value. */ function (it) { return String(it.text || '').trim(); });
   }
 
+  /** Apply items. Returns next. */
   function applyItems(doc, items) {
     const m = typeof WriterModel !== 'undefined' ? WriterModel : null;
     const next = m ? m.clone(doc) : JSON.parse(JSON.stringify(doc));
     if (m) m.ensureDoc(next);
     const byId = {};
-    (next.content || []).forEach(function (b) { byId[b.id] = b; });
-    (items || []).forEach(function (it) {
+    (next.content || []).forEach(/** Update byId from the current entry. */ function (b) { byId[b.id] = b; });
+    (items || []).forEach(/** Update b.text, b.marks, t.rows.text from the current entry. */ function (it) {
       if (!it || it.text == null) return;
       if (it.part === 'range') {
         const b = byId[it.id];
@@ -117,19 +120,21 @@ const WriterTranslate = (() => {
     return next;
   }
 
+  /** Compute preview. Returns an object containing before, after. */
   function preview(items, translated) {
     const map = {};
-    (translated || []).forEach(function (t) { if (t && t.id) map[t.id] = t.text; });
+    (translated || []).forEach(/** Update map from the current entry. */ function (t) { if (t && t.id) map[t.id] = t.text; });
     return {
-      before: (items || []).map(function (i) { return i.text; }).join('\n'),
-      after: (items || []).map(function (i) { return map[i.id] != null ? map[i.id] : i.text; }).join('\n'),
+      before: (items || []).map(/** Select i.text. */ function (i) { return i.text; }).join('\n'),
+      after: (items || []).map(/** Select map or select i.text. */ function (i) { return map[i.id] != null ? map[i.id] : i.text; }).join('\n'),
     };
   }
 
+  /** Merge items and translated. Returns the result of map. */
   function merge(items, translated) {
     const map = {};
-    (translated || []).forEach(function (t) { if (t && t.id) map[t.id] = t.text; });
-    return (items || []).map(function (it) {
+    (translated || []).forEach(/** Update map from the current entry. */ function (t) { if (t && t.id) map[t.id] = t.text; });
+    return (items || []).map(/** Compute assign. */ function (it) {
       return Object.assign({}, it, { text: map[it.id] != null ? map[it.id] : it.text });
     });
   }

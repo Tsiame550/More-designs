@@ -1,14 +1,16 @@
 /**
  * writer/track.js — Track changes lite: suggest delete / replace / insert, accept/reject.
  */
-const WriterTrack = (() => {
+const WriterTrack = (/** Initialize the track module in its private scope. */ () => {
   'use strict';
 
+  /** Compute uid. */
   function uid(prefix) {
     if (typeof WriterModel !== 'undefined' && WriterModel.uid) return WriterModel.uid(prefix);
     return (prefix || 'sug') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
+  /** Ensure doc. Returns track changes from doc. */
   function ensure(doc) {
     if (!doc || typeof doc !== 'object') return null;
     if (!doc.trackChanges || typeof doc.trackChanges !== 'object') {
@@ -20,26 +22,31 @@ const WriterTrack = (() => {
     return doc.trackChanges;
   }
 
+  /** Compute pending. Returns the result of filter. */
   function pending(doc) {
     const tc = ensure(doc);
-    return (tc.suggestions || []).filter(function (s) { return s && s.status === 'pending'; });
+    return (tc.suggestions || []).filter(/** Reuse s and check s.status against pending. */ function (s) { return s && s.status === 'pending'; });
   }
 
+  /** Set enabled. Returns enabled from tc. */
   function setEnabled(doc, on) {
     const tc = ensure(doc);
     tc.enabled = !!on;
     return tc.enabled;
   }
 
+  /** Check whether enabled. */
   function isEnabled(doc) {
     const tc = ensure(doc);
     return !!tc.enabled;
   }
 
+  /** Block by id. */
   function blockById(doc, id) {
-    return ((doc && doc.content) || []).find(function (b) { return b && b.id === id; }) || null;
+    return ((doc && doc.content) || []).find(/** Reuse b and match b.id to id. */ function (b) { return b && b.id === id; }) || null;
   }
 
+  /** Add suggestion. Returns sug. */
   function addSuggestion(doc, partial) {
     const tc = ensure(doc);
     const sug = {
@@ -61,6 +68,7 @@ const WriterTrack = (() => {
     return sug;
   }
 
+  /** Compute suggest delete. Returns an object containing ok, suggestion. */
   function suggestDelete(doc, blockId, from, to) {
     const block = blockById(doc, blockId);
     if (!block || typeof block.text !== 'string') return { ok: false, error: 'Select text in a paragraph' };
@@ -78,6 +86,7 @@ const WriterTrack = (() => {
     return { ok: true, suggestion: sug };
   }
 
+  /** Compute suggest replace. Returns an object containing ok, suggestion. */
   function suggestReplace(doc, blockId, from, to, newText) {
     const block = blockById(doc, blockId);
     if (!block || typeof block.text !== 'string') return { ok: false, error: 'Select text in a paragraph' };
@@ -97,6 +106,7 @@ const WriterTrack = (() => {
     return { ok: true, suggestion: sug };
   }
 
+  /** Compute suggest insert. Returns an object containing ok, suggestion. */
   function suggestInsert(doc, blockId, at, newText) {
     const block = blockById(doc, blockId);
     if (!block || typeof block.text !== 'string') return { ok: false, error: 'Click in a paragraph first' };
@@ -114,8 +124,9 @@ const WriterTrack = (() => {
     return { ok: true, suggestion: sug };
   }
 
+  /** Compute shift pending. */
   function shiftPending(doc, blockId, index, delta) {
-    pending(doc).forEach(function (s) {
+    pending(doc).forEach(/** Update s.from, s.to from pending. */ function (s) {
       if (s.blockId !== blockId) return;
       if (s.from >= index) s.from += delta;
       if (s.to > index) s.to += delta;
@@ -124,9 +135,10 @@ const WriterTrack = (() => {
     });
   }
 
+  /** Accept one. Returns an object containing ok, suggestion. */
   function acceptOne(doc, suggestionId) {
     const tc = ensure(doc);
-    const sug = (tc.suggestions || []).find(function (s) { return s && s.id === suggestionId; });
+    const sug = (tc.suggestions || []).find(/** Reuse s and match s.id to suggestion id. */ function (s) { return s && s.id === suggestionId; });
     if (!sug || sug.status !== 'pending') return { ok: false, error: 'Suggestion not found' };
     const block = blockById(doc, sug.blockId);
     if (!block || typeof block.text !== 'string') {
@@ -167,38 +179,42 @@ const WriterTrack = (() => {
     return { ok: true, suggestion: sug };
   }
 
+  /** Reject one. Returns an object containing ok, suggestion. */
   function rejectOne(doc, suggestionId) {
     const tc = ensure(doc);
-    const sug = (tc.suggestions || []).find(function (s) { return s && s.id === suggestionId; });
+    const sug = (tc.suggestions || []).find(/** Reuse s and match s.id to suggestion id. */ function (s) { return s && s.id === suggestionId; });
     if (!sug || sug.status !== 'pending') return { ok: false, error: 'Suggestion not found' };
     sug.status = 'rejected';
     if (tc.activeId === sug.id) tc.activeId = '';
     return { ok: true, suggestion: sug };
   }
 
+  /** Accept all. Returns an object containing ok, count. */
   function acceptAll(doc) {
-    const ids = pending(doc).map(function (s) { return s.id; });
+    const ids = pending(doc).map(/** Select s.id. */ function (s) { return s.id; });
     let n = 0;
-    ids.forEach(function (id) {
+    ids.forEach(/** Apply acceptOne to this entry. */ function (id) {
       if (acceptOne(doc, id).ok) n += 1;
     });
     return { ok: true, count: n };
   }
 
+  /** Reject all. Returns an object containing ok, count. */
   function rejectAll(doc) {
-    const ids = pending(doc).map(function (s) { return s.id; });
+    const ids = pending(doc).map(/** Select s.id. */ function (s) { return s.id; });
     let n = 0;
-    ids.forEach(function (id) {
+    ids.forEach(/** Apply rejectOne to this entry. */ function (id) {
       if (rejectOne(doc, id).ok) n += 1;
     });
     return { ok: true, count: n };
   }
 
+  /** Compute ordered. Returns the result of pending.slice.sort. */
   function ordered(doc) {
     const content = (doc && doc.content) || [];
     const order = {};
-    content.forEach(function (b, i) { if (b && b.id) order[b.id] = i; });
-    return pending(doc).slice().sort(function (a, b) {
+    content.forEach(/** Update order from content. */ function (b, i) { if (b && b.id) order[b.id] = i; });
+    return pending(doc).slice().sort(/** Compare a.from with b.from. */ function (a, b) {
       const ia = order[a.blockId] != null ? order[a.blockId] : 1e9;
       const ib = order[b.blockId] != null ? order[b.blockId] : 1e9;
       if (ia !== ib) return ia - ib;
@@ -206,11 +222,12 @@ const WriterTrack = (() => {
     });
   }
 
+  /** Compute next. Returns idx from list. */
   function next(doc, currentId, dir) {
     const list = ordered(doc);
     if (!list.length) return null;
     dir = dir < 0 ? -1 : 1;
-    let idx = list.findIndex(function (s) { return s.id === currentId; });
+    let idx = list.findIndex(/** Match s.id to current id. */ function (s) { return s.id === currentId; });
     if (idx < 0) return dir > 0 ? list[0] : list[list.length - 1];
     idx += dir;
     if (idx >= list.length) idx = 0;
@@ -218,19 +235,22 @@ const WriterTrack = (() => {
     return list[idx];
   }
 
+  /** Set active. Returns active id from tc. */
   function setActive(doc, id) {
     const tc = ensure(doc);
     tc.activeId = id || '';
     return tc.activeId;
   }
 
+  /** Compute active. */
   function active(doc) {
     const tc = ensure(doc);
-    return (tc.suggestions || []).find(function (s) {
+    return (tc.suggestions || []).find(/** Reuse s and match s.id to tc.active id and check s.status against pending. */ function (s) {
       return s && s.id === tc.activeId && s.status === 'pending';
     }) || null;
   }
 
+  /** Compute label. */
   function label(sug) {
     if (!sug) return '';
     if (sug.kind === 'delete') return 'Delete "' + String(sug.oldText).slice(0, 40) + '"';
@@ -241,7 +261,7 @@ const WriterTrack = (() => {
   /** Synthetic marks for editor rendering (not stored on blocks). */
   function marksForBlock(doc, blockId) {
     const out = [];
-    pending(doc).forEach(function (s) {
+    pending(doc).forEach(/** Collect this entry in out. */ function (s) {
       if (s.blockId !== blockId) return;
       if (s.kind === 'delete' || s.kind === 'replace') {
         if (s.to > s.from) {
@@ -258,9 +278,10 @@ const WriterTrack = (() => {
     return out;
   }
 
+  /** Compute prune. Returns length from tc.suggestions. */
   function prune(doc) {
     const tc = ensure(doc);
-    tc.suggestions = (tc.suggestions || []).filter(function (s) {
+    tc.suggestions = (tc.suggestions || []).filter(/** Reuse s and check s.status against pending. */ function (s) {
       return s && s.status === 'pending';
     });
     return tc.suggestions.length;
@@ -287,7 +308,7 @@ const WriterTrack = (() => {
     const added = newText.slice(start, endNew);
 
     // Coalesce into open insert at same caret
-    const open = pending(doc).filter(function (s) {
+    const open = pending(doc).filter(/** Match s.block id to block id and check s.kind against insert and check s.status against pending. */ function (s) {
       return s.blockId === blockId && s.kind === 'insert' && s.status === 'pending';
     });
     if (!removed && added && open.length) {

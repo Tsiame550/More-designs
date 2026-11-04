@@ -17,14 +17,17 @@ const E2E_REQUIRED = process.env.more_E2E === 'required'
   || process.env.CI === 'true'
   || process.argv.includes('--required');
 
+/** Compute sleep. Returns a new Promise value. */
 function sleep(ms) {
-  return new Promise(r => setTimeout(r, ms));
+  return new Promise(/** Connect completion and rejection for the sleep promise. */ r => setTimeout(r, ms));
 }
 
+/** Check cond and msg. */
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 
+/** Read chromium. Returns chromium. Accesses filesystem data. */
 function getChromium() {
   let chromium;
   try {
@@ -53,6 +56,7 @@ function getChromium() {
   return chromium;
 }
 
+/** Run this module’s main workflow. */
 async function main() {
   const chromium = getChromium();
 
@@ -82,15 +86,15 @@ async function main() {
   try {
     await page.goto(APP_URL, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForFunction(
-      () => window.State && window.Geometry && window.BooleanOps && window.Canvas,
+      /** Complete page.waitForFunction; select window.state and select window.geometry and select window.boolean ops and select window.canvas. */ () => window.State && window.Geometry && window.BooleanOps && window.Canvas,
       { timeout: 20000 }
     );
 
-    await page.evaluate(() => {
-      document.querySelectorAll('.modal-overlay, .auth-overlay, #more-auth-modal').forEach(n => n.remove());
+    await page.evaluate(/** Complete page.evaluate; run document.querySelectorAll. */ () => {
+      document.querySelectorAll('.modal-overlay, .auth-overlay, #more-auth-modal').forEach(/** Apply n.remove to this entry. */ n => n.remove());
     });
 
-    await page.evaluate(() => {
+    await page.evaluate(/** Complete page.evaluate; run State.addElement and State.setSelectedIds. */ () => {
       const a = State.addElement({
         type: 'rect', x: 120, y: 120, width: 100, height: 100, fill: '#3366cc', label: 'A',
       });
@@ -102,10 +106,10 @@ async function main() {
     });
 
     await page.waitForSelector('#bool-ops-bar.bool-bar-visible', { timeout: 5000 });
-    await page.evaluate(() => BooleanOps.union());
-    await page.waitForFunction(() => State.get('tool') === 'pen-edit', { timeout: 8000 });
+    await page.evaluate(/** Complete page.evaluate; compute union. */ () => BooleanOps.union());
+    await page.waitForFunction(/** Complete page.waitForFunction; check state.get against pen-edit. */ () => State.get('tool') === 'pen-edit', { timeout: 8000 });
 
-    const before = await page.evaluate(() => {
+    const before = await page.evaluate(/** Complete page.evaluate; build a result with x, y, count. */ () => {
       const id = State.getSelectedIds()[0];
       const el = State.getElement(id);
       if (!el || el.type !== 'pen' || !el.points?.length) return null;
@@ -126,7 +130,7 @@ async function main() {
     await page.mouse.up();
     await sleep(300);
 
-    const after = await page.evaluate(() => {
+    const after = await page.evaluate(/** Complete page.evaluate; choose the value for the matching condition. */ () => {
       const el = State.getElement(State.getSelectedIds()[0]);
       return el ? { x: el.points[0].x, y: el.points[0].y } : null;
     });
@@ -146,7 +150,7 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-main().catch(err => {
+main().catch(/** Handle a rejected test boolean e2e operation; run process.exit. */ err => {
   console.error(err);
   process.exit(1);
 });

@@ -17,13 +17,14 @@
  *   FIX-C5 — Offline queue: buffer patches while disconnected, replay on reconnect
  */
 
-const Sync = (function () {
+const Sync = (/** Initialize the sync module in its private scope. */ function () {
 
   const PEERJS_BROKERS = [
     { host: '0.peerjs.com',  port: 443, path: '/',        secure: true },
     { host: 'peerjs.com',    port: 443, path: '/peerjs',  secure: true },
   ];
 
+  /** Compute broker peer options. Returns opts. */
   function _brokerPeerOptions(brokerCfg) {
     const opts = { ...brokerCfg, debug: 0 };
     const turns = typeof window !== 'undefined' && window._more_TURN;
@@ -31,7 +32,7 @@ const Sync = (function () {
       opts.config = {
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
-          ...turns.map(u => ({ urls: u })),
+          ...turns.map(/** Build a result with urls. */ u => ({ urls: u })),
         ],
       };
     }
@@ -104,12 +105,15 @@ const Sync = (function () {
   let _cloudActive = false;
 
   // ── Name persistence ──────────────────────────────────────────────────────
+  /** Load my name. Returns the result of _randomName. */
   function _loadMyName() {
     try { return localStorage.getItem('more_my_name') || _randomName(); } catch(e) { return _randomName(); }
   }
+  /** Save my name. Updates browser storage. */
   function _saveMyName(n) {
     try { localStorage.setItem('more_my_name', n); } catch(e) {}
   }
+  /** Compute random name. */
   function _randomName() {
     const adj  = ['Swift','Bold','Calm','Keen','Neat','Wise','Bright','Sharp'];
     const noun = ['Fox','Bear','Wolf','Hawk','Lynx','Puma','Crane','Raven'];
@@ -117,19 +121,22 @@ const Sync = (function () {
   }
 
   // ── Room utilities ────────────────────────────────────────────────────────
+  /** Generate room id. */
   function _genRoomId() {
     return Math.random().toString(36).slice(2,8) + Math.random().toString(36).slice(2,8);
   }
+  /** Compute room from hash. Returns the value selected by the condition. */
   function _roomFromHash() {
     const m = window.location.hash.match(/[#&]room=([a-z0-9]+)/i);
     return m ? m[1] : null;
   }
+  /** Set hash. */
   function _setHash(id) {
     // Preserve #file=<id> (and any other hash params). Replacing the whole hash
     // with only #room= races ApiBridge open-from-URL (Library Use/Remix, dashboard).
     const raw = (window.location.hash || '').replace(/^#/, '');
     const map = {};
-    raw.split('&').forEach(function (part) {
+    raw.split('&').forEach(/** Update map.part, map from raw.split. */ function (part) {
       if (!part) return;
       const eq = part.indexOf('=');
       if (eq === -1) map[part] = '';
@@ -139,7 +146,7 @@ const Sync = (function () {
     const parts = [];
     if (map.file) parts.push('file=' + encodeURIComponent(map.file));
     parts.push('room=' + encodeURIComponent(map.room));
-    Object.keys(map).forEach(function (k) {
+    Object.keys(map).forEach(/** Apply encodeURIComponent to this entry. */ function (k) {
       if (k === 'file' || k === 'room') return;
       parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(map[k]));
     });
@@ -148,33 +155,38 @@ const Sync = (function () {
   }
 
   // ── Identity helpers ──────────────────────────────────────────────────────
+  /** Compute color for peer. Returns from PEER_COLORS. */
   function _colorForPeer(pid) {
     let h = 0;
     for (let i = 0; i < pid.length; i++) h = (h*31 + pid.charCodeAt(i))|0;
     return PEER_COLORS[Math.abs(h) % PEER_COLORS.length];
   }
+  /** Compute initials. Returns the value selected by the condition. */
   function _initials(name) {
     const p = name.trim().split(/\s+/);
     return p.length >= 2 ? (p[0][0]+p[1][0]).toUpperCase() : name.slice(0,2).toUpperCase();
   }
+  /** Compute my presence. Returns an object containing peerId, name, color, initials. */
   function _myPresence() {
     return { peerId: _myPeerId, name: _myName, color: _myColor, initials: _initials(_myName) };
   }
 
   // ── PeerJS loader (local vendor first, then CDNs) ───────────────────────
+  /** Load peer js. Returns the result of trySource. */
   function _loadPeerJs() {
     if (window.Peer || _peerJsLoaded) return Promise.resolve();
 
+    /** Compute try source. Returns a new Promise value. */
     function trySource(idx) {
       if (idx >= PEERJS_SOURCES.length) {
         return Promise.reject(new Error('All PeerJS sources failed — using localStorage signaling only'));
       }
       const src = PEERJS_SOURCES[idx];
-      return new Promise((resolve, reject) => {
+      return new Promise(/** Connect completion and rejection for the try source promise. */ (resolve, reject) => {
         const s = document.createElement('script');
         s.src = src;
-        s.onload = () => { _peerJsLoaded = true; resolve(); };
-        s.onerror = () => {
+        s.onload = /** Compute s.onload. */ () => { _peerJsLoaded = true; resolve(); };
+        s.onerror = /** Compute s.onerror. */ () => {
           s.remove();
           trySource(idx + 1).then(resolve, reject);
         };
@@ -186,6 +198,7 @@ const Sync = (function () {
   }
 
   // ── Message helpers ───────────────────────────────────────────────────────
+  /** Notify p2p degraded. */
   function _notifyP2pDegraded(reason) {
     _p2pRetryable = !_cloudActive;
     const liveEl = document.getElementById('live-sync');
@@ -204,6 +217,7 @@ const Sync = (function () {
     }
   }
 
+  /** Set collab mode. */
   function _setCollabMode(mode, reason) {
     _collabMode = mode;
     if (typeof UI === 'undefined') return;
@@ -228,6 +242,7 @@ const Sync = (function () {
     }
   }
 
+  /** Retry p2 p. Returns the result of _initWebRTC.catch. */
   function retryP2P() {
     if (_cloudActive || _collabMode === 'webrtc') return;
     _p2pFailToastShown = false;
@@ -237,37 +252,43 @@ const Sync = (function () {
       _peer = null;
     }
     if (typeof UI !== 'undefined') UI.showToast?.('Retrying cross-device P2P…', 3000);
-    return _initWebRTC().catch(e => console.warn('[Sync] P2P retry failed:', e));
+    return _initWebRTC().catch(/** Handle a rejected retry p2 p operation. */ e => console.warn('[Sync] P2P retry failed:', e));
   }
 
+  /** Connect p2p retry. */
   function _wireP2pRetry() {
     const liveEl = document.getElementById('live-sync');
     if (!liveEl || liveEl._p2pRetryWired) return;
     liveEl._p2pRetryWired = true;
-    liveEl.addEventListener('click', () => {
+    liveEl.addEventListener('click', /** Handle click for liveEl; run retryP2P. */ () => {
       if (_p2pRetryable && _collabMode === 'local' && !_cloudActive) retryP2P();
     });
   }
 
+  /** Read collab mode. Returns collab mode. */
   function getCollabMode() { return _collabMode; }
 
+  /** Check whether peers. */
   function _hasPeers() {
-    return !!_bc || Object.values(_connections).some(c => c.open);
+    return !!_bc || Object.values(_connections).some(/** Select c.open. */ c => c.open);
   }
 
+  /** Compute msg. Returns an object containing type, payload, peerId. */
   function _msg(type, payload) {
     return { type, payload, peerId: _myPeerId };
   }
 
+  /** Compute broadcast. */
   function _broadcast(msg) {
     if (_isMuted) return;
     if (_bc) { try { _bc.postMessage(msg); } catch(e) {} }
-    Object.values(_connections).forEach(conn => {
+    Object.values(_connections).forEach(/** Apply conn.send to this entry. */ conn => {
       if (conn.open) { try { conn.send(msg); } catch(e) {} }
     });
     _relayToCloud(msg);
   }
 
+  /** Compute relay to cloud. */
   function _relayToCloud(msg) {
     if (!_cloudActive || typeof Realtime === 'undefined') return;
     switch (msg.type) {
@@ -292,6 +313,7 @@ const Sync = (function () {
     }
   }
 
+  /** Handle cloud message. */
   function _handleCloudMessage(msg) {
     if (!msg || !msg.type) return;
     const uid = msg.userId;
@@ -301,7 +323,7 @@ const Sync = (function () {
       case 'joined':
         _cloudUserId = msg.userId;
         _cloudActive = true;
-        (msg.peers || []).forEach(p => {
+        (msg.peers || []).forEach(/** Apply _addPresence and _initials to this entry. */ p => {
           _addPresence({
             peerId:   p.userId,
             name:     p.name,
@@ -352,31 +374,34 @@ const Sync = (function () {
     }
   }
 
+  /** Initialize cloud relay. */
   function _initCloudRelay() {
     if (typeof Realtime === 'undefined') return;
 
-    ['joined', 'peer:join', 'peer:leave', 'cursor', 'delta', 'presence'].forEach(type => {
+    ['joined', 'peer:join', 'peer:leave', 'cursor', 'delta', 'presence'].forEach(/** Apply Realtime.on to this entry. */ type => {
       Realtime.on(type, _handleCloudMessage);
     });
 
-    window.addEventListener('more:realtime:joined', () => {
+    window.addEventListener('more:realtime:joined', /** Handle more:realtime:joined for window; run _setCollabMode. */ () => {
       _cloudActive = true;
       _setCollabMode('cloud', 'Cloud file — collaborators sync via server');
     });
 
-    window.addEventListener('more:cloud-file-ready', () => {
+    window.addEventListener('more:cloud-file-ready', /** Handle more:cloud-file-ready for window; run Realtime.connect. */ () => {
       if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) {
         Realtime.connect(ApiBridge.fileId);
       }
     });
   }
 
+  /** Send to. */
   function _sendTo(conn, msg) {
     if (_isMuted) return;
     try { if (conn && conn.open) conn.send(msg); } catch(e) {}
   }
 
   // ── Full state ────────────────────────────────────────────────────────────
+  /** Build full state. Returns the value selected by the condition. */
   function _buildFullState() {
     const base = {
       elements:    State.getAllElements(),
@@ -392,8 +417,9 @@ const Sync = (function () {
       : base;
   }
 
+  /** Apply full state. */
   function _applyFullState(data) {
-    _mute(() => {
+    _mute(/** Complete _mute; run State.loadSnapshot and BrandKitsUI.syncActiveFromState. */ () => {
       State.loadSnapshot(data);
       if (data.fileName)    State.set('fileName',    data.fileName);
       if (data.frameWidth)  State.set('frameWidth',  data.frameWidth);
@@ -416,17 +442,18 @@ const Sync = (function () {
   }
 
   // ── FIX-C1: Delta patch builder ───────────────────────────────────────────
+  /** Build delta patch. Returns an object containing updated, deleted, layerOrder. */
   function _buildDeltaPatch() {
     const elements   = State.peekElements ? State.peekElements() : State.getAllElements();
     const layerOrder = State.getLayerOrder();
     const updated    = [];
 
-    _dirtyIds.forEach(id => {
+    _dirtyIds.forEach(/** Collect this entry in updated. */ id => {
       const el = elements[id];
       if (el) updated.push({ id, props: JSON.parse(JSON.stringify(el)) });
     });
 
-    const deleted = [..._dirtyDeleted].filter(id => !elements[id]);
+    const deleted = [..._dirtyDeleted].filter(/** Exclude elements.id. */ id => !elements[id]);
 
     _dirtyIds.clear();
     _dirtyDeleted.clear();
@@ -435,25 +462,28 @@ const Sync = (function () {
   }
 
   // ── Patch apply ──────────────────────────────────────────────────────────
+  /** Apply patch. */
   function _applyPatch(patch, force) {
     if (!force && typeof CanvasFeatures !== 'undefined' && !CanvasFeatures.applyPatchWithConflictGuard(patch)) return;
-    _mute(() => {
-      (patch.added   || []).forEach(el  => { if (!State.getElement(el.id)) State.addElement({...el,id:el.id}); });
-      (patch.updated || []).forEach(({id,props}) => {
+    _mute(/** Complete _mute; run forEach. */ () => {
+      (patch.added   || []).forEach(/** Apply State.getElement and State.addElement to this entry. */ el  => { if (!State.getElement(el.id)) State.addElement({...el,id:el.id}); });
+      (patch.updated || []).forEach(/** Apply State.getElement and State.updateElement to this entry. */ ({id,props}) => {
         if (State.getElement(id)) State.updateElement(id, props);
         else State.addElement({ ...props, id });
       });
-      (patch.deleted || []).forEach(id => { if (State.getElement(id)) State.deleteElement(id); });
+      (patch.deleted || []).forEach(/** Apply State.getElement and State.deleteElement to this entry. */ id => { if (State.getElement(id)) State.deleteElement(id); });
     });
     Canvas.renderAll();
     if (typeof Panel !== 'undefined' && Panel.refresh) Panel.refresh();
     if (typeof CanvasFeatures !== 'undefined') CanvasFeatures.refreshFingerprints();
   }
 
+  /** Compute force apply patch. */
   function _forceApplyPatch(patch) { _applyPatch(patch, true); }
 
+  /** Apply meta. */
   function _applyMeta(meta) {
-    _mute(() => {
+    _mute(/** Complete _mute; run State.setProtoLinks and CanvasFeatures.applyExtendedSyncState. */ () => {
       if (meta.fileName  !== undefined) State.set('fileName',    meta.fileName);
       if (meta.frameWidth)              State.set('frameWidth',  meta.frameWidth);
       if (meta.frameHeight)             State.set('frameHeight', meta.frameHeight);
@@ -471,9 +501,11 @@ const Sync = (function () {
     });
   }
 
+  /** Compute mute. */
   function _mute(fn) { _isMuted = true; try { fn(); } finally { _isMuted = false; } }
 
   // ── Presence management ───────────────────────────────────────────────────
+  /** Add presence. */
   function _addPresence(data) {
     if (!data || !data.peerId || data.peerId === _myPeerId) return;
     _presence[data.peerId] = {
@@ -484,6 +516,7 @@ const Sync = (function () {
     _renderPresenceStack();
   }
 
+  /** Remove presence. */
   function _removePresence(peerId) {
     delete _presence[peerId];
     _renderPresenceStack();
@@ -494,13 +527,14 @@ const Sync = (function () {
   }
 
   // FIX-C3: Heartbeat — evict ghost peers that stop responding
+  /** Start heartbeat. */
   function _startHeartbeat() {
     if (_heartbeatTimer) return;
-    _heartbeatTimer = setInterval(() => {
+    _heartbeatTimer = setInterval(/** Defer _broadcast and _msg until this scheduled callback. */ () => {
       if (!_active) return;
       _broadcast(_msg(MSG_PING, { ts: Date.now() }));
       const now = Date.now();
-      Object.entries(_presence).forEach(([peerId, p]) => {
+      Object.entries(_presence).forEach(/** Apply _removePresence and conn.close to this entry. */ ([peerId, p]) => {
         if (now - p.lastSeen > HEARTBEAT_TIMEOUT_MS) {
           console.log('[Sync] Evicting stale peer:', peerId);
           _removePresence(peerId);
@@ -512,8 +546,10 @@ const Sync = (function () {
   }
 
   // ── Room pill ─────────────────────────────────────────────────────────────
+  /** Update room pill. */
   function _updateRoomPill() {
     if (!_roomId) return;
+    /** Apply the supplied value. */
     function _apply() {
       const pill   = document.getElementById('room-pill');
       const pillId = document.getElementById('room-pill-id');
@@ -525,11 +561,12 @@ const Sync = (function () {
       if (sep) { sep.style.removeProperty('display'); sep.style.display = 'block'; }
     }
     _apply();
-    requestAnimationFrame(() => _apply());
+    requestAnimationFrame(/** Defer _apply until this scheduled callback. */ () => _apply());
     setTimeout(_apply, 300);
   }
 
   // ── Avatar stack renderer ─────────────────────────────────────────────────
+  /** Render presence stack. */
   function _renderPresenceStack() {
     const stack = document.getElementById('presence-stack');
     if (!stack) return;
@@ -548,7 +585,7 @@ const Sync = (function () {
     const shown    = all.slice(0, MAX);
     const overflow = all.length - MAX;
 
-    shown.forEach((p, i) => {
+    shown.forEach(/** Update av.className, av.title, av.textContent from shown. */ (p, i) => {
       const av = document.createElement('div');
       av.className   = 'avatar';
       av.title       = p.name;
@@ -559,8 +596,8 @@ const Sync = (function () {
       av.style.border     = '2px solid var(--color-surface-raised, #fff)';
       av.style.transition = 'transform .15s';
       av.style.cursor     = 'default';
-      av.addEventListener('mouseenter', () => { av.style.transform = 'translateY(-2px) scale(1.12)'; });
-      av.addEventListener('mouseleave', () => { av.style.transform = ''; });
+      av.addEventListener('mouseenter', /** Handle mouseenter for av; update av.style.transform. */ () => { av.style.transform = 'translateY(-2px) scale(1.12)'; });
+      av.addEventListener('mouseleave', /** Handle mouseleave for av; update av.style.transform. */ () => { av.style.transform = ''; });
       stack.appendChild(av);
     });
 
@@ -592,6 +629,7 @@ const Sync = (function () {
   }
 
   // ── FIX-C4: Cursor rendering in surface-space coordinates ─────────────────
+  /** Update cursor. */
   function _updateCursor(peerId, data) {
     if (!data) return;
     _cursors[peerId] = { ...data, lastSeen: Date.now() };
@@ -638,12 +676,13 @@ const Sync = (function () {
     el.style.top     = data.y + 'px';
     el.style.display = 'flex';
     clearTimeout(el._hideTimer);
-    el._hideTimer = setTimeout(() => { if (el) el.style.display = 'none'; }, CURSOR_TTL);
+    el._hideTimer = setTimeout(/** Defer update cursor work until this scheduled callback. */ () => { if (el) el.style.display = 'none'; }, CURSOR_TTL);
   }
 
+  /** Clean up cursors. */
   function _cleanupCursors() {
     const now = Date.now();
-    Object.entries(_cursors).forEach(([peerId, c]) => {
+    Object.entries(_cursors).forEach(/** Apply el.parentNode.removeChild to this entry. */ ([peerId, c]) => {
       if (now - c.lastSeen > CURSOR_TTL + 500) {
         const el = _cursorEls[peerId];
         if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -654,6 +693,7 @@ const Sync = (function () {
   }
 
   // ── Message handler ───────────────────────────────────────────────────────
+  /** Handle message. */
   function _handleMessage(msg) {
     if (!msg || !msg.type) return;
     if (msg.peerId === _myPeerId) return;
@@ -714,24 +754,27 @@ const Sync = (function () {
   }
 
   // ── FIX-C1: State → delta patch accumulator ───────────────────────────────
+  /** Handle element changed. */
   function _onElementChanged(id) {
     if (_isMuted || !_active) return;
     if (id) _dirtyIds.add(id);
     _schedulePatch();
   }
 
+  /** Handle elements changed. */
   function _onElementsChanged() {
     if (_isMuted || !_active) return;
     // layerOrder / bulk path — only mark all when we have no targeted dirties yet
     if (!_dirtyIds.size) {
-      State.getLayerOrder().forEach(id => _dirtyIds.add(id));
+      State.getLayerOrder().forEach(/** Apply _dirtyIds.add to this entry. */ id => _dirtyIds.add(id));
     }
     _schedulePatch();
   }
 
+  /** Schedule patch. */
   function _schedulePatch() {
     clearTimeout(_debounceTimer);
-    _debounceTimer = setTimeout(() => {
+    _debounceTimer = setTimeout(/** Defer _buildDeltaPatch and _msg until this scheduled callback. */ () => {
       const patch = _buildDeltaPatch();
       if (!patch.updated.length && !patch.deleted.length) return;
       const msg = _msg(MSG_PATCH, patch);
@@ -746,13 +789,15 @@ const Sync = (function () {
   }
 
   // FIX-C5: Flush queued patches accumulated while offline
+  /** Flush offline queue. */
   function _flushOfflineQueue() {
     if (!_offlineQueue.length) return;
     console.log('[Sync] Flushing offline queue:', _offlineQueue.length, 'patches');
     const queue = _offlineQueue.splice(0);
-    queue.forEach(msg => _broadcast(msg));
+    queue.forEach(/** Apply _broadcast to this entry. */ msg => _broadcast(msg));
   }
 
+  /** Handle meta changed. */
   function _onMetaChanged() {
     if (_isMuted || !_active) return;
     _broadcast(_msg(MSG_META, {
@@ -772,14 +817,15 @@ const Sync = (function () {
   }
 
   // ── FIX-C4: Cursor broadcast in surface-space coords ──────────────────────
+  /** Initialize cursor broadcast. */
   function _initCursorBroadcast() {
     const viewport = document.getElementById('canvas-viewport');
     if (!viewport) return;
     let t = null;
-    viewport.addEventListener('mousemove', e => {
+    viewport.addEventListener('mousemove', /** Handle mousemove for viewport; run clearTimeout and setTimeout. */ e => {
       if (!_active) return;
       clearTimeout(t);
-      t = setTimeout(() => {
+      t = setTimeout(/** Defer document.getElementById and surface.getBoundingClientRect until this scheduled callback. */ () => {
         const surface = document.getElementById('canvas-surface');
         if (!surface) return;
         const rect  = surface.getBoundingClientRect();
@@ -794,15 +840,18 @@ const Sync = (function () {
   }
 
   // ── BroadcastChannel ──────────────────────────────────────────────────────
+  /** Initialize broadcast channel. */
   function _initBroadcastChannel() {
     if (!window.BroadcastChannel) return;
     _bc = new BroadcastChannel(BC_CHANNEL + '_' + _roomId);
-    _bc.onmessage = e => _handleMessage(e.data);
+    _bc.onmessage = /** Compute bc.onmessage. Returns the result of _handleMessage. */ e => _handleMessage(e.data);
   }
 
   // ── LocalStorage signaling ────────────────────────────────────────────────
+  /** Compute ls key. */
   function _lsKey() { return LS_SIGNAL_KEY + _roomId; }
 
+  /** Compute ls write. Updates browser storage. */
   function _lsWrite() {
     try {
       const data = JSON.parse(localStorage.getItem(_lsKey()) || '{}');
@@ -811,37 +860,39 @@ const Sync = (function () {
     } catch(e) {}
   }
 
+  /** Compute ls read remotes. Returns an array. Updates browser storage. */
   function _lsReadRemotes() {
     try {
       const data  = JSON.parse(localStorage.getItem(_lsKey()) || '{}');
       const now   = Date.now();
       const alive = {};
       let changed = false;
-      Object.entries(data).forEach(([id, ts]) => {
+      Object.entries(data).forEach(/** Update alive.id, changed from Object.entries. */ ([id, ts]) => {
         if (now - ts < LS_SIGNAL_TTL) { alive[id] = ts; }
         else { changed = true; }
       });
       if (changed) localStorage.setItem(_lsKey(), JSON.stringify(alive));
-      return Object.keys(alive).filter(id => id !== _myPeerId);
+      return Object.keys(alive).filter(/** Exclude matching id and my peer id. */ id => id !== _myPeerId);
     } catch(e) { return []; }
   }
 
+  /** Start ls signaling. */
   function _startLsSignaling() {
     _lsWrite();
-    _signalTimer = setInterval(() => {
+    _signalTimer = setInterval(/** Defer _lsWrite and _lsReadRemotes until this scheduled callback. */ () => {
       _lsWrite();
       if (!_peer || !_peer.open) return;
-      _lsReadRemotes().forEach(pid => { if (!_connections[pid]) _connectToPeer(pid); });
+      _lsReadRemotes().forEach(/** Apply _connectToPeer to this entry. */ pid => { if (!_connections[pid]) _connectToPeer(pid); });
     }, SIGNAL_POLL_MS);
 
-    window.addEventListener('storage', e => {
+    window.addEventListener('storage', /** Handle storage for window; run _lsKey and _lsReadRemotes. */ e => {
       if (e.key !== _lsKey() || !_peer || !_peer.open) return;
-      _lsReadRemotes().forEach(pid => { if (!_connections[pid]) _connectToPeer(pid); });
+      _lsReadRemotes().forEach(/** Apply _connectToPeer to this entry. */ pid => { if (!_connections[pid]) _connectToPeer(pid); });
     });
 
     // Remove self from the signal key immediately when the tab closes,
     // so remote peers don't see a ghost entry for up to LS_SIGNAL_TTL ms.
-    window.addEventListener('beforeunload', () => {
+    window.addEventListener('beforeunload', /** Handle beforeunload for window; run localStorage.getItem and _lsKey. Updates browser storage. */ () => {
       try {
         const data = JSON.parse(localStorage.getItem(_lsKey()) || '{}');
         delete data[_myPeerId];
@@ -855,6 +906,7 @@ const Sync = (function () {
   }
 
   // ── WebRTC / PeerJS ────────────────────────────────────────────────────────
+  /** Initialize web rtc. */
   async function _initWebRTC() {
     try { await _loadPeerJs(); }
     catch (e) {
@@ -869,6 +921,7 @@ const Sync = (function () {
 
     let brokerIdx = 0;
 
+    /** Compute try broker. */
     function _tryBroker() {
       if (brokerIdx >= PEERJS_BROKERS.length) {
         console.warn('[Sync] All brokers failed — BroadcastChannel / cloud relay only');
@@ -878,11 +931,11 @@ const Sync = (function () {
       const cfg = PEERJS_BROKERS[brokerIdx++];
       _peer = new Peer(peerId, _brokerPeerOptions(cfg));
 
-      const timeout = setTimeout(() => {
+      const timeout = setTimeout(/** Defer _peer.destroy and _tryBroker until this scheduled callback. */ () => {
         if (!_brokerOk) { _peer.destroy(); _tryBroker(); }
       }, 6000);
 
-      _peer.on('open', id => {
+      _peer.on('open', /** Handle open for _peer; run clearTimeout and _setCollabMode. */ id => {
         clearTimeout(timeout);
         _brokerOk = true;
         _setCollabMode('webrtc', 'Real-time P2P sync active');
@@ -893,9 +946,9 @@ const Sync = (function () {
         _flushOfflineQueue(); // FIX-C5
       });
 
-      _peer.on('connection', conn => _setupConnection(conn, false));
+      _peer.on('connection', /** Handle connection for _peer; run _setupConnection. */ conn => _setupConnection(conn, false));
 
-      _peer.on('error', err => {
+      _peer.on('error', /** Handle error for _peer; run clearTimeout and _peer.destroy. */ err => {
         // peer-unavailable means this browser is the only one in the room.
         if (err.type === 'peer-unavailable') return;
         console.warn('[Sync] Peer error:', err.type);
@@ -905,21 +958,23 @@ const Sync = (function () {
         if (_brokerOk) _setCollabMode('local', 'P2P connection error — retrying…');
       });
 
-      _peer.on('disconnected', () => {
+      _peer.on('disconnected', /** Handle disconnected for _peer; run _setCollabMode and setTimeout. */ () => {
         if (_brokerOk) _setCollabMode('local', 'P2P disconnected — reconnecting…');
-        setTimeout(() => { if (_peer && !_peer.destroyed) _peer.reconnect(); }, 3000);
+        setTimeout(/** Defer _peer.reconnect until this scheduled callback. */ () => { if (_peer && !_peer.destroyed) _peer.reconnect(); }, 3000);
       });
     }
 
     _tryBroker();
   }
 
+  /** Compute try connect to room. */
   function _tryConnectToRoom() {
     const anchorId = _roomId + '-anchor';
     if (_myPeerId !== anchorId) _connectToPeer(anchorId);
-    _lsReadRemotes().forEach(pid => _connectToPeer(pid));
+    _lsReadRemotes().forEach(/** Apply _connectToPeer to this entry. */ pid => _connectToPeer(pid));
   }
 
+  /** Compute connect to peer. */
   function _connectToPeer(pid) {
     if (!pid || _connections[pid] || pid === _myPeerId || !_peer) return;
     try {
@@ -931,8 +986,9 @@ const Sync = (function () {
   // FIX-C2: One-sided state exchange.
   //   isOutgoing = true  → joining peer: send presence + request canvas state
   //   isOutgoing = false → host peer: send presence only; respond to MSG_REQUEST_STATE
+  /** Compute setup connection. */
   function _setupConnection(conn, isOutgoing) {
-    conn.on('open', () => {
+    conn.on('open', /** Handle open for conn; run _sendTo and _msg. */ () => {
       _connections[conn.peer] = conn;
       console.log('[Sync] Connected to peer:', conn.peer, isOutgoing ? '(out)' : '(in)');
 
@@ -949,16 +1005,16 @@ const Sync = (function () {
       _flushOfflineQueue(); // FIX-C5
     });
 
-    conn.on('data', msg => _handleMessage(msg));
+    conn.on('data', /** Handle data for conn; run _handleMessage. */ msg => _handleMessage(msg));
 
-    conn.on('close', () => {
+    conn.on('close', /** Handle close for conn; run _removePresence. */ () => {
       const pid = conn.peer;
       delete _connections[pid];
       _removePresence(pid);
       console.log('[Sync] Peer disconnected:', pid);
     });
 
-    conn.on('error', err => {
+    conn.on('error', /** Handle error for conn; run _removePresence. */ err => {
       const pid = conn.peer;
       delete _connections[pid];
       _removePresence(pid);
@@ -967,6 +1023,7 @@ const Sync = (function () {
   }
 
   // ── State subscriptions ───────────────────────────────────────────────────
+  /** Subscribe to to state. */
   function _subscribeToState() {
     if (State.on) State.on('elementChanged', _onElementChanged);
     State.on('elements',    _onElementsChanged);
@@ -986,6 +1043,7 @@ const Sync = (function () {
   }
 
   // ── Share modal ───────────────────────────────────────────────────────────
+  /** Show share modal. */
   function _showShareModal() {
     const existing = document.getElementById('sync-share-modal');
     if (existing) { existing.remove(); return; }
@@ -1004,6 +1062,7 @@ const Sync = (function () {
       'max-height:90vh;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,0.25);' +
       'font-family:Inter,system-ui,sans-serif;padding:0;';
 
+    /** Compute el. Returns e. */
     function _el(tag, css, text) {
       const e = document.createElement(tag);
       if (css)  e.style.cssText = css;
@@ -1018,8 +1077,8 @@ const Sync = (function () {
     hdrL.appendChild(_el('p','font-size:12px;color:#6B7280;margin:0;','Share the link — changes sync live, peer-to-peer'));
     const closeBtn = _el('button','background:none;border:none;cursor:pointer;width:32px;height:32px;' +
       'border-radius:8px;display:flex;align-items:center;justify-content:center;color:#6B7280;font-size:20px;flex-shrink:0;','×');
-    closeBtn.addEventListener('mouseenter', () => { closeBtn.style.background = '#F3F4F6'; });
-    closeBtn.addEventListener('mouseleave', () => { closeBtn.style.background = ''; });
+    closeBtn.addEventListener('mouseenter', /** Handle mouseenter for closeBtn; update closeBtn.style.background. */ () => { closeBtn.style.background = '#F3F4F6'; });
+    closeBtn.addEventListener('mouseleave', /** Handle mouseleave for closeBtn; update closeBtn.style.background. */ () => { closeBtn.style.background = ''; });
     hdr.appendChild(hdrL); hdr.appendChild(closeBtn);
 
     // Copy link
@@ -1030,16 +1089,16 @@ const Sync = (function () {
     const urlInput = document.createElement('input');
     urlInput.readOnly = true; urlInput.value = url;
     urlInput.style.cssText = 'flex:1;background:none;border:none;outline:none;font-size:12px;color:#1E293B;font-family:monospace;cursor:text;min-width:0;';
-    urlInput.addEventListener('click', () => urlInput.select());
+    urlInput.addEventListener('click', /** Handle click for urlInput; run urlInput.select. */ () => urlInput.select());
     const copyBtn = _el('button','padding:8px 16px;background:#1A56DB;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;flex-shrink:0;','Copy link');
-    copyBtn.addEventListener('mouseenter', () => { copyBtn.style.background = '#1e40af'; });
-    copyBtn.addEventListener('mouseleave', () => { copyBtn.style.background = '#1A56DB'; });
-    copyBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText(url).then(() => {
+    copyBtn.addEventListener('mouseenter', /** Handle mouseenter for copyBtn; update copyBtn.style.background. */ () => { copyBtn.style.background = '#1e40af'; });
+    copyBtn.addEventListener('mouseleave', /** Handle mouseleave for copyBtn; update copyBtn.style.background. */ () => { copyBtn.style.background = '#1A56DB'; });
+    copyBtn.addEventListener('click', /** Handle click for copyBtn; run navigator.clipboard.writeText.then and navigator.clipboard.writeText. */ () => {
+      navigator.clipboard.writeText(url).then(/** Continue the show share modal workflow after completion. */ () => {
         copyBtn.textContent = '✓ Copied!'; copyBtn.style.background = '#059669';
-        setTimeout(() => { copyBtn.textContent = 'Copy link'; copyBtn.style.background = '#1A56DB'; }, 2000);
+        setTimeout(/** Defer show share modal work until this scheduled callback. */ () => { copyBtn.textContent = 'Copy link'; copyBtn.style.background = '#1A56DB'; }, 2000);
         if (typeof UI !== 'undefined') UI.showToast('Link copied! Share it to invite collaborators.');
-      }, () => { urlInput.select(); document.execCommand('copy'); });
+      }, /** Continue the show share modal workflow after completion. */ () => { urlInput.select(); document.execCommand('copy'); });
     });
     linkRow.appendChild(urlInput); linkRow.appendChild(copyBtn);
     linkInner.appendChild(linkRow);
@@ -1062,6 +1121,7 @@ const Sync = (function () {
       `${peerCount + 1} ${peerCount === 0 ? 'person' : 'people'} in this session`));
     const peerList = _el('div','background:#F9FAFB;border:1px solid #E5E7EB;border-radius:10px;padding:0 12px;');
 
+    /** Compute peer row. Returns row. */
     function _peerRow(p, isMe, first) {
       const row = _el('div',`display:flex;align-items:center;gap:10px;padding:8px 0;${first ? '' : 'border-top:1px solid #F3F4F6;'}`);
       const av  = _el('div',`width:32px;height:32px;border-radius:50%;background:${p.color};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;`, p.initials);
@@ -1078,7 +1138,7 @@ const Sync = (function () {
     }
 
     peerList.appendChild(_peerRow(me, true, true));
-    Object.values(_presence).forEach(p => peerList.appendChild(_peerRow(p, false, false)));
+    Object.values(_presence).forEach(/** Apply peerList.appendChild and _peerRow to this entry. */ p => peerList.appendChild(_peerRow(p, false, false)));
     whoSec.appendChild(peerList);
 
     // Your name
@@ -1088,10 +1148,10 @@ const Sync = (function () {
     const nameInput = document.createElement('input');
     nameInput.type = 'text'; nameInput.value = _myName; nameInput.placeholder = 'Enter your name';
     nameInput.style.cssText = 'flex:1;padding:9px 12px;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#374151;outline:none;background:#fff;';
-    nameInput.addEventListener('focus', () => { nameInput.style.borderColor = '#1A56DB'; });
-    nameInput.addEventListener('blur',  () => { nameInput.style.borderColor = '#E5E7EB'; });
+    nameInput.addEventListener('focus', /** Handle focus for nameInput; update nameInput.style.borderColor. */ () => { nameInput.style.borderColor = '#1A56DB'; });
+    nameInput.addEventListener('blur',  /** Handle blur for nameInput; update nameInput.style.borderColor. */ () => { nameInput.style.borderColor = '#E5E7EB'; });
     const nameSave = _el('button','padding:9px 16px;background:#F3F4F6;color:#374151;border:1px solid #E5E7EB;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;','Update');
-    nameSave.addEventListener('click', () => {
+    nameSave.addEventListener('click', /** Handle click for nameSave; run setMyName and UI.showToast. */ () => {
       const n = nameInput.value.trim();
       if (!n) return;
       setMyName(n);
@@ -1109,11 +1169,12 @@ const Sync = (function () {
     modal.appendChild(card);
     document.body.appendChild(modal);
 
-    closeBtn.addEventListener('click', () => modal.remove());
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+    closeBtn.addEventListener('click', /** Handle click for closeBtn; run modal.remove. */ () => modal.remove());
+    modal.addEventListener('click', /** Handle click for modal; run modal.remove. */ e => { if (e.target === modal) modal.remove(); });
   }
 
   // ── Public API ────────────────────────────────────────────────────────────
+  /** Initialize the supplied value. */
   async function init() {
     _roomId   = _roomFromHash() || _genRoomId();
     _setHash(_roomId);
@@ -1130,7 +1191,7 @@ const Sync = (function () {
     _initCloudRelay();
 
     _wireP2pRetry();
-    _initWebRTC().catch(e => console.warn('[Sync] WebRTC init error:', e));
+    _initWebRTC().catch(/** Handle a rejected init operation. */ e => console.warn('[Sync] WebRTC init error:', e));
 
     setInterval(_cleanupCursors, 2000);
     _active = true;
@@ -1139,11 +1200,12 @@ const Sync = (function () {
     _renderPresenceStack();
     if (!_cloudActive) _setCollabMode('local', 'Same-browser tab sync — opening #room= URL in another tab shares edits');
 
-    setTimeout(() => _broadcast(_msg(MSG_PRESENCE, _myPresence())), 100);
+    setTimeout(/** Defer _broadcast and _msg until this scheduled callback. */ () => _broadcast(_msg(MSG_PRESENCE, _myPresence())), 100);
 
     console.log('[Sync] Ready. Room:', _roomId, '| Name:', _myName);
   }
 
+  /** Set my name. */
   function setMyName(n) {
     _myName = n;
     _saveMyName(n);
@@ -1151,19 +1213,25 @@ const Sync = (function () {
     _renderPresenceStack();
   }
 
+  /** Read my name. Returns my name. */
   function getMyName() { return _myName; }
 
+  /** Read room. Returns room id. */
   function getRoom()      { return _roomId; }
+  /** Read peer count. Returns length from Object.keys. */
   function getPeerCount() { return Object.keys(_presence).length; }
+  /** Check whether active. Returns active. */
   function isActive()     { return _active; }
+  /** Read presence. Returns an object containing me, peers. */
   function getPresence()  { return { me: _myPresence(), peers: Object.values(_presence) }; }
 
+  /** Push full state. */
   function pushFullState() {
     if (!_active) return;
     _broadcast(_msg(MSG_FULL, _buildFullState()));
   }
 
-  return { init, getRoom, getPeerCount, isActive, isMuted: () => _isMuted, getPresence, getCollabMode, retryP2P, pushFullState, setMyName, getMyName, showShareModal: _showShareModal, _forceApplyPatch };
+  return { init, getRoom, getPeerCount, isActive, isMuted: /** Check whether muted. Returns is muted. */ () => _isMuted, getPresence, getCollabMode, retryP2P, pushFullState, setMyName, getMyName, showShareModal: _showShareModal, _forceApplyPatch };
 
 })();
 

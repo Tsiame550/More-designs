@@ -1,7 +1,8 @@
 /** plan-gate-client.js — Client-side plan feature checks */
-const PlanGate = (function () {
+const PlanGate = (/** Initialize the plan gate client module in its private scope. */ function () {
   let _cache = null;
 
+  /** Load the supplied value. Returns cache. Performs a network request. */
   async function load() {
     if (_cache) return _cache;
     const token = localStorage.getItem('more_api_token');
@@ -15,6 +16,7 @@ const PlanGate = (function () {
 
   let _aiReady = null;
 
+  /** Compute free ai ready. Returns ai ready. Performs a network request. */
   async function freeAiReady() {
     if (_aiReady !== null) return _aiReady;
     try {
@@ -32,6 +34,7 @@ const PlanGate = (function () {
     return _aiReady;
   }
 
+  /** Check whether. */
   async function can(feature) {
     const s = await load();
     if (s.billing_disabled) return true;
@@ -39,6 +42,7 @@ const PlanGate = (function () {
     return !!(s.feature_flags && s.feature_flags[feature]);
   }
 
+  /** Require feature and on denied. */
   async function require(feature, onDenied) {
     const ok = await can(feature);
     if (!ok) {
@@ -55,6 +59,7 @@ const PlanGate = (function () {
     return true;
   }
 
+  /** Compute invalidate. */
   function invalidate() { _cache = null; }
 
   return { load, can, require, invalidate };

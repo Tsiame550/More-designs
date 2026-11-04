@@ -18,11 +18,11 @@
  *   zero JS handler anywhere. Added full dropdown menus with real actions.
  */
 
-const UI = (function () {
+const UI = (/** Initialize the ui module in its private scope. */ function () {
   // Lazy getters for sibling modules (to avoid redeclaration errors in concatenated bundle)
   let State, Canvas, Panel, Sync, AI, Pages, Topbar;
   
-  const _initModules = () => {
+  const _initModules = /** Initialize modules. */ () => {
     if (!State) {
       State = globalThis.State;
       Canvas = globalThis.Canvas;
@@ -42,6 +42,7 @@ const UI = (function () {
   let toastHideTimer = null;
   let toastRaf = 0;
 
+  /** Show toast. */
   function showToast(message, durationOrOpts) {
     _initModules();
     if (!toastEl) return;
@@ -67,7 +68,7 @@ const UI = (function () {
     if (toastRaf) cancelAnimationFrame(toastRaf);
 
     // Paint after the current click/edit work so the UI stays interactive.
-    toastRaf = requestAnimationFrame(function () {
+    toastRaf = requestAnimationFrame(/** Defer toastEl.classList.toggle and toastEl.classList.remove until this scheduled callback. */ function () {
       toastRaf = 0;
       toastEl.textContent = text;
       toastEl.classList.toggle('toast-error', isError);
@@ -78,9 +79,9 @@ const UI = (function () {
       void toastEl.offsetWidth;
       toastEl.classList.add('is-on');
 
-      toastTimer = setTimeout(function () {
+      toastTimer = setTimeout(/** Defer toastEl.classList.remove and setTimeout until this scheduled callback. */ function () {
         toastEl.classList.remove('is-on');
-        toastHideTimer = setTimeout(function () {
+        toastHideTimer = setTimeout(/** Defer toastEl.classList.add until this scheduled callback. */ function () {
           toastEl.classList.add('hidden');
           toastEl.style.contentVisibility = 'hidden';
         }, 180);
@@ -91,6 +92,7 @@ const UI = (function () {
   // ── Export modal ─────────────────────────────
   const exportModal = document.getElementById('export-modal');
 
+  /** Open export modal. */
   function openExportModal() {
     if (exportModal) {
       exportModal.classList.remove('hidden');
@@ -98,6 +100,7 @@ const UI = (function () {
     }
   }
 
+  /** Close export modal. */
   function closeExportModal() {
     if (exportModal) exportModal.classList.add('hidden');
   }
@@ -105,11 +108,12 @@ const UI = (function () {
   // ── PNG Export ───────────────────────────────
   // Renders the canvas elements to a real PNG bitmap via an offscreen canvas.
   // No external libraries needed — pure Canvas 2D API.
+  /** Export png. */
   function exportPNG(scale) {
     scale = scale || 2; // 2× for retina
     const elements   = State.peekElements();
     const layerOrder = State.getLayerOrder();
-    const ids        = layerOrder.filter(id => elements[id] && elements[id].visible !== false);
+    const ids        = layerOrder.filter(/** Select elements.id and exclude elements.id.visible against false. */ id => elements[id] && elements[id].visible !== false);
     if (!ids.length) { showToast('No visible elements to export'); return; }
 
     const fw = State.get('frameWidth')  || 1440;
@@ -124,13 +128,14 @@ const UI = (function () {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, fw, fh);
 
+    /** Compute hex to rgba. */
     function _hexToRgba(color, opacity) {
       if (!color || color === 'transparent') return `rgba(0,0,0,0)`;
       // Handle rgba() strings
       if (color.startsWith('rgba') || color.startsWith('rgb')) return color;
       // Hex
       let hex = color.replace('#', '');
-      if (hex.length === 3) hex = hex.split('').map(c=>c+c).join('');
+      if (hex.length === 3) hex = hex.split('').map(/** Combine c and c. */ c=>c+c).join('');
       const r = parseInt(hex.slice(0,2),16);
       const g = parseInt(hex.slice(2,4),16);
       const b = parseInt(hex.slice(4,6),16);
@@ -139,6 +144,7 @@ const UI = (function () {
 
     // Returns a Canvas fillStyle — either a solid colour string or a
     // CanvasGradient for linear/radial gradient elements.
+    /** Create fill style. Returns the result of _hexToRgba. */
     function _makeFillStyle(ctx, el) {
       if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
         const angleRad = ((el.gradient.angle || 90) - 90) * Math.PI / 180;
@@ -150,20 +156,21 @@ const UI = (function () {
           cx - cos * len, cy - sin * len,
           cx + cos * len, cy + sin * len
         );
-        el.gradient.stops.forEach(s => grd.addColorStop(s.position / 100, s.color));
+        el.gradient.stops.forEach(/** Apply grd.addColorStop to this entry. */ s => grd.addColorStop(s.position / 100, s.color));
         return grd;
       }
       if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
         const cx = el.x + el.width / 2, cy = el.y + el.height / 2;
         const r  = Math.max(el.width, el.height) / 2;
         const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-        el.gradient.stops.forEach(s => grd.addColorStop(s.position / 100, s.color));
+        el.gradient.stops.forEach(/** Apply grd.addColorStop to this entry. */ s => grd.addColorStop(s.position / 100, s.color));
         return grd;
       }
       if (!el.fill || el.fill === 'transparent') return null;
       return _hexToRgba(el.fill);
     }
 
+    /** Draw el. */
     function _drawEl(el) {
       ctx.save();
       ctx.globalAlpha = (el.opacity ?? 100) / 100;
@@ -186,6 +193,7 @@ const UI = (function () {
 
       const r = el.borderRadius || 0;
 
+      /** Compute round rect. */
       function _roundRect(x, y, w, h, radius) {
         const rad = Math.min(radius, w/2, h/2);
         ctx.beginPath();
@@ -225,7 +233,7 @@ const UI = (function () {
         const words     = (el.text || 'Text').split(' ');
         const lineH     = (el.fontSize || 14) * (el.lineHeight || 1.5);
         let   line      = '', ty = el.y + pad;
-        words.forEach(w => {
+        words.forEach(/** Update line, ty from words. */ w => {
           const test = line ? line + ' ' + w : w;
           if (ctx.measureText(test).width > el.width - pad * 2 && line) {
             ctx.fillText(line, tx, ty);
@@ -236,7 +244,7 @@ const UI = (function () {
       } else if (el.type === 'pen') {
         if (!el.points || el.points.length < 2) { ctx.restore(); return; }
         ctx.beginPath();
-        el.points.forEach((p, i) => {
+        el.points.forEach(/** Apply ctx.moveTo and ctx.lineTo to this entry. */ (p, i) => {
           if (i === 0) { ctx.moveTo(p.x, p.y); return; }
           const prev = el.points[i - 1];
           const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
@@ -263,14 +271,14 @@ const UI = (function () {
         // Images: must be loaded before drawing. Collect a Promise and resolve
         // it once the Image fires onload. We'll await all promises before toBlob.
         const img = new Image();
-        const p = new Promise(resolve => {
+        const p = new Promise(/** Connect completion and rejection for the draw el promise. */ resolve => {
           img.onload  = resolve;
           img.onerror = resolve; // don't stall the export on a broken image
           img.src = el.src;
           // If already cached/decoded, onload fires synchronously — still resolves.
         });
         _imagePromises.push(p);
-        _imageDrawCalls.push(() => {
+        _imageDrawCalls.push(/** Complete _imageDrawCalls.push; run _roundRect and ctx.clip. */ () => {
           _roundRect(el.x, el.y, el.width, el.height, r);
           ctx.clip();
           ctx.drawImage(img, el.x, el.y, el.width, el.height);
@@ -313,22 +321,23 @@ const UI = (function () {
     const _imageDrawCalls = [];
 
     // Recursively draw an element and all its children (groups, frames)
+    /** Draw el tree. */
     function _drawElTree(el) {
       if (!el || el.visible === false) return;
       _drawEl(el);
       // Recurse into group/frame children
       if ((el.type === 'group' || el.type === 'frame') && Array.isArray(el.children)) {
-        el.children.forEach(child => _drawElTree(child));
+        el.children.forEach(/** Apply _drawElTree to this entry. */ child => _drawElTree(child));
       }
     }
 
-    ids.forEach(id => _drawElTree(elements[id]));
+    ids.forEach(/** Apply _drawElTree to this entry. */ id => _drawElTree(elements[id]));
 
     // Wait for all images to load, then draw them in order, then export.
-    Promise.all(_imagePromises).then(() => {
-      _imageDrawCalls.forEach(fn => { ctx.save(); fn(); ctx.restore(); });
+    Promise.all(_imagePromises).then(/** Continue the export png workflow after completion. */ () => {
+      _imageDrawCalls.forEach(/** Apply ctx.save and fn to this entry. */ fn => { ctx.save(); fn(); ctx.restore(); });
 
-        cvs.toBlob(blob => {
+        cvs.toBlob(/** Complete cvs.toBlob; run URL.createObjectURL and document.createElement. */ blob => {
         const url = URL.createObjectURL(blob);
         const a   = Object.assign(document.createElement('a'), {
           href: url,
@@ -343,23 +352,24 @@ const UI = (function () {
 
   // ── SVG Export ───────────────────────────────
   // Serializes the canvas to a clean SVG file.
+  /** Export svg. */
   function exportSVG() {
     const elements   = State.peekElements();
     const layerOrder = State.getLayerOrder();
-    const ids        = layerOrder.filter(id => elements[id] && elements[id].visible !== false);
+    const ids        = layerOrder.filter(/** Select elements.id and exclude elements.id.visible against false. */ id => elements[id] && elements[id].visible !== false);
     if (!ids.length) { showToast('No visible elements to export'); return; }
 
     const fw = State.get('frameWidth')  || 1440;
     const fh = State.get('frameHeight') || 900;
 
     const defs = [];
-    const nodes = ids.map(id => {
+    const nodes = ids.map(/** Build the formatted text. */ id => {
       const el = elements[id];
       const op = (el.opacity ?? 100) / 100;
       const r  = el.borderRadius || 0;
       const rot = el.rotation ? ` transform="rotate(${el.rotation} ${el.x + el.width/2} ${el.y + el.height/2})"` : '';
       const shadow = (el.shadow && el.shadow.blur)
-        ? (() => {
+        ? (/** Initialize the local exportSVG subtask immediately. */ () => {
             const fid = `shd-${id}`;
             defs.push(`<filter id="${fid}" x="-50%" y="-50%" width="200%" height="200%">
     <feDropShadow dx="${el.shadow.x}" dy="${el.shadow.y}" stdDeviation="${el.shadow.blur/2}" flood-color="${el.shadow.color || 'rgba(0,0,0,0.1)'}"/>
@@ -382,11 +392,11 @@ const UI = (function () {
           const y1 = Math.round((0.5 - sin * 0.5) * 100);
           const x2 = Math.round((0.5 + cos * 0.5) * 100);
           const y2 = Math.round((0.5 + sin * 0.5) * 100);
-          const stops = el.gradient.stops.map(s =>
+          const stops = el.gradient.stops.map(/** Build the formatted text. */ s =>
             `<stop offset="${s.position}%" stop-color="${s.color}"/>`).join('');
           defs.push(`<linearGradient id="${gid}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`);
         } else {
-          const stops = el.gradient.stops.map(s =>
+          const stops = el.gradient.stops.map(/** Build the formatted text. */ s =>
             `<stop offset="${s.position}%" stop-color="${s.color}"/>`).join('');
           defs.push(`<radialGradient id="${gid}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`);
         }
@@ -404,7 +414,7 @@ const UI = (function () {
         case 'pen':
           if (!el.points || el.points.length < 2) return '';
           { let d = '';
-            el.points.forEach((p, i) => {
+            el.points.forEach(/** Update d from el.points. */ (p, i) => {
               if (i === 0) { d += `M${p.x},${p.y}`; return; }
               const prev = el.points[i - 1];
               const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
@@ -469,6 +479,7 @@ const UI = (function () {
     },
   };
 
+  /** Download file. */
   function _downloadFile(content, filename) {
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
@@ -481,6 +492,7 @@ const UI = (function () {
     URL.revokeObjectURL(url);
   }
 
+  /** Read export filename. Returns an object containing name, ext. */
   function _getExportFilename(baseFile, lang) {
     const cssFormat = document.querySelector('input[name="css-format"]:checked')?.value || 'vanilla';
     const name = (baseFile || 'more-export').replace(/\.sv$/, '');
@@ -490,14 +502,16 @@ const UI = (function () {
     return { name, ext: EXPORT_CONFIG.extMap[lang] || 'txt' };
   }
 
+  /** Read code language. Returns label from EXPORT_CONFIG.langMap. */
   function _getCodeLanguage(label, cssFormat) {
     if (label === 'css file') return cssFormat === 'tailwind' ? 'tailwind' : cssFormat === 'modules' ? 'modules' : 'css';
     return EXPORT_CONFIG.langMap[label];
   }
 
+  /** Handle export confirm. */
   function handleExportConfirm() {
     const checked = [...document.querySelectorAll('.export-img-chk:checked')]
-      .map(cb => (cb.dataset.exportImg || '').toLowerCase());
+      .map(/** Convert to lower case. */ cb => (cb.dataset.exportImg || '').toLowerCase());
 
     if (!checked.length) {
       showToast('Select at least one image format');
@@ -505,7 +519,7 @@ const UI = (function () {
     }
 
     let did = false;
-    Object.entries(EXPORT_CONFIG.imageMap).forEach(([label, scale]) => {
+    Object.entries(EXPORT_CONFIG.imageMap).forEach(/** Update did from Object.entries. */ ([label, scale]) => {
       if (checked.includes(label)) { exportPNG(scale); did = true; }
     });
     if (checked.includes('svg')) { exportSVG(); did = true; }
@@ -513,23 +527,24 @@ const UI = (function () {
   }
 
   // ── File chip ─────────────────────────────────
+  /** Initialize file chip. */
   function initFileChip() {
     const nameEl = document.getElementById('file-name');
     const dotEl  = document.getElementById('file-dot');
     if (!nameEl) return;
 
-    nameEl.addEventListener('blur', function () {
+    nameEl.addEventListener('blur', /** Handle blur for nameEl; update this.textContent. */ function () {
       const v = this.textContent.trim();
       this.textContent = v || 'Untitled Project';
       State.set('fileName', this.textContent.trim());
       // Manual rename — stop treating the title as auto-from-template
       if (State.set) State.set('fileNameFromTemplate', null);
     });
-    nameEl.addEventListener('keydown', function (e) {
+    nameEl.addEventListener('keydown', /** Handle keydown for nameEl; run e.preventDefault and this.blur. */ function (e) {
       if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
     });
 
-    State.on('isDirty', dirty => {
+    State.on('isDirty', /** Handle isDirty for State; run dotEl.classList.toggle and document.getElementById. */ dirty => {
       if (dotEl) {
         dotEl.classList.toggle('unsaved', dirty);
         dotEl.classList.toggle('saved',   !dirty);
@@ -540,6 +555,7 @@ const UI = (function () {
   }
 
   // ── Feedback modal ────────────────────────────
+  /** Open feedback modal. */
   function openFeedbackModal() {
     if (document.getElementById('feedback-modal')) return;
 
@@ -588,9 +604,9 @@ const UI = (function () {
     document.body.appendChild(overlay);
 
     // Type toggle highlight
-    overlay.querySelectorAll('.fb-type-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        overlay.querySelectorAll('.fb-type-btn').forEach(b => {
+    overlay.querySelectorAll('.fb-type-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run overlay.querySelectorAll. */ () => {
+        overlay.querySelectorAll('.fb-type-btn').forEach(/** Update b.style.background, b.style.borderColor from overlay.querySelectorAll. */ b => {
           b.style.background = 'none';
           b.style.borderColor = 'var(--color-border,#E5E7EB)';
         });
@@ -599,19 +615,19 @@ const UI = (function () {
       });
     });
 
-    const close = () => overlay.remove();
+    const close = /** Close the supplied value. Returns the result of overlay.remove. */ () => overlay.remove();
     document.getElementById('feedback-close') .addEventListener('click', close);
     document.getElementById('feedback-cancel').addEventListener('click', close);
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ e => { if (e.target === overlay) close(); });
 
-    document.getElementById('feedback-submit').addEventListener('click', () => {
+    document.getElementById('feedback-submit').addEventListener('click', /** Handle click for document.getElementById; run overlay.querySelector and document.getElementById. */ () => {
       const type = (overlay.querySelector('.fb-type-btn[style*="accent-light"]') ||
                     overlay.querySelector('.fb-type-btn.active') ||
                     overlay.querySelector('.fb-type-btn'))?.dataset.type || 'other';
       const text = document.getElementById('feedback-text').value.trim();
       if (!text) {
         document.getElementById('feedback-text').style.borderColor = '#EF4444';
-        setTimeout(() => { document.getElementById('feedback-text').style.borderColor = ''; }, 1200);
+        setTimeout(/** Defer document.getElementById until this scheduled callback. */ () => { document.getElementById('feedback-text').style.borderColor = ''; }, 1200);
         return;
       }
       // Build mailto as a lightweight no-backend fallback
@@ -624,6 +640,7 @@ const UI = (function () {
   }
 
   // ── Share ─────────────────────────────────────
+  /** Handle share. */
   function handleShare() {
     // Always delegate to Sync modal — it shows room ID, peer list,
     // name editor, and copy link. Works locally and on hosted deployments.
@@ -637,8 +654,8 @@ const UI = (function () {
     const url  = window.location.href;
     if (room) {
       navigator.clipboard.writeText(url).then(
-        () => showToast('Room link copied: ' + room[1]),
-        () => MoreDialog.prompt('Copy invite link:', url, { copy: true })
+        /** Show toast. */ () => showToast('Room link copied: ' + room[1]),
+        /** Prompt for the supplied value. */ () => MoreDialog.prompt('Copy invite link:', url, { copy: true })
       );
     } else {
       showToast('Starting session... try again in a moment');
@@ -649,6 +666,7 @@ const UI = (function () {
   // Opens the LCR pane (right-side slide-in with "LIVE PREVIEW", viewport
   // controls and "Open in browser").  Falls back to a modal overlay when
   // CanvasPreview is not available (e.g. lightweight embed contexts).
+  /** Handle preview. */
   function handlePreview() {
     // ── Primary path: delegate to the LCR pane ──────────────────────────
     // CanvasPreview is defined in canvas-preview.js and exposes setMode().
@@ -671,7 +689,7 @@ const UI = (function () {
     const fw = State.get('frameWidth')  || 1440;
     const fh = State.get('frameHeight') || 900;
 
-    const ids = layerOrder.filter(id => {
+    const ids = layerOrder.filter(/** Reuse el and exclude el.visible against false and exclude el. group child. */ id => {
       const el = elements[id];
       return el && el.visible !== false && !el._groupChild;
     });
@@ -687,11 +705,11 @@ const UI = (function () {
     clone.style.margin = '0';
     clone.style.boxSizing = 'border-box';
 
-    clone.querySelectorAll('.sel-handle, .sel-label').forEach(n => n.remove());
-    clone.querySelectorAll('.selected').forEach(n => n.classList.remove('selected'));
+    clone.querySelectorAll('.sel-handle, .sel-label').forEach(/** Apply n.remove to this entry. */ n => n.remove());
+    clone.querySelectorAll('.selected').forEach(/** Apply n.classList.remove to this entry. */ n => n.classList.remove('selected'));
 
     // Wire up proto links inside the cloned preview frame.
-    const getPreviewHref = link => {
+    const getPreviewHref = /** Read preview href. */ link => {
       if (!link || !link.action) return null;
       switch (link.action) {
         case 'url':           return link.url || null;
@@ -703,7 +721,7 @@ const UI = (function () {
       }
     };
 
-    layerOrder.forEach(id => {
+    layerOrder.forEach(/** Update a.href, a.style.cssText, a.target from layerOrder. */ id => {
       const link = State.getProtoLinksFrom?.(id)?.[0];
       if (!link?.action) return;
       const target = clone.querySelector(`[data-element-id="${id}"]`);
@@ -759,7 +777,7 @@ const UI = (function () {
     lbl.style.cssText = 'min-width:42px;text-align:center;font-variant-numeric:tabular-nums;';
     lbl.textContent = '100%';
 
-    const mkBtn = (text, title) => {
+    const mkBtn = /** Compute mk btn. Returns b. */ (text, title) => {
       const b = document.createElement('button');
       b.textContent = text; b.title = title;
       b.style.cssText = `
@@ -767,8 +785,8 @@ const UI = (function () {
         border-radius:var(--radius-sm);color:var(--text-secondary);
         cursor:pointer;font-size:11px;padding:3px 8px;font-family:inherit;
       `;
-      b.onmouseenter = () => b.style.background = 'var(--surface-hover)';
-      b.onmouseleave = () => b.style.background = 'var(--surface-raised)';
+      b.onmouseenter = /** Compute b.onmouseenter. */ () => b.style.background = 'var(--surface-hover)';
+      b.onmouseleave = /** Compute b.onmouseleave. */ () => b.style.background = 'var(--surface-raised)';
       return b;
     };
 
@@ -795,25 +813,25 @@ const UI = (function () {
     overlay.append(bar, scaler);
     document.body.appendChild(overlay);
 
-    const setZ = async t => { scaler.style.transform = `scale(${t})`; lbl.textContent = Math.round(t * 100) + '%'; };
-    const fitZ = () => {
+    const setZ = /** Set z. */ async t => { scaler.style.transform = `scale(${t})`; lbl.textContent = Math.round(t * 100) + '%'; };
+    const fitZ = /** Compute fit z. */ () => {
       const avW = window.innerWidth  * 0.9;
       const avH = window.innerHeight * 0.85 - 44;
       const z = Math.min(avW / fw, avH / fh, 1);
-      const closest = zoomLevels.reduce((a, b) => Math.abs(b - z) < Math.abs(a - z) ? b : a);
+      const closest = zoomLevels.reduce(/** Reuse b or reuse a. */ (a, b) => Math.abs(b - z) < Math.abs(a - z) ? b : a);
       zi = zoomLevels.indexOf(closest);
       setZ(closest);
     };
 
-    btnOut.onclick = () => { if (zi > 0) setZ(zoomLevels[--zi]); };
-    btnIn.onclick  = () => { if (zi < zoomLevels.length - 1) setZ(zoomLevels[++zi]); };
+    btnOut.onclick = /** Compute btn out.onclick. */ () => { if (zi > 0) setZ(zoomLevels[--zi]); };
+    btnIn.onclick  = /** Compute btn in.onclick. */ () => { if (zi < zoomLevels.length - 1) setZ(zoomLevels[++zi]); };
     btnFit.onclick = fitZ;
 
-    const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+    const close = /** Close the supplied value. */ () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
     btnClose.onclick = close;
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ e => { if (e.target === overlay) close(); });
 
-    const onKey = async e => {
+    const onKey = /** Handle key. */ async e => {
       if (e.key === 'Escape') { close(); return; }
       if (e.ctrlKey || e.metaKey) {
         if (e.key === '=' || e.key === '+') { e.preventDefault(); if (zi < zoomLevels.length - 1) setZ(zoomLevels[++zi]); }
@@ -826,6 +844,7 @@ const UI = (function () {
     fitZ();
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(str) {
     return String(str || '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -840,102 +859,103 @@ const UI = (function () {
 
   const MENU_DEFS = {
     file: [
-      { label: 'New file',           shortcut: 'Ctrl+N',       action: () => _newFile()        },
-      { label: 'Open…',              shortcut: 'Ctrl+O',       action: () => _openFile()       },
-      { label: 'Save',               shortcut: 'Ctrl+S',       action: () => _saveFile()       },
-      { label: 'Save as .sv…',       shortcut: 'Ctrl+Shift+S', action: () => _saveAsFile()     },
+      { label: 'New file',           shortcut: 'Ctrl+N',       action: /** Compute action. Returns the result of _newFile. */ () => _newFile()        },
+      { label: 'Open…',              shortcut: 'Ctrl+O',       action: /** Compute action. Returns the result of _openFile. */ () => _openFile()       },
+      { label: 'Save',               shortcut: 'Ctrl+S',       action: /** Compute action. Returns the result of _saveFile. */ () => _saveFile()       },
+      { label: 'Save as .sv…',       shortcut: 'Ctrl+Shift+S', action: /** Compute action. Returns the result of _saveAsFile. */ () => _saveAsFile()     },
       { sep: true },
-      { label: 'Export project…',    shortcut: 'Ctrl+E',       action: () => openExportModal() },
-      { label: 'Preview',            shortcut: 'Ctrl+Shift+P', action: () => handlePreview()   },
+      { label: 'Export project…',    shortcut: 'Ctrl+E',       action: /** Compute action. Returns the result of openExportModal. */ () => openExportModal() },
+      { label: 'Preview',            shortcut: 'Ctrl+Shift+P', action: /** Compute action. Returns the result of handlePreview. */ () => handlePreview()   },
       { sep: true },
-      { label: 'Command palette…',   shortcut: 'Ctrl+K',       action: () => (typeof CanvasFeatures !== 'undefined') ? CanvasFeatures.openCommandPalette() : showToast('Command palette not available') },
-      { label: 'Import HTML…',       shortcut: '',             action: () => CanvasFeatures?.importHtmlFile?.() },
-      { label: 'Import Figma JSON…', shortcut: '',             action: () => CanvasFeatures?.importFigmaFile?.() },
-      { label: 'Import tokens…',     shortcut: '',             action: () => CanvasFeatures?.importTokensFile?.() },
+      { label: 'Command palette…',   shortcut: 'Ctrl+K',       action: /** Compute action. Returns the value selected by the condition. */ () => (typeof CanvasFeatures !== 'undefined') ? CanvasFeatures.openCommandPalette() : showToast('Command palette not available') },
+      { label: 'Import HTML…',       shortcut: '',             action: /** Compute action. Returns the result of CanvasFeatures.importHtmlFile. */ () => CanvasFeatures?.importHtmlFile?.() },
+      { label: 'Import Figma JSON…', shortcut: '',             action: /** Compute action. Returns the result of CanvasFeatures.importFigmaFile. */ () => CanvasFeatures?.importFigmaFile?.() },
+      { label: 'Import tokens…',     shortcut: '',             action: /** Compute action. Returns the result of CanvasFeatures.importTokensFile. */ () => CanvasFeatures?.importTokensFile?.() },
       { sep: true },
-      { label: 'Share link',         shortcut: '',             action: () => handleShare()     },
-      { label: 'Add to Library…',    shortcut: '',             action: () => {
+      { label: 'Share link',         shortcut: '',             action: /** Compute action. Returns the result of handleShare. */ () => handleShare()     },
+      { label: 'Add to Library…',    shortcut: '',             action: /** Compute action. */ () => {
         if (window.LibraryPublish) window.LibraryPublish.open();
         else showToast('Library publish is not available');
       }},
     ],
     edit: [
-      { label: 'Undo',               shortcut: 'Ctrl+Z',       action: () => { if (State.undo()) showToast('Undo'); }  },
-      { label: 'Redo',               shortcut: 'Ctrl+Shift+Z', action: () => { if (State.redo()) showToast('Redo'); } },
+      { label: 'Undo',               shortcut: 'Ctrl+Z',       action: /** Compute action. */ () => { if (State.undo()) showToast('Undo'); }  },
+      { label: 'Redo',               shortcut: 'Ctrl+Shift+Z', action: /** Compute action. */ () => { if (State.redo()) showToast('Redo'); } },
       { sep: true },
-      { label: 'Copy',               shortcut: 'Ctrl+C',       action: () => _editCopy()       },
-      { label: 'Paste',              shortcut: 'Ctrl+V',       action: () => _editPaste()      },
-      { label: 'Duplicate',          shortcut: 'Ctrl+D',       action: () => _editDuplicate()  },
+      { label: 'Copy',               shortcut: 'Ctrl+C',       action: /** Compute action. Returns the result of _editCopy. */ () => _editCopy()       },
+      { label: 'Paste',              shortcut: 'Ctrl+V',       action: /** Compute action. Returns the result of _editPaste. */ () => _editPaste()      },
+      { label: 'Duplicate',          shortcut: 'Ctrl+D',       action: /** Compute action. Returns the result of _editDuplicate. */ () => _editDuplicate()  },
       { sep: true },
-      { label: 'Find…',              shortcut: 'Ctrl+F',       action: () => (typeof FindReplace !== 'undefined') ? FindReplace.openFind()    : showToast('Find not available') },
-      { label: 'Find & Replace…',    shortcut: 'Ctrl+H',       action: () => (typeof FindReplace !== 'undefined') ? FindReplace.openReplace() : showToast('Find & Replace not available') },
+      { label: 'Find…',              shortcut: 'Ctrl+F',       action: /** Compute action. Returns the value selected by the condition. */ () => (typeof FindReplace !== 'undefined') ? FindReplace.openFind()    : showToast('Find not available') },
+      { label: 'Find & Replace…',    shortcut: 'Ctrl+H',       action: /** Compute action. Returns the value selected by the condition. */ () => (typeof FindReplace !== 'undefined') ? FindReplace.openReplace() : showToast('Find & Replace not available') },
       { sep: true },
-      { label: 'Group',              shortcut: 'Ctrl+G',       action: () => _editGroup()      },
-      { label: 'Ungroup',            shortcut: 'Ctrl+Shift+G', action: () => _editUngroup()    },
+      { label: 'Group',              shortcut: 'Ctrl+G',       action: /** Compute action. Returns the result of _editGroup. */ () => _editGroup()      },
+      { label: 'Ungroup',            shortcut: 'Ctrl+Shift+G', action: /** Compute action. Returns the result of _editUngroup. */ () => _editUngroup()    },
       { sep: true },
-      { label: 'Delete',             shortcut: 'Del',          action: () => _editDelete()     },
-      { label: 'Select all',         shortcut: 'Ctrl+A',       action: () => _editSelectAll()  },
+      { label: 'Delete',             shortcut: 'Del',          action: /** Compute action. Returns the result of _editDelete. */ () => _editDelete()     },
+      { label: 'Select all',         shortcut: 'Ctrl+A',       action: /** Compute action. Returns the result of _editSelectAll. */ () => _editSelectAll()  },
     ],
     view: [
-      { label: 'Toggle grid',        shortcut: "' ",           action: () => Canvas.toggleGrid()   },
-      { label: 'Toggle rulers',      shortcut: '',             action: () => Canvas.toggleRulers() },
+      { label: 'Toggle grid',        shortcut: "' ",           action: /** Compute action. Returns the result of Canvas.toggleGrid. */ () => Canvas.toggleGrid()   },
+      { label: 'Toggle rulers',      shortcut: '',             action: /** Compute action. Returns the result of Canvas.toggleRulers. */ () => Canvas.toggleRulers() },
       { sep: true },
-      { label: 'Zoom in',            shortcut: 'Ctrl++',       action: () => Canvas.zoomIn()    },
-      { label: 'Zoom out',           shortcut: 'Ctrl+-',       action: () => Canvas.zoomOut()   },
-      { label: 'Zoom to 100%',       shortcut: 'Ctrl+0',       action: () => Canvas.zoomReset() },
+      { label: 'Zoom in',            shortcut: 'Ctrl++',       action: /** Compute action. Returns the result of Canvas.zoomIn. */ () => Canvas.zoomIn()    },
+      { label: 'Zoom out',           shortcut: 'Ctrl+-',       action: /** Compute action. Returns the result of Canvas.zoomOut. */ () => Canvas.zoomOut()   },
+      { label: 'Zoom to 100%',       shortcut: 'Ctrl+0',       action: /** Compute action. Returns the result of Canvas.zoomReset. */ () => Canvas.zoomReset() },
       { sep: true },
-      { label: 'Design view',        shortcut: '',             action: () => Panel.setViewMode('design')    },
-      { label: 'Prototype view',     shortcut: 'P',            action: () => Panel.setViewMode('proto')     },
-      { label: 'Prototype flows…',   shortcut: '',             action: () => CanvasFeatures?.openProtoFlowsPanel?.() },
-      { label: 'Code view',          shortcut: '',             action: () => Panel.setViewMode('code')      },
-      { label: 'Split view',         shortcut: '',             action: () => Panel.setViewMode('split')     },
+      { label: 'Design view',        shortcut: '',             action: /** Compute action. Returns the result of Panel.setViewMode. */ () => Panel.setViewMode('design')    },
+      { label: 'Prototype view',     shortcut: 'P',            action: /** Compute action. Returns the result of Panel.setViewMode. */ () => Panel.setViewMode('proto')     },
+      { label: 'Prototype flows…',   shortcut: '',             action: /** Compute action. Returns the result of CanvasFeatures.openProtoFlowsPanel. */ () => CanvasFeatures?.openProtoFlowsPanel?.() },
+      { label: 'Code view',          shortcut: '',             action: /** Compute action. Returns the result of Panel.setViewMode. */ () => Panel.setViewMode('code')      },
+      { label: 'Split view',         shortcut: '',             action: /** Compute action. Returns the result of Panel.setViewMode. */ () => Panel.setViewMode('split')     },
       { sep: true },
-      { label: 'Accessibility checker', shortcut: 'Ctrl+Shift+A', action: () => (typeof A11yChecker !== 'undefined') ? A11yChecker.open() : showToast('Accessibility checker not available') },
-      { label: 'Version history',    shortcut: 'Ctrl+Alt+S',   action: () => {
-        if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(vh => vh?.open?.());
+      { label: 'Accessibility checker', shortcut: 'Ctrl+Shift+A', action: /** Compute action. Returns the value selected by the condition. */ () => (typeof A11yChecker !== 'undefined') ? A11yChecker.open() : showToast('Accessibility checker not available') },
+      { label: 'Version history',    shortcut: 'Ctrl+Alt+S',   action: /** Compute action. */ () => {
+        if (typeof LazyLoader !== 'undefined') LazyLoader.versionHistory().then(/** Open the supplied value. */ vh => vh?.open?.());
         else if (typeof VersionHistory !== 'undefined') VersionHistory.open();
         else showToast('Version history not available');
       }},
     ],
     insert: [
-      { label: 'Frame',              shortcut: 'F',            action: () => (window.Panel && Panel.setTool('frame'))     },
-      { label: 'Rectangle',          shortcut: 'R',            action: () => (window.Panel && Panel.setTool('rect'))      },
-      { label: 'Ellipse',            shortcut: 'O',            action: () => (window.Panel && Panel.setTool('ellipse'))   },
-      { label: 'Text',               shortcut: 'T',            action: () => (window.Panel && Panel.setTool('text'))      },
-      { label: 'Pen',                shortcut: 'P',            action: () => (window.Panel && Panel.setTool('pen'))       },
+      { label: 'Frame',              shortcut: 'F',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('frame'))     },
+      { label: 'Rectangle',          shortcut: 'R',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('rect'))      },
+      { label: 'Ellipse',            shortcut: 'O',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('ellipse'))   },
+      { label: 'Text',               shortcut: 'T',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('text'))      },
+      { label: 'Pen',                shortcut: 'P',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('pen'))       },
       { sep: true },
-      { label: 'Image…',             shortcut: 'I',            action: () => (window.Panel && Panel.setTool('image'))     },
-      { label: 'Component',          shortcut: 'K',            action: () => (window.Panel && Panel.setTool('component')) },
+      { label: 'Image…',             shortcut: 'I',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('image'))     },
+      { label: 'Component',          shortcut: 'K',            action: /** Compute action. */ () => (window.Panel && Panel.setTool('component')) },
     ],
     arrange: [
-      { label: 'Bring to front',     shortcut: 'Ctrl+]',       action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', ctrlKey: true })) },
-      { label: 'Bring forward',      shortcut: 'Ctrl+Alt+]',   action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', ctrlKey: true, altKey: true })) },
-      { label: 'Send backward',      shortcut: 'Ctrl+Alt+[',   action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, altKey: true })) },
-      { label: 'Send to back',       shortcut: 'Ctrl+[',       action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true })) },
+      { label: 'Bring to front',     shortcut: 'Ctrl+]',       action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', ctrlKey: true })) },
+      { label: 'Bring forward',      shortcut: 'Ctrl+Alt+]',   action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', ctrlKey: true, altKey: true })) },
+      { label: 'Send backward',      shortcut: 'Ctrl+Alt+[',   action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, altKey: true })) },
+      { label: 'Send to back',       shortcut: 'Ctrl+[',       action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true })) },
       { sep: true },
-      { label: 'Group',              shortcut: 'Ctrl+G',       action: () => _editGroup()   },
-      { label: 'Ungroup',            shortcut: 'Ctrl+Shift+G', action: () => _editUngroup() },
+      { label: 'Group',              shortcut: 'Ctrl+G',       action: /** Compute action. Returns the result of _editGroup. */ () => _editGroup()   },
+      { label: 'Ungroup',            shortcut: 'Ctrl+Shift+G', action: /** Compute action. Returns the result of _editUngroup. */ () => _editUngroup() },
       { sep: true },
-      { label: 'Flip horizontal',    shortcut: '',             action: () => document.dispatchEvent(new CustomEvent('more:flip', { detail: { axis: 'x' } })) },
-      { label: 'Flip vertical',      shortcut: '',             action: () => document.dispatchEvent(new CustomEvent('more:flip', { detail: { axis: 'y' } })) },
+      { label: 'Flip horizontal',    shortcut: '',             action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new CustomEvent('more:flip', { detail: { axis: 'x' } })) },
+      { label: 'Flip vertical',      shortcut: '',             action: /** Compute action. Returns the result of document.dispatchEvent. */ () => document.dispatchEvent(new CustomEvent('more:flip', { detail: { axis: 'y' } })) },
     ],
     help: [
-      { label: 'Keyboard shortcuts', shortcut: '?',            action: () => KeyboardShortcuts.open() },
-      { label: 'AI assistant',       shortcut: '',             action: () => {
-        if (typeof LazyLoader !== 'undefined') LazyLoader.ai().then(a => a?.toggleAssistant?.());
+      { label: 'Keyboard shortcuts', shortcut: '?',            action: /** Compute action. Returns the result of KeyboardShortcuts.open. */ () => KeyboardShortcuts.open() },
+      { label: 'AI assistant',       shortcut: '',             action: /** Compute action. */ () => {
+        if (typeof LazyLoader !== 'undefined') LazyLoader.ai().then(/** Toggle assistant. */ a => a?.toggleAssistant?.());
         else if (typeof AI !== 'undefined') AI.toggleAssistant();
         else showToast('AI not available');
       }},
-      { label: 'Documentation',      shortcut: '',             action: () => window.open('/docs.html', '_blank') },
+      { label: 'Documentation',      shortcut: '',             action: /** Compute action. Returns the result of window.open. */ () => window.open('/docs.html', '_blank') },
       { sep: true },
-      { label: 'Release notes',      shortcut: '',             action: () => window.open('/release-notes.html', '_blank') },
-      { label: 'Report a bug',       shortcut: '',             action: () => window.open('mailto:support@more.design', '_blank') },
+      { label: 'Release notes',      shortcut: '',             action: /** Compute action. Returns the result of window.open. */ () => window.open('/release-notes.html', '_blank') },
+      { label: 'Report a bug',       shortcut: '',             action: /** Compute action. Returns the result of window.open. */ () => window.open('mailto:support@more.design', '_blank') },
     ],
   };
 
   // Edit action helpers
   let _clipboardItem = null;
 
+  /** Compute new file. */
   async function _newFile() {
     if (!await MoreDialog.confirm('Start a new file? Unsaved changes will be lost.')) return;
 
@@ -953,7 +973,7 @@ const UI = (function () {
     }
 
     // Reset all elements on current canvas
-    Object.keys(State.peekElements()).forEach(id => State.deleteElement(id));
+    Object.keys(State.peekElements()).forEach(/** Apply State.deleteElement to this entry. */ id => State.deleteElement(id));
     State.get('history').past.length   = 0;
     State.get('history').future.length = 0;
     State.setSelectedIds([]);
@@ -995,6 +1015,7 @@ const UI = (function () {
 
   // ── Auto-save ────────────────────────────────
   // Per-user autosave key — prevents one user's canvas from bleeding into another's session.
+  /** Compute known user id. */
   function _knownUserId() {
     try {
       if (typeof ApiBridge !== 'undefined' && ApiBridge.user && ApiBridge.user.id) {
@@ -1006,11 +1027,13 @@ const UI = (function () {
     }
   }
 
+  /** Compute autosave key. */
   function _autosaveKey() {
     const uid = _knownUserId() || 'anonymous';
     return `more_autosave:${uid}`;
   }
 
+  /** Compute boot file id. */
   function _bootFileId() {
     try {
       const m = String(location.hash || '').match(/[#&]file=([a-zA-Z0-9-]+)/);
@@ -1020,6 +1043,7 @@ const UI = (function () {
     }
   }
 
+  /** Compute stored design file id. */
   function _storedDesignFileId() {
     try {
       const uid = _knownUserId();
@@ -1033,6 +1057,7 @@ const UI = (function () {
     }
   }
 
+  /** Compute current cloud file id. */
   function _currentCloudFileId() {
     try {
       if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) return ApiBridge.fileId;
@@ -1047,6 +1072,7 @@ const UI = (function () {
   const IDB_SOFT_WARN_BYTES = 25 * 1024 * 1024;
   let   _storageWarnShown = false;
 
+  /** Build autosave doc. Returns doc. */
   function _buildAutosaveDoc() {
     const doc = (typeof State.captureDocument === 'function') ? State.captureDocument() : null;
     if (!doc) return null;
@@ -1062,8 +1088,9 @@ const UI = (function () {
     return JSON.stringify(doc);
   }
 
+  /** Compute mirror autosave to local storage. Updates browser storage. */
   function _mirrorAutosaveToLocalStorage(key, data) {
-    const str = typeof data === 'string' ? data : (function () {
+    const str = typeof data === 'string' ? data : (/** Initialize the local _mirrorAutosaveToLocalStorage subtask immediately. */ function () {
       try { return JSON.stringify(data); } catch (_) { return null; }
     })();
     if (!str) return false;
@@ -1082,17 +1109,18 @@ const UI = (function () {
   }
 
   // Check if any image elements are still large (pre-optimize leftovers) and warn once
+  /** Check image sizes. */
   function _checkImageSizes() {
     if (_storageWarnShown) return;
     const elements = State.peekElements();
     const largeSrcs = Object.values(elements)
-      .filter(el => el.type === 'image' && el.src && el.src.startsWith('data:'))
-      .map(el => ({ label: el.label, kb: Math.round(el.src.length * 0.75 / 1024) }))
-      .filter(img => img.kb > 1500);
+      .filter(/** Check el.type against image and select el.src and compute starts with. */ el => el.type === 'image' && el.src && el.src.startsWith('data:'))
+      .map(/** Build a result with label, kb. */ el => ({ label: el.label, kb: Math.round(el.src.length * 0.75 / 1024) }))
+      .filter(/** Check img.kb against 1500. */ img => img.kb > 1500);
 
     if (largeSrcs.length > 0) {
       _storageWarnShown = true;
-      const names = largeSrcs.map(i => `${i.label} (${i.kb} KB)`).join(', ');
+      const names = largeSrcs.map(/** Build the formatted text. */ i => `${i.label} (${i.kb} KB)`).join(', ');
       showToast(`Large embedded images: ${names}`, 5000);
     }
   }
@@ -1101,18 +1129,20 @@ const UI = (function () {
   let _autosaveRecord = null;
   const _restoreWaiters = [];
 
+  /** Mark restore settled. */
   function _markRestoreSettled() {
     if (_restoreSettled) return;
     _restoreSettled = true;
     const waiters = _restoreWaiters.splice(0);
-    waiters.forEach((fn) => {
+    waiters.forEach(/** Apply fn to this entry. */ (fn) => {
       try { fn(_autosaveRecord); } catch (_) {}
     });
   }
 
+  /** Compute when restored. Returns a new Promise value. */
   function whenRestored() {
     if (_restoreSettled) return Promise.resolve(_autosaveRecord);
-    return new Promise((resolve) => _restoreWaiters.push(resolve));
+    return new Promise(/** Connect completion and rejection for the when restored promise. */ (resolve) => _restoreWaiters.push(resolve));
   }
 
   /** Synchronous mirror. Hard refresh kills an in-flight IndexedDB await. */
@@ -1124,15 +1154,16 @@ const UI = (function () {
     const key = _autosaveKey();
     // IDB can take the object (structured clone). Avoid JSON.stringify on unload when possible.
     if (typeof LocalStore !== 'undefined' && LocalStore.set) {
-      LocalStore.set(key, doc).catch(() => {});
+      LocalStore.set(key, doc).catch(/** Ignore this rejected optional operation. */ () => {});
     }
     _mirrorAutosaveToLocalStorage(key, doc);
   }
 
+  /** Compute auto save. */
   async function _autoSave() {
     if (!_restoreSettled) return;
     // Yield so pointer/keyboard handlers run before capture/clone work.
-    await new Promise(function (resolve) { setTimeout(resolve, 0); });
+    await new Promise(/** Connect completion and rejection for the auto save promise. */ function (resolve) { setTimeout(resolve, 0); });
     try {
       const doc = _buildAutosaveDoc();
       if (!doc) return;
@@ -1163,6 +1194,7 @@ const UI = (function () {
     }
   }
 
+  /** Apply autosave data. */
   function _applyAutosaveData(data) {
     const hasWork = (typeof CanvasPersist !== 'undefined' && CanvasPersist.snapshotHasWork)
       ? CanvasPersist.snapshotHasWork(data)
@@ -1201,7 +1233,7 @@ const UI = (function () {
     if (typeof BrandKitsUI !== 'undefined') {
       if (BrandKitsUI.syncActiveFromState) BrandKitsUI.syncActiveFromState();
       if (BrandKitsUI.hydrateOnOpen && (data.brandKitId || State.get('brandKitId'))) {
-        BrandKitsUI.hydrateOnOpen(data.brandKitId || State.get('brandKitId')).catch(function () {});
+        BrandKitsUI.hydrateOnOpen(data.brandKitId || State.get('brandKitId')).catch(/** Ignore this rejected optional operation. */ function () {});
       }
     }
 
@@ -1217,6 +1249,7 @@ const UI = (function () {
     return true;
   }
 
+  /** Parse autosave. */
   function _parseAutosave(raw) {
     if (!raw) return null;
     // IDB may already hold a structured-clone object — never re-stringify/parse it.
@@ -1224,6 +1257,7 @@ const UI = (function () {
     try { return JSON.parse(raw); } catch (_) { return null; }
   }
 
+  /** Read key snapshot. */
   async function _readKeySnapshot(key) {
     let fromIdb = null;
     let fromLs = null;
@@ -1241,6 +1275,7 @@ const UI = (function () {
     return fromIdb || fromLs;
   }
 
+  /** Compute autosave candidate keys. Returns keys. */
   function _autosaveCandidateKeys() {
     const keys = [];
     const uid = _knownUserId();
@@ -1250,6 +1285,7 @@ const UI = (function () {
     return keys;
   }
 
+  /** Restore autosave. */
   async function _restoreAutosave() {
     try {
       const bootId = _bootFileId();
@@ -1300,12 +1336,12 @@ const UI = (function () {
       if (bestKey && bestKey !== primary) {
         try { _mirrorAutosaveToLocalStorage(primary, JSON.stringify(best)); } catch (_) {}
         if (typeof LocalStore !== 'undefined' && LocalStore.set) {
-          LocalStore.set(primary, JSON.stringify(best)).catch(function () {});
+          LocalStore.set(primary, JSON.stringify(best)).catch(/** Ignore this rejected optional operation. */ function () {});
         }
       }
 
       // Yield so chrome can paint before the loadSnapshot clone/render.
-      await new Promise(function (r) { setTimeout(r, 0); });
+      await new Promise(/** Connect completion and rejection for the restore autosave promise. */ function (r) { setTimeout(r, 0); });
       return _applyAutosaveData(best);
     } catch (e) {
       console.warn('[more] Restore failed:', e);
@@ -1315,11 +1351,12 @@ const UI = (function () {
     }
   }
 
+  /** Save file. */
   function _saveFile() {
     _autoSave();
     // Also snapshot into version history (non-blocking, silent)
     if (typeof LazyLoader !== 'undefined') {
-      LazyLoader.versionHistory().then(vh => vh?.snapshot?.('Manual save', false));
+      LazyLoader.versionHistory().then(/** Capture the supplied value. */ vh => vh?.snapshot?.('Manual save', false));
     } else if (typeof VersionHistory !== 'undefined') {
       VersionHistory.snapshot('Manual save', false);
     }
@@ -1327,6 +1364,7 @@ const UI = (function () {
   }
 
   // ── Save as .sv (downloadable project file) ──
+  /** Save as file. */
   function _saveAsFile() {
     const doc = (typeof State.captureDocument === 'function') ? State.captureDocument() : {};
     doc.savedAt = new Date().toISOString();
@@ -1345,6 +1383,7 @@ const UI = (function () {
   }
 
   // ── Open .sv file ─────────────────────────────
+  /** Open file. */
   function _openFile() {
     const input    = document.createElement('input');
     input.type     = 'file';
@@ -1352,13 +1391,13 @@ const UI = (function () {
     input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
     document.body.appendChild(input);
 
-    input.addEventListener('change', function () {
+    input.addEventListener('change', /** Handle change for input; run document.body.removeChild and FileReader. */ function () {
       const file = this.files[0];
       document.body.removeChild(input);
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = async function (e) {
+      reader.onload = /** Compute reader.onload. */ async function (e) {
         try {
           const data = JSON.parse(e.target.result);
           _loadFromSvData(data, file.name);
@@ -1370,12 +1409,13 @@ const UI = (function () {
       reader.readAsText(file);
     });
 
-    input.addEventListener('cancel', () => {
+    input.addEventListener('cancel', /** Handle cancel for input; run document.body.contains and document.body.removeChild. */ () => {
       if (document.body.contains(input)) document.body.removeChild(input);
     });
     input.click();
   }
 
+  /** Load from sv data. */
   async function _loadFromSvData(data, fileName) {
     if (!data || !data.elements) {
       showToast('Invalid .sv file — missing elements data');
@@ -1414,7 +1454,7 @@ const UI = (function () {
     if (typeof BrandKitsUI !== 'undefined') {
       if (BrandKitsUI.syncActiveFromState) BrandKitsUI.syncActiveFromState();
       if (BrandKitsUI.hydrateOnOpen && (data.brandKitId || State.get('brandKitId'))) {
-        BrandKitsUI.hydrateOnOpen(data.brandKitId || State.get('brandKitId')).catch(function () {});
+        BrandKitsUI.hydrateOnOpen(data.brandKitId || State.get('brandKitId')).catch(/** Ignore this rejected optional operation. */ function () {});
       }
     }
 
@@ -1440,6 +1480,7 @@ const UI = (function () {
     if (window.Sync && Sync.isActive()) Sync.pushFullState();
   }
 
+  /** Compute edit copy. */
   function _editCopy() {
     const el = State.getSelectedElement();
     if (!el) { showToast('Nothing selected'); return; }
@@ -1447,6 +1488,7 @@ const UI = (function () {
     showToast('Copied');
   }
 
+  /** Compute edit paste. */
   function _editPaste() {
     if (!_clipboardItem) { showToast('Nothing to paste'); return; }
     const pasted = State.addElement({
@@ -1458,6 +1500,7 @@ const UI = (function () {
     showToast('Pasted');
   }
 
+  /** Compute edit duplicate. */
   function _editDuplicate() {
     const id = State.get('selectedElementId');
     if (!id) { showToast('Nothing selected'); return; }
@@ -1465,6 +1508,7 @@ const UI = (function () {
     if (copy) { Canvas.selectElement(copy.id); showToast('Duplicated'); }
   }
 
+  /** Compute edit delete. */
   function _editDelete() {
     const id = State.get('selectedElementId');
     if (!id) { showToast('Nothing selected'); return; }
@@ -1472,6 +1516,7 @@ const UI = (function () {
     showToast('Deleted');
   }
 
+  /** Compute edit select all. */
   function _editSelectAll() {
     if (window.Canvas && Canvas.selectAllElements) {
       Canvas.selectAllElements();
@@ -1484,6 +1529,7 @@ const UI = (function () {
     showToast(`${ids.length} element${ids.length > 1 ? 's' : ''} selected`);
   }
 
+  /** Compute edit group. */
   function _editGroup() {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml && SiteTruth.hasLiveHtml()) {
       SiteTruth.blockFreeformTools('Group needs a freeform page — Duplicate as freeform first');
@@ -1495,6 +1541,7 @@ const UI = (function () {
     if (grp) { Canvas.renderAll(); showToast(`Grouped ${ids.length} elements`); }
   }
 
+  /** Compute edit ungroup. */
   function _editUngroup() {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml && SiteTruth.hasLiveHtml()) {
       SiteTruth.blockFreeformTools('Ungroup needs a freeform page — Duplicate as freeform first');
@@ -1507,6 +1554,7 @@ const UI = (function () {
     if (restored.length) { Canvas.renderAll(); Canvas._syncHighlight && Canvas._syncHighlight(); showToast(`Ungrouped into ${restored.length} elements`); }
   }
 
+  /** Build menu dropdown. Returns panel. */
   function _buildMenuDropdown(menuKey, btnEl) {
     const items = MENU_DEFS[menuKey];
     if (!items) return null;
@@ -1515,7 +1563,7 @@ const UI = (function () {
     panel.className    = 'topbar-dropdown';
     panel.dataset.menu = menuKey;
 
-    items.forEach(item => {
+    items.forEach(/** Update sep.className, li.className, li.innerHTML from items. */ item => {
       if (item.sep) {
         const sep = document.createElement('li');
         sep.className = 'dropdown-sep';
@@ -1525,7 +1573,7 @@ const UI = (function () {
       const li = document.createElement('li');
       li.className = 'dropdown-item';
       li.innerHTML = `<span class="dropdown-label">${item.label}</span>${item.shortcut ? `<span class="dropdown-shortcut">${item.shortcut}</span>` : ''}`;
-      li.addEventListener('click', () => {
+      li.addEventListener('click', /** Handle click for li; run closeAllMenus and item.action. */ () => {
         closeAllMenus();
         item.action();
       });
@@ -1535,6 +1583,7 @@ const UI = (function () {
     return panel;
   }
 
+  /** Open menu. */
   function openMenu(menuKey, btnEl) {
     closeAllMenus();
 
@@ -1554,6 +1603,7 @@ const UI = (function () {
     btnEl.classList.add('active');
   }
 
+  /** Close all menus. */
   function closeAllMenus() {
     if (activeMenu) {
       activeMenu.panel.remove();
@@ -1562,9 +1612,10 @@ const UI = (function () {
     }
   }
 
+  /** Initialize topbar menus. */
   function initTopbarMenus() {
-    document.querySelectorAll('[data-menu]').forEach(btn => {
-      btn.addEventListener('click', function (e) {
+    document.querySelectorAll('[data-menu]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and closeAllMenus. */ function (e) {
         e.stopPropagation();
         const key = this.dataset.menu;
         if (activeMenu && activeMenu.key === key) {
@@ -1576,15 +1627,16 @@ const UI = (function () {
     });
 
     // Close menus on outside click
-    document.addEventListener('click', () => closeAllMenus());
+    document.addEventListener('click', /** Handle click for document; run closeAllMenus. */ () => closeAllMenus());
 
     // Close menus on Escape
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run closeAllMenus. */ e => {
       if (e.key === 'Escape') closeAllMenus();
     });
   }
 
   // ── Topbar menu CSS (injected once) ──────────
+  /** Compute inject menu styles. */
   function injectMenuStyles() {
     if (document.getElementById('topbar-menu-styles')) return;
     const style = document.createElement('style');
@@ -1632,6 +1684,7 @@ const UI = (function () {
   }
 
   // ── Sync indicator ───────────────────────────
+  /** Set sync state. */
   function setSyncState(state) {
     const dot   = document.getElementById('status-dot');
     const label = document.getElementById('status-sync-label');
@@ -1653,6 +1706,7 @@ const UI = (function () {
   }
 
   // ── Element status bar ────────────────────────
+  /** Update element status. */
   function updateElementStatus(id) {
     const info = document.getElementById('status-element-info');
     if (!info) return;
@@ -1666,6 +1720,7 @@ const UI = (function () {
   }
 
   // ── Init ─────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _initModules();
     if (typeof LocalStore !== 'undefined' && LocalStore.warm) LocalStore.warm();
@@ -1675,13 +1730,13 @@ const UI = (function () {
       'btn-close-export':     closeExportModal,
       'btn-cancel-export':    closeExportModal,
       'btn-confirm-export':   handleExportConfirm,
-      'btn-export-zip-html':  () => {
+      'btn-export-zip-html':  /** Compute btn export zip html. */ () => {
         closeExportModal();
         const opts = (typeof ExportZip !== 'undefined' && ExportZip.getOptionsFromModal)
           ? ExportZip.getOptionsFromModal() : { scope: 'current', includeJS: false, includeReact: false };
         ExportZip.downloadZip('html', opts);
       },
-      'btn-export-zip-react': () => {
+      'btn-export-zip-react': /** Compute btn export zip react. */ () => {
         closeExportModal();
         const opts = (typeof ExportZip !== 'undefined' && ExportZip.getOptionsFromModal)
           ? ExportZip.getOptionsFromModal() : { scope: 'current', includeJS: false, includeReact: false };
@@ -1689,14 +1744,14 @@ const UI = (function () {
       },
     };
 
-    Object.entries(modalButtons).forEach(([id, handler]) => {
+    Object.entries(modalButtons).forEach(/** Apply document.getElementById and btn.addEventListener to this entry. */ ([id, handler]) => {
       const btn = document.getElementById(id);
       if (btn) btn.addEventListener('click', handler);
     });
 
     // Close modal on backdrop click
     if (exportModal) {
-      exportModal.addEventListener('click', e => {
+      exportModal.addEventListener('click', /** Handle click for exportModal; run closeExportModal. */ e => {
         if (e.target === exportModal) closeExportModal();
       });
     }
@@ -1705,7 +1760,7 @@ const UI = (function () {
     const shareBtn   = document.getElementById('btn-share');
     const previewBtn = document.getElementById('btn-preview');
     if (shareBtn)   shareBtn  .addEventListener('click', handleShare);
-    if (previewBtn) previewBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); handlePreview(); });
+    if (previewBtn) previewBtn.addEventListener('click', /** Handle click for previewBtn; run e.preventDefault and e.stopPropagation. */ e => { e.preventDefault(); e.stopPropagation(); handlePreview(); });
 
     // Feedback
     const feedbackBtn = document.getElementById('btn-feedback');
@@ -1719,7 +1774,7 @@ const UI = (function () {
     initTopbarMenus();
 
     // State reactivity
-    State.on('selectedElementId', id => updateElementStatus(id));
+    State.on('selectedElementId', /** Handle selectedElementId for State; run updateElementStatus. */ id => updateElementStatus(id));
 
     setSyncState('synced');
 
@@ -1727,23 +1782,25 @@ const UI = (function () {
     // fallback interval from both triggering _autoSave on the same tick.
     let _dirtySaveTimer = null;
     let _lastInputAt = Date.now();
+    /** Compute bump input. */
     function _bumpInput() { _lastInputAt = Date.now(); }
     document.addEventListener('pointerdown', _bumpInput, true);
     document.addEventListener('keydown', _bumpInput, true);
     document.addEventListener('wheel', _bumpInput, { capture: true, passive: true });
     document.addEventListener('input', _bumpInput, true);
 
+    /** Schedule save. */
     function _scheduleSave() {
       if (!_restoreSettled) return;
       clearTimeout(_dirtySaveTimer);
-      const attempt = function () {
+      const attempt = /** Compute attempt. */ function () {
         _dirtySaveTimer = null;
         // Never serialize the document while the user is mid-interaction.
         if (Date.now() - _lastInputAt < 1800) {
           _dirtySaveTimer = setTimeout(attempt, 900);
           return;
         }
-        const run = function () {
+        const run = /** Compute run. */ function () {
           _checkImageSizes();
           _autoSave();
         };
@@ -1756,10 +1813,10 @@ const UI = (function () {
       _dirtySaveTimer = setTimeout(attempt, 2500);
     }
 
-    State.on('isDirty', dirty => {
+    State.on('isDirty', /** Handle isDirty for State; run setSyncState and setTimeout. */ dirty => {
       if (dirty) {
         setSyncState('syncing');
-        setTimeout(() => setSyncState('synced'), 600);
+        setTimeout(/** Defer setSyncState until this scheduled callback. */ () => setSyncState('synced'), 600);
         _scheduleSave();
       }
     });
@@ -1767,11 +1824,11 @@ const UI = (function () {
     // Fallback interval — only fires if no debounce is already pending
     // Periodic version-history auto-snapshot (every 10 autosave cycles = ~5 min)
     let _vhAutoSnapshotTick = 0;
-    setInterval(() => {
+    setInterval(/** Defer LazyLoader.versionHistory.then and LazyLoader.versionHistory until this scheduled callback. */ () => {
       _vhAutoSnapshotTick++;
       if (_vhAutoSnapshotTick % 10 === 0) {
         if (typeof LazyLoader !== 'undefined') {
-          LazyLoader.versionHistory().then(vh => vh?.snapshot?.('Auto-save', true));
+          LazyLoader.versionHistory().then(/** Capture the supplied value. */ vh => vh?.snapshot?.('Auto-save', true));
         } else if (typeof VersionHistory !== 'undefined') {
           VersionHistory.snapshot('Auto-save', true);
         }
@@ -1788,7 +1845,7 @@ const UI = (function () {
     window.addEventListener('pagehide', _flushAutosaveSync);
 
     // Ctrl+S keyboard shortcut
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and _saveFile. */ e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's' && !e.shiftKey) {
         e.preventDefault();
         _saveFile();
@@ -1814,7 +1871,7 @@ const UI = (function () {
     handlePreview,
     restoreAutosave: _restoreAutosave,
     whenRestored: whenRestored,
-    autosaveRecord: () => _autosaveRecord,
+    autosaveRecord: /** Compute autosave record. Returns autosave record. */ () => _autosaveRecord,
   };
 
 })()

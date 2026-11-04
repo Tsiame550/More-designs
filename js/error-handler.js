@@ -12,11 +12,12 @@
  *   - Offline event listener
  */
 
-(function () {
+(/** Initialize the error handler module in its private scope. */ function () {
   'use strict';
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
+  /** Read api. Returns the value selected by the condition. */
   function getAPI() {
     const meta = document.querySelector('meta[name="more-api"]');
     if (meta) return meta.content.replace(/\/$/, '');
@@ -25,13 +26,14 @@
       : '';
   }
 
+  /** Read token. */
   function getToken() {
     return localStorage.getItem('more_api_token') || '';
   }
 
   // ── Core redirect ──────────────────────────────────────────────────────────
 
-  window.redirectError = function (code) {
+  window.redirectError = /** Compute window.redirect error. May navigate the current page. */ function (code) {
     // Avoid redirect loops — don't redirect from error.html itself
     if (window.location.pathname.includes('error.html')) return;
     window.location.href = 'error.html?code=' + encodeURIComponent(code);
@@ -39,6 +41,7 @@
 
   // ── Auth helpers ───────────────────────────────────────────────────────────
 
+  /** Compute wipe session. Updates browser storage. */
   function wipeSession() {
     if (window.AccountPages && typeof window.AccountPages.signOut === 'function') {
       window.AccountPages.signOut();
@@ -56,7 +59,7 @@
   // Pages define their own clearAuth (logout + redirect). Do not replace those.
   if (typeof window.clearAuth !== 'function') window.clearAuth = wipeSession;
 
-  window.checkAuthOrRedirect = function () {
+  window.checkAuthOrRedirect = /** Compute window.check auth or redirect. May navigate the current page. */ function () {
     if (!getToken()) {
       window.location.href = 'login.html';
       return false;
@@ -67,7 +70,7 @@
   // ── Fetch error categoriser ────────────────────────────────────────────────
   // Distinguishes network failures (offline/DNS/refused) from HTTP errors.
 
-  window.handleFetchError = function (err, fallback) {
+  window.handleFetchError = /** Compute window.handle fetch error. */ function (err, fallback) {
     // Network-level failure — server unreachable
     if (!navigator.onLine || err instanceof TypeError) {
       redirectError('503');
@@ -84,7 +87,7 @@
   // Returns parsed JSON or throws with { status, message }.
   // Automatically routes auth errors → login/401/403.
 
-  window.moreFetch = async function (method, path, body) {
+  window.moreFetch = /** Compute window.more fetch. Returns the result of res.json.catch. Performs a network request and writes the HTTP response. */ async function (method, path, body) {
     const url = getAPI() + path;
     const opts = {
       method,
@@ -104,9 +107,9 @@
       throw networkErr;
     }
 
-    if (res.ok) return res.json().catch(() => null);
+    if (res.ok) return res.json().catch(/** Handle a rejected error handler operation. */ () => null);
 
-    const data = await res.json().catch(() => ({ error: res.statusText }));
+    const data = await res.json().catch(/** Handle a rejected error handler operation. */ () => ({ error: res.statusText }));
     const msg  = data?.error || res.statusText;
 
     switch (res.status) {
@@ -150,6 +153,7 @@
 
   // ── Offline banner ─────────────────────────────────────────────────────────
 
+  /** Show offline banner. */
   function showOfflineBanner() {
     if (document.getElementById('_more-offline-banner')) return;
     const b = document.createElement('div');
@@ -166,14 +170,15 @@
     ].join(';');
     b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.56 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg> You\'re offline — changes won\'t save';
     document.body.appendChild(b);
-    requestAnimationFrame(() => { b.style.opacity = '1'; });
+    requestAnimationFrame(/** Defer show offline banner work until this scheduled callback. */ () => { b.style.opacity = '1'; });
   }
 
+  /** Hide offline banner. */
   function hideOfflineBanner() {
     const b = document.getElementById('_more-offline-banner');
     if (!b) return;
     b.style.opacity = '0';
-    setTimeout(() => b.remove(), 250);
+    setTimeout(/** Defer b.remove until this scheduled callback. */ () => b.remove(), 250);
   }
 
   if (!navigator.onLine) showOfflineBanner();
@@ -183,7 +188,7 @@
   // ── Global error safety net ────────────────────────────────────────────────
   // Only intercepts truly unhandled rejections — never swallows handled ones.
 
-  window.addEventListener('unhandledrejection', function (e) {
+  window.addEventListener('unhandledrejection', /** Handle unhandledrejection for window. */ function (e) {
     const err = e.reason;
     if (!err) return;
     // Skip cancelled fetch / abort

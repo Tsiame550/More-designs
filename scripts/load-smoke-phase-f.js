@@ -31,19 +31,21 @@ const errors = { health: 0, ready: 0, save: 0, other: 0 };
 let okCount = 0;
 let failCount = 0;
 
+/** Compute percentile. Returns idx from s. */
 function percentile(arr, p) {
   if (!arr.length) return 0;
-  const s = [...arr].sort((a, b) => a - b);
+  const s = [...arr].sort(/** Compare a with b. */ (a, b) => a - b);
   const idx = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
   return s[idx];
 }
 
+/** Request method and path and input. Returns a new Promise value. */
 function request(method, path, { token, body, headers } = {}) {
   const u = new URL(path, BASE + '/');
   const payload = body != null ? JSON.stringify(body) : null;
   const lib = u.protocol === 'https:' ? https : http;
   const t0 = Date.now();
-  return new Promise((resolve) => {
+  return new Promise(/** Connect completion and rejection for the request promise. Performs a network request. */ (resolve) => {
     const req = lib.request(
       {
         protocol: u.protocol,
@@ -61,10 +63,10 @@ function request(method, path, { token, body, headers } = {}) {
         ),
         timeout: 30000,
       },
-      (res) => {
+      /** Complete lib.request; run res.on. */ (res) => {
         const chunks = [];
-        res.on('data', (c) => chunks.push(c));
-        res.on('end', () => {
+        res.on('data', /** Handle data for res. */ (c) => chunks.push(c));
+        res.on('end', /** Handle end for res; run Date.now and Buffer.concat.toString. */ () => {
           const ms = Date.now() - t0;
           let data = null;
           const raw = Buffer.concat(chunks).toString('utf8');
@@ -73,13 +75,14 @@ function request(method, path, { token, body, headers } = {}) {
         });
       }
     );
-    req.on('error', (err) => resolve({ status: 0, ms: Date.now() - t0, data: { error: err.message } }));
-    req.on('timeout', () => { req.destroy(); resolve({ status: 0, ms: Date.now() - t0, data: { error: 'timeout' } }); });
+    req.on('error', /** Handle error for req; run resolve and Date.now. */ (err) => resolve({ status: 0, ms: Date.now() - t0, data: { error: err.message } }));
+    req.on('timeout', /** Handle timeout for req; run req.destroy and resolve. */ () => { req.destroy(); resolve({ status: 0, ms: Date.now() - t0, data: { error: 'timeout' } }); });
     if (payload) req.write(payload);
     req.end();
   });
 }
 
+/** Record bucket and res and ok statuses. Returns ok. */
 function record(bucket, res, okStatuses) {
   const ok = okStatuses.includes(res.status);
   if (ok) {
@@ -92,6 +95,7 @@ function record(bucket, res, okStatuses) {
   return ok;
 }
 
+/** Ensure auth. Returns an object containing token, fileId. */
 async function ensureAuth() {
   if (process.env.LOAD_TOKEN) {
     return { token: process.env.LOAD_TOKEN, fileId: process.env.LOAD_FILE_ID || null };
@@ -118,6 +122,7 @@ async function ensureAuth() {
   return { token: sess.data.token, fileId };
 }
 
+/** Compute worker. */
 async function worker(id, stopAt, auth) {
   let revision = null;
   let i = 0;
@@ -175,6 +180,7 @@ async function worker(id, stopAt, auth) {
   }
 }
 
+/** Compute summarize bucket. Returns an object containing n, errors, p50, p95, p99. */
 function summarizeBucket(name) {
   const arr = latencies[name] || [];
   return {
@@ -186,6 +192,7 @@ function summarizeBucket(name) {
   };
 }
 
+/** Run this module’s main workflow. */
 async function main() {
   console.log('\nPhase F load smoke');
   console.log(`  base=${BASE} vus=${VUS} seconds=${SECONDS}`);
@@ -206,7 +213,7 @@ async function main() {
 
   const before = await request('GET', '/ready');
   const stopAt = Date.now() + SECONDS * 1000;
-  await Promise.all(Array.from({ length: VUS }, (_, i) => worker(i + 1, stopAt, auth)));
+  await Promise.all(Array.from({ length: VUS }, /** Complete Array.from; compute worker. */ (_, i) => worker(i + 1, stopAt, auth)));
   const after = await request('GET', '/ready');
 
   const healthS = summarizeBucket('health');
@@ -237,7 +244,7 @@ async function main() {
   process.exit(pass ? 0 : 1);
 }
 
-main().catch((err) => {
+main().catch(/** Handle a rejected load smoke phase f operation; run process.exit. */ (err) => {
   console.error(err);
   process.exit(1);
 });

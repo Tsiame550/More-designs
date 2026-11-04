@@ -17,17 +17,18 @@ assert.ok(layers.renderLayerListHtml(page, { search: 'missing' }).includes('No l
 assert.ok(!layers.renderLayerListHtml(page).includes('data-id="title"'));
 
 let commits = 0;
+/** Compute click. */
 function click(id, action) {
   let listener;
   const button = {
     dataset: { layer: action },
-    closest: () => ({ dataset: { id } }),
-    addEventListener: (_, fn) => { listener = fn; },
+    closest: /** Compute closest. Returns an object containing dataset. */ () => ({ dataset: { id } }),
+    addEventListener: /** Add event listener. */ (_, fn) => { listener = fn; },
   };
-  layers.bindLayerList({ querySelectorAll: selector => selector === '[data-layer]' ? [button] : [] }, page, {
-    onCommit: () => { commits++; },
+  layers.bindLayerList({ querySelectorAll: /** Compute query selector all. Returns the value selected by the condition. */ selector => selector === '[data-layer]' ? [button] : [] }, page, {
+    onCommit: /** Handle commit. */ () => { commits++; },
   });
-  listener({ stopPropagation() {} });
+  listener({ /** Stop propagation. */ stopPropagation() {} });
 }
 click('group', 'collapse');
 assert.equal(page.blocks[0].layerCollapsed, false);
@@ -43,7 +44,7 @@ click('photo', 'visible');
 assert.equal(page.blocks[2].layerHidden, true);
 click('photo', 'lock');
 assert.equal(page.blocks[2].locked, true);
-assert.equal(new Set(page.blocks.map(b => b.zIndex)).size, page.blocks.length);
+assert.equal(new Set(page.blocks.map(/** Select b.z index. */ b => b.zIndex)).size, page.blocks.length);
 console.log('Studio layers: search, collapse, sibling ordering, visibility and locking passed');
 
 require('../js/studio-data');
@@ -57,10 +58,10 @@ const nested = { blocks: [
 ] };
 assert.equal(layers.nestUnder('cover', 'type', nested), false, 'reject ancestor cycles');
 assert.equal(layers.nestUnder('outside', 'heading', nested), false, 'only groups accept children');
-assert.deepEqual(layers.descendants(nested, ['cover']).map(b => b.id), ['cover', 'type', 'heading', 'portrait']);
+assert.deepEqual(layers.descendants(nested, ['cover']).map(/** Select b.id. */ b => b.id), ['cover', 'type', 'heading', 'portrait']);
 assert.equal(layers.reorderLayer(nested, 'cover', 'heading', 'after'), false);
 assert.equal(layers.reorderLayer(nested, 'cover', 'outside', 'after'), true);
-assert.ok(nested.blocks.find(b => b.id === 'heading').zIndex > nested.blocks.find(b => b.id === 'outside').zIndex);
+assert.ok(nested.blocks.find(/** Check b.id against heading. */ b => b.id === 'heading').zIndex > nested.blocks.find(/** Check b.id against outside. */ b => b.id === 'outside').zIndex);
 
 nested.blocks[0].layerHidden = true;
 nested.blocks[0].locked = true;
@@ -72,21 +73,21 @@ doc.pages = [Object.assign(data.createPage('Cover'), nested)];
 assert.ok(!exportHelpers.buildDocumentHtml(doc, 'Test', '').includes('PRIVATE HEADLINE'));
 assert.ok(exportHelpers.buildDocumentHtml(doc, 'Test', '').includes('PUBLIC CAPTION'));
 assert.ok(!exportHelpers.buildEpubChapterHtml(doc.pages[0], doc, 0).includes('PRIVATE HEADLINE'));
-assert.ok(data.getEffectiveBlocks(nested, doc).find(b => b.id === 'heading').locked);
+assert.ok(data.getEffectiveBlocks(nested, doc).find(/** Check b.id against heading. */ b => b.id === 'heading').locked);
 nested.blocks[0].layerHidden = false;
 nested.blocks[0].locked = false;
 const original = JSON.stringify(nested.blocks);
 const duplicateIds = layers.duplicateLayers(nested, ['cover'], data.cloneBlock);
-const duplicate = nested.blocks.find(b => b.id === duplicateIds[0]);
+const duplicate = nested.blocks.find(/** Match b.id to duplicate ids. */ b => b.id === duplicateIds[0]);
 const duplicateTree = layers.descendants(nested, duplicateIds);
 assert.equal(duplicateTree.length, 4);
-assert.ok(duplicateTree.every(b => b.id !== 'cover' && b.id !== 'heading'));
-assert.equal(duplicateTree.find(b => b.type === 'headline').parentId, duplicateTree.find(b => b.type === 'group' && b.id !== duplicate.id).id);
-assert.equal(JSON.stringify(nested.blocks.slice(0, 5).map(b => Object.assign({}, b, { zIndex: JSON.parse(original).find(x => x.id === b.id).zIndex }))), original);
+assert.ok(duplicateTree.every(/** Exclude b.id against cover and exclude b.id against heading. */ b => b.id !== 'cover' && b.id !== 'heading'));
+assert.equal(duplicateTree.find(/** Check b.type against headline. */ b => b.type === 'headline').parentId, duplicateTree.find(/** Check b.type against group and exclude matching b.id and duplicate.id. */ b => b.type === 'group' && b.id !== duplicate.id).id);
+assert.equal(JSON.stringify(nested.blocks.slice(0, 5).map(/** Compute assign. */ b => Object.assign({}, b, { zIndex: JSON.parse(original).find(/** Match x.id to b.id. */ x => x.id === b.id).zIndex }))), original);
 const released = data.ungroupBlocks(nested, duplicateIds);
-assert.equal(nested.blocks.some(b => b.id === duplicate.id), false);
+assert.equal(nested.blocks.some(/** Match b.id to duplicate.id. */ b => b.id === duplicate.id), false);
 assert.equal(released.length, 2);
-assert.ok(nested.blocks.find(b => b.id === 'heading').parentId === 'type', 'original hierarchy survives ungrouping a copy');
+assert.ok(nested.blocks.find(/** Check b.id against heading. */ b => b.id === 'heading').parentId === 'type', 'original hierarchy survives ungrouping a copy');
 
 const corrupt = { blocks: [{ id: 'a', type: 'group', parentId: 'b' }, { id: 'b', type: 'group', parentId: 'a' }] };
 assert.equal(layers.buildTree(corrupt.blocks).length, 2, 'cyclic legacy layers remain discoverable');

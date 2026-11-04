@@ -7,15 +7,17 @@
  *  3. DESIGN ASSISTANT  — canvas and chat workspace, natural language → canvas elements + suggestions
  */
 
-const AI = (function () {
+const AI = (/** Initialize the ai module in its private scope. */ function () {
 
   // ─────────────────────────────────────────────
   // Config
   // ─────────────────────────────────────────────
+  /** Resolve the API base URL used by this module’s requests. */
   function _apiBase() {
     return window._more_API_BASE || 'http://localhost:3001';
   }
 
+  /** Compute auth headers. Returns headers. */
   function _authHeaders() {
     const headers = { 'Content-Type': 'application/json' };
     const token = localStorage.getItem('more_api_token');
@@ -26,6 +28,7 @@ const AI = (function () {
   // ─────────────────────────────────────────────
   // Core request helper (via backend proxy)
   // ─────────────────────────────────────────────
+  /** Compute call. Performs a network request and writes the HTTP response. */
   async function _call(system, userContent, maxTokens = 4096) {
     const messages = [{ role: 'user', content: userContent }];
 
@@ -42,7 +45,7 @@ const AI = (function () {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      const err = await res.json().catch(/** Handle a rejected call operation. */ () => ({}));
       throw new Error(err.error || `AI API error ${res.status}`);
     }
 
@@ -50,6 +53,7 @@ const AI = (function () {
     return data.text || '';
   }
 
+  /** Compute extract json. Returns the parsed JSON value. */
   function _extractJSON(text) {
     // Strip markdown fences if present
     const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -59,12 +63,14 @@ const AI = (function () {
   // ─────────────────────────────────────────────
   // 1. SILENT CODE CLEANUP
   // ─────────────────────────────────────────────
+  /** Compute tablet max width. */
   function _tabletMaxWidth() {
     const bps = (typeof State !== 'undefined' && State.get?.('breakpoints')) || [];
-    const tablet = bps.find(b => b.id === 'tablet');
+    const tablet = bps.find(/** Check b.id against tablet. */ b => b.id === 'tablet');
     return tablet?.width || 768;
   }
 
+  /** Clean up system prompt. */
   function _cleanupSystemPrompt() {
     const tw = _tabletMaxWidth();
     return `You are a production-grade frontend engineer.
@@ -84,6 +90,7 @@ Rules:
 - Return ONLY the cleaned code, no explanation, no markdown fences`;
   }
 
+  /** Clean code. Returns raw code. */
   async function cleanCode(rawCode, language) {
     if (!rawCode || rawCode.length < 100) return rawCode;
     try {
@@ -160,6 +167,7 @@ Return ONLY a JSON array. Each item: { "type", "label", "x", "y", "width", "heig
 Allowed types: frame, rect, text, ellipse.
 Use the full canvas width with realistic spacing, typography hierarchy, and a coherent color palette.`;
 
+  /** Generate layout. Returns the value selected by the condition. */
   async function generateLayout(brief) {
     const fw = (typeof State !== 'undefined' && State.get) ? (State.get('frameWidth') || 1440) : 1440;
     const fh = (typeof State !== 'undefined' && State.get) ? (State.get('frameHeight') || 900) : 900;
@@ -172,6 +180,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
     return Array.isArray(parsed) ? parsed : (parsed && parsed.elements) || [];
   }
 
+  /** Compute screenshot to elements. Returns the result of _extractJSON. */
   async function screenshotToElements(base64Image, mimeType = 'image/png') {
     const content = [
       {
@@ -188,34 +197,38 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
     return _extractJSON(raw);
   }
 
+  /** Read data url. Returns a new Promise value. */
   function _readDataUrl(file) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the read data url promise. */ function (resolve, reject) {
       const reader = new FileReader();
-      reader.onload = function () { resolve(String(reader.result || '')); };
-      reader.onerror = function () { reject(new Error('This image could not be read.')); };
+      reader.onload = /** Compute reader.onload. */ function () { resolve(String(reader.result || '')); };
+      reader.onerror = /** Compute reader.onerror. */ function () { reject(new Error('This image could not be read.')); };
       reader.readAsDataURL(file);
     });
   }
 
+  /** Compute data url parts. Returns an object containing mime, base64. */
   function _dataUrlParts(dataUrl) {
     const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
     if (!match) return null;
     return { mime: match[1], base64: match[2] };
   }
 
+  /** Compute image size. Returns a new Promise value. */
   function _imageSize(dataUrl) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the image size promise. */ function (resolve, reject) {
       const img = new Image();
-      img.onload = function () { resolve({ width: img.width, height: img.height }); };
-      img.onerror = function () { reject(new Error('This image could not be read.')); };
+      img.onload = /** Compute img.onload. */ function () { resolve({ width: img.width, height: img.height }); };
+      img.onerror = /** Compute img.onerror. */ function () { reject(new Error('This image could not be read.')); };
       img.src = dataUrl;
     });
   }
 
+  /** Compute shrink data url. Returns a new Promise value. */
   function _shrinkDataUrl(dataUrl, max) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the shrink data url promise. */ function (resolve, reject) {
       const img = new Image();
-      img.onload = function () {
+      img.onload = /** Compute img.onload. */ function () {
         const scale = Math.min(1, max / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(img.width * scale));
@@ -223,15 +236,16 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         resolve(c.toDataURL('image/jpeg', 0.82));
       };
-      img.onerror = function () { reject(new Error('This image could not be read.')); };
+      img.onerror = /** Compute img.onerror. */ function () { reject(new Error('This image could not be read.')); };
       img.src = dataUrl;
     });
   }
 
+  /** Compute crop screenshot. Returns a new Promise value. */
   function _cropScreenshot(dataUrl, crop, max) {
-    return new Promise(function (resolve) {
+    return new Promise(/** Connect completion and rejection for the crop screenshot promise. */ function (resolve) {
       const img = new Image();
-      img.onload = function () {
+      img.onload = /** Compute img.onload. */ function () {
         const x = Math.max(0, Math.round((crop.x || 0) * img.width));
         const y = Math.max(0, Math.round((crop.y || 0) * img.height));
         const w = Math.max(1, Math.min(img.width - x, Math.round((crop.w || 1) * img.width)));
@@ -243,32 +257,37 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
         c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
         resolve(c.toDataURL('image/jpeg', 0.72));
       };
-      img.onerror = function () { resolve(''); };
+      img.onerror = /** Compute img.onerror. */ function () { resolve(''); };
       img.src = dataUrl;
     });
   }
 
+  /** Mark picture frames. */
   function _markPictureFrames(elements) {
-    (elements || []).forEach(function (el) {
+    (elements || []).forEach(/** Visit each entry while preparing mark picture frames. */ function (el) {
       if (!el || el.type !== 'image') return;
       delete el.crop;
       delete el.src;
     });
   }
 
+  /** Compute rgb hex. */
   function _rgbHex(px) {
+    /** Compute byte. Returns the result of Math.max.toString.padStart. */
     function byte(n) { return Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0'); }
     return '#' + byte(px[0]) + byte(px[1]) + byte(px[2]);
   }
 
+  /** Compute color dist. */
   function _colorDist(a, b) {
     return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
   }
 
+  /** Measure screenshot. Returns a new Promise value. */
   function _measureScreenshot(dataUrl) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the measure screenshot promise. */ function (resolve, reject) {
       const img = new Image();
-      img.onload = function () {
+      img.onload = /** Compute img.onload. */ function () {
         const scale = Math.min(1, 320 / img.width);
         const w = Math.max(1, Math.round(img.width * scale));
         const h = Math.max(1, Math.round(img.height * scale));
@@ -278,6 +297,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(img, 0, 0, w, h);
         const data = ctx.getImageData(0, 0, w, h).data;
+        /** Compute px. Returns an array. */
         function px(x, y) {
           const i = (y * w + x) * 4;
           return [data[i], data[i + 1], data[i + 2]];
@@ -340,7 +360,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
         }
         let bands = [];
         let bestCount = -1;
-        [0.02, 0.03, 0.045, 0.07].forEach(function (threshold) {
+        [0.02, 0.03, 0.045, 0.07].forEach(/** Update bestCount, bands from the current entry. */ function (threshold) {
           const found = AIDesign.bandsFromActivity(rows, {
             threshold: threshold,
             min: Math.max(2, Math.round(rows.length * 0.016)),
@@ -351,6 +371,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
             bands = found;
           }
         });
+        /** Compute photo like. */
         function photoLike(p, fill) {
           const dist = _colorDist(p, fill);
           if (dist < 42) return false;
@@ -360,7 +381,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
           if (max - min > 26 && dist > 48) return true;
           return lum > 150 && lum < 225 && max - min < 18 && dist > 28;
         }
-        const sections = bands.map(function (band) {
+        const sections = bands.map(/** Build a result with y, h, slices, pictures, align, fill. */ function (band) {
           const y0 = innerTop + Math.floor(band.start * rows.length);
           const y1 = Math.min(innerBottom + 1, innerTop + Math.ceil(band.end * rows.length));
           const bandH = Math.max(1, y1 - y0);
@@ -405,16 +426,16 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
             }
           }
           const samples = Math.max(1, Math.ceil(bandH / 2));
-          const photoScore = photoCols.map(function (hits) { return hits / samples; });
+          const photoScore = photoCols.map(/** Complete photoCols.map. */ function (hits) { return hits / samples; });
           const photoRuns = AIDesign.bandsFromActivity(photoScore, {
             threshold: 0.22,
             min: Math.max(4, Math.round(photoCols.length * 0.035)),
             gap: Math.max(2, Math.round(photoCols.length * 0.02)),
           });
-          const pictures = photoRuns.filter(function (run) {
+          const pictures = photoRuns.filter(/** Check span against 0.025 and check span against 0.18. */ function (run) {
             const span = run.end - run.start;
             return span >= 0.025 && span <= 0.18;
-          }).slice(0, 8).map(function (run) {
+          }).slice(0, 8).map(/** Build a result with start, end. */ function (run) {
             return {
               start: ((innerLeft - minX) + run.start * innerSpan) / cardW,
               end: ((innerLeft - minX) + run.end * innerSpan) / cardW,
@@ -438,7 +459,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
               gap: Math.max(2, Math.round(cols.length * 0.018)),
             });
             if (runs.length >= 3 && runs.length <= 8) {
-              runs.forEach(function (run) {
+              runs.forEach(/** Collect this entry in slices. */ function (run) {
                 slices.push({
                   start: ((innerLeft - minX) + run.start * innerSpan) / cardW,
                   end: ((innerLeft - minX) + run.end * innerSpan) / cardW,
@@ -476,11 +497,12 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
           sections: sections,
         });
       };
-      img.onerror = function () { reject(new Error('This image could not be read.')); };
+      img.onerror = /** Compute img.onerror. */ function () { reject(new Error('This image could not be read.')); };
       img.src = dataUrl;
     });
   }
 
+  /** Compute ocr screenshot. Returns the value selected by the condition. */
   async function _ocrScreenshot(dataUrl, onStatus) {
     if (onStatus) onStatus('Reading exact text…');
     const visionUrl = await _shrinkDataUrl(dataUrl, 900);
@@ -499,6 +521,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
     return parse ? parse(raw) : [];
   }
 
+  /** Read section. Returns the result of AIDesign.screenshotSectionItems. */
   async function _readSection(dataUrl, card, section, max) {
     const padY = Math.min(0.012, Math.max(0.003, section.h * 0.15));
     const cropUrl = await _cropScreenshot(dataUrl, {
@@ -521,10 +544,12 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
     return AIDesign.screenshotSectionItems(AIDesign.parseScreenshotJSON(raw));
   }
 
+  /** Compute timeout message. */
   function _timeoutMessage(err) {
     return err && /timeout/i.test(String(err.message || ''));
   }
 
+  /** Compute proposal from plan. Returns an object containing title, summary, changes, elements, frame, screenshot. */
   function _proposalFromPlan(plan) {
     const clean = AIDesign.sanitizeElements(plan.elements);
     if (clean.length < 3) throw new Error('The screenshot could not be rebuilt as separate elements.');
@@ -540,6 +565,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
     };
   }
 
+  /** Compute rebuild screenshot. Returns the result of _proposalFromPlan. */
   async function rebuildScreenshot(dataUrl, onStatus) {
     if (typeof AIDesign === 'undefined' || !AIDesign.elementsFromScreenshot) {
       throw new Error('The design assistant is still loading. Refresh and try again.');
@@ -581,7 +607,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
                 || AIDesign.normalizeScreenshotItems;
               section.items = normalize
                 ? normalize(items, ocrRows)
-                : items.filter(function (item) { return item.kind !== 'image' && item.text; });
+                : items.filter(/** Exclude item.kind against image and select item.text. */ function (item) { return item.kind !== 'image' && item.text; });
               section.slices = [];
             }
           }
@@ -597,8 +623,8 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
             }
           }
           const laid = AIDesign.layoutScreenshotSections(measured, { width: width, imageAspect: aspect });
-          const textCount = (laid.elements || []).filter(function (el) { return el.type === 'text' && el.text; }).length;
-          const buttonCount = (laid.elements || []).filter(function (el) { return el.type === 'rect' && el.text; }).length;
+          const textCount = (laid.elements || []).filter(/** Check el.type against text and select el.text. */ function (el) { return el.type === 'text' && el.text; }).length;
+          const buttonCount = (laid.elements || []).filter(/** Check el.type against rect and select el.text. */ function (el) { return el.type === 'rect' && el.text; }).length;
           if (laid.ok && textCount + buttonCount >= 3) {
             if (onStatus) onStatus('Marking picture frames…');
             _markPictureFrames(laid.elements);
@@ -641,7 +667,7 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
       const ir = builder({
         background: '#ffffff',
         card: { x: 0, y: 0, w: 1, h: 1, fill: '#ffffff', radius: 0 },
-        sections: [{ y: 0.04, h: 0.9, align: 'left', items: cleaned.filter(function (it) { return it.kind !== 'image'; }) }],
+        sections: [{ y: 0.04, h: 0.9, align: 'left', items: cleaned.filter(/** Exclude it.kind against image. */ function (it) { return it.kind !== 'image'; }) }],
       }, { width: width, imageAspect: aspect });
       const laid = toCanvas(ir, { width: width });
       if (laid.ok) {
@@ -660,10 +686,11 @@ Use the full canvas width with realistic spacing, typography hierarchy, and a co
     return _proposalFromPlan(laid);
   }
 
+  /** Compute place elements on canvas. Returns placed. */
   function _placeElementsOnCanvas(elements) {
     if (!Array.isArray(elements) || elements.length === 0) return 0;
     let placed = 0;
-    elements.forEach(el => {
+    elements.forEach(/** Update placed from elements. */ el => {
       try {
         State.addElement({
           type:         el.type         || 'rect',
@@ -728,6 +755,7 @@ Design guidelines to follow:
   let _chatHistory = [];
   let _brief = '';
   let _memoryKey = null;
+  /** Synchronize memory. */
   function _syncMemory() {
     let user = 'anonymous';
     let file = 'local';
@@ -746,19 +774,21 @@ Design guidelines to follow:
     try {
       const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
       if (saved && Array.isArray(saved.messages)) {
-        _chatHistory = saved.messages.filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
-          .slice(-14).map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+        _chatHistory = saved.messages.filter(/** Complete saved.messages.filter; run includes. */ m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
+          .slice(-14).map(/** Build a result with role, content. */ m => ({ role: m.role, content: m.content.slice(0, 4000) }));
         _brief = typeof saved.brief === 'string' ? saved.brief.slice(0, 8000) : '';
       }
     } catch (_) {}
     return true;
   }
 
+  /** Save memory. Updates browser storage. */
   function _saveMemory() {
     try { sessionStorage.setItem(_memoryKey, JSON.stringify({ messages: _chatHistory, brief: _brief.slice(0, 8000) })); }
     catch (_) { /* Memory still works when browser storage is unavailable. */ }
   }
 
+  /** Compute remember. */
   function _remember(role, content) {
     _syncMemory();
     content = String(content || '').slice(0, 4000);
@@ -770,20 +800,22 @@ Design guidelines to follow:
     _saveMemory();
   }
 
+  /** Compute conversation messages. Returns messages. */
   function conversationMessages(userContent) {
     _syncMemory();
-    const messages = _chatHistory.map(m => ({ ...m }));
+    const messages = _chatHistory.map(/** Build a result with. */ m => ({ ...m }));
     // Replace the pending UI prompt with the caller's full canvas-aware request.
     if (messages.length && messages[messages.length - 1].role === 'user') messages.pop();
     messages.push({ role: 'user', content: userContent });
     return messages;
   }
 
+  /** Restore conversation. */
   function _restoreConversation() {
     const container = document.getElementById('ai-messages');
     if (!container) return;
     container.innerHTML = '';
-    _chatHistory.forEach(m => _appendMessage(m.content, m.role, null, false));
+    _chatHistory.forEach(/** Apply _appendMessage to this entry. */ m => _appendMessage(m.content, m.role, null, false));
   }
   let _redesignAttempt = 0;
   let _exploreMode = 'fresh'; // safe | fresh | experimental
@@ -792,6 +824,7 @@ Design guidelines to follow:
     if (savedMode === 'safe' || savedMode === 'experimental' || savedMode === 'fresh') _exploreMode = savedMode;
   } catch (_) {}
 
+  /** Compute chat. Returns an object containing action, message. Performs a network request and writes the HTTP response. */
   async function chat(userMessage, options = {}) {
     if (/^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[.!?,\s]*$/i.test(userMessage)) {
       const message = 'Hi! What would you like to work on?';
@@ -814,7 +847,7 @@ Design guidelines to follow:
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      const err = await res.json().catch(/** Handle a rejected chat operation. */ () => ({}));
       throw new Error(err.error || `AI API ${res.status}`);
     }
     const data = await res.json();
@@ -837,6 +870,7 @@ Design guidelines to follow:
     return { action: 'suggest', message: parsed.message || raw };
   }
 
+  /** Clear history. Updates browser storage. */
   function clearHistory() {
     _syncMemory();
     _chatHistory = []; _brief = ''; _redesignAttempt = 0;
@@ -844,11 +878,13 @@ Design guidelines to follow:
     _saveMemory();
   }
 
+  /** Compute conversation scope. Returns memory key. */
   function conversationScope() { _syncMemory(); return _memoryKey; }
 
   // ─────────────────────────────────────────────
   // UI — Docked Assistant Workspace
   // ─────────────────────────────────────────────
+  /** Build assistant panel. */
   function _buildAssistantPanel() {
     const panel = document.createElement('div');
     panel.id = 'ai-assistant-panel';
@@ -906,6 +942,7 @@ Design guidelines to follow:
     _bindAssistantPanel(panel);
   }
 
+  /** Build screenshot tool. */
   function _buildScreenshotTool() {
     // Hidden in the toolbar — triggered by AI button long press or menu
     const tool = document.createElement('div');
@@ -947,6 +984,7 @@ Design guidelines to follow:
     _bindScreenshotTool(tool);
   }
 
+  /** Build trigger button. */
   function _buildTriggerButton() {
     const btn = document.createElement('button');
     btn.id        = 'ai-trigger-btn';
@@ -960,17 +998,18 @@ Design guidelines to follow:
     document.body.appendChild(btn);
 
     let holdTimer;
-    btn.addEventListener('mousedown', () => {
-      holdTimer = setTimeout(() => { openScreenshotTool(); }, 600);
+    btn.addEventListener('mousedown', /** Handle mousedown for btn; run setTimeout. */ () => {
+      holdTimer = setTimeout(/** Defer openScreenshotTool until this scheduled callback. */ () => { openScreenshotTool(); }, 600);
     });
-    btn.addEventListener('mouseup',   () => clearTimeout(holdTimer));
-    btn.addEventListener('mouseleave',() => clearTimeout(holdTimer));
-    btn.addEventListener('click',     () => {
+    btn.addEventListener('mouseup',   /** Handle mouseup for btn; run clearTimeout. */ () => clearTimeout(holdTimer));
+    btn.addEventListener('mouseleave',/** Handle mouseleave for btn; run clearTimeout. */ () => clearTimeout(holdTimer));
+    btn.addEventListener('click',     /** Handle click for btn; run clearTimeout and toggleAssistant. */ () => {
       clearTimeout(holdTimer);
       toggleAssistant();
     });
   }
 
+  /** Bind assistant panel. */
   function _bindAssistantPanel(panel) {
     const input    = document.getElementById('ai-input');
     const sendBtn  = document.getElementById('ai-send-btn');
@@ -978,10 +1017,11 @@ Design guidelines to follow:
     const closeBtn = document.getElementById('ai-close-btn');
     const chips    = panel.querySelectorAll('.ai-suggestion-chip');
 
+    /** Send text and workflow. */
     async function _send(text, workflow) {
       if (sendBtn.disabled) return;
       text = String(text || '');
-      const images = _media.filter(function (m) { return m.kind === 'image' && m.status !== 'error'; });
+      const images = _media.filter(/** Check m.kind against image and exclude m.status against error. */ function (m) { return m.kind === 'image' && m.status !== 'error'; });
       if (!text.trim() && images.length) text = 'Recreate this website screenshot as editable elements.';
       if (!text.trim()) return;
       if (_syncMemory()) _restoreConversation();
@@ -997,8 +1037,8 @@ Design guidelines to follow:
         if (typeof AICanvasAgent !== 'undefined' && !(typeof AIDesign !== 'undefined' && AIDesign.screenshotIntent && AIDesign.screenshotIntent(text, images.length))) {
           // A follow-up adopts the visible preview; do not revert it after the new edit.
           _liveBuild = null; _showProposal(null);
-          const assets = _media.length ? await _readyMedia(msg => _setThinking(thinking, msg)) : [];
-          const result = await AICanvasAgent.execute(text, { assets, workflow, exploration:_exploreMode, history: conversationMessages(text), onStatus: msg => _setThinking(thinking, msg) });
+          const assets = _media.length ? await _readyMedia(/** Complete _readyMedia; set thinking. */ msg => _setThinking(thinking, msg)) : [];
+          const result = await AICanvasAgent.execute(text, { assets, workflow, exploration:_exploreMode, history: conversationMessages(text), onStatus: /** Handle status. Returns the result of _setThinking. */ msg => _setThinking(thinking, msg) });
           thinking.remove(); _showProposal(null);
           _appendMessage(result.message, 'assistant'); _paintContext();
           if (result.replaced) { _brief = result.brief || text; _saveMemory(); }
@@ -1031,24 +1071,24 @@ Design guidelines to follow:
             if (picker) picker.click();
             return;
           }
-          ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
-          await _readyMedia(function (msg) { _setThinking(thinking, msg); });
+          ctx.onStatus = /** Compute ctx.on status. */ function (msg) { _setThinking(thinking, msg); };
+          await _readyMedia(/** Complete _readyMedia; run _setThinking. */ function (msg) { _setThinking(thinking, msg); });
           const source = images[0];
           if (source.localDone) await source.localDone;
           const dataUrl = source.local || source.src;
           if (!dataUrl) throw new Error('The screenshot is not ready yet.');
-          const proposal = await rebuildScreenshot(dataUrl, function (msg) { _setThinking(thinking, msg); });
+          const proposal = await rebuildScreenshot(dataUrl, /** Complete rebuildScreenshot; run _setThinking. */ function (msg) { _setThinking(thinking, msg); });
           thinking.remove();
           _showProposal(proposal);
           const extra = images.length > 1 ? ' The other attached file was not placed as a picture.' : '';
           _appendMessage((proposal.summary || 'Rebuilt the screenshot as editable elements.') + extra, 'assistant');
-          images.map(function (item) { return item.id; }).forEach(_removeMedia);
+          images.map(/** Select item.id. */ function (item) { return item.id; }).forEach(_removeMedia);
           return;
         }
         if (typeof AIDesign !== 'undefined' && action !== 'ask') {
-          ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
+          ctx.onStatus = /** Compute ctx.on status. */ function (msg) { _setThinking(thinking, msg); };
           ctx.placeUploads = typeof AIDesign.usesUploadedPhotos === 'function' && AIDesign.usesUploadedPhotos(text);
-          ctx.media = ctx.placeUploads ? await _readyMedia(function (msg) { _setThinking(thinking, msg); }) : [];
+          ctx.media = ctx.placeUploads ? await _readyMedia(/** Complete _readyMedia; run _setThinking. */ function (msg) { _setThinking(thinking, msg); }) : [];
           if (action === 'generate' || action === 'add-page') {
             _attachLive(ctx, { append: action === 'add-page' });
             if (/different design|another design|new design|try a different/i.test(text)) {
@@ -1134,17 +1174,17 @@ Design guidelines to follow:
       }
     }
 
-    sendBtn.addEventListener('click', () => _send(input.value));
-    input.addEventListener('keydown', e => {
+    sendBtn.addEventListener('click', /** Handle click for sendBtn; run _send. */ () => _send(input.value));
+    input.addEventListener('keydown', /** Handle keydown for input; run e.preventDefault and _send. */ e => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); _send(input.value); }
     });
-    input.addEventListener('input', () => {
+    input.addEventListener('input', /** Handle input for input; update _screenshotArmed and input.style.height. */ () => {
       if (input.value.trim()) _screenshotArmed = false;
       input.style.height = '';
       input.style.height = Math.min(input.scrollHeight, 120) + 'px';
     });
 
-    clearBtn.addEventListener('click', () => {
+    clearBtn.addEventListener('click', /** Handle click for clearBtn; run clearHistory and _showProposal. */ () => {
       clearHistory();
       _brief = '';
       _showProposal(null);
@@ -1155,15 +1195,15 @@ Design guidelines to follow:
       _showChips();
     });
 
-    closeBtn.addEventListener('click', () => setAssistantOpen(false));
+    closeBtn.addEventListener('click', /** Handle click for closeBtn; run setAssistantOpen. */ () => setAssistantOpen(false));
 
-    chips.forEach(chip => {
-      chip.addEventListener('click', () => _send(chip.getAttribute('data-prompt') || chip.textContent));
+    chips.forEach(/** Apply chip.addEventListener to this entry. */ chip => {
+      chip.addEventListener('click', /** Handle click for chip; run _send and chip.getAttribute. */ () => _send(chip.getAttribute('data-prompt') || chip.textContent));
     });
 
     const actions = document.getElementById('ai-actions');
     if (actions) {
-      actions.addEventListener('click', async function (e) {
+      actions.addEventListener('click', /** Handle click for actions; run e.target.closest and modeBtn.getAttribute. Updates browser storage. */ async function (e) {
         const modeBtn = e.target.closest('[data-explore-mode]');
         if (modeBtn) {
           const mode = modeBtn.getAttribute('data-explore-mode');
@@ -1202,7 +1242,7 @@ Design guidelines to follow:
         }
         const needsPrompt = id === 'generate' || id === 'make-like' || id === 'style';
         const typed = input.value.trim();
-        const attached = _media.filter(function (m) { return m.kind === 'image' && m.status !== 'error'; });
+        const attached = _media.filter(/** Check m.kind against image and exclude m.status against error. */ function (m) { return m.kind === 'image' && m.status !== 'error'; });
         if (attached.length && (id === 'generate' || id === 'make-like' || id === 'style') && typeof AIDesign.screenshotIntent === 'function' && AIDesign.screenshotIntent(typed, attached.length)) {
           await _send(typed);
           return;
@@ -1221,9 +1261,9 @@ Design guidelines to follow:
         const thinking = _appendThinking();
         try {
           const ctx = AIDesign.context();
-          ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
+          ctx.onStatus = /** Compute ctx.on status. */ function (msg) { _setThinking(thinking, msg); };
           ctx.placeUploads = typeof AIDesign.usesUploadedPhotos === 'function' && AIDesign.usesUploadedPhotos(typed);
-          ctx.media = ctx.placeUploads ? await _readyMedia(function (msg) { _setThinking(thinking, msg); }) : [];
+          ctx.media = ctx.placeUploads ? await _readyMedia(/** Complete _readyMedia; run _setThinking. */ function (msg) { _setThinking(thinking, msg); }) : [];
           if (id === 'generate' || id === 'add-page') _attachLive(ctx, { append: id === 'add-page' });
           const proposal = await AIDesign.run(id, typed, ctx);
           thinking.remove();
@@ -1254,6 +1294,7 @@ Design guidelines to follow:
   let _mediaSeq = 0;
   let _screenshotArmed = false;
 
+  /** Upload asset. Returns the result of fetch.then. Performs a network request. */
   function _uploadAsset(file) {
     const fd = new FormData();
     fd.append('file', file);
@@ -1261,8 +1302,8 @@ Design guidelines to follow:
     const token = localStorage.getItem('more_api_token');
     if (token) headers.Authorization = 'Bearer ' + token;
     return fetch(_apiBase() + '/assets', { method: 'POST', headers: headers, credentials: 'include', body: fd })
-      .then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (data) {
+      .then(/** Compute then. Writes the HTTP response. */ function (res) {
+        return res.json().catch(/** Handle a rejected upload asset operation. */ function () { return {}; }).then(/** Select data.asset.url. */ function (data) {
           if (!res.ok || !data.asset || !data.asset.url) {
             const err = new Error(data.error || ('Upload failed (' + res.status + ')'));
             err.status = res.status;
@@ -1274,11 +1315,12 @@ Design guidelines to follow:
   }
 
   // Signed-out fallback for photos: a downscaled copy saved inside the file.
+  /** Compute shrink image. Returns a new Promise value. */
   function _shrinkImage(file, max) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the shrink image promise. */ function (resolve, reject) {
       const url = URL.createObjectURL(file);
       const img = new Image();
-      img.onload = function () {
+      img.onload = /** Compute img.onload. */ function () {
         const scale = Math.min(1, max / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * scale);
@@ -1287,29 +1329,30 @@ Design guidelines to follow:
         URL.revokeObjectURL(url);
         resolve(c.toDataURL('image/jpeg', 0.86));
       };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('This image could not be read.')); };
+      img.onerror = /** Compute img.onerror. */ function () { URL.revokeObjectURL(url); reject(new Error('This image could not be read.')); };
       img.src = url;
     });
   }
 
+  /** Attach files. */
   function _attachFiles(files) {
-    Array.from(files || []).forEach(function (file) {
+    Array.from(files || []).forEach(/** Update _mediaSeq, item.localDone, item.done from Array.from. */ function (file) {
       const kind = /^video\//.test(file.type) ? 'video' : (/^image\//.test(file.type) ? 'image' : '');
       if (!kind) return;
       const item = { id: 'm' + (++_mediaSeq), kind: kind, name: file.name, status: 'uploading', thumb: URL.createObjectURL(file), src: '', local: '' };
       _media.push(item);
       if (kind === 'image') {
-        item.localDone = _readDataUrl(file).then(function (url) { item.local = url; }).catch(function () { item.local = ''; });
+        item.localDone = _readDataUrl(file).then(/** Continue the attach files workflow after completion. */ function (url) { item.local = url; }).catch(/** Handle a rejected attach files operation. */ function () { item.local = ''; });
       }
-      item.done = _uploadAsset(file).then(function (url) {
+      item.done = _uploadAsset(file).then(/** Continue the attach files workflow after completion. */ function (url) {
         item.src = url;
         item.status = 'ready';
-      }).catch(function (err) {
+      }).catch(/** Handle a rejected attach files operation; run _shrinkImage.then.catch and _shrinkImage.then. */ function (err) {
         if (kind === 'image') {
-          return _shrinkImage(file, 1600).then(function (data) {
+          return _shrinkImage(file, 1600).then(/** Continue the attach files workflow after completion. */ function (data) {
             item.src = data;
             item.status = 'ready';
-          }).catch(function (e) { item.status = 'error'; item.error = e.message; });
+          }).catch(/** Handle a rejected attach files operation. */ function (e) { item.status = 'error'; item.error = e.message; });
         }
         item.status = 'error';
         item.error = err && err.status === 401 ? 'Sign in to use videos' : ((err && err.message) || 'Upload failed');
@@ -1317,35 +1360,38 @@ Design guidelines to follow:
       if (_screenshotArmed && kind === 'image') {
         _screenshotArmed = false;
         const shot = item;
-        Promise.resolve(shot.localDone).then(function () { _send('Recreate this website screenshot as editable elements.'); });
+        Promise.resolve(shot.localDone).then(/** Continue the attach files workflow after completion. */ function () { _send('Recreate this website screenshot as editable elements.'); });
       }
     });
     _renderAttachments();
   }
 
+  /** Remove media. */
   function _removeMedia(id) {
-    const i = _media.findIndex(function (m) { return m.id === id; });
+    const i = _media.findIndex(/** Match m.id to id. */ function (m) { return m.id === id; });
     if (i < 0) return;
     if (_media[i].thumb) URL.revokeObjectURL(_media[i].thumb);
     _media.splice(i, 1);
     _renderAttachments();
   }
 
+  /** Compute ready media. Returns a derived array. */
   async function _readyMedia(onStatus) {
-    const pending = _media.filter(function (m) { return m.status === 'uploading'; });
+    const pending = _media.filter(/** Check m.status against uploading. */ function (m) { return m.status === 'uploading'; });
     if (pending.length) {
       if (onStatus) onStatus('Uploading ' + pending.length + ' file' + (pending.length > 1 ? 's' : '') + '…');
-      await Promise.all(pending.map(function (m) { return m.done; }));
+      await Promise.all(pending.map(/** Select m.done. */ function (m) { return m.done; }));
     }
-    return _media.filter(function (m) { return m.status === 'ready' && m.src; })
-      .map(function (m) { return { kind: m.kind, src: m.src, name: m.name }; });
+    return _media.filter(/** Check m.status against ready and select m.src. */ function (m) { return m.status === 'ready' && m.src; })
+      .map(/** Build a result with kind, src, name. */ function (m) { return { kind: m.kind, src: m.src, name: m.name }; });
   }
 
+  /** Render attachments. */
   function _renderAttachments() {
     const host = document.getElementById('ai-attachments');
     if (!host) return;
     host.classList.toggle('hidden', !_media.length);
-    host.innerHTML = _media.map(function (m) {
+    host.innerHTML = _media.map(/** Complete _media.map; run _escape. */ function (m) {
       const thumb = m.kind === 'video'
         ? '<video src="' + _escape(m.thumb) + '" muted playsinline preload="metadata"></video>'
         : '<img src="' + _escape(m.thumb) + '" alt="">';
@@ -1356,28 +1402,29 @@ Design guidelines to follow:
         '<button type="button" class="ai-attachment-remove" data-remove-media="' + m.id + '" title="Remove">×</button>' +
         '</div>';
     }).join('') + (_media.length ? '<p class="ai-attachments-hint">This file is rebuilt as the page. It is not dropped onto a new website. Say “use this photo” only when you want it placed in a design.</p>' : '');
-    host.querySelectorAll('[data-remove-media]').forEach(function (btn) {
-      btn.addEventListener('click', function () { _removeMedia(btn.getAttribute('data-remove-media')); });
+    host.querySelectorAll('[data-remove-media]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run _removeMedia and btn.getAttribute. */ function () { _removeMedia(btn.getAttribute('data-remove-media')); });
     });
   }
 
+  /** Bind attachments. */
   function _bindAttachments(panel) {
     const btn = document.getElementById('ai-attach-btn');
     const input = document.getElementById('ai-attach-input');
     const row = document.getElementById('ai-input-row');
     if (!btn || !input) return;
-    btn.addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function () {
+    btn.addEventListener('click', /** Handle click for btn; run input.click. */ function () { input.click(); });
+    input.addEventListener('change', /** Handle change for input; run _attachFiles. */ function () {
       _attachFiles(input.files);
       input.value = '';
     });
-    [row, document.getElementById('ai-attachments')].forEach(function (zone) {
+    [row, document.getElementById('ai-attachments')].forEach(/** Apply zone.addEventListener to this entry. */ function (zone) {
       if (!zone) return;
-      zone.addEventListener('dragover', function (e) {
+      zone.addEventListener('dragover', /** Handle dragover for zone; run e.preventDefault and zone.classList.add. */ function (e) {
         if (e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0) { e.preventDefault(); zone.classList.add('is-drop'); }
       });
-      zone.addEventListener('dragleave', function () { zone.classList.remove('is-drop'); });
-      zone.addEventListener('drop', function (e) {
+      zone.addEventListener('dragleave', /** Handle dragleave for zone; run zone.classList.remove. */ function () { zone.classList.remove('is-drop'); });
+      zone.addEventListener('drop', /** Handle drop for zone; run zone.classList.remove and e.preventDefault. */ function (e) {
         zone.classList.remove('is-drop');
         if (!e.dataTransfer || !e.dataTransfer.files.length) return;
         e.preventDefault();
@@ -1387,6 +1434,7 @@ Design guidelines to follow:
     });
   }
 
+  /** Append message. Returns div. */
   function _appendMessage(text, role, elementsAdded = null, remember = true) {
     if (remember) _remember(role, text);
     const container = document.getElementById('ai-messages');
@@ -1403,6 +1451,7 @@ Design guidelines to follow:
     return div;
   }
 
+  /** Append thinking. Returns div. */
   function _appendThinking() {
     const container = document.getElementById('ai-messages');
     const div = document.createElement('div');
@@ -1413,6 +1462,7 @@ Design guidelines to follow:
     return div;
   }
 
+  /** Set thinking. */
   function _setThinking(div, msg) {
     if (!div || !div.isConnected) return;
     const bubble = div.querySelector('.ai-message-bubble');
@@ -1426,16 +1476,19 @@ Design guidelines to follow:
     label.textContent = msg;
   }
 
+  /** Hide chips. */
   function _hideChips() {
     const s = document.getElementById('ai-suggestions');
     if (s) s.style.display = 'none';
   }
 
+  /** Show chips. */
   function _showChips() {
     const s = document.getElementById('ai-suggestions');
     if (s) s.style.display = '';
   }
 
+  /** Bind screenshot tool. */
   function _bindScreenshotTool(tool) {
     const dropZone  = document.getElementById('ai-drop-zone');
     const fileInput = document.getElementById('ai-file-input');
@@ -1450,11 +1503,12 @@ Design guidelines to follow:
     let _currentBase64 = null;
     let _currentMime   = 'image/png';
 
+    /** Load file. */
     function _loadFile(file) {
       if (!file || !file.type.startsWith('image/')) return;
       _currentMime = file.type;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = /** Compute reader.onload. */ e => {
         const dataUrl = e.target.result;
         _currentBase64 = dataUrl.split(',')[1];
         previewImg.src = dataUrl;
@@ -1464,18 +1518,18 @@ Design guidelines to follow:
       reader.readAsDataURL(file);
     }
 
-    browseBtn.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', () => _loadFile(fileInput.files[0]));
+    browseBtn.addEventListener('click', /** Handle click for browseBtn; run fileInput.click. */ () => fileInput.click());
+    fileInput.addEventListener('change', /** Handle change for fileInput; run _loadFile. */ () => _loadFile(fileInput.files[0]));
 
-    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-    dropZone.addEventListener('drop', e => {
+    dropZone.addEventListener('dragover', /** Handle dragover for dropZone; run e.preventDefault and dropZone.classList.add. */ e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', /** Handle dragleave for dropZone; run dropZone.classList.remove. */ () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', /** Handle drop for dropZone; run e.preventDefault and dropZone.classList.remove. */ e => {
       e.preventDefault();
       dropZone.classList.remove('drag-over');
       _loadFile(e.dataTransfer.files[0]);
     });
 
-    resetBtn.addEventListener('click', () => {
+    resetBtn.addEventListener('click', /** Handle click for resetBtn; run preview.classList.add and dropZone.classList.remove. */ () => {
       _currentBase64 = null;
       fileInput.value = '';
       preview.classList.add('hidden');
@@ -1483,7 +1537,7 @@ Design guidelines to follow:
       status.classList.add('hidden');
     });
 
-    importBtn.addEventListener('click', async () => {
+    importBtn.addEventListener('click', /** Handle click for importBtn; run document.getElementById and status.classList.remove. */ async () => {
       if (!_currentBase64) return;
       importBtn.disabled = true;
       document.getElementById('ai-import-label').textContent = 'Analysing…';
@@ -1492,7 +1546,7 @@ Design guidelines to follow:
         status.textContent = 'Reading the screenshot…';
 
       try {
-        const elements = await rebuildScreenshot(previewImg.src, function (msg) { status.textContent = msg; });
+        const elements = await rebuildScreenshot(previewImg.src, /** Complete rebuildScreenshot. */ function (msg) { status.textContent = msg; });
         status.textContent = 'Design detected. Review it, then add it to the canvas.';
         status.classList.add('ai-import-status--success');
         if (typeof _showProposal === 'function') _showProposal(elements);
@@ -1507,11 +1561,12 @@ Design guidelines to follow:
       }
     });
 
-    closeBtn.addEventListener('click', () => tool.classList.add('hidden'));
+    closeBtn.addEventListener('click', /** Handle click for closeBtn; run tool.classList.add. */ () => tool.classList.add('hidden'));
     // Backdrop click
-    tool.addEventListener('click', e => { if (e.target === tool) tool.classList.add('hidden'); });
+    tool.addEventListener('click', /** Handle click for tool; run tool.classList.add. */ e => { if (e.target === tool) tool.classList.add('hidden'); });
   }
 
+  /** Escape html. Returns the transformed text. */
   function _escapeHTML(str) {
     return String(str)
       .replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -1524,27 +1579,30 @@ Design guidelines to follow:
   let _proposal = null;
   let _previewed = false;
 
+  /** Escape str. Returns the transformed text. */
   function _escape(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Check whether canvas work. Returns whether the condition matches. */
   function _hasCanvasWork() {
     if (typeof State === 'undefined') return false;
     const live = State.peekElements ? Object.values(State.peekElements()).filter(Boolean) : [];
     if (live.length) return true;
     const pages = (State.get && State.get('pages')) || [];
-    return pages.some(function (pg) {
+    return pages.some(/** Reuse pg and select pg.layer order and select pg.layer order.length or select pg.assistant site id. */ function (pg) {
       return pg && ((pg.layerOrder && pg.layerOrder.length) || pg.assistantSiteId);
     });
   }
 
+  /** Resolve brief. */
   function _resolveBrief() {
     _syncMemory();
     const clean = typeof AIDesign !== 'undefined' && AIDesign.cleanDesignBrief
       ? AIDesign.cleanDesignBrief
-      : function (b) { return String(b || '').trim(); };
+      : /** Trim the supplied value. */ function (b) { return String(b || '').trim(); };
     if (_brief && clean(_brief)) return clean(_brief);
     if (_proposal && _proposal.brief && clean(_proposal.brief)) return clean(_proposal.brief);
     if (typeof AIDesign !== 'undefined' && State && State.peekElements) {
@@ -1561,6 +1619,7 @@ Design guidelines to follow:
     return '';
   }
 
+  /** Compute run different design. */
   async function _runDifferentDesign() {
     if (typeof AIDesign === 'undefined') return;
     const pendingSend = document.getElementById('ai-send-btn');
@@ -1586,13 +1645,13 @@ Design guidelines to follow:
       if (typeof AICanvasAgent !== 'undefined') {
         _liveBuild = null; _showProposal(null);
         const request = 'Create a completely different design for this brief. Keep its purpose, but freestyle a new composition: ' + brief;
-        const result = await AICanvasAgent.execute(request, { history: conversationMessages(request), onStatus: msg => _setThinking(thinking, msg) });
+        const result = await AICanvasAgent.execute(request, { history: conversationMessages(request), onStatus: /** Handle status. Returns the result of _setThinking. */ msg => _setThinking(thinking, msg) });
         thinking.remove(); _showProposal(null); _appendMessage(result.message, 'assistant'); _paintContext(); return;
       }
       const ctx = AIDesign.context();
       // Snapshot before live-build clears the canvas — Different design must avoid this composition.
       const priorEls = (ctx.elements || []).slice();
-      ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
+      ctx.onStatus = /** Compute ctx.on status. */ function (msg) { _setThinking(thinking, msg); };
       ctx.redesign = true;
       ctx.redesignAttempt = _redesignAttempt++;
       ctx.exploreMode = _exploreMode;
@@ -1620,6 +1679,7 @@ Design guidelines to follow:
     }
   }
 
+  /** Paint context. */
   function _paintContext() {
     if (typeof AIDesign === 'undefined') return;
     const ctx = AIDesign.context();
@@ -1635,12 +1695,12 @@ Design guidelines to follow:
       { id: 'experimental', label: 'Experimental' },
     ];
     let html = '<div class="ai-explore-modes" title="How far Different design may wander">' +
-      modes.map(function (m) {
+      modes.map(/** Complete modes.map. */ function (m) {
         return '<button type="button" class="ai-explore-mode' + (_exploreMode === m.id ? ' is-on' : '') +
           '" data-explore-mode="' + m.id + '">' + m.label + '</button>';
       }).join('') +
       '</div>';
-    html += AIDesign.actionsFor(ctx).map(function (action) {
+    html += AIDesign.actionsFor(ctx).map(/** Complete AIDesign.actionsFor.map; run _escape. */ function (action) {
       return '<button type="button" class="ai-action" data-ai-action="' + action.id + '">' + _escape(action.label) + '</button>';
     }).join('');
     if (_hasCanvasWork()) {
@@ -1650,6 +1710,7 @@ Design guidelines to follow:
     host.innerHTML = html;
   }
 
+  /** Show proposal. */
   function _showProposal(proposal) {
     const keepLive = !!(proposal && proposal.livePreview && _liveBuild);
     _proposal = proposal || null;
@@ -1673,16 +1734,16 @@ Design guidelines to follow:
     host.classList.remove('hidden');
     if (panel) panel.classList.add('has-proposal');
     if (keepLive) _sealLiveBuild();
-    const scores = proposal.scores ? Object.keys(proposal.scores).map(function (key) {
+    const scores = proposal.scores ? Object.keys(proposal.scores).map(/** Complete Object.keys.map; run _escape and proposal.scores.key.toFixed. */ function (key) {
       return '<div class="ai-score"><span>' + _escape(key) + '</span><strong>' + proposal.scores[key].toFixed(1) + '</strong></div>';
     }).join('') : '';
-    const changes = (proposal.changes || []).map(function (line) {
+    const changes = (proposal.changes || []).map(/** Complete map; run _escape. */ function (line) {
       return '<li>' + _escape(line) + '</li>';
     }).join('');
-    const issues = (proposal.issues || []).map(function (issue) {
+    const issues = (proposal.issues || []).map(/** Complete map; run _escape. */ function (issue) {
       return '<button type="button" class="ai-issue" data-issue-id="' + _escape(issue.elementId || '') + '"><strong>' + _escape(issue.title) + '</strong><span>' + _escape(issue.detail || '') + '</span></button>';
     }).join('');
-    const variations = (proposal.variations || []).map(function (v) {
+    const variations = (proposal.variations || []).map(/** Complete map; run _escape. */ function (v) {
       return '<button type="button" class="ai-variation" data-variation="' + _escape(v.id) + '"><strong>' + _escape(v.label) + '</strong><span>' + _escape(v.summary || '') + '</span></button>';
     }).join('');
     const hasPatches = !!(proposal.patches && proposal.patches.length);
@@ -1727,8 +1788,8 @@ Design guidelines to follow:
           : '') +
         '<button type="button" class="ai-undo" data-undo="1"' + (autoPreview || livePreview ? '' : ' hidden') + '>Undo</button>' +
       '</div>';
-    host.querySelectorAll('[data-variation]').forEach(function (btn) {
-      btn.addEventListener('click', function () { _previewVariation(btn.getAttribute('data-variation'), btn); });
+    host.querySelectorAll('[data-variation]').forEach(/** Apply btn.addEventListener and btn.getAttribute to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run _previewVariation and btn.getAttribute. */ function () { _previewVariation(btn.getAttribute('data-variation'), btn); });
       if (proposal.chosenVariation && btn.getAttribute('data-variation') === proposal.chosenVariation) {
         btn.classList.add('is-on');
       }
@@ -1738,8 +1799,8 @@ Design guidelines to follow:
       if (first) first.classList.add('is-on');
       proposal.chosenVariation = proposal.variations[0].id;
     }
-    host.querySelectorAll('[data-issue-id]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    host.querySelectorAll('[data-issue-id]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and State.selectElement. */ function () {
         const id = btn.getAttribute('data-issue-id');
         if (id && typeof State !== 'undefined' && State.selectElement) State.selectElement(id);
       });
@@ -1747,14 +1808,14 @@ Design guidelines to follow:
     const applyBtn = host.querySelector('[data-apply]');
     if (applyBtn) applyBtn.addEventListener('click', _applyProposal);
     const differentBtn = host.querySelector('[data-different]');
-    if (differentBtn) differentBtn.addEventListener('click', function () { _runDifferentDesign(); });
+    if (differentBtn) differentBtn.addEventListener('click', /** Handle click for differentBtn; run _runDifferentDesign. */ function () { _runDifferentDesign(); });
     const undoBtn = host.querySelector('[data-undo]');
-    if (undoBtn) undoBtn.addEventListener('click', function () {
+    if (undoBtn) undoBtn.addEventListener('click', /** Handle click for undoBtn; run _undoSite and State.undo. */ function () {
       if (_previewed && typeof State !== 'undefined') {
         if (_applied && _applied.site) _undoSite(_applied);
         else if (State.undo) {
           State.undo();
-          if (_applied) _applied.links.forEach(function (id) { State.removeProtoLinkById(id); });
+          if (_applied) _applied.links.forEach(/** Apply State.removeProtoLinkById to this entry. */ function (id) { State.removeProtoLinkById(id); });
         }
         _applied = null;
         _previewed = false;
@@ -1778,11 +1839,12 @@ Design guidelines to follow:
     }
   }
 
+  /** Replay proposal motion. */
   function _replayProposalMotion(proposal) {
     if (!proposal || typeof Canvas === 'undefined' || !Canvas.replayMotion) return;
-    const ids = (proposal.patches || []).map(function (p) { return p && p.id; }).filter(Boolean);
+    const ids = (proposal.patches || []).map(/** Reuse p and select p.id. */ function (p) { return p && p.id; }).filter(Boolean);
     if (!ids.length) return;
-    requestAnimationFrame(function () {
+    requestAnimationFrame(/** Defer Canvas.replayMotion until this scheduled callback. */ function () {
       try { Canvas.replayMotion(ids); } catch (_) {}
     });
   }
@@ -1792,14 +1854,16 @@ Design guidelines to follow:
   // In-progress live place session (elements appear while the model draws).
   let _liveBuild = null;
 
+  /** Compute sleep. Returns a new Promise value. */
   function _sleep(ms) {
-    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    return new Promise(/** Connect completion and rejection for the sleep promise. */ function (resolve) { setTimeout(resolve, ms); });
   }
 
+  /** Compute page index. Returns a merged object. */
   function _pageIndex(extra) {
     const map = {};
-    ((State.get && State.get('pages')) || []).forEach(function (pg) {
-      [pg.slug, pg.name].forEach(function (v) {
+    ((State.get && State.get('pages')) || []).forEach(/** Apply forEach to this entry. */ function (pg) {
+      [pg.slug, pg.name].forEach(/** Update map.k from the current entry. */ function (v) {
         const k = AIDesign.pageKey(v);
         if (k && !map[k]) map[k] = pg.id;
       });
@@ -1807,17 +1871,19 @@ Design guidelines to follow:
     return Object.assign(map, extra || {});
   }
 
+  /** Add linked. Returns created. */
   function _addLinked(list, pairs) {
     const created = State.addElements(list) || [];
-    created.forEach(function (el, i) {
+    created.forEach(/** Collect this entry in pairs. */ function (el, i) {
       if (list[i] && list[i].link) pairs.push({ id: el.id, key: list[i].link });
     });
     return created;
   }
 
+  /** Connect links. Returns ids. */
   function _wireLinks(pairs, index) {
     const ids = [];
-    pairs.forEach(function (pair) {
+    pairs.forEach(/** Apply AIDesign.pageKey and State.addProtoLink to this entry. */ function (pair) {
       const key = pair.key && typeof AIDesign !== 'undefined' && AIDesign.pageKey
         ? (AIDesign.pageKey(pair.key) || pair.key)
         : pair.key;
@@ -1836,12 +1902,12 @@ Design guidelines to follow:
     const index = _pageIndex();
     const ids = [];
     const activeId = State.getActivePageId && State.getActivePageId();
-    (State.get('pages') || []).forEach(function (pg) {
+    (State.get('pages') || []).forEach(/** Apply State.peekElements to this entry. */ function (pg) {
       if (!pg) return;
       const map = (pg.id === activeId && State.peekElements)
         ? State.peekElements()
         : (pg.elements || {});
-      Object.keys(map).forEach(function (elId) {
+      Object.keys(map).forEach(/** Apply AIDesign.pageKey and State.getProtoLinksFrom to this entry. */ function (elId) {
         const el = map[elId];
         if (!el || !el.link) return;
         const key = typeof AIDesign !== 'undefined' && AIDesign.pageKey
@@ -1850,7 +1916,7 @@ Design guidelines to follow:
         const pageId = index[key] || index[el.link];
         if (!pageId) return;
         const existing = State.getProtoLinksFrom ? (State.getProtoLinksFrom(elId) || []) : [];
-        existing.forEach(function (link) {
+        existing.forEach(/** Apply State.removeProtoLinkById to this entry. */ function (link) {
           if (link && link.action === 'navigate_page' && State.removeProtoLinkById) {
             State.removeProtoLinkById(link.id);
           }
@@ -1867,11 +1933,12 @@ Design guidelines to follow:
     return ids;
   }
 
+  /** Compute order pages canonically. */
   function _orderPagesCanonically() {
     if (typeof State === 'undefined' || !State.get || typeof AIDesign === 'undefined') return;
     const pages = State.get('pages');
     if (!Array.isArray(pages) || pages.length < 2) return;
-    const ranked = pages.map(function (pg, i) {
+    const ranked = pages.map(/** Build a result with pg, i, kind. */ function (pg, i) {
       return {
         pg: pg,
         i: i,
@@ -1879,7 +1946,7 @@ Design guidelines to follow:
       };
     });
     const order = ['landing', 'about', 'offer', 'contact', 'login', 'signup'];
-    ranked.sort(function (a, b) {
+    ranked.sort(/** Compare a.i with b.i. */ function (a, b) {
       const ia = order.indexOf(a.kind);
       const ib = order.indexOf(b.kind);
       const oa = ia < 0 ? 50 : ia;
@@ -1888,34 +1955,38 @@ Design guidelines to follow:
       return a.i - b.i;
     });
     pages.splice(0, pages.length);
-    ranked.forEach(function (row) { pages.push(row.pg); });
+    ranked.forEach(/** Collect this entry in pages. */ function (row) { pages.push(row.pg); });
   }
 
+  /** Refresh pages. */
   function _refreshPages() {
     if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
     if (typeof Canvas !== 'undefined' && Canvas.renderAll) Canvas.renderAll();
   }
 
+  /** Compute unique slug. Returns out. */
   function _uniqueSlug(slug, ownId) {
-    const taken = new Set((State.get('pages') || []).filter(function (p) { return p.id !== ownId; })
-      .map(function (p) { return p.slug; }));
+    const taken = new Set((State.get('pages') || []).filter(/** Exclude matching p.id and own id. */ function (p) { return p.id !== ownId; })
+      .map(/** Select p.slug. */ function (p) { return p.slug; }));
     let out = slug;
     for (let n = 2; taken.has(out); n++) out = slug + '-' + n;
     return out;
   }
 
+  /** Compute page empty. */
   function _pageEmpty(pg) {
     return !!pg && !pg.rawPageHtml && !(pg.layerOrder && pg.layerOrder.length);
   }
 
+  /** Clear live canvas. */
   function _clearLiveCanvas() {
     const ids = State.getLayerOrder ? State.getLayerOrder().slice() : [];
     if (State.runWithoutHistory) {
-      State.runWithoutHistory(function () {
-        ids.forEach(function (id) { State.deleteElement(id); });
+      State.runWithoutHistory(/** Complete State.runWithoutHistory. */ function () {
+        ids.forEach(/** Apply State.deleteElement to this entry. */ function (id) { State.deleteElement(id); });
       });
     } else {
-      ids.forEach(function (id) { State.deleteElement(id); });
+      ids.forEach(/** Apply State.deleteElement to this entry. */ function (id) { State.deleteElement(id); });
     }
     if (State.set) {
       State.set('rawPageHtml', null);
@@ -1930,23 +2001,25 @@ Design guidelines to follow:
     }
   }
 
+  /** Attach live. */
   function _attachLive(ctx, opts) {
     opts = opts || {};
     const append = !!opts.append;
-    ctx.onLiveStart = function (o) {
+    ctx.onLiveStart = /** Compute ctx.on live start. Returns the result of _beginLiveBuild. */ function (o) {
       return _beginLiveBuild(Object.assign({ append: append }, o || {}));
     };
-    ctx.onLivePage = function (page, els, pageOpts) {
+    ctx.onLivePage = /** Compute ctx.on live page. Returns the result of _livePlacePage. */ function (page, els, pageOpts) {
       return _livePlacePage(page, els, pageOpts || {});
     };
-    ctx.onLiveImages = function (shots, pages) {
+    ctx.onLiveImages = /** Compute ctx.on live images. Returns the result of _livePatchImages. */ function (shots, pages) {
       return _livePatchImages(shots, pages);
     };
-    ctx.onLiveAbort = function () {
+    ctx.onLiveAbort = /** Compute ctx.on live abort. Returns the result of _abortLiveBuild. */ function () {
       return _abortLiveBuild();
     };
   }
 
+  /** Begin live build. Returns an object containing avoidFingerprint. Records undo history. */
   async function _beginLiveBuild(opts) {
     opts = opts || {};
     if (typeof State === 'undefined') return { avoidFingerprint: '' };
@@ -1992,14 +2065,14 @@ Design guidelines to follow:
       const still = State.peekElements ? Object.values(State.peekElements()).filter(Boolean) : [];
       if (still.length) {
         const active = State.getActivePage && State.getActivePage();
-        if (active && !record.retired.some(function (snap) { return snap.id === active.id; })) {
+        if (active && !record.retired.some(/** Match snap.id to active.id. */ function (snap) { return snap.id === active.id; })) {
           if (State._flushActivePage) State._flushActivePage();
           record.retired.push(JSON.parse(JSON.stringify(active)));
         }
         _clearLiveCanvas();
       }
     } else if (append) {
-      (State.get('pages') || []).forEach(function (pg) {
+      (State.get('pages') || []).forEach(/** Update record.index.slug, record.index.k from the current entry. */ function (pg) {
         if (!pg) return;
         const slug = pg.slug || (AIDesign.pageKey && AIDesign.pageKey(pg.name)) || '';
         if (slug) record.index[slug] = pg.id;
@@ -2013,25 +2086,26 @@ Design guidelines to follow:
     return { avoidFingerprint: avoidFingerprint };
   }
 
+  /** Compute live ensure page. Returns pg. */
   async function _liveEnsurePage(pageMeta) {
     const append = !!(_liveBuild && _liveBuild.append);
     const claimed = _liveBuild.claimed;
     let pg;
-    const sameName = (State.get('pages') || []).filter(function (item) {
+    const sameName = (State.get('pages') || []).filter(/** Reuse item and exclude claimed and match item.name to page meta.name or match item.slug to page meta.slug. */ function (item) {
       return item && !claimed[item.id] && (item.name === pageMeta.name || item.slug === pageMeta.slug);
     });
     if (sameName.length && !append) {
       pg = sameName[0];
       claimed[pg.id] = 1;
       if (State.getActivePageId() !== pg.id) State.switchPage(pg.id);
-      sameName.forEach(function (item) {
-        if (!_liveBuild.retired.some(function (snap) { return snap.id === item.id; })) {
+      sameName.forEach(/** Apply _liveBuild.retired.some to this entry. */ function (item) {
+        if (!_liveBuild.retired.some(/** Match snap.id to item.id. */ function (snap) { return snap.id === item.id; })) {
           _liveBuild.retired.push(JSON.parse(JSON.stringify(item)));
         }
       });
       _clearLiveCanvas();
       if (pg.name !== pageMeta.name) State.renamePage(pg.id, pageMeta.name);
-      sameName.slice(1).forEach(function (extra) {
+      sameName.slice(1).forEach(/** Apply State.deletePage to this entry. */ function (extra) {
         if ((State.get('pages') || []).length > 1) State.deletePage(extra.id);
       });
     } else if (sameName.length && append) {
@@ -2067,11 +2141,12 @@ Design guidelines to follow:
     return pg;
   }
 
+  /** Compute live place page. Marks the document as changed. */
   async function _livePlacePage(pageMeta, rawElements, opts) {
     if (!_liveBuild || typeof State === 'undefined' || typeof AIDesign === 'undefined') return;
     opts = opts || {};
     const bps = (State.get && State.get('breakpoints')) || [];
-    const desktop = bps.find(function (b) { return b && b.id === 'desktop'; });
+    const desktop = bps.find(/** Reuse b and check b.id against desktop. */ function (b) { return b && b.id === 'desktop'; });
     const width = (desktop && desktop.width) || (State.get && State.get('frameWidth')) || 1440;
     // ready: already a production layout (template fallback) — do not re-run freeform quality.
     const els = opts.ready
@@ -2081,10 +2156,10 @@ Design guidelines to follow:
     pageMeta.elements = els;
     const pg = await _liveEnsurePage(pageMeta);
     if (!pg) return;
-    const ordered = els.slice().sort(function (a, b) {
+    const ordered = els.slice().sort(/** Complete els.slice.sort. */ function (a, b) {
       return (a.y || 0) - (b.y || 0) || (a.x || 0) - (b.x || 0);
     });
-    const place = async function () {
+    const place = /** Compute place. */ async function () {
       for (let i = 0; i < ordered.length; i++) {
         const props = ordered[i];
         const created = State.addElement(props);
@@ -2101,15 +2176,16 @@ Design guidelines to follow:
     _refreshPages();
   }
 
+  /** Compute live patch images. */
   async function _livePatchImages(shots, pages) {
     if (!_liveBuild || typeof State === 'undefined' || typeof AIDesign === 'undefined') return;
     const images = (shots && shots.images) || {};
-    const hasAny = Object.keys(images).some(function (k) { return !!images[k]; }) || !!images.heroVideo;
+    const hasAny = Object.keys(images).some(/** Exclude. */ function (k) { return !!images[k]; }) || !!images.heroVideo;
     if (!hasAny) return;
 
     // Keep proposal element lists in sync (image src on placeholders).
     if (typeof AIDesign.bindPhotosToElements === 'function') {
-      (pages || []).forEach(function (pg) {
+      (pages || []).forEach(/** Update pg.elements from the current entry. */ function (pg) {
         if (pg && Array.isArray(pg.elements)) {
           pg.elements = AIDesign.bindPhotosToElements(pg.elements, images);
         }
@@ -2117,12 +2193,12 @@ Design guidelines to follow:
     }
 
     const activeId = State.getActivePageId && State.getActivePageId();
-    const isMediaSlot = function (el) {
+    const isMediaSlot = /** Check whether media slot. Returns the result of test. */ function (el) {
       if (!el) return false;
       if (el.type === 'image' || el.type === 'video') return true;
       return /image|photo|media|video/i.test(String(el.label || ''));
     };
-    const pickSrc = function (el) {
+    const pickSrc = /** Compute pick src. */ function (el) {
       const label = String(el.label || '');
       if (/hero/i.test(label) && images.heroVideo) return { type: 'video', src: images.heroVideo };
       if (/hero/i.test(label) && images.hero) return { type: 'image', src: images.hero };
@@ -2131,15 +2207,15 @@ Design guidelines to follow:
       if (m && images['product' + m[1]]) return { type: 'image', src: images['product' + m[1]] };
       return null;
     };
-    const patchPage = function (pageId) {
+    const patchPage = /** Compute patch page. Marks the document as changed. */ function (pageId) {
       if (!pageId) return;
       if (State.getActivePageId() !== pageId) State.switchPage(pageId);
       const live = State.peekElements ? State.peekElements() : {};
       let n = 0;
       let pool = ['hero', 'story', 'product0', 'product1', 'product2', 'product3', 'product4', 'product5']
-        .map(function (k) { return images[k]; }).filter(Boolean);
+        .map(/** Select images.k. */ function (k) { return images[k]; }).filter(Boolean);
       let pi = 0;
-      Object.keys(live).forEach(function (id) {
+      Object.keys(live).forEach(/** Update src, pi, type from Object.keys. */ function (id) {
         const el = live[id];
         if (!isMediaSlot(el)) return;
         if (el.src && el.type === 'image') return;
@@ -2155,9 +2231,9 @@ Design guidelines to follow:
       if (n && State.markDirty) State.markDirty();
     };
     const pageList = State.get('pages') || [];
-    (pages || []).forEach(function (meta) {
+    (pages || []).forEach(/** Apply pageList.find and patchPage to this entry. */ function (meta) {
       const slug = meta.slug;
-      const id = _liveBuild.index[slug] || (pageList.find(function (p) {
+      const id = _liveBuild.index[slug] || (pageList.find(/** Reuse p and match p.slug to slug or match p.name to meta.name. */ function (p) {
         return p && (p.slug === slug || p.name === meta.name);
       }) || {}).id;
       if (id) patchPage(id);
@@ -2169,10 +2245,11 @@ Design guidelines to follow:
       State.switchPage(_liveBuild.firstId);
     }
     if (typeof Canvas !== 'undefined' && Canvas.zoomToFit) {
-      requestAnimationFrame(function () { try { Canvas.zoomToFit(); } catch (_) {} });
+      requestAnimationFrame(/** Defer Canvas.zoomToFit until this scheduled callback. */ function () { try { Canvas.zoomToFit(); } catch (_) {} });
     }
   }
 
+  /** Compute seal live build. Marks the document as changed. */
   function _sealLiveBuild() {
     if (!_liveBuild || _liveBuild.sealed || typeof State === 'undefined') return;
     _liveBuild.links = _wireLinks(_liveBuild.pairs, _pageIndex(_liveBuild.index));
@@ -2197,10 +2274,11 @@ Design guidelines to follow:
     _liveBuild.sealed = true;
     _previewed = true;
     if (typeof Canvas !== 'undefined' && Canvas.zoomToFit) {
-      requestAnimationFrame(function () { try { Canvas.zoomToFit(); } catch (_) {} });
+      requestAnimationFrame(/** Defer Canvas.zoomToFit until this scheduled callback. */ function () { try { Canvas.zoomToFit(); } catch (_) {} });
     }
   }
 
+  /** Compute abort live build. */
   async function _abortLiveBuild() {
     if (!_liveBuild) return;
     const record = {
@@ -2224,25 +2302,27 @@ Design guidelines to follow:
 
   // Previous assistant pages are replaced by the new site. Empty shells go too,
   // so a deleted canvas does not leave its name in the Pages panel.
+  /** Compute retire assistant pages. Returns retired. */
   function _retireAssistantPages() {
     if (State._flushActivePage) State._flushActivePage();
     const retired = [];
+    /** Compute pages. */
     function pages() { return State.get('pages') || []; }
-    pages().filter(function (pg) { return pg && pg.assistantSiteId; }).forEach(function (pg) {
+    pages().filter(/** Reuse pg and select pg.assistant site id. */ function (pg) { return pg && pg.assistantSiteId; }).forEach(/** Collect this entry in retired. */ function (pg) {
       retired.push(JSON.parse(JSON.stringify(pg)));
     });
-    pages().filter(function (pg) { return pg && !pg.assistantSiteId && _pageEmpty(pg); }).forEach(function (pg) {
+    pages().filter(/** Reuse pg and exclude pg.assistant site id and compute page empty. */ function (pg) { return pg && !pg.assistantSiteId && _pageEmpty(pg); }).forEach(/** Apply pages and State.deletePage to this entry. */ function (pg) {
       if (pages().length > 1) State.deletePage(pg.id);
     });
-    const tagged = pages().filter(function (pg) { return pg && pg.assistantSiteId; });
+    const tagged = pages().filter(/** Reuse pg and select pg.assistant site id. */ function (pg) { return pg && pg.assistantSiteId; });
     if (!tagged.length) return retired;
-    const others = pages().filter(function (pg) { return pg && !pg.assistantSiteId; });
+    const others = pages().filter(/** Reuse pg and exclude pg.assistant site id. */ function (pg) { return pg && !pg.assistantSiteId; });
     if (others.length) {
-      tagged.forEach(function (pg) { if (pages().length > 1) State.deletePage(pg.id); });
+      tagged.forEach(/** Apply pages and State.deletePage to this entry. */ function (pg) { if (pages().length > 1) State.deletePage(pg.id); });
       return retired;
     }
     const keeper = State.getActivePage() || tagged[0];
-    tagged.forEach(function (pg) {
+    tagged.forEach(/** Apply pages and State.deletePage to this entry. */ function (pg) {
       if (pg.id !== keeper.id && pages().length > 1) State.deletePage(pg.id);
     });
     if (State.getActivePageId() !== keeper.id) State.switchPage(keeper.id);
@@ -2251,11 +2331,12 @@ Design guidelines to follow:
     return retired;
   }
 
+  /** Restore retired. */
   function _restoreRetired(list) {
     const pages = State.get('pages') || [];
-    (list || []).forEach(function (snap) {
+    (list || []).forEach(/** Update existing.name, existing.slug, existing.assistantSiteId from the current entry. */ function (snap) {
       if (!snap || !snap.id) return;
-      const existing = pages.find(function (pg) { return pg.id === snap.id; });
+      const existing = pages.find(/** Match pg.id to snap.id. */ function (pg) { return pg.id === snap.id; });
       if (existing) {
         existing.name = snap.name;
         existing.slug = snap.slug;
@@ -2270,6 +2351,7 @@ Design guidelines to follow:
     });
   }
 
+  /** Apply site. Returns count. Marks the document as changed. */
   function _applySite(proposal) {
     if (State._flushActivePage) State._flushActivePage();
     const append = !!proposal.append;
@@ -2295,7 +2377,7 @@ Design guidelines to follow:
     const claimed = {};
     // Keep existing page slugs in the link index when appending.
     if (append) {
-      (State.get('pages') || []).forEach(function (pg) {
+      (State.get('pages') || []).forEach(/** Update index.slug, index.k from the current entry. */ function (pg) {
         if (!pg) return;
         const slug = pg.slug || (AIDesign.pageKey && AIDesign.pageKey(pg.name)) || '';
         if (slug) index[slug] = pg.id;
@@ -2305,23 +2387,23 @@ Design guidelines to follow:
         }
       });
     }
-    (proposal.pages || []).forEach(function (page, i) {
+    (proposal.pages || []).forEach(/** Update pg, claimed, pg.slug from the current entry. */ function (page, i) {
       let pg;
-      const sameName = (State.get('pages') || []).filter(function (item) {
+      const sameName = (State.get('pages') || []).filter(/** Reuse item and exclude claimed and match item.name to page.name or match item.slug to page.slug. */ function (item) {
         return item && !claimed[item.id] && (item.name === page.name || item.slug === page.slug);
       });
       if (sameName.length && !append) {
         pg = sameName[0];
         claimed[pg.id] = 1;
         if (State.getActivePageId() !== pg.id) State.switchPage(pg.id);
-        sameName.forEach(function (item) {
-          if (!record.retired.some(function (snap) { return snap.id === item.id; })) {
+        sameName.forEach(/** Apply record.retired.some to this entry. */ function (item) {
+          if (!record.retired.some(/** Match snap.id to item.id. */ function (snap) { return snap.id === item.id; })) {
             record.retired.push(JSON.parse(JSON.stringify(item)));
           }
         });
         _clearLiveCanvas();
         if (pg.name !== page.name) State.renamePage(pg.id, page.name);
-        sameName.slice(1).forEach(function (extra) {
+        sameName.slice(1).forEach(/** Apply State.deletePage to this entry. */ function (extra) {
           if ((State.get('pages') || []).length > 1) State.deletePage(extra.id);
         });
       } else if (sameName.length && append) {
@@ -2358,20 +2440,21 @@ Design guidelines to follow:
     if (firstId && State.getActivePageId() !== firstId) State.switchPage(firstId);
     State.markDirty();
     _refreshPages();
-    if (typeof Canvas !== 'undefined' && Canvas.zoomToFit) requestAnimationFrame(function () { Canvas.zoomToFit(); });
+    if (typeof Canvas !== 'undefined' && Canvas.zoomToFit) requestAnimationFrame(/** Defer Canvas.zoomToFit until this scheduled callback. */ function () { Canvas.zoomToFit(); });
     _applied = record;
     return count;
   }
 
+  /** Compute undo site. */
   function _undoSite(record) {
-    record.links.forEach(function (id) { State.removeProtoLinkById(id); });
+    record.links.forEach(/** Apply State.removeProtoLinkById to this entry. */ function (id) { State.removeProtoLinkById(id); });
     if (record.retired && record.retired.length) {
       _restoreRetired(record.retired);
-      record.pages.forEach(function (id) { State.deletePage(id); });
+      record.pages.forEach(/** Apply State.deletePage to this entry. */ function (id) { State.deletePage(id); });
       const first = record.retired[0];
       if (first && State.switchPage) {
         if (State.getActivePageId() === first.id) {
-          const other = (State.get('pages') || []).find(function (pg) { return pg.id !== first.id; });
+          const other = (State.get('pages') || []).find(/** Exclude matching pg.id and first.id. */ function (pg) { return pg.id !== first.id; });
           if (other) {
             State.switchPage(other.id);
             State.switchPage(first.id);
@@ -2392,21 +2475,23 @@ Design guidelines to follow:
     } else if (State.getActivePageId() !== record.startPageId) {
       State.switchPage(record.startPageId);
     }
-    record.pages.forEach(function (id) { State.deletePage(id); });
+    record.pages.forEach(/** Apply State.deletePage to this entry. */ function (id) { State.deletePage(id); });
     _refreshPages();
   }
 
+  /** Mark preview. */
   function _markPreview() {
     _previewed = true;
     const undoBtn = document.querySelector('#ai-proposal [data-undo]');
     if (undoBtn) undoBtn.hidden = false;
   }
 
+  /** Compute preview variation. */
   function _previewVariation(id, btn) {
     if (!_proposal || !_proposal.variations || typeof State === 'undefined') return;
-    const variation = _proposal.variations.find(function (v) { return v.id === id; });
+    const variation = _proposal.variations.find(/** Match v.id to id. */ function (v) { return v.id === id; });
     if (!variation) return;
-    document.querySelectorAll('.ai-variation').forEach(function (el) { el.classList.remove('is-on'); });
+    document.querySelectorAll('.ai-variation').forEach(/** Apply el.classList.remove to this entry. */ function (el) { el.classList.remove('is-on'); });
     if (btn) btn.classList.add('is-on');
     // Site / create: swap which page set Apply will use (no canvas mutate until Apply).
     if (variation.pages && variation.pages.length) {
@@ -2421,17 +2506,18 @@ Design guidelines to follow:
     if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(variation.label + ' preview — Undo restores the original');
   }
 
+  /** Apply patches. Returns n. Records undo history and marks the document as changed. */
   function _applyPatches(patches) {
     if (!patches || !patches.length || typeof State === 'undefined') return 0;
     State.pushHistory();
     let n = 0;
-    patches.forEach(function (patch) {
+    patches.forEach(/** Update props.responsive from patches. */ function (patch) {
       if (!patch || !State.getElement(patch.id)) return;
       const props = Object.assign({}, patch.props || {});
       if (patch.responsive) {
         const el = State.getElement(patch.id);
         const responsive = JSON.parse(JSON.stringify((el && el.responsive) || {}));
-        Object.keys(patch.responsive).forEach(function (bp) {
+        Object.keys(patch.responsive).forEach(/** Update responsive.bp from Object.keys. */ function (bp) {
           responsive[bp] = Object.assign({}, responsive[bp] || {}, patch.responsive[bp]);
         });
         props.responsive = responsive;
@@ -2444,15 +2530,16 @@ Design guidelines to follow:
     return n;
   }
 
+  /** Compute breakpoint bottoms. Returns out. */
   function _breakpointBottoms(all) {
     const out = {};
     const bps = (State.get && State.get('breakpoints')) || [];
-    bps.forEach(function (bp) {
+    bps.forEach(/** Update out from bps. */ function (bp) {
       if (!bp || !bp.id || bp.id === 'desktop') return;
       const map = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
         ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
       let bottom = 0;
-      all.forEach(function (el) {
+      all.forEach(/** Update bottom from all. */ function (el) {
         const r = Object.assign({}, el, map && map[el.id], el.responsive && el.responsive[bp.id]);
         if (r.visible === false) return;
         bottom = Math.max(bottom, (r.y || 0) + (r.height || 0));
@@ -2462,6 +2549,7 @@ Design guidelines to follow:
     return out;
   }
 
+  /** Apply proposal. Records undo history. */
   function _applyProposal() {
     if (!_proposal || typeof State === 'undefined') return;
     if (_proposal.mode === 'variations') {
@@ -2505,7 +2593,7 @@ Design guidelines to follow:
       _markPreview();
       if (typeof UI !== 'undefined' && UI.showToast) {
         const label = _proposal.append
-          ? ('Added ' + _proposal.pages.map(function (p) { return p.name; }).join(', ') + ' — nav buttons open them')
+          ? ('Added ' + _proposal.pages.map(/** Select p.name. */ function (p) { return p.name; }).join(', ') + ' — nav buttons open them')
           : (_proposal.pages.length > 1
             ? 'Added ' + _proposal.pages.length + ' pages with working nav (' + n + ' elements)'
             : 'Added the ' + _proposal.pages[0].name + ' page');
@@ -2530,11 +2618,11 @@ Design guidelines to follow:
       const pairs = [];
       const created = _addLinked(placed, pairs);
       _applied = { site: false, links: _wireLinks(pairs, _pageIndex()).concat(_rewireAllPageLinks()) };
-      const ids = (created || []).map(function (el) { return el.id; }).filter(Boolean);
+      const ids = (created || []).map(/** Select el.id. */ function (el) { return el.id; }).filter(Boolean);
       if (_proposal.screenshot && State.setSelectedIds) State.setSelectedIds([]);
       else if (ids.length && State.setSelectedIds) State.setSelectedIds(ids);
       if (ids.length && typeof Canvas !== 'undefined' && Canvas.zoomToSelection) {
-        requestAnimationFrame(function () { Canvas.zoomToSelection(); });
+        requestAnimationFrame(/** Defer Canvas.zoomToSelection until this scheduled callback. */ function () { Canvas.zoomToSelection(); });
       }
       _markPreview();
       if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Added ' + (created ? created.length : placed.length) + ' editable elements');
@@ -2543,10 +2631,10 @@ Design guidelines to follow:
     if (_proposal.mode === 'system' && _proposal.style && State.addVariable) {
       State.pushHistory();
       const palette = _proposal.style.palette || {};
-      Object.keys(palette).forEach(function (key) {
+      Object.keys(palette).forEach(/** Apply State.addVariable to this entry. */ function (key) {
         if (palette[key]) State.addVariable({ name: 'color/' + key, type: 'color', value: palette[key] });
       });
-      [4, 8, 12, 16, 24, 32, 48, 64].forEach(function (n) {
+      [4, 8, 12, 16, 24, 32, 48, 64].forEach(/** Apply State.addVariable to this entry. */ function (n) {
         State.addVariable({ name: 'space/' + n, type: 'number', value: n });
       });
       _markPreview();
@@ -2564,22 +2652,24 @@ Design guidelines to follow:
     }
   }
 
+  /** Build workspace views. */
   function _buildWorkspaceViews() {
     const body = document.getElementById('app-body');
     if (!body || document.getElementById('ai-workspace-views')) return;
     const views = document.createElement('div'); views.id = 'ai-workspace-views';
     views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'AI workspace view');
     views.innerHTML = '<button type="button" data-ai-view="canvas" aria-controls="canvas-wrapper" aria-pressed="false">Canvas</button><button type="button" data-ai-view="chat" aria-controls="ai-assistant-panel" aria-pressed="true">AI chat</button>';
-    views.addEventListener('click', event => {
+    views.addEventListener('click', /** Handle click for views; run event.target.closest and views.querySelectorAll. */ event => {
       const button = event.target.closest('[data-ai-view]'); if (!button) return;
       document.body.dataset.aiView = button.dataset.aiView;
-      views.querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', String(node === button)));
+      views.querySelectorAll('button').forEach(/** Apply node.setAttribute and String to this entry. */ node => node.setAttribute('aria-pressed', String(node === button)));
       window.dispatchEvent(new Event('resize'));
-      if (button.dataset.aiView === 'canvas' && typeof Canvas !== 'undefined') requestAnimationFrame(() => Canvas.zoomToFit());
+      if (button.dataset.aiView === 'canvas' && typeof Canvas !== 'undefined') requestAnimationFrame(/** Defer Canvas.zoomToFit until this scheduled callback. */ () => Canvas.zoomToFit());
     });
     body.prepend(views);
   }
 
+  /** Set assistant open. */
   function setAssistantOpen(open) {
     const panel = document.getElementById('ai-assistant-panel'); if (!panel) return;
     const wasOpen = !panel.classList.contains('hidden');
@@ -2588,25 +2678,27 @@ Design guidelines to follow:
     document.body.classList.toggle('ai-workspace-open', !!open && !!document.getElementById('app-body'));
     if (open && !wasOpen) {
       document.body.dataset.aiView = 'chat';
-      document.querySelectorAll('[data-ai-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.aiView === 'chat')));
+      document.querySelectorAll('[data-ai-view]').forEach(/** Apply button.setAttribute and String to this entry. */ button => button.setAttribute('aria-pressed', String(button.dataset.aiView === 'chat')));
     }
     const trigger = document.getElementById('ai-trigger-btn');
     if (trigger) trigger.setAttribute('aria-expanded', String(!!open));
     const rail = document.querySelector('[data-rail-tab="ai"]');
     if (rail) rail.classList.toggle('active', !!open);
     window.dispatchEvent(new Event('resize'));
-    if (open && !wasOpen) requestAnimationFrame(() => {
+    if (open && !wasOpen) requestAnimationFrame(/** Defer matchMedia and Canvas.zoomToFit until this scheduled callback. */ () => {
       if (typeof Canvas !== 'undefined' && !matchMedia('(max-width:760px)').matches) Canvas.zoomToFit();
       document.getElementById('ai-input')?.focus({ preventScroll: true });
     });
     if (!open && wasOpen && rail) rail.focus({ preventScroll: true });
   }
 
+  /** Toggle assistant. */
   function toggleAssistant() {
     const panel = document.getElementById('ai-assistant-panel');
     if (panel) setAssistantOpen(panel.classList.contains('hidden'));
   }
 
+  /** Open screenshot tool. */
   function openScreenshotTool() {
     const tool = document.getElementById('ai-screenshot-tool');
     if (tool) tool.classList.remove('hidden');
@@ -2615,6 +2707,7 @@ Design guidelines to follow:
   // ─────────────────────────────────────────────
   // Init
   // ─────────────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _buildAssistantPanel();
     _syncMemory();
@@ -2623,7 +2716,7 @@ Design guidelines to follow:
     _buildTriggerButton();
     if (typeof State !== 'undefined' && State.on) {
       State.on('selectedElementId', _paintContext);
-      State.on('viewMode', () => { if (['code','split'].includes(State.get('viewMode'))) setAssistantOpen(false); });
+      State.on('viewMode', /** Handle viewMode for State; run includes and setAssistantOpen. */ () => { if (['code','split'].includes(State.get('viewMode'))) setAssistantOpen(false); });
     }
   }
 

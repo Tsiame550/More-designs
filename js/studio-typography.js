@@ -1,5 +1,5 @@
 /* studio-typography.js — Magazine typography: fonts, spacing, wrap, AI rewrite */
-(function (global) {
+(/** Initialize the studio typography module in its private scope. */ function (global) {
   'use strict';
 
   const TEXT_TYPES = [
@@ -40,11 +40,13 @@
     { id: 'swash', label: 'Swash', value: '"swsh" 1' },
   ];
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Resolve the API base URL used by this module’s requests. Returns the value selected by the condition. */
   function apiBase() {
     const h = global.location && global.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
@@ -52,6 +54,7 @@
     return m ? m.content : 'http://localhost:3001';
   }
 
+  /** Compute auth headers. Returns headers. */
   function authHeaders() {
     const headers = { 'Content-Type': 'application/json' };
     const token = global.localStorage && global.localStorage.getItem('more_api_token');
@@ -59,10 +62,12 @@
     return headers;
   }
 
+  /** Check whether text block. */
   function isTextBlock(b) {
     return b && TEXT_TYPES.indexOf(b.type) >= 0;
   }
 
+  /** Normalize typo fields. Returns b. */
   function normalizeTypoFields(b) {
     if (!b) return b;
     if (b.kerning == null) b.kerning = 0;
@@ -87,6 +92,7 @@
     return b;
   }
 
+  /** Compute text effect css. Returns parts. */
   function textEffectCss(rb) {
     const parts = [];
     const stroke = Number(rb.textStrokeWidth) || 0;
@@ -105,6 +111,7 @@
     return parts;
   }
 
+  /** Resolve typo. Returns the result of normalizeTypoFields. */
   function resolveTypo(b, doc) {
     if (!b) return b;
     const rb = global.StudioData && doc
@@ -113,18 +120,21 @@
     return normalizeTypoFields(rb);
   }
 
+  /** Compute font list. Returns the result of BUILTIN_FONTS.concat. */
   function fontList(doc) {
     const custom = (doc && doc.customFonts) || [];
     return BUILTIN_FONTS.concat(custom);
   }
 
+  /** Compute custom font face css. Returns the result of doc.customFonts.map.join. */
   function customFontFaceCss(doc) {
     if (!doc || !doc.customFonts || !doc.customFonts.length) return '';
-    return doc.customFonts.map(function (f) {
+    return doc.customFonts.map(/** Complete doc.customFonts.map; run replace. */ function (f) {
       return '@font-face{font-family:"' + (f.family || f.label).replace(/"/g, '') + '";src:url("' + f.dataUrl + '");font-display:swap;}';
     }).join('\n');
   }
 
+  /** Compute inject custom fonts. */
   function injectCustomFonts(doc) {
     if (!doc || !global.document) return;
     let style = global.document.getElementById('studio-custom-fonts');
@@ -136,6 +146,7 @@
     style.textContent = customFontFaceCss(doc);
   }
 
+  /** Register custom font. Returns entry. */
   function registerCustomFont(doc, name, dataUrl) {
     if (!doc) return null;
     if (!doc.customFonts) doc.customFonts = [];
@@ -147,19 +158,22 @@
     return entry;
   }
 
+  /** Compute total letter spacing. */
   function totalLetterSpacing(rb) {
     const tracking = rb.letterSpacing || 0;
     const kerning = rb.kerning || 0;
     return tracking + kerning;
   }
 
+  /** Open type css. Returns the value selected by the condition. */
   function openTypeCss(rb) {
     if (!rb.openTypeFeatures) return '';
-    const preset = OPENTYPE_PRESETS.find(function (p) { return p.id === rb.openTypeFeatures; });
+    const preset = OPENTYPE_PRESETS.find(/** Match p.id to rb.open type features. */ function (p) { return p.id === rb.openTypeFeatures; });
     const val = preset && preset.value ? preset.value : rb.openTypeFeatures;
     return val ? 'font-feature-settings:' + val + ';font-variant-ligatures:common-ligatures;' : '';
   }
 
+  /** Compute typography css. Returns the result of parts.join. */
   function typographyCss(rb, doc) {
     rb = resolveTypo(rb, doc);
     const parts = [
@@ -186,10 +200,11 @@
     }
     const ot = openTypeCss(rb);
     if (ot) parts.push(ot);
-    textEffectCss(rb).forEach(function (part) { parts.push(part); });
+    textEffectCss(rb).forEach(/** Collect this entry in parts. */ function (part) { parts.push(part); });
     return parts.join(';');
   }
 
+  /** Compute typography classes. Returns the result of c.join. */
   function typographyClasses(rb) {
     const c = [];
     if (rb.dropcap) c.push('dropcap');
@@ -202,17 +217,19 @@
     return c.join(' ');
   }
 
+  /** Format paragraphs. Returns the result of paras.map.join. */
   function formatParagraphs(text, spacing, escFn) {
     const e = escFn || esc;
     const paras = String(text || '').split(/\n\n+/);
     if (paras.length <= 1 && !spacing) return e(text || '');
     const gap = spacing || 0;
-    return paras.map(function (p, i) {
+    return paras.map(/** Complete paras.map; run e. */ function (p, i) {
       const margin = i < paras.length - 1 ? 'margin:0 0 ' + gap + 'px 0;' : 'margin:0;';
       return '<p class="studio-para" style="' + margin + 'white-space:pre-wrap;">' + e(p) + '</p>';
     }).join('');
   }
 
+  /** Render text on path. */
   function renderTextOnPath(rb) {
     const pid = 'tp-' + (rb.id || 'x');
     const w = rb.width || 200;
@@ -225,6 +242,7 @@
       '<textPath href="#' + pid + '" startOffset="2%">' + esc(rb.text || 'Text on path') + '</textPath></text></svg>';
   }
 
+  /** Compute wrap padding. Returns an object containing top, right, bottom, left. */
   function computeWrapPadding(b, pageBlocks) {
     if (!b || !b.textWrap || !pageBlocks) return null;
     const margin = b.wrapMargin != null ? b.wrapMargin : 12;
@@ -236,7 +254,7 @@
     let padRight = 0;
     let padBottom = 0;
     let padLeft = 0;
-    pageBlocks.forEach(function (ob) {
+    pageBlocks.forEach(/** Update padTop, padBottom, padLeft from pageBlocks. */ function (ob) {
       if (!ob || ob.id === b.id || ob.type === 'divider') return;
       if (ob.type !== 'image' && ob.type !== 'shape') return;
       const ox1 = ob.x;
@@ -257,20 +275,23 @@
     return { top: padTop, right: padRight, bottom: padBottom, left: padLeft };
   }
 
+  /** Wrap padding style. */
   function wrapPaddingStyle(pad) {
     if (!pad) return '';
     return 'padding:' + pad.top + 'px ' + pad.right + 'px ' + pad.bottom + 'px ' + pad.left + 'px;';
   }
 
+  /** Compute css url. */
   function cssUrl(src) {
     return 'url("' + String(src == null ? '' : src).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '")';
   }
 
+  /** Wrap exclusions html. Returns the result of parts.join. */
   function wrapExclusionsHtml(b, pageBlocks) {
     if (!b || !b.textWrap || !pageBlocks) return '';
     const margin = b.wrapMargin != null ? b.wrapMargin : 12;
     const parts = [];
-    pageBlocks.forEach(function (ob) {
+    pageBlocks.forEach(/** Update shape from pageBlocks. */ function (ob) {
       if (!ob || ob.id === b.id || ob.layerHidden) return;
       if (ob.type !== 'image' && ob.type !== 'shape') return;
       const ox1 = ob.x || 0;
@@ -298,6 +319,7 @@
     return parts.join('');
   }
 
+  /** Render text content. Returns the value selected by the condition. */
   function renderTextContent(b, doc, pageBlocks) {
     const rb = resolveTypo(b, doc);
     if (rb.textOnPath) return renderTextOnPath(rb);
@@ -307,10 +329,11 @@
     return global.StudioTextMaterials?StudioTextMaterials.wrap(rb,html):html;
   }
 
+  /** Apply font pairing. */
   function applyFontPairing(doc, pairingId, page) {
-    const pair = FONT_PAIRINGS.find(function (p) { return p.id === pairingId; });
+    const pair = FONT_PAIRINGS.find(/** Match p.id to pairing id. */ function (p) { return p.id === pairingId; });
     if (!pair || !page) return false;
-    (page.blocks || []).forEach(function (b) {
+    (page.blocks || []).forEach(/** Update b.fontFamily from the current entry. */ function (b) {
       if (!isTextBlock(b)) return;
       if (b.type === 'headline' || b.type === 'masthead' || b.type === 'pullquote') {
         b.fontFamily = pair.headline;
@@ -321,6 +344,7 @@
     return true;
   }
 
+  /** Compute path from shape. */
   function pathFromShape(shape) {
     if (!shape || shape.type !== 'shape' || !global.StudioShapes) return null;
     const b = StudioShapes.normalizeShapeBlock(shape);
@@ -336,6 +360,7 @@
     return 'M 8,' + (h * 0.7) + ' Q ' + (w / 2) + ',8 ' + (w - 8) + ',' + (h * 0.7);
   }
 
+  /** Compute ai rewrite. Returns the result of trim. Performs a network request and writes the HTTP response. */
   async function aiRewrite(text, mode) {
     const instruction = mode === 'shorten'
       ? 'Shorten this magazine copy while keeping the tone and key facts.'
@@ -355,13 +380,14 @@
       }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(function () { return {}; });
+      const err = await res.json().catch(/** Handle a rejected ai rewrite operation. */ function () { return {}; });
       throw new Error(err.error || 'AI rewrite failed');
     }
     const data = await res.json();
     return (data.text || '').trim();
   }
 
+  /** Open spell modal. */
   function openSpellModal(text, onApply) {
     const overlay = global.document.createElement('div');
     overlay.className = 'studio-spell-overlay';
@@ -377,17 +403,19 @@
     global.document.body.appendChild(overlay);
     const editor = overlay.querySelector('.studio-spell-editor');
     editor.textContent = text || '';
+    /** Close the supplied value. */
     function close() { overlay.remove(); }
     overlay.querySelector('.studio-spell-close').addEventListener('click', close);
     overlay.querySelector('.studio-spell-cancel').addEventListener('click', close);
-    overlay.querySelector('.studio-spell-apply').addEventListener('click', function () {
+    overlay.querySelector('.studio-spell-apply').addEventListener('click', /** Handle click for overlay.querySelector; run onApply and close. */ function () {
       if (onApply) onApply(editor.innerText || editor.textContent || '');
       close();
     });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
-    requestAnimationFrame(function () { editor.focus(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) { if (e.target === overlay) close(); });
+    requestAnimationFrame(/** Defer editor.focus until this scheduled callback. */ function () { editor.focus(); });
   }
 
+  /** Compute typography tools. Returns an array. */
   function typographyTools() {
     return [
       {
@@ -395,7 +423,7 @@
         label: 'Text box',
         category: 'Typography',
         desc: 'Place a body text frame on the page.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const page = ctx.page();
           if (!page) return;
           const nb = global.StudioData.createBlock('body', {
@@ -412,7 +440,7 @@
         label: 'Vertical text',
         category: 'Typography',
         desc: 'Toggle vertical writing mode on selected text.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           b.textVertical = !b.textVertical;
@@ -424,7 +452,7 @@
         label: 'Text on path',
         category: 'Typography',
         desc: 'Flow selected text along a shape path (select a shape first).',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a text or shape block.'); return; }
           if (b.type === 'shape') {
@@ -451,11 +479,11 @@
         label: 'Font picker',
         category: 'Typography',
         desc: 'Choose a font for the selected text block.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           const fonts = fontList(ctx.doc);
-          const labels = fonts.map(function (f, i) { return (i + 1) + '. ' + f.label; }).join('\n');
+          const labels = fonts.map(/** Complete fonts.map. */ function (f, i) { return (i + 1) + '. ' + f.label; }).join('\n');
           const pick = await ctx.prompt('Font (enter number):\n' + labels, '1');
           if (!pick) return;
           const idx = parseInt(pick, 10) - 1;
@@ -473,8 +501,8 @@
         label: 'Font pairing',
         category: 'Typography',
         desc: 'Apply a headline + body font pairing to this page.',
-        run: async function (ctx) {
-          const labels = FONT_PAIRINGS.map(function (p, i) { return (i + 1) + '. ' + p.label; }).join('\n');
+        run: /** Compute run. */ async function (ctx) {
+          const labels = FONT_PAIRINGS.map(/** Complete FONT_PAIRINGS.map. */ function (p, i) { return (i + 1) + '. ' + p.label; }).join('\n');
           const pick = await ctx.prompt('Font pairing (enter number):\n' + labels, '1');
           if (!pick) return;
           const idx = parseInt(pick, 10) - 1;
@@ -494,7 +522,7 @@
         label: 'Tracking (letter-spacing)',
         category: 'Typography',
         desc: 'Adjust letter-spacing on selected text.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           const v = await ctx.prompt('Tracking (px)', String(b.letterSpacing || 0));
@@ -508,7 +536,7 @@
         label: 'Kerning adjust',
         category: 'Typography',
         desc: 'Fine-tune kerning offset (added to tracking).',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           const v = await ctx.prompt('Kerning offset (px)', String(b.kerning || 0));
@@ -522,7 +550,7 @@
         label: 'Leading (line height)',
         category: 'Typography',
         desc: 'Set line height multiplier on selected text.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           const v = await ctx.prompt('Leading (e.g. 1.55)', String(b.lineHeight || 1.4));
@@ -536,7 +564,7 @@
         label: 'Paragraph spacing',
         category: 'Typography',
         desc: 'Space between paragraphs (px).',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           const v = await ctx.prompt('Paragraph spacing (px)', String(b.paragraphSpacing || 0));
@@ -550,7 +578,7 @@
         label: 'Hyphenation',
         category: 'Typography',
         desc: 'Toggle automatic hyphenation.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           b.hyphenate = !b.hyphenate;
@@ -562,7 +590,7 @@
         label: 'Justification',
         category: 'Typography',
         desc: 'Cycle alignment: left → center → right → justify.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           const order = ['left', 'center', 'right', 'justify'];
@@ -577,10 +605,10 @@
         label: 'OpenType features',
         category: 'Typography',
         desc: 'Apply ligatures, small caps, or oldstyle figures.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
-          const labels = OPENTYPE_PRESETS.map(function (p, i) { return (i + 1) + '. ' + p.label; }).join('\n');
+          const labels = OPENTYPE_PRESETS.map(/** Complete OPENTYPE_PRESETS.map. */ function (p, i) { return (i + 1) + '. ' + p.label; }).join('\n');
           const pick = await ctx.prompt('OpenType preset:\n' + labels, '2');
           if (pick == null) return;
           const idx = parseInt(pick, 10) - 1;
@@ -597,7 +625,7 @@
         label: 'Text wrap around objects',
         category: 'Typography',
         desc: 'Flow text around a cutout’s silhouette, or around a shape.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           b.textWrap = !b.textWrap;
@@ -611,10 +639,10 @@
         label: 'Spell check',
         category: 'Typography',
         desc: 'Review spelling in a check-as-you-type editor.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
-          openSpellModal(b.text || '', function (next) {
+          openSpellModal(b.text || '', /** Complete openSpellModal; run ctx.commit and ctx.toast. */ function (next) {
             b.text = next;
             ctx.commit();
             ctx.toast('Spelling updates applied.');
@@ -626,7 +654,7 @@
         label: 'AI rewrite assistant',
         category: 'Typography',
         desc: 'Rewrite selected text with AI (clarity, shorten, expand, headline).',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
           if (!b.text || !b.text.trim()) { ctx.toast('Add text first.'); return; }
@@ -634,12 +662,12 @@
           if (!mode) return;
           ctx.toast('Rewriting with AI…');
           aiRewrite(b.text, mode.toLowerCase())
-            .then(function (next) {
+            .then(/** Continue the typography tools workflow after completion. */ function (next) {
               b.text = next;
               ctx.commit();
               ctx.toast('AI rewrite applied.');
             })
-            .catch(function (err) {
+            .catch(/** Handle a rejected typography tools operation; run ctx.toast. */ function (err) {
               ctx.toast(err.message || 'AI failed');
             });
         },
@@ -649,15 +677,15 @@
         label: 'Upload font',
         category: 'Typography',
         desc: 'Add a custom font (woff, woff2, ttf, otf) to this document.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const input = global.document.createElement('input');
           input.type = 'file';
           input.accept = '.woff,.woff2,.ttf,.otf,font/woff,font/woff2';
-          input.onchange = function () {
+          input.onchange = /** Compute input.onchange. */ function () {
             const file = input.files && input.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = function () {
+            reader.onload = /** Compute reader.onload. */ function () {
               const entry = registerCustomFont(ctx.doc, file.name, reader.result);
               if (entry) {
                 ctx.commit();

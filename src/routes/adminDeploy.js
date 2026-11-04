@@ -19,12 +19,13 @@ const router = express.Router();
 
 const upload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, os.tmpdir()),
-    filename: (_req, file, cb) => cb(null, `more-admin-retry-${Date.now()}.zip`),
+    destination: /** Compute destination. Returns the result of cb. */ (_req, _file, cb) => cb(null, os.tmpdir()),
+    filename: /** Compute filename. Returns the result of cb. */ (_req, file, cb) => cb(null, `more-admin-retry-${Date.now()}.zip`),
   }),
   limits: { fileSize: 50 * 1024 * 1024 },
 });
 
+/** Format history row. Returns an object containing id, user_id, user_email, user_name, user_plan, provider. */
 function formatHistoryRow(row) {
   return {
     id: row.id,
@@ -43,7 +44,7 @@ function formatHistoryRow(row) {
 }
 
 // GET /admin/deploy/providers
-router.get('/providers', async (_req, res) => {
+router.get('/providers', /** Handle GET /providers requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const counts = await db.all(`
       SELECT provider, status, COUNT(*)::int AS count
@@ -51,9 +52,9 @@ router.get('/providers', async (_req, res) => {
       GROUP BY provider, status
       ORDER BY provider, status
     `);
-    const providers = listProviderStatus().map(p => ({
+    const providers = listProviderStatus().map(/** Build a result with stats. */ p => ({
       ...p,
-      stats: counts.filter(c => c.provider === p.id),
+      stats: counts.filter(/** Match c.provider to p.id. */ c => c.provider === p.id),
     }));
     res.json({ providers });
   } catch (err) {
@@ -62,10 +63,10 @@ router.get('/providers', async (_req, res) => {
 });
 
 // POST /admin/deploy/providers/:provider/verify — smoke-test provider integration
-router.post('/providers/:provider/verify', requireOwnerOnly, async (req, res) => {
+router.post('/providers/:provider/verify', requireOwnerOnly, /** Handle POST /providers/:provider/verify requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const provider = (req.params.provider || '').toLowerCase();
-    const meta = listProviderStatus().find(p => p.id === provider);
+    const meta = listProviderStatus().find(/** Match p.id to provider. */ p => p.id === provider);
     if (!meta) return res.status(404).json({ ok: false, message: 'Unknown provider' });
     const result = await verifyProvider(provider);
     res.json({ ok: result.ok, message: result.message, provider: meta.name });
@@ -75,7 +76,7 @@ router.post('/providers/:provider/verify', requireOwnerOnly, async (req, res) =>
 });
 
 // GET /admin/deploy/limits
-router.get('/limits', async (_req, res) => {
+router.get('/limits', /** Handle GET /limits requests. Writes the HTTP response. */ async (_req, res) => {
   try {
     res.json({ limits: await getDeployLimits() });
   } catch (err) {
@@ -84,7 +85,7 @@ router.get('/limits', async (_req, res) => {
 });
 
 // PATCH /admin/deploy/limits
-router.patch('/limits', requireOwnerOnly, async (req, res) => {
+router.patch('/limits', requireOwnerOnly, /** Handle PATCH /limits requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const { free, pro, team, window_hours } = req.body || {};
     const limits = await saveDeployLimits({
@@ -100,7 +101,7 @@ router.patch('/limits', requireOwnerOnly, async (req, res) => {
 });
 
 // GET /admin/deploy/history
-router.get('/history', async (req, res) => {
+router.get('/history', /** Handle GET /history requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     const user = (req.query.user || '').trim();
@@ -135,9 +136,9 @@ router.get('/history', async (req, res) => {
     const rows = await db.all(sql, params);
     const summary = {
       total: rows.length,
-      success: rows.filter(r => r.status === 'success').length,
-      error: rows.filter(r => r.status === 'error').length,
-      pending: rows.filter(r => r.status === 'pending').length,
+      success: rows.filter(/** Check r.status against success. */ r => r.status === 'success').length,
+      error: rows.filter(/** Check r.status against error. */ r => r.status === 'error').length,
+      pending: rows.filter(/** Check r.status against pending. */ r => r.status === 'pending').length,
     };
     res.json({ history: rows.map(formatHistoryRow), summary });
   } catch (err) {
@@ -146,7 +147,7 @@ router.get('/history', async (req, res) => {
 });
 
 // GET /admin/deploy/credentials
-router.get('/credentials', async (req, res) => {
+router.get('/credentials', /** Handle GET /credentials requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     let sql = `
@@ -164,7 +165,7 @@ router.get('/credentials', async (req, res) => {
 
     const rows = await db.all(sql, params);
     res.json({
-      credentials: rows.map(r => {
+      credentials: rows.map(/** Build a result with id, user_id, user_email, user_name, user_plan, provider. */ r => {
         let tokenHint = '••••';
         try {
           const { decrypt } = require('../lib/secretBox');
@@ -190,7 +191,7 @@ router.get('/credentials', async (req, res) => {
 });
 
 // DELETE /admin/deploy/credentials/:userId/:provider
-router.delete('/credentials/:userId/:provider', async (req, res) => {
+router.delete('/credentials/:userId/:provider', /** Handle DELETE /credentials/:userId/:provider requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const cred = await db.get(
       `SELECT id FROM deploy_credentials WHERE user_id = ? AND provider = ?`,
@@ -208,7 +209,7 @@ router.delete('/credentials/:userId/:provider', async (req, res) => {
 });
 
 // GET /admin/deploy/history/:id
-router.get('/history/:id', async (req, res) => {
+router.get('/history/:id', /** Handle GET /history/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (req.params.id === 'history') return res.status(404).json({ error: 'Not found' });
   try {
     const row = await db.get(`
@@ -235,7 +236,7 @@ router.get('/history/:id', async (req, res) => {
 });
 
 // POST /admin/deploy/history/:id/retry
-router.post('/history/:id/retry', upload.single('zip'), async (req, res) => {
+router.post('/history/:id/retry', upload.single('zip'), /** Handle POST /history/:id/retry requests. Accesses database state and accesses filesystem data and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM deploy_history WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Deploy record not found' });

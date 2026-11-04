@@ -1,34 +1,39 @@
 /* studio-editor.js — Canvas rendering, drag, resize, guides */
-(function (global) {
+(/** Initialize the studio editor module in its private scope. */ function (global) {
   'use strict';
 
   const SNAP = 8;
   const GRID_SIZE = 32;
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
+  /** Compute selection handles html. Returns handles. */
   function selectionHandlesHtml() {
-    let handles = HANDLES.map(function (h) {
+    let handles = HANDLES.map(/** Complete HANDLES.map. */ function (h) {
       return '<span class="resize-handle rh-' + h + '" data-handle="' + h + '"></span>';
     }).join('');
     handles += '<span class="rotate-handle" data-handle="rotate" title="Rotate"></span>';
     return handles;
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Snap n and enabled and grid size. */
   function snap(n, enabled, gridSize) {
     if (!enabled) return Math.round(n);
     const step = gridSize || SNAP;
     return Math.round(n / step) * step;
   }
 
+  /** Compute style attr. Returns the transformed text. */
   function styleAttr(css) {
     return String(css == null ? '' : css).replace(/"/g, '&quot;');
   }
 
+  /** Block style. Returns the result of join. */
   function blockStyle(b, opts) {
     opts = opts || {};
     const doc = opts.doc;
@@ -79,6 +84,7 @@
     ].join(';');
   }
 
+  /** Block classes. Returns the result of c.trim. */
   function blockClasses(b, doc) {
     const rb = global.StudioTypography && doc
       ? StudioTypography.resolveTypo(b, doc)
@@ -101,12 +107,14 @@
     return c.trim();
   }
 
+  /** Check whether selected. */
   function isSelected(b, opts) {
     if (!b || !opts) return false;
     if (opts.selectedIds && opts.selectedIds.indexOf(b.id) >= 0) return true;
     return opts.selectedId === b.id;
   }
 
+  /** Render block html. */
   function renderBlockHtml(b, opts) {
     opts = opts || {};
     const doc = opts.doc;
@@ -184,22 +192,24 @@
       inner + handles + '</div>';
   }
 
+  /** Render proof notes. Returns the result of notes.filter.map.join. */
   function renderProofNotes(page, notes, opts) {
     if (!opts || !opts.proofMode || !notes || !notes.length) return '';
-    return notes.filter(function (n) { return n.pageId === page.id; }).map(function (n, i) {
+    return notes.filter(/** Match n.page id to page.id. */ function (n) { return n.pageId === page.id; }).map(/** Complete notes.filter.map; run esc. */ function (n, i) {
       return '<div class="proof-pin" data-proof-id="' + esc(n.id) + '" style="left:' + n.x + 'px;top:' + n.y + 'px" title="' + esc(n.text || '') + '">' +
         (i + 1) + '</div>';
     }).join('');
   }
 
+  /** Render page inner. */
   function renderPageInner(page, opts) {
     opts = opts || {};
     const doc = opts.doc;
     let blocks;
     if (global.StudioData && doc) {
-      blocks = StudioData.getEffectiveBlocks(page, doc).map(function (b) {
+      blocks = StudioData.getEffectiveBlocks(page, doc).map(/** Resolve block props. */ function (b) {
         return StudioData.resolveBlockProps(b, doc);
-      }).filter(function (b) {
+      }).filter(/** Report success. */ function (b) {
         if (opts.hideSpreadSpans && b.spreadSpan) return false;
         if (opts.preview || opts.proofMode) return !b.layerHidden;
         return true;
@@ -207,7 +217,7 @@
       if (!opts.spread && !opts.hideSpreadSpans && doc && page && StudioData.getSpreadPair && StudioData.spreadSpanShift) {
         const pair = StudioData.getSpreadPair(doc, page.id);
         if (pair && pair[0] && pair[1] && pair[1].id === page.id) {
-          StudioData.getEffectiveBlocks(pair[0], doc).forEach(function (b) {
+          StudioData.getEffectiveBlocks(pair[0], doc).forEach(/** Apply StudioData.spreadSpanShift and StudioData.resolveBlockProps to this entry. */ function (b) {
             if (!b.spreadSpan || b.layerHidden) return;
             const shift = StudioData.spreadSpanShift(b, pair[0].width);
             blocks.push(Object.assign({}, StudioData.resolveBlockProps(b, doc), shift));
@@ -226,7 +236,7 @@
       proofOverlay +
       approvalBadge +
       lockOverlay +
-      blocks.filter(function (b) { return !b.layerHidden; }).map(function (b) {
+      blocks.filter(/** Exclude b.layer hidden. */ function (b) { return !b.layerHidden; }).map(/** Render block html. */ function (b) {
         return renderBlockHtml(b, {
           doc: doc,
           page: page,
@@ -242,16 +252,18 @@
       (global.StudioWorkflow ? StudioWorkflow.renderCommentPins(page, doc, opts) : '');
   }
 
+  /** Compute editorial grid html. */
   function editorialGridHtml(page, doc) {
     const spec = StudioData.columnEdges(page, doc);
     if (!spec) return '';
-    const cols = spec.edges.map(function (x) {
+    const cols = spec.edges.map(/** Complete spec.edges.map. */ function (x) {
       return '<div class="col-line" style="left:' + x + 'px"></div>';
     }).join('');
     return '<div class="page-editorial-grid" aria-hidden="true">' + cols +
       '<div class="base-lines" style="top:' + spec.marginTop + 'px;bottom:' + spec.marginBottom + 'px;background-size:100% ' + spec.baseline + 'px"></div></div>';
   }
 
+  /** Render overlay. Returns html. */
   function renderOverlay(page, opts) {
     opts = opts || {};
     let html = '';
@@ -277,14 +289,15 @@
     return html;
   }
 
+  /** Render stage html. Returns the result of renderPageInner. */
   function renderStageHtml(pages, opts) {
     opts = opts || {};
     if (!pages || !pages.length) return '';
     if (opts.spread && pages.length >= 2) {
       const parts = [];
-      pages.forEach(function (p, i) {
+      pages.forEach(/** Apply filter and renderPageInner to this entry. */ function (p, i) {
         const ids = opts.selectedIds || (opts.selectedId ? [opts.selectedId] : []);
-        const pageSelectedIds = (p.blocks || []).filter(function (b) { return ids.indexOf(b.id) >= 0; }).map(function (b) { return b.id; });
+        const pageSelectedIds = (p.blocks || []).filter(/** Check ids.index of against 0. */ function (b) { return ids.indexOf(b.id) >= 0; }).map(/** Select b.id. */ function (b) { return b.id; });
         const pageSelectedId = pageSelectedIds[0] || null;
         const face = p.spreadRole === 'left' ? 'Left'
           : p.spreadRole === 'right' ? 'Right'
@@ -302,8 +315,8 @@
       });
       const left = pages[0];
       const spine = global.StudioData && StudioData.SPREAD_SPINE != null ? StudioData.SPREAD_SPINE : 18;
-      const spans = StudioData.getEffectiveBlocks(left, opts.doc || {}).filter(function (b) { return b.spreadSpan && !b.layerHidden; });
-      const overlay = spans.map(function (b) {
+      const spans = StudioData.getEffectiveBlocks(left, opts.doc || {}).filter(/** Select b.spread span and exclude b.layer hidden. */ function (b) { return b.spreadSpan && !b.layerHidden; });
+      const overlay = spans.map(/** Render block html. */ function (b) {
         const box = StudioData.visualSpreadBox(b, left.width, spine);
         const view = Object.assign({}, b, { x: box.x, width: box.width });
         return renderBlockHtml(view, {
@@ -322,9 +335,10 @@
     return renderPageInner(p, opts);
   }
 
+  /** Attach stage. Returns an object containing bindBlocks, syncSelection, updateTextBlock, finishEditing, destroy. */
   function attachStage(config) {
     const stageEl = config.stageEl;
-    if (!stageEl) return { destroy: function () {} };
+    if (!stageEl) return { destroy: /** Destroy the supplied value. */ function () {} };
 
     let drag = null;
     let guidesEl = null;
@@ -336,40 +350,46 @@
     let moveEvent = null;
     const nodeById = new Map();
 
+    /** Read page. */
     function getPage() {
       return config.getPage && config.getPage();
     }
 
+    /** Compute unavailable. */
     function unavailable(block) {
       if (!block) return true;
       if (!global.StudioLayers) return block.locked || block.layerHidden || block.fromMaster;
       const pages = config.getPages ? config.getPages() : [getPage()];
-      const page = pages.find(function (p) { return p && p.blocks && p.blocks.some(function (b) { return b.id === block.id; }); });
+      const page = pages.find(/** Reuse p and select p.blocks and compute some. */ function (p) { return p && p.blocks && p.blocks.some(/** Match b.id to block.id. */ function (b) { return b.id === block.id; }); });
       const state = StudioLayers.layerState(page || { blocks: [] }, block);
       return state.hidden || state.locked;
     }
 
+    /** Read selected ids. Returns the value selected by the condition. */
     function getSelectedIds() {
       if (config.getSelectedIds) return config.getSelectedIds() || [];
       const id = config.getSelectedId && config.getSelectedId();
       return id ? [id] : [];
     }
 
+    /** Read block. */
     function getBlock(id) {
       const pages = config.getPages ? config.getPages() : [getPage()];
       for (let i = 0; i < pages.length; i++) {
         const page = pages[i];
         if (!page || !page.blocks) continue;
-        const found = page.blocks.find(function (b) { return b.id === id; });
+        const found = page.blocks.find(/** Match b.id to id. */ function (b) { return b.id === id; });
         if (found) return found;
       }
       return null;
     }
 
+    /** Read shape tool. Returns the value selected by the condition. */
     function getShapeTool() {
       return config.getShapeTool ? config.getShapeTool() : null;
     }
 
+    /** Compute page coords. Returns an object containing x, y. */
     function pageCoords(e) {
       const zoom = getZoom();
       const rect = stageEl.getBoundingClientRect();
@@ -379,10 +399,12 @@
       };
     }
 
+    /** Clear shape preview. */
     function clearShapePreview() {
       if (shapePreviewEl) { shapePreviewEl.remove(); shapePreviewEl = null; }
     }
 
+    /** Update shape preview. */
     function updateShapePreview(x1, y1, x2, y2) {
       const tool = getShapeTool();
       if (!tool || !global.StudioShapes || !StudioShapes.isDragTool(tool)) return;
@@ -395,6 +417,7 @@
       stageEl.appendChild(shapePreviewEl);
     }
 
+    /** Compute finish path draw. */
     function finishPathDraw() {
       const tool = getShapeTool();
       if (!pathPoints || pathPoints.length < 2 || !global.StudioShapes) return;
@@ -406,36 +429,42 @@
       if (block && config.onShapeCreated) config.onShapeCreated(block);
     }
 
+    /** Read tool. Returns the value selected by the condition. */
     function getTool() {
       if (getShapeTool()) return 'shape';
       return config.getTool ? config.getTool() : 'select';
     }
 
+    /** Snap on. Returns the value selected by the condition. */
     function snapOn() {
       return config.getSnapEnabled ? config.getSnapEnabled() : true;
     }
 
+    /** Compute grid step. Returns the value selected by the condition. */
     function gridStep() {
       return config.getGridSize ? config.getGridSize() : GRID_SIZE;
     }
 
+    /** Read zoom. Returns the value selected by the condition. */
     function getZoom() {
       return config.getZoom ? config.getZoom() : 1;
     }
 
+    /** Compute blocks for move. Returns the result of concat.apply. */
     function blocksForMove(primaryId) {
       const ids = getSelectedIds();
       const roots = ids.indexOf(primaryId) >= 0 && ids.length > 1 ? ids : [primaryId];
       if (!global.StudioLayers) return roots.slice();
       const pages = config.getPages ? config.getPages() : [getPage()];
-      return [].concat.apply([], pages.filter(Boolean).map(function (page) {
-        return StudioLayers.descendants(page, roots).filter(function (b) {
+      return [].concat.apply([], pages.filter(Boolean).map(/** Transform the collection into result values. */ function (page) {
+        return StudioLayers.descendants(page, roots).filter(/** Exclude state.locked and exclude state.hidden. */ function (b) {
           const state = StudioLayers.layerState(page, b);
           return !state.locked && !state.hidden;
-        }).map(function (b) { return b.id; });
+        }).map(/** Select b.id. */ function (b) { return b.id; });
       }));
     }
 
+    /** Ensure guides. Returns guides el. */
     function ensureGuides() {
       if (!guidesEl) {
         guidesEl = document.createElement('div');
@@ -445,17 +474,19 @@
       return guidesEl;
     }
 
+    /** Clear guides. */
     function clearGuides() {
       guideKey = '';
       if (guidesEl) guidesEl.innerHTML = '';
     }
 
+    /** Show guides. */
     function showGuides(lines) {
-      const key = (lines || []).map(function (ln) { return ln.type + ':' + ln.pos; }).join('|');
+      const key = (lines || []).map(/** Complete map. */ function (ln) { return ln.type + ':' + ln.pos; }).join('|');
       if (key === guideKey) return;
       guideKey = key;
       const g = ensureGuides();
-      g.innerHTML = (lines || []).map(function (ln) {
+      g.innerHTML = (lines || []).map(/** Complete map. */ function (ln) {
         if (ln.type === 'v') {
           return '<div class="guide-v" style="left:' + ln.pos + 'px"></div>';
         }
@@ -463,27 +494,30 @@
       }).join('');
     }
 
+    /** Compute index nodes. */
     function indexNodes() {
       nodeById.clear();
-      stageEl.querySelectorAll('.block').forEach(function (node) {
+      stageEl.querySelectorAll('.block').forEach(/** Collect this entry in nodeById. */ function (node) {
         if (node.dataset.id) nodeById.set(node.dataset.id, node);
       });
     }
 
+    /** Synchronize selection chrome. */
     function syncSelectionChrome() {
       const ids = getSelectedIds();
       const lockedPage = config.isPageEditLocked && config.isPageEditLocked();
-      stageEl.querySelectorAll('.block').forEach(function (node) {
+      stageEl.querySelectorAll('.block').forEach(/** Apply ids.indexOf and node.classList.contains to this entry. */ function (node) {
         const on = ids.indexOf(node.dataset.id) >= 0;
         const blockLocked = node.classList.contains('locked');
         node.classList.toggle('selected', on);
-        node.querySelectorAll('.resize-handle, .rotate-handle').forEach(function (h) { h.remove(); });
+        node.querySelectorAll('.resize-handle, .rotate-handle').forEach(/** Apply h.remove to this entry. */ function (h) { h.remove(); });
         if (on && !lockedPage && !blockLocked) {
           node.insertAdjacentHTML('beforeend', selectionHandlesHtml());
         }
       });
     }
 
+    /** Synchronize block node. */
     function syncBlockNode(blk) {
       const node = nodeById.get(blk.id) || stageEl.querySelector('.block[data-id="' + blk.id + '"]');
       if (node) nodeById.set(blk.id, node);
@@ -509,6 +543,7 @@
       }
     }
 
+    /** Compute snap lines. Returns an object containing x, y, lines. */
     function computeSnapLines(block, nx, ny, skipIds) {
       const page = getPage();
       if (!page || !snapOn()) return { x: nx, y: ny, lines: [] };
@@ -526,11 +561,11 @@
       if (doc && doc.showBaseline && global.StudioData && StudioData.columnEdges) {
         const spec = StudioData.columnEdges(page, doc);
         if (spec) {
-          spec.edges.forEach(function (x) { targetsX.push(x); });
-          spec.baselines.forEach(function (y) { targetsY.push(y); });
+          spec.edges.forEach(/** Collect this entry in targetsX. */ function (x) { targetsX.push(x); });
+          spec.baselines.forEach(/** Collect this entry in targetsY. */ function (y) { targetsY.push(y); });
         }
       }
-      (page.blocks || []).forEach(function (b) {
+      (page.blocks || []).forEach(/** Apply skip.indexOf and StudioLayers.layerState to this entry. */ function (b) {
         if (b.id === block.id || skip.indexOf(b.id) >= 0) return;
         if (global.StudioLayers ? StudioLayers.layerState(page, b).hidden : b.layerHidden) return;
         targetsX.push(b.x, b.x + b.width / 2, b.x + b.width);
@@ -544,8 +579,8 @@
       const blockEdgesY = [
         { key: 't', val: edges.t }, { key: 'cy', val: edges.cy }, { key: 'b', val: edges.b },
       ];
-      blockEdgesX.forEach(function (be) {
-        targetsX.forEach(function (tx) {
+      blockEdgesX.forEach(/** Visit each entry while preparing compute snap lines. */ function (be) {
+        targetsX.forEach(/** Update bestDx from targetsX. */ function (tx) {
           const d = Math.abs(be.val - tx);
           if (d <= threshold && (bestDx == null || d < Math.abs(bestDx))) {
             bestDx = tx - be.val;
@@ -553,8 +588,8 @@
           }
         });
       });
-      blockEdgesY.forEach(function (be) {
-        targetsY.forEach(function (ty) {
+      blockEdgesY.forEach(/** Visit each entry while preparing compute snap lines. */ function (be) {
+        targetsY.forEach(/** Update bestDy from targetsY. */ function (ty) {
           const d = Math.abs(be.val - ty);
           if (d <= threshold && (bestDy == null || d < Math.abs(bestDy))) {
             bestDy = ty - be.val;
@@ -569,15 +604,17 @@
       };
     }
 
+    /** Handle mouse move. */
     function onMouseMove(e) {
       moveEvent = e;
       if (moveRaf) return;
-      moveRaf = requestAnimationFrame(function () {
+      moveRaf = requestAnimationFrame(/** Defer applyMove until this scheduled callback. */ function () {
         moveRaf = 0;
         if (moveEvent) applyMove(moveEvent);
       });
     }
 
+    /** Apply move. */
     function applyMove(e) {
       if (!drag) return;
       const zoom = getZoom();
@@ -636,7 +673,7 @@
         }
         const offX = finalX - drag.ox;
         const offY = finalY - drag.oy;
-        drag.moveIds.forEach(function (bid) {
+        drag.moveIds.forEach(/** Update blk.x, blk.y from drag.moveIds. */ function (bid) {
           const blk = getBlock(bid);
           if (unavailable(blk)) return;
           const start = drag.starts[bid];
@@ -663,7 +700,7 @@
         if (drag.children) {
           const start = drag.groupStart;
           const sx = b.width / start.width, sy = b.height / start.height;
-          drag.children.forEach(function (original) {
+          drag.children.forEach(/** Update child.x, child.y, child.width from drag.children. */ function (original) {
             const child = getBlock(original.id);
             child.x = b.x + (original.x - start.x) * sx;
             child.y = b.y + (original.y - start.y) * sy;
@@ -686,7 +723,7 @@
         b.rotation = Math.round(angle);
         if (drag.children) {
           const radians = (b.rotation - drag.groupStart.rotation) * Math.PI / 180;
-          drag.children.forEach(function (original) {
+          drag.children.forEach(/** Update child.x, child.y, child.rotation from drag.children. */ function (original) {
             const child = getBlock(original.id);
             const dx = original.x + original.width / 2 - cx;
             const dy = original.y + original.height / 2 - cy;
@@ -702,6 +739,7 @@
       }
     }
 
+    /** Compute finish marquee. */
     function finishMarquee(e) {
       if (!marqueeEl) return;
       const zoom = getZoom();
@@ -719,7 +757,7 @@
       const page = getPage();
       const hits = [];
       if (page) {
-        (page.blocks || []).forEach(function (blk) {
+        (page.blocks || []).forEach(/** Apply unavailable to this entry. */ function (blk) {
           if (unavailable(blk)) return;
           const br = blk.x + blk.width;
           const bb = blk.y + blk.height;
@@ -731,6 +769,7 @@
       if (config.onSelect) config.onSelect(hits.length ? hits : null, { additive: e.shiftKey });
     }
 
+    /** Handle mouse up. */
     function onMouseUp(e) {
       if (moveRaf) {
         cancelAnimationFrame(moveRaf);
@@ -781,6 +820,7 @@
       }
     }
 
+    /** Handle block mouse down. */
     function onBlockMouseDown(e) {
       if (getShapeTool() && config.onCancelShapeTool) config.onCancelShapeTool();
       if (getTool() === 'hand') return;
@@ -816,7 +856,7 @@
       } else {
         const moveIds = blocksForMove(id);
         const starts = {};
-        moveIds.forEach(function (bid) {
+        moveIds.forEach(/** Update starts.bid from moveIds. */ function (bid) {
           const blk = getBlock(bid);
           if (blk) starts[bid] = { x: blk.x, y: blk.y };
         });
@@ -835,9 +875,9 @@
       if (b.type === 'group' && (drag.mode === 'resize' || drag.mode === 'rotate') && global.StudioLayers) {
         const page = getPage();
         drag.groupStart = { x: b.x, y: b.y, width: b.width, height: b.height, rotation: b.rotation || 0 };
-        drag.children = StudioLayers.descendants(page, [b.id]).filter(function (child) {
+        drag.children = StudioLayers.descendants(page, [b.id]).filter(/** Exclude matching child.id and b.id and exclude unavailable. */ function (child) {
           return child.id !== b.id && !unavailable(child);
-        }).map(function (child) {
+        }).map(/** Build a result with id, x, y, width, height, rotation. */ function (child) {
           return { id: child.id, x: child.x, y: child.y, width: child.width, height: child.height, rotation: child.rotation || 0, fontSize: child.fontSize };
         });
       }
@@ -850,6 +890,7 @@
       }
     }
 
+    /** Check whether stage background. */
     function isStageBackground(target) {
       if (!target) return false;
       return target === stageEl ||
@@ -861,6 +902,7 @@
         target.classList.contains('page-gutter');
     }
 
+    /** Handle stage mouse down. */
     function onStageMouseDown(e) {
       if (getTool() === 'hand') return;
       if (!isStageBackground(e.target)) return;
@@ -899,10 +941,11 @@
       config.onSelect && config.onSelect(null);
     }
 
+    /** Compute hit block at. */
     function hitBlockAt(x, y) {
       const page = getPage();
       if (!page) return null;
-      const blocks = (page.blocks || []).slice().sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+      const blocks = (page.blocks || []).slice().sort(/** Complete slice.sort. */ function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
       for (let i = blocks.length - 1; i >= 0; i--) {
         const blk = blocks[i];
         if (unavailable(blk)) continue;
@@ -911,6 +954,7 @@
       return null;
     }
 
+    /** Handle block dbl click. */
     function onBlockDblClick(e) {
       if (getTool() === 'hand') return;
       const node = e.currentTarget;
@@ -922,8 +966,9 @@
     }
 
     let finishInline=null;
+    /** Update text block. */
     function updateTextBlock(blk) {
-      const old = nodeById.get(blk.id) || [...stageEl.querySelectorAll('.block')].find(n => n.dataset.id === blk.id);
+      const old = nodeById.get(blk.id) || [...stageEl.querySelectorAll('.block')].find(/** Match n.dataset.id to blk.id. */ n => n.dataset.id === blk.id);
       if (!old) return;
       const template = document.createElement('template');
       template.innerHTML = renderBlockHtml(blk, {
@@ -936,6 +981,7 @@
       next.addEventListener('mousedown', onBlockMouseDown);
       next.addEventListener('dblclick', onBlockDblClick);
     }
+    /** Start inline edit. */
     function startInlineEdit(node, b) {
       if(finishInline)finishInline(true);
       let finished=false;
@@ -967,6 +1013,7 @@
       sel.removeAllRanges();
       sel.addRange(range);
 
+      /** Compute finish. */
       function finish(save) {
         if(finished)return;finished=true;finishInline=null;
         const text = overlay.innerText;
@@ -977,18 +1024,19 @@
         }
       }
       finishInline=finish;
-      overlay.addEventListener('keydown', function (ev) {
+      overlay.addEventListener('keydown', /** Handle keydown for overlay; run ev.key.toLowerCase and ev.preventDefault. */ function (ev) {
         if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='s'){ev.preventDefault();finish(true);if(config.onSave)config.onSave();}
         if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
         if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); finish(true); }
         ev.stopPropagation();
       });
-      overlay.addEventListener('blur', function () { finish(true); });
+      overlay.addEventListener('blur', /** Handle blur for overlay; run finish. */ function () { finish(true); });
     }
 
+    /** Bind blocks. */
     function bindBlocks() {
       indexNodes();
-      stageEl.querySelectorAll('.block').forEach(function (node) {
+      stageEl.querySelectorAll('.block').forEach(/** Apply node.removeEventListener and node.addEventListener to this entry. */ function (node) {
         node.removeEventListener('mousedown', onBlockMouseDown);
         node.removeEventListener('dblclick', onBlockDblClick);
         node.addEventListener('mousedown', onBlockMouseDown);
@@ -1001,8 +1049,8 @@
     return {
       bindBlocks: bindBlocks,
       syncSelection: syncSelectionChrome,
-      updateTextBlock,finishEditing:save=>{if(finishInline)finishInline(save);},
-      destroy: function () {
+      updateTextBlock,finishEditing:/** Compute finish editing. */ save=>{if(finishInline)finishInline(save);},
+      destroy: /** Destroy the supplied value. */ function () {
         stageEl.removeEventListener('mousedown', onStageMouseDown);
         if (guidesEl) guidesEl.remove();
         if (marqueeEl) marqueeEl.remove();

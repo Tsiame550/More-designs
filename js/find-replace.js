@@ -26,7 +26,7 @@
  *   3. Ctrl+F and Ctrl+H keyboard shortcuts are registered in init() below.
  */
 
-const FindReplace = (() => {
+const FindReplace = (/** Initialize the find replace module in its private scope. */ () => {
 
   // ─────────────────────────────────────────────
   // State
@@ -45,6 +45,7 @@ const FindReplace = (() => {
   // Search engine
   // ─────────────────────────────────────────────
 
+  /** Build regex. Returns a new RegExp value. */
   function _buildRegex(query) {
     if (!query) return null;
     let pattern = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -52,6 +53,7 @@ const FindReplace = (() => {
     return new RegExp(pattern, _caseSensitive ? 'g' : 'gi');
   }
 
+  /** Compute run search. */
   function _runSearch() {
     _matches  = [];
     _currentIdx = -1;
@@ -77,7 +79,7 @@ const FindReplace = (() => {
       }
       // Search rich-text spans
       if (el.richText) {
-        const joined = el.richText.map(s => s.text || '').join('');
+        const joined = el.richText.map(/** Select s.text or build the formatted text. */ s => s.text || '').join('');
         const m = joined.match(re);
         if (m) _matches.push({ id: el.id, field: 'richText', text: joined });
       }
@@ -85,7 +87,7 @@ const FindReplace = (() => {
 
     // Deduplicate by element id (an element might match on both label + text)
     const seen = new Set();
-    _matches = _matches.filter(m => {
+    _matches = _matches.filter(/** Report success. */ m => {
       const key = m.id + ':' + m.field;
       if (seen.has(key)) return false;
       seen.add(key);
@@ -100,6 +102,7 @@ const FindReplace = (() => {
     _renderResults();
   }
 
+  /** Select match. */
   function _selectMatch(idx) {
     if (!_matches.length) return;
     _currentIdx = ((idx % _matches.length) + _matches.length) % _matches.length;
@@ -116,13 +119,16 @@ const FindReplace = (() => {
     _renderResults();
   }
 
+  /** Compute next. */
   function _next() { _selectMatch(_currentIdx + 1); }
+  /** Compute prev. */
   function _prev() { _selectMatch(_currentIdx - 1); }
 
   // ─────────────────────────────────────────────
   // Replace engine
   // ─────────────────────────────────────────────
 
+  /** Replace current. */
   function _replaceCurrent() {
     if (!_matches.length || _currentIdx < 0) return;
     const match = _matches[_currentIdx];
@@ -131,16 +137,18 @@ const FindReplace = (() => {
     setTimeout(_runSearch, 0);
   }
 
+  /** Replace all. */
   function _replaceAll() {
     if (!_matches.length) return;
     const count = _matches.length;
-    _matches.forEach(match => _doReplace(match));
+    _matches.forEach(/** Apply _doReplace to this entry. */ match => _doReplace(match));
     if (typeof UI !== 'undefined' && UI.showToast) {
       UI.showToast(`Replaced ${count} match${count !== 1 ? 'es' : ''}`);
     }
     setTimeout(_runSearch, 0);
   }
 
+  /** Compute do replace. */
   function _doReplace(match) {
     if (typeof State === 'undefined') return;
     const el = State.getElement(match.id);
@@ -156,7 +164,7 @@ const FindReplace = (() => {
       const newText = el.text.replace(re, _replacement);
       State.updateElement(match.id, { text: newText });
     } else if (match.field === 'richText' && el.richText) {
-      const newRichText = el.richText.map(span => ({
+      const newRichText = el.richText.map(/** Build a result with text. */ span => ({
         ...span,
         text: (span.text || '').replace(re, _replacement),
       }));
@@ -168,6 +176,7 @@ const FindReplace = (() => {
   // UI
   // ─────────────────────────────────────────────
 
+  /** Render results. */
   function _renderResults() {
     const badge = document.getElementById('fr-badge');
     const prevBtn = document.getElementById('fr-prev');
@@ -213,11 +222,11 @@ const FindReplace = (() => {
 
     const re = _buildRegex(_query);
 
-    resultsList.innerHTML = _matches.map((m, i) => {
+    resultsList.innerHTML = _matches.map(/** Build the formatted text. */ (m, i) => {
       const isActive = i === _currentIdx;
       let preview = m.text;
       if (re) {
-        preview = preview.replace(re, s =>
+        preview = preview.replace(re, /** Complete preview.replace; build the formatted text. */ s =>
           `<mark style="background:#FEF08A;color:#92400E;border-radius:2px;padding:0 1px;">${s}</mark>`
         );
       }
@@ -241,8 +250,8 @@ const FindReplace = (() => {
     }).join('');
 
     // Bind click
-    resultsList.querySelectorAll('.fr-result-row').forEach(row => {
-      row.addEventListener('click', () => {
+    resultsList.querySelectorAll('.fr-result-row').forEach(/** Apply row.addEventListener to this entry. */ row => {
+      row.addEventListener('click', /** Handle click for row; run _selectMatch and parseInt. */ () => {
         _selectMatch(parseInt(row.dataset.idx, 10));
       });
     });
@@ -252,6 +261,7 @@ const FindReplace = (() => {
   // Build panel DOM
   // ─────────────────────────────────────────────
 
+  /** Build panel. */
   function _buildPanel() {
     const isReplace = _mode === 'replace';
 
@@ -387,17 +397,17 @@ const FindReplace = (() => {
 
     // ── Wire events ──────────────────────────────
     document.getElementById('fr-close').addEventListener('click', close);
-    document.getElementById('fr-toggle-mode').addEventListener('click', () => {
+    document.getElementById('fr-toggle-mode').addEventListener('click', /** Handle click for document.getElementById; run _rebuildPanel. */ () => {
       _mode = _mode === 'find' ? 'replace' : 'find';
       _rebuildPanel();
     });
 
     const findInput = document.getElementById('fr-find-input');
-    findInput.addEventListener('input', e => {
+    findInput.addEventListener('input', /** Handle input for findInput; run _runSearch. */ e => {
       _query = e.target.value;
       _runSearch();
     });
-    findInput.addEventListener('keydown', e => {
+    findInput.addEventListener('keydown', /** Handle keydown for findInput; run e.preventDefault and _prev. */ e => {
       if (e.key === 'Enter') {
         e.preventDefault();
         if (e.shiftKey) _prev(); else _next();
@@ -405,13 +415,13 @@ const FindReplace = (() => {
       if (e.key === 'Escape') { e.preventDefault(); close(); }
     });
     // Focus & select all on open
-    setTimeout(() => { findInput.focus(); findInput.select(); }, 60);
+    setTimeout(/** Defer findInput.focus and findInput.select until this scheduled callback. */ () => { findInput.focus(); findInput.select(); }, 60);
 
-    document.getElementById('fr-case').addEventListener('change', e => {
+    document.getElementById('fr-case').addEventListener('change', /** Handle change for document.getElementById; run _runSearch. */ e => {
       _caseSensitive = e.target.checked;
       _runSearch();
     });
-    document.getElementById('fr-word').addEventListener('change', e => {
+    document.getElementById('fr-word').addEventListener('change', /** Handle change for document.getElementById; run _runSearch. */ e => {
       _wholeWord = e.target.checked;
       _runSearch();
     });
@@ -419,7 +429,7 @@ const FindReplace = (() => {
     document.getElementById('fr-next').addEventListener('click', _next);
 
     if (isReplace) {
-      document.getElementById('fr-replace-input').addEventListener('input', e => {
+      document.getElementById('fr-replace-input').addEventListener('input', /** Handle input for document.getElementById; update _replacement. */ e => {
         _replacement = e.target.value;
       });
       document.getElementById('fr-replace-one').addEventListener('click', _replaceCurrent);
@@ -431,12 +441,13 @@ const FindReplace = (() => {
     else _renderResults();
 
     // Global keydown for Escape
-    panel._escListener = (e) => {
+    panel._escListener = /** Compute panel. esc listener. */ (e) => {
       if (e.key === 'Escape') { close(); }
     };
     document.addEventListener('keydown', panel._escListener);
   }
 
+  /** Compute rebuild panel. */
   function _rebuildPanel() {
     if (_panel) {
       if (_panel._escListener) document.removeEventListener('keydown', _panel._escListener);
@@ -447,6 +458,7 @@ const FindReplace = (() => {
     if (_query) _runSearch();
   }
 
+  /** Compute esc html. Returns the transformed text. */
   function _escHtml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -455,6 +467,7 @@ const FindReplace = (() => {
   // Public API
   // ─────────────────────────────────────────────
 
+  /** Open find. */
   function openFind() {
     if (_panel && _mode === 'find') {
       document.getElementById('fr-find-input')?.focus();
@@ -464,6 +477,7 @@ const FindReplace = (() => {
     _rebuildPanel();
   }
 
+  /** Open replace. */
   function openReplace() {
     if (_panel && _mode === 'replace') {
       document.getElementById('fr-find-input')?.focus();
@@ -473,6 +487,7 @@ const FindReplace = (() => {
     _rebuildPanel();
   }
 
+  /** Close the supplied value. */
   function close() {
     if (!_panel) return;
     if (_panel._escListener) document.removeEventListener('keydown', _panel._escListener);
@@ -484,8 +499,9 @@ const FindReplace = (() => {
   // Init: register Ctrl+F / Ctrl+H shortcuts
   // ─────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and openFind. */ e => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const tag = document.activeElement?.tagName;
       // Allow Ctrl+F inside the find panel itself

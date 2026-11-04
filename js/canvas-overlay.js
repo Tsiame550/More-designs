@@ -23,7 +23,7 @@
  *  • selection handles — drawn above all elements by canvas.js DOM layer
  */
 
-const CanvasOverlay = (function () {
+const CanvasOverlay = (/** Initialize the canvas overlay module in its private scope. */ function () {
 
   // ── Internal state ──────────────────────────────────────────────────
   let _canvas  = null;   // HTMLCanvasElement
@@ -43,6 +43,7 @@ const CanvasOverlay = (function () {
   // 64px so small size changes (e.g. during resize drag) don't thrash.
   const _offscreenPool = new Map(); // `${w}x${h}` → HTMLCanvasElement
 
+  /** Read offscreen. Returns off. */
   function _getOffscreen(w, h) {
     // Round up to 64px grid to maximise canvas reuse across nearby sizes
     const pw = Math.ceil(w / 64) * 64;
@@ -65,6 +66,7 @@ const CanvasOverlay = (function () {
   const _drawn = new Map();
   let _lastPaint = { full: true, drawn: 0, skipped: 0 };
 
+  /** Compute bounds. Returns an object containing x, y, w, h. */
   function _bounds(el) {
     const x = +el.x || 0;
     const y = +el.y || 0;
@@ -82,6 +84,7 @@ const CanvasOverlay = (function () {
   }
 
   // Lazy State accessor
+  /** Compute s. Returns state from globalThis. */
   function _S() { return globalThis.State; }
 
   /** Apply the active breakpoint (auto-fit + manual overrides) before paint. */
@@ -91,6 +94,7 @@ const CanvasOverlay = (function () {
     return (CF && CF.resolveElement) ? CF.resolveElement(el) : el;
   }
 
+  /** Compute child el. Returns the result of _resolveEl. */
   function _childEl(childId) {
     if (childId && typeof childId === 'object') return childId;
     const S = _S();
@@ -110,9 +114,11 @@ const CanvasOverlay = (function () {
   }
 
   // ── Every element type is now canvas-rendered ───────────────────────
+  /** Check whether overlay type. */
   function _isOverlayType(/*el*/) { return true; }
 
   // ── Setup ────────────────────────────────────────────────────────────
+  /** Initialize surface. */
   function init(surface) {
     _surface = surface;
 
@@ -139,11 +145,12 @@ const CanvasOverlay = (function () {
     _dpr = window.devicePixelRatio || 1;
 
     if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => { _resize(); scheduleRender(); }).observe(_surface);
+      new ResizeObserver(/** Complete ResizeObserver; run _resize and scheduleRender. */ () => { _resize(); scheduleRender(); }).observe(_surface);
     }
   }
 
   // ── Resize backing store ─────────────────────────────────────────────
+  /** Resize the supplied value. */
   function _resize() {
     if (!_canvas || !_surface) return;
     const w = _surface.offsetWidth  || 1;
@@ -152,16 +159,18 @@ const CanvasOverlay = (function () {
     _canvas.height = Math.round(h * _dpr);
   }
 
+  /** Synchronize zoom. */
   function syncZoom(zoom) {
     _zoom = zoom;
     _dpr  = window.devicePixelRatio || 1;
     _resize();
   }
 
+  /** Queue paint. */
   function _queuePaint() {
     if (_rafPending) return;
     _rafPending = true;
-    requestAnimationFrame(() => {
+    requestAnimationFrame(/** Defer render and renderDirty until this scheduled callback. */ () => {
       _rafPending = false;
       const full = _forceFull || !_dirtyIds || !_dirtyIds.size;
       const ids = _dirtyIds;
@@ -172,12 +181,14 @@ const CanvasOverlay = (function () {
     });
   }
 
+  /** Schedule render. */
   function scheduleRender() {
     _forceFull = true;
     _dirtyIds = null;
     _queuePaint();
   }
 
+  /** Schedule dirty. */
   function scheduleDirty(id) {
     if (_forceFull) {
       _queuePaint();
@@ -193,8 +204,10 @@ const CanvasOverlay = (function () {
   }
 
   // ── Colour helper ────────────────────────────────────────────────────
+  /** Compute col. Returns the value selected by the condition. */
   function _col(c) { return (!c || c === 'transparent') ? 'rgba(0,0,0,0)' : c; }
 
+  /** Compute norm hex. */
   function _normHex(c) {
     if (!c) return null;
     const s = String(c).trim().toLowerCase();
@@ -207,15 +220,17 @@ const CanvasOverlay = (function () {
     return null;
   }
 
+  /** Compute rel l. */
   function _relL(hex) {
     const n = parseInt(String(hex).slice(1), 16);
-    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(/** Choose the value for the matching condition. */ function (v) {
       const c = v / 255;
       return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
   }
 
+  /** Compute contrast. */
   function _contrast(a, b) {
     const ha = _normHex(a);
     const hb = _normHex(b);
@@ -225,6 +240,7 @@ const CanvasOverlay = (function () {
     return (hi + 0.05) / (lo + 0.05);
   }
 
+  /** Compute ink. Returns the value selected by the condition. */
   function _ink(bg) {
     const hex = _normHex(bg) || '#ffffff';
     return _relL(hex) > 0.4 ? '#111827' : '#F7F4EF';
@@ -233,6 +249,7 @@ const CanvasOverlay = (function () {
   const _contrastFixes = [];
   let _behindCache = null;
 
+  /** Compute fill behind. Returns bg. */
   function _fillBehind(el) {
     const S = _S();
     if (!S || !S.getLayerOrder || !S.peekElements) return '#ffffff';
@@ -257,6 +274,7 @@ const CanvasOverlay = (function () {
     return bg;
   }
 
+  /** Compute readable text color. Returns next. */
   function _readableTextColor(el) {
     const current = el.textColor || '#111827';
     // Explicit tool edits preserve the requested ink; do not silently recolor them.
@@ -270,6 +288,7 @@ const CanvasOverlay = (function () {
 
   // ── CSS variable resolution ──────────────────────────────────────────
   // Handles fill values like '--color-accent' → resolved CSS var
+  /** Resolve fill. Returns fill. */
   function _resolveFill(fill) {
     if (!fill) return 'transparent';
     if (fill.startsWith('--')) {
@@ -279,6 +298,7 @@ const CanvasOverlay = (function () {
   }
 
   // ── Gradient builder ─────────────────────────────────────────────────
+  /** Build gradient. */
   function _buildGradient(ctx, el, x, y, w, h) {
     if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
       const rad = ((el.gradient.angle || 90) - 90) * Math.PI / 180;
@@ -288,7 +308,7 @@ const CanvasOverlay = (function () {
         cx - Math.cos(rad) * len, cy - Math.sin(rad) * len,
         cx + Math.cos(rad) * len, cy + Math.sin(rad) * len
       );
-      (el.gradient.stops || []).forEach(s => {
+      (el.gradient.stops || []).forEach(/** Apply grd.addColorStop to this entry. */ s => {
         try { grd.addColorStop(s.position / 100, s.color); } catch (e) { /* skip malformed stop */ }
       });
       return grd;
@@ -296,7 +316,7 @@ const CanvasOverlay = (function () {
     if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
       const cx = x + w / 2, cy = y + h / 2;
       const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) / 2);
-      (el.gradient.stops || []).forEach(s => {
+      (el.gradient.stops || []).forEach(/** Apply grd.addColorStop to this entry. */ s => {
         try { grd.addColorStop(s.position / 100, s.color); } catch (e) { /* skip malformed stop */ }
       });
       return grd;
@@ -305,6 +325,7 @@ const CanvasOverlay = (function () {
   }
 
   // ── Shadow helper ────────────────────────────────────────────────────
+  /** Apply shadow. */
   function _applyShadow(ctx, shadow) {
     if (shadow && shadow.blur) {
       ctx.shadowOffsetX = shadow.x     || 0;
@@ -317,20 +338,23 @@ const CanvasOverlay = (function () {
     }
   }
 
+  /** Clear shadow. */
   function _clearShadow(ctx) {
     ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
     ctx.shadowBlur    = 0; ctx.shadowColor   = 'transparent';
   }
 
   // ── Collect effective shadows for an element ─────────────────────────
+  /** Read shadows. Returns out. */
   function _getShadows(el) {
     const out = [];
     if (el.shadow && el.shadow.blur)  out.push(el.shadow);
-    if (el.shadows) el.shadows.forEach(s => { if (s.enabled !== false) out.push(s); });
+    if (el.shadows) el.shadows.forEach(/** Collect this entry in out. */ s => { if (s.enabled !== false) out.push(s); });
     return out;
   }
 
   // ── Rounded-rect path helper ─────────────────────────────────────────
+  /** Compute rounded rect path. */
   function _roundedRectPath(ctx, x, y, w, h, r) {
     r = Math.min(r, Math.min(w, h) / 2);
     ctx.beginPath();
@@ -347,6 +371,7 @@ const CanvasOverlay = (function () {
   }
 
   // ── Clip mask setup ───────────────────────────────────────────────────
+  /** Apply clip mask. */
   function _applyClipMask(ctx, el) {
     const { x, y, width: w, height: h, clipMask, clipInset, borderRadius } = el;
     if (!clipMask || clipMask === 'none') return false;
@@ -377,7 +402,7 @@ const CanvasOverlay = (function () {
         [0.75, 1], [0.25, 1], [0, 0.5]
       ];
       ctx.moveTo(x + pts[0][0]*w, y + pts[0][1]*h);
-      pts.slice(1).forEach(([px, py]) => ctx.lineTo(x + px*w, y + py*h));
+      pts.slice(1).forEach(/** Apply ctx.lineTo to this entry. */ ([px, py]) => ctx.lineTo(x + px*w, y + py*h));
       ctx.closePath();
     } else {
       return false;
@@ -387,18 +412,19 @@ const CanvasOverlay = (function () {
   }
 
   // ── Draw fill + border on a (possibly rounded) rect ──────────────────
+  /** Draw rect. */
   function _drawRect(ctx, el, x, y, w, h, r, shadows) {
     const fill = _resolveFill(el.fill);
     const grad = _buildGradient(ctx, el, x, y, w, h);
     const hasFill = fill && fill !== 'transparent' && fill !== 'rgba(0,0,0,0)';
 
     // Drop shadows
-    const dropShadows = shadows.filter(s => !s.inner);
-    const innerShadows = shadows.filter(s => s.inner);
+    const dropShadows = shadows.filter(/** Exclude s.inner. */ s => !s.inner);
+    const innerShadows = shadows.filter(/** Select s.inner. */ s => s.inner);
 
     if (dropShadows.length) {
       // Draw shape once per shadow then once clean for fill
-      dropShadows.forEach(s => {
+      dropShadows.forEach(/** Update ctx.fillStyle from dropShadows. */ s => {
         ctx.save();
         _applyShadow(ctx, s);
         if (r > 0) _roundedRectPath(ctx, x, y, w, h, r);
@@ -426,7 +452,7 @@ const CanvasOverlay = (function () {
       if (r > 0) _roundedRectPath(ctx, x, y, w, h, r);
       else { ctx.beginPath(); ctx.rect(x, y, w, h); }
       ctx.clip();
-      innerShadows.forEach(s => {
+      innerShadows.forEach(/** Update ctx.shadowOffsetX, ctx.shadowOffsetY, ctx.shadowBlur from innerShadows. */ s => {
         ctx.save();
         ctx.shadowOffsetX = s.x    || 0;
         ctx.shadowOffsetY = s.y    || 0;
@@ -451,6 +477,7 @@ const CanvasOverlay = (function () {
   }
 
   // ── Draw text ─────────────────────────────────────────────────────────
+  /** Draw text. */
   function _drawText(ctx, el, ox, oy) {
     // ox/oy = element origin (for child rendering where el.x/y is relative)
     const x = (ox !== undefined ? ox : el.x);
@@ -502,7 +529,7 @@ const CanvasOverlay = (function () {
     const maxW  = w - padding * 2;
 
     // Vertical alignment: measure total text block height first
-    const _countLines = (t) => {
+    const _countLines = /** Compute count lines. Returns count. */ (t) => {
       const paras = (t || '').split('\n');
       let count = 0;
       for (let p = 0; p < paras.length; p++) {
@@ -529,7 +556,7 @@ const CanvasOverlay = (function () {
                 : y + (h - totalTextHeight) / 2;
 
     // Helper: measure a string respecting letterSpacing
-    const _measure = (str) => {
+    const _measure = /** Measure str. Returns total. */ (str) => {
       if (!letterSpacing) return ctx.measureText(str).width;
       let total = 0;
       for (let i = 0; i < str.length; i++) total += ctx.measureText(str[i]).width + letterSpacing;
@@ -537,7 +564,7 @@ const CanvasOverlay = (function () {
     };
 
     // Helper: fill a string respecting letterSpacing
-    const _fillStr = (str, sx, sy) => {
+    const _fillStr = /** Compute fill str. */ (str, sx, sy) => {
       if (!letterSpacing) {
         ctx.fillText(str, sx, sy);
         return;
@@ -615,7 +642,7 @@ const CanvasOverlay = (function () {
     // ── Decorations ───────────────────────────────────────────────────────
     if (el.underline || el.strikethrough) {
       // Measure the first rendered line for decoration width
-      const firstLine = lines.find(l => l !== null && l !== '') || '';
+      const firstLine = lines.find(/** Complete lines.find. */ l => l !== null && l !== '') || '';
       const tw = Math.min(_measure(firstLine), maxW);
       const dx = textAlign === 'center' ? -tw/2 : textAlign === 'right' ? -tw : 0;
       ctx.fillStyle = _col(textColor); // ensure correct colour after any state changes
@@ -629,8 +656,9 @@ const CanvasOverlay = (function () {
   }
 
   // ── Draw image element ────────────────────────────────────────────────
+  /** Compute image placement. Returns an object containing x, y, width, height. */
   function imagePlacement(w,h,iw,ih,fit='cover',offsetX=50,offsetY=50) {
-    const clamp=value=>Math.max(0,Math.min(100,Number.isFinite(+value)?+value:50))/100;
+    const clamp=/** Clamp value. */ value=>Math.max(0,Math.min(100,Number.isFinite(+value)?+value:50))/100;
     let width=w,height=h;
     if(fit!=='fill'){
       const contain=Math.min(w/iw,h/ih),scale=fit==='none'?1:fit==='contain'?contain:fit==='scale-down'?Math.min(1,contain):Math.max(w/iw,h/ih);
@@ -639,6 +667,7 @@ const CanvasOverlay = (function () {
     return {x:(w-width)*clamp(offsetX),y:(h-height)*clamp(offsetY),width,height};
   }
 
+  /** Draw image. */
   function _drawImage(ctx, el, x, y, w, h) {
     if (!el.src) {
       // Placeholder
@@ -680,12 +709,13 @@ const CanvasOverlay = (function () {
 
     const img = new Image();
     _imgCache.set(key, img);
-    img.onload  = () => { scheduleRender(); };
-    img.onerror = () => { _imgCache.delete(key); scheduleRender(); };
+    img.onload  = /** Compute img.onload. */ () => { scheduleRender(); };
+    img.onerror = /** Compute img.onerror. */ () => { _imgCache.delete(key); scheduleRender(); };
     img.src = key;
   }
 
   // ── Draw SVG element ──────────────────────────────────────────────────
+  /** Compute icon svg markup. Returns svg content from el. */
   function _iconSvgMarkup(el) {
     let paint = el;
     if (typeof Geometry !== 'undefined' && Geometry.iconPaintColor) {
@@ -701,6 +731,7 @@ const CanvasOverlay = (function () {
     return el.svgContent;
   }
 
+  /** Compute svg cache key. */
   function _svgCacheKey(el, svg) {
     const color = (typeof Geometry !== 'undefined' && Geometry.iconPaintColor)
       ? Geometry.iconPaintColor(el) : (el.strokeColor || '');
@@ -710,6 +741,7 @@ const CanvasOverlay = (function () {
     return el.id + '|' + h + '|' + color + '|' + sw + '|' + (el.width || 0) + '|' + (el.height || 0);
   }
 
+  /** Draw svg. */
   function _drawSVG(ctx, el) {
     if (!el.svgContent) return;
     const svg = _iconSvgMarkup(el);
@@ -736,17 +768,18 @@ const CanvasOverlay = (function () {
     const blob = new Blob([svg], { type: 'image/svg+xml' });
     const url  = URL.createObjectURL(blob);
     const img  = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); scheduleRender(); };
+    img.onload = /** Compute img.onload. */ () => { URL.revokeObjectURL(url); scheduleRender(); };
     img.src = url;
     _svgCache.set(key, img);
   }
 
   // ── Build pen Path2D ──────────────────────────────────────────────────
+  /** Build path2 d. Returns p2d. */
   function _buildPath2D(el) {
     const p2d = new Path2D();
     const pts = el.points;
     if (!pts || pts.length < 2) return p2d;
-    pts.forEach((p, i) => {
+    pts.forEach(/** Apply p2d.closePath and p2d.moveTo to this entry. */ (p, i) => {
       if (i === 0 || p.moveTo) {
         if (i > 0) p2d.closePath();
         p2d.moveTo(p.x, p.y);
@@ -767,6 +800,7 @@ const CanvasOverlay = (function () {
   }
 
   // ── Draw pen-edit handles ─────────────────────────────────────────────
+  /** Draw pen edit handles. */
   function _drawPenEditHandles(ctx, el) {
     // Interactive anchors are DOM SVG (canvas.js) above this layer in pen-edit mode.
   }
@@ -774,6 +808,7 @@ const CanvasOverlay = (function () {
   // ── Core single-element draw ──────────────────────────────────────────
   // ox, oy: optional coordinate override (used when rendering group children
   // whose x/y are already absolute in canvas-space).
+  /** Draw element. */
   function _drawElement(ctx, el, oxOverride, oyOverride) {
     if (!el) return;
     if (el.visible === false) return;
@@ -827,7 +862,7 @@ const CanvasOverlay = (function () {
         const frameFill  = _resolveFill(el.fill) || '#ffffff';
         const frameGrad  = _buildGradient(ctx, el, x, y, w, h);
         // Drop shadows
-        shadows.filter(s => !s.inner).forEach(s => {
+        shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Update ctx.fillStyle from shadows.filter. */ s => {
           ctx.save(); _applyShadow(ctx, s);
           _roundedRectPath(ctx, x, y, w, h, r);
           ctx.fillStyle = frameGrad || _col(frameFill); ctx.fill();
@@ -862,7 +897,7 @@ const CanvasOverlay = (function () {
         // Draw children (frame children store absolute coords already)
         const S = _S();
         if (S && el.children) {
-          el.children.forEach(childId => _drawChild(ctx, x, y, childId));
+          el.children.forEach(/** Apply _drawChild to this entry. */ childId => _drawChild(ctx, x, y, childId));
         }
         ctx.restore();
         break;
@@ -896,11 +931,11 @@ const CanvasOverlay = (function () {
           offCtx.save();
           offCtx.translate(-x, -y);
           if (S && el.children) {
-            el.children.forEach(childId => _drawChild(offCtx, x, y, childId));
+            el.children.forEach(/** Apply _drawChild to this entry. */ childId => _drawChild(offCtx, x, y, childId));
           }
           offCtx.restore();
           // Drop shadow on the group as a whole (applied before compositing)
-          shadows.filter(s => !s.inner).forEach(s => {
+          shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Apply ctx.save and _applyShadow to this entry. */ s => {
             ctx.save();
             _applyShadow(ctx, s);
             ctx.drawImage(off, x, y, w, h);
@@ -919,7 +954,7 @@ const CanvasOverlay = (function () {
           // Fast path: alpha=1, normal blend, no shadows — draw children directly.
           // globalAlpha is already 1 from outer save, so children set their own correctly.
           if (S && el.children) {
-            el.children.forEach(childId => _drawChild(ctx, x, y, childId));
+            el.children.forEach(/** Apply _drawChild to this entry. */ childId => _drawChild(ctx, x, y, childId));
           }
         }
 
@@ -946,7 +981,7 @@ const CanvasOverlay = (function () {
         const grad = _buildGradient(ctx, el, x, y, w, h);
 
         // Drop shadows
-        shadows.filter(s => !s.inner).forEach(s => {
+        shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Update ctx.fillStyle from shadows.filter. */ s => {
           ctx.save(); _applyShadow(ctx, s);
           ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI*2);
           ctx.fillStyle = grad || _col(fill); ctx.fill();
@@ -987,7 +1022,7 @@ const CanvasOverlay = (function () {
           ctx.restore();
         }
         // Drop shadows on text
-        shadows.filter(s => !s.inner).forEach(s => {
+        shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Apply ctx.save and _applyShadow to this entry. */ s => {
           ctx.save();
           _applyShadow(ctx, s);
           _drawText(ctx, { ...el, x, y });
@@ -1006,7 +1041,7 @@ const CanvasOverlay = (function () {
         const fill = _resolveFill(el.fill);
         if (fill && fill !== 'transparent') {
           const grad = _buildGradient(ctx, el, x, y, w, h);
-          shadows.filter(s => !s.inner).forEach(s => {
+          shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Update ctx.fillStyle from shadows.filter. */ s => {
             ctx.save(); _applyShadow(ctx, s);
             if (r > 0) _roundedRectPath(ctx, x, y, w, h, r);
             else { ctx.beginPath(); ctx.rect(x, y, w, h); }
@@ -1014,7 +1049,7 @@ const CanvasOverlay = (function () {
           });
           _clearShadow(ctx);
         } else {
-          shadows.filter(s => !s.inner).forEach(s => {
+          shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Update ctx.fillStyle from shadows.filter. */ s => {
             ctx.save(); _applyShadow(ctx, s);
             ctx.fillStyle = 'rgba(0,0,0,0.001)';
             if (r > 0) _roundedRectPath(ctx, x, y, w, h, r);
@@ -1114,7 +1149,7 @@ const CanvasOverlay = (function () {
           offCtx.clearRect(0, 0, off.width, off.height);
           offCtx.save();
           offCtx.translate(-x, -y);
-          el.children.forEach(child => _drawChild(offCtx, x, y, child));
+          el.children.forEach(/** Apply _drawChild to this entry. */ child => _drawChild(offCtx, x, y, child));
           offCtx.restore();
           ctx.save();
           ctx.globalAlpha = alpha;
@@ -1122,7 +1157,7 @@ const CanvasOverlay = (function () {
           ctx.drawImage(off, x, y, w, h);
           ctx.restore();
         } else if (S && el.children) {
-          el.children.forEach(child => _drawChild(ctx, x, y, child));
+          el.children.forEach(/** Apply _drawChild to this entry. */ child => _drawChild(ctx, x, y, child));
         }
         break;
       }
@@ -1134,7 +1169,7 @@ const CanvasOverlay = (function () {
         const strokeCol = _col(el.strokeColor || el.fill || '#111827');
         const strokeW   = el.strokeWidth || el.borderWidth || 2;
         // Drop shadows
-        shadows.filter(s => !s.inner).forEach(s => {
+        shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Update ctx.strokeStyle, ctx.lineWidth, ctx.lineCap from shadows.filter. */ s => {
           ctx.save();
           _applyShadow(ctx, s);
           ctx.beginPath();
@@ -1149,6 +1184,7 @@ const CanvasOverlay = (function () {
         _clearShadow(ctx);
 
         // Arrowhead marker (drawn as a filled triangle at the tip)
+        /** Compute arrow head. */
         function _arrowHead(tipX, tipY, dirX) {
           const hs = Math.max(strokeW * 3, 8); // head size scales with stroke
           ctx.save();
@@ -1191,6 +1227,7 @@ const CanvasOverlay = (function () {
         const cx2 = x + w / 2, cy2 = y + h / 2;
         const polyR = Math.min(w, h) / 2 * 0.95;
 
+        /** Compute poly path. Returns p2d2. */
         function _polyPath(isStar2) {
           const p2d2 = new Path2D();
           if (isStar2) {
@@ -1224,7 +1261,7 @@ const CanvasOverlay = (function () {
         const polyGrad = _buildGradient(ctx, el, x, y, w, h);
 
         // Drop shadows
-        shadows.filter(s => !s.inner).forEach(s => {
+        shadows.filter(/** Exclude s.inner. */ s => !s.inner).forEach(/** Update ctx.fillStyle from shadows.filter. */ s => {
           ctx.save(); _applyShadow(ctx, s);
           ctx.fillStyle = polyGrad || _col(polyFill);
           ctx.fill(polyPath);
@@ -1310,11 +1347,13 @@ const CanvasOverlay = (function () {
     'color':       'color',
     'luminosity':  'luminosity',
   };
+  /** Compute css blend to canvas. */
   function _cssBlendToCanvas(blend) {
     return _BLEND_MAP[blend] || 'source-over';
   }
 
   // ── Main render ───────────────────────────────────────────────────────
+  /** Render the supplied value. */
   function render() {
     if (!_ctx || !_canvas || !_surface) return;
     const S = _S();
@@ -1369,7 +1408,7 @@ const CanvasOverlay = (function () {
     const selectedIds = new Set(S.getSelectedIds ? S.getSelectedIds() : []);
 
     let drawn = 0;
-    layerOrder.forEach(id => {
+    layerOrder.forEach(/** Update drawn from layerOrder. */ id => {
       const raw = elements[id];
       if (!raw) return;
       if (id === _editingId) return; // let DOM show through during text edit
@@ -1389,13 +1428,14 @@ const CanvasOverlay = (function () {
     });
 
     _drawn.clear();
-    nextDrawn.forEach((b, id) => _drawn.set(id, b));
+    nextDrawn.forEach(/** Collect this entry in _drawn. */ (b, id) => _drawn.set(id, b));
     _lastPaint = { full: true, drawn: drawn, skipped: Math.max(0, nextDrawn.size - drawn) };
 
     _ctx.restore();
     _flushContrastFixes();
   }
 
+  /** Flush contrast fixes. Marks the document as changed. */
   function _flushContrastFixes() {
     _behindCache = null;
     if (!_contrastFixes.length) return;
@@ -1405,7 +1445,7 @@ const CanvasOverlay = (function () {
     const elements = S.peekElements();
     const bp = S.get ? S.get('activeBreakpointId') : null;
     let changed = false;
-    fixes.forEach(function (fix) {
+    fixes.forEach(/** Update override.textColor, changed from fixes. */ function (fix) {
       const el = elements[fix.id];
       if (!el || el.preserveTextColor) return;
       const override = bp && bp !== 'desktop' && el.responsive && el.responsive[bp];
@@ -1422,6 +1462,7 @@ const CanvasOverlay = (function () {
     if (changed && S.markDirty) S.markDirty();
   }
 
+  /** Render dirty. */
   function renderDirty(ids) {
     if (!_ctx || !_canvas || !_surface || !_drawn.size) {
       render();
@@ -1454,6 +1495,7 @@ const CanvasOverlay = (function () {
     const editingId = S.get('editingElementId') || globalThis._canvasEditingId || null;
     const PAD = 80;
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    /** Compute grow. */
     function grow(b) {
       if (!b) return;
       left = Math.min(left, b.x - PAD);
@@ -1461,7 +1503,7 @@ const CanvasOverlay = (function () {
       right = Math.max(right, b.x + b.w + PAD);
       bottom = Math.max(bottom, b.y + b.h + PAD);
     }
-    ids.forEach(id => {
+    ids.forEach(/** Apply grow and _bounds to this entry. */ id => {
       grow(_drawn.get(id));
       const raw = elements[id];
       if (raw) grow(_bounds(_resolveEl(raw)));
@@ -1486,7 +1528,7 @@ const CanvasOverlay = (function () {
 
     let drawn = 0;
     let skipped = 0;
-    layerOrder.forEach(id => {
+    layerOrder.forEach(/** Update skipped, drawn from layerOrder. */ id => {
       const raw = elements[id];
       if (!raw || id === editingId) return;
       const el = _resolveEl(raw);
@@ -1506,14 +1548,14 @@ const CanvasOverlay = (function () {
       _drawElement(_ctx, el);
       drawn++;
     });
-    ids.forEach(id => { if (!elements[id]) _drawn.delete(id); });
+    ids.forEach(/** Apply _drawn.delete to this entry. */ id => { if (!elements[id]) _drawn.delete(id); });
     _lastPaint = { full: false, drawn: drawn, skipped: skipped };
     _ctx.restore();
     _flushContrastFixes();
   }
 
   // ── Public API ────────────────────────────────────────────────────────
-  return { imagePlacement, init, render, syncZoom, scheduleRender, scheduleDirty, lastPaint: () => _lastPaint, isOverlayType: _isOverlayType };
+  return { imagePlacement, init, render, syncZoom, scheduleRender, scheduleDirty, lastPaint: /** Compute last paint. Returns last paint. */ () => _lastPaint, isOverlayType: _isOverlayType };
 
 })();
 

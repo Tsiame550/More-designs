@@ -25,7 +25,7 @@ console.log('   OK');
 
 console.log('3) buildShipHtml with mocked CodeGen…');
 globalThis.CodeGen = {
-  getRaw: function (lang, id) {
+  getRaw: /** Read raw. */ function (lang, id) {
     if (lang === 'css') return '.' + id + '{color:red;}';
     if (lang === 'html') return '<div class="' + id + '">Hi</div>';
     if (lang === 'react') return 'export function X(){return null}';
@@ -33,15 +33,15 @@ globalThis.CodeGen = {
   },
 };
 globalThis.State = {
-  getSelectedIds: function () { return ['el1']; },
-  getLayerOrder: function () { return ['el1', 'el2']; },
-  getAllElements: function () {
+  getSelectedIds: /** Read selected ids. Returns an array. */ function () { return ['el1']; },
+  getLayerOrder: /** Read layer order. Returns an array. */ function () { return ['el1', 'el2']; },
+  getAllElements: /** Read all elements. Returns an object containing el1, el2. */ function () {
     return {
       el1: { id: 'el1', label: 'Hero', visible: true },
       el2: { id: 'el2', label: 'Foot', visible: true },
     };
   },
-  get: function (k) { return k === 'fileName' ? 'Demo Site' : null; },
+  get: /** Read k. Returns the value selected by the condition. */ function (k) { return k === 'fileName' ? 'Demo Site' : null; },
 };
 
 const html = ShipPower.buildShipHtml(['el1']);

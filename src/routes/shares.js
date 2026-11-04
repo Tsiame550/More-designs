@@ -20,14 +20,17 @@ const router = express.Router({ mergeParams: true });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** Read the current time for shares. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Generate token. Returns a string representation. */
 function generateToken() {
   return crypto.randomBytes(24).toString('base64url'); // URL-safe, 32 chars
 }
 
+/** Format share. Returns an object containing id, file_id, token, role, label, created_at. */
 function formatShare(row) {
   return {
     id:         row.id,
@@ -41,6 +44,7 @@ function formatShare(row) {
   };
 }
 
+/** Compute share url. */
 function shareUrl(token) {
   const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
   return `${base}/shared.html?token=${token}`;
@@ -48,7 +52,7 @@ function shareUrl(token) {
 
 // ── POST /files/:id/shares ────────────────────────────────────────────────────
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
@@ -78,7 +82,7 @@ router.post('/', requireAuth, async (req, res) => {
 
 // ── GET /files/:id/shares ─────────────────────────────────────────────────────
 
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireAuth, /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
@@ -89,7 +93,7 @@ router.get('/', requireAuth, async (req, res) => {
 
 // ── DELETE /files/:id/shares/:shareId ────────────────────────────────────────
 
-router.delete('/:shareId', requireAuth, async (req, res) => {
+router.delete('/:shareId', requireAuth, /** Handle DELETE /:shareId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
@@ -104,7 +108,7 @@ router.delete('/:shareId', requireAuth, async (req, res) => {
 // ── POST /files/:id/invites ───────────────────────────────────────────────────
 // Creates a share link and emails it directly to the recipient.
 
-router.post('/invites', requireAuth, async (req, res) => {
+router.post('/invites', requireAuth, /** Handle POST /invites requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [req.params.id]);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (file.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });

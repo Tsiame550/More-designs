@@ -727,7 +727,7 @@ const ERRORS = {
     primary:   { label: 'Sign in',  href: 'login.html' },
     secondary: { label: 'Go back',  action: 'back' },
     animLabel: 'Two blocks colliding',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-409';
       d.innerHTML = `
@@ -746,7 +746,7 @@ const ERRORS = {
     primary:   { label: 'Go to dashboard', href: 'dashboard.html' },
     secondary: { label: 'Go home',         href: 'index.html' },
     animLabel: 'Fading ghost',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-410';
       d.innerHTML = `
@@ -766,7 +766,7 @@ const ERRORS = {
     primary:   { label: 'Try again later', href: 'javascript:location.reload()' },
     secondary: { label: 'Go home',         href: 'index.html' },
     animLabel: 'Speedometer in the red',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-429';
       d.innerHTML = `
@@ -784,13 +784,13 @@ const ERRORS = {
     primary:   { label: 'Go to dashboard', href: 'dashboard.html' },
     secondary: { label: 'Go back', action: 'back' },
     animLabel: 'Floating astronaut',
-    buildCSS() {
+    /** Build css. Returns v. */ buildCSS() {
       // Use the project's own 404.mp4 if available; fall back to pure CSS
       const v = document.createElement('video');
       v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
       v.style.cssText = 'width:100%;max-width:300px;height:auto;border-radius:12px;';
       v.innerHTML = '<source src="/404.mp4" type="video/mp4">';
-      v.addEventListener('error', () => v.replaceWith(buildAstronaut()), { once: true });
+      v.addEventListener('error', /** Handle error for v; run v.replaceWith and buildAstronaut. */ () => v.replaceWith(buildAstronaut()), { once: true });
       return v;
     },
   },
@@ -800,7 +800,7 @@ const ERRORS = {
     primary:   { label: 'Go to dashboard', href: 'dashboard.html' },
     secondary: { label: 'Contact admin',   href: 'team.html' },
     animLabel: 'Padlock with pulsing rings',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-403';
       d.innerHTML = `
@@ -820,7 +820,7 @@ const ERRORS = {
     primary:   { label: 'Sign in',  href: 'login.html' },
     secondary: { label: 'Go home',  href: 'index.html' },
     animLabel: 'Rotating key',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-401';
       d.innerHTML = `
@@ -838,7 +838,7 @@ const ERRORS = {
     primary:   { label: 'Try again',     href: 'javascript:location.reload()' },
     secondary: { label: 'Contact support', href: 'mailto:hello@more.app' },
     animLabel: 'Server on fire',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-500';
       d.innerHTML = `
@@ -865,7 +865,7 @@ const ERRORS = {
     primary:   { label: 'Contact support', href: 'mailto:hello@more.app' },
     secondary: { label: 'Refresh',      href: 'javascript:location.reload()' },
     animLabel: 'No signal bars',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-offline';
       d.innerHTML = `
@@ -881,7 +881,7 @@ const ERRORS = {
     primary:   { label: 'Try again', href: 'javascript:location.reload()' },
     secondary: { label: 'Go home',   href: 'index.html' },
     animLabel: 'Flipping hourglass',
-    buildCSS() {
+    /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
       d.className = 'anim-timeout';
       d.innerHTML = `
@@ -898,6 +898,7 @@ const ERRORS = {
 };
 
 // Astronaut (used as 404 CSS fallback if video fails)
+/** Build astronaut. Returns d. */
 function buildAstronaut() {
   const d = document.createElement('div');
   d.className = 'anim-404';
@@ -922,22 +923,24 @@ function buildAstronaut() {
 const STORAGE_KEY = 'more_error_animations';
 const ERROR_CODES  = ['404','403','401','409','410','429','500','503','408'];
 
+/** Load config. Returns an object. */
 function loadConfig() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
 }
+/** Save config. Updates browser storage. */
 function saveConfig(cfg) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
 }
 
 let config = loadConfig();
 // Drop stale blob: URLs — they don't survive page reloads
-Object.keys(config).forEach(code => {
+Object.keys(config).forEach(/** Visit each entry while preparing error.html. */ code => {
   if (config[code]?.blobUrl?.startsWith('blob:')) delete config[code].blobUrl;
 });
 saveConfig(config);
 
 // ── DETECT CODE ──────────────────────────────────────────────────────────────
-const ACTIVE_CODE = (() => {
+const ACTIVE_CODE = (/** Initialize the error.html module in its private scope. */ () => {
   // If offline and no specific code requested, show 503
   const raw = (new URLSearchParams(window.location.search).get('code') || '').trim();
   if (!raw && !navigator.onLine) return '503';
@@ -946,6 +949,7 @@ const ACTIVE_CODE = (() => {
 })();
 
 // ── RENDER ERROR ─────────────────────────────────────────────────────────────
+/** Render error. */
 function renderError(code) {
   const def = ERRORS[code];
   const cfg = config[code] || {};
@@ -964,7 +968,7 @@ function renderError(code) {
   sa.textContent = def.secondary.label;
   if (def.secondary.action === 'back') {
     sa.href = '#';
-    sa.onclick = (e) => { e.preventDefault(); history.length > 1 ? history.back() : (location.href = 'dashboard.html'); };
+    sa.onclick = /** Compute sa.onclick. May navigate the current page. */ (e) => { e.preventDefault(); history.length > 1 ? history.back() : (location.href = 'dashboard.html'); };
   } else {
     sa.href = def.secondary.href || '#';
     sa.onclick = null;
@@ -988,6 +992,7 @@ function renderError(code) {
 }
 
 // ── AUTH CHECK — show gear only for logged-in users ──────────────────────────
+/** Check auth. Performs a network request. */
 async function checkAuth() {
   const token = localStorage.getItem('more_api_token');
   if (!token) return;
@@ -1001,18 +1006,21 @@ async function checkAuth() {
 }
 
 // ── ADMIN PANEL ──────────────────────────────────────────────────────────────
+/** Open admin. */
 function openAdmin()  { buildAdminRows(); document.getElementById('admin-panel').classList.add('open'); document.body.style.overflow = 'hidden'; }
+/** Close admin. */
 function closeAdmin() { document.getElementById('admin-panel').classList.remove('open'); document.body.style.overflow = ''; }
 
 document.getElementById('admin-toggle-btn').addEventListener('click', openAdmin);
 document.getElementById('admin-close-btn').addEventListener('click', closeAdmin);
 document.getElementById('admin-backdrop').addEventListener('click', closeAdmin);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdmin(); });
+document.addEventListener('keydown', /** Handle keydown for document; run closeAdmin. */ e => { if (e.key === 'Escape') closeAdmin(); });
 
+/** Build admin rows. */
 function buildAdminRows() {
   const body = document.getElementById('admin-body');
   body.innerHTML = '';
-  ERROR_CODES.forEach(code => {
+  ERROR_CODES.forEach(/** Update row.className, row.id, row.innerHTML from ERROR_CODES. */ code => {
     const def = ERRORS[code];
     const cfg = config[code] || {};
     const hasMedia = !!(cfg.blobUrl || cfg.url);
@@ -1056,17 +1064,19 @@ function buildAdminRows() {
 
     // Drag-and-drop wiring
     const dz = row.querySelector(`#drop-${code}`);
-    dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('drag-over'); });
-    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
-    dz.addEventListener('drop', e => {
+    dz.addEventListener('dragover',  /** Handle dragover for dz; run e.preventDefault and dz.classList.add. */ e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', /** Handle dragleave for dz; run dz.classList.remove. */ () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', /** Handle drop for dz; run e.preventDefault and dz.classList.remove. */ e => {
       e.preventDefault(); dz.classList.remove('drag-over');
       const f = e.dataTransfer.files[0]; if (f) processFile(code, f);
     });
   });
 }
 
+/** Toggle row. */
 function toggleRow(code) { document.getElementById(`row-${code}`).classList.toggle('expanded'); }
 
+/** Apply url. */
 async function applyUrl(code) {
   const url = document.getElementById(`url-${code}`).value.trim();
   if (!url) { removeMedia(code); return; }
@@ -1077,14 +1087,16 @@ async function applyUrl(code) {
   if (code === ACTIVE_CODE) renderError(code);
 }
 
+/** Handle file upload. */
 function handleFileUpload(code, input) { const f = input.files[0]; if (f) processFile(code, f); }
 
+/** Compute process file. */
 async function processFile(code, file) {
   if (!file.type.startsWith('video/') && file.type !== 'image/gif') {
     await MoreDialog.alert('Please upload a video file (MP4, WebM, MOV) or an animated GIF.'); return;
   }
   const reader = new FileReader();
-  reader.onload = e => {
+  reader.onload = /** Compute reader.onload. */ e => {
     const blobUrl = e.target.result;
     config[code] = { blobUrl, name: file.name };
     autoSave();
@@ -1094,6 +1106,7 @@ async function processFile(code, file) {
   reader.readAsDataURL(file);
 }
 
+/** Update row ui. */
 function updateRowUI(code, src, name, sourceLabel) {
   document.getElementById(`preview-thumb-${code}`).src = src;
   document.getElementById(`preview-name-${code}`).textContent = name;
@@ -1104,6 +1117,7 @@ function updateRowUI(code, src, name, sourceLabel) {
   st.textContent = '● Video set'; st.classList.add('configured');
 }
 
+/** Remove media. */
 function removeMedia(code) {
   config[code] = {};
   autoSave();
@@ -1118,21 +1132,25 @@ function removeMedia(code) {
   if (code === ACTIVE_CODE) renderError(code);
 }
 
+/** Test error. May navigate the current page. */
 function testError(code) { closeAdmin(); const u = new URL(location.href); u.searchParams.set('code', code); location.href = u.toString(); }
 
+/** Save all. */
 function saveAll() {
   autoSave();
   const note = document.getElementById('save-note');
   note.textContent = '✓ Saved!'; note.classList.add('saved');
-  setTimeout(() => { note.textContent = 'Saved in this browser.'; note.classList.remove('saved'); }, 2400);
+  setTimeout(/** Defer note.classList.remove until this scheduled callback. */ () => { note.textContent = 'Saved in this browser.'; note.classList.remove('saved'); }, 2400);
   renderError(ACTIVE_CODE);
 }
 
+/** Compute auto save. */
 function autoSave() { saveConfig(config); }
 
+/** Export config. */
 function exportConfig() {
   const out = {};
-  Object.entries(config).forEach(([c, v]) => { if (v.url) out[c] = { url: v.url, name: v.name }; });
+  Object.entries(config).forEach(/** Update out.c from Object.entries. */ ([c, v]) => { if (v.url) out[c] = { url: v.url, name: v.name }; });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
   a.download = 'more-error-animations.json';

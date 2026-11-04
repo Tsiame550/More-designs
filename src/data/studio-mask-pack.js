@@ -1,8 +1,10 @@
 /* Photo Art / Volume 03: actual editable masks, never flattened artwork. */
 'use strict';
 const {composition,DISPLAY}=require('./studio-art-builder');
+/** Compute mask. Returns a merged object. */
 function mask(width,height,props={}){return Object.assign({coordinateSpace:'layout',width,height,baseHidden:false,strokes:[],feather:0,density:1,revision:1},props);}
-const band=(top,bottom)=>({polygon:true,reveal:true,points:[[0,top],[1,top],[1,bottom],[0,bottom]]});
+const band=/** Compute band. Returns an object containing polygon, reveal, points. */ (top,bottom)=>({polygon:true,reveal:true,points:[[0,top],[1,top],[1,bottom],[0,bottom]]});
+/** Compute pulse. Returns the result of c.finish. */
 function pulse(){
  const c=composition('pulse-woven-motion','Pulse / Woven motion','Posters','event'),{text,shape,photo}=c;
  c.page('Movement / Interwoven poster',1080,1350,'#efece3');
@@ -20,13 +22,14 @@ function pulse(){
  text('01',945,1245,75,65,40,{fontFamily:'Georgia, serif',align:'right'});
  return c.finish('dancer','A dancer woven through oversized vermilion and forest typography. Two aligned photographs and editable reveal bands create real foreground/background intersections.',['Foreground reveal bands','Feathered layer masks','Interwoven typography','Original photo preservation']);
 }
+/** Compute noir. Returns the result of c.finish. */
 function noir(){
  const c=composition('noir-framebreaker','Noir / Beyond the frame','Events','event'),{text,shape,photo}=c;
  c.page('New voices / Frame breakout',1080,1350,'#231d2b');
  photo('portrait',-430,50,1270,1280,{opacity:.12,blur:32,layerMask:mask(1270,1280,{fade:'left',density:.85}),layerName:'Atmosphere / softly fading portrait'});
  text('NOIR / A NEW WAVE OF SOUND',60,48,960,50,22,{color:'#f3e8d5',fontWeight:700,letterSpacing:3,campaignRole:'brand'});
  const frame={x:560,y:205,width:340,height:860},geometry={x:330,y:165,width:720,height:1000};
- const points=[[frame.x,frame.y],[frame.x+frame.width,frame.y],[frame.x+frame.width,frame.y+frame.height],[frame.x,frame.y+frame.height]].map(([x,y])=>[(x-geometry.x)/geometry.width,(y-geometry.y)/geometry.height]);
+ const points=[[frame.x,frame.y],[frame.x+frame.width,frame.y],[frame.x+frame.width,frame.y+frame.height],[frame.x,frame.y+frame.height]].map(/** Build a result tuple. */ ([x,y])=>[(x-geometry.x)/geometry.width,(y-geometry.y)/geometry.height]);
  shape('rect',frame.x,frame.y,frame.width,frame.height,'#b84e44',{layerName:'Vermilion portrait frame / editable shape'});
  photo('portrait',geometry.x,geometry.y,geometry.width,geometry.height,{layerName:'Portrait / clipped inside frame',layerMask:mask(720,1000,{baseHidden:true,strokes:[{polygon:true,reveal:true,points}]})});
  shape('rect',frame.x,frame.y,frame.width,frame.height,'transparent',{stroke:'#f3e8d5',strokeWidth:3,layerName:'Fine frame border'});
@@ -39,6 +42,7 @@ function noir(){
  text('TICKETS  →',795,1252,225,50,23,{color:'#e0a498',align:'right',fontWeight:700,campaignRole:'cta'});
  return c.finish('portrait','A cinematic red-blazer portrait breaks through a fine architectural frame. Complementary normal/inverted masks, feathering and a density-controlled atmospheric fade remain editable.',['Inverted layer mask','Frame breakout','Mask feathering','Atmospheric gradient fade','Mask density']);
 }
+/** Compute horizon. Returns the result of c.finish. */
 function horizon(){
  const c=composition('horizon-soft-escape','Horizon / The soft escape','Campaigns','event'),{text,shape,photo}=c;
  c.page('Retreat / Photographic fade',1080,1350,'#183b35');
@@ -52,6 +56,7 @@ function horizon(){
  text('FIND YOUR NEXT CHAPTER  →',65,1225,900,60,25,{color:'#f4dfad',letterSpacing:2,fontWeight:700,campaignRole:'cta'});
  return c.finish('retreat','Architecture dissolves seamlessly into a deep forest canvas using a live gradient layer mask. Large editorial type, restrained rules and clear copy create a premium travel campaign.',['Directional gradient mask','Seamless photographic blending','Native editorial typography','Editable call to action']);
 }
+/** Compute aero. Returns the result of c.finish. */
 function aero(){
  const c=composition('aero-reflected-future','Aero / Reflected future','Retail','product'),{text,shape,photo}=c;
  c.page('Performance / Reflection study',1080,1350,'#c4dedc');
@@ -66,8 +71,8 @@ function aero(){
  text('$129',800,1204,220,70,52,{fontFamily:DISPLAY,align:'right',campaignRole:'price'});
  return c.finish('sneaker','A cool-toned performance campaign with a mirrored product reflection. Live gradient masks, partial-density blending and a soft low-opacity hide stroke shape the reflection without touching the source pixels.',['Mirrored reflection','Gradient mask','Partial mask density','Soft brush opacity','Product and headline overlap']);
 }
-module.exports=[pulse(),noir(),horizon(),aero()].map((t,i)=>{
+module.exports=[pulse(),noir(),horizon(),aero()].map(/** Reuse t. */ (t,i)=>{
  t.sort_order=20+i;t.content.document.artDirection.collection='Photo Art / Volume 03 / Masks and overlaps';
- t.content.document.pages.forEach(p=>p.blocks.filter(b=>b.assetCredit).forEach(b=>b.assetCredit.meta.collection='Photo Art / Volume 03 / Masks and overlaps'));
+ t.content.document.pages.forEach(/** Visit each entry while preparing studio mask pack. */ p=>p.blocks.filter(/** Select b.asset credit. */ b=>b.assetCredit).forEach(/** Update b.assetCredit.meta.collection from p.blocks.filter. */ b=>b.assetCredit.meta.collection='Photo Art / Volume 03 / Masks and overlaps'));
  return t;
 });

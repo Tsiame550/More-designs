@@ -12,11 +12,13 @@ const DEFAULT_BLOCKED_DOMAINS = [
   'yopmail.com', '10minutemail.com', 'trashmail.com',
 ];
 
+/** Compute email domain. Returns the value selected by the condition. */
 function emailDomain(email) {
   const parts = String(email || '').toLowerCase().trim().split('@');
   return parts.length === 2 ? parts[1] : '';
 }
 
+/** Validate signup email. Returns an object containing ok. */
 async function validateSignupEmail(email) {
   const domain = emailDomain(email);
   if (!domain) return { ok: false, error: 'Valid email required' };
@@ -35,6 +37,7 @@ async function validateSignupEmail(email) {
   return { ok: true };
 }
 
+/** Validate invite for signup. Returns an object containing ok, invite. Accesses database state. */
 async function validateInviteForSignup(inviteCode) {
   const settings = await getRegistrationSettings();
   if (!settings.invite_only) return { ok: true };
@@ -60,6 +63,7 @@ async function validateInviteForSignup(inviteCode) {
   return { ok: true, invite: row };
 }
 
+/** Compute consume invite code. Accesses database state. */
 async function consumeInviteCode(code) {
   const row = await db.get(`SELECT id, uses, max_uses FROM invite_codes WHERE LOWER(code) = LOWER(?)`, [code]);
   if (!row) return;

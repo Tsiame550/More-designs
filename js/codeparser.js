@@ -9,11 +9,12 @@
  *  - Returns null (no-op) when the code has incomplete/invalid values
  */
 
-const CodeParser = (function () {
+const CodeParser = (/** Initialize the codeparser module in its private scope. */ function () {
 
   // ── CSS var() resolver ────────────────────────
   // "var(--foo-fill, #ffffff)"  →  "#ffffff"
   // "#ff0000"                   →  "#ff0000"  (passthrough)
+  /** Resolve var. Returns the result of v.trim. */
   function resolveVar(v) {
     if (!v) return v;
     v = String(v).trim();
@@ -38,6 +39,7 @@ const CodeParser = (function () {
   // ── Validated value parsers ───────────────────
 
   // Parse a px/number value. Returns null for incomplete input like "" or "-".
+  /** Compute px. Returns v. */
   function _px(s) {
     s = resolveVar(s);
     if (!s || s === '-' || s === '.' || s === '-.' ) return null;
@@ -49,6 +51,7 @@ const CodeParser = (function () {
     return v;
   }
 
+  /** Compute num. Returns the value selected by the condition. */
   function _num(s) {
     s = resolveVar(s);
     if (!s || s === '-') return null;
@@ -56,6 +59,7 @@ const CodeParser = (function () {
     return isNaN(v) ? null : v;
   }
 
+  /** Compute color. Returns v. */
   function _color(v) {
     v = resolveVar(v);
     if (!v || v === 'none') return null;
@@ -73,6 +77,7 @@ const CodeParser = (function () {
 
   // ── CSS block extraction ──────────────────────
 
+  /** Compute extract css block. Returns the value selected by the condition. */
   function _extractCSSBlock(raw, className) {
     if (className) {
       const escaped = className.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
@@ -84,9 +89,10 @@ const CodeParser = (function () {
     return fallback ? fallback[1] : null;
   }
 
+  /** Parse css declarations. Returns props. */
   function _parseCSSDeclarations(block) {
     const props = {};
-    block.split(/[;\n]/).forEach(line => {
+    block.split(/[;\n]/).forEach(/** Update props from block.split. */ line => {
       const m = line.match(/^\s*([\w-]+)\s*:\s*(.+?)\s*$/);
       if (m) props[m[1].trim()] = m[2].trim();
     });
@@ -95,6 +101,7 @@ const CodeParser = (function () {
 
   // ── CSS declaration → element props ──────────
 
+  /** Map css to props. Returns out. */
   function _mapCSSToProps(decls) {
     const out = {};
 
@@ -127,14 +134,14 @@ const CodeParser = (function () {
               out.fillType = 'linear';
               out.gradient = {
                 angle: angleM ? parseInt(angleM[1]) : 90,
-                stops: stopsM.map(m => ({ color: m[1], position: parseInt(m[2]) })),
+                stops: stopsM.map(/** Build a result with color, position. */ m => ({ color: m[1], position: parseInt(m[2]) })),
               };
             }
           } else if (/^radial-gradient/.test(val)) {
             const stopsM = [...val.matchAll(/(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))\s+(\d+)%/g)];
             if (stopsM.length >= 2) {
               out.fillType = 'radial';
-              out.gradient = { angle: 0, stops: stopsM.map(m => ({ color: m[1], position: parseInt(m[2]) })) };
+              out.gradient = { angle: 0, stops: stopsM.map(/** Build a result with color, position. */ m => ({ color: m[1], position: parseInt(m[2]) })) };
             }
           } else if (val === 'transparent') {
             out.fill = 'transparent'; out.fillType = 'solid';
@@ -250,6 +257,7 @@ const CodeParser = (function () {
 
   // ── HTML text extraction ──────────────────────
   // Only extracts from known inline text nodes; ignores style/script content.
+  /** Compute extract html text. */
   function _extractHTMLText(raw) {
     let s = raw
       .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -321,12 +329,13 @@ const CodeParser = (function () {
 
   const TW_ALIGN = {'text-left':'left','text-center':'center','text-right':'right'};
 
+  /** Parse tailwind. Returns out. */
   function _parseTailwind(raw) {
     const classMatch = raw.match(/class(?:Name)?=["']([^"']+)["']/);
     if (!classMatch) return {};
     const classes = classMatch[1].split(/\s+/);
     const out = {};
-    classes.forEach(c => {
+    classes.forEach(/** Update out.fill, out.fillType, out.textColor from classes. */ c => {
       if (TW_BG[c])                   { out.fill = TW_BG[c]; out.fillType = 'solid'; return; }
       if (TW_TEXT_COLOR[c])           { out.textColor = TW_TEXT_COLOR[c]; return; }
       if (TW_RADIUS[c] !== undefined) { out.borderRadius = TW_RADIUS[c]; return; }
@@ -363,11 +372,12 @@ const CodeParser = (function () {
   }
 
   // ── React style object → props ────────────────
+  /** Parse react style obj. Returns the result of _mapCSSToProps. */
   function _parseReactStyleObj(raw) {
     const styleM = raw.match(/style=\{\{([\s\S]*?)\}\}/);
     if (!styleM) return {};
     const jsObj = styleM[1]
-      .replace(/([a-z])([A-Z])/g, (_, a, b) => `${a}-${b.toLowerCase()}`) // camelCase → kebab
+      .replace(/([a-z])([A-Z])/g, /** Complete styleM.replace; build the formatted text. */ (_, a, b) => `${a}-${b.toLowerCase()}`) // camelCase → kebab
       .replace(/['"`]/g, '')                                                // remove quotes
       .replace(/,(\s*\n)/g, ';$1')                                          // comma-separated → semicolons
       .replace(/,\s*$/gm, ';');                                              // trailing commas
@@ -375,6 +385,7 @@ const CodeParser = (function () {
   }
 
   // ── Main parse entry point ────────────────────
+  /** Parse lang and raw code and element id. */
   function parse(lang, rawCode, elementId) {
     if (!rawCode || !rawCode.trim()) return null;
 
@@ -421,7 +432,7 @@ const CodeParser = (function () {
           // Also parse className as Tailwind utilities
           const twProps = _parseTailwind(rawCode);
           // Merge: inline style takes priority over className utilities
-          Object.keys(twProps).forEach(k => { if (!(k in props)) props[k] = twProps[k]; });
+          Object.keys(twProps).forEach(/** Update props.k from Object.keys. */ k => { if (!(k in props)) props[k] = twProps[k]; });
           // src prop
           const srcStrM  = rawCode.match(/\bsrc=["']([^"']+)["']/);
           const srcExprM = rawCode.match(/\bsrc=\{["'`]([^"'`]+)["'`]\}/);
@@ -442,14 +453,14 @@ const CodeParser = (function () {
           const props = {};
           // element.style.property = 'value'  (camelCase or kebab via string)
           const assigns = [...rawCode.matchAll(/\.style\.([\w]+)\s*=\s*['"`]([^'"`]+)['"`]/g)];
-          assigns.forEach(m => {
+          assigns.forEach(/** Apply _mapCSSToProps to this entry. */ m => {
             Object.assign(props, _mapCSSToProps({
-              [m[1].replace(/([A-Z])/g, c => `-${c.toLowerCase()}`)]: m[2]
+              [m[1].replace(/([A-Z])/g, /** Complete m.replace; build the formatted text. */ c => `-${c.toLowerCase()}`)]: m[2]
             }));
           });
           // element.style['property'] = 'value'
           const bracketAssigns = [...rawCode.matchAll(/\.style\[['"]([^'"]+)['"]\]\s*=\s*['"`]([^'"`]+)['"`]/g)];
-          bracketAssigns.forEach(m => {
+          bracketAssigns.forEach(/** Apply _mapCSSToProps to this entry. */ m => {
             Object.assign(props, _mapCSSToProps({ [m[1]]: m[2] }));
           });
           // element.src = '...'
@@ -475,11 +486,12 @@ const CodeParser = (function () {
   // ── Meaningful-change guard ───────────────────
   // Returns true only when at least one parsed prop actually differs from the
   // current element value. Prevents no-op re-renders.
+  /** Check whether meaningful changes. Returns whether the condition matches. */
   function hasMeaningfulChanges(props, elementId) {
     if (!props || !elementId) return false;
     const el = State.getElement(elementId);
     if (!el) return false;
-    return Object.entries(props).some(([k, v]) => {
+    return Object.entries(props).some(/** Exclude matching cur and v. */ ([k, v]) => {
       // Skip internal group props
       if (['_groupChild','_groupId','_origChildId','_editing'].includes(k)) return false;
       // NaN is never meaningful

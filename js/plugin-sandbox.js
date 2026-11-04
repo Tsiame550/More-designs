@@ -40,7 +40,7 @@
  *   PluginSandbox.getWorkerUrl()                  → blob URL (for debugging)
  */
 
-const PluginSandbox = (() => {
+const PluginSandbox = (/** Initialize the plugin sandbox module in its private scope. */ () => {
 
   // ── Permission definitions ────────────────────────────────────────────────
 
@@ -80,22 +80,24 @@ const PluginSandbox = (() => {
   const DEFAULT_PERMISSIONS = ['read', 'write', 'ui'];
   const ALL_PERMISSIONS     = Object.keys(PERMISSION_META);
 
+  /** Normalize permissions. Returns the result of DEFAULT_PERMISSIONS.slice. */
   function _normalizePermissions(perms) {
     if (!perms) return DEFAULT_PERMISSIONS.slice();
-    if (Array.isArray(perms)) return perms.filter(p => ALL_PERMISSIONS.includes(p));
+    if (Array.isArray(perms)) return perms.filter(/** Check membership in all permissions. */ p => ALL_PERMISSIONS.includes(p));
     if (typeof perms === 'string') {
-      const list = perms.split(',').map(s => s.trim()).filter(Boolean);
-      const out = list.filter(p => ALL_PERMISSIONS.includes(p));
+      const list = perms.split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean);
+      const out = list.filter(/** Check membership in all permissions. */ p => ALL_PERMISSIONS.includes(p));
       return out.length ? out : DEFAULT_PERMISSIONS.slice();
     }
     return DEFAULT_PERMISSIONS.slice();
   }
 
+  /** Normalize domains. Returns an array. */
   function _normalizeDomains(domains) {
     if (!domains) return [];
     if (Array.isArray(domains)) return domains.map(String);
     if (typeof domains === 'string') {
-      return domains.split(',').map(s => s.trim()).filter(Boolean);
+      return domains.split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean);
     }
     return [];
   }
@@ -107,6 +109,7 @@ const PluginSandbox = (() => {
   let _workerBlobUrl = null;
   let _workerSource  = null;
 
+  /** Fetch text sync. */
   function _fetchTextSync(url) {
     try {
       const xhr = new XMLHttpRequest();
@@ -117,17 +120,18 @@ const PluginSandbox = (() => {
     return null;
   }
 
+  /** Fetch text. Returns the result of _fetchTextSync. Performs a network request. */
   async function _fetchText(url) {
     try {
       const res = await fetch(url);
       if (res.ok) return await res.text();
     } catch (_) {}
-    const asyncText = await new Promise((resolve) => {
+    const asyncText = await new Promise(/** Connect completion and rejection for the fetch text promise. */ (resolve) => {
       try {
         const xhr = new XMLHttpRequest();
         xhr.open('GET', url, true);
-        xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300 ? xhr.responseText : null);
-        xhr.onerror = () => resolve(null);
+        xhr.onload = /** Compute xhr.onload. Returns the result of resolve. */ () => resolve(xhr.status >= 200 && xhr.status < 300 ? xhr.responseText : null);
+        xhr.onerror = /** Compute xhr.onerror. Returns the result of resolve. */ () => resolve(null);
         xhr.send();
       } catch (_) {
         resolve(null);
@@ -137,6 +141,7 @@ const PluginSandbox = (() => {
     return _fetchTextSync(url);
   }
 
+  /** Read worker source. */
   async function _getWorkerSource() {
     if (_workerSource) return _workerSource;
     const paths = [];
@@ -160,6 +165,7 @@ const PluginSandbox = (() => {
     return null;
   }
 
+  /** Read worker url. */
   async function _getWorkerUrl() {
     if (_workerBlobUrl) return _workerBlobUrl;
     const text = await _getWorkerSource();
@@ -179,8 +185,8 @@ const PluginSandbox = (() => {
     if (!_workerSource) return null;
     const handlers = { onmessage: null };
     const fakeSelf = {
-      postMessage: (data) => handlers.onmessage?.({ data }),
-      close: () => {},
+      postMessage: /** Compute post message. Returns the result of handlers.onmessage. */ (data) => handlers.onmessage?.({ data }),
+      close: /** Close the supplied value. */ () => {},
     };
     try {
       // eslint-disable-next-line no-new-func
@@ -192,12 +198,12 @@ const PluginSandbox = (() => {
     }
     return {
       _isMainThread: true,
-      set onmessage(fn) { handlers.onmessage = fn; },
-      get onmessage() { return handlers.onmessage; },
-      postMessage(data) {
+      /** Compute onmessage. */ set onmessage(fn) { handlers.onmessage = fn; },
+      /** Compute onmessage. Returns onmessage from handlers. */ get onmessage() { return handlers.onmessage; },
+      /** Compute post message. */ postMessage(data) {
         if (typeof fakeSelf.onmessage === 'function') fakeSelf.onmessage({ data });
       },
-      terminate() {},
+      /** Compute terminate. */ terminate() {},
     };
   }
 
@@ -216,36 +222,37 @@ const PluginSandbox = (() => {
     {
       stateEvent: 'selectedElementId',
       pluginEvents: ['selectionchange'],
-      getData: () => ({
-        selection: State.getSelectedIds().map(id => State.getElement(id)).filter(Boolean),
+      getData: /** Read data. Returns an object containing selection. */ () => ({
+        selection: State.getSelectedIds().map(/** Read element. */ id => State.getElement(id)).filter(Boolean),
       }),
     },
     {
       stateEvent: 'elements',
       pluginEvents: ['documentchange'],
-      getData: () => ({ elements: State.getAllElements() }),
+      getData: /** Read data. Returns an object containing elements. */ () => ({ elements: State.getAllElements() }),
     },
     {
       stateEvent: 'pages',
       pluginEvents: ['pagechange', 'currentpagechange'],
-      getData: () => ({
+      getData: /** Read data. Returns an object containing page, pages. */ () => ({
         page: _currentPageInfo(),
-        pages: (State.get('pages') || []).map(p => ({ id: p.id, name: p.name })),
+        pages: (State.get('pages') || []).map(/** Build a result with id, name. */ p => ({ id: p.id, name: p.name })),
       }),
     },
   ];
 
   // Forward State-level events to workers that subscribed
+  /** Connect global events. */
   function _wireGlobalEvents() {
     if (typeof State === 'undefined') { setTimeout(_wireGlobalEvents, 300); return; }
 
-    _PLUGIN_EVENT_MAP.forEach(({ stateEvent, pluginEvents, getData }) => {
-      State.on(stateEvent, () => {
+    _PLUGIN_EVENT_MAP.forEach(/** Apply State.on to this entry. */ ({ stateEvent, pluginEvents, getData }) => {
+      State.on(stateEvent, /** Complete State.on; run getData. */ () => {
         const data = getData();
-        _active.forEach((entry, pluginId) => {
+        _active.forEach(/** Visit each entry while preparing wire global events. */ (entry, pluginId) => {
           const subs = _subscriptions.get(pluginId);
           if (!subs) return;
-          pluginEvents.forEach(pluginEvent => {
+          pluginEvents.forEach(/** Apply entry.worker.postMessage to this entry. */ pluginEvent => {
             if (subs.has(pluginEvent)) {
               entry.worker.postMessage({ type: 'event', event: pluginEvent, data });
             }
@@ -264,11 +271,11 @@ const PluginSandbox = (() => {
    *   null     — user cancelled / denied
    */
   function promptPermissions(entry) {
-    return new Promise(resolve => {
+    return new Promise(/** Connect completion and rejection for the prompt permissions promise. */ resolve => {
       const requested = _normalizePermissions(entry.permissions);
 
       // If only default low-risk perms, skip the prompt and auto-grant
-      const highRisk = requested.filter(p => PERMISSION_META[p]?.risk === 'high');
+      const highRisk = requested.filter(/** Check permission meta.p.risk against high. */ p => PERMISSION_META[p]?.risk === 'high');
       const isFirstParty = entry._registryId && entry._registryId.startsWith('more.');
 
       if (!highRisk.length && isFirstParty) {
@@ -318,7 +325,7 @@ const PluginSandbox = (() => {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px;">
-          ${requested.map(p => {
+          ${requested.map(/** Build the formatted text. */ p => {
             const meta = PERMISSION_META[p] || { label: p, description: '', icon: '•', risk: 'low' };
             const badgeColor = meta.risk === 'high' ? '#fef3c7' : meta.risk === 'medium' ? '#ede9fe' : '#f0fdf4';
             const badgeText  = meta.risk === 'high' ? '#b45309' : meta.risk === 'medium' ? '#6d28d9' : '#15803d';
@@ -362,15 +369,15 @@ const PluginSandbox = (() => {
       overlay.appendChild(box);
       document.body.appendChild(overlay);
 
-      box.querySelector('#_perm-cancel').onclick = () => {
+      box.querySelector('#_perm-cancel').onclick = /** Compute box.query selector.onclick. */ () => {
         document.body.removeChild(overlay);
         resolve(null);
       };
-      box.querySelector('#_perm-allow').onclick = () => {
+      box.querySelector('#_perm-allow').onclick = /** Compute box.query selector.onclick. */ () => {
         document.body.removeChild(overlay);
         resolve(requested);
       };
-      overlay.onclick = (e) => {
+      overlay.onclick = /** Compute overlay.onclick. */ (e) => {
         if (e.target === overlay) { document.body.removeChild(overlay); resolve(null); }
       };
     });
@@ -380,10 +387,12 @@ const PluginSandbox = (() => {
   // Receives { type:'call', callId, method, args } from Worker,
   // executes the real more API call, posts { type:'result', callId, value }.
 
+  /** Handle call. Performs a network request. */
   function _handleCall(worker, pluginRecord, msg) {
     const { callId, method, args } = msg;
     const perms = pluginRecord._grantedPermissions || DEFAULT_PERMISSIONS;
 
+    /** Compute reply. */
     function reply(value) {
       try {
         worker.postMessage({ type: 'result', callId, value });
@@ -395,6 +404,7 @@ const PluginSandbox = (() => {
         }
       }
     }
+    /** Compute reply err. */
     function replyErr(message) { worker.postMessage({ type: 'result', callId, error: message }); }
 
     // Permission double-check on the main thread side too
@@ -446,7 +456,7 @@ const PluginSandbox = (() => {
           break;
         }
         case 'getSelection':
-          result = State.getSelectedIds().map(id => State.getElement(id)).filter(Boolean);
+          result = State.getSelectedIds().map(/** Read element. */ id => State.getElement(id)).filter(Boolean);
           break;
         case 'getNodeById':   result = State.getElement(a0); break;
         case 'getParent': {
@@ -454,7 +464,7 @@ const PluginSandbox = (() => {
           result = null;
           for (const el of Object.values(all)) {
             if ((el.type === 'group' || el.type === 'frame' || el.type === 'component') && el.children) {
-              if (el.children.some(c => c.id === a0)) { result = el; break; }
+              if (el.children.some(/** Match c.id to a0. */ c => c.id === a0)) { result = el; break; }
             }
           }
           break;
@@ -462,7 +472,7 @@ const PluginSandbox = (() => {
         case 'getLayerOrder':          result = State.getLayerOrder(); break;
         case 'currentPage':            result = _currentPageInfo(); break;
         case 'pages':
-          result = (State.get('pages') || []).map(p => ({ id: p.id, name: p.name }));
+          result = (State.get('pages') || []).map(/** Build a result with id, name. */ p => ({ id: p.id, name: p.name }));
           break;
         case 'createPage': {
           State._flushActivePage && State._flushActivePage();
@@ -514,7 +524,7 @@ const PluginSandbox = (() => {
             replyErr('Asset library not available');
             return;
           }
-          Assets.uploadAsset(a0).then(asset => reply(asset)).catch(e => replyErr(e.message));
+          Assets.uploadAsset(a0).then(/** Compute reply. */ asset => reply(asset)).catch(/** Handle a rejected handle call operation; run replyErr. */ e => replyErr(e.message));
           return;
         }
         case 'storage.get':  result = _pluginStorageGet(pluginRecord, a0); break;
@@ -644,7 +654,7 @@ const PluginSandbox = (() => {
         // ── Export / codegen ──────────────────────────────────────────
         case 'exportNode': {
           // Async — resolve the promise then reply
-          _exportNode(a0, a1 || 'png').then(dataUrl => reply(dataUrl)).catch(e => replyErr(e.message));
+          _exportNode(a0, a1 || 'png').then(/** Compute reply. */ dataUrl => reply(dataUrl)).catch(/** Handle a rejected handle call operation; run replyErr. */ e => replyErr(e.message));
           return; // early return — reply happens async
         }
         case 'generateHTML': {
@@ -677,7 +687,7 @@ const PluginSandbox = (() => {
           if (!sameOriginAi && allowed.length) {
             try {
               const hostname = new URL(target).hostname;
-              if (!allowed.some(d => hostname === d || hostname.endsWith('.' + d))) {
+              if (!allowed.some(/** Match hostname to d or compute ends with. */ d => hostname === d || hostname.endsWith('.' + d))) {
                 replyErr(`Network request to '${hostname}' is blocked. Add it to allowedDomains in your manifest.`);
                 return;
               }
@@ -701,9 +711,9 @@ const PluginSandbox = (() => {
             } catch (e) { /* private mode */ }
           }
           fetch(target, safeOpts)
-            .then(r => r.text().then(text => ({ ok: r.ok, status: r.status, body: text })))
+            .then(/** Compute then. */ r => r.text().then(/** Build a result with ok, status, body. */ text => ({ ok: r.ok, status: r.status, body: text })))
             .then(reply)
-            .catch(e => replyErr(e.message));
+            .catch(/** Handle a rejected handle call operation; run replyErr. */ e => replyErr(e.message));
           return; // async
         }
 
@@ -740,21 +750,23 @@ const PluginSandbox = (() => {
 
   // ── exportNode helper (async) ─────────────────────────────────────────────
 
+  /** Export node. Returns a new Promise value. */
   function _exportNode(id, format) {
-    return new Promise((resolve, reject) => {
+    return new Promise(/** Connect completion and rejection for the export node promise. */ (resolve, reject) => {
       const dom = document.querySelector(`[data-element-id="${id}"]`) ||
                   document.querySelector(`[data-id="${id}"]`);
       if (!dom) { reject(new Error('Element not found in DOM')); return; }
+      /** Compute do capture. */
       function doCapture() {
         window.html2canvas(dom, { useCORS:true, logging:false, scale:2 })
-          .then(c => resolve(c.toDataURL(format==='jpg'?'image/jpeg':'image/png', 0.92)))
+          .then(/** Resolve the supplied value. */ c => resolve(c.toDataURL(format==='jpg'?'image/jpeg':'image/png', 0.92)))
           .catch(reject);
       }
       if (window.html2canvas) { doCapture(); return; }
       const s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
       s.onload = doCapture;
-      s.onerror = () => reject(new Error('Could not load html2canvas'));
+      s.onerror = /** Compute s.onerror. Returns the result of reject. */ () => reject(new Error('Could not load html2canvas'));
       document.head.appendChild(s);
     });
   }
@@ -763,10 +775,12 @@ const PluginSandbox = (() => {
 
   const PLUGIN_STORAGE_PREFIX = 'more_plugin_storage:';
 
+  /** Compute plugin storage namespace. */
   function _pluginStorageNamespace(pluginRecord) {
     return PLUGIN_STORAGE_PREFIX + (pluginRecord._registryId || pluginRecord.id);
   }
 
+  /** Compute plugin storage load. Returns an object. */
   function _pluginStorageLoad(pluginRecord) {
     try {
       return JSON.parse(localStorage.getItem(_pluginStorageNamespace(pluginRecord)) || '{}');
@@ -775,12 +789,14 @@ const PluginSandbox = (() => {
     }
   }
 
+  /** Compute plugin storage get. Returns the value selected by the condition. */
   function _pluginStorageGet(pluginRecord, key) {
     if (key == null || key === '') return null;
     const store = _pluginStorageLoad(pluginRecord);
     return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
   }
 
+  /** Compute plugin storage set. Updates browser storage. */
   function _pluginStorageSet(pluginRecord, key, value) {
     if (key == null || key === '') return;
     const store = _pluginStorageLoad(pluginRecord);
@@ -794,22 +810,25 @@ const PluginSandbox = (() => {
 
   // ── currentPage helper ────────────────────────────────────────────────────
 
+  /** Compute current page info. Returns the value selected by the condition. */
   function _currentPageInfo() {
     if (typeof State === 'undefined') return null;
     const pages    = State.get('pages') || [];
     const activeId = State.get('activePageId');
-    const active   = pages.find(p => p.id === activeId) || pages[0];
+    const active   = pages.find(/** Match p.id to active id. */ p => p.id === activeId) || pages[0];
     return active ? { id: active.id, name: active.name } : { id:'default', name:'Page 1' };
   }
 
   // ── ID generator ──────────────────────────────────────────────────────────
 
+  /** Compute gid. */
   function _gid() {
     return 'plugin-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
   }
 
   // ── Run a plugin in a Worker ──────────────────────────────────────────────
 
+  /** Compute run. Returns a new Promise value. */
   async function run(pluginRecord, commandName) {
     if (!pluginRecord || !pluginRecord.code) {
       return { ok: false, error: 'No plugin code' };
@@ -823,7 +842,7 @@ const PluginSandbox = (() => {
 
     const permissions = _normalizePermissions(pluginRecord._grantedPermissions);
 
-    return new Promise(resolve => {
+    return new Promise(/** Connect completion and rejection for the run promise. */ resolve => {
       let worker;
       let useMainThread = typeof Worker === 'undefined';
 
@@ -851,10 +870,10 @@ const PluginSandbox = (() => {
         return;
       }
 
-      const attachHandlers = (w) => {
+      const attachHandlers = /** Attach handlers. */ (w) => {
         // Hard execution timeout
         const TIMEOUT_MS = 30000;
-        const timeoutHandle = setTimeout(() => {
+        const timeoutHandle = setTimeout(/** Defer _terminateWorker and UI.showToast until this scheduled callback. */ () => {
           console.warn(`[PluginSandbox] Plugin "${pluginRecord.name}" timed out after ${TIMEOUT_MS / 1000}s`);
           _terminateWorker(pluginRecord.id);
           if (typeof UI !== 'undefined') UI.showToast(`Plugin "${pluginRecord.name}" timed out`, 4000);
@@ -871,7 +890,7 @@ const PluginSandbox = (() => {
         });
         _subscriptions.set(pluginRecord.id, new Set());
 
-        w.onmessage = (e) => {
+        w.onmessage = /** Compute w.onmessage. */ (e) => {
           const msg = e.data;
           if (!msg) return;
 
@@ -929,7 +948,7 @@ const PluginSandbox = (() => {
         };
 
         if (!w._isMainThread) {
-          w.onerror = (e) => {
+          w.onerror = /** Compute w.onerror. */ (e) => {
             clearTimeout(timeoutHandle);
             const message = e.message || 'Unknown worker error';
             console.error(`[Plugin "${pluginRecord.name}"] Worker error:`, message);
@@ -960,9 +979,10 @@ const PluginSandbox = (() => {
 
   const _uiPanels = new Map(); // pluginId → { el, iframe, onmessageFn }
 
+  /** Handle ui message. */
   function _handleUIMessage(pluginId, msg) {
     const { action, payload } = msg;
-    const pluginRecord = Plugins.getList().find(p => p.id === pluginId);
+    const pluginRecord = Plugins.getList().find(/** Match p.id to plugin id. */ p => p.id === pluginId);
     const pluginName   = pluginRecord?.name || 'Plugin';
 
     switch(action) {
@@ -1024,7 +1044,7 @@ const PluginSandbox = (() => {
         _makeDraggable(bar, panel);
         _makeResizable(resizer, panel);
 
-        bar.querySelector('button').onclick = () => {
+        bar.querySelector('button').onclick = /** Compute bar.query selector.onclick. */ () => {
           _destroyUIPanel(pluginId);
           // Notify worker panel was closed so closePlugin can be triggered
           const entry = _active.get(pluginId);
@@ -1032,7 +1052,7 @@ const PluginSandbox = (() => {
         };
 
         // Route iframe postMessages → worker
-        const msgHandler = (e) => {
+        const msgHandler = /** Compute msg handler. */ (e) => {
           if (!e.data?.__moreUIMsg) return;
           const entry = _active.get(pluginId);
           if (entry) entry.worker.postMessage({ type:'ui-message', payload: e.data.__moreUIMsg });
@@ -1072,6 +1092,7 @@ const PluginSandbox = (() => {
     }
   }
 
+  /** Destroy ui panel. */
   function _destroyUIPanel(pluginId) {
     const panel = _uiPanels.get(pluginId);
     if (!panel) return;
@@ -1082,31 +1103,33 @@ const PluginSandbox = (() => {
 
   // ── Drag / resize ─────────────────────────────────────────────────────────
 
+  /** Create draggable. */
   function _makeDraggable(handle, panel) {
     let ox, oy, pr, pt;
-    handle.addEventListener('mousedown', e => {
+    handle.addEventListener('mousedown', /** Handle mousedown for handle; run panel.getBoundingClientRect and document.addEventListener. */ e => {
       ox = e.clientX; oy = e.clientY;
       const r = panel.getBoundingClientRect();
       pr = window.innerWidth - r.right; pt = r.top;
-      const mv = ev => {
+      const mv = /** Compute mv. */ ev => {
         panel.style.top   = Math.max(0, pt + ev.clientY - oy) + 'px';
         panel.style.right = Math.max(0, pr - ev.clientX + ox) + 'px';
       };
-      const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+      const up = /** Compute up. */ () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
       document.addEventListener('mousemove', mv);
       document.addEventListener('mouseup', up);
     });
   }
 
+  /** Create resizable. */
   function _makeResizable(handle, panel) {
-    handle.addEventListener('mousedown', e => {
+    handle.addEventListener('mousedown', /** Handle mousedown for handle; run e.stopPropagation and document.addEventListener. */ e => {
       e.stopPropagation();
       const sx = e.clientX, sy = e.clientY, sw = panel.offsetWidth, sh = panel.offsetHeight;
-      const mv = ev => {
+      const mv = /** Compute mv. */ ev => {
         panel.style.width  = Math.max(200, sw + ev.clientX - sx) + 'px';
         panel.style.height = Math.max(150, sh + ev.clientY - sy) + 'px';
       };
-      const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+      const up = /** Compute up. */ () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
       document.addEventListener('mousemove', mv);
       document.addEventListener('mouseup', up);
     });
@@ -1114,6 +1137,7 @@ const PluginSandbox = (() => {
 
   // ── Terminate ─────────────────────────────────────────────────────────────
 
+  /** Compute terminate worker. */
   function _terminateWorker(pluginId) {
     const entry = _active.get(pluginId);
     if (!entry) return;
@@ -1125,24 +1149,28 @@ const PluginSandbox = (() => {
     _destroyUIPanel(pluginId);
   }
 
+  /** Compute terminate. */
   function terminate(pluginId) { _terminateWorker(pluginId); }
 
+  /** Compute terminate all. */
   function terminateAll() {
     Array.from(_active.keys()).forEach(_terminateWorker);
   }
 
   // ── Escape helper ─────────────────────────────────────────────────────────
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     _wireGlobalEvents();
     // Pre-warm the worker blob URL so first run is instant
-    _getWorkerUrl().catch(() => {});
+    _getWorkerUrl().catch(/** Ignore this rejected optional operation. */ () => {});
   }
 
   // ── Public API ────────────────────────────────────────────────────────────
@@ -1153,8 +1181,8 @@ const PluginSandbox = (() => {
     terminate,
     terminateAll,
     promptPermissions,
-    isRunning(pluginId) { return _active.has(pluginId); },
-    getWorkerUrl()      { return _workerBlobUrl; },
+    /** Check whether running. Returns whether the condition matches. */ isRunning(pluginId) { return _active.has(pluginId); },
+    /** Read worker url. Returns worker blob url. */ getWorkerUrl()      { return _workerBlobUrl; },
     PERMISSION_META,
   };
 

@@ -2,7 +2,7 @@
  * ean13.js — EAN-13 / UPC-A bars for a newsstand cover.
  * Quiet zone is empty modules on both sides. The SVG background stays white.
  */
-(function (global) {
+(/** Initialize the ean13 module in its private scope. */ function (global) {
   'use strict';
 
   const L = [
@@ -13,7 +13,7 @@
     '0100111', '0110011', '0011011', '0100001', '0011101',
     '0111001', '0000101', '0010001', '0001001', '0010111',
   ];
-  const R = L.map(function (code) {
+  const R = L.map(/** Replace the supplied value. */ function (code) {
     return code.replace(/0/g, 'x').replace(/1/g, '0').replace(/x/g, '1');
   });
   const PARITY = [
@@ -21,10 +21,12 @@
     'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL',
   ];
 
+  /** Compute digits only. Returns the transformed text. */
   function digitsOnly(value) {
     return String(value == null ? '' : value).replace(/\D/g, '');
   }
 
+  /** Check digit. Returns the result of String. */
   function checkDigit(d12) {
     let sum = 0;
     for (let i = 0; i < 12; i++) {
@@ -34,10 +36,12 @@
     return String((10 - (sum % 10)) % 10);
   }
 
+  /** Compute pad12. Returns the result of slice. */
   function pad12(d) {
     return (d + '000000000000').slice(0, 12);
   }
 
+  /** Normalize value and format. */
   function normalize(value, format) {
     let d = digitsOnly(value);
     if (format === 'upca') {
@@ -56,6 +60,7 @@
     return body + checkDigit(body);
   }
 
+  /** Encode d13. Returns bits. */
   function encode(d13) {
     const first = d13.charCodeAt(0) - 48;
     const parity = PARITY[first] || PARITY[0];
@@ -72,6 +77,7 @@
     return bits;
   }
 
+  /** Render svg. */
   function renderSvg(value, opts) {
     opts = opts || {};
     const format = opts.format === 'upca' ? 'upca' : 'ean13';

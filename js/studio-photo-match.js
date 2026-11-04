@@ -1,7 +1,8 @@
 /* Reversible photo matching based on visible pixels, including crop and layer mask. */
-(function(g){
+(/** Initialize the studio photo match module in its private scope. */ function(g){
  'use strict';
- const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const clamp=/** Clamp v and a and b. Returns the result of Math.max. */ (v,a,b)=>Math.max(a,Math.min(b,v));
+ /** Compute stats. Returns an object containing r, g, b, l, contrast, sat. */
  async function stats(b,neutral=false){
   const image=await moreImageOps.loadImage(b.src),c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d'),sw=image.naturalWidth,sh=image.naturalHeight;
   let crop=b.crop;
@@ -14,6 +15,7 @@
   if(!n)throw new Error('No visible photo pixels to match. Reveal part of the mask first.');
   return {r:r/n,g:g/n,b:blue/n,l:l/n,contrast:Math.sqrt(Math.max(0,l2/n-(l/n)**2)),sat:s/n};
  }
+ /** Compute suggestion. Returns an object containing exposure, temperature, tint, contrast, saturation. */
  function suggestion(source,target){
   return {exposure:clamp(Math.log2((target.l+.02)/(source.l+.02)),-1.25,1.25),temperature:clamp(((target.r-target.b)-(source.r-source.b))*90,-65,65),tint:clamp(((target.g-(target.r+target.b)/2)-(source.g-(source.r+source.b)/2))*35,-15,15),contrast:clamp((target.contrast/Math.max(.05,source.contrast)-1)*50,-35,40),saturation:clamp((target.sat/Math.max(.08,source.sat)-1)*60,-50,50)};
  }

@@ -11,15 +11,18 @@ const DEV_EMAIL = 'local-dev@more.local';
 const DEV_USERNAME = 'localdev';
 const DEV_NAME = 'Local Dev';
 
+/** Check whether auth disabled. */
 function isAuthDisabled() {
   const v = String(process.env.more_AUTH_DISABLED || '').trim().toLowerCase();
   return v === '1' || v === 'true' || v === 'yes' || v === 'on';
 }
 
+/** Read the current time for auth bypass. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Ensure local dev user. Returns user. Accesses database state. */
 async function ensureLocalDevUser() {
   let user = await db.get(`SELECT * FROM users WHERE email = ?`, [DEV_EMAIL]);
   if (user) return user;
@@ -36,6 +39,7 @@ async function ensureLocalDevUser() {
   return user;
 }
 
+/** Compute issue dev session. Returns an object containing token, user. Accesses database state. */
 async function issueDevSession() {
   if (!isAuthDisabled()) {
     const err = new Error('Auth bypass is disabled');

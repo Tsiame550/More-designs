@@ -22,7 +22,7 @@
  *   3. Add a document keydown listener for '?' key (done in init() below)
  */
 
-const KeyboardShortcuts = (() => {
+const KeyboardShortcuts = (/** Initialize the keyboard shortcuts module in its private scope. */ () => {
 
   // ─────────────────────────────────────────────
   // Shortcut data — grouped by category
@@ -168,6 +168,7 @@ const KeyboardShortcuts = (() => {
   // Render helpers
   // ─────────────────────────────────────────────
 
+  /** Compute kbd. */
   function _kbd(key) {
     return `<kbd style="
       display:inline-flex;align-items:center;justify-content:center;
@@ -182,24 +183,27 @@ const KeyboardShortcuts = (() => {
     ">${key}</kbd>`;
   }
 
+  /** Render shortcut keys. Returns the result of keys.map.join. */
   function _renderShortcutKeys(keys) {
     return keys.map(_kbd).join(`<span style="color:var(--color-text-tertiary,#9CA3AF);font-size:10px;margin:0 1px;">+</span>`);
   }
 
+  /** Check whether search. */
   function _matchesSearch(shortcut, group, query) {
     if (!query) return true;
     const q = query.toLowerCase();
     return shortcut.desc.toLowerCase().includes(q)
       || group.name.toLowerCase().includes(q)
-      || shortcut.keys.some(k => k.toLowerCase().includes(q));
+      || shortcut.keys.some(/** Check membership in k.to lower case. */ k => k.toLowerCase().includes(q));
   }
 
+  /** Build content. Returns html. */
   function _buildContent(query) {
     let html = '';
     let totalVisible = 0;
 
     for (const group of GROUPS) {
-      const visible = group.shortcuts.filter(s => _matchesSearch(s, group, query));
+      const visible = group.shortcuts.filter(/** Check whether search. */ s => _matchesSearch(s, group, query));
       if (!visible.length) continue;
       totalVisible += visible.length;
 
@@ -210,7 +214,7 @@ const KeyboardShortcuts = (() => {
         </div>
         <div style="border-radius:8px;border:1px solid var(--color-border,#E5E7EB);overflow:hidden;">`;
 
-      visible.forEach((s, i) => {
+      visible.forEach(/** Update html from visible. */ (s, i) => {
         const isLast = i === visible.length - 1;
         html += `
           <div class="ks-row" data-desc="${s.desc.toLowerCase()}" data-keys="${s.keys.join(',').toLowerCase()}"
@@ -240,6 +244,7 @@ const KeyboardShortcuts = (() => {
   // Open / close
   // ─────────────────────────────────────────────
 
+  /** Open the supplied value. */
   function open() {
     if (_overlay) { close(); return; }
 
@@ -337,7 +342,7 @@ const KeyboardShortcuts = (() => {
           flex-shrink:0;
         ">
           <span style="font-size:11px;color:var(--color-text-tertiary,#9CA3AF);">
-            ${GROUPS.reduce((n, g) => n + g.shortcuts.length, 0)} shortcuts total
+            ${GROUPS.reduce(/** Combine n and g.shortcuts.length. */ (n, g) => n + g.shortcuts.length, 0)} shortcuts total
           </span>
           <span style="font-size:11px;color:var(--color-text-tertiary,#9CA3AF);">
             Press ${_kbd('Escape')} or ${_kbd('?')} to close
@@ -350,19 +355,19 @@ const KeyboardShortcuts = (() => {
 
     // ── Wire events ──────────────────────────────
     document.getElementById('ks-close').addEventListener('click', close);
-    _overlay.addEventListener('click', e => { if (e.target === _overlay) close(); });
+    _overlay.addEventListener('click', /** Handle click for _overlay; run close. */ e => { if (e.target === _overlay) close(); });
 
     const searchInput = document.getElementById('ks-search');
-    searchInput.addEventListener('input', e => {
+    searchInput.addEventListener('input', /** Handle input for searchInput; run document.getElementById and _buildContent. */ e => {
       _searchQuery = e.target.value;
       document.getElementById('ks-content').innerHTML = _buildContent(_searchQuery);
     });
 
     // Focus search immediately
-    setTimeout(() => searchInput.focus(), 80);
+    setTimeout(/** Defer searchInput.focus until this scheduled callback. */ () => searchInput.focus(), 80);
 
     // ── Live shortcut highlighting ────────────────
-    _overlay._keyListener = (e) => {
+    _overlay._keyListener = /** Compute overlay. key listener. */ (e) => {
       // Allow typing in the search box
       if (document.activeElement === searchInput) return;
 
@@ -390,11 +395,11 @@ const KeyboardShortcuts = (() => {
       for (const row of rows) {
         const rowKeys = (row.dataset.keys || '').toLowerCase();
         // Simple partial match: if all pressed keys appear in the row's key list
-        if (parts.every(p => rowKeys.includes(p))) {
+        if (parts.every(/** Check membership in row keys. */ p => rowKeys.includes(p))) {
           row.style.background = 'var(--color-accent-light,#EFF6FF)';
           row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
           _lastMatchedRow = row;
-          setTimeout(() => {
+          setTimeout(/** Defer open work until this scheduled callback. */ () => {
             if (_lastMatchedRow === row) {
               row.style.background = '';
               _lastMatchedRow = null;
@@ -408,6 +413,7 @@ const KeyboardShortcuts = (() => {
     document.addEventListener('keydown', _overlay._keyListener, true);
   }
 
+  /** Close the supplied value. */
   function close() {
     if (!_overlay) return;
     if (_overlay._keyListener) {
@@ -418,6 +424,7 @@ const KeyboardShortcuts = (() => {
     _lastMatchedRow = null;
   }
 
+  /** Toggle the supplied value. */
   function toggle() {
     if (_overlay) close(); else open();
   }
@@ -426,8 +433,9 @@ const KeyboardShortcuts = (() => {
   // Init: register '?' global shortcut
   // ─────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and toggle. */ e => {
       // Skip if typing in an input
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;

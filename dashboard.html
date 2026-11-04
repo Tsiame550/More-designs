@@ -205,7 +205,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
 <link rel="stylesheet" href="/css/mobile-shell.css">
-<script>(function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
+<script>(/** Initialize the dashboard.html module in its private scope. */ function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
 <script src="/js/more-api-base.js"></script>
 <script src="/js/mobile-shell.js"></script>
 </head>
@@ -558,7 +558,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 <script src="/js/studio-editor.js"></script>
 <script>
 // ── CONFIG ──
-const API=(typeof moreApiBase==='function'?moreApiBase():null)||(()=>{
+const API=(typeof moreApiBase==='function'?moreApiBase():null)||(/** Initialize the dashboard.html module in its private scope. */ ()=>{
   const h=window.location.hostname;
   if(h==='localhost'||h==='127.0.0.1') return 'http://localhost:3001';
   const m=document.querySelector('meta[name="more-api"]');
@@ -568,7 +568,9 @@ const API=(typeof moreApiBase==='function'?moreApiBase():null)||(()=>{
 let TOKEN=localStorage.getItem('more_api_token')||'';
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code){ window.location.href='error.html?code='+code; }
+/** Handle fetch error. */
 function handleFetchError(e, fallback){
   if(e && (e.name==='TypeError' || e.name==='NetworkError' || e.name==='AbortError')){
     redirectError('503'); return;
@@ -582,7 +584,7 @@ let FILES_FAIL=false;
 
 // ── MAGIC LINK FORWARD ──
 // If the backend redirected here with a token in the URL, hand off to verify.html
-const AUTH_FORWARDING = (function(){
+const AUTH_FORWARDING = (/** Initialize the dashboard.html module in its private scope. */ function(){
   const p = new URLSearchParams(window.location.search);
   if (!p.get('auth_token')) return false;
   window.location.replace('verify.html?' + p.toString());
@@ -593,14 +595,16 @@ const AUTH_FORWARDING = (function(){
 if(!TOKEN && !AUTH_FORWARDING){ window.location.href='login.html'; }
 
 // ── BOOT ──
+/** Fetch timeout. Returns the result of fetch.finally. Performs a network request. */
 function fetchTimeout(url, opts, ms){
   opts = opts || {};
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   if (ctrl) opts.signal = ctrl.signal;
-  const timer = setTimeout(function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, ms || 10000);
-  return fetch(url, opts).finally(function(){ clearTimeout(timer); });
+  const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, ms || 10000);
+  return fetch(url, opts).finally(/** Finish the fetch timeout operation. */ function(){ clearTimeout(timer); });
 }
 
+/** Initialize the supplied value. Updates browser storage. */
 async function init(){
   try{
     const r=await fetchTimeout(`${API}/auth/me`,{headers:{Authorization:`Bearer ${TOKEN}`}},8000);
@@ -608,6 +612,7 @@ async function init(){
     USER=(await r.json()).user;
     const ini=((USER.name||USER.email)||'?')[0].toUpperCase();
     // Show profile photo if available (e.g. from Google login), otherwise show initial
+    /** Set avatar. */
     function setAvatar(el, ini, avatarUrl) {
       if(avatarUrl) {
         el.textContent='';
@@ -616,7 +621,7 @@ async function init(){
         const img=document.createElement('img');
         img.src=avatarUrl;
         img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-        img.onerror=()=>{ el.removeChild(img); el.textContent=ini; el.style.background=''; };
+        img.onerror=/** Compute img.onerror. */ ()=>{ el.removeChild(img); el.textContent=ini; el.style.background=''; };
         el.appendChild(img);
       } else {
         el.textContent=ini;
@@ -644,7 +649,7 @@ async function init(){
       toast('Loading timed out. Showing what we can — refresh if needed.');
       showEmpty('Still loading','The server took too long. Try refreshing.');
     } else {
-      handleFetchError(e, ()=>{ toast('Could not reach server'); showEmpty('Connection error','Check your server is running.'); });
+      handleFetchError(e, /** Complete handleFetchError; run toast and showEmpty. */ ()=>{ toast('Could not reach server'); showEmpty('Connection error','Check your server is running.'); });
     }
   } finally {
     try { sessionStorage.removeItem('more_preparing'); } catch (err) {}
@@ -656,6 +661,7 @@ async function init(){
   }
 }
 
+/** Fetch unread count. Performs a network request. */
 async function fetchUnreadCount(){
   try{
     const r=await fetch(`${API}/notifications?limit=1`,{headers:{Authorization:`Bearer ${TOKEN}`}});
@@ -666,14 +672,16 @@ async function fetchUnreadCount(){
   } catch{}
 }
 
+/** Toggle avatar menu. */
 function toggleAvatarMenu(e){
   e.stopPropagation();
   const m=document.getElementById('avatar-menu');
   m.style.display=m.style.display==='none'?'block':'none';
 }
-document.addEventListener('click',()=>{ const m=document.getElementById('avatar-menu'); if(m) m.style.display='none'; });
+document.addEventListener('click',/** Handle click for document; run document.getElementById. */ ()=>{ const m=document.getElementById('avatar-menu'); if(m) m.style.display='none'; });
 
 // ── FILES ──
+/** Load files. */
 async function loadFiles(){
   FILES_READY=false;
   FILES_FAIL=false;
@@ -698,15 +706,16 @@ async function loadFiles(){
   }
 }
 
+/** Paint hub fails. */
 function paintHubFails(msg, retry){
-  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','studio-files-loading','library-items','library-assets'].forEach(function(id){
+  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','studio-files-loading','library-items','library-assets'].forEach(/** Update el.style.display, el.innerHTML from the current entry. */ function(id){
     const el=document.getElementById(id);
     if(!el) return;
     el.style.display=el.classList.contains('file-grid')?'grid':'block';
     if(window.moreLoad) moreLoad.failInline(el,{message:msg,retry:retry});
     else el.innerHTML='<p>'+esc(msg)+'</p>';
   });
-  ['photolab','writer','formbuilder','codebridge'].forEach(function(k){
+  ['photolab','writer','formbuilder','codebridge'].forEach(/** Update empty.style.display from the current entry. */ function(k){
     const empty=document.getElementById(k+'-empty');
     if(empty) empty.style.display='none';
   });
@@ -720,6 +729,7 @@ function paintHubFails(msg, retry){
   if(filesGrid) filesGrid.style.display='none';
 }
 
+/** Load team files. Performs a network request. */
 async function loadTeamFiles(){
   showHubSkel(document.getElementById('files-loading'),4);
   document.getElementById('files-grid').style.display='none';
@@ -735,16 +745,16 @@ async function loadTeamFiles(){
       return;
     }
     // Fetch files for every team in parallel
-    const results=await Promise.all(teams.map(t=>
+    const results=await Promise.all(teams.map(/** Compute catch. Performs a network request. */ t=>
       fetch(`${API}/teams/${t.id}/files`,{headers:{Authorization:`Bearer ${TOKEN}`}})
-        .then(r=>r.ok?r.json():{files:[]})
-        .then(d=>(d.files||[]).map(f=>({...f,_team:t.name,_team_id:t.id})))
-        .catch(()=>[])
+        .then(/** Decode the response JSON or build a result with files. */ r=>r.ok?r.json():{files:[]})
+        .then(/** Transform the collection into result values. */ d=>(d.files||[]).map(/** Build a result with _team, _team_id. */ f=>({...f,_team:t.name,_team_id:t.id})))
+        .catch(/** Handle a rejected load team files operation. */ ()=>[])
     ));
     TEAM_FILES=results.flat();
     // Exclude files the user already owns (they show under "My files")
-    const ownIds=new Set(FILES.map(f=>f.id));
-    const received=TEAM_FILES.filter(f=>!ownIds.has(f.id));
+    const ownIds=new Set(FILES.map(/** Select f.id. */ f=>f.id));
+    const received=TEAM_FILES.filter(/** Exclude own ids.has. */ f=>!ownIds.has(f.id));
     if(!received.length){
       showEmpty('No received files','Files shared into your teams will appear here.');
       document.getElementById('files-empty').querySelector('button').style.display='none';
@@ -766,6 +776,7 @@ async function loadTeamFiles(){
   }
 }
 
+/** Render team files. */
 function renderTeamFiles(files){
   document.getElementById('files-loading').style.display='none';
   const grid=document.getElementById('files-grid');
@@ -774,7 +785,7 @@ function renderTeamFiles(files){
   empty.style.display='none';
   grid.style.display='grid';
   // No "New file" card on the shared section
-  grid.innerHTML=files.map(f=>{
+  grid.innerHTML=files.map(/** Build the formatted text. */ f=>{
     const ago=timeAgo(f.updated_at||f.created_at);
     const thumb=f.thumbnail
       ?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
@@ -791,8 +802,9 @@ function renderTeamFiles(files){
   }).join('');
 }
 
+/** Render files. */
 function renderFiles(files){
-    const designOnly=(files||FILES).filter(f=>!['studio','photolab','codebridge','writer','formbuilder'].includes(f.kind||'design'));
+    const designOnly=(files||FILES).filter(/** Exclude includes. */ f=>!['studio','photolab','codebridge','writer','formbuilder'].includes(f.kind||'design'));
   document.getElementById('files-loading').style.display='none';
   const grid=document.getElementById('files-grid');
   const empty=document.getElementById('files-empty');
@@ -800,7 +812,7 @@ function renderFiles(files){
   empty.style.display='none';
   grid.style.display='grid';
   grid.innerHTML=`<div class="card-new" onclick="openNewFile()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New file</span></div>`
-    +designOnly.map(f=>{
+    +designOnly.map(/** Build the formatted text. */ f=>{
       const ago=timeAgo(f.updated_at);
       const thumb=f.thumbnail?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`:`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
       return `<div class="file-card" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
@@ -814,6 +826,7 @@ function renderFiles(files){
     }).join('');
 }
 
+/** Show empty. */
 function showEmpty(title,sub){
   document.getElementById('files-loading').style.display='none';
   document.getElementById('files-grid').style.display='none';
@@ -833,18 +846,21 @@ const TMPLS=[
   {n:'Design system',c:'System',bg:'#FCE4EC',ic:`<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round"><rect x="10" y="3" width="8" height="8" rx="1"/><rect x="3" y="17" width="8" height="8" rx="1"/><rect x="17" y="17" width="8" height="8" rx="1"/><path d="M14 11v3M7 17v-3h14v3"/></svg>`},
   {n:'Wireframe',c:'UX',bg:'#F1F8E9',ic:`<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#3F6212" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="3" width="22" height="22" rx="2"/><path d="M3 10h22M10 10v15"/></svg>`},
 ];
+/** Build templates. */
 function buildTemplates(){
-  document.getElementById('tmpl-grid').innerHTML=TMPLS.map(t=>`
+  document.getElementById('tmpl-grid').innerHTML=TMPLS.map(/** Build the formatted text. */ t=>`
     <div class="tmpl-card" onclick="createFromTemplate('${t.n}')">
       <div class="tmpl-thumb" style="background:${t.bg}">${t.ic}</div>
       <div class="tmpl-info"><div class="tmpl-name">${t.n}</div><div class="tmpl-cat">${t.c}</div></div>
     </div>`).join('');
 }
+/** Create from template. */
 async function createFromTemplate(name){ await doCreate(name); }
 
 // ── SECTIONS ──
+/** Set section. May navigate the current page. */
 function setSection(sec,el){
-  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(/** Apply i.classList.remove to this entry. */ i=>i.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('tmpl-section').style.display='none';
   document.getElementById('files-empty').querySelector('button').style.display='';
@@ -859,23 +875,27 @@ function setSection(sec,el){
 }
 
 // ── FILTER / SEARCH / VIEW ──
+/** Set filter. */
 function setFilter(f,el){
-  document.querySelectorAll('.filter-tab').forEach(t=>t.classList.remove('active')); el.classList.add('active');
+  document.querySelectorAll('.filter-tab').forEach(/** Apply t.classList.remove to this entry. */ t=>t.classList.remove('active')); el.classList.add('active');
   if(f==='all'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
   else if(f==='recent'){ document.getElementById('section-label').textContent='Recent'; renderFiles(FILES.slice(0,6)); }
   else{ document.getElementById('section-label').textContent='My files'; renderFiles(FILES); }
 }
+/** Handle search. */
 function handleSearch(q){
   if(!q.trim()){ renderFiles(FILES); return; }
-  renderFiles(FILES.filter(f=>f.name.toLowerCase().includes(q.toLowerCase())));
+  renderFiles(FILES.filter(/** Check membership in f.name.to lower case. */ f=>f.name.toLowerCase().includes(q.toLowerCase())));
 }
+/** Set view. */
 function setView(v,el){
-  document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active')); el.classList.add('active');
+  document.querySelectorAll('.view-btn').forEach(/** Apply b.classList.remove to this entry. */ b=>b.classList.remove('active')); el.classList.add('active');
   const g=document.getElementById('files-grid');
   g.style.gridTemplateColumns=v==='list'?'1fr':'';
 }
 
 // ── TOOL TABS ──
+/** Show hub skel. */
 function showHubSkel(el, count){
   if(!el) return;
   el.style.display=el.classList.contains('file-grid')?'grid':'block';
@@ -883,9 +903,10 @@ function showHubSkel(el, count){
   else{ el.innerHTML='<div class="sv-loading" role="status">Loading…</div>'; el.setAttribute('aria-busy','true'); }
 }
 
+/** Paint hub loadings. */
 function paintHubLoadings(){
   showHubSkel(document.getElementById('files-loading'),4);
-  ['photolab','writer','formbuilder','codebridge'].forEach(function(k){
+  ['photolab','writer','formbuilder','codebridge'].forEach(/** Update empty.style.display from the current entry. */ function(k){
     const empty=document.getElementById(k+'-empty');
     if(empty) empty.style.display='none';
     showHubSkel(document.getElementById(k+'-grid'),4);
@@ -904,6 +925,7 @@ function paintHubLoadings(){
   showHubSkel(document.getElementById('library-assets'),3);
 }
 
+/** Apply hash tool. */
 function applyHashTool(){
   let tool=(window.location.hash||'').replace('#','');
   if(tool==='formbuilder') tool='writer';
@@ -921,14 +943,16 @@ const TOOL_KINDS=['studio','photolab','codebridge','writer','formbuilder'];
 const TOOL_PAGES={photolab:'photolab.html',codebridge:'codebridge.html',studio:'studio.html',writer:'writer.html',formbuilder:'formbuilder.html'};
 const TOOL_ICONS={photolab:'📷',codebridge:'⌨',studio:'📰',writer:'📄',formbuilder:'📋',photo:'🖼'};
 
+/** Compute tool files. Returns a derived array. */
 function toolFiles(kind){
-  return FILES.filter(f=>(f.kind||'design')===kind);
+  return FILES.filter(/** Complete FILES.filter. */ f=>(f.kind||'design')===kind);
 }
 
+/** Compute switch tool. May navigate the current page. */
 function switchTool(tool,el){
-  document.querySelectorAll('.tool-tab').forEach(t=>t.classList.remove('active')); el.classList.add('active');
+  document.querySelectorAll('.tool-tab').forEach(/** Apply t.classList.remove to this entry. */ t=>t.classList.remove('active')); el.classList.add('active');
   document.body.classList.toggle('tool-writer', tool==='writer');
-  TOOLS.forEach(id=>{
+  TOOLS.forEach(/** Update v.style.display from TOOLS. */ id=>{
     const v=document.getElementById('view-'+id);
     if(!v) return;
     const isActive=id===tool;
@@ -953,6 +977,7 @@ function switchTool(tool,el){
   location.hash=tool;
 }
 
+/** Render tool files. */
 function renderToolFiles(kind){
   const list=toolFiles(kind);
   const grid=document.getElementById(kind+'-grid');
@@ -975,14 +1000,16 @@ function renderToolFiles(kind){
   grid.removeAttribute('aria-busy');
   const icon=TOOL_ICONS[kind]||'📄';
   grid.innerHTML=`<div class="card-new" onclick="createToolFile('${kind}',null,this)"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New</span></div>`
-    +list.map(f=>`<div class="file-card" ondblclick="openToolFile('${kind}','${f.id}')">
+    +list.map(/** Build the formatted text. */ f=>`<div class="file-card" ondblclick="openToolFile('${kind}','${f.id}')">
       <div class="file-thumb"><div class="file-ph" style="opacity:.7;font-size:32px">${icon}</div></div>
       <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${timeAgo(f.updated_at||f.created_at)}</div></div>
     </div>`).join('');
 }
 
+/** Open tool file. May navigate the current page. */
 function openToolFile(kind,id){ window.location.href=TOOL_PAGES[kind]+'#file='+id; }
 
+/** Create tool file. Performs a network request. */
 async function createToolFile(kind, defaultName, btn){
   let label=defaultName;
   if(!label){
@@ -1004,6 +1031,7 @@ async function createToolFile(kind, defaultName, btn){
   finally{ if(window.moreLoad) moreLoad.action(btn,false); }
 }
 
+/** Render library workspace. Performs a network request. */
 async function renderLibraryWorkspace(){
   const itemsEl=document.getElementById('library-items');
   const assetsEl=document.getElementById('library-assets');
@@ -1017,9 +1045,9 @@ async function renderLibraryWorkspace(){
     ]);
     const lib=libR.ok?(await libR.json()).items||[]:[];
     const assets=astR.ok?(await astR.json()).assets||[]:[];
-    itemsEl.innerHTML=lib.length?lib.map(i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${i.kind==='studio-block'||i.payload&&i.payload.block?`<button class="btn-new" style="margin:8px" onclick="libraryInsertStudioBlock('${esc(i.id)}')">Use in Studio</button>`:''}</div>`).join('')
+    itemsEl.innerHTML=lib.length?lib.map(/** Build the formatted text. */ i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${i.kind==='studio-block'||i.payload&&i.payload.block?`<button class="btn-new" style="margin:8px" onclick="libraryInsertStudioBlock('${esc(i.id)}')">Use in Studio</button>`:''}</div>`).join('')
       :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No saved components — save blocks from Studio or add one here.</div></div>';
-    assetsEl.innerHTML=assets.length?assets.map(a=>`<div class="file-card"><div class="file-thumb" onclick="libraryUseAsset('${esc(a.url)}','${esc(a.name||'Photo')}')"><img src="${esc(a.url)}" style="width:100%;height:100%;object-fit:cover;cursor:pointer" loading="lazy" title="Insert in Studio"/></div><div class="file-info"><div class="file-name">${esc(a.name)}</div><div class="file-meta">${Math.round((a.size||0)/1024)} KB · <a href="#" onclick="libraryUseAsset('${esc(a.url)}','Photo: ${esc(a.name||'Library')}');return false">→ Studio</a></div></div></div>`).join('')
+    assetsEl.innerHTML=assets.length?assets.map(/** Build the formatted text. */ a=>`<div class="file-card"><div class="file-thumb" onclick="libraryUseAsset('${esc(a.url)}','${esc(a.name||'Photo')}')"><img src="${esc(a.url)}" style="width:100%;height:100%;object-fit:cover;cursor:pointer" loading="lazy" title="Insert in Studio"/></div><div class="file-info"><div class="file-name">${esc(a.name)}</div><div class="file-meta">${Math.round((a.size||0)/1024)} KB · <a href="#" onclick="libraryUseAsset('${esc(a.url)}','Photo: ${esc(a.name||'Library')}');return false">→ Studio</a></div></div></div>`).join('')
       :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No images uploaded yet.</div></div>';
   }catch(e){
     const msg=window.moreLoad?moreLoad.say('Couldn’t load library'):'Couldn’t load library. Try again.';
@@ -1030,30 +1058,33 @@ async function renderLibraryWorkspace(){
   }
 }
 
+/** Compute library add item. Performs a network request. */
 async function libraryAddItem(){
   const name=await MoreDialog.prompt('Component name');
   if(!name) return;
   fetch(`${API}/library`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name,kind:'studio-block',payload:{block:{type:'body',text:'Library snippet — edit in Studio',fontSize:15,width:320,height:120}}})})
-    .then(r=>r.ok?renderLibraryWorkspace():Promise.reject()).catch(()=>toast('Failed to save'));
+    .then(/** Render library workspace or reject the supplied value. */ r=>r.ok?renderLibraryWorkspace():Promise.reject()).catch(/** Handle a rejected library add item operation; run toast. */ ()=>toast('Failed to save'));
 }
 
+/** Compute library use asset. Updates browser storage and may navigate the current page. */
 async function libraryUseAsset(url,credit){
   sessionStorage.setItem('more_studio_insert',JSON.stringify({url,credit:credit||'Photo: Library'}));
   const mags=studioFiles();
   if(mags.length===1){ window.location.href='studio.html#file='+mags[0].id+''; return; }
   if(!mags.length){ toast('Create a design first, then click the asset again'); return; }
-  const list=mags.map((m,i)=>(i+1)+'. '+m.name).join('\n');
+  const list=mags.map(/** Complete mags.map. */ (m,i)=>(i+1)+'. '+m.name).join('\n');
   const pick=await MoreDialog.prompt('Open design to insert image (number):\n'+list);
   if(!pick) return;
   const idx=parseInt(pick,10)-1;
   if(mags[idx]) window.location.href='studio.html#file='+mags[idx].id+'';
 }
 
+/** Compute library insert studio block. Performs a network request and updates browser storage and may navigate the current page. */
 async function libraryInsertStudioBlock(itemId){
   try{
     const r=await fetch(`${API}/library`,{headers:{Authorization:`Bearer ${TOKEN}`}});
     if(!r.ok) throw new Error();
-    const item=(await r.json()).items.find(i=>i.id===itemId);
+    const item=(await r.json()).items.find(/** Match i.id to item id. */ i=>i.id===itemId);
     if(!item||!item.payload||!item.payload.block){ toast('Invalid library item'); return; }
     sessionStorage.setItem('more_studio_block',JSON.stringify(item.payload.block));
     const mags=studioFiles();
@@ -1062,9 +1093,10 @@ async function libraryInsertStudioBlock(itemId){
   }catch(e){ toast('Could not load library item'); }
 }
 
+/** Compute library upload. */
 function libraryUpload(){
   const inp=document.getElementById('library-upload-input');
-  inp.onchange=async()=>{
+  inp.onchange=/** Compute inp.onchange. Performs a network request. */ async()=>{
     const f=inp.files&&inp.files[0]; inp.value='';
     if(!f) return;
     const fd=new FormData(); fd.append('file',f);
@@ -1078,8 +1110,10 @@ function libraryUpload(){
 }
 
 // ── STUDIO ──
-function studioFiles(){ return FILES.filter(f=>['studio','flowmap'].includes(f.kind||'design')); }
+/** Compute studio files. Returns a derived array. */
+function studioFiles(){ return FILES.filter(/** Check membership in. */ f=>['studio','flowmap'].includes(f.kind||'design')); }
 
+/** Build studio templates. */
 function buildStudioTemplates(){
   const grid=document.getElementById('studio-tmpl-grid');
   if(!grid||typeof StudioData==='undefined') return;
@@ -1088,14 +1122,15 @@ function buildStudioTemplates(){
 
 let _studioApiTemplates = null;
 
+/** Load studio template cards. */
 async function loadStudioTemplateCards(grid){
   if(typeof LoadingUI!=='undefined') LoadingUI.show(grid, LoadingUI.templateGrid(3));
   else grid.innerHTML='<div class="sv-loading" role="status">Loading templates…</div>';
   grid.dataset.ready='1';
-  const list=_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(function(t){
+  const list=_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(/** Build a result with id, apiId, label, desc, preview_url, featured. */ function(t){
     return { id:t.slug, apiId:t.id, label:t.name, desc:t.description, preview_url:t.preview_url, featured:t.featured };
-  }):StudioData.TEMPLATES.map(function(t){ return { id:t.id, label:t.label, desc:t.desc }; });
-  grid.innerHTML=list.map(t=>`
+  }):StudioData.TEMPLATES.map(/** Build a result with id, label, desc. */ function(t){ return { id:t.id, label:t.label, desc:t.desc }; });
+  grid.innerHTML=list.map(/** Build the formatted text. */ t=>`
     <div class="studio-tmpl" onclick="createStudioDesign('${esc(t.id)}',null,'${t.apiId?esc(t.apiId):''}',this)">
       ${t.preview_url?`<div class="studio-tmpl-cover" style="background-image:url('${esc(t.preview_url)}')"></div>`:''}
       <div class="studio-tmpl-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 14L6 5l4 5 3-4 5 8"/><path d="M1 17h18"/></svg></div>
@@ -1104,6 +1139,7 @@ async function loadStudioTemplateCards(grid){
     </div>`).join('');
 }
 
+/** Render studio files. */
 function renderStudioFiles(){
   const list=studioFiles();
   const loading=document.getElementById('studio-files-loading');
@@ -1134,7 +1170,7 @@ function renderStudioFiles(){
   if(grid){
     grid.style.display='grid';
     grid.innerHTML=`<div class="card-new" onclick="openNewStudioDesign()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New design</span></div>`
-      +list.map(f=>{
+      +list.map(/** Build the formatted text. */ f=>{
         const ago=timeAgo(f.updated_at||f.created_at);
         return `<div class="file-card" data-studio-id="${f.id}" ondblclick="openStudioFile('${f.id}')">
           <div class="file-thumb"><div class="studio-card-thumb"><div class="studio-thumb-inner" data-studio-thumb="${f.id}"></div></div></div>
@@ -1145,6 +1181,7 @@ function renderStudioFiles(){
   }
 }
 
+/** Compute enrich studio thumbs. Performs a network request. */
 async function enrichStudioThumbs(list){
   if(typeof StudioEditor==='undefined') return;
   const archiveMeta={};
@@ -1168,21 +1205,25 @@ async function enrichStudioThumbs(list){
 
 }
 
+/** Open studio file. May navigate the current page. */
 function openStudioFile(id){ window.location.href='studio.html#file='+id; }
 
+/** Open new studio design. */
 function openNewStudioDesign(){
   const sel=document.getElementById('studio-new-template');
   const name=document.getElementById('studio-new-name');
   if(sel){
-    const opts=(_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(t=>({id:t.slug,apiId:t.id,label:t.name})):((typeof StudioData!=='undefined')?StudioData.TEMPLATES.map(t=>({id:t.id,apiId:'',label:t.label})):[]));
-    sel.innerHTML=opts.map(t=>`<option value="${esc(t.id)}" data-api-id="${esc(t.apiId||'')}">${esc(t.label)}</option>`).join('');
+    const opts=(_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(/** Build a result with id, apiId, label. */ t=>({id:t.slug,apiId:t.id,label:t.name})):((typeof StudioData!=='undefined')?StudioData.TEMPLATES.map(/** Build a result with id, apiId, label. */ t=>({id:t.id,apiId:'',label:t.label})):[]));
+    sel.innerHTML=opts.map(/** Build the formatted text. */ t=>`<option value="${esc(t.id)}" data-api-id="${esc(t.apiId||'')}">${esc(t.label)}</option>`).join('');
     sel.value=opts[0]?opts[0].id:'blank';
   }
   if(name) name.value='Untitled design';
   document.getElementById('studio-modal-bg').classList.add('open');
-  setTimeout(()=>name&&name.focus(),80);
+  setTimeout(/** Defer name.focus until this scheduled callback. */ ()=>name&&name.focus(),80);
 }
+/** Close studio modal. */
 function closeStudioModal(){ document.getElementById('studio-modal-bg').classList.remove('open'); }
+/** Compute submit new studio design. */
 function submitNewStudioDesign(btn){
   const name=(document.getElementById('studio-new-name').value||'').trim()||'Untitled design';
   const sel=document.getElementById('studio-new-template');
@@ -1192,6 +1233,7 @@ function submitNewStudioDesign(btn){
   createStudioDesign(templateId,name,apiId||null,btn);
 }
 
+/** Create studio design. Performs a network request and may navigate the current page. */
 async function createStudioDesign(templateId,name,apiTemplateId,btn){
   if(typeof StudioData==='undefined'){ toast('Studio not loaded'); return; }
   if(window.moreLoad) moreLoad.action(btn,true,'Creating…');
@@ -1228,7 +1270,7 @@ async function createStudioDesign(templateId,name,apiTemplateId,btn){
         const existing=studioFiles();
         if(existing.length){
           toast(err.message+' Opening your latest design.');
-          setTimeout(()=>openStudioFile(existing[0].id),600);
+          setTimeout(/** Defer openStudioFile until this scheduled callback. */ ()=>openStudioFile(existing[0].id),600);
           return;
         }
       }
@@ -1242,8 +1284,9 @@ async function createStudioDesign(templateId,name,apiTemplateId,btn){
 }
 
 // ── OPEN FILE ──
+/** Open file. May navigate the current page. */
 function openFile(id){
-  const f=FILES.find(x=>x.id===id);
+  const f=FILES.find(/** Match x.id to id. */ x=>x.id===id);
   const kind=f&&f.kind;
   if(kind==='studio'){ window.location.href='studio.html#file='+id; return; }
   if(kind==='flowmap'){ window.location.href='studio.html#file='+id; return; }
@@ -1255,18 +1298,22 @@ function openFile(id){
 }
 
 // ── NEW FILE ──
+/** Open new file. */
 function openNewFile(){
   document.getElementById('new-file-name').value='';
   document.getElementById('modal-bg').classList.add('open');
-  setTimeout(()=>document.getElementById('new-file-name').focus(),80);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('new-file-name').focus(),80);
 }
+/** Close modal. */
 function closeModal(){ document.getElementById('modal-bg').classList.remove('open'); }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+document.addEventListener('keydown',/** Handle keydown for document; run closeModal. */ e=>{ if(e.key==='Escape') closeModal(); });
+/** Create file. */
 async function createFile(){
   const name=document.getElementById('new-file-name').value.trim()||'Untitled';
   closeModal();
   await doCreate(name);
 }
+/** Compute do create. Performs a network request and may navigate the current page. */
 async function doCreate(name){
   const btn=document.getElementById('btn-create');
   if(window.moreLoad) moreLoad.action(btn,true,'Creating…');
@@ -1288,6 +1335,7 @@ async function doCreate(name){
 }
 
 // ── CONTEXT MENU ──
+/** Show ctx. */
 function showCtx(e,id,name){
   e.preventDefault(); e.stopPropagation();
   CTX_ID=id; CTX_NAME=name;
@@ -1297,10 +1345,11 @@ function showCtx(e,id,name){
   if(y+160>window.innerHeight) y=window.innerHeight-170;
   m.style.left=x+'px'; m.style.top=y+'px';
 }
-document.addEventListener('click',()=>document.getElementById('ctx').classList.remove('open'));
+document.addEventListener('click',/** Handle click for document; run document.getElementById.classList.remove and document.getElementById. */ ()=>document.getElementById('ctx').classList.remove('open'));
+/** Compute ctx open. May navigate the current page. */
 function ctxOpen(){
   if(!CTX_ID) return;
-  const f=FILES.find(x=>x.id===CTX_ID);
+  const f=FILES.find(/** Match x.id to ctx id. */ x=>x.id===CTX_ID);
   const kind=f&&f.kind;
   if(kind==='flowmap'){ window.location.href='studio.html#file='+CTX_ID; return; }
   else if(kind==='photolab') openToolFile('photolab', CTX_ID);
@@ -1310,6 +1359,7 @@ function ctxOpen(){
   else if(kind==='studio') openStudioFile(CTX_ID);
   else openFile(CTX_ID);
 }
+/** Compute ctx rename. Performs a network request. */
 async function ctxRename(){
   if(!CTX_ID) return;
   const n=await MoreDialog.prompt('Rename file:',CTX_NAME); if(!n||!n.trim()) return;
@@ -1318,6 +1368,7 @@ async function ctxRename(){
     toast('File renamed'); await loadFiles();
   } catch{ toast('Failed to rename'); }
 }
+/** Compute ctx duplicate. Performs a network request. */
 async function ctxDuplicate(){
   if(!CTX_ID) return;
   try{
@@ -1327,20 +1378,23 @@ async function ctxDuplicate(){
     toast('File duplicated'); await loadFiles();
   } catch{ toast('Failed to duplicate'); }
 }
+/** Compute ctx delete. Performs a network request. */
 async function ctxDelete(){
   if(!CTX_ID) return;
   if(!await MoreDialog.confirm(`Move "${CTX_NAME}" to trash? You can restore it within 30 days.`)) return;
   try{
     await fetch(`${API}/files/${CTX_ID}`,{method:'DELETE',headers:{Authorization:`Bearer ${TOKEN}`}});
-    FILES=FILES.filter(f=>f.id!==CTX_ID); renderFiles(FILES); toast('Moved to trash');
+    FILES=FILES.filter(/** Exclude matching f.id and ctx id. */ f=>f.id!==CTX_ID); renderFiles(FILES); toast('Moved to trash');
   } catch{ toast('Failed to delete'); }
 }
 
 // ── LOGOUT ──
+/** Handle logout. */
 async function handleLogout(){
   if(!await MoreDialog.confirm('Sign out?')) return;
   clearAuth();
 }
+/** Clear auth. Returns the result of AccountPages.signOut. May navigate the current page. */
 async function clearAuth(){
   if (window.AccountPages && typeof AccountPages.signOut === 'function') {
     return AccountPages.signOut();
@@ -1349,22 +1403,25 @@ async function clearAuth(){
 }
 
 // ── Watch for sign-out from any tab/page ──
-window.addEventListener('storage', function(e) {
+window.addEventListener('storage', /** Handle storage for window; update window.location.href. May navigate the current page. */ function(e) {
   if (e.key === 'more_api_token' && !e.newValue) {
     window.location.href = 'login.html';
   }
 });
 // Also poll every 2 seconds in case storage event doesn't fire (same-tab signout)
-setInterval(function() {
+setInterval(/** Defer localStorage.getItem until this scheduled callback. May navigate the current page. */ function() {
   if (!AUTH_FORWARDING && !localStorage.getItem('more_api_token')) {
     window.location.href = 'login.html';
   }
 }, 2000);
 
 // ── UTILS ──
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+/** Compute toast. */
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(/** Defer t.classList.remove until this scheduled callback. */ ()=>t.classList.remove('show'),2800); }
 
+/** Parse api error. Returns an object containing status, message, code, kind. Writes the HTTP response. */
 async function parseApiError(res){
   try{
     const d=await res.json();
@@ -1374,6 +1431,7 @@ async function parseApiError(res){
   }
 }
 
+/** Compute file limit toast. */
 function fileLimitToast(err, toolLabel){
   if(err.code==='FILE_LIMIT'||err.status===403){
     toast(err.message||('Free plan limit reached — delete a '+toolLabel+' or upgrade'));
@@ -1381,6 +1439,7 @@ function fileLimitToast(err, toolLabel){
   }
   return false;
 }
+/** Compute time ago. Returns the result of toLocaleDateString. */
 function timeAgo(ts){
   if(!ts) return 'a while ago';
   const d=(Date.now()-new Date(ts.replace(' ','T')+'Z'))/1000;
@@ -1391,8 +1450,8 @@ function timeAgo(ts){
   return new Date(ts).toLocaleDateString();
 }
 
-document.querySelectorAll('.tp-waitlist-btn').forEach(btn => {
-  btn.addEventListener('click', async () => {
+document.querySelectorAll('.tp-waitlist-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+  btn.addEventListener('click', /** Handle click for btn; run MoreDialog.prompt and test. Performs a network request. */ async () => {
     const product = btn.dataset.product;
     let email = USER?.email || '';
     if (!email) {

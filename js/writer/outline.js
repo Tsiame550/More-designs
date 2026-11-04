@@ -1,13 +1,14 @@
 /**
  * writer/outline.js — Heading outline, jump targets, section reorder.
  */
-const WriterOutline = (() => {
+const WriterOutline = (/** Initialize the outline module in its private scope. */ () => {
   'use strict';
 
+  /** Compute list. Returns a derived array. */
   function list(doc) {
-    return (doc.content || []).filter(function (b) {
+    return (doc.content || []).filter(/** Reuse b and check b.type against heading and trim the supplied value. */ function (b) {
       return b && b.type === 'heading' && String(b.text || '').trim();
-    }).map(function (b) {
+    }).map(/** Build a result with id, level, text. */ function (b) {
       return {
         id: b.id,
         level: b.level || 1,
@@ -16,9 +17,10 @@ const WriterOutline = (() => {
     });
   }
 
+  /** Compute section bounds. Returns an object containing start, end, level. */
   function sectionBounds(doc, headingId) {
     const content = doc.content || [];
-    const i = content.findIndex(function (b) { return b && b.id === headingId; });
+    const i = content.findIndex(/** Reuse b and match b.id to heading id. */ function (b) { return b && b.id === headingId; });
     if (i < 0 || content[i].type !== 'heading') return null;
     const level = content[i].level || 1;
     let end = i + 1;
@@ -30,9 +32,10 @@ const WriterOutline = (() => {
     return { start: i, end: end, level: level };
   }
 
+  /** Compute prev heading index. */
   function prevHeadingIndex(doc, headingId) {
     const content = doc.content || [];
-    const i = content.findIndex(function (b) { return b && b.id === headingId; });
+    const i = content.findIndex(/** Reuse b and match b.id to heading id. */ function (b) { return b && b.id === headingId; });
     if (i <= 0) return -1;
     const level = content[i].level || 1;
     for (let j = i - 1; j >= 0; j--) {
@@ -42,6 +45,7 @@ const WriterOutline = (() => {
     return -1;
   }
 
+  /** Compute next heading index. */
   function nextHeadingIndex(doc, headingId) {
     const bounds = sectionBounds(doc, headingId);
     if (!bounds) return -1;
@@ -52,6 +56,7 @@ const WriterOutline = (() => {
     return -1;
   }
 
+  /** Move section. Returns an object containing ok. */
   function moveSection(doc, headingId, dir) {
     const content = doc.content || [];
     const bounds = sectionBounds(doc, headingId);

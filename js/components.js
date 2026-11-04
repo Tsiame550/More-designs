@@ -43,7 +43,7 @@
  * ─────────────────────────────────────────────────────────────────
  */
 
-const Components = (function () {
+const Components = (/** Initialize the components module in its private scope. */ function () {
 
   // ─── Constants ──────────────────────────────────────────────────
   const OVERRIDABLE = new Set([
@@ -55,8 +55,10 @@ const Components = (function () {
   const SLOT_OVERRIDABLE = new Set(['text','src','fill','textColor','opacity','visible']);
 
   // ─── Utilities ──────────────────────────────────────────────────
+  /** Compute deep clone. Returns the value selected by the condition. */
   function _deepClone(obj) { return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj)); }
 
+  /** Generate id. */
   function _genId() {
     return 'comp-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 0xFFFF).toString(16);
   }
@@ -88,7 +90,7 @@ const Components = (function () {
 
     // 2. Apply active variant on top of main
     if (el._activeVariant && main.variants) {
-      const variant = main.variants.find(v => v.id === el._activeVariant);
+      const variant = main.variants.find(/** Match v.id to el. active variant. */ v => v.id === el._activeVariant);
       if (variant) {
         Object.assign(resolved, variant.props || {});
         // variant child overrides — merged into children later
@@ -99,13 +101,13 @@ const Components = (function () {
     }
 
     // 3. Apply instance top-level overrides
-    Object.keys(el.overrides || {}).forEach(k => {
+    Object.keys(el.overrides || {}).forEach(/** Update resolved.k from Object.keys. */ k => {
       resolved[k] = el[k];
     });
 
     // 4. Resolve children: main children + instance slot values + variant child overrides
     if (main.children && main.children.length) {
-      resolved.children = main.children.map(child => {
+      resolved.children = main.children.map(/** Reuse resolved child. */ child => {
         const resolvedChild = _deepClone(child);
         // Apply variant child overrides first
         const vco = (resolved._variantChildOverrides || {})[child.id];
@@ -115,7 +117,7 @@ const Components = (function () {
         if (slotKey) {
           const sv = (el.slotValues || {})[slotKey];
           if (sv) {
-            SLOT_OVERRIDABLE.forEach(k => {
+            SLOT_OVERRIDABLE.forEach(/** Update resolvedChild.k from SLOT_OVERRIDABLE. */ k => {
               if (k in sv) resolvedChild[k] = sv[k];
             });
           }
@@ -164,7 +166,7 @@ const Components = (function () {
    * Image children → slot key is "image-{label}".
    */
   function _autoDetectSlots(main) {
-    (main.children || []).forEach(child => {
+    (main.children || []).forEach(/** Update main.slots from the current entry. */ child => {
       if (child.type === 'text' || child.text) {
         const key = _slugify(child.label || 'text');
         main.slots[child.id] = key;
@@ -175,6 +177,7 @@ const Components = (function () {
     });
   }
 
+  /** Compute slugify. Returns the transformed text. */
   function _slugify(s) {
     return String(s).toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
   }
@@ -232,9 +235,9 @@ const Components = (function () {
     Object.assign(main, props);
 
     // Propagate to instances
-    _forEachInstance(mainId, inst => {
+    _forEachInstance(mainId, /** Complete _forEachInstance. */ inst => {
       const toApply = {};
-      Object.keys(props).forEach(k => {
+      Object.keys(props).forEach(/** Update toApply.k from Object.keys. */ k => {
         if (!['id','x','y','rotation','visible','locked','label','mainId','_isMain','overrides','slotValues','slots','variants','_activeVariant'].includes(k) && !(k in (inst.overrides || {}))) {
           toApply[k] = _deepClone(props[k]);
         }
@@ -296,7 +299,7 @@ const Components = (function () {
     }
 
     // Add child to all instances (they start with no slot value = inherits main)
-    _forEachInstance(mainId, inst => {
+    _forEachInstance(mainId, /** Complete _forEachInstance; run _deepClone. */ inst => {
       if (!inst.children) inst.children = [];
       inst.children.push(_deepClone(child));
     });
@@ -316,18 +319,18 @@ const Components = (function () {
     if (!main || !main._isMain) return;
 
     State.pushHistory();
-    const child = (main.children || []).find(c => c.id === childId);
+    const child = (main.children || []).find(/** Match c.id to child id. */ c => c.id === childId);
     if (!child) return;
     Object.assign(child, props);
 
     const slotKey = (main.slots || {})[childId];
 
-    _forEachInstance(mainId, inst => {
-      const instChild = (inst.children || []).find(c => c.id === childId);
+    _forEachInstance(mainId, /** Complete _forEachInstance; run find. */ inst => {
+      const instChild = (inst.children || []).find(/** Match c.id to child id. */ c => c.id === childId);
       if (!instChild) return;
       // For each prop, only propagate if the instance doesn't have a slot override
       const slotVal = slotKey ? (inst.slotValues || {})[slotKey] : null;
-      Object.keys(props).forEach(k => {
+      Object.keys(props).forEach(/** Update instChild.k from Object.keys. */ k => {
         const hasSlotOverride = slotVal && (k in slotVal);
         if (!hasSlotOverride) {
           instChild[k] = _deepClone(props[k]);
@@ -340,17 +343,18 @@ const Components = (function () {
   }
 
   // ─── removeChildFromMain ────────────────────────────────────────
+  /** Remove child from main. Records undo history and marks the document as changed. */
   function removeChildFromMain(mainId, childId) {
     const main = State.getElement(mainId);
     if (!main || !main._isMain) return;
 
     State.pushHistory();
-    main.children = (main.children || []).filter(c => c.id !== childId);
+    main.children = (main.children || []).filter(/** Exclude matching c.id and child id. */ c => c.id !== childId);
     delete (main.slots || {})[childId];
 
     // Remove from instances and clear any slot values
-    _forEachInstance(mainId, inst => {
-      inst.children = (inst.children || []).filter(c => c.id !== childId);
+    _forEachInstance(mainId, /** Complete _forEachInstance; run filter. */ inst => {
+      inst.children = (inst.children || []).filter(/** Exclude matching c.id and child id. */ c => c.id !== childId);
       const slotKey = (main.slots || {})[childId];
       if (slotKey && inst.slotValues) delete inst.slotValues[slotKey];
     });
@@ -403,10 +407,10 @@ const Components = (function () {
       // Re-sync child from main
       const main = State.getElement(inst.mainId);
       if (main) {
-        const slotChildId = Object.keys(main.slots || {}).find(k => main.slots[k] === slotKey);
+        const slotChildId = Object.keys(main.slots || {}).find(/** Match main.slots.k to slot key. */ k => main.slots[k] === slotKey);
         if (slotChildId) {
-          const mainChild = (main.children || []).find(c => c.id === slotChildId);
-          const instChild = (inst.children || []).find(c => c.id === slotChildId);
+          const mainChild = (main.children || []).find(/** Match c.id to slot child id. */ c => c.id === slotChildId);
+          const instChild = (inst.children || []).find(/** Match c.id to slot child id. */ c => c.id === slotChildId);
           if (mainChild && instChild) Object.assign(instChild, _deepClone(mainChild));
         }
       }
@@ -419,6 +423,7 @@ const Components = (function () {
   }
 
   // ─── resetInstanceOverrides ─────────────────────────────────────
+  /** Reset instance overrides. Records undo history and marks the document as changed. */
   function resetInstanceOverrides(instanceId) {
     const inst = State.getElement(instanceId);
     if (!inst || !inst.mainId) return;
@@ -430,7 +435,7 @@ const Components = (function () {
     // Full re-sync from main
     const main = State.getElement(inst.mainId);
     if (main) {
-      OVERRIDABLE.forEach(k => { inst[k] = _deepClone(main[k]); });
+      OVERRIDABLE.forEach(/** Update inst.k from OVERRIDABLE. */ k => { inst[k] = _deepClone(main[k]); });
       inst.children = _deepClone(main.children || []);
     }
 
@@ -441,6 +446,7 @@ const Components = (function () {
   }
 
   // ─── detachInstance ─────────────────────────────────────────────
+  /** Detach instance. Records undo history and marks the document as changed. */
   function detachInstance(instanceId) {
     const inst = State.getElement(instanceId);
     if (!inst || !inst.mainId) return;
@@ -497,20 +503,20 @@ const Components = (function () {
     const main = State.getElement(mainId);
     if (!main || !main._isMain || !main.variants) return;
 
-    const variant = main.variants.find(v => v.id === variantId);
+    const variant = main.variants.find(/** Match v.id to variant id. */ v => v.id === variantId);
     if (!variant) return;
 
     State.pushHistory();
     // Capture top-level props
     const props = {};
-    OVERRIDABLE.forEach(k => { if (main[k] !== undefined) props[k] = _deepClone(main[k]); });
+    OVERRIDABLE.forEach(/** Update props.k from OVERRIDABLE. */ k => { if (main[k] !== undefined) props[k] = _deepClone(main[k]); });
     variant.props = props;
 
     // Capture children
     variant.childOverrides = {};
-    (main.children || []).forEach(child => {
+    (main.children || []).forEach(/** Update variant.childOverrides from the current entry. */ child => {
       const co = {};
-      SLOT_OVERRIDABLE.forEach(k => { if (child[k] !== undefined) co[k] = _deepClone(child[k]); });
+      SLOT_OVERRIDABLE.forEach(/** Update co.k from SLOT_OVERRIDABLE. */ k => { if (child[k] !== undefined) co[k] = _deepClone(child[k]); });
       if (Object.keys(co).length) variant.childOverrides[child.id] = co;
     });
 
@@ -534,7 +540,7 @@ const Components = (function () {
 
     // Re-resolve the instance from scratch to apply the cascade correctly
     const resolved = resolve(inst);
-    OVERRIDABLE.forEach(k => {
+    OVERRIDABLE.forEach(/** Update inst.k from OVERRIDABLE. */ k => {
       if (!(k in (inst.overrides || {}))) {
         inst[k] = _deepClone(resolved[k]);
       }
@@ -545,11 +551,11 @@ const Components = (function () {
       inst.children = _deepClone(resolved.children);
       // Re-apply slot values on top
       if (inst.slotValues) {
-        Object.keys(inst.slotValues).forEach(slotKey => {
-          const childId = Object.keys(main.slots || {}).find(k => main.slots[k] === slotKey);
-          const child   = childId && inst.children.find(c => c.id === childId);
+        Object.keys(inst.slotValues).forEach(/** Apply inst.children.find to this entry. */ slotKey => {
+          const childId = Object.keys(main.slots || {}).find(/** Match main.slots.k to slot key. */ k => main.slots[k] === slotKey);
+          const child   = childId && inst.children.find(/** Match c.id to child id. */ c => c.id === childId);
           if (child) {
-            SLOT_OVERRIDABLE.forEach(k => {
+            SLOT_OVERRIDABLE.forEach(/** Update child.k from SLOT_OVERRIDABLE. */ k => {
               if (k in (inst.slotValues[slotKey] || {})) child[k] = inst.slotValues[slotKey][k];
             });
           }
@@ -562,10 +568,11 @@ const Components = (function () {
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
   }
 
+  /** Compute rename variant. Records undo history and marks the document as changed. */
   function renameVariant(mainId, variantId, name) {
     const main = State.getElement(mainId);
     if (!main || !main._isMain) return;
-    const variant = (main.variants || []).find(v => v.id === variantId);
+    const variant = (main.variants || []).find(/** Match v.id to variant id. */ v => v.id === variantId);
     if (!variant) return;
     State.pushHistory();
     variant.name = name;
@@ -573,13 +580,14 @@ const Components = (function () {
     State.markDirty();
   }
 
+  /** Delete variant. Records undo history and marks the document as changed. */
   function deleteVariant(mainId, variantId) {
     const main = State.getElement(mainId);
     if (!main || !main._isMain) return;
     State.pushHistory();
-    main.variants = (main.variants || []).filter(v => v.id !== variantId);
+    main.variants = (main.variants || []).filter(/** Exclude matching v.id and variant id. */ v => v.id !== variantId);
     // Revert instances that were on this variant
-    _forEachInstance(mainId, inst => {
+    _forEachInstance(mainId, /** Complete _forEachInstance; run applyVariant. */ inst => {
       if (inst._activeVariant === variantId) {
         inst._activeVariant = null;
         applyVariant(inst.id, null);
@@ -590,19 +598,22 @@ const Components = (function () {
   }
 
   // ─── Helpers ────────────────────────────────────────────────────
+  /** Compute for each instance. */
   function _forEachInstance(mainId, fn) {
     const elements = State.get('elements');
-    Object.values(elements).forEach(el => {
+    Object.values(elements).forEach(/** Apply fn to this entry. */ el => {
       if (el.mainId === mainId) fn(el);
     });
   }
 
+  /** Read main components. Returns a derived array. */
   function getMainComponents() {
-    return Object.values(State.get('elements')).filter(el => el._isMain);
+    return Object.values(State.get('elements')).filter(/** Select el. is main. */ el => el._isMain);
   }
 
+  /** Read instances. Returns a derived array. */
   function getInstances(mainId) {
-    return Object.values(State.get('elements')).filter(el => el.mainId === mainId);
+    return Object.values(State.get('elements')).filter(/** Match el.main id to main id. */ el => el.mainId === mainId);
   }
 
   // ─── renderComponentsSidebar ────────────────────────────────────
@@ -646,7 +657,7 @@ const Components = (function () {
       section.innerHTML = `<div style="font-size:10px;font-weight:500;letter-spacing:0.6px;text-transform:uppercase;
         color:var(--text-tertiary);padding:4px 12px 6px;">Your components</div>`;
 
-      mains.forEach(main => {
+      mains.forEach(/** Update card.className, card.dataset.mainId, card.style.cssText from mains. */ main => {
         const instCount = getInstances(main.id).length;
         const varCount  = (main.variants || []).length;
         const card = document.createElement('div');
@@ -682,15 +693,15 @@ const Components = (function () {
           </button>
         `;
         // Hover reveal ctx button
-        card.addEventListener('mouseenter', () => card.querySelector('.comp-ctx-btn').style.opacity = '1');
-        card.addEventListener('mouseleave', () => card.querySelector('.comp-ctx-btn').style.opacity = '0');
+        card.addEventListener('mouseenter', /** Handle mouseenter for card; run card.querySelector. */ () => card.querySelector('.comp-ctx-btn').style.opacity = '1');
+        card.addEventListener('mouseleave', /** Handle mouseleave for card; run card.querySelector. */ () => card.querySelector('.comp-ctx-btn').style.opacity = '0');
         // Click card → place instance on canvas
-        card.addEventListener('click', e => {
+        card.addEventListener('click', /** Handle click for card; run e.target.closest and _placeInstance. */ e => {
           if (e.target.closest('.comp-ctx-btn')) return;
           _placeInstance(main.id);
         });
         // Ctx button → component options menu
-        card.querySelector('.comp-ctx-btn').addEventListener('click', e => {
+        card.querySelector('.comp-ctx-btn').addEventListener('click', /** Handle click for card.querySelector; run e.stopPropagation and _showComponentContextMenu. */ e => {
           e.stopPropagation();
           _showComponentContextMenu(e, main.id);
         });
@@ -711,14 +722,14 @@ const Components = (function () {
     // Re-bind search
     const searchInput = container.querySelector('#components-search-input');
     if (searchInput) {
-      searchInput.addEventListener('input', function () {
+      searchInput.addEventListener('input', /** Handle input for searchInput; run this.value.toLowerCase and container.querySelectorAll. */ function () {
         const q = this.value.toLowerCase();
-        container.querySelectorAll('.comp-card').forEach(card => {
+        container.querySelectorAll('.comp-card').forEach(/** Update card.style.display from container.querySelectorAll. */ card => {
           const label = (card.querySelector('span, div') || card).textContent.toLowerCase();
           card.style.display = (!q || label.includes(q)) ? '' : 'none';
         });
-        container.querySelectorAll('.comp-section').forEach(s => {
-          const any = [...s.querySelectorAll('.comp-card')].some(c => c.style.display !== 'none');
+        container.querySelectorAll('.comp-section').forEach(/** Update s.style.display from container.querySelectorAll. */ s => {
+          const any = [...s.querySelectorAll('.comp-card')].some(/** Exclude c.style.display against none. */ c => c.style.display !== 'none');
           s.style.display = any ? '' : 'none';
         });
       });
@@ -728,6 +739,7 @@ const Components = (function () {
     if (window.Icons) Icons.refresh();
   }
 
+  /** Compute place instance. */
   function _placeInstance(mainId) {
     const surfaceEl = document.getElementById('canvas-surface');
     const zoom      = State.get('zoom') / 100;
@@ -746,6 +758,7 @@ const Components = (function () {
     }
   }
 
+  /** Show component context menu. */
   function _showComponentContextMenu(e, mainId) {
     const existing = document.getElementById('comp-ctx-menu');
     if (existing) existing.remove();
@@ -758,16 +771,16 @@ const Components = (function () {
       box-shadow:var(--shadow-lg);min-width:160px;padding:4px 0;font-size:12px;
     `;
     const items = [
-      { label: 'Place instance', action: () => _placeInstance(mainId) },
-      { label: 'Go to main component', action: () => {
+      { label: 'Place instance', action: /** Compute action. Returns the result of _placeInstance. */ () => _placeInstance(mainId) },
+      { label: 'Go to main component', action: /** Compute action. */ () => {
         if (typeof Canvas !== 'undefined') Canvas.selectElement(mainId);
         if (typeof Panel !== 'undefined') Panel.refresh(mainId);
       }},
       { label: '—' },
-      { label: 'Duplicate component', action: () => _duplicateMain(mainId) },
-      { label: 'Delete component', action: () => _deleteMain(mainId), danger: true },
+      { label: 'Duplicate component', action: /** Compute action. Returns the result of _duplicateMain. */ () => _duplicateMain(mainId) },
+      { label: 'Delete component', action: /** Compute action. Returns the result of _deleteMain. */ () => _deleteMain(mainId), danger: true },
     ];
-    items.forEach(item => {
+    items.forEach(/** Update sep.style.cssText, btn.textContent, btn.style.cssText from items. */ item => {
       if (item.label === '—') {
         const sep = document.createElement('div');
         sep.style.cssText = 'height:1px;background:var(--border-md);margin:3px 0;';
@@ -780,9 +793,9 @@ const Components = (function () {
         display:block;width:100%;text-align:left;padding:6px 12px;border:none;
         background:none;cursor:pointer;color:${item.danger?'var(--danger)':'var(--text-primary)'};
       `;
-      btn.addEventListener('mouseenter', () => btn.style.background = 'var(--surface-hover)');
-      btn.addEventListener('mouseleave', () => btn.style.background = 'none');
-      btn.addEventListener('click', async () => { menu.remove(); item.action(); });
+      btn.addEventListener('mouseenter', /** Handle mouseenter for btn; update btn.style.background. */ () => btn.style.background = 'var(--surface-hover)');
+      btn.addEventListener('mouseleave', /** Handle mouseleave for btn; update btn.style.background. */ () => btn.style.background = 'none');
+      btn.addEventListener('click', /** Handle click for btn; run menu.remove and item.action. */ async () => { menu.remove(); item.action(); });
       menu.appendChild(btn);
     });
     document.body.appendChild(menu);
@@ -790,10 +803,11 @@ const Components = (function () {
     menu.style.left = Math.min(rect.left, window.innerWidth - 170) + 'px';
     menu.style.top  = rect.bottom + 4 + 'px';
 
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    const close = /** Close ev. */ (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
+    setTimeout(/** Defer document.addEventListener until this scheduled callback. */ () => document.addEventListener('mousedown', close), 0);
   }
 
+  /** Duplicate main. Records undo history and marks the document as changed. */
   function _duplicateMain(mainId) {
     const main = State.getElement(mainId);
     if (!main) return;
@@ -806,14 +820,14 @@ const Components = (function () {
     copy.y       = main.y + 40;
     // Re-key child ids to avoid sharing ids with original
     const idMap = {};
-    (copy.children || []).forEach(child => {
+    (copy.children || []).forEach(/** Update idMap, child.id from the current entry. */ child => {
       const newChildId = _genId();
       idMap[child.id] = newChildId;
       child.id = newChildId;
     });
     // Re-key slots
     const newSlots = {};
-    Object.keys(copy.slots || {}).forEach(oldId => {
+    Object.keys(copy.slots || {}).forEach(/** Update newSlots from Object.keys. */ oldId => {
       if (idMap[oldId]) newSlots[idMap[oldId]] = copy.slots[oldId];
     });
     copy.slots = newSlots;
@@ -829,6 +843,7 @@ const Components = (function () {
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
   }
 
+  /** Delete main. */
   async function _deleteMain(mainId) {
     const main = State.getElement(mainId);
     if (!main) return;
@@ -836,7 +851,7 @@ const Components = (function () {
     if (instCount > 0) {
       const ok = await MoreDialog.confirm(`"${main.label}" has ${instCount} instance${instCount!==1?'s':''}. Delete all?`);
       if (!ok) return;
-      getInstances(mainId).forEach(inst => State.deleteElement(inst.id));
+      getInstances(mainId).forEach(/** Apply State.deleteElement to this entry. */ inst => State.deleteElement(inst.id));
     }
     State.deleteElement(mainId);
     renderComponentsSidebar();
@@ -844,6 +859,7 @@ const Components = (function () {
   }
 
   // ─── _buildThumbnailSVG ─────────────────────────────────────────
+  /** Build thumbnail svg. Returns svg. */
   function _buildThumbnailSVG(main) {
     const W = 36, H = 36;
     const scaleX = W / (main.width  || 100);
@@ -858,7 +874,7 @@ const Components = (function () {
               width="${(main.width*sc).toFixed(1)}" height="${(main.height*sc).toFixed(1)}"
               rx="${r.toFixed(1)}" fill="${_escFill(fill)}" opacity="0.9"/>`;
     // Render children as micro-rects
-    (main.children || []).slice(0, 8).forEach(child => {
+    (main.children || []).slice(0, 8).forEach(/** Update svg from slice. */ child => {
       const cx = ox + child.x * sc;
       const cy = oy + child.y * sc;
       const cw = child.width  * sc;
@@ -873,6 +889,7 @@ const Components = (function () {
     return svg;
   }
 
+  /** Compute esc fill. */
   function _escFill(fill) {
     // Only allow safe color values in SVG attributes
     if (!fill || fill === 'transparent') return 'none';
@@ -882,6 +899,7 @@ const Components = (function () {
   }
 
   // ─── Preset library builder ─────────────────────────────────────
+  /** Build presets section. Returns section. */
   function _buildPresetsSection() {
     const section = document.createElement('div');
     section.className = 'comp-section';
@@ -902,7 +920,7 @@ const Components = (function () {
     const grid = document.createElement('div');
     grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 6px 8px;';
 
-    presets.forEach(({ comp, icon, w, h, def }) => {
+    presets.forEach(/** Update card.className, card.dataset.comp, card.title from presets. */ ({ comp, icon, w, h, def }) => {
       const card = document.createElement('div');
       card.className = 'comp-card';
       card.dataset.comp = comp;
@@ -918,15 +936,16 @@ const Components = (function () {
         <span style="font-size:16px;line-height:1;">${icon}</span>
         <span style="font-size:11px;color:var(--text-secondary);">${comp}</span>
       `;
-      card.addEventListener('mouseenter', () => card.style.background = 'var(--surface-hover)');
-      card.addEventListener('mouseleave', () => card.style.background = 'var(--surface)');
-      card.addEventListener('click', () => _addPreset(comp, def, w, h));
+      card.addEventListener('mouseenter', /** Handle mouseenter for card; update card.style.background. */ () => card.style.background = 'var(--surface-hover)');
+      card.addEventListener('mouseleave', /** Handle mouseleave for card; update card.style.background. */ () => card.style.background = 'var(--surface)');
+      card.addEventListener('click', /** Handle click for card; run _addPreset. */ () => _addPreset(comp, def, w, h));
       grid.appendChild(card);
     });
     section.appendChild(grid);
     return section;
   }
 
+  /** Build form elements section. Returns section. */
   function _buildFormElementsSection() {
     const section = document.createElement('div');
     section.className = 'comp-section';
@@ -937,7 +956,7 @@ const Components = (function () {
     const grid = document.createElement('div');
     grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 6px 8px;';
 
-    Forms.PRESETS.forEach(function ({ comp, icon, w, h, def }) {
+    Forms.PRESETS.forEach(/** Update card.className, card.dataset.comp, card.title from Forms.PRESETS. */ function ({ comp, icon, w, h, def }) {
       const card = document.createElement('div');
       card.className = 'comp-card';
       card.dataset.comp = comp;
@@ -954,22 +973,23 @@ const Components = (function () {
         <span style="font-size:16px;line-height:1;">${icon}</span>
         <span style="font-size:11px;color:var(--text-secondary);">${comp}</span>
       `;
-      card.addEventListener('mouseenter', () => card.style.background = 'var(--surface-hover)');
-      card.addEventListener('mouseleave', () => card.style.background = 'var(--surface)');
-      card.addEventListener('click', () => _addPreset(comp, def, w, h));
+      card.addEventListener('mouseenter', /** Handle mouseenter for card; update card.style.background. */ () => card.style.background = 'var(--surface-hover)');
+      card.addEventListener('mouseleave', /** Handle mouseleave for card; update card.style.background. */ () => card.style.background = 'var(--surface)');
+      card.addEventListener('click', /** Handle click for card; run _addPreset. */ () => _addPreset(comp, def, w, h));
       grid.appendChild(card);
     });
     section.appendChild(grid);
     return section;
   }
 
+  /** Add preset. */
   function _addPreset(name, def, w, h) {
     const surfaceEl = document.getElementById('canvas-surface');
     const zoom      = State.get('zoom') / 100;
     const vp        = surfaceEl ? surfaceEl.getBoundingClientRect() : { width: 800, height: 600 };
     const isForm    = typeof Forms !== 'undefined' && Forms.isFormType(def.type);
     const sameType  = isForm
-      ? Object.values(State.get('elements') || {}).filter(e => e.type === def.type).length
+      ? Object.values(State.get('elements') || {}).filter(/** Match e.type to def.type. */ e => e.type === def.type).length
       : 0;
     let label = def.label || name;
     if (sameType > 0 && isForm) label = `${label} ${sameType + 1}`;
@@ -987,7 +1007,7 @@ const Components = (function () {
     };
     if (isForm && typeof Forms !== 'undefined') {
       if (def.type === 'form-container' && Forms.uniqueFormName) {
-        const existingNames = Object.values(elements).filter(e => e.type === 'form-container').length;
+        const existingNames = Object.values(elements).filter(/** Check e.type against form-container. */ e => e.type === 'form-container').length;
         if (!def.formName || def.formName === 'my-form' && existingNames > 0) {
           props.formName = Forms.uniqueFormName(elements);
         }
@@ -1045,13 +1065,14 @@ const Components = (function () {
     _bindComponentPanelEvents(el, body);
   }
 
+  /** Build main panel. */
   function _buildMainPanel(el) {
     const instCount = getInstances(el.id).length;
     const variants  = el.variants || [];
     const children  = el.children || [];
     const slots     = el.slots    || {};
 
-    const variantsHtml = variants.map(v => {
+    const variantsHtml = variants.map(/** Build the formatted text. */ v => {
       const propCount = Object.keys(v.props || {}).length;
       return `
         <div class="variant-row" data-variant-id="${_esc(v.id)}"
@@ -1076,7 +1097,7 @@ const Components = (function () {
         </div>`;
     }).join('');
 
-    const childrenHtml = children.map(child => {
+    const childrenHtml = children.map(/** Build the formatted text. */ child => {
       const isSlot = child.id in slots;
       const slotKey = slots[child.id] || '';
       return `
@@ -1153,6 +1174,7 @@ const Components = (function () {
       </div>`;
   }
 
+  /** Build instance panel. */
   function _buildInstancePanel(el) {
     const main       = State.getElement(el.mainId);
     const overKeys   = Object.keys(el.overrides || {});
@@ -1167,7 +1189,7 @@ const Components = (function () {
         color:${!el._activeVariant ? 'var(--accent-text)' : 'var(--text-primary)'};
         font-weight:${!el._activeVariant ? '500' : '400'};">Base</button>`];
 
-    variants.forEach(v => {
+    variants.forEach(/** Apply _esc to this entry. */ v => {
       const isActive = el._activeVariant === v.id;
       variantBtns.push(`
         <button class="inst-variant-btn" data-variant-id="${_esc(v.id)}" style="
@@ -1180,9 +1202,9 @@ const Components = (function () {
 
     // Slot value editors for slots that can be text-overridden
     const slots = (main && main.slots) || {};
-    const slotEditors = Object.keys(slots).map(childId => {
+    const slotEditors = Object.keys(slots).map(/** Build the formatted text. */ childId => {
       const slotKey  = slots[childId];
-      const mainChild = ((main && main.children) || []).find(c => c.id === childId);
+      const mainChild = ((main && main.children) || []).find(/** Match c.id to child id. */ c => c.id === childId);
       if (!mainChild || !mainChild.text) return ''; // only show text slots for now
       const currentVal = (el.slotValues || {})[slotKey];
       const displayVal = currentVal ? currentVal.text : (mainChild.text || '');
@@ -1242,7 +1264,7 @@ const Components = (function () {
           ${overKeys.length === 0 && slotKeys.length === 0
             ? `<span style="font-size:11px;color:var(--text-tertiary);">Synced to main</span>`
             : `<div style="font-size:11px;color:var(--text-secondary);">
-                 ${[...overKeys, ...slotKeys.map(k=>'slot:'+k)].join(', ')}
+                 ${[...overKeys, ...slotKeys.map(/** Complete slotKeys.map. */ k=>'slot:'+k)].join(', ')}
                </div>`}
         </div>
 
@@ -1263,13 +1285,14 @@ const Components = (function () {
   }
 
   // ─── Event binding for the component panel ──────────────────────
+  /** Bind component panel events. */
   function _bindComponentPanelEvents(el, body) {
     const id = el.id;
 
     // Main component: create instance
     const ciBtn = body.querySelector('#comp-create-inst-btn');
     if (ciBtn) {
-      ciBtn.addEventListener('click', () => {
+      ciBtn.addEventListener('click', /** Handle click for ciBtn; run createInstance and renderComponentsSidebar. */ () => {
         createInstance(id);
         renderComponentsSidebar();
         // Re-render panel so instance count updates
@@ -1281,10 +1304,10 @@ const Components = (function () {
     // Main component: add variant
     const avBtn = body.querySelector('#comp-add-variant-btn');
     if (avBtn) {
-      avBtn.addEventListener('click', () => {
+      avBtn.addEventListener('click', /** Handle click for avBtn; run State.getElement and map. */ () => {
         const fresh = State.getElement(id);
         if (!fresh) return;
-        const names = (fresh.variants || []).map(v => v.name);
+        const names = (fresh.variants || []).map(/** Select v.name. */ v => v.name);
         const suggestions = ['Hover','Active','Disabled','Focus','Dark','Small','Large','Loading'];
         let name = 'Hover';
         for (const s of suggestions) { if (!names.includes(s)) { name = s; break; } }
@@ -1294,38 +1317,38 @@ const Components = (function () {
     }
 
     // Variant name rename
-    body.querySelectorAll('.variant-name-input').forEach(input => {
-      input.addEventListener('blur', () => {
+    body.querySelectorAll('.variant-name-input').forEach(/** Apply input.addEventListener to this entry. */ input => {
+      input.addEventListener('blur', /** Handle blur for input; run State.getElement and find. */ () => {
         const vid = input.dataset.variantId;
         const fresh = State.getElement(id);
         if (!fresh) return;
-        const variant = (fresh.variants||[]).find(v=>v.id===vid);
+        const variant = (fresh.variants||[]).find(/** Match v.id to vid. */ v=>v.id===vid);
         if (variant && input.value.trim() && input.value !== variant.name) {
           renameVariant(id, vid, input.value.trim());
         }
       });
-      input.addEventListener('keydown', e => { if (e.key==='Enter') input.blur(); });
+      input.addEventListener('keydown', /** Handle keydown for input; run input.blur. */ e => { if (e.key==='Enter') input.blur(); });
     });
 
     // Variant capture
-    body.querySelectorAll('.variant-capture-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    body.querySelectorAll('.variant-capture-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run captureIntoVariant and renderComponentPanel. */ () => {
         captureIntoVariant(id, btn.dataset.variantId);
         renderComponentPanel(State.getElement(id));
       });
     });
 
     // Variant delete
-    body.querySelectorAll('.variant-del-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    body.querySelectorAll('.variant-del-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run deleteVariant and renderComponentPanel. */ () => {
         deleteVariant(id, btn.dataset.variantId);
         renderComponentPanel(State.getElement(id));
       });
     });
 
     // Remove child from main
-    body.querySelectorAll('.remove-child-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    body.querySelectorAll('.remove-child-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run removeChildFromMain and Canvas.renderAll. */ () => {
         removeChildFromMain(id, btn.dataset.childId);
         if (typeof Canvas !== 'undefined') Canvas.renderAll();
         renderComponentPanel(State.getElement(id));
@@ -1333,11 +1356,11 @@ const Components = (function () {
     });
 
     // Make child a slot
-    body.querySelectorAll('.make-slot-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    body.querySelectorAll('.make-slot-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run State.getElement and find. Records undo history and marks the document as changed. */ () => {
         const el = State.getElement(id);
         if (!el || !el.slots) return;
-        const child = (el.children||[]).find(c=>c.id===btn.dataset.childId);
+        const child = (el.children||[]).find(/** Match c.id to btn.dataset.child id. */ c=>c.id===btn.dataset.childId);
         if (!child) return;
         State.pushHistory();
         el.slots[child.id] = _slugify(child.label||'slot');
@@ -1350,14 +1373,14 @@ const Components = (function () {
     // Instance: go to main
     const gotoBtn = body.querySelector('#comp-goto-main-btn');
     if (gotoBtn && el.mainId) {
-      gotoBtn.addEventListener('click', () => {
+      gotoBtn.addEventListener('click', /** Handle click for gotoBtn; run Canvas.selectElement. */ () => {
         if (typeof Canvas !== 'undefined') Canvas.selectElement(el.mainId);
       });
     }
 
     // Instance: variant switcher
-    body.querySelectorAll('.inst-variant-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    body.querySelectorAll('.inst-variant-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run applyVariant and renderComponentPanel. */ () => {
         const vid = btn.dataset.variantId || null;
         applyVariant(id, vid);
         renderComponentPanel(State.getElement(id));
@@ -1365,16 +1388,16 @@ const Components = (function () {
     });
 
     // Instance: slot text inputs
-    body.querySelectorAll('.slot-text-input').forEach(input => {
-      input.addEventListener('input', () => {
+    body.querySelectorAll('.slot-text-input').forEach(/** Apply input.addEventListener to this entry. */ input => {
+      input.addEventListener('input', /** Handle input for input; run setSlotValue and Canvas.renderAll. */ () => {
         setSlotValue(id, input.dataset.slotKey, { text: input.value });
         if (typeof Canvas !== 'undefined') Canvas.renderAll();
       });
     });
 
     // Instance: slot reset
-    body.querySelectorAll('.slot-reset-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    body.querySelectorAll('.slot-reset-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run setSlotValue and Canvas.renderAll. */ () => {
         setSlotValue(id, btn.dataset.slotKey, null);
         if (typeof Canvas !== 'undefined') Canvas.renderAll();
         renderComponentPanel(State.getElement(id));
@@ -1384,7 +1407,7 @@ const Components = (function () {
     // Instance: reset all overrides
     const resetBtn = body.querySelector('#comp-reset-overrides-btn');
     if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
+      resetBtn.addEventListener('click', /** Handle click for resetBtn; run resetInstanceOverrides and renderComponentPanel. */ () => {
         resetInstanceOverrides(id);
         renderComponentPanel(State.getElement(id));
       });
@@ -1393,7 +1416,7 @@ const Components = (function () {
     // Instance: detach
     const detachBtn = body.querySelector('#comp-detach-btn');
     if (detachBtn) {
-      detachBtn.addEventListener('click', () => {
+      detachBtn.addEventListener('click', /** Handle click for detachBtn; run detachInstance and Panel.refresh. */ () => {
         detachInstance(id);
         if (typeof Panel !== 'undefined') Panel.refresh(id);
       });
@@ -1402,7 +1425,7 @@ const Components = (function () {
     // Offer to make main
     const makeMainBtn = body.querySelector('#comp-make-main-btn');
     if (makeMainBtn) {
-      makeMainBtn.addEventListener('click', () => {
+      makeMainBtn.addEventListener('click', /** Handle click for makeMainBtn; run makeComponent and renderComponentsSidebar. */ () => {
         makeComponent(id);
         renderComponentsSidebar();
         renderComponentPanel(State.getElement(id));
@@ -1411,8 +1434,9 @@ const Components = (function () {
   }
 
   // ─── Keyboard shortcut: K = make component ──────────────────────
+  /** Bind keyboard shortcuts. */
   function _bindKeyboardShortcuts() {
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run State.getElement and createInstance. */ e => {
       if ((e.key === 'k' || e.key === 'K') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented) {
         const tag = document.activeElement?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
@@ -1433,11 +1457,12 @@ const Components = (function () {
   }
 
   // ─── Subscribe to State changes to keep sidebar live ────────────
+  /** Subscribe to to state. */
   function _subscribeToState() {
-    State.on('elements', () => {
+    State.on('elements', /** Handle elements for State; run clearTimeout and setTimeout. */ () => {
       // Debounce the sidebar re-render
       clearTimeout(_sidebarTimer);
-      _sidebarTimer = setTimeout(() => {
+      _sidebarTimer = setTimeout(/** Defer renderComponentsSidebar until this scheduled callback. */ () => {
         if (State.get('sidebarTab') === 'components') {
           renderComponentsSidebar();
         }
@@ -1447,11 +1472,13 @@ const Components = (function () {
   let _sidebarTimer = null;
 
   // ─── Helpers ────────────────────────────────────────────────────
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(str) {
     return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
   // ─── init ───────────────────────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _bindKeyboardShortcuts();
     _subscribeToState();

@@ -13,6 +13,10 @@ const { isAuthDisabled, ensureLocalDevUser } = require('../lib/authBypass');
 
 const PENDING_TOKEN = 'dev-bypass-pending';
 
+/**
+ * Verify a bearer token and require a live session plus an unsuspended user. Return the attached
+ * user/session metadata or null for an unusable token.
+ */
 async function attachFromToken(token) {
   if (!token || token === PENDING_TOKEN) return null;
 
@@ -40,6 +44,10 @@ async function attachFromToken(token) {
   };
 }
 
+/**
+ * Attach the configured local development user and bypass session metadata to the request; this is used
+ * only after the bypass flag is checked.
+ */
 async function attachBypass(req) {
   const user = await ensureLocalDevUser();
   req.user = user;
@@ -49,6 +57,10 @@ async function attachBypass(req) {
   req.authBypass = true;
 }
 
+/**
+ * Express authentication middleware: attach a verified live user session or an explicitly enabled
+ * development bypass, otherwise send an authentication error instead of calling next.
+ */
 async function requireAuth(req, res, next) {
   try {
     const header = req.headers['authorization'] || '';
@@ -76,6 +88,10 @@ async function requireAuth(req, res, next) {
   }
 }
 
+/**
+ * Reject write requests made through an impersonation session with the read only error code; continue
+ * ordinary sessions.
+ */
 function blockImpersonateWrites(req, res, next) {
   if (req.isImpersonating) {
     return res.status(403).json({
@@ -86,6 +102,10 @@ function blockImpersonateWrites(req, res, next) {
   next();
 }
 
+/**
+ * Attach valid authentication when available but continue anonymous requests. Invalid tokens and optional
+ * lookup errors do not block the route.
+ */
 async function optionalAuth(req, res, next) {
   try {
     const header = req.headers['authorization'] || '';

@@ -17,7 +17,7 @@
  *   - Viewport width scrubber with live breakpoint indicator
  */
 
-const CanvasPreview = (function () {
+const CanvasPreview = (/** Initialize the canvas preview module in its private scope. */ function () {
 
   // ── State ─────────────────────────────────────────────────────────────
   let _mode          = 'editor';
@@ -40,21 +40,23 @@ const CanvasPreview = (function () {
     { id: 'desktop', label: 'Desktop', width: 1440 },
   ];
 
+  /** Read preview breakpoints. Returns default breakpoints. */
   function _getPreviewBreakpoints() {
     const bps = (typeof State !== 'undefined' && State.get && State.get('breakpoints')) || [];
     if (Array.isArray(bps) && bps.length) {
-      return bps.map(b => ({
+      return bps.map(/** Build a result with id, label, width. */ b => ({
         id: b.id,
         label: b.name || (b.id.charAt(0).toUpperCase() + b.id.slice(1)),
-        width: b.width || DEFAULT_BREAKPOINTS.find(d => d.id === b.id)?.width || 1440,
+        width: b.width || DEFAULT_BREAKPOINTS.find(/** Match d.id to b.id. */ d => d.id === b.id)?.width || 1440,
       }));
     }
     return DEFAULT_BREAKPOINTS;
   }
 
+  /** Compute preview width map. Returns map. */
   function _previewWidthMap() {
     const map = { desktop: 1440, tablet: 768, mobile: 390 };
-    _getPreviewBreakpoints().forEach(b => { if (b.id) map[b.id] = b.width; });
+    _getPreviewBreakpoints().forEach(/** Update map from _getPreviewBreakpoints. */ b => { if (b.id) map[b.id] = b.width; });
     return map;
   }
 
@@ -72,6 +74,7 @@ const CanvasPreview = (function () {
   let _btnPreview    = null;
 
   // ── Preview tail — hover/resize/inject only; nav lives in template-nav.js ──
+  /** Compute preview tail script. Returns the value selected by the condition. */
   function _previewTailScript() {
     var parts = [];
     if (typeof TemplateNav !== 'undefined' && TemplateNav.buildPreviewTailScript) {
@@ -83,14 +86,16 @@ const CanvasPreview = (function () {
       ? TemplateNav.composeTailScript(parts) : parts.join('\n');
   }
 
+  /** Compute absolute media html. Returns the transformed text. */
   function _absoluteMediaHtml(html) {
     var origin = (typeof location !== 'undefined' && location.origin) ? location.origin : '';
     if (!origin) return html;
-    return String(html || '').replace(/(\s(?:src|poster)\s*=\s*)(["'])(\/(?!\/)[^"']+)\2/gi, function (_m, pre, q, path) {
+    return String(html || '').replace(/(\s(?:src|poster)\s*=\s*)(["'])(\/(?!\/)[^"']+)\2/gi, /** Complete String.replace. */ function (_m, pre, q, path) {
       return pre + q + origin + path + q;
     });
   }
 
+  /** Compute passthrough iframe html. Returns the result of _absoluteMediaHtml. */
   function _passthroughIframeHtml(rawHtml) {
     var doc = rawHtml;
     // Prepend so proto clicks are marked before the template nav bridge runs.
@@ -107,6 +112,7 @@ const CanvasPreview = (function () {
   }
 
   // Legacy alias used by _buildSrcdoc (codegen fragments — preview UX only, no nav duplicate)
+  /** Compute codegen preview bridge. */
   function _codegenPreviewBridge() {
     if (typeof TemplateNav !== 'undefined' && TemplateNav.buildPreviewTailScript) {
       return TemplateNav.buildPreviewTailScript();
@@ -114,11 +120,12 @@ const CanvasPreview = (function () {
     return '';
   }
 
+  /** Compute element stamp script. */
   function _elementStampScript() {
     if (typeof State === 'undefined' || !State.peekElements) return '';
     var els = State.peekElements();
     var map = [];
-    Object.keys(els).forEach(function (id) {
+    Object.keys(els).forEach(/** Apply String to this entry. */ function (id) {
       var el = els[id];
       var t = String(el.text || el.label || '').trim().slice(0, 64);
       if (t.length < 2) return;
@@ -136,6 +143,7 @@ const CanvasPreview = (function () {
       '});})();';
   }
 
+  /** Hash str. */
   function _hashStr(str) {
     var h = 2166136261;
     var s = String(str || '');
@@ -146,6 +154,7 @@ const CanvasPreview = (function () {
     return h >>> 0;
   }
 
+  /** Compute canvas busy. */
   function _canvasBusy() {
     return typeof Canvas !== 'undefined' && typeof Canvas.isBusy === 'function' && Canvas.isBusy();
   }
@@ -158,7 +167,7 @@ const CanvasPreview = (function () {
     _syncQueued = true;
     clearTimeout(_syncTimer);
     var delay = opts.immediate ? 0 : (_mode === 'preview' ? 360 : 280);
-    _syncTimer = setTimeout(function () {
+    _syncTimer = setTimeout(/** Defer _canvasBusy and _scheduleGenerateAndSync until this scheduled callback. */ function () {
       _syncTimer = null;
       if (!_syncQueued) return;
       if (_canvasBusy()) {
@@ -175,6 +184,7 @@ const CanvasPreview = (function () {
   }
 
   // ── srcdoc builder ────────────────────────────────────────────────────
+  /** Build srcdoc. */
   function _buildSrcdoc(html, css, js) {
     var stateCSS = '';
     if (_injectedState === 'reduced-motion') {
@@ -192,6 +202,7 @@ const CanvasPreview = (function () {
   }
 
   // ── Sync ──────────────────────────────────────────────────────────────
+  /** Synchronize html and css and js. */
   function sync(html, css, js) {
     if (_liveUrl) return;
     _lastHtml = html || '';
@@ -200,28 +211,30 @@ const CanvasPreview = (function () {
     if (_mode === 'editor') return;
     if (_syncPending) return;
     _syncPending = true;
-    requestAnimationFrame(function() {
+    requestAnimationFrame(/** Defer _flush until this scheduled callback. */ function() {
       _syncPending = false;
       _flush();
     });
   }
 
+  /** Flush live. */
   function _flushLive() {
     if (!_iframe || !_liveUrl) return;
     _iframe.removeAttribute('srcdoc');
     _syncT0 = performance.now();
     _iframe.src = _liveUrl;
-    _iframe.onload = function() {
+    _iframe.onload = /** Compute iframe.onload. */ function() {
       var ms = Math.round(performance.now() - _syncT0);
       if (_badge) {
         _badge.textContent = 'live deploy \u00b7 ' + ms + 'ms';
         _badge.classList.add('lcr-badge-flash');
-        setTimeout(function(){ _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
+        setTimeout(/** Defer _badge.classList.remove until this scheduled callback. */ function(){ _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
       }
       _updateBpBadge(_iframe.clientWidth);
     };
   }
 
+  /** Set live url. */
   function setLiveUrl(url) {
     if (!url) { clearLiveUrl(); return; }
     _liveUrl = url;
@@ -229,11 +242,13 @@ const CanvasPreview = (function () {
     _flushLive();
   }
 
+  /** Clear live url. */
   function clearLiveUrl() {
     _liveUrl = null;
     if (_iframe) _iframe.removeAttribute('src');
   }
 
+  /** Flush the supplied value. */
   function _flush() {
     if (!_iframe) return;
     var doc = _buildSrcdoc(_lastHtml, _lastCss, _lastJs);
@@ -242,17 +257,18 @@ const CanvasPreview = (function () {
     _lastSrcdocHash = hash;
     _syncT0 = performance.now();
     _iframe.srcdoc = doc;
-    _iframe.onload = function() {
+    _iframe.onload = /** Compute iframe.onload. */ function() {
       var ms = Math.round(performance.now() - _syncT0);
       if (_badge) {
         _badge.textContent = 'real browser \u00b7 ' + ms + 'ms';
         _badge.classList.add('lcr-badge-flash');
-        setTimeout(function(){ _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
+        setTimeout(/** Defer _badge.classList.remove until this scheduled callback. */ function(){ _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
       }
       _updateBpBadge(_iframe.clientWidth);
     };
   }
 
+  /** Generate and sync. */
   function _generateAndSync() {
     if (_liveUrl) return;
     if (typeof CodeGen === 'undefined') return;
@@ -279,7 +295,7 @@ const CanvasPreview = (function () {
           if (_mode === 'editor') return;
           if (_syncPending) return;
           _syncPending = true;
-          requestAnimationFrame(function () {
+          requestAnimationFrame(/** Defer _hashStr and _iframe.hasAttribute until this scheduled callback. */ function () {
             _syncPending = false;
             // Bypass _buildSrcdoc (which would add its own reset CSS on top
             // of the template's) and write srcdoc directly.
@@ -289,12 +305,12 @@ const CanvasPreview = (function () {
               _lastSrcdocHash = hash;
               _syncT0 = performance.now();
               _iframe.srcdoc = bridgedHtml;
-              _iframe.onload = function () {
+              _iframe.onload = /** Compute iframe.onload. */ function () {
                 var ms = Math.round(performance.now() - _syncT0);
                 if (_badge) {
                   _badge.textContent = 'real browser \u00b7 ' + ms + 'ms';
                   _badge.classList.add('lcr-badge-flash');
-                  setTimeout(function () { _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
+                  setTimeout(/** Defer _badge.classList.remove until this scheduled callback. */ function () { _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
                 }
                 _updateBpBadge(_iframe.clientWidth);
               };
@@ -322,12 +338,12 @@ const CanvasPreview = (function () {
         _lastSrcdocHash = hash;
         _syncT0 = performance.now();
         _iframe.srcdoc = full;
-        _iframe.onload = function () {
+        _iframe.onload = /** Compute iframe.onload. */ function () {
           var ms = Math.round(performance.now() - _syncT0);
           if (_badge) {
             _badge.textContent = 'real browser \u00b7 ' + ms + 'ms';
             _badge.classList.add('lcr-badge-flash');
-            setTimeout(function () { _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
+            setTimeout(/** Defer _badge.classList.remove until this scheduled callback. */ function () { _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
           }
           _updateBpBadge(_iframe.clientWidth);
         };
@@ -344,10 +360,11 @@ const CanvasPreview = (function () {
 
   // Geometry + link list for the preview iframe. Selectors use data-more-id
   // (and the sv- class as a fallback) so nested layers still resolve.
+  /** Compute interaction payload. Returns an object containing links, nodes, screens. */
   function _interactionPayload(links, elements) {
     var byId = elements || {};
     var nodes = [];
-    Object.keys(byId).forEach(function (id) {
+    Object.keys(byId).forEach(/** Update cls from Object.keys. */ function (id) {
       var el = byId[id];
       if (!el || !el.id || el._groupChild) return;
       var cls = '';
@@ -357,40 +374,43 @@ const CanvasPreview = (function () {
       nodes.push({ id: el.id, x: el.x || 0, y: el.y || 0, w: w, h: h, cls: cls, type: el.type || '' });
     });
     var nodeById = {};
-    nodes.forEach(function (n) { nodeById[n.id] = n; });
+    nodes.forEach(/** Update nodeById from nodes. */ function (n) { nodeById[n.id] = n; });
 
+    /** Compute area. */
     function area(n) { return Math.abs((n.w || 0) * (n.h || 0)) || 0; }
+    /** Check whether. */
     function contains(frame, node) {
       if (!frame || !node || frame.id === node.id) return false;
       var cx = node.x + node.w / 2;
       var cy = node.y + node.h / 2;
       return cx >= frame.x && cy >= frame.y && cx <= frame.x + frame.w && cy <= frame.y + frame.h;
     }
+    /** Compute smallest container. Returns best. */
     function smallestContainer(node, candidates) {
       var best = null;
-      candidates.forEach(function (f) {
+      candidates.forEach(/** Update best from candidates. */ function (f) {
         if (contains(f, node) && (!best || area(f) < area(best))) best = f;
       });
       return best;
     }
 
     var screenIds = {};
-    links.forEach(function (l) {
+    links.forEach(/** Update screenIds from links. */ function (l) {
       if ((l.action === 'navigate' || l.action === 'overlay') && l.targetFrameId && nodeById[l.targetFrameId]) {
         screenIds[l.targetFrameId] = true;
       }
     });
-    var frames = nodes.filter(function (n) { return n.type === 'frame'; });
-    links.forEach(function (l) {
+    var frames = nodes.filter(/** Check n.type against frame. */ function (n) { return n.type === 'frame'; });
+    links.forEach(/** Update screenIds from links. */ function (l) {
       var src = nodeById[l.sourceId];
       if (!src) return;
       var owner = smallestContainer(src, frames);
       if (owner) screenIds[owner.id] = true;
     });
-    var screenNodes = nodes.filter(function (n) { return screenIds[n.id]; });
-    var screens = screenNodes.map(function (s) {
+    var screenNodes = nodes.filter(/** Select screen ids. */ function (n) { return screenIds[n.id]; });
+    var screens = screenNodes.map(/** Build a result with id, x, y, w, h, members. */ function (s) {
       var members = [];
-      nodes.forEach(function (n) {
+      nodes.forEach(/** Apply smallestContainer to this entry. */ function (n) {
         if (n.id === s.id) return;
         var owner = smallestContainer(n, screenNodes);
         if (owner && owner.id === s.id) members.push(n.id);
@@ -399,7 +419,7 @@ const CanvasPreview = (function () {
     });
 
     return {
-      links: links.map(function (l) {
+      links: links.map(/** Build a result with sourceId, trigger, action, targetFrameId, targetPageId, url. */ function (l) {
         return {
           sourceId: l.sourceId,
           trigger: l.trigger || 'click',
@@ -422,11 +442,12 @@ const CanvasPreview = (function () {
           validate: l.validate !== false,
         };
       }),
-      nodes: nodes.map(function (n) { return { id: n.id, x: n.x, y: n.y, cls: n.cls }; }),
+      nodes: nodes.map(/** Build a result with id, x, y, cls. */ function (n) { return { id: n.id, x: n.x, y: n.y, cls: n.cls }; }),
       screens: screens,
     };
   }
 
+  /** Compute interaction runtime. Returns the result of join. */
   function _interactionRuntime(payload) {
     var json = JSON.stringify(payload).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
     return [
@@ -628,6 +649,7 @@ const CanvasPreview = (function () {
   // Wire proto links inside preview / open-in-tab documents.
   // moreFormRuntime lives on the editor window, not in the iframe, so it must
   // not gate this script — that skip left every interaction unwired.
+  /** Build interaction js. Returns the transformed text. */
   function _buildInteractionJs() {
     if (typeof State === 'undefined') return '';
     var links = State.getProtoLinks ? State.getProtoLinks() : [];
@@ -642,9 +664,10 @@ const CanvasPreview = (function () {
   }
 
   // ── Breakpoint badge ──────────────────────────────────────────────────
+  /** Update bp badge. */
   function _updateBpBadge(w) {
     if (!_bpBadge) return;
-    const bps = _getPreviewBreakpoints().slice().sort((a, b) => (b.width || 0) - (a.width || 0));
+    const bps = _getPreviewBreakpoints().slice().sort(/** Complete _getPreviewBreakpoints.slice.sort. */ (a, b) => (b.width || 0) - (a.width || 0));
     let label = bps[bps.length - 1]?.label || 'Desktop';
     for (let i = 0; i < bps.length; i++) {
       if (w <= (bps[i].width || 0)) { label = bps[i].label; break; }
@@ -654,11 +677,12 @@ const CanvasPreview = (function () {
   }
 
   // ── State injection toolbar ───────────────────────────────────────────
+  /** Build state bar. Returns bar. */
   function _buildStateBar() {
     var bar = document.createElement('div');
     bar.id = 'lcr-state-bar';
     bar.className = 'lcr-state-bar';
-    var vpButtons = _getPreviewBreakpoints().map(function (bp) {
+    var vpButtons = _getPreviewBreakpoints().map(/** Complete _getPreviewBreakpoints.map. */ function (bp) {
       return '<button class="lcr-vp-btn" data-width="' + bp.width + '" title="' + bp.label + ' ' + bp.width + 'px">' + bp.width + '</button>';
     }).join('');
     bar.innerHTML =
@@ -673,11 +697,11 @@ const CanvasPreview = (function () {
       vpButtons +
       '<button class="lcr-clear-btn" id="lcr-clear-state" title="Clear injected state" style="display:none;">\u00d7 clear</button>';
 
-    bar.querySelectorAll('.lcr-state-btn').forEach(function(btn) {
-      btn.addEventListener('click', function() {
+    bar.querySelectorAll('.lcr-state-btn').forEach(/** Apply btn.addEventListener to this entry. */ function(btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.classList.contains and _clearInjectedState. */ function() {
         var state = btn.dataset.state;
         if (btn.classList.contains('active')) { _clearInjectedState(); return; }
-        bar.querySelectorAll('.lcr-state-btn').forEach(function(b){ b.classList.remove('active'); });
+        bar.querySelectorAll('.lcr-state-btn').forEach(/** Apply b.classList.remove to this entry. */ function(b){ b.classList.remove('active'); });
         btn.classList.add('active');
 
         var selEl = (typeof State !== 'undefined') ? State.getSelectedElement() : null;
@@ -694,10 +718,10 @@ const CanvasPreview = (function () {
       });
     });
 
-    bar.querySelectorAll('.lcr-vp-btn').forEach(function(btn) {
-      btn.addEventListener('click', function() {
+    bar.querySelectorAll('.lcr-vp-btn').forEach(/** Apply btn.addEventListener to this entry. */ function(btn) {
+      btn.addEventListener('click', /** Handle click for btn; run _setPreviewWidth and parseInt. */ function() {
         _setPreviewWidth(parseInt(btn.dataset.width));
-        bar.querySelectorAll('.lcr-vp-btn').forEach(function(b){ b.classList.remove('active'); });
+        bar.querySelectorAll('.lcr-vp-btn').forEach(/** Apply b.classList.remove to this entry. */ function(b){ b.classList.remove('active'); });
         btn.classList.add('active');
       });
     });
@@ -708,17 +732,19 @@ const CanvasPreview = (function () {
     return bar;
   }
 
+  /** Clear injected state. */
   function _clearInjectedState() {
     _injectedState  = null;
     _injectedTarget = null;
     if (_stateBar) {
-      _stateBar.querySelectorAll('.lcr-state-btn').forEach(function(b){ b.classList.remove('active'); });
+      _stateBar.querySelectorAll('.lcr-state-btn').forEach(/** Apply b.classList.remove to this entry. */ function(b){ b.classList.remove('active'); });
       var c = document.getElementById('lcr-clear-state');
       if (c) c.style.display = 'none';
     }
     _flush();
   }
 
+  /** Reset split layout. */
   function _resetSplitLayout() {
     if (_pane) {
       _pane.style.removeProperty('flex');
@@ -730,6 +756,7 @@ const CanvasPreview = (function () {
     }
   }
 
+  /** Clear preview viewport styles. */
   function _clearPreviewViewportStyles() {
     document.body.classList.remove('lcr-bp-tablet', 'lcr-bp-mobile');
     if (_iframe) {
@@ -743,12 +770,14 @@ const CanvasPreview = (function () {
     }
   }
 
+  /** Resolve preview width. */
   function _resolvePreviewWidth(bpId) {
     var map = _previewWidthMap();
     return map[bpId] || map.desktop || 1440;
   }
 
   // ── Viewport preset ───────────────────────────────────────────────────
+  /** Set preview width. */
   function _setPreviewWidth(targetW) {
     if (!_pane) return;
     _pane.style.flex = '0 0 ' + targetW + 'px';
@@ -763,18 +792,19 @@ const CanvasPreview = (function () {
     if (_widthTip) {
       _widthTip.textContent = targetW + 'px';
       _widthTip.style.opacity = '1';
-      setTimeout(function(){ if (_widthTip) _widthTip.style.opacity = '0'; }, 1400);
+      setTimeout(/** Defer set preview width work until this scheduled callback. */ function(){ if (_widthTip) _widthTip.style.opacity = '0'; }, 1400);
     }
   }
 
   // ── Mode ──────────────────────────────────────────────────────────────
+  /** Set mode. */
   function setMode(mode) {
     if (!['editor','split','preview'].includes(mode)) return;
     if (mode === 'editor') _resetSplitLayout();
     _mode = mode;
     document.body.classList.remove('lcr-mode-editor','lcr-mode-split','lcr-mode-preview');
     document.body.classList.add('lcr-mode-' + mode);
-    [_btnEditor, _btnSplit, _btnPreview].forEach(function(b){ b && b.classList.remove('active'); });
+    [_btnEditor, _btnSplit, _btnPreview].forEach(/** Apply b.classList.remove to this entry. */ function(b){ b && b.classList.remove('active'); });
     if (mode === 'editor'  && _btnEditor)  _btnEditor.classList.add('active');
     if (mode === 'split'   && _btnSplit)   _btnSplit.classList.add('active');
     if (mode === 'preview' && _btnPreview) _btnPreview.classList.add('active');
@@ -788,9 +818,10 @@ const CanvasPreview = (function () {
   // ── Divider drag ──────────────────────────────────────────────────────
   var _divDragging = false, _divStartX = 0, _divStartCW = 0;
 
+  /** Initialize divider drag. */
   function _initDividerDrag() {
     if (!_divider) return;
-    _divider.addEventListener('mousedown', function(e) {
+    _divider.addEventListener('mousedown', /** Handle mousedown for _divider; run e.preventDefault and _canvasWrapper.getBoundingClientRect. */ function(e) {
       e.preventDefault();
       _divDragging = true;
       _divStartX   = e.clientX;
@@ -799,7 +830,7 @@ const CanvasPreview = (function () {
       document.body.style.cursor = 'col-resize';
       document.body.style.userSelect = 'none';
     });
-    document.addEventListener('mousemove', function(e) {
+    document.addEventListener('mousemove', /** Handle mousemove for document; run document.getElementById and sidebar.getBoundingClientRect. */ function(e) {
       if (!_divDragging) return;
       var dx       = e.clientX - _divStartX;
       var appBody  = document.getElementById('app-body');
@@ -815,21 +846,22 @@ const CanvasPreview = (function () {
       if (_pane)          _pane.style.flex          = '0 0 ' + newPW + 'px';
       if (_widthTip) { _widthTip.textContent = Math.round(newPW) + 'px'; _widthTip.style.opacity = '1'; }
       _updateBpBadge(Math.round(newPW));
-      if (_stateBar) _stateBar.querySelectorAll('.lcr-vp-btn').forEach(function(b){ b.classList.remove('active'); });
+      if (_stateBar) _stateBar.querySelectorAll('.lcr-vp-btn').forEach(/** Apply b.classList.remove to this entry. */ function(b){ b.classList.remove('active'); });
     });
-    document.addEventListener('mouseup', function() {
+    document.addEventListener('mouseup', /** Handle mouseup for document; run _divider.classList.remove and setTimeout. */ function() {
       if (!_divDragging) return;
       _divDragging = false;
       _divider && _divider.classList.remove('dragging');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
-      setTimeout(function(){ if (_widthTip) _widthTip.style.opacity = '0'; }, 1200);
+      setTimeout(/** Defer init divider drag work until this scheduled callback. */ function(){ if (_widthTip) _widthTip.style.opacity = '0'; }, 1200);
     });
   }
 
   // ── Bridge message listener ───────────────────────────────────────────
+  /** Initialize bridge listener. */
   function _initBridgeListener() {
-    window.addEventListener('message', function(e) {
+    window.addEventListener('message', /** Handle message for window; run _updateBpBadge and window.open. */ function(e) {
       if (!e.data || typeof e.data !== 'object') return;
       var d = e.data;
       if (d.type === 'lcr:resize')     { _updateBpBadge(d.width); return; }
@@ -865,8 +897,9 @@ const CanvasPreview = (function () {
   }
 
   // ── Keyboard ──────────────────────────────────────────────────────────
+  /** Initialize keyboard. */
   function _initKeyboard() {
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and setMode. */ function(e) {
       if (e.ctrlKey && e.shiftKey && e.key === 'L') {
         e.preventDefault();
         var next = { editor:'split', split:'preview', preview:'editor' };
@@ -877,13 +910,14 @@ const CanvasPreview = (function () {
   }
 
   // ── Hook renderAll ────────────────────────────────────────────────────
+  /** Compute hook render all. */
   function _hookRenderAll() {
     var tries = 0;
-    var attempt = function() {
+    var attempt = /** Compute attempt. */ function() {
       tries++;
       if (typeof Canvas !== 'undefined' && typeof Canvas.renderAll === 'function') {
         var orig = Canvas.renderAll.bind(Canvas);
-        Canvas.renderAll = function() {
+        Canvas.renderAll = /** Compute canvas.render all. */ function() {
           orig.apply(this, arguments);
           if (_liveUrl) clearLiveUrl();
           if (_mode !== 'editor') _scheduleGenerateAndSync();
@@ -896,11 +930,13 @@ const CanvasPreview = (function () {
   }
 
   // Retired: never auto-flip a live HTML page into “layers mode”.
+  /** Compute watch for first edit. */
   function _watchForFirstEdit() {
     /* no-op — SiteTruth keeps rawPageHtml as the site */
   }
 
   // ── Init ──────────────────────────────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _iframe        = document.getElementById('lcr-iframe');
     _pane          = document.getElementById('lcr-pane');
@@ -918,16 +954,16 @@ const CanvasPreview = (function () {
     _stateBar = _buildStateBar();
     _pane.appendChild(_stateBar);
 
-    _btnEditor  && _btnEditor.addEventListener('click',  function(){ setMode('editor');  });
+    _btnEditor  && _btnEditor.addEventListener('click',  /** Handle click for _btnEditor; run setMode. */ function(){ setMode('editor');  });
 
     var _btnOpenTab = document.getElementById('lcr-open-tab');
     _btnOpenTab && _btnOpenTab.addEventListener('click', openInTab);
 
     /* Close / minimise button — returns to editor mode */
     var _btnClose = document.getElementById('lcr-close-btn');
-    _btnClose && _btnClose.addEventListener('click', function(){ setMode('editor'); });
-    _btnSplit   && _btnSplit.addEventListener('click',   function(){ setMode('split');   });
-    _btnPreview && _btnPreview.addEventListener('click', function(){ setMode('preview'); });
+    _btnClose && _btnClose.addEventListener('click', /** Handle click for _btnClose; run setMode. */ function(){ setMode('editor'); });
+    _btnSplit   && _btnSplit.addEventListener('click',   /** Handle click for _btnSplit; run setMode. */ function(){ setMode('split');   });
+    _btnPreview && _btnPreview.addEventListener('click', /** Handle click for _btnPreview; run setMode. */ function(){ setMode('preview'); });
 
     _initDividerDrag();
     _initKeyboard();
@@ -935,29 +971,29 @@ const CanvasPreview = (function () {
     _hookRenderAll();
 
     if (typeof State !== 'undefined' && State.on) {
-      State.on('activeBreakpointId', function () {
+      State.on('activeBreakpointId', /** Handle activeBreakpointId for State; run setBreakpointWidth and _scheduleGenerateAndSync. */ function () {
         var bpId = State.get('activeBreakpointId') || 'desktop';
         setBreakpointWidth(bpId);
         if (_mode !== 'editor') _scheduleGenerateAndSync({ immediate: true });
       });
-      State.on('frameWidth', function () {
+      State.on('frameWidth', /** Handle frameWidth for State; run _updateBpBadge and _scheduleGenerateAndSync. */ function () {
         if ((State.get('activeBreakpointId') || 'desktop') === 'desktop') {
           _updateBpBadge(State.get('frameWidth') || 1440);
         }
         if (_mode !== 'editor') _scheduleGenerateAndSync();
       });
-      State.on('pages', function () {
+      State.on('pages', /** Handle pages for State; run _scheduleGenerateAndSync. */ function () {
         if (_mode !== 'editor') _scheduleGenerateAndSync({ immediate: true });
       });
     }
 
     if (typeof State !== 'undefined' && typeof State.on === 'function') {
-      State.on('rawPageHtml', function () {
+      State.on('rawPageHtml', /** Handle rawPageHtml for State; run _watchForFirstEdit. */ function () {
         if (State.get('rawPageHtml')) {
           _watchForFirstEdit();
         }
       });
-      State.on('htmlResponsive', function () {
+      State.on('htmlResponsive', /** Handle htmlResponsive for State; run syncNow. */ function () {
         if (_mode !== 'editor' && State.get('rawPageHtml')) {
           syncNow();
         }
@@ -970,6 +1006,7 @@ const CanvasPreview = (function () {
   // ── Open in real browser tab ─────────────────────────────────────────
   // Writes the current srcdoc to a Blob URL and window.opens it.
   // The user sees their own OS browser chrome — proof it is a real browser.
+  /** Open in tab. */
   function openInTab() {
     if (typeof CodeGen === 'undefined') return;
 
@@ -1002,7 +1039,7 @@ const CanvasPreview = (function () {
         var btn = document.getElementById('lcr-open-tab');
         if (btn) {
           btn.classList.add('lcr-open-tab-flash');
-          setTimeout(function(){ btn && btn.classList.remove('lcr-open-tab-flash'); }, 900);
+          setTimeout(/** Defer btn.classList.remove until this scheduled callback. */ function(){ btn && btn.classList.remove('lcr-open-tab-flash'); }, 900);
         }
         return;
       }
@@ -1035,11 +1072,12 @@ const CanvasPreview = (function () {
     var btn = document.getElementById('lcr-open-tab');
     if (btn) {
       btn.classList.add('lcr-open-tab-flash');
-      setTimeout(function(){ btn && btn.classList.remove('lcr-open-tab-flash'); }, 900);
+      setTimeout(/** Defer btn.classList.remove until this scheduled callback. */ function(){ btn && btn.classList.remove('lcr-open-tab-flash'); }, 900);
     }
   }
   openInTab._prevUrl = null;
 
+  /** Synchronize now. */
   function syncNow() {
     if (_mode === 'editor') return;
     clearTimeout(_syncTimer);
@@ -1048,6 +1086,7 @@ const CanvasPreview = (function () {
     _generateAndSync();
   }
 
+  /** Set breakpoint width. */
   function setBreakpointWidth(bpId) {
     if (!bpId || bpId === 'desktop') {
       _clearPreviewViewportStyles();
@@ -1078,12 +1117,12 @@ const CanvasPreview = (function () {
     }
   }
 
-  return { init: init, sync: sync, syncNow: syncNow, setMode: setMode, setBreakpointWidth: setBreakpointWidth, openInTab: openInTab, setLiveUrl: setLiveUrl, clearLiveUrl: clearLiveUrl, getLiveUrl: function() { return _liveUrl; } };
+  return { init: init, sync: sync, syncNow: syncNow, setMode: setMode, setBreakpointWidth: setBreakpointWidth, openInTab: openInTab, setLiveUrl: setLiveUrl, clearLiveUrl: clearLiveUrl, getLiveUrl: /** Read live url. Returns live url. */ function() { return _liveUrl; } };
 
 })();
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', function(){ CanvasPreview.init(); });
+  document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run CanvasPreview.init. */ function(){ CanvasPreview.init(); });
 } else {
   CanvasPreview.init();
 }

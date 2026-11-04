@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const TemplateNav = (function () {
+const TemplateNav = (/** Initialize the template nav module in its private scope. */ function () {
 
   var SLUG_ALIASES = {
     'sign up': 'signup', 'log in': 'login', 'sign in': 'login',
@@ -24,23 +24,27 @@ const TemplateNav = (function () {
     'dashboard': 'dashboard', 'waitlist': 'waitlist', 'checkout': 'checkout',
   };
 
+  /** Compute pages. Returns the value selected by the condition. */
   function _pages() {
     return (typeof State !== 'undefined' && State.get) ? (State.get('pages') || []) : [];
   }
 
+  /** Read current slug. */
   function getCurrentSlug() {
     const pg = typeof State !== 'undefined' && State.getActivePage && State.getActivePage();
     return (pg && pg.slug) || 'home';
   }
 
+  /** Compute slug to page id map. Returns map. */
   function slugToPageIdMap() {
     const map = {};
-    _pages().forEach(function (p) {
+    _pages().forEach(/** Update map from _pages. */ function (p) {
       if (p && p.slug) map[p.slug] = p.id;
     });
     return map;
   }
 
+  /** Normalize slug. Returns the transformed text. */
   function _normalizeSlug(raw) {
     if (!raw) return '';
     var key = String(raw).toLowerCase().trim();
@@ -48,14 +52,15 @@ const TemplateNav = (function () {
     return key.replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
   }
 
+  /** Resolve page. */
   function resolvePage(slugOrId) {
     if (!slugOrId) return null;
     var pages = _pages();
-    var direct = pages.find(function (p) { return p.id === slugOrId; });
+    var direct = pages.find(/** Match p.id to slug or id. */ function (p) { return p.id === slugOrId; });
     if (direct) return direct;
 
     var normalized = _normalizeSlug(slugOrId);
-    var bySlug = pages.find(function (p) {
+    var bySlug = pages.find(/** Match p.slug to slug or id or match p.slug to normalized. */ function (p) {
       return p.slug === slugOrId || p.slug === normalized;
     });
     if (bySlug) return bySlug;
@@ -67,17 +72,18 @@ const TemplateNav = (function () {
       var r = routes[i];
       if (r.from !== from) continue;
       if (r.to === slugOrId || r.to === normalized || r.match === slugOrId) {
-        var routed = pages.find(function (p) { return p.slug === r.to; });
+        var routed = pages.find(/** Match p.slug to r.to. */ function (p) { return p.slug === r.to; });
         if (routed) return routed;
       }
     }
 
     var nameKey = normalized.replace(/-/g, ' ');
-    return pages.find(function (p) {
+    return pages.find(/** Match to lower case to name key. */ function (p) {
       return (p.name || '').toLowerCase() === nameKey;
     }) || null;
   }
 
+  /** Check whether passthrough html. */
   function _isPassthroughHtml() {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml) {
       return SiteTruth.hasLiveHtml();
@@ -86,8 +92,9 @@ const TemplateNav = (function () {
       && !!State.get('rawPageHtml');
   }
 
+  /** Compute nav pages. Returns a derived array. */
   function _navPages() {
-    return _pages().map(function (p) {
+    return _pages().map(/** Build a result with slug, name. */ function (p) {
       if (!p) return null;
       var slug = p.slug || _normalizeSlug(p.name);
       if (!slug) return null;
@@ -101,7 +108,8 @@ const TemplateNav = (function () {
     if (!key || key.length > 80) return '';
     var pages = _navPages();
     var have = {};
-    pages.forEach(function (p) { have[p.slug] = p; });
+    pages.forEach(/** Update have from pages. */ function (p) { have[p.slug] = p; });
+    /** Compute ok. Returns the value selected by the condition. */
     function ok(slug) { return slug && have[slug] ? slug : ''; }
     if (SLUG_ALIASES[key]) {
       var aliased = ok(SLUG_ALIASES[key]);
@@ -132,6 +140,7 @@ const TemplateNav = (function () {
       '}';
   }
 
+  /** Check whether inject nav. */
   function shouldInjectNav(html) {
     if (html && /data-more-nav\s*=/i.test(html)) return true;
     if (_isPassthroughHtml()) return true;
@@ -513,7 +522,7 @@ const TemplateNav = (function () {
   function composeTailScript(parts) {
     if (!parts) return '';
     var list = Array.isArray(parts) ? parts : [parts];
-    return list.filter(function (p) { return p && String(p).trim(); }).join('\n');
+    return list.filter(/** Reuse p and trim the supplied value. */ function (p) { return p && String(p).trim(); }).join('\n');
   }
 
   /** Blob / open-in-tab: switch pages inside the tab without a parent editor. */
@@ -570,17 +579,19 @@ const TemplateNav = (function () {
     '})();';
   }
 
+  /** Compute strip inline scripts. Returns the transformed text. */
   function _stripInlineScripts(html) {
     if (!html) return html;
     return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
   }
 
+  /** Sanitize template html. Returns doc. */
   function sanitizeTemplateHtml(html) {
     if (!html) return html;
     var doc = html;
     doc = doc.replace(/<base\b[^>]*>/gi, '');
     doc = doc.replace(/\s+on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    doc = doc.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, function (_, attrs, inner) {
+    doc = doc.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, /** Complete doc.replace; run test and slugForLabel. */ function (_, attrs, inner) {
       var cleaned = attrs
         .replace(/\s+href\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\s+target\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
@@ -591,7 +602,7 @@ const TemplateNav = (function () {
       }
       return '<a' + cleaned + ' href="#">' + inner + '</a>';
     });
-    doc = doc.replace(/<form\b([^>]*)>/gi, function (_, attrs) {
+    doc = doc.replace(/<form\b([^>]*)>/gi, /** Complete doc.replace. */ function (_, attrs) {
       var cleaned = attrs
         .replace(/\s+action\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\s+target\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
@@ -600,16 +611,19 @@ const TemplateNav = (function () {
     return doc;
   }
 
+  /** Compute extract head inner. Returns the value selected by the condition. */
   function _extractHeadInner(html) {
     var m = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
     return m ? m[1] : '';
   }
 
+  /** Compute extract body inner. Returns the value selected by the condition. */
   function _extractBodyInner(html) {
     var m = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
     return m ? m[1] : html;
   }
 
+  /** Compute inject script tag. Returns html. */
   function _injectScriptTag(html, script, position) {
     if (!script) return html;
     var tag = '<script>' + script + '<\/script>';
@@ -627,11 +641,13 @@ const TemplateNav = (function () {
     return html;
   }
 
+  /** Compute inject nav script. Returns the result of prepareEditorIframeHtml. */
   function injectNavScript(html) {
     if (!html) return html;
     return prepareEditorIframeHtml(html, '');
   }
 
+  /** Prepare passthrough html. Returns the result of prepareEditorIframeHtml. */
   function preparePassthroughHtml(html) {
     if (!html) return html;
     return prepareEditorIframeHtml(html, '');
@@ -673,7 +689,7 @@ const TemplateNav = (function () {
     if (pageOrSlug && typeof pageOrSlug === 'object') {
       page = pageOrSlug;
     } else if (pageOrSlug) {
-      page = pages.find(function (p) {
+      page = pages.find(/** Reuse p and match p.slug to page or slug or match p.id to page or slug. */ function (p) {
         return p && (p.slug === pageOrSlug || p.id === pageOrSlug);
       }) || null;
     } else {
@@ -694,7 +710,7 @@ const TemplateNav = (function () {
 
     var bundle = State.get('templateBundlePages') || [];
     if (!bundle.length) return '';
-    var bp = bundle.find(function (b) { return b && b.slug === page.slug; });
+    var bp = bundle.find(/** Reuse b and match b.slug to page.slug. */ function (b) { return b && b.slug === page.slug; });
     return (bp && bp.html) || '';
   }
 
@@ -714,6 +730,7 @@ const TemplateNav = (function () {
     if (hit) State.set('templateBundlePages', bundle);
   }
 
+  /** Collect page data. Returns page data. */
   function collectPageData() {
     if (typeof State !== 'undefined' && typeof State._flushActivePage === 'function') {
       State._flushActivePage();
@@ -724,7 +741,7 @@ const TemplateNav = (function () {
     var pageData = [];
     var activeId = (typeof State.getActivePageId === 'function') ? State.getActivePageId() : null;
 
-    pages.forEach(function (p, i) {
+    pages.forEach(/** Update html, clean from pages. */ function (p, i) {
       if (!p) return;
       var html = '';
       if (typeof SiteTruth !== 'undefined' && SiteTruth.getLiveHtml) {
@@ -735,7 +752,7 @@ const TemplateNav = (function () {
         html = p.rawPageHtml;
       }
       if (!html && p.slug) {
-        var bp = bundlePages.find(function (b) { return b && b.slug === p.slug; });
+        var bp = bundlePages.find(/** Reuse b and match b.slug to p.slug. */ function (b) { return b && b.slug === p.slug; });
         if (bp) html = bp.html;
       }
       if (!html && bundlePages[i]) html = bundlePages[i].html;
@@ -757,7 +774,7 @@ const TemplateNav = (function () {
     });
 
     if (!pageData.length && bundlePages.length) {
-      bundlePages.forEach(function (bp, i) {
+      bundlePages.forEach(/** Apply sanitizeTemplateHtml to this entry. */ function (bp, i) {
         if (!bp || !bp.html) return;
         pageData.push({
           slug: bp.slug || ('page-' + i),
@@ -784,7 +801,7 @@ const TemplateNav = (function () {
         _extractBodyInner(single) + '</div><script>' + script + '<\/script></body></html>';
     }
     var currentSlug = getCurrentSlug();
-    var initial = pageData.find(function (p) { return p.slug === currentSlug; }) || pageData[0];
+    var initial = pageData.find(/** Match p.slug to current slug. */ function (p) { return p.slug === currentSlug; }) || pageData[0];
     var routes = State.get('templateNavigation') || [];
     var script = buildStandaloneNavScript(pageData, routes, initial.slug);
     return '<!DOCTYPE html><html lang="en"><head>' + _extractHeadInner(initial.html) +
@@ -792,6 +809,7 @@ const TemplateNav = (function () {
       _extractBodyInner(initial.html) + '</div><script>' + script + '<\/script></body></html>';
   }
 
+  /** Compute navigate to slug. */
   function navigateToSlug(slug) {
     if (!slug || typeof State === 'undefined' || !State.switchPage) return false;
     const pg = resolvePage(slug);
@@ -816,10 +834,11 @@ const TemplateNav = (function () {
     return true;
   }
 
+  /** Compute navigate to page id. */
   function navigateToPageId(pageId) {
     if (!pageId || typeof State === 'undefined' || !State.switchPage) return false;
     if (navigateToSlug(pageId)) return true;
-    const pg = _pages().find(function (p) { return p.id === pageId; });
+    const pg = _pages().find(/** Match p.id to page id. */ function (p) { return p.id === pageId; });
     if (!pg) return false;
     if (typeof State._flushActivePage === 'function') State._flushActivePage();
     State.switchPage(pg.id);
@@ -832,10 +851,11 @@ const TemplateNav = (function () {
     return true;
   }
 
+  /** Initialize message listener. */
   function initMessageListener() {
     if (initMessageListener._done) return;
     initMessageListener._done = true;
-    window.addEventListener('message', function (e) {
+    window.addEventListener('message', /** Handle message for window; run navigateToSlug and navigateToPageId. */ function (e) {
       if (!e.data || typeof e.data !== 'object') return;
       if (e.data.type === 'lcr:navigate-slug' && e.data.slug) {
         navigateToSlug(e.data.slug);

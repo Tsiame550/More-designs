@@ -7,7 +7,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const requests = [], pending = [], exportedFiles = new Map();
 let hold = true, fail = false, active = 0, maximum = 0, stored;
-const server = http.createServer(async (req, res) => {
+const server = http.createServer(/** Complete http.createServer; run URL and res.setHeader. Accesses filesystem data and writes the HTTP response. */ async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('Access-Control-Allow-Origin', '*');res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.end(); return; }
@@ -17,7 +17,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT') {
       let bytes = '';for await (const chunk of req) bytes += chunk;
       const body = JSON.parse(bytes);requests.push(body);active++;maximum = Math.max(maximum, active);
-      const finish = () => { active--;if (fail) res.statusCode = 503;else stored = body;res.end('{}'); };
+      const finish = /** Compute finish. Writes the HTTP response. */ () => { active--;if (fail) res.statusCode = 503;else stored = body;res.end('{}'); };
       if (hold) pending.push(finish);else finish();return;
     }
     res.end(JSON.stringify({file:(url.pathname === '/files/codebridge-test' && stored) || {name:'Save test',data:{product:'codebridge',html:'<h1>Start</h1>',css:'',js:'',settings:{autoRun:false}}}}));return;
@@ -28,26 +28,28 @@ const server = http.createServer(async (req, res) => {
   }
   res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,user:{id:'test',name:'Tester'},colors:[],fonts:[],assets:[]}));
 });
-async function until(check) { for (let i = 0; i < 200; i++) { if (check()) return;await new Promise(resolve => setTimeout(resolve, 20)); }throw new Error('Timed out waiting for save request'); }
-(async () => {
+/** Compute until. */
+async function until(check) { for (let i = 0; i < 200; i++) { if (check()) return;await new Promise(/** Connect completion and rejection for the until promise. */ resolve => setTimeout(resolve, 20)); }throw new Error('Timed out waiting for save request'); }
+(/** Initialize the test codebridge save module in its private scope. Accesses filesystem data. */ async () => {
   let browser;
-  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  await new Promise(/** Connect completion and rejection for the test codebridge save promise. */ resolve => server.listen(0,'127.0.0.1',resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
   try {
     browser = await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
     const context = await browser.newContext();
-    await context.addInitScript(() => { try { if (!localStorage.getItem('more_api_token')) localStorage.setItem('more_api_token','save-test'); } catch (_) {} });
-    await context.route('**/*', route => {
+    await context.addInitScript(/** Complete context.addInitScript; run localStorage.getItem and localStorage.setItem. Updates browser storage. */ () => { try { if (!localStorage.getItem('more_api_token')) localStorage.setItem('more_api_token','save-test'); } catch (_) {} });
+    await context.route('**/*', /** Complete context.route; compute abort. Performs a network request. */ route => {
       const url = new URL(route.request().url());
       if (url.hostname === 'localhost' && url.port === '3001') return route.continue({url:origin+url.pathname+url.search});
       if (url.origin === origin || ['data:','blob:','about:'].includes(url.protocol)) return route.continue();return route.abort();
     });
     const page = await context.newPage();page.setDefaultTimeout(10000);
-    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const errors=[];page.on('pageerror',/** Handle pageerror for page. */ e=>errors.push(e.message));
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
     if(process.env.CODEBRIDGE_PROJECT_ONLY){
       hold=false;fail=false;await page.locator('#btn-files').click();
+      /** Create kind and name and text. */
       async function create(kind,name,text){await page.locator('#project-path').fill(name);await page.locator('#project-new-'+kind).click();assert.equal(await page.locator('#project-file-status').textContent(),'');if(text!==undefined)await page.locator('.ce.is-active .ce-input').fill(text);}
       await create('folder','assets');
       await create('file','assets/theme.css','h1 { color: rgb(12, 34, 56); }');
@@ -57,9 +59,9 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       await create('page','pages/about.html','<!doctype html><html><head><link rel="stylesheet" href="../assets/theme.css"></head><body><h1>About our studio</h1><p id="status">Waiting</p><img alt="Project icon" src="../assets/icon.svg"><a href="../index.html">Home</a><script src="../assets/about.js"></script></body></html>');
       await page.locator('#btn-run').click();
       const frame=page.frameLocator('#preview-frame');await frame.getByRole('heading',{name:'About our studio'}).waitFor();await frame.getByText('JavaScript connected').waitFor();
-      assert.equal(await frame.locator('h1').evaluate(n=>getComputedStyle(n).color),'rgb(12, 34, 56)');
+      assert.equal(await frame.locator('h1').evaluate(/** Complete frame.locator.evaluate; select get computed style.color. */ n=>getComputedStyle(n).color),'rgb(12, 34, 56)');
       assert.match(await frame.locator('img').getAttribute('src'),/^data:image\/svg/);
-      assert.equal(await frame.locator('body').evaluate(async()=> (await (await fetch('../assets/data.json')).json()).message),'Local JSON connected');
+      assert.equal(await frame.locator('body').evaluate(/** Complete frame.locator.evaluate; select message. Performs a network request. */ async()=> (await (await fetch('../assets/data.json')).json()).message),'Local JSON connected');
       await create('file','modules/math.js','export const value=42;');
       await create('file','modules/page.js','import {value} from "./math.js"; document.querySelector("#module-title").textContent="Module value: "+value;');
       await create('page','modules.html','<!doctype html><html><body><h1 id="module-title">Waiting</h1><script type="module" src="./modules/page.js"></script></body></html>');
@@ -77,44 +79,45 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       await page.getByRole('button',{name:'Folder modules',exact:true}).click();await page.locator('#project-path').fill('code');await page.locator('#project-rename').click();assert.equal(await page.locator('#project-file-status').textContent(),'');
       await page.locator('#preview-page').selectOption('modules.html');await frame.getByRole('heading',{name:'Module value: 42'}).waitFor();
       await page.locator('#tools-menu summary').click();await page.locator('#btn-project-terminal').click();
+      /** Compute command. */
       async function command(value){await page.locator('#terminal-input').fill(value);await page.locator('#terminal-input').press('Enter');}
       await command('mkdir notes');await command('touch notes/readme.txt');await page.getByRole('button',{name:'Open notes/readme.txt',exact:true}).waitFor();await command('ls notes');assert.match(await page.locator('#terminal-output').textContent(),/readme.txt/);await command('mv notes/readme.txt notes/info.txt');await page.getByRole('button',{name:'Open notes/info.txt',exact:true}).waitFor();await command('rm notes/info.txt');assert.equal(await page.getByRole('button',{name:'Open notes/info.txt',exact:true}).count(),0);await command('npm install');assert.match(await page.locator('#terminal-output').textContent(),/separate runtime/);await page.locator('#terminal-close').click();
-      await page.keyboard.press('Control+s');await page.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.ok(stored.data.files['about.html']);assert.ok(stored.data.files['static/about.js']);assert.ok(stored.data.folders.includes('notes'));
+      await page.keyboard.press('Control+s');await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ ()=>document.getElementById('save-status').textContent==='Saved');assert.ok(stored.data.files['about.html']);assert.ok(stored.data.files['static/about.js']);assert.ok(stored.data.folders.includes('notes'));
       await page.reload();await page.getByRole('button',{name:'Open about.html',exact:true}).waitFor();await page.getByRole('button',{name:'Open about.html',exact:true}).click();await page.locator('#btn-run').click();await frame.getByText('JavaScript connected').waitFor();
       await page.locator('#btn-export').click();const downloadEvent=page.waitForEvent('download');await page.locator('[data-export=zip]').click();const download=await downloadEvent,bytes=fs.readFileSync(await download.path());let offset=0;
       while(offset+30<=bytes.length&&bytes.readUInt32LE(offset)===0x04034b50){const size=bytes.readUInt32LE(offset+18),nameLength=bytes.readUInt16LE(offset+26),extraLength=bytes.readUInt16LE(offset+28),start=offset+30+nameLength+extraLength,name=bytes.subarray(offset+30,offset+30+nameLength).toString();exportedFiles.set(name,bytes.subarray(start,start+size).toString());offset=start+size;}
       assert.ok(exportedFiles.has('about.html'));assert.ok(exportedFiles.has('static/about.js'));assert.match(exportedFiles.get('index.html'),/href="about.html"/);
-      const exported=await context.newPage();await exported.goto(origin+'/exported/index.html');await exported.getByRole('link',{name:'About us'}).click();await exported.getByText('JavaScript connected').waitFor();assert.equal(await exported.locator('h1').evaluate(n=>getComputedStyle(n).color),'rgb(12, 34, 56)');await exported.goto(origin+'/exported/modules.html');await exported.getByRole('heading',{name:'Module value: 42'}).waitFor();await exported.close();
-      assert.deepEqual(errors.filter(message=>!message.includes('Additional file error')),[]);console.log('Codebridge projects: manual files/folders/pages, relative CSS/JS/SVG/JSON, navigation, rename, project terminal, saving/reopening and working ZIP export passed');return;
+      const exported=await context.newPage();await exported.goto(origin+'/exported/index.html');await exported.getByRole('link',{name:'About us'}).click();await exported.getByText('JavaScript connected').waitFor();assert.equal(await exported.locator('h1').evaluate(/** Complete exported.locator.evaluate; select get computed style.color. */ n=>getComputedStyle(n).color),'rgb(12, 34, 56)');await exported.goto(origin+'/exported/modules.html');await exported.getByRole('heading',{name:'Module value: 42'}).waitFor();await exported.close();
+      assert.deepEqual(errors.filter(/** Exclude message.includes. */ message=>!message.includes('Additional file error')),[]);console.log('Codebridge projects: manual files/folders/pages, relative CSS/JS/SVG/JSON, navigation, rename, project terminal, saving/reopening and working ZIP export passed');return;
     }
     if(process.env.CODEBRIDGE_UI_ONLY){
       const tools=page.locator('#tools-menu');
       if(process.env.CODEBRIDGE_SCREENSHOT)await page.screenshot({path:process.env.CODEBRIDGE_SCREENSHOT});
-      assert.equal(await page.locator('#dock').evaluate(n=>n.classList.contains('is-collapsed')),true);
+      assert.equal(await page.locator('#dock').evaluate(/** Complete page.locator.evaluate; check whether. */ n=>n.classList.contains('is-collapsed')),true);
       assert.equal(await page.locator('#spine-cb-bar').isVisible(),false);
       assert.equal(await page.locator('#btn-find').isVisible(),false);
       assert.equal(await page.locator('#btn-template').isVisible(),true);assert.equal(await page.locator('#btn-run').isVisible(),true);assert.equal(await page.locator('#btn-export').isVisible(),true);
-      await tools.locator('summary').click();await page.locator('#btn-find').click();assert.equal(await page.locator('#findbar').isVisible(),true);assert.equal(await tools.evaluate(n=>n.open),false);await page.locator('#find-close').click();
+      await tools.locator('summary').click();await page.locator('#btn-find').click();assert.equal(await page.locator('#findbar').isVisible(),true);assert.equal(await tools.evaluate(/** Complete tools.evaluate; select n.open. */ n=>n.open),false);await page.locator('#find-close').click();
       await tools.locator('summary').click();await page.locator('#btn-brand-tools').click();assert.equal(await page.locator('#spine-cb-bar').isVisible(),true);
       await tools.locator('summary').click();await page.locator('#btn-brand-tools').click();assert.equal(await page.locator('#spine-cb-bar').isVisible(),false);
       await tools.locator('summary').click();await page.locator('[data-workspace-view=code]').click();assert.equal(await page.locator('.preview-col').isVisible(),false);assert.equal(await page.locator('.editor-col').isVisible(),true);
       await page.locator('#btn-return-split').click();assert.equal(await page.locator('.preview-col').isVisible(),true);
       await tools.locator('summary').click();await page.locator('[data-workspace-view=preview]').click();assert.equal(await page.locator('.editor-col').isVisible(),false);await page.locator('#btn-return-split').click();
-      await tools.locator('summary').click();await page.keyboard.press('Escape');assert.equal(await tools.evaluate(n=>n.open),false);
+      await tools.locator('summary').click();await page.keyboard.press('Escape');assert.equal(await tools.evaluate(/** Complete tools.evaluate; select n.open. */ n=>n.open),false);
       await tools.locator('summary').click();await page.locator('#btn-runtime-settings').click();assert.equal(await page.locator('#libs-pane').isVisible(),true);await page.locator('.filetab[data-lang=html]').click();
       await page.locator('#tab-console').click();assert.equal(await page.locator('#btn-clear-console').isVisible(),true);assert.equal(await page.locator('#btn-dock-toggle').getAttribute('aria-expanded'),'true');
       await page.locator('#tab-problems').click();assert.equal(await page.locator('#btn-clear-console').isVisible(),false);await page.locator('#btn-dock-toggle').click();assert.equal(await page.locator('#btn-dock-toggle').getAttribute('aria-expanded'),'false');
-      await page.locator('.filetab[data-lang=js]').click();await page.locator('.ce-input').nth(2).fill('function broken( {');await page.waitForFunction(()=>!document.getElementById('dock').classList.contains('is-collapsed'));assert.notEqual(await page.locator('#status-errors').textContent(),'0 errors');
-      await page.locator('.ce-input').nth(2).fill('throw new Error("Preview test error");');await page.waitForFunction(()=>document.getElementById('status-errors').textContent==='0 errors');
-      await tools.locator('summary').click();await page.locator('[data-workspace-view=preview]').click();await page.locator('#btn-run').click();await page.waitForFunction(()=>document.body.dataset.workspaceView==='split');assert.equal(await page.locator('#dock').evaluate(n=>n.classList.contains('is-collapsed')),false);
+      await page.locator('.filetab[data-lang=js]').click();await page.locator('.ce-input').nth(2).fill('function broken( {');await page.waitForFunction(/** Complete page.waitForFunction; exclude document.get element by id.class list.contains. */ ()=>!document.getElementById('dock').classList.contains('is-collapsed'));assert.notEqual(await page.locator('#status-errors').textContent(),'0 errors');
+      await page.locator('.ce-input').nth(2).fill('throw new Error("Preview test error");');await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against 0 errors. */ ()=>document.getElementById('status-errors').textContent==='0 errors');
+      await tools.locator('summary').click();await page.locator('[data-workspace-view=preview]').click();await page.locator('#btn-run').click();await page.waitForFunction(/** Complete page.waitForFunction; check document.body.dataset.workspace view against split. */ ()=>document.body.dataset.workspaceView==='split');assert.equal(await page.locator('#dock').evaluate(/** Complete page.locator.evaluate; check whether. */ n=>n.classList.contains('is-collapsed')),false);
       assert.equal(await page.getByRole('button',{name:'Phone',exact:true}).count(),1);await page.getByRole('button',{name:'Phone',exact:true}).click();
       await page.setViewportSize({width:390,height:844});await tools.locator('summary').click();assert.equal(await page.locator('#btn-find').isVisible(),true);await page.keyboard.press('Escape');
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),JSON.stringify(await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).filter(n=>{const r=n.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).slice(0,10).map(n=>({id:n.id,class:n.className,right:n.getBoundingClientRect().right})))));
-      assert.deepEqual(errors.filter(message=>!message.includes('Preview test error')),[]);
+      assert.ok(await page.evaluate(/** Complete page.evaluate. */ ()=>document.documentElement.scrollWidth<=innerWidth+1),JSON.stringify(await page.evaluate(/** Complete page.evaluate; transform the collection into result values. */ ()=>Array.from(document.querySelectorAll('body *')).filter(/** Complete Array.from.filter; run n.getBoundingClientRect. */ n=>{const r=n.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).slice(0,10).map(/** Build a result with id, class, right. */ n=>({id:n.id,class:n.className,right:n.getBoundingClientRect().right})))));
+      assert.deepEqual(errors.filter(/** Exclude message.includes. */ message=>!message.includes('Preview test error')),[]);
       console.log('Codebridge simplicity: contextual tools, optional palettes, focus views, compact diagnostics, visible errors, menu keyboard access and mobile layout passed');return;
     }
     if(process.env.CODEBRIDGE_DRAFTS_ONLY){
-      const draftKeys=target=>target.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('more.codebridge.draft.v1:')));
+      const draftKeys=/** Compute draft keys. Returns the result of target.evaluate. */ target=>target.evaluate(/** Complete target.evaluate; keep matching collection entries. */ ()=>Object.keys(localStorage).filter(/** Compute starts with. */ key=>key.startsWith('more.codebridge.draft.v1:')));
       hold=false;fail=true;
       await page.locator('#btn-files').click();await page.locator('#project-path').fill('recovered.txt');await page.locator('#project-new-file').click();await page.locator('.ce.is-active .ce-input').fill('Recovered extra file');await page.locator('.filetab[data-lang=html]').click();
       await editor.fill('<h1>Recovered local work</h1>');
@@ -128,45 +131,45 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       const restored=await context.newPage();await restored.goto(origin+'/codebridge.html#file=codebridge-test');
       await restored.locator('#draft-recovery').waitFor({state:'visible'});
       assert.match(await restored.locator('#draft-recovery-text').textContent(),/cloud version has changed/);
-      assert.ok(await restored.locator('#main').evaluate(n=>n.getBoundingClientRect().bottom<=innerHeight+1),'recovery banner leaves the workspace inside the viewport');
-      await restored.setViewportSize({width:390,height:844});await restored.waitForFunction(()=>document.getElementById('main').getBoundingClientRect().bottom<=innerHeight+1);await restored.setViewportSize({width:1280,height:720});
+      assert.ok(await restored.locator('#main').evaluate(/** Complete restored.locator.evaluate; run n.getBoundingClientRect. */ n=>n.getBoundingClientRect().bottom<=innerHeight+1),'recovery banner leaves the workspace inside the viewport');
+      await restored.setViewportSize({width:390,height:844});await restored.waitForFunction(/** Complete restored.waitForFunction; run document.getElementById.getBoundingClientRect and document.getElementById. */ ()=>document.getElementById('main').getBoundingClientRect().bottom<=innerHeight+1);await restored.setViewportSize({width:1280,height:720});
 
       assert.equal(await restored.locator('.ce-input').first().inputValue(),'<h1>Cloud changed</h1>');
       const requestCount=requests.length;
       const other=await context.newPage();await other.goto(origin+'/codebridge.html#file=other-project');await other.locator('.ce-input').first().waitFor();assert.equal(await other.locator('#draft-recovery').isVisible(),false);await other.close();
-      await restored.evaluate(()=>localStorage.setItem('more_api_token','another-user'));
+      await restored.evaluate(/** Complete restored.evaluate; set item. Updates browser storage. */ ()=>localStorage.setItem('more_api_token','another-user'));
       const account=await context.newPage();await account.goto(origin+'/codebridge.html#file=codebridge-test');await account.locator('.ce-input').first().waitFor();assert.equal(await account.locator('#draft-recovery').isVisible(),false);await account.close();
-      await restored.evaluate(()=>localStorage.setItem('more_api_token','save-test'));assert.equal(requests.length,requestCount,'loading a draft never saves automatically');
+      await restored.evaluate(/** Complete restored.evaluate; set item. Updates browser storage. */ ()=>localStorage.setItem('more_api_token','save-test'));assert.equal(requests.length,requestCount,'loading a draft never saves automatically');
       await restored.locator('#btn-restore-draft').click();await restored.keyboard.press('Control+s');await restored.locator('#btn-retry-save').waitFor({state:'visible'});
       assert.equal(await restored.locator('.ce-input').first().inputValue(),'<h1>Recovered local work</h1>');assert.equal(await restored.locator('.ce-input').nth(1).inputValue(),'body { color: #123456; }');assert.equal(await restored.locator('#doc-title').inputValue(),'Local title');
       assert.equal(await restored.locator('.ce-input').nth(2).inputValue(),'console.log("Recovered draft");');assert.equal(await restored.locator('.ce-input').nth(3).inputValue(),'<meta name="description" content="Local draft">');
       assert.ok((await draftKeys(restored)).length>=2,'source and restored backup survive failed saving');
-      fail=false;await restored.locator('#btn-retry-save').click();await restored.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal((await draftKeys(restored)).length,0);assert.equal(stored.data.html,'<h1>Recovered local work</h1>');assert.equal(stored.data.files['recovered.txt'],'Recovered extra file');
+      fail=false;await restored.locator('#btn-retry-save').click();await restored.waitForFunction(/** Complete restored.waitForFunction; check document.get element by id.text content against Saved. */ ()=>document.getElementById('save-status').textContent==='Saved');assert.equal((await draftKeys(restored)).length,0);assert.equal(stored.data.html,'<h1>Recovered local work</h1>');assert.equal(stored.data.files['recovered.txt'],'Recovered extra file');
       await restored.reload();await restored.locator('.ce-input').first().waitFor();assert.equal(await restored.locator('#draft-recovery').isVisible(),false);
       fail=true;await restored.locator('.ce-input').first().fill('<h1>Discard this draft</h1>');await restored.keyboard.press('Control+s');await restored.locator('#btn-retry-save').waitFor({state:'visible'});await restored.close();
       const discard=await context.newPage();await discard.goto(origin+'/codebridge.html#file=codebridge-test');await discard.locator('#draft-recovery').waitFor({state:'visible'});const beforeDiscard=requests.length;
       await discard.locator('#btn-discard-draft').click();assert.equal(await discard.locator('.ce-input').first().inputValue(),'<h1>Recovered local work</h1>');assert.equal(requests.length,beforeDiscard);assert.equal((await draftKeys(discard)).length,0);
-      await discard.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.startsWith('more.codebridge.draft.v1:'))throw new DOMException('Full','QuotaExceededError');return set.call(this,key,value);};});
+      await discard.evaluate(/** Complete discard.evaluate. */ ()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=/** Compute storage.prototype.set item. Returns the result of set.call. */ function(key,value){if(key.startsWith('more.codebridge.draft.v1:'))throw new DOMException('Full','QuotaExceededError');return set.call(this,key,value);};});
       await discard.locator('.ce-input').first().fill('<h1>Still editable</h1>');await discard.keyboard.press('Control+s');await discard.locator('#btn-retry-save').waitFor({state:'visible'});assert.equal(await discard.locator('#draft-local-status').textContent(),'Local backup unavailable');assert.equal(await discard.locator('.ce-input').first().inputValue(),'<h1>Still editable</h1>');
       console.log('Codebridge drafts: explicit recovery, changed cloud, account/project isolation, all code panes, failed-save retention, acknowledged cleanup, discard and storage failure passed');return;
     }
-    await editor.fill('<h1>Alpha</h1>');await page.keyboard.press('Control+s');await until(()=>requests.length===1);
+    await editor.fill('<h1>Alpha</h1>');await page.keyboard.press('Control+s');await until(/** Complete until; check requests.length against 1. */ ()=>requests.length===1);
     await editor.fill('<h1>Beta</h1>');await page.locator('#doc-title').fill('Latest title');await page.locator('#doc-title').press('Tab');
     assert.equal(requests.length,1);assert.equal(await status.textContent(),'Saving…');
-    const leaving=()=>page.evaluate(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;});
+    const leaving=/** Compute leaving. Returns the result of page.evaluate. */ ()=>page.evaluate(/** Complete page.evaluate; select event.default prevented. */ ()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;});
     assert.equal(await leaving(),true);
-    pending.shift()();await until(()=>requests.length===2);
+    pending.shift()();await until(/** Complete until; check requests.length against 2. */ ()=>requests.length===2);
     assert.equal(requests[0].data.html,'<h1>Alpha</h1>');assert.equal(requests[1].data.html,'<h1>Beta</h1>');assert.equal(requests[1].name,'Latest title');assert.equal(maximum,1);
-    assert.equal(await status.textContent(),'Saving…');pending.shift()();await page.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal(await leaving(),false);
+    assert.equal(await status.textContent(),'Saving…');pending.shift()();await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ ()=>document.getElementById('save-status').textContent==='Saved');assert.equal(await leaving(),false);
     hold=false;fail=true;
     await editor.fill('<h1>Gamma</h1>');await page.keyboard.press('Control+s');await page.locator('#btn-retry-save').waitFor({state:'visible'});
     assert.equal(await editor.inputValue(),'<h1>Gamma</h1>');assert.equal(stored.data.html,'<h1>Beta</h1>');assert.equal(await leaving(),true);
-    fail=false;await page.locator('#btn-retry-save').click();await page.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal(stored.data.html,'<h1>Gamma</h1>');
+    fail=false;await page.locator('#btn-retry-save').click();await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ ()=>document.getElementById('save-status').textContent==='Saved');assert.equal(stored.data.html,'<h1>Gamma</h1>');
     fail=true;await editor.fill('<h1>Delta</h1>');await page.keyboard.press('Control+s');await page.locator('#btn-retry-save').waitFor({state:'visible'});
-    fail=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForFunction(()=>document.getElementById('save-status').textContent==='Saved');assert.equal(stored.data.html,'<h1>Delta</h1>');
+    fail=false;await page.evaluate(/** Complete page.evaluate; dispatch event. */ ()=>window.dispatchEvent(new Event('online')));await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ ()=>document.getElementById('save-status').textContent==='Saved');assert.equal(stored.data.html,'<h1>Delta</h1>');
     fail=true;await editor.fill('<h1>Keep me</h1>');await page.locator('#btn-back').click();await page.locator('#btn-retry-save').waitFor({state:'visible'});assert.ok(page.url().includes('codebridge.html'));
-    fail=false;hold=true;await page.locator('#btn-back').click();await until(()=>pending.length===1);assert.ok(page.url().includes('codebridge.html'));assert.equal(requests.at(-1).data.html,'<h1>Keep me</h1>');
+    fail=false;hold=true;await page.locator('#btn-back').click();await until(/** Complete until; check pending.length against 1. */ ()=>pending.length===1);assert.ok(page.url().includes('codebridge.html'));assert.equal(requests.at(-1).data.html,'<h1>Keep me</h1>');
     assert.deepEqual(errors,[]);pending.shift()();await page.waitForURL('**/dashboard.html#codebridge');assert.equal(stored.data.html,'<h1>Keep me</h1>');
     console.log('Codebridge saves: serialized edits, latest title/code, truthful status, failed save retry, reconnect, unsaved guard and save-before-navigation passed');
-  } finally { if(browser) await browser.close();await new Promise(resolve=>server.close(resolve)); }
-})().catch(error=>{console.error(error);process.exitCode=1;});
+  } finally { if(browser) await browser.close();await new Promise(/** Connect completion and rejection for the test codebridge save promise. */ resolve=>server.close(resolve)); }
+})().catch(/** Handle a rejected test codebridge save operation. */ error=>{console.error(error);process.exitCode=1;});

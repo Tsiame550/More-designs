@@ -9,35 +9,37 @@ const fs = require('fs');
 const path = require('path');
 const { getProductionTemplates } = require('../src/data/production-template-kit');
 
+/** Load template nav. Returns template nav from context. Accesses filesystem data. */
 function loadTemplateNav(bundle) {
   const context = {
     console: console,
-    document: { readyState: 'complete', addEventListener() {} },
+    document: { readyState: 'complete', /** Add event listener. */ addEventListener() {} },
   };
   context.window = context;
-  context.window.addEventListener = function () {};
+  context.window.addEventListener = /** Compute context.window.add event listener. */ function () {};
   context.State = {
-    get(k) {
+    /** Read k. */ get(k) {
       if (k === 'templateNavigation') return bundle.navigation || [];
       if (k === 'rawPageHtml') return bundle.pages[0].html;
       if (k === 'rawPageHtmlDirty') return false;
       if (k === 'templateBundlePages') return bundle.pages;
       if (k === 'pages') {
-        return bundle.pages.map(function (p, i) {
+        return bundle.pages.map(/** Build a result with id, slug, name, rawPageHtml. */ function (p, i) {
           return { id: 'p' + i, slug: p.slug, name: p.name, rawPageHtml: p.html };
         });
       }
       return null;
     },
-    getActivePage() { return { slug: 'home' }; },
-    getActivePageId() { return 'p0'; },
-    _flushActivePage() {},
+    /** Read active page. Returns an object containing slug. */ getActivePage() { return { slug: 'home' }; },
+    /** Read active page id. */ getActivePageId() { return 'p0'; },
+    /** Flush active page. */ _flushActivePage() {},
   };
   const src = fs.readFileSync(path.join(__dirname, '../js/template-nav.js'), 'utf8');
   vm.runInNewContext(src + '\n;this.TemplateNav = TemplateNav;', context);
   return context.TemplateNav;
 }
 
+/** Run this module’s main workflow. */
 async function main() {
   const templates = getProductionTemplates();
   const tpl = templates[0];
@@ -48,7 +50,7 @@ async function main() {
   assert(html.includes('id="sv-page-root"'), 'open-tab html has page root');
   assert(html.includes('data-more-nav'), 'open-tab html retains nav attrs');
 
-  const pricingPage = bundle.pages.find(function (p) { return p.slug === 'pricing'; });
+  const pricingPage = bundle.pages.find(/** Check p.slug against pricing. */ function (p) { return p.slug === 'pricing'; });
   assert(pricingPage, tpl.name + ' has pricing page');
 
   let playwright;
@@ -78,7 +80,7 @@ async function main() {
     assert(pricingNav, 'pricing nav link in open-tab page');
 
     await pricingNav.click();
-    await page.waitForFunction(function () {
+    await page.waitForFunction(/** Complete page.waitForFunction; check document.title.index of against 0. */ function () {
       return document.title.indexOf('Pricing') >= 0;
     }, { timeout: 3000 });
 
@@ -103,7 +105,7 @@ async function main() {
   console.log('test-ship-loop-nav: ok (' + tpl.name + ')');
 }
 
-main().catch(function (err) {
+main().catch(/** Handle a rejected test ship loop nav operation; run process.exit. */ function (err) {
   console.error('test-ship-loop-nav: FAIL —', err.message);
   process.exit(1);
 });

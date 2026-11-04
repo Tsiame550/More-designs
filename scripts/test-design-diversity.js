@@ -6,17 +6,17 @@ const path = require('path');
 const store = new Map();
 const sandbox = {
   console, setTimeout, clearTimeout, AbortController, AbortSignal,
-  sessionStorage: { getItem: k => store.get(k) || null, setItem: (k, v) => store.set(k, v) },
-  localStorage: { getItem: () => null },
-  fetch: async url => ({
+  sessionStorage: { getItem: /** Read item. */ k => store.get(k) || null, setItem: /** Set item. Returns the result of store.set. */ (k, v) => store.set(k, v) },
+  localStorage: { getItem: /** Read item. */ () => null },
+  fetch: /** Fetch url. Returns an object containing ok, status, json. */ async url => ({
     ok: !url.includes('/image'), status: url.includes('/image') ? 429 : 200,
-    json: async () => url.includes('/image') ? { error: 'Test: no image service', code: 'AI_QUOTA' } : { text: '{}' },
+    json: /** Compute json. Returns the value selected by the condition. */ async () => url.includes('/image') ? { error: 'Test: no image service', code: 'AI_QUOTA' } : { text: '{}' },
   }),
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/ai-design.js'), 'utf8'), sandbox);
 const ai = sandbox.AIDesign;
-(async () => {
+(/** Initialize the test design diversity module in its private scope. */ async () => {
   for (const mode of ['fresh', 'safe', 'experimental']) {
     let prior = [];
     const layouts = [];
@@ -27,7 +27,7 @@ const ai = sandbox.AIDesign;
       });
       const elements = proposal.pages[0].elements;
       const dna = ai.dnaFromElements(elements);
-      const geometry = JSON.stringify(elements.map(el => [el.type, el.label, el.x, el.y, el.width, el.height]));
+      const geometry = JSON.stringify(elements.map(/** Build a result tuple. */ el => [el.type, el.label, el.x, el.y, el.width, el.height]));
       assert.ok(!geometries.slice(-3).includes(geometry), 'recent geometry must change independently of copy or photos');
       assert.ok(!layouts.slice(mode === 'safe' ? -2 : -3).includes(proposal._redesignLayout), 'recent composition repeated at attempt ' + i + ' in ' + mode);
       if (prior.length) assert.ok(ai.dnaSimilarity(dna, ai.dnaFromElements(prior)) < ai.exploreThreshold(mode), 'built geometry passes similarity gate');
@@ -44,4 +44,4 @@ const ai = sandbox.AIDesign;
     });
     assert.ok(!layouts.slice(mode === 'safe' ? -2 : -3).includes(continued._redesignLayout), 'saved history survives a reset attempt counter');
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(/** Handle a rejected test design diversity operation. */ error => { console.error(error); process.exitCode = 1; });

@@ -1,7 +1,8 @@
 /* Canvas-first Webworks shell. Relocate live controls; keep editor IDs and handlers. */
-(function () {
+(/** Initialize the webworks shell module in its private scope. */ function () {
   'use strict';
-  const $ = id => document.getElementById(id);
+  const $ = /** Find the DOM element matching the supplied selector. Returns the result of document.getElementById. */ id => document.getElementById(id);
+  /** Compute icon. */
   function icon(name) {
     const paths = {
       home: '<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>',
@@ -10,16 +11,20 @@
     };
     return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' + paths[name] + '</svg>';
   }
+  /** Create tag and class name and html. Returns node. */
   function make(tag, className, html) {
     const node = document.createElement(tag); node.className = className;
     if (html) node.innerHTML = html;
     return node;
   }
+  /** Move id and parent. Returns node. */
   function move(id, parent) { const node = $(id); if (node) parent.appendChild(node); return node; }
+  /** Compute disclosure. Returns node. */
   function disclosure(label, id) {
     const node = make('details', 'ww-disclosure', '<summary>' + label + '</summary><div class="ww-popover"></div>');
     node.id = id; return node;
   }
+  /** Mount the supplied value. */
   function mount() {
     if (!$('topbar') || document.body.classList.contains('webworks-shell')) return;
     document.body.classList.add('webworks-shell');
@@ -30,16 +35,16 @@
     const draw = left.querySelector('[aria-label="Draw tools"]');
     const insert = disclosure('+ Insert', 'ww-insert');
     left.insertBefore(insert, draw); move('tool-select', left); insert.lastElementChild.appendChild(draw);
-    left.querySelectorAll('button[data-tool]').forEach(button => {
+    left.querySelectorAll('button[data-tool]').forEach(/** Apply draw.contains and draw.appendChild to this entry. */ button => {
       if (button.id !== 'tool-select' && !draw.contains(button)) draw.appendChild(button);
     });
-    draw.querySelectorAll('button[data-tool]').forEach(button => {
+    draw.querySelectorAll('button[data-tool]').forEach(/** Apply button.closest and replace to this entry. */ button => {
       if (button.closest('#tb-pen-dropdown')) return;
       const label = (button.title || button.dataset.tool).replace(/\s*\([^)]*\)/g, '');
       button.setAttribute('aria-label', label);
       button.appendChild(make('span', 'ww-tool-label', label));
     });
-    draw.addEventListener('click', event => { if (event.target.closest('button[data-tool]')) insert.open = false; });
+    draw.addEventListener('click', /** Handle click for draw; run event.target.closest. */ event => { if (event.target.closest('button[data-tool]')) insert.open = false; });
     left.insertBefore($('tool-select'), insert);
 
     const identity = make('div', 'ww-identity');
@@ -62,11 +67,11 @@
     const history = make('div', 'ww-history'); history.id = 'ww-history'; move('btn-undo', history); move('btn-redo', history); bar.appendChild(history);
     const responsive = disclosure('Responsive settings', 'ww-responsive-options'); bar.appendChild(responsive);
     const project = disclosure('Project tools', 'ww-project-options'); bar.appendChild(project);
-    ['btn-share','btn-add-library','btn-browse-library','view-proto','view-split','btn-grid','btn-rulers','btn-snap','btn-group','btn-ungroup','stb-frame-preset'].forEach(id => move(id, project.lastElementChild));
+    ['btn-share','btn-add-library','btn-browse-library','view-proto','view-split','btn-grid','btn-rulers','btn-snap','btn-group','btn-ungroup','stb-frame-preset'].forEach(/** Apply move to this entry. */ id => move(id, project.lastElementChild));
     const focus = make('button', 'ww-icon', icon('focus')); focus.id = 'ww-focus'; focus.title = 'Focus mode'; focus.setAttribute('aria-label', 'Enter focus mode'); focus.setAttribute('aria-pressed', 'false');
-    focus.onclick = () => { const active = document.body.classList.toggle('ww-focus'); focus.setAttribute('aria-pressed', String(active)); focus.setAttribute('aria-label', active ? 'Exit focus mode' : 'Enter focus mode'); window.dispatchEvent(new Event('resize')); };
+    focus.onclick = /** Compute focus.onclick. */ () => { const active = document.body.classList.toggle('ww-focus'); focus.setAttribute('aria-pressed', String(active)); focus.setAttribute('aria-label', active ? 'Exit focus mode' : 'Enter focus mode'); window.dispatchEvent(new Event('resize')); };
     const inspector = make('button', 'ww-icon', icon('settings')); inspector.id = 'ww-inspector-toggle'; inspector.setAttribute('aria-label', 'Toggle inspector'); inspector.title = 'Layer settings';
-    inspector.onclick = () => {
+    inspector.onclick = /** Compute inspector.onclick. */ () => {
       const visible = $('panel-right').getBoundingClientRect().width > 0;
       document.body.classList.toggle('ww-inspector-hidden', visible);
       document.body.classList.toggle('ww-manual-inspector', !visible);
@@ -75,15 +80,16 @@
     };
     bar.append(inspector, focus);
     const zoom = make('div', 'ww-zoom'); zoom.setAttribute('aria-label', 'Canvas zoom');
-    ['btn-zoom-out','zoom-display','btn-zoom-in'].forEach(id => move(id, zoom));
+    ['btn-zoom-out','zoom-display','btn-zoom-in'].forEach(/** Apply move to this entry. */ id => move(id, zoom));
     $('statusbar').appendChild(zoom);
 
     // A single responsive switch uses the actual breakpoint chips and listeners.
+    /** Attach breakpoints. */
     function attachBreakpoints() {
       const bp = $('breakpoint-bar'); if (!bp) return false;
       if (bp.parentElement !== devices) devices.appendChild(bp);
       const tools = bp.querySelector('.bp-tools'); if (tools) responsive.lastElementChild.appendChild(tools);
-      bp.querySelectorAll('.bp-chip').forEach(chip => {
+      bp.querySelectorAll('.bp-chip').forEach(/** Apply chip.setAttribute and name.charAt.toUpperCase to this entry. */ chip => {
         const name = chip.dataset.bp;
         chip.setAttribute('aria-label', name.charAt(0).toUpperCase() + name.slice(1) + ' breakpoint');
         chip.setAttribute('aria-pressed', String(chip.classList.contains('active')));
@@ -91,13 +97,13 @@
       if ($('bp-auto-fit') && window.moreSwitchRailTab) window.moreSwitchRailTab('pages');
       return !!$('bp-auto-fit');
     }
-    const bpObserver = new MutationObserver(() => { if (attachBreakpoints()) bpObserver.disconnect(); });
+    const bpObserver = new MutationObserver(/** Complete MutationObserver; run attachBreakpoints and bpObserver.disconnect. */ () => { if (attachBreakpoints()) bpObserver.disconnect(); });
     if (!attachBreakpoints()) bpObserver.observe(document.body, { childList: true, subtree: true });
 
     const tabs = make('div', 'ww-inspector-tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Inspector settings');
-    ['Layout','Style','Advanced'].forEach((name, index) => {
+    ['Layout','Style','Advanced'].forEach(/** Update button.type, button.dataset.inspectorGroup, button.onclick from the current entry. */ (name, index) => {
       const button = make('button', '', name); button.type = 'button'; button.dataset.inspectorGroup = name.toLowerCase(); button.setAttribute('aria-pressed', String(index === 0));
-      button.onclick = () => { document.body.dataset.inspectorGroup = button.dataset.inspectorGroup; tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button))); };
+      button.onclick = /** Compute button.onclick. */ () => { document.body.dataset.inspectorGroup = button.dataset.inspectorGroup; tabs.querySelectorAll('button').forEach(/** Apply b.setAttribute and String to this entry. */ b => b.setAttribute('aria-pressed', String(b === button))); };
       tabs.appendChild(button);
     });
     document.body.dataset.inspectorGroup = 'layout';
@@ -106,12 +112,13 @@
     scaleSection.id = 'ww-selection-scale'; scaleSection.dataset.wwGroup = 'layout';
     scaleSection.innerHTML = '<div style="font-size:12px;font-weight:600;margin-bottom:8px;">Scale selection</div><div style="display:flex;align-items:center;gap:6px;"><input id="ww-scale-percent" class="prop-input" aria-label="Selection scale percent" type="number" min="1" max="1000" required value="100" style="width:76px;"><span style="font-size:12px;">%</span><button id="ww-scale-apply" class="prop-input" type="button">Apply scale</button></div><label style="display:flex;gap:6px;font-size:11px;margin-top:8px;"><input id="ww-scale-appearance" type="checkbox" checked>Scale text and appearance</label><p style="font-size:11px;line-height:1.5;margin-top:6px;">From unlocked layers’ top-left. Locked layers stay fixed.</p>';
     tabs.after(scaleSection);
+    /** Synchronize scale selection. */
     function syncScaleSelection() {
-      const count = State.getSelectedIds().filter(id => { const el = State.getElement(id); return el && !el.locked && !el._groupChild; }).length;
+      const count = State.getSelectedIds().filter(/** Reuse el and exclude el.locked and exclude el. group child. */ id => { const el = State.getElement(id); return el && !el.locked && !el._groupChild; }).length;
       scaleSection.hidden = count < 2;
       scaleSection.style.display = count < 2 ? 'none' : '';
     }
-    $('ww-scale-apply').onclick = () => {
+    $('ww-scale-apply').onclick = /** Compute $.onclick. */ () => {
       const input = $('ww-scale-percent');
       if (!input.reportValidity()) return;
       if (Canvas.scaleSelection(input.value, $('ww-scale-appearance').checked)) input.value = '100';
@@ -119,25 +126,26 @@
     State.on('selectedElementId', syncScaleSelection); State.on('elements', syncScaleSelection); syncScaleSelection();
     const styleSections = new Set(['fill','border','shadow','typography','motion']);
     const advancedSections = new Set(['component','interactions','codegen','quickcode','pen','constraints']);
-    document.querySelectorAll('#panel-properties > .prop-section').forEach(section => {
+    document.querySelectorAll('#panel-properties > .prop-section').forEach(/** Update section.dataset.wwGroup from document.querySelectorAll. */ section => {
       const key = section.id.replace('prop-section-', '');
       section.dataset.wwGroup = styleSections.has(key) ? 'style' : advancedSections.has(key) ? 'advanced' : 'layout';
     });
     // Live HTML has its own contextual inspector; preserve all of its controls.
+    /** Synchronize selection. */
     function syncSelection() {
       const selected = State.get('selectedElementId') || (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.getSelection());
       document.body.classList.toggle('ww-no-selection', !selected);
       document.body.classList.toggle('ww-code-view', ['code','split'].includes(State.get('viewMode')) || State.get('panelTab') === 'code');
       document.body.classList.toggle('ww-live-html', typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.isPassthrough());
       inspector.setAttribute('aria-expanded', String(!document.body.classList.contains('ww-inspector-hidden') && (!!selected || document.body.classList.contains('ww-code-view') || document.body.classList.contains('ww-manual-inspector'))));
-      $('breakpoint-bar')?.querySelectorAll('.bp-chip').forEach(chip => chip.setAttribute('aria-pressed', String(chip.classList.contains('active'))));
+      $('breakpoint-bar')?.querySelectorAll('.bp-chip').forEach(/** Apply chip.setAttribute and String to this entry. */ chip => chip.setAttribute('aria-pressed', String(chip.classList.contains('active'))));
     }
-    State.on('selectedElementId', () => { document.body.classList.remove('ww-inspector-hidden'); syncSelection(); });
-    State.on('activeBreakpointId', () => requestAnimationFrame(syncSelection));
+    State.on('selectedElementId', /** Handle selectedElementId for State; run document.body.classList.remove and syncSelection. */ () => { document.body.classList.remove('ww-inspector-hidden'); syncSelection(); });
+    State.on('activeBreakpointId', /** Handle activeBreakpointId for State; run requestAnimationFrame. */ () => requestAnimationFrame(syncSelection));
     State.on('rawPageHtml', syncSelection);
     State.on('panelTab', syncSelection);
-    State.on('viewMode', () => { document.body.classList.remove('ww-focus'); focus.setAttribute('aria-pressed', 'false'); focus.setAttribute('aria-label', 'Enter focus mode'); syncSelection(); });
-    window.addEventListener('message', () => requestAnimationFrame(syncSelection));
+    State.on('viewMode', /** Handle viewMode for State; run document.body.classList.remove and focus.setAttribute. */ () => { document.body.classList.remove('ww-focus'); focus.setAttribute('aria-pressed', 'false'); focus.setAttribute('aria-label', 'Enter focus mode'); syncSelection(); });
+    window.addEventListener('message', /** Handle message for window; run requestAnimationFrame. */ () => requestAnimationFrame(syncSelection));
     const nameObserver = new MutationObserver(syncSelection);
     nameObserver.observe($('prop-el-name'), { childList: true, characterData: true, subtree: true });
     syncSelection();
@@ -167,8 +175,9 @@
         'undo-2':'M3 5v6h6M3 11a8 8 0 1 1 4 9', 'redo-2':'M21 5v6h-6M21 11a8 8 0 1 0-4 9',
         'minus':'M4 12h16', 'plus':'M4 12h16M12 4v16',
       };
+      /** Refresh shell icons. */
       function refreshShellIcons() {
-        document.querySelectorAll('i[data-lucide]').forEach(node => {
+        document.querySelectorAll('i[data-lucide]').forEach(/** Update svg.innerHTML from document.querySelectorAll. */ node => {
           const d = paths[node.dataset.lucide]; if (!d) return;
           const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
           for (const attr of node.attributes) svg.setAttribute(attr.name, attr.value);
@@ -181,18 +190,18 @@
       refreshShellIcons();
     }
     if (window.moreSwitchRailTab) window.moreSwitchRailTab('pages');
-    document.querySelectorAll('.sidebar-panel-header').forEach(heading => {
+    document.querySelectorAll('.sidebar-panel-header').forEach(/** Update close.onclick from document.querySelectorAll. */ heading => {
       const close = make('button', 'ww-panel-close', '×'); close.setAttribute('aria-label', 'Close navigation panel');
-      close.onclick = () => { const active = document.querySelector('.rail-btn.active'); if (active) active.click(); };
+      close.onclick = /** Compute close.onclick. */ () => { const active = document.querySelector('.rail-btn.active'); if (active) active.click(); };
       heading.appendChild(close);
     });
     // Prefer Pages, Insert, Assets, then advanced navigation, without duplicating buttons.
     const rail = document.querySelector('.rail-top');
-    ['pages','templates','assets','layers','components','styles','ai','plugins'].forEach(tab => { const button = rail.querySelector('[data-rail-tab="' + tab + '"]'); if (button) rail.appendChild(button); });
-    document.addEventListener('click', event => {
-      document.querySelectorAll('.ww-disclosure[open]').forEach(menu => { if (!menu.contains(event.target)) menu.open = false; });
+    ['pages','templates','assets','layers','components','styles','ai','plugins'].forEach(/** Apply rail.querySelector and rail.appendChild to this entry. */ tab => { const button = rail.querySelector('[data-rail-tab="' + tab + '"]'); if (button) rail.appendChild(button); });
+    document.addEventListener('click', /** Handle click for document; run document.querySelectorAll. */ event => {
+      document.querySelectorAll('.ww-disclosure[open]').forEach(/** Update menu.open from document.querySelectorAll. */ menu => { if (!menu.contains(event.target)) menu.open = false; });
     });
-    document.addEventListener('keydown', event => {
+    document.addEventListener('keydown', /** Handle keydown for document; run document.querySelector and menu.querySelector.focus. */ event => {
       if (event.key !== 'Escape') return;
       const menu = document.querySelector('.ww-disclosure[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
     });

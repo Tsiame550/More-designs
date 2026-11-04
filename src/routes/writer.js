@@ -11,10 +11,12 @@ const cloudflareAi = require('../lib/cloudflareAi');
 
 const router = express.Router();
 
+/** Compute configured. */
 function configured() {
   return !!cloudflareAi.activeProvider();
 }
 
+/** Require writer ai. Returns the result of res.status.json. Writes the HTTP response. */
 function requireWriterAi(req, res, next) {
   if (!configured()) {
     return res.status(503).json({ error: cloudflareAi.missingConfigError() });
@@ -25,7 +27,7 @@ function requireWriterAi(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Login required for Writer AI features' });
   }
-  assertPlanFeature(req.user.id, 'ai').then((check) => {
+  assertPlanFeature(req.user.id, 'ai').then(/** Decode the response JSON. Writes the HTTP response. */ (check) => {
     // Free Gemini / Groq / Cloudflare tiers can be tested without Pro.
     let freeOk = cloudflareAi.activeProvider() === 'cloudflare';
     try {
@@ -40,20 +42,22 @@ function requireWriterAi(req, res, next) {
       });
     }
     next();
-  }).catch(() => res.status(500).json({ error: 'Plan check failed' }));
+  }).catch(/** Handle a rejected require writer ai operation; run res.status.json and res.status. Writes the HTTP response. */ () => res.status(500).json({ error: 'Plan check failed' }));
 }
 
+/** Complete system and messages and max tokens. Returns text from out. */
 async function complete(system, messages, maxTokens) {
   const out = await cloudflareAi.complete({ system: system, messages: messages, max_tokens: maxTokens });
   return out.text;
 }
 
+/** Compute extract json. Returns the parsed JSON value. */
 function extractJSON(text) {
   const m = String(text || '').match(/```(?:json)?\s*([\s\S]*?)```/);
   return JSON.parse(m ? m[1].trim() : String(text).trim());
 }
 
-router.get('/status', optionalAuth, (_req, res) => {
+router.get('/status', optionalAuth, /** Handle GET /status requests. Writes the HTTP response. */ (_req, res) => {
   const provider = cloudflareAi.activeProvider();
   res.json({
     configured: !!provider,
@@ -66,7 +70,7 @@ router.get('/status', optionalAuth, (_req, res) => {
 router.use(requireAuth);
 router.use(blockImpersonateWrites);
 
-router.post('/ocr', requireWriterAi, async (req, res) => {
+router.post('/ocr', requireWriterAi, /** Handle POST /ocr requests. Writes the HTTP response. */ async (req, res) => {
   const image = String((req.body && req.body.image) || '').replace(/^data:[^;]+;base64,/, '');
   const mime = String((req.body && req.body.mime) || 'image/jpeg');
   if (!image || image.length < 32) return res.status(400).json({ error: 'image is required' });
@@ -100,17 +104,17 @@ router.post('/ocr', requireWriterAi, async (req, res) => {
   }
 });
 
-router.post('/translate', requireWriterAi, async (req, res) => {
+router.post('/translate', requireWriterAi, /** Handle POST /translate requests. Writes the HTTP response. */ async (req, res) => {
   const locale = String((req.body && req.body.locale) || '').trim();
   const items = (req.body && req.body.items) || [];
   if (!locale) return res.status(400).json({ error: 'locale is required' });
   if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'items are required' });
   if (items.length > 200) return res.status(400).json({ error: 'Too many items' });
 
-  const slim = items.slice(0, 200).map((it) => ({
+  const slim = items.slice(0, 200).map(/** Build a result with id, text. */ (it) => ({
     id: String(it.id || ''),
     text: String(it.text || '').slice(0, 2000),
-  })).filter((it) => it.id && it.text);
+  })).filter(/** Select it.id and select it.text. */ (it) => it.id && it.text);
   if (!slim.length) return res.status(400).json({ error: 'No translatable text' });
 
   try {

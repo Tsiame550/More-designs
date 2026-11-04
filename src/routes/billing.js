@@ -19,6 +19,7 @@ const { handleStripeEvent, listInvoices } = require('../lib/stripeBilling');
 const { requireFeature } = require('../lib/planFeatures');
 const { isBillingDisabled } = require('../lib/billingBypass');
 
+/** Read the current time for billing. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
@@ -31,6 +32,7 @@ const PRICE_ENV = {
   team_annual:  process.env.STRIPE_PRICE_TEAM_ANNUAL,
 };
 
+/** Record interest. Returns an object containing duplicate. Accesses database state. */
 async function _recordInterest({ email, plan, billing, product, userId }) {
   const normalised = email.toLowerCase().trim();
   const planVal    = (plan || 'pro').toLowerCase();
@@ -52,6 +54,7 @@ async function _recordInterest({ email, plan, billing, product, userId }) {
   return { duplicate: false };
 }
 
+/** Create stripe checkout. Returns url from data. Performs a network request and writes the HTTP response. */
 async function _createStripeCheckout({ user, plan, billing }) {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeKey) return null;
@@ -83,7 +86,7 @@ async function _createStripeCheckout({ user, plan, billing }) {
     body: params.toString(),
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(/** Handle a rejected create stripe checkout operation. */ () => ({}));
   if (!res.ok) {
     throw new Error(data?.error?.message || 'Stripe checkout failed');
   }
@@ -94,7 +97,7 @@ async function _createStripeCheckout({ user, plan, billing }) {
 
 const publicRouter = express.Router();
 
-publicRouter.post('/notify-interest', async (req, res) => {
+publicRouter.post('/notify-interest', /** Handle POST /notify-interest requests. Writes the HTTP response. */ async (req, res) => {
   const { email, plan, billing } = req.body || {};
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -108,7 +111,7 @@ publicRouter.post('/notify-interest', async (req, res) => {
   }
 });
 
-publicRouter.post('/product-waitlist', async (req, res) => {
+publicRouter.post('/product-waitlist', /** Handle POST /product-waitlist requests. Writes the HTTP response. */ async (req, res) => {
   const { email, product } = req.body || {};
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -130,12 +133,12 @@ publicRouter.post('/product-waitlist', async (req, res) => {
 const authedRouter = express.Router();
 authedRouter.use(requireAuth);
 
-authedRouter.get('/plan', async (req, res) => {
+authedRouter.get('/plan', /** Handle GET /plan requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const user = await db.get(`SELECT plan FROM users WHERE id = ?`, [req.user.id]);
   res.json({ plan: user?.plan || 'free' });
 });
 
-authedRouter.get('/summary', async (req, res) => {
+authedRouter.get('/summary', /** Handle GET /summary requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(
       `SELECT plan, email, billing_cycle, stripe_customer_id FROM users WHERE id = ?`,
@@ -154,7 +157,7 @@ authedRouter.get('/summary', async (req, res) => {
   }
 });
 
-authedRouter.post('/checkout', async (req, res) => {
+authedRouter.post('/checkout', /** Handle POST /checkout requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (isBillingDisabled()) {
     return res.json({
       mode: 'disabled',
@@ -202,7 +205,7 @@ authedRouter.post('/checkout', async (req, res) => {
   }
 });
 
-authedRouter.get('/invoices', async (req, res) => {
+authedRouter.get('/invoices', /** Handle GET /invoices requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(
       `SELECT stripe_customer_id FROM users WHERE id = ?`,
@@ -219,7 +222,7 @@ authedRouter.get('/invoices', async (req, res) => {
   }
 });
 
-authedRouter.post('/portal', async (req, res) => {
+authedRouter.post('/portal', /** Handle POST /portal requests. Performs a network request and accesses database state and writes the HTTP response. */ async (req, res) => {
   if (isBillingDisabled()) {
     return res.json({
       mode: 'disabled',
@@ -257,7 +260,7 @@ authedRouter.post('/portal', async (req, res) => {
       },
       body: params.toString(),
     });
-    const data = await r.json().catch(() => ({}));
+    const data = await r.json().catch(/** Handle a rejected billing operation. */ () => ({}));
     if (!r.ok) throw new Error(data?.error?.message || 'Portal session failed');
     res.json({ url: data.url });
   } catch (err) {
@@ -267,10 +270,11 @@ authedRouter.post('/portal', async (req, res) => {
 });
 
 /** Server-side gate for React ZIP export (client must call before generating). */
-authedRouter.post('/export/react', requireFeature('react_export'), (req, res) => {
+authedRouter.post('/export/react', requireFeature('react_export'), /** Handle POST /export/react requests. Writes the HTTP response. */ (req, res) => {
   res.json({ ok: true, feature: 'react_export' });
 });
 
+/** Handle stripe webhook. Returns the result of res.status.json. Writes the HTTP response. */
 async function handleStripeWebhook(req, res) {
   const sig = req.headers['stripe-signature'];
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -284,7 +288,7 @@ async function handleStripeWebhook(req, res) {
       return res.status(400).json({ error: 'Missing stripe-signature header' });
     }
     const crypto = require('crypto');
-    const parts = Object.fromEntries(sig.split(',').map(p => {
+    const parts = Object.fromEntries(sig.split(',').map(/** Build a result tuple. */ p => {
       const [k, v] = p.split('=');
       return [k, v];
     }));

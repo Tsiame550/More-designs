@@ -2,11 +2,12 @@
    form-runtime.js — Live form bindings for preview, proto, and export
    Expects elements stamped with data-more-id and optional data-sv-variable
 ═══════════════════════════════════════════════════════════════════ */
-(function (global) {
+(/** Initialize the form runtime module in its private scope. */ function (global) {
   'use strict';
 
   var STORE_KEY = '__sv_form_vars';
 
+  /** Read store. Returns an object. */
   function readStore() {
     try {
       var raw = localStorage.getItem(STORE_KEY);
@@ -14,29 +15,33 @@
     } catch (_) { return {}; }
   }
 
+  /** Write store. Updates browser storage. */
   function writeStore(data) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (_) {}
   }
 
+  /** Set var. */
   function setVar(name, value) {
     if (!name) return;
     var data = readStore();
     data[name] = value;
     writeStore(data);
-    document.querySelectorAll('[data-sv-variable="' + name + '"]').forEach(function (el) {
+    document.querySelectorAll('[data-sv-variable="' + name + '"]').forEach(/** Update el.checked, el.value from document.querySelectorAll. */ function (el) {
       if (el.type === 'checkbox') el.checked = !!value;
       else el.value = value == null ? '' : String(value);
     });
     global.dispatchEvent(new CustomEvent('more-form-var', { detail: { name: name, value: value } }));
   }
 
+  /** Read var. Returns the value selected by the condition. */
   function getVar(name) {
     var data = readStore();
     return Object.prototype.hasOwnProperty.call(data, name) ? data[name] : '';
   }
 
+  /** Bind fields. */
   function bindFields() {
-    document.querySelectorAll('[data-sv-variable]').forEach(function (el) {
+    document.querySelectorAll('[data-sv-variable]').forEach(/** Update el.dataset.svBound, el.checked, el.value from document.querySelectorAll. */ function (el) {
       if (el.dataset.svBound) return;
       el.dataset.svBound = '1';
       var name = el.getAttribute('data-sv-variable');
@@ -45,7 +50,7 @@
       if (el.type === 'checkbox') el.checked = !!initial;
       else if (initial !== '' && initial != null) el.value = String(initial);
 
-      var save = function () {
+      var save = /** Save the supplied value. */ function () {
         var val = el.type === 'checkbox' ? el.checked : el.value;
         setVar(name, val);
       };
@@ -54,6 +59,7 @@
     });
   }
 
+  /** Compute sv cls. */
   function svCls(el) {
     if (typeof CodeGen !== 'undefined' && CodeGen.elementClass) return CodeGen.elementClass(el);
     if (!el || !el.label) return 'sv-element';
@@ -64,11 +70,12 @@
     return 'sv-' + (suffix ? base + '-' + suffix : base);
   }
 
+  /** Connect button links. */
   function wireButtonLinks() {
-    document.querySelectorAll('button[data-sv-link-url]').forEach(function (btn) {
+    document.querySelectorAll('button[data-sv-link-url]').forEach(/** Update btn.dataset.svLinkBound from document.querySelectorAll. */ function (btn) {
       if (btn.dataset.svLinkBound) return;
       btn.dataset.svLinkBound = '1';
-      btn.addEventListener('click', function (e) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and e.preventDefault. */ function (e) {
         var url = btn.getAttribute('data-sv-link-url');
         if (!url) return;
         e.preventDefault();
@@ -83,11 +90,12 @@
     });
   }
 
+  /** Connect proto links. */
   function wireProtoLinks(links, elementById) {
     if (!links || !links.length) return;
     var evtMap = { click: 'click', submit: 'submit', change: 'change', invalid: 'invalid' };
 
-    links.forEach(function (link) {
+    links.forEach(/** Update formEl from links. */ function (link) {
       var src = elementById[link.sourceId];
       if (!src) return;
       var cls = svCls(src);
@@ -100,7 +108,7 @@
         } else if (src.type === 'form-button' && (src.buttonType === 'submit' || !src.buttonType)) {
           var btn = document.querySelector('.' + cls + ' button, button.' + cls);
           if (btn) {
-            btn.addEventListener('click', function (e) {
+            btn.addEventListener('click', /** Handle click for btn; run btn.closest and e.preventDefault. */ function (e) {
               var f = btn.closest('form');
               if (f) { e.preventDefault(); runSubmitAction(f, link, elementById); }
             });
@@ -109,7 +117,7 @@
         }
         if (!formEl) formEl = document.querySelector('.' + cls);
         if (!formEl || formEl.tagName !== 'FORM') return;
-        formEl.addEventListener('submit', function (e) {
+        formEl.addEventListener('submit', /** Handle submit for formEl; run e.preventDefault and runSubmitAction. */ function (e) {
           e.preventDefault();
           runSubmitAction(formEl, link, elementById);
         });
@@ -119,7 +127,7 @@
       var target = document.querySelector('.' + cls);
       if (!target) return;
 
-      target.addEventListener(evt, function (e) {
+      target.addEventListener(evt, /** Complete target.addEventListener; run e.preventDefault and document.querySelector. */ function (e) {
         if (link.action === 'show_validation') {
           e.preventDefault();
           var vid = link.validationTargetId;
@@ -157,6 +165,7 @@
     });
   }
 
+  /** Compute run submit action. */
   function runSubmitAction(formEl, link, elementById) {
     if (link.validate !== false && formEl && !formEl.checkValidity()) {
       formEl.reportValidity();
@@ -187,10 +196,11 @@
     }
   }
 
+  /** Initialize config. */
   function init(config) {
     config = config || {};
     if (config.variables) {
-      Object.keys(config.variables).forEach(function (k) { setVar(k, config.variables[k]); });
+      Object.keys(config.variables).forEach(/** Apply setVar to this entry. */ function (k) { setVar(k, config.variables[k]); });
     }
     bindFields();
     wireButtonLinks();
@@ -209,7 +219,7 @@
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { bindFields(); wireButtonLinks(); });
+    document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run bindFields and wireButtonLinks. */ function () { bindFields(); wireButtonLinks(); });
   } else {
     bindFields();
     wireButtonLinks();

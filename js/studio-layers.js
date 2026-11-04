@@ -1,7 +1,8 @@
 /* studio-layers.js — Layer panel: hierarchy, visibility, blend, versions */
-(function (global) {
+(/** Initialize the studio layers module in its private scope. */ function (global) {
   'use strict';
 
+  /** Compute meg inspect prompt. Returns the result of Promise.resolve. */
   function megInspectPrompt(label, def, opts) {
     if (typeof global !== 'undefined' && global.StudioInspect && global.StudioInspect.prompt) {
       return global.StudioInspect.prompt(label, def, opts);
@@ -29,15 +30,18 @@
     'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference', 'exclusion',
   ];
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute uid. */
   function uid(prefix) {
     return (prefix || 'lv') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
   }
 
+  /** Normalize layer fields. Returns b. */
   function normalizeLayerFields(b) {
     if (!b) return b;
     if (b.layerName == null) b.layerName = '';
@@ -50,66 +54,74 @@
     return b;
   }
 
+  /** Compute layer display name. Returns the value selected by the condition. */
   function layerDisplayName(b, blockLabelFn) {
     normalizeLayerFields(b);
     if (b.layerName && b.layerName.trim()) return b.layerName.trim();
     return blockLabelFn ? blockLabelFn(b) : (b.type || 'Layer');
   }
 
+  /** Compute label color. Returns the value selected by the condition. */
   function labelColor(id) {
-    const row = LABEL_COLORS.find(function (c) { return c.id === id; });
+    const row = LABEL_COLORS.find(/** Match c.id to id. */ function (c) { return c.id === id; });
     return row ? row.color : 'transparent';
   }
 
+  /** Compute next label. Returns id from LABEL_COLORS. */
   function nextLabel(id) {
-    const i = LABEL_COLORS.findIndex(function (c) { return c.id === (id || ''); });
+    const i = LABEL_COLORS.findIndex(/** Complete LABEL_COLORS.findIndex. */ function (c) { return c.id === (id || ''); });
     return LABEL_COLORS[(i + 1) % LABEL_COLORS.length].id;
   }
 
+  /** Build tree. Returns roots. */
   function buildTree(blocks) {
     const nodes = Object.create(null);
-    (blocks || []).forEach(function (b) {
+    (blocks || []).forEach(/** Update nodes from the current entry. */ function (b) {
       normalizeLayerFields(b);
       nodes[b.id] = { block: b, children: [] };
     });
     const roots = [];
-    (blocks || []).forEach(function (b) {
+    (blocks || []).forEach(/** Apply isDescendant to this entry. */ function (b) {
       const node = nodes[b.id];
       if (!node) return;
       if (b.parentId && nodes[b.parentId] && b.parentId !== b.id && !isDescendant({ blocks: blocks }, b.id, b.parentId)) nodes[b.parentId].children.push(node);
       else roots.push(node);
     });
+    /** Sort nodes. */
     function sortNodes(list) {
-      list.sort(function (a, b) { return (b.block.zIndex || 0) - (a.block.zIndex || 0); });
-      list.forEach(function (n) { sortNodes(n.children); });
+      list.sort(/** Complete list.sort. */ function (a, b) { return (b.block.zIndex || 0) - (a.block.zIndex || 0); });
+      list.forEach(/** Apply sortNodes to this entry. */ function (n) { sortNodes(n.children); });
     }
     sortNodes(roots);
     return roots;
   }
 
+  /** Flatten tree. Returns out. */
   function flattenTree(nodes, depth, out) {
     depth = depth || 0;
     out = out || [];
-    nodes.forEach(function (n) {
+    nodes.forEach(/** Apply flattenTree to this entry. */ function (n) {
       out.push({ node: n, depth: depth });
       if (!n.block.layerCollapsed) flattenTree(n.children, depth + 1, out);
     });
     return out;
   }
 
+  /** Filter tree. Returns the result of walk. */
   function filterTree(nodes, query, blockLabelFn) {
     if (!query) return flattenTree(nodes);
     const q = query.toLowerCase();
+    /** Walk list and depth. Returns out. */
     function walk(list, depth) {
       const out = [];
-      list.forEach(function (n) {
+      list.forEach(/** Apply layerDisplayName.toLowerCase and layerDisplayName to this entry. */ function (n) {
         const name = layerDisplayName(n.block, blockLabelFn).toLowerCase();
         const type = (n.block.type || '').toLowerCase();
         const match = name.indexOf(q) >= 0 || type.indexOf(q) >= 0;
         const childMatches = walk(n.children, depth + 1);
         if (match || childMatches.length) {
           out.push({ node: n, depth: depth });
-          childMatches.forEach(function (c) { out.push(c); });
+          childMatches.forEach(/** Collect this entry in out. */ function (c) { out.push(c); });
         }
       });
       return out;
@@ -117,6 +129,7 @@
     return walk(nodes, 0);
   }
 
+  /** Compute layer style css. Returns the result of parts.join. */
   function layerStyleCss(b) {
     normalizeLayerFields(b);
     const parts = [];
@@ -124,12 +137,13 @@
     return parts.join(';');
   }
 
+  /** Compute bounds of blocks. Returns an object containing x, y, width, height. */
   function boundsOfBlocks(blocks) {
     let x1 = Infinity;
     let y1 = Infinity;
     let x2 = -Infinity;
     let y2 = -Infinity;
-    blocks.forEach(function (b) {
+    blocks.forEach(/** Update x1, y1, x2 from blocks. */ function (b) {
       x1 = Math.min(x1, b.x || 0);
       y1 = Math.min(y1, b.y || 0);
       x2 = Math.max(x2, (b.x || 0) + (b.width || 0));
@@ -139,30 +153,31 @@
     return { x: x1, y: y1, width: Math.max(40, x2 - x1), height: Math.max(40, y2 - y1) };
   }
 
+  /** Create group from blocks. Returns group. */
   function createGroupFromBlocks(page, blockIds, createBlock, nextZIndex) {
     if (!page || !blockIds || blockIds.length < 2) return null;
-    const blocks = blockIds.map(function (id) {
-      return (page.blocks || []).find(function (b) { return b.id === id; });
-    }).filter(function (b) {
-      return b && !layerState(page, b).locked && !blockIds.some(function (id) {
+    const blocks = blockIds.map(/** Find the supplied value. */ function (id) {
+      return (page.blocks || []).find(/** Match b.id to id. */ function (b) { return b.id === id; });
+    }).filter(/** Reuse b and exclude layer state.locked and exclude block ids.some. */ function (b) {
+      return b && !layerState(page, b).locked && !blockIds.some(/** Exclude matching id and b.id and check whether descendant. */ function (id) {
         return id !== b.id && isDescendant(page, id, b.id);
       });
     });
     if (blocks.length < 2) return null;
-    const bounds = boundsOfBlocks(descendants(page, blocks.map(function (b) { return b.id; })));
-    const maxZ = blocks.reduce(function (m, b) { return Math.max(m, b.zIndex || 0); }, 0);
+    const bounds = boundsOfBlocks(descendants(page, blocks.map(/** Select b.id. */ function (b) { return b.id; })));
+    const maxZ = blocks.reduce(/** Compute max. */ function (m, b) { return Math.max(m, b.zIndex || 0); }, 0);
     const group = createBlock('group', {
       x: bounds.x,
       y: bounds.y,
       width: bounds.width,
       height: bounds.height,
       layerName: 'Group',
-      parentId: blocks.every(function (b) { return b.parentId === blocks[0].parentId; }) ? blocks[0].parentId : null,
+      parentId: blocks.every(/** Match b.parent id to blocks.parent id. */ function (b) { return b.parentId === blocks[0].parentId; }) ? blocks[0].parentId : null,
       zIndex: maxZ,
     });
     page.blocks.push(group);
     const gid = group.id;
-    blocks.forEach(function (b) {
+    blocks.forEach(/** Update b.parentId, b.groupId from blocks. */ function (b) {
       b.parentId = gid;
       b.groupId = gid;
     });
@@ -171,23 +186,25 @@
   }
 
   // Block coordinates stay in page space, including descendants of groups.
+  /** Compute descendants. Returns the result of filter. */
   function descendants(page, ids) {
     const selected = new Set(ids || []);
     let changed = true;
     while (changed) {
       changed = false;
-      (page.blocks || []).forEach(function (b) {
+      (page.blocks || []).forEach(/** Update changed from the current entry. */ function (b) {
         if (selected.has(b.parentId) && !selected.has(b.id)) {
           selected.add(b.id);
           changed = true;
         }
       });
     }
-    return (page.blocks || []).filter(function (b) { return selected.has(b.id); });
+    return (page.blocks || []).filter(/** Check membership in selected. */ function (b) { return selected.has(b.id); });
   }
 
+  /** Compute layer state. Returns an object containing hidden, locked. */
   function layerState(page, block) {
-    const byId = new Map((page.blocks || []).map(function (b) { return [b.id, b]; }));
+    const byId = new Map((page.blocks || []).map(/** Build a result tuple. */ function (b) { return [b.id, b]; }));
     const visited = new Set();
     let hidden = false, locked = false;
     let current = block;
@@ -200,9 +217,10 @@
     return { hidden: hidden, locked: locked };
   }
 
+  /** Compute effective blocks. Returns the value selected by the condition. */
   function effectiveBlocks(blocks) {
     const page = { blocks: blocks };
-    const resolved=blocks.map(function (b) {
+    const resolved=blocks.map(/** Compute assign. */ function (b) {
       const state = layerState(page, b);
       return Object.assign({}, b, { layerHidden: state.hidden, locked: state.locked });
     });
@@ -210,43 +228,47 @@
     return compositor?compositor.resolve(resolved):resolved;
   }
 
+  /** Compute reindex z. */
   function reindexZ(page) {
+    /** Visit nodes and out. Returns out. */
     function visit(nodes, out) {
-      nodes.slice().reverse().forEach(function (n) {
+      nodes.slice().reverse().forEach(/** Apply visit to this entry. */ function (n) {
         out.push(n.block);
         visit(n.children, out);
       });
       return out;
     }
-    visit(buildTree(page.blocks), []).forEach(function (b, i) { b.zIndex = i + 1; });
+    visit(buildTree(page.blocks), []).forEach(/** Update b.zIndex from visit. */ function (b, i) { b.zIndex = i + 1; });
   }
 
+  /** Reorder layer. */
   function reorderLayer(page, dragId, targetId, place) {
     if (!page || dragId === targetId) return false;
     const blocks = page.blocks || [];
-    const drag = blocks.find(function (b) { return b.id === dragId; });
-    const target = blocks.find(function (b) { return b.id === targetId; });
+    const drag = blocks.find(/** Match b.id to drag id. */ function (b) { return b.id === dragId; });
+    const target = blocks.find(/** Match b.id to target id. */ function (b) { return b.id === targetId; });
     if (!drag || !target || isDescendant(page, drag.id, target.id)) return false;
     if (layerState(page, drag).locked || layerState(page, target).locked) return false;
     const moving = descendants(page, [dragId]);
-    const movingIds = new Set(moving.map(function (b) { return b.id; }));
-    const sorted = blocks.slice().sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
-    const without = sorted.filter(function (b) { return !movingIds.has(b.id); });
-    const targetIds = new Set(descendants(page, [targetId]).map(function (b) { return b.id; }));
+    const movingIds = new Set(moving.map(/** Select b.id. */ function (b) { return b.id; }));
+    const sorted = blocks.slice().sort(/** Complete blocks.slice.sort. */ function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+    const without = sorted.filter(/** Exclude moving ids.has. */ function (b) { return !movingIds.has(b.id); });
+    const targetIds = new Set(descendants(page, [targetId]).map(/** Select b.id. */ function (b) { return b.id; }));
     const ti = place === 'after'
-      ? without.reduce(function (last, b, i) { return targetIds.has(b.id) ? i : last; }, -1) + 1
-      : without.findIndex(function (b) { return b.id === targetId; });
+      ? without.reduce(/** Reuse i or reuse last. */ function (last, b, i) { return targetIds.has(b.id) ? i : last; }, -1) + 1
+      : without.findIndex(/** Match b.id to target id. */ function (b) { return b.id === targetId; });
     drag.parentId = target.parentId || null;
     drag.groupId = drag.parentId;
-    without.splice.apply(without, [ti, 0].concat(sorted.filter(function (b) { return movingIds.has(b.id); })));
-    without.forEach(function (b, i) { b.zIndex = i + 1; });
+    without.splice.apply(without, [ti, 0].concat(sorted.filter(/** Check membership in moving ids. */ function (b) { return movingIds.has(b.id); })));
+    without.forEach(/** Update b.zIndex from without. */ function (b, i) { b.zIndex = i + 1; });
     reindexZ(page);
     return true;
   }
 
+  /** Compute nest under. */
   function nestUnder(childId, parentId, page) {
-    const child = (page.blocks || []).find(function (b) { return b.id === childId; });
-    const parent = (page.blocks || []).find(function (b) { return b.id === parentId; });
+    const child = (page.blocks || []).find(/** Match b.id to child id. */ function (b) { return b.id === childId; });
+    const parent = (page.blocks || []).find(/** Match b.id to parent id. */ function (b) { return b.id === parentId; });
     if (!child || !parent || parent.type !== 'group' || child.id === parent.id) return false;
     if (layerState(page, child).locked || layerState(page, parent).locked) return false;
     if (isDescendant(page, child.id, parent.id)) return false;
@@ -257,24 +279,26 @@
     return true;
   }
 
+  /** Check whether descendant. */
   function isDescendant(page, ancestorId, blockId) {
     const visited = new Set();
-    let cur = (page.blocks || []).find(function (b) { return b.id === blockId; });
+    let cur = (page.blocks || []).find(/** Match b.id to block id. */ function (b) { return b.id === blockId; });
     while (cur && cur.parentId && !visited.has(cur.id)) {
       visited.add(cur.id);
       if (cur.parentId === ancestorId) return true;
-      cur = (page.blocks || []).find(function (b) { return b.id === cur.parentId; });
+      cur = (page.blocks || []).find(/** Match b.id to cur.parent id. */ function (b) { return b.id === cur.parentId; });
     }
     return false;
   }
 
+  /** Transform group. */
   function transformGroup(page, group, props) {
     if (group.type !== 'group') return;
     const x = props.x != null ? props.x : group.x;
     const y = props.y != null ? props.y : group.y;
     const sx = props.width != null ? props.width / Math.max(1, group.width) : 1;
     const sy = props.height != null ? props.height / Math.max(1, group.height) : 1;
-    descendants(page, [group.id]).forEach(function (b) {
+    descendants(page, [group.id]).forEach(/** Update b.x, b.y, b.width from descendants. */ function (b) {
       if (b.id === group.id || layerState(page, b).locked) return;
       b.x = x + (b.x - group.x) * sx;
       b.y = y + (b.y - group.y) * sy;
@@ -284,27 +308,30 @@
     });
   }
 
+  /** Synchronize group bounds. */
   function syncGroupBounds(page) {
-    const groups = (page.blocks || []).filter(function (b) { return b.type === 'group'; });
+    const groups = (page.blocks || []).filter(/** Check b.type against group. */ function (b) { return b.type === 'group'; });
     const done = new Set();
+    /** Update group and visiting. */
     function update(group, visiting) {
       if (done.has(group.id) || visiting.has(group.id)) return;
       visiting.add(group.id);
-      const children = page.blocks.filter(function (b) { return b.parentId === group.id; });
-      children.filter(function (b) { return b.type === 'group'; }).forEach(function (b) { update(b, visiting); });
+      const children = page.blocks.filter(/** Match b.parent id to group.id. */ function (b) { return b.parentId === group.id; });
+      children.filter(/** Check b.type against group. */ function (b) { return b.type === 'group'; }).forEach(/** Apply update to this entry. */ function (b) { update(b, visiting); });
       if (children.length) Object.assign(group, boundsOfBlocks(children));
       visiting.delete(group.id);
       done.add(group.id);
     }
-    groups.forEach(function (g) { update(g, new Set()); });
+    groups.forEach(/** Apply update and Set to this entry. */ function (g) { update(g, new Set()); });
   }
 
+  /** Duplicate layers. Returns a derived array. */
   function duplicateLayers(page, ids, cloneBlock) {
-    const sources = descendants(page, ids).sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
-    const copies = sources.map(function (b) { return cloneBlock(b); });
-    const remap = new Map(sources.map(function (b, i) { return [b.id, copies[i].id]; }));
-    const topZ = Math.max.apply(null, [0].concat(page.blocks.map(function (b) { return b.zIndex || 0; })));
-    copies.forEach(function (b, i) {
+    const sources = descendants(page, ids).sort(/** Complete descendants.sort. */ function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+    const copies = sources.map(/** Clone block. */ function (b) { return cloneBlock(b); });
+    const remap = new Map(sources.map(/** Build a result tuple. */ function (b, i) { return [b.id, copies[i].id]; }));
+    const topZ = Math.max.apply(null, [0].concat(page.blocks.map(/** Complete page.blocks.map. */ function (b) { return b.zIndex || 0; })));
+    copies.forEach(/** Update b.parentId, b.groupId, b.zIndex from copies. */ function (b, i) {
       b.parentId = remap.get(sources[i].parentId) || sources[i].parentId || null;
       b.groupId = b.parentId;
       b.zIndex = topZ + i + 1;
@@ -312,9 +339,10 @@
     });
     page.blocks.push.apply(page.blocks, copies);
     reindexZ(page);
-    return ids.map(function (id) { return remap.get(id); }).filter(Boolean);
+    return ids.map(/** Read the supplied value. */ function (id) { return remap.get(id); }).filter(Boolean);
   }
 
+  /** Capture block. Returns snap. */
   function snapshotBlock(b) {
     const keys = [
       'x', 'y', 'width', 'height', 'opacity', 'blendMode', 'rotation', 'text', 'src',
@@ -322,12 +350,13 @@
       'layerName', 'layerHidden', 'layerLabel', 'parentId', 'borderRadius',
     ];
     const snap = {};
-    keys.forEach(function (k) {
+    keys.forEach(/** Update snap.k from keys. */ function (k) {
       if (b[k] != null) snap[k] = b[k];
     });
     return snap;
   }
 
+  /** Save layer version. Returns from b.layerVersions. */
   function saveLayerVersion(b) {
     normalizeLayerFields(b);
     b.layerVersions.unshift({
@@ -340,14 +369,16 @@
     return b.layerVersions[0];
   }
 
+  /** Restore layer version. */
   function restoreLayerVersion(b, versionId) {
     if (!b || !b.layerVersions) return false;
-    const v = b.layerVersions.find(function (x) { return x.id === versionId; });
+    const v = b.layerVersions.find(/** Match x.id to version id. */ function (x) { return x.id === versionId; });
     if (!v || !v.snapshot) return false;
     Object.assign(b, v.snapshot);
     return true;
   }
 
+  /** Open version modal. */
   async function openVersionModal(b, onRestore) {
     normalizeLayerFields(b);
     if (!b.layerVersions.length) {
@@ -356,7 +387,7 @@
     }
     const overlay = global.document.createElement('div');
     overlay.className = 'studio-layer-overlay';
-    const rows = b.layerVersions.map(function (v, i) {
+    const rows = b.layerVersions.map(/** Complete b.layerVersions.map; run toLocaleString and Date. */ function (v, i) {
       const when = v.at ? new Date(v.at).toLocaleString() : 'Version ' + (i + 1);
       return '<button type="button" class="studio-layer-version-row" data-vid="' + esc(v.id) + '">' +
         '<span>' + esc(v.label || 'Layer') + '</span>' +
@@ -368,18 +399,20 @@
       '<div class="studio-layer-versions">' + rows + '</div>' +
       '<div class="studio-layer-actions"><button type="button" class="tb-btn studio-layer-cancel">Close</button></div></div>';
     global.document.body.appendChild(overlay);
+    /** Close the supplied value. */
     function close() { overlay.remove(); }
     overlay.querySelector('.studio-layer-close').addEventListener('click', close);
     overlay.querySelector('.studio-layer-cancel').addEventListener('click', close);
-    overlay.querySelectorAll('.studio-layer-version-row').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    overlay.querySelectorAll('.studio-layer-version-row').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run onRestore and close. */ function () {
         if (onRestore) onRestore(btn.dataset.vid);
         close();
       });
     });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) { if (e.target === overlay) close(); });
   }
 
+  /** Render layer row. */
   function renderLayerRow(b, depth, opts) {
     opts = opts || {};
     const state = opts.page ? layerState(opts.page, b) : { hidden: b.layerHidden, locked: b.locked };
@@ -418,6 +451,7 @@
       '</span></div>';
   }
 
+  /** Render layer list html. Returns the result of flat.map.join. */
   function renderLayerListHtml(page, opts) {
     opts = opts || {};
     if (!page || !(page.blocks || []).length) {
@@ -430,17 +464,18 @@
     if (!flat.length) {
       return '<div class="empty-panel">No layers match your search.</div>';
     }
-    return flat.map(function (row) {
+    return flat.map(/** Render layer row. */ function (row) {
       return renderLayerRow(row.node.block, row.depth, Object.assign({}, opts, { page: page }));
     }).join('');
   }
 
+  /** Bind layer list. */
   function bindLayerList(container, page, handlers) {
     if (!container || !page) return;
     let dragId = null;
 
-    container.querySelectorAll('.layer-item').forEach(function (node) {
-      node.addEventListener('keydown', function (e) {
+    container.querySelectorAll('.layer-item').forEach(/** Apply node.addEventListener to this entry. */ function (node) {
+      node.addEventListener('keydown', /** Handle keydown for node; run indexOf and e.stopPropagation. */ function (e) {
         if (e.target !== node) return;
         if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].indexOf(e.key) >= 0) e.stopPropagation();
         const rows = Array.from(container.querySelectorAll('.layer-item'));
@@ -453,7 +488,7 @@
           e.preventDefault();
           handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey);
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          const b = page.blocks.find(function (x) { return x.id === node.dataset.id; });
+          const b = page.blocks.find(/** Match x.id to node.dataset.id. */ function (x) { return x.id === node.dataset.id; });
           if (b && b.type === 'group') {
             e.preventDefault();
             b.layerCollapsed = e.key === 'ArrowLeft';
@@ -461,14 +496,14 @@
           }
         }
       });
-      node.addEventListener('click', function (e) {
+      node.addEventListener('click', /** Handle click for node; run e.target.closest and handlers.onSelect. */ function (e) {
         if (e.target.closest('button')) return;
         handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey);
       });
-      node.addEventListener('dblclick', async function (e) {
+      node.addEventListener('dblclick', /** Handle dblclick for node; run e.target.closest and page.blocks.find. */ async function (e) {
         const label = e.target.closest('[data-layer="rename"]');
         if (!label) return;
-        const b = page.blocks.find(function (x) { return x.id === node.dataset.id; });
+        const b = page.blocks.find(/** Match x.id to node.dataset.id. */ function (x) { return x.id === node.dataset.id; });
         if (!b) return;
         const next = handlers.prompt
           ? await handlers.prompt('Layer name', layerDisplayName(b, handlers.blockLabelFn))
@@ -477,28 +512,28 @@
         b.layerName = next.trim();
         handlers.onCommit && handlers.onCommit();
       });
-      node.addEventListener('dragstart', function (e) {
+      node.addEventListener('dragstart', /** Handle dragstart for node; run e.dataTransfer.setData and node.classList.add. */ function (e) {
         dragId = node.dataset.id;
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', dragId);
         node.classList.add('dragging');
       });
-      node.addEventListener('dragend', function () {
+      node.addEventListener('dragend', /** Handle dragend for node; run node.classList.remove and container.querySelectorAll. */ function () {
         dragId = null;
         node.classList.remove('dragging');
-        container.querySelectorAll('.layer-drop-target').forEach(function (n) {
+        container.querySelectorAll('.layer-drop-target').forEach(/** Apply n.classList.remove to this entry. */ function (n) {
           n.classList.remove('layer-drop-target');
         });
       });
-      node.addEventListener('dragover', function (e) {
+      node.addEventListener('dragover', /** Handle dragover for node; run e.preventDefault and node.classList.add. */ function (e) {
         e.preventDefault();
         if (!dragId || dragId === node.dataset.id) return;
         node.classList.add('layer-drop-target');
       });
-      node.addEventListener('dragleave', function () {
+      node.addEventListener('dragleave', /** Handle dragleave for node; run node.classList.remove. */ function () {
         node.classList.remove('layer-drop-target');
       });
-      node.addEventListener('drop', function (e) {
+      node.addEventListener('drop', /** Handle drop for node; run e.preventDefault and node.classList.remove. */ function (e) {
         e.preventDefault();
         node.classList.remove('layer-drop-target');
         if (!dragId || dragId === node.dataset.id) return;
@@ -508,13 +543,13 @@
       });
     });
 
-    container.querySelectorAll('[data-layer]').forEach(function (btn) {
+    container.querySelectorAll('[data-layer]').forEach(/** Apply btn.setAttribute and btn.getAttribute to this entry. */ function (btn) {
       if (btn.dataset.layer === 'rename') return;
       btn.setAttribute && btn.setAttribute('aria-label', btn.title || btn.getAttribute('aria-label') || btn.dataset.layer);
-      btn.addEventListener('click', function (e) {
+      btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and btn.closest. */ function (e) {
         e.stopPropagation();
         const id = btn.closest('.layer-item').dataset.id;
-        const b = page.blocks.find(function (x) { return x.id === id; });
+        const b = page.blocks.find(/** Match x.id to id. */ function (x) { return x.id === id; });
         if (!b) return;
         const act = btn.dataset.layer;
         if (act === 'visible') {
@@ -530,9 +565,9 @@
           b.layerCollapsed = !b.layerCollapsed;
           handlers.onCommit && handlers.onCommit();
         } else if (act === 'up' || act === 'down') {
-          const siblings = page.blocks.filter(function (x) {
+          const siblings = page.blocks.filter(/** Complete page.blocks.filter. */ function (x) {
             return (x.parentId || null) === (b.parentId || null);
-          }).sort(function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
+          }).sort(/** Complete page.blocks.filter.sort. */ function (a, b) { return (a.zIndex || 0) - (b.zIndex || 0); });
           const index = siblings.indexOf(b);
           const target = siblings[index + (act === 'up' ? 1 : -1)];
           if (target && reorderLayer(page, b.id, target.id, act === 'up' ? 'after' : 'before')) {
@@ -547,6 +582,7 @@
     });
   }
 
+  /** Compute layer tools. Returns an array. */
   function layerTools() {
     return [
       {
@@ -554,7 +590,7 @@
         label: 'Rename layer',
         category: 'Layers',
         desc: 'Set a custom name for the selected layer.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
           const next = await ctx.prompt('Layer name', layerDisplayName(b));
@@ -568,7 +604,7 @@
         label: 'Hide / show layer',
         category: 'Layers',
         desc: 'Toggle visibility of the selected layer.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
           b.layerHidden = !b.layerHidden;
@@ -580,7 +616,7 @@
         label: 'Layer opacity',
         category: 'Layers',
         desc: 'Set opacity (0–100%).',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
           const v = await ctx.prompt('Opacity %', String(Math.round((b.opacity != null ? b.opacity : 1) * 100)));
@@ -594,10 +630,10 @@
         label: 'Blend mode',
         category: 'Layers',
         desc: 'Set mix-blend-mode on the selected layer.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
-          const labels = BLEND_MODES.map(function (m, i) { return (i + 1) + '. ' + m; }).join('\n');
+          const labels = BLEND_MODES.map(/** Complete BLEND_MODES.map. */ function (m, i) { return (i + 1) + '. ' + m; }).join('\n');
           const pick = await ctx.prompt('Blend mode (number):\n' + labels, '1');
           if (!pick) return;
           b.blendMode = BLEND_MODES[parseInt(pick, 10) - 1] || 'normal';
@@ -609,7 +645,7 @@
         label: 'Color label',
         category: 'Layers',
         desc: 'Cycle layer color label.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
           b.layerLabel = nextLabel(b.layerLabel);
@@ -621,7 +657,7 @@
         label: 'Save layer version',
         category: 'Layers',
         desc: 'Snapshot the selected layer for version history.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
           saveLayerVersion(b);
@@ -634,10 +670,10 @@
         label: 'Layer version history',
         category: 'Layers',
         desc: 'Restore a previous snapshot of this layer.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           const b = ctx.selectedBlock();
           if (!b) { ctx.toast('Select a layer.'); return; }
-          openVersionModal(b, function (vid) {
+          openVersionModal(b, /** Complete openVersionModal; run restoreLayerVersion and ctx.commit. */ function (vid) {
             restoreLayerVersion(b, vid);
             ctx.commit();
             ctx.toast('Layer version restored.');
@@ -649,7 +685,7 @@
         label: 'Create layer group',
         category: 'Layers',
         desc: 'Nest selected layers under a new parent group.',
-        run: async function (ctx) {
+        run: /** Compute run. */ async function (ctx) {
           if (typeof ctx.groupSelection === 'function') ctx.groupSelection();
           else ctx.toast('Select 2+ layers and use Group.');
         },

@@ -1,11 +1,12 @@
 /**
  * writer/merge.js — Mail merge: CSV recipients, {{tokens}}, field fill, finish.
  */
-const WriterMerge = (() => {
+const WriterMerge = (/** Initialize the merge module in its private scope. */ () => {
   'use strict';
 
   const TOKEN_RE = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 
+  /** Ensure doc. Returns mail merge from doc. */
   function ensure(doc) {
     if (!doc || typeof doc !== 'object') return null;
     if (!doc.mailMerge || typeof doc.mailMerge !== 'object') {
@@ -18,6 +19,7 @@ const WriterMerge = (() => {
     return doc.mailMerge;
   }
 
+  /** Compute slug header. */
   function slugHeader(h) {
     return String(h || 'field')
       .trim()
@@ -26,6 +28,7 @@ const WriterMerge = (() => {
       .replace(/^_+|_+$/g, '') || 'field';
   }
 
+  /** Parse csv line. Returns out. */
   function parseCsvLine(line) {
     const out = [];
     let cur = '';
@@ -45,14 +48,15 @@ const WriterMerge = (() => {
     return out;
   }
 
+  /** Parse csv. Returns an object containing headers, rows. */
   function parseCsv(text) {
     const raw = String(text || '').replace(/^\uFEFF/, '');
-    const lines = raw.split(/\r?\n/).filter(function (ln) { return String(ln).trim().length; });
+    const lines = raw.split(/\r?\n/).filter(/** Select string.trim.length. */ function (ln) { return String(ln).trim().length; });
     if (!lines.length) return { headers: [], rows: [], error: 'Empty file' };
-    const headerCells = parseCsvLine(lines[0]).map(function (h) { return String(h).trim(); });
+    const headerCells = parseCsvLine(lines[0]).map(/** Trim the supplied value. */ function (h) { return String(h).trim(); });
     const headers = [];
     const seen = {};
-    headerCells.forEach(function (h, i) {
+    headerCells.forEach(/** Update key, seen.key from headerCells. */ function (h, i) {
       let key = slugHeader(h || ('col_' + (i + 1)));
       if (seen[key]) key = key + '_' + (i + 1);
       seen[key] = 1;
@@ -63,7 +67,7 @@ const WriterMerge = (() => {
       const cells = parseCsvLine(lines[i]);
       const row = {};
       let any = false;
-      headers.forEach(function (h, j) {
+      headers.forEach(/** Update row.h, any from headers. */ function (h, j) {
         const v = cells[j] == null ? '' : String(cells[j]).trim();
         row[h] = v;
         if (v) any = true;
@@ -74,6 +78,7 @@ const WriterMerge = (() => {
     return { headers: headers, rows: rows };
   }
 
+  /** Compute sample csv. Returns the result of join. */
   function sampleCsv() {
     return [
       'FirstName,LastName,Company,Email,Amount',
@@ -83,6 +88,7 @@ const WriterMerge = (() => {
     ].join('\n');
   }
 
+  /** Load csv. Returns an object containing ok, count, headers. */
   function loadCsv(doc, text, sourceName) {
     const mm = ensure(doc);
     const parsed = parseCsv(text);
@@ -94,32 +100,35 @@ const WriterMerge = (() => {
     return { ok: true, count: parsed.rows.length, headers: parsed.headers };
   }
 
+  /** Compute tokens in text. Returns found. */
   function tokensInText(text) {
     const found = [];
     const seen = {};
-    String(text || '').replace(TOKEN_RE, function (_, name) {
+    String(text || '').replace(TOKEN_RE, /** Complete String.replace; reuse. */ function (_, name) {
       if (!seen[name]) { seen[name] = 1; found.push(name); }
       return _;
     });
     return found;
   }
 
+  /** Compute list fields. Returns names. */
   function listFields(doc) {
     const names = [];
     const seen = {};
+    /** Add n. */
     function add(n) {
       const key = slugHeader(n);
       if (!key || seen[key]) return;
       seen[key] = 1;
       names.push(key);
     }
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply add and tokensInText to this entry. */ function (b) {
       if (!b) return;
       if (b.type === 'field') add(b.name || b.label);
       if (b.text) tokensInText(b.text).forEach(add);
       if (b.type === 'table' && Array.isArray(b.rows)) {
-        b.rows.forEach(function (row) {
-          (row || []).forEach(function (cell) {
+        b.rows.forEach(/** Apply forEach to this entry. */ function (row) {
+          (row || []).forEach(/** Apply tokensInText to this entry. */ function (cell) {
             if (cell && cell.text) tokensInText(cell.text).forEach(add);
           });
         });
@@ -130,6 +139,7 @@ const WriterMerge = (() => {
     return names;
   }
 
+  /** Compute lookup. */
   function lookup(row, name) {
     if (!row || !name) return '';
     if (Object.prototype.hasOwnProperty.call(row, name)) return String(row[name] == null ? '' : row[name]);
@@ -141,29 +151,32 @@ const WriterMerge = (() => {
     return '';
   }
 
+  /** Replace tokens. Returns the transformed text. */
   function replaceTokens(text, row) {
-    return String(text || '').replace(TOKEN_RE, function (_, name) {
+    return String(text || '').replace(TOKEN_RE, /** Complete String.replace; compute lookup. */ function (_, name) {
       return lookup(row, name);
     });
   }
 
+  /** Compute shift marks for replace. Returns a derived array. */
   function shiftMarksForReplace(marks, text, row) {
     // Rebuild marks loosely: drop marks that overlapped tokens; keep simple full-span styles.
     marks = marks || [];
     if (!marks.length) return [];
     const nextText = replaceTokens(text, row);
     if (nextText === text) return marks.slice();
-    return marks.filter(function (m) {
+    return marks.filter(/** Check slice.index of against 0. */ function (m) {
       const slice = String(text).slice(m.from, m.to);
       return slice.indexOf('{{') < 0;
-    }).map(function (m) {
+    }).map(/** Reuse copy. */ function (m) {
       const copy = Object.assign({}, m);
       if (copy.to > nextText.length) copy.to = nextText.length;
       if (copy.from > nextText.length) copy.from = nextText.length;
       return copy;
-    }).filter(function (m) { return m.to > m.from; });
+    }).filter(/** Complete marks.filter.map.filter. */ function (m) { return m.to > m.from; });
   }
 
+  /** Apply to block. */
   function applyToBlock(block, row) {
     if (!block) return;
     if (block.type === 'field') {
@@ -181,8 +194,8 @@ const WriterMerge = (() => {
       block.text = replaceTokens(before, row);
     }
     if (block.type === 'table' && Array.isArray(block.rows)) {
-      block.rows.forEach(function (rowCells) {
-        (rowCells || []).forEach(function (cell) {
+      block.rows.forEach(/** Apply forEach to this entry. */ function (rowCells) {
+        (rowCells || []).forEach(/** Update cell.marks, cell.text from the current entry. */ function (cell) {
           if (!cell || cell.text == null) return;
           if (!/\{\{/.test(cell.text)) return;
           const before = cell.text;
@@ -199,6 +212,7 @@ const WriterMerge = (() => {
     }
   }
 
+  /** Capture template. Returns mm. */
   function snapshotTemplate(doc) {
     const mm = ensure(doc);
     if (!mm.templateContent) {
@@ -207,6 +221,7 @@ const WriterMerge = (() => {
     return mm;
   }
 
+  /** Compute template doc. Returns base. */
   function templateDoc(doc) {
     const mm = ensure(doc);
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
@@ -217,6 +232,7 @@ const WriterMerge = (() => {
     return base;
   }
 
+  /** Restore template. Returns an object containing ok. */
   function restoreTemplate(doc) {
     const mm = ensure(doc);
     if (!mm.templateContent) return { ok: false };
@@ -224,16 +240,18 @@ const WriterMerge = (() => {
     return { ok: true };
   }
 
+  /** Apply record. Returns out. */
   function applyRecord(doc, row) {
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
     const out = M && M.clone ? M.clone(doc) : JSON.parse(JSON.stringify(doc));
-    (out.content || []).forEach(function (b) { applyToBlock(b, row || {}); });
+    (out.content || []).forEach(/** Apply applyToBlock to this entry. */ function (b) { applyToBlock(b, row || {}); });
     if (out.mailMerge) {
       out.mailMerge = Object.assign({}, out.mailMerge, { preview: true });
     }
     return out;
   }
 
+  /** Compute active row. Returns i from mm.rows. */
   function activeRow(doc) {
     const mm = ensure(doc);
     if (!mm.rows.length) return null;
@@ -242,6 +260,7 @@ const WriterMerge = (() => {
     return mm.rows[i];
   }
 
+  /** Compute preview. Returns an object containing ok, doc, index, total, row. */
   function preview(doc, index) {
     const mm = ensure(doc);
     if (!mm.rows.length) return { ok: false, error: 'Load recipients first' };
@@ -254,9 +273,10 @@ const WriterMerge = (() => {
     return { ok: true, doc: applied, index: mm.activeIndex, total: mm.rows.length, row: row };
   }
 
+  /** Compute rekey content. Returns the result of map. */
   function rekeyContent(content) {
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
-    return (content || []).map(function (b) {
+    return (content || []).map(/** Reuse c. */ function (b) {
       const c = JSON.parse(JSON.stringify(b));
       if (M && M.uid) c.id = M.uid(String(c.type || 'blk').slice(0, 4));
       else c.id = (c.id || 'blk') + '-m' + Math.random().toString(36).slice(2, 7);
@@ -264,6 +284,7 @@ const WriterMerge = (() => {
     });
   }
 
+  /** Merge all. Returns an object containing ok, doc, count. */
   function mergeAll(doc, opts) {
     opts = opts || {};
     const mm = ensure(doc);
@@ -272,12 +293,12 @@ const WriterMerge = (() => {
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
     const base = templateDoc(doc);
     const content = [];
-    mm.rows.forEach(function (row, i) {
+    mm.rows.forEach(/** Apply M.pageBreakBlock and applyRecord to this entry. */ function (row, i) {
       if (i > 0) {
         content.push(M && M.pageBreakBlock ? M.pageBreakBlock() : { id: 'brk-' + i, type: 'pageBreak' });
       }
       const one = applyRecord(base, row);
-      rekeyContent(one.content).forEach(function (b) { content.push(b); });
+      rekeyContent(one.content).forEach(/** Collect this entry in content. */ function (b) { content.push(b); });
     });
     const out = M && M.clone ? M.clone(doc) : JSON.parse(JSON.stringify(doc));
     out.content = content;
@@ -291,6 +312,7 @@ const WriterMerge = (() => {
     return { ok: true, doc: out, count: mm.rows.length };
   }
 
+  /** Compute token for. */
   function tokenFor(name) {
     return '{{' + slugHeader(name) + '}}';
   }

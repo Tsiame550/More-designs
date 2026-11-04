@@ -21,6 +21,7 @@ const { runJobById } = require('../jobs/runInline');
 
 const router = express.Router({ mergeParams: true });
 
+/** Resolve share. Returns an object containing share, file. Accesses database state. */
 async function resolveShare(token) {
   const share = await db.get('SELECT * FROM shares WHERE token = ?', [token]);
   if (!share) return null;
@@ -33,6 +34,7 @@ async function resolveShare(token) {
   return { share, file };
 }
 
+/** Read accessible file. Returns the value selected by the condition. Accesses database state. */
 async function getAccessibleFile(userId, fileId) {
   const file = await db.get('SELECT * FROM files WHERE id = ?', [fileId]);
   if (!file || file.hidden) return null;
@@ -45,14 +47,17 @@ async function getAccessibleFile(userId, fileId) {
   return team ? file : null;
 }
 
+/** Resolve the API base URL used by this module’s requests. Returns the result of replace. */
 function baseUrl(req) {
   return (process.env.MAGIC_LINK_BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 }
 
+/** Check whether studio. */
 function isStudio(doc) {
   return !!unwrapStudioDoc(doc);
 }
 
+/** Compute epub css. */
 function epubCss() {
   return 'body{font-family:Georgia,serif;line-height:1.65;color:#111;margin:1em}' +
     'h1{font-size:1.8rem;margin:1.2rem 0 .6rem}h2{font-size:1.2rem;color:#444}' +
@@ -62,13 +67,14 @@ function epubCss() {
     '.chapter-title{font-size:1rem;color:#7B1FA2;text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid #ddd;padding-bottom:.5rem}';
 }
 
+/** Build epub zip. Returns an object containing buffer, filename. */
 function buildEpubZip(doc, title, base) {
   const zip = new AdmZip();
   const safeTitle = (title || 'Edition').replace(/[^\w\s\-]/g, '').trim() || 'Edition';
-  const chapters = (doc.pages || []).map(function (p, i) {
+  const chapters = (doc.pages || []).map(/** Build a result with name, html. */ function (p, i) {
     const pg = Object.assign({}, p);
     if (base && pg.blocks) {
-      pg.blocks = pg.blocks.map(function (b) {
+      pg.blocks = pg.blocks.map(/** Reuse b. */ function (b) {
         if (b.type === 'image' && b.src && b.src.startsWith('/')) {
           return Object.assign({}, b, { src: base + b.src });
         }
@@ -84,13 +90,13 @@ function buildEpubZip(doc, title, base) {
     '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>', 'utf8'
   ));
   zip.addFile('OEBPS/style.css', Buffer.from(epubCss(), 'utf8'));
-  chapters.forEach(function (c) { zip.addFile('OEBPS/' + c.name, Buffer.from(c.html, 'utf8')); });
+  chapters.forEach(/** Apply zip.addFile and Buffer.from to this entry. */ function (c) { zip.addFile('OEBPS/' + c.name, Buffer.from(c.html, 'utf8')); });
 
-  const manifest = chapters.map(function (c, i) {
+  const manifest = chapters.map(/** Complete chapters.map. */ function (c, i) {
     return '<item id="ch' + i + '" href="' + c.name + '" media-type="application/xhtml+xml"/>';
   }).join('');
-  const spine = chapters.map(function (_, i) { return '<itemref idref="ch' + i + '"/>'; }).join('');
-  const nav = chapters.map(function (c, i) {
+  const spine = chapters.map(/** Complete chapters.map. */ function (_, i) { return '<itemref idref="ch' + i + '"/>'; }).join('');
+  const nav = chapters.map(/** Complete chapters.map; run esc. */ function (c, i) {
     return '<li><a href="' + c.name + '">' + esc((doc.pages[i] && doc.pages[i].name) || ('Page ' + (i + 1))) + '</a></li>';
   }).join('');
 
@@ -111,10 +117,11 @@ function buildEpubZip(doc, title, base) {
   return { buffer: zip.toBuffer(), filename: safeTitle.replace(/\s+/g, '-').toLowerCase() + '.epub' };
 }
 
+/** Build static site zip. Returns an object containing buffer, filename. */
 function buildStaticSiteZip(doc, title, base, opts) {
   const files = buildStaticSiteFiles(doc, title, base, opts);
   const zip = new AdmZip();
-  Object.keys(files).forEach(function (name) {
+  Object.keys(files).forEach(/** Apply zip.addFile and Buffer.from to this entry. */ function (name) {
     zip.addFile(name, Buffer.from(files[name], 'utf8'));
   });
   const safe = String(title || 'edition').replace(/[^\w\-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'edition';
@@ -122,14 +129,16 @@ function buildStaticSiteZip(doc, title, base, opts) {
 }
 
 // Raster export for social sharing. All access checks match the PDF route.
-function markExportBounds(res,outside){res.setHeader('X-Studio-Export-Bounds',outside?'expanded':'page');const headers=new Set(String(res.getHeader('Access-Control-Expose-Headers')||'').split(',').map(s=>s.trim()).filter(Boolean));headers.add('X-Studio-Export-Bounds');headers.add('Content-Disposition');res.setHeader('Access-Control-Expose-Headers',[...headers].join(', '));}
+/** Mark export bounds. */
+function markExportBounds(res,outside){res.setHeader('X-Studio-Export-Bounds',outside?'expanded':'page');const headers=new Set(String(res.getHeader('Access-Control-Expose-Headers')||'').split(',').map(/** Trim the supplied value. */ s=>s.trim()).filter(Boolean));headers.add('X-Studio-Export-Bounds');headers.add('Content-Disposition');res.setHeader('Access-Control-Expose-Headers',[...headers].join(', '));}
+/** Compute selected pages. Returns a derived array. */
 function selectedPages(doc, query) {
   const ids = query.pages ? String(query.pages).split(',').filter(Boolean) : query.page ? [String(query.page)] : [];
   if (!ids.length) return doc.pages;
-  if (ids.some(id => !doc.pages.some(page => page.id === id))) throw new Error('A selected design page was not found');
-  return doc.pages.filter(page => ids.includes(page.id));
+  if (ids.some(/** Exclude doc.pages.some. */ id => !doc.pages.some(/** Match page.id to id. */ page => page.id === id))) throw new Error('A selected design page was not found');
+  return doc.pages.filter(/** Check membership in ids. */ page => ids.includes(page.id));
 }
-router.get('/image', requireAuth, async (req, res) => {
+router.get('/image', requireAuth, /** Handle GET /image requests. Writes the HTTP response. */ async (req, res) => {
   let browser;
   try {
     const file = await getAccessibleFile(req.user.id, req.params.id);
@@ -141,8 +150,8 @@ router.get('/image', requireAuth, async (req, res) => {
     if (!req.query.pages && !req.query.page) pages = [pages[0]];
     const scale = Math.max(1, Math.min(3, Number(req.query.scale) || 1));
     if (!pages.length || pages.length > 50) return res.status(400).json({ error: 'Choose between 1 and 50 pages' });
-    if (pages.some(page => !(page.width > 0 && page.height > 0 && page.width * scale <= 8192 && page.height * scale <= 8192))) return res.status(400).json({ error: 'Output dimensions must be between 1 and 8192 pixels' });
-    if (pages.reduce((sum, page) => sum + page.width * page.height * scale * scale, 0) > 100000000) return res.status(400).json({ error: 'Choose fewer pages or a smaller image scale for this export' });
+    if (pages.some(/** Exclude. */ page => !(page.width > 0 && page.height > 0 && page.width * scale <= 8192 && page.height * scale <= 8192))) return res.status(400).json({ error: 'Output dimensions must be between 1 and 8192 pixels' });
+    if (pages.reduce(/** Accumulate the next studio export result. */ (sum, page) => sum + page.width * page.height * scale * scale, 0) > 100000000) return res.status(400).json({ error: 'Choose fewer pages or a smaller image scale for this export' });
     const type = req.query.format === 'jpg' || req.query.format === 'jpeg' ? 'jpeg' : 'png';
     const transparent = type === 'png' && req.query.transparent === '1';
     let outside;try{outside=outsideOptions(req.query);}catch(error){return res.status(400).json({error:error.message});}
@@ -154,7 +163,7 @@ router.get('/image', requireAuth, async (req, res) => {
       const page = await browser.newPage({ viewport: { width: Math.ceil(selected.width), height: Math.ceil(selected.height) }, deviceScaleFactor: scale });
       await page.setContent(buildDocumentHtml(Object.assign({}, doc, { pages: [selected] }), file.name, baseUrl(req)), { waitUntil: 'networkidle' });
       if (transparent||outside.outside&&outside.outsideBackground==='transparent') await page.addStyleTag({ content: 'html,body,.studio-wrap{background:transparent!important}' });
-      await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
+      await page.evaluate(/** Complete page.evaluate; run Promise.all and map. */ async () => { await document.fonts.ready; await Promise.all([...document.images].map(/** Compute catch. */ image => image.decode().catch(/** Ignore this rejected optional operation. */ () => {}))); });
       if(outside.outside){let plans;try{plans=await expandExportPages(page,Object.assign({},outside,{scale}));}catch(error){return res.status(400).json({error:error.message});}expandedPixels+=plans[0].width*plans[0].height*scale*scale;if(expandedPixels>100000000)return res.status(400).json({error:'Choose fewer pages or a smaller scale for the expanded export.'});}
       if(type==='jpeg'&&outside.outside&&outside.outsideBackground==='transparent')await page.addStyleTag({content:'.studio-page{background:#ffffff!important}'});
       image = await page.locator('.studio-page').screenshot({ type, omitBackground: type==='png'&&(transparent||outside.outside&&outside.outsideBackground==='transparent'), quality: type === 'jpeg' ? 94 : undefined });
@@ -171,7 +180,7 @@ router.get('/image', requireAuth, async (req, res) => {
 });
 
 // GET /files/:id/export/preview — authenticated HTML preview
-router.get('/preview', requireAuth, async (req, res) => {
+router.get('/preview', requireAuth, /** Handle GET /preview requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -183,7 +192,7 @@ router.get('/preview', requireAuth, async (req, res) => {
 // GET /files/:id/export/pdf
 // Default: enqueue background job → 202 { job_id }
 // ?sync=1 — legacy in-request PDF (blocks the API event loop)
-router.get('/pdf', requireAuth, async (req, res) => {
+router.get('/pdf', requireAuth, /** Handle GET /pdf requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -233,7 +242,7 @@ router.get('/pdf', requireAuth, async (req, res) => {
     type: 'studio.pdf',
     userId: req.user.id,
     fileId: file.id,
-    payload: { marks, impose, preset:outside.outside?'':preset, subset, creep, pdfx, bleed, ...outside, pageIds: doc.pages.map(page => page.id) },
+    payload: { marks, impose, preset:outside.outside?'':preset, subset, creep, pdfx, bleed, ...outside, pageIds: doc.pages.map(/** Select page.id. */ page => page.id) },
   });
 
   if (jobsLib.inlineEnabled()) {
@@ -259,7 +268,7 @@ router.get('/pdf', requireAuth, async (req, res) => {
 });
 
 // GET /files/:id/export/reader — authenticated web edition HTML
-router.get('/reader', requireAuth, async (req, res) => {
+router.get('/reader', requireAuth, /** Handle GET /reader requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -271,7 +280,7 @@ router.get('/reader', requireAuth, async (req, res) => {
 });
 
 // GET /files/:id/export/press-package — Phase 4 ZIP: PDF + job ticket + manifest
-router.get('/press-package', requireAuth, async (req, res) => {
+router.get('/press-package', requireAuth, /** Handle GET /press-package requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -322,7 +331,7 @@ router.get('/press-package', requireAuth, async (req, res) => {
 });
 
 // GET /files/:id/export/rip-package — Phase 5 RIP handoff ZIP
-router.get('/rip-package', requireAuth, async (req, res) => {
+router.get('/rip-package', requireAuth, /** Handle GET /rip-package requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -375,7 +384,7 @@ router.get('/rip-package', requireAuth, async (req, res) => {
 });
 
 // GET /files/:id/export/site-zip — flat static site for Netlify / Vercel / FTP
-router.get('/site-zip', requireAuth, async (req, res) => {
+router.get('/site-zip', requireAuth, /** Handle GET /site-zip requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -392,7 +401,7 @@ router.get('/site-zip', requireAuth, async (req, res) => {
 });
 
 // GET /files/:id/export/epub
-router.get('/epub', requireAuth, async (req, res) => {
+router.get('/epub', requireAuth, /** Handle GET /epub requests. Writes the HTTP response. */ async (req, res) => {
   const file = await getAccessibleFile(req.user.id, req.params.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   const raw = await readCanvas(file.id);
@@ -408,6 +417,6 @@ module.exports = router;
 module.exports.buildEpubZip = buildEpubZip;
 module.exports.buildStaticSiteZip = buildStaticSiteZip;
 module.exports.renderPdf = renderPdf;
-module.exports.buildSharedPreview = function (doc, title, base) {
+module.exports.buildSharedPreview = /** Compute module.exports.build shared preview. Returns the result of buildDocumentHtml. */ function (doc, title, base) {
   return buildDocumentHtml(doc, title, base);
 };

@@ -10,18 +10,20 @@
  *   • Persist nothing itself — State owns all data, autosave picks it up
  */
 
-const Pages = (function () {
+const Pages = (/** Initialize the pages module in its private scope. */ function () {
 
   let _strip = null;   // the DOM strip element
 
   // ── Render ────────────────────────────────────
 
+  /** Render the supplied value. */
   function render() {
     _renderStrip();
     _renderSidebar();
     _updateStatusBar();
   }
 
+  /** Render strip. */
   function _renderStrip() {
     _strip = document.getElementById('page-strip');
     if (!_strip) return;
@@ -29,7 +31,7 @@ const Pages = (function () {
     const activeId   = State.getActivePageId();
     _strip.innerHTML = '';
 
-    pages.forEach(pg => {
+    pages.forEach(/** Update tab.className, tab.dataset.id, tab.title from pages. */ pg => {
       const tab = document.createElement('div');
       tab.className   = 'page-tab' + (pg.id === activeId ? ' active' : '');
       tab.dataset.id  = pg.id;
@@ -44,11 +46,11 @@ const Pages = (function () {
       menuBtn.className   = 'page-tab-menu';
       menuBtn.innerHTML   = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg>';
       menuBtn.title       = 'Page options';
-      menuBtn.addEventListener('click', e => { e.stopPropagation(); _showPageMenu(e, pg.id, pg.name); });
+      menuBtn.addEventListener('click', /** Handle click for menuBtn; run e.stopPropagation and _showPageMenu. */ e => { e.stopPropagation(); _showPageMenu(e, pg.id, pg.name); });
       tab.appendChild(menuBtn);
 
-      tab.addEventListener('click', () => _switchTo(pg.id));
-      nameSpan.addEventListener('dblclick', e => { e.stopPropagation(); _startRename(tab, nameSpan, pg.id); });
+      tab.addEventListener('click', /** Handle click for tab; run _switchTo. */ () => _switchTo(pg.id));
+      nameSpan.addEventListener('dblclick', /** Handle dblclick for nameSpan; run e.stopPropagation and _startRename. */ e => { e.stopPropagation(); _startRename(tab, nameSpan, pg.id); });
 
       _strip.appendChild(tab);
     });
@@ -61,6 +63,7 @@ const Pages = (function () {
     _strip.appendChild(addBtn);
   }
 
+  /** Render sidebar. */
   function _renderSidebar() {
     const listEl = document.getElementById('pages-panel-list');
     const emptyEl = document.getElementById('pages-panel-empty');
@@ -70,7 +73,7 @@ const Pages = (function () {
     const activeId = State.getActivePageId();
 
     // Keep empty marker node if present
-    listEl.querySelectorAll('.pages-panel-item').forEach(function (n) { n.remove(); });
+    listEl.querySelectorAll('.pages-panel-item').forEach(/** Apply n.remove to this entry. */ function (n) { n.remove(); });
 
     if (!pages.length) {
       if (emptyEl) emptyEl.style.display = '';
@@ -78,7 +81,7 @@ const Pages = (function () {
     }
     if (emptyEl) emptyEl.style.display = 'none';
 
-    pages.forEach(function (pg) {
+    pages.forEach(/** Update item.className, item.dataset.id, item.title from pages. */ function (pg) {
       const item = document.createElement('div');
       item.className = 'pages-panel-item' + (pg.id === activeId ? ' active' : '');
       item.dataset.id = pg.id;
@@ -104,15 +107,15 @@ const Pages = (function () {
         nameSpan.after(slug);
       }
 
-      item.addEventListener('click', function (e) {
+      item.addEventListener('click', /** Handle click for item; run e.target.closest and _switchTo. */ function (e) {
         if (e.target.closest('.pages-panel-item-menu')) return;
         _switchTo(pg.id);
       });
-      nameSpan.addEventListener('dblclick', function (e) {
+      nameSpan.addEventListener('dblclick', /** Handle dblclick for nameSpan; run e.stopPropagation and _startRenameSidebar. */ function (e) {
         e.stopPropagation();
         _startRenameSidebar(nameSpan, pg.id);
       });
-      item.querySelector('.pages-panel-item-menu').addEventListener('click', function (e) {
+      item.querySelector('.pages-panel-item-menu').addEventListener('click', /** Handle click for item.querySelector; run e.stopPropagation and _showPageMenu. */ function (e) {
         e.stopPropagation();
         _showPageMenu(e, pg.id, pg.name);
       });
@@ -121,6 +124,7 @@ const Pages = (function () {
     });
   }
 
+  /** Start rename sidebar. */
   function _startRenameSidebar(nameSpan, id) {
     const input = document.createElement('input');
     input.type = 'text';
@@ -130,6 +134,7 @@ const Pages = (function () {
     input.focus();
     input.select();
 
+    /** Commit the supplied value. */
     function commit() {
       const val = input.value.trim() || nameSpan.textContent;
       State.renamePage(id, val);
@@ -137,7 +142,7 @@ const Pages = (function () {
     }
 
     input.addEventListener('blur', commit);
-    input.addEventListener('keydown', function (e) {
+    input.addEventListener('keydown', /** Handle keydown for input; run e.preventDefault and input.blur. */ function (e) {
       if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
       if (e.key === 'Escape') { input.value = nameSpan.textContent; input.blur(); }
       e.stopPropagation();
@@ -146,6 +151,7 @@ const Pages = (function () {
 
   // ── Switch page ──────────────────────────────
 
+  /** Compute switch to. */
   function _switchTo(id) {
     if (id === State.getActivePageId()) return;
 
@@ -166,6 +172,7 @@ const Pages = (function () {
     render();
   }
 
+  /** Synchronize frame dimensions. */
   function _syncFrameDimensions() {
     const bpId = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getActiveBreakpointId)
       ? CanvasFeatures.getActiveBreakpointId()
@@ -195,6 +202,7 @@ const Pages = (function () {
 
   // ── Add page ─────────────────────────────────
 
+  /** Add page. */
   function _addPage() {
     State._flushActivePage();
 
@@ -224,6 +232,7 @@ const Pages = (function () {
 
   // ── Inline rename (strip) ────────────────────
 
+  /** Start rename. */
   function _startRename(tab, nameSpan, id) {
     const input = document.createElement('input');
     input.type      = 'text';
@@ -233,6 +242,7 @@ const Pages = (function () {
     input.focus();
     input.select();
 
+    /** Commit the supplied value. */
     function commit() {
       const val = input.value.trim() || nameSpan.textContent;
       State.renamePage(id, val);
@@ -242,7 +252,7 @@ const Pages = (function () {
     }
 
     input.addEventListener('blur',  commit);
-    input.addEventListener('keydown', e => {
+    input.addEventListener('keydown', /** Handle keydown for input; run e.preventDefault and input.blur. */ e => {
       if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
       if (e.key === 'Escape') { input.value = nameSpan.textContent; input.blur(); }
       e.stopPropagation();
@@ -253,6 +263,7 @@ const Pages = (function () {
 
   let _activeMenu = null;
 
+  /** Show page menu. */
   function _showPageMenu(e, id, name) {
     e.preventDefault();
     e.stopPropagation();
@@ -263,7 +274,7 @@ const Pages = (function () {
     menu.setAttribute('role', 'menu');
 
     const items = [
-      { label: 'Rename',    action: () => {
+      { label: 'Rename',    action: /** Compute action. */ () => {
           const side = document.querySelector('#pages-panel-list .pages-panel-item[data-id="' + id + '"] .pages-panel-item-name');
           if (side) { _startRenameSidebar(side, id); return; }
           const tab = _strip && _strip.querySelector(`.page-tab[data-id="${id}"]`);
@@ -271,12 +282,12 @@ const Pages = (function () {
           if (tab && nameSpan) _startRename(tab, nameSpan, id);
         }
       },
-      { label: 'Duplicate', action: () => _duplicatePage(id) },
+      { label: 'Duplicate', action: /** Compute action. Returns the result of _duplicatePage. */ () => _duplicatePage(id) },
       { label: 'separator' },
-      { label: 'Delete',    action: () => _deletePage(id), danger: true },
+      { label: 'Delete',    action: /** Compute action. Returns the result of _deletePage. */ () => _deletePage(id), danger: true },
     ];
 
-    items.forEach(item => {
+    items.forEach(/** Update sep.className, li.className, li.textContent from items. */ item => {
       if (item.label === 'separator') {
         const sep = document.createElement('li');
         sep.className = 'page-ctx-sep';
@@ -288,7 +299,7 @@ const Pages = (function () {
       li.className = 'page-ctx-item' + (item.danger ? ' danger' : '');
       li.setAttribute('role', 'menuitem');
       li.textContent = item.label;
-      li.addEventListener('click', (ev) => {
+      li.addEventListener('click', /** Handle click for li; run ev.preventDefault and ev.stopPropagation. */ (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         _closeMenu();
@@ -298,8 +309,8 @@ const Pages = (function () {
     });
 
     // Keep clicks inside the menu from immediately closing via document listener
-    menu.addEventListener('mousedown', (ev) => ev.stopPropagation());
-    menu.addEventListener('click', (ev) => ev.stopPropagation());
+    menu.addEventListener('mousedown', /** Handle mousedown for menu; run ev.stopPropagation. */ (ev) => ev.stopPropagation());
+    menu.addEventListener('click', /** Handle click for menu; run ev.stopPropagation. */ (ev) => ev.stopPropagation());
 
     document.body.appendChild(menu);
     _activeMenu = menu;
@@ -316,20 +327,23 @@ const Pages = (function () {
     menu.style.top  = top  + 'px';
 
     // Close on outside mousedown (more reliable than click with stopPropagation)
-    setTimeout(() => {
+    setTimeout(/** Defer document.addEventListener until this scheduled callback. */ () => {
       document.addEventListener('mousedown', _onDocCloseMenu, true);
       document.addEventListener('keydown', _onEscCloseMenu, true);
     }, 0);
   }
 
+  /** Handle doc close menu. */
   function _onDocCloseMenu(ev) {
     if (_activeMenu && !_activeMenu.contains(ev.target)) _closeMenu();
   }
 
+  /** Handle esc close menu. */
   function _onEscCloseMenu(ev) {
     if (ev.key === 'Escape') _closeMenu();
   }
 
+  /** Close menu. */
   function _closeMenu() {
     if (_activeMenu) { _activeMenu.remove(); _activeMenu = null; }
     document.removeEventListener('mousedown', _onDocCloseMenu, true);
@@ -338,6 +352,7 @@ const Pages = (function () {
 
   // ── Duplicate / Delete ───────────────────────
 
+  /** Duplicate page. */
   function _duplicatePage(id) {
     const copy = State.duplicatePage(id);
     if (!copy) return;
@@ -349,6 +364,7 @@ const Pages = (function () {
     if (window.UI) UI.showToast('Page duplicated');
   }
 
+  /** Delete page. */
   function _deletePage(id) {
     if (State.getPages().length <= 1) {
       if (window.UI) UI.showToast('Cannot delete the only page');
@@ -376,14 +392,15 @@ const Pages = (function () {
 
   // ── Init ─────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     _strip = document.getElementById('page-strip');
     if (!_strip) {
       console.warn('[Pages] #page-strip not found — will retry on render');
     }
 
-    State.on('pages', () => { render(); });
-    State.on('activePageId', () => { render(); });
+    State.on('pages', /** Handle pages for State; run render. */ () => { render(); });
+    State.on('activePageId', /** Handle activePageId for State; run render. */ () => { render(); });
 
     const addBtn = document.getElementById('btn-add-page-panel');
     if (addBtn && !addBtn._pagesWired) {
@@ -391,11 +408,11 @@ const Pages = (function () {
       addBtn.addEventListener('click', _addPage);
     }
 
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run State.getPages and State.getActivePageId. */ e => {
       if (!e.altKey) return;
       const pages    = State.getPages();
       const activeId = State.getActivePageId();
-      const idx      = pages.findIndex(p => p.id === activeId);
+      const idx      = pages.findIndex(/** Match p.id to active id. */ p => p.id === activeId);
       if (e.key === 'ArrowLeft'  && idx > 0)              { e.preventDefault(); _switchTo(pages[idx - 1].id); }
       if (e.key === 'ArrowRight' && idx < pages.length - 1) { e.preventDefault(); _switchTo(pages[idx + 1].id); }
     });
@@ -403,10 +420,11 @@ const Pages = (function () {
     render();
   }
 
+  /** Update status bar. */
   function _updateStatusBar() {
     const pages  = State.getPages();
     const active = State.getActivePageId();
-    const idx    = pages.findIndex(p => p.id === active);
+    const idx    = pages.findIndex(/** Match p.id to active. */ p => p.id === active);
     const pg     = pages[idx];
     const el     = document.getElementById('status-page-info');
     if (el && pg) {

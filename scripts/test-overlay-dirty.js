@@ -7,15 +7,16 @@ const path = require('path');
 const vm = require('vm');
 
 const rafs = [];
+/** Create ctx. Returns a new Proxy value. */
 function makeCtx() {
   const store = {};
   return new Proxy(store, {
-    get(t, k) {
+    /** Read t and k. */ get(t, k) {
       if (k in t) return t[k];
-      if (k === 'measureText') return function () { return { width: 8 }; };
-      return function () {};
+      if (k === 'measureText') return /** Build a result with width. */ function () { return { width: 8 }; };
+      return /** Use an empty fallback when this callback has no work. */ function () {};
     },
-    set(t, k, v) { t[k] = v; return true; },
+    /** Set t and k and v. */ set(t, k, v) { t[k] = v; return true; },
   });
 }
 
@@ -23,19 +24,19 @@ const canvasEl = {
   width: 0,
   height: 0,
   style: {},
-  getContext() { return makeCtx(); },
+  /** Read context. Returns the result of makeCtx. */ getContext() { return makeCtx(); },
 };
 
 const document = {
   documentElement: {},
-  createElement() { return canvasEl; },
-  getElementById() { return null; },
+  /** Create element. Returns canvas el. */ createElement() { return canvasEl; },
+  /** Read element by id. */ getElementById() { return null; },
 };
 
 const surface = {
   offsetWidth: 1440,
   offsetHeight: 2000,
-  appendChild() {},
+  /** Append child. */ appendChild() {},
 };
 
 const elements = {};
@@ -59,15 +60,15 @@ const sandbox = {
   document: document,
   window: { devicePixelRatio: 1 },
   globalThis: {},
-  requestAnimationFrame(fn) { rafs.push(fn); return rafs.length; },
+  /** Request animation frame. Returns length from rafs. */ requestAnimationFrame(fn) { rafs.push(fn); return rafs.length; },
   State: {
-    peekElements() { return elements; },
-    getLayerOrder() { return layerOrder; },
-    getSelectedIds() { return ['el-0']; },
-    get() { return null; },
+    /** Read the live elements. Returns elements. */ peekElements() { return elements; },
+    /** Read layer order. Returns layer order. */ getLayerOrder() { return layerOrder; },
+    /** Read selected ids. Returns an array. */ getSelectedIds() { return ['el-0']; },
+    /** Read the supplied value. */ get() { return null; },
   },
   Canvas: {
-    getViewportBounds() { return { left: -100, top: -100, right: 900, bottom: 700 }; },
+    /** Read viewport bounds. Returns an object containing left, top, right, bottom. */ getViewportBounds() { return { left: -100, top: -100, right: 900, bottom: 700 }; },
   },
 };
 sandbox.globalThis = sandbox;

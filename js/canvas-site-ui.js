@@ -4,9 +4,10 @@
  */
 'use strict';
 
-const CanvasModeBadge = (function () {
+const CanvasModeBadge = (/** Initialize the canvas site ui module in its private scope. */ function () {
   let _wired = false;
 
+  /** Check whether html mode. */
   function isHtmlMode() {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml) {
       return SiteTruth.hasLiveHtml();
@@ -14,6 +15,7 @@ const CanvasModeBadge = (function () {
     return typeof State !== 'undefined' && !!State.get('rawPageHtml');
   }
 
+  /** Update the supplied value. */
   function update() {
     const badge = document.getElementById('canvas-mode-badge');
     if (badge) {
@@ -46,11 +48,13 @@ const CanvasModeBadge = (function () {
     }
   }
 
+  /** Show fidelity banner. */
   function showFidelityBanner() {
     // Legacy banner retired — dual-canvas lie removed.
     hideFidelityBanner();
   }
 
+  /** Hide fidelity banner. */
   function hideFidelityBanner() {
     const banner = document.getElementById('canvas-fidelity-banner');
     if (!banner) return;
@@ -58,12 +62,14 @@ const CanvasModeBadge = (function () {
     banner.setAttribute('aria-hidden', 'true');
   }
 
+  /** Compute announce layers mode. */
   function announceLayersMode() {
     // No-op: we no longer switch a site page into layers.
     hideFidelityBanner();
     update();
   }
 
+  /** Initialize the supplied value. */
   function init() {
     if (_wired) return;
     _wired = true;
@@ -72,7 +78,7 @@ const CanvasModeBadge = (function () {
     if (dismiss) dismiss.addEventListener('click', hideFidelityBanner);
     const restore = document.getElementById('canvas-fidelity-restore');
     if (restore) {
-      restore.addEventListener('click', function () {
+      restore.addEventListener('click', /** Handle click for restore; run Canvas.restorePassthroughHtml. */ function () {
         if (typeof Canvas !== 'undefined' && Canvas.restorePassthroughHtml) {
           Canvas.restorePassthroughHtml();
         }

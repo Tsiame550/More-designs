@@ -19,10 +19,12 @@ const router = express.Router({ mergeParams: true });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** Read the current time for comments. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Format comment. Returns an object containing id, file_id, parent_id, content, pin_x, pin_y. */
 function formatComment(row, author) {
   return {
     id:          row.id,
@@ -45,17 +47,19 @@ function formatComment(row, author) {
   };
 }
 
+/** Compute enrich comments. Returns a derived array. */
 async function enrichComments(rows) {
   // Batch load all authors
-  const userIds = [...new Set(rows.map(r => r.author_id))];
+  const userIds = [...new Set(rows.map(/** Select r.author id. */ r => r.author_id))];
   const users = {};
-  await Promise.all(userIds.map(async id => {
+  await Promise.all(userIds.map(/** Complete userIds.map. Accesses database state. */ async id => {
     const u = await db.get(`SELECT id, name, email, avatar_url FROM users WHERE id = ?`, [id]);
     if (u) users[id] = u;
   }));
-  return rows.map(r => formatComment(r, users[r.author_id]));
+  return rows.map(/** Format comment. */ r => formatComment(r, users[r.author_id]));
 }
 
+/** Check whether access. Returns an object containing file, allowed. Accesses database state. */
 async function canAccess(fileId, userId) {
   // Owner always has access
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [fileId]);
@@ -78,7 +82,7 @@ async function canAccess(fileId, userId) {
 
 // ── GET /files/:id/comments ───────────────────────────────────────────────────
 
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireAuth, /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });
@@ -96,11 +100,11 @@ router.get('/', requireAuth, async (req, res) => {
 
   // Build threaded structure: top-level comments with replies nested
   const enriched = await enrichComments(rows);
-  const topLevel = enriched.filter(c => !c.parent_id);
-  const replies  = enriched.filter(c => c.parent_id);
+  const topLevel = enriched.filter(/** Exclude c.parent id. */ c => !c.parent_id);
+  const replies  = enriched.filter(/** Select c.parent id. */ c => c.parent_id);
 
-  topLevel.forEach(c => {
-    c.replies = replies.filter(r => r.parent_id === c.id);
+  topLevel.forEach(/** Update c.replies from topLevel. */ c => {
+    c.replies = replies.filter(/** Match r.parent id to c.id. */ r => r.parent_id === c.id);
   });
 
   res.json({ comments: topLevel });
@@ -108,7 +112,7 @@ router.get('/', requireAuth, async (req, res) => {
 
 // ── POST /files/:id/comments ──────────────────────────────────────────────────
 
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });
@@ -147,7 +151,7 @@ router.post('/', requireAuth, async (req, res) => {
 
 // ── PATCH /files/:id/comments/:cId ───────────────────────────────────────────
 
-router.patch('/:cId', requireAuth, async (req, res) => {
+router.patch('/:cId', requireAuth, /** Handle PATCH /:cId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const comment = await db.get(`SELECT * FROM comments WHERE id = ? AND file_id = ?`, [req.params.cId, req.params.id]);
   if (!comment) return res.status(404).json({ error: 'Comment not found' });
   if (comment.author_id !== req.user.id) return res.status(403).json({ error: 'Only the author can edit a comment' });
@@ -164,7 +168,7 @@ router.patch('/:cId', requireAuth, async (req, res) => {
 
 // ── DELETE /files/:id/comments/:cId ──────────────────────────────────────────
 
-router.delete('/:cId', requireAuth, async (req, res) => {
+router.delete('/:cId', requireAuth, /** Handle DELETE /:cId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
 
@@ -188,7 +192,7 @@ router.delete('/:cId', requireAuth, async (req, res) => {
 
 // ── POST /files/:id/comments/:cId/resolve ────────────────────────────────────
 
-router.post('/:cId/resolve', requireAuth, async (req, res) => {
+router.post('/:cId/resolve', requireAuth, /** Handle POST /:cId/resolve requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });
@@ -207,7 +211,7 @@ router.post('/:cId/resolve', requireAuth, async (req, res) => {
 
 // ── POST /files/:id/comments/:cId/unresolve ──────────────────────────────────
 
-router.post('/:cId/unresolve', requireAuth, async (req, res) => {
+router.post('/:cId/unresolve', requireAuth, /** Handle POST /:cId/unresolve requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { file, allowed } = await canAccess(req.params.id, req.user.id);
   if (!file) return res.status(404).json({ error: 'File not found' });
   if (!allowed) return res.status(403).json({ error: 'Forbidden' });

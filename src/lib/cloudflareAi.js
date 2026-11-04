@@ -8,14 +8,17 @@ const TEXT_MODEL = process.env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.1-8b-ins
 const VISION_MODEL = process.env.CLOUDFLARE_AI_VISION_MODEL || '@cf/meta/llama-3.2-11b-vision-instruct';
 const IMAGE_MODEL = process.env.CLOUDFLARE_AI_IMAGE_MODEL || '@cf/black-forest-labs/flux-1-schnell';
 
+/** Compute configured. */
 function configured() {
   return !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
 }
 
+/** Compute active provider. Returns the value selected by the condition. */
 function activeProvider() {
   return configured() ? 'cloudflare' : '';
 }
 
+/** Compute missing config error. */
 function missingConfigError() {
   return 'AI is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN for the free Workers AI plan.';
 }
@@ -25,7 +28,7 @@ function mapMessages(system, messages) {
   const out = [];
   let sawImage = false;
   if (system) out.push({ role: 'system', content: String(system) });
-  (messages || []).forEach(function (message) {
+  (messages || []).forEach(/** Collect this entry in out. */ function (message) {
     if (!message) return;
     const role = message.role === 'assistant' ? 'assistant' : 'user';
     if (typeof message.content === 'string') {
@@ -34,7 +37,7 @@ function mapMessages(system, messages) {
     }
     if (!Array.isArray(message.content)) return;
     const parts = [];
-    message.content.forEach(function (part) {
+    message.content.forEach(/** Update sawImage from message.content. */ function (part) {
       if (!part) return;
       if (part.type === 'text' || typeof part.text === 'string') {
         parts.push({ type: 'text', text: String(part.text || '') });
@@ -54,10 +57,11 @@ function mapMessages(system, messages) {
   return { messages: out, sawImage: sawImage };
 }
 
+/** Compute text from content. Returns the result of content.map.filter.join. */
 function textFromContent(content) {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
-  return content.map(function (part) {
+  return content.map(/** Build the formatted text. */ function (part) {
     if (!part) return '';
     if (typeof part === 'string') return part;
     if (typeof part.text === 'string') return part.text;
@@ -66,6 +70,7 @@ function textFromContent(content) {
   }).filter(Boolean).join('\n');
 }
 
+/** Compute text from result. */
 function textFromResult(result) {
   if (!result) return '';
   if (typeof result === 'string') return result;
@@ -82,27 +87,32 @@ function textFromResult(result) {
   return '';
 }
 
+/** Clamp n and min and max and fallback. Returns the result of Math.max. */
 function clamp(n, min, max, fallback) {
   const v = Number(n);
   if (!isFinite(v)) return fallback;
   return Math.max(min, Math.min(max, Math.round(v)));
 }
 
+/** Check whether model agreement. Returns the result of test. */
 function needsModelAgreement(message) {
   return /model agreement|submit the prompt ['"]agree['"]/i.test(String(message || ''));
 }
 
 const agreementSent = Object.create(null);
 
+/** Reset agreement. */
 function resetAgreement() {
-  Object.keys(agreementSent).forEach(function (key) { delete agreementSent[key]; });
+  Object.keys(agreementSent).forEach(/** Visit each entry while preparing reset agreement. */ function (key) { delete agreementSent[key]; });
 }
 
+/** Compute error message. */
 function errorMessage(data, status) {
   const first = data && data.errors && data.errors[0] && data.errors[0].message;
   return first || ('Cloudflare AI error ' + status);
 }
 
+/** Compute post model. Returns an object containing ok, status, data, message. Performs a network request. */
 async function postModel(model, input, signal) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
@@ -116,10 +126,11 @@ async function postModel(model, input, signal) {
     },
     body: JSON.stringify(input),
   });
-  const data = await upstream.json().catch(function () { return {}; });
+  const data = await upstream.json().catch(/** Handle a rejected post model operation. */ function () { return {}; });
   return { ok: upstream.ok && data.success !== false, status: upstream.status, data: data, message: errorMessage(data, upstream.status) };
 }
 
+/** Compute throw from. */
 function throwFrom(posted) {
   if (/timeout/i.test(posted.message || '')) {
     const timed = new Error('The vision model timed out. Try the screenshot again.');
@@ -144,18 +155,19 @@ function throwFrom(posted) {
 /** Llama vision requires one { prompt: "agree" } call before it will read images. */
 async function acceptModelAgreement(model, signal) {
   if (agreementSent[model]) return agreementSent[model];
-  agreementSent[model] = postModel(model, { prompt: 'agree' }, signal).then(function (posted) {
+  agreementSent[model] = postModel(model, { prompt: 'agree' }, signal).then(/** Continue the accept model agreement workflow after completion. */ function (posted) {
     if (!posted.ok) {
       delete agreementSent[model];
       throwFrom(posted);
     }
-  }).catch(function (err) {
+  }).catch(/** Handle a rejected accept model agreement operation. */ function (err) {
     delete agreementSent[model];
     throw err;
   });
   return agreementSent[model];
 }
 
+/** Compute run. */
 async function run(model, input, signal) {
   let posted = await postModel(model, input, signal);
   if (!posted.ok && needsModelAgreement(posted.message) && !(input && input.prompt === 'agree')) {
@@ -167,6 +179,7 @@ async function run(model, input, signal) {
   return (posted.data && posted.data.result) || {};
 }
 
+/** Complete opts. Returns an object containing text, model, provider, finish_reason. */
 async function complete(opts) {
   opts = opts || {};
   const mapped = mapMessages(opts.system, opts.messages);
@@ -194,6 +207,7 @@ async function complete(opts) {
   return { text: text, model: model, provider: 'cloudflare', finish_reason: result.finish_reason || result.choices?.[0]?.finish_reason || (result.truncated ? 'length' : undefined) };
 }
 
+/** Generate image. Returns an object containing image, mime, model, provider. */
 async function generateImage(opts) {
   opts = opts || {};
   const prompt = String(opts.prompt || '').trim();
@@ -212,7 +226,7 @@ async function generateImage(opts) {
     } catch (err) {
       const transient = !err.status || err.status === 502 || /fetch failed|timeout|ECONNRESET|socket/i.test(err.message || '');
       if (!transient || attempt >= 2) throw err;
-      await new Promise(function (r) { setTimeout(r, 800 * (attempt + 1)); });
+      await new Promise(/** Connect completion and rejection for the generate image promise. */ function (r) { setTimeout(r, 800 * (attempt + 1)); });
     }
   }
   const image = typeof result.image === 'string' ? result.image : '';

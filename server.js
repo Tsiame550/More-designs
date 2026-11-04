@@ -72,8 +72,9 @@ const http = require('http');
 const PORT       = parseInt(process.env.PORT || '3001', 10);
 
 const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:3001')
-  .split(',').map(s => s.trim()).filter(Boolean);
+  .split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean);
 
+/** Start the supplied value. Accesses database state and accesses filesystem data. */
 async function start() {
   // ── Database ──────────────────────────────────────────────────────────────
   await db.init();
@@ -87,7 +88,7 @@ async function start() {
 
   // ── App ───────────────────────────────────────────────────────────────────
   const app = express();
-  app.use((req, res, next) => {
+  app.use(/** Complete app.use; send status. */ (req, res, next) => {
     if (require('./src/lib/legacyStudioMigration').isRetiredPath(req.path)) return res.sendStatus(404);
     next();
   });
@@ -106,7 +107,7 @@ async function start() {
   app.post('/billing/webhook', express.raw({ type: 'application/json' }), handleStripeWebhook);
 
   app.use(cors({
-    origin:      (origin, cb) => {
+    origin:      /** Compute origin. Returns the result of cb. */ (origin, cb) => {
       // Allow requests with no origin (curl, Postman, same-origin)
       if (!origin || CORS_ORIGINS.includes(origin)) return cb(null, true);
       cb(null, false);
@@ -122,7 +123,7 @@ async function start() {
 
   // Temporary auth bypass cookie (more_AUTH_DISABLED) — reversible, does not remove auth
   const { isAuthDisabled: authBypassOn } = require('./src/lib/authBypass');
-  app.use((req, res, next) => {
+  app.use(/** Complete app.use; run authBypassOn and res.cookie. */ (req, res, next) => {
     if (authBypassOn()) {
       res.cookie('more_auth_bypass', '1', {
         path: '/',
@@ -138,6 +139,7 @@ async function start() {
   const FRONTEND_DIR = process.env.FRONTEND_DIR || path.resolve(__dirname);
 
   // Admin console — must register BEFORE express.static so meta tags get injected
+  /** Compute serve admin. Returns the result of res.status.send. Accesses filesystem data and writes the HTTP response. */
   function serveAdmin(_req, res) {
     const fs = require('fs');
     const adminPath = path.join(FRONTEND_DIR, 'admin.html');
@@ -161,12 +163,13 @@ async function start() {
   app.get('/admin-console', serveAdmin);
   app.get('/admin.html',    serveAdmin);
 
+  /** Compute serve marketing page. */
   function serveMarketingPage(pageId) {
     const page = MARKETING_PAGES[pageId];
     if (!page) {
-      return (_req, res) => res.status(404).send('Not found');
+      return /** Send the supplied value. Writes the HTTP response. */ (_req, res) => res.status(404).send('Not found');
     }
-    return (_req, res) => {
+    return /** Update html within serve marketing page. Writes the HTTP response. */ (_req, res) => {
       try {
         const fp = path.join(FRONTEND_DIR, page.file);
         let html = require('fs').readFileSync(fp, 'utf8');
@@ -181,10 +184,10 @@ async function start() {
     };
   }
 
-  app.get('/robots.txt', (_req, res) => {
+  app.get('/robots.txt', /** Handle GET /robots.txt requests. Writes the HTTP response. */ (_req, res) => {
     res.type('text/plain').send(buildRobotsTxt());
   });
-  app.get('/sitemap.xml', (_req, res) => {
+  app.get('/sitemap.xml', /** Handle GET /sitemap.xml requests. Writes the HTTP response. */ (_req, res) => {
     res.type('application/xml').send(buildSitemapXml());
   });
 
@@ -246,11 +249,12 @@ async function start() {
   app.get('/notifications.html', serveMarketingPage('notifications'));
 
   // Design tool — inject the editor boot list before static can serve the raw file.
+  /** Compute serve app. Writes the HTTP response. */
   function serveApp(_req, res) {
     const fp = path.join(FRONTEND_DIR, 'app.html');
     let html = require('fs').readFileSync(fp, 'utf8');
     const editorScripts = require('./scripts/editor-scripts');
-    const editorTags = editorScripts.map((src) => `<script src="${src}"></script>`).join('\n');
+    const editorTags = editorScripts.map(/** Build the formatted text. */ (src) => `<script src="${src}"></script>`).join('\n');
     if (!html.includes('<!-- MORE_EDITOR_SCRIPTS -->')) {
       console.error('[more] app.html is missing <!-- MORE_EDITOR_SCRIPTS -->');
     }
@@ -259,7 +263,7 @@ async function start() {
     const injection = [
       '<script>',
       `window._more_API_BASE=${JSON.stringify(process.env.APP_ORIGIN || '')};`,
-      turnUrls ? `window._more_TURN=${JSON.stringify(turnUrls.split(',').map(s => s.trim()).filter(Boolean))};` : '',
+      turnUrls ? `window._more_TURN=${JSON.stringify(turnUrls.split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean))};` : '',
       '</script>',
     ].filter(Boolean).join('\n');
     html = html.replace('</head>', injection + '\n</head>');
@@ -272,12 +276,12 @@ async function start() {
 
   // ── Static frontend ───────────────────────────────────────────────────────
   // Public font files also load in exported documents with an opaque origin.
-  app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads'), { setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
+  app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads'), { /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
   app.use('/vendor/studio-onnx/1.22.0', express.static(require('path').resolve(__dirname, 'node_modules/onnxruntime-web/dist'), { maxAge: '1y', immutable: true }));
-  app.use(express.static(FRONTEND_DIR, { index: false, setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
+  app.use(express.static(FRONTEND_DIR, { index: false, /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
 
   // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)
-  app.get('/templates', (req, res, next) => {
+  app.get('/templates', /** Handle GET /templates requests. Writes the HTTP response. */ (req, res, next) => {
     const accept = req.headers.accept || '';
     if (accept.includes('text/html') && !accept.includes('application/json')) {
       return res.redirect(302, '/templates.html');
@@ -288,7 +292,7 @@ async function start() {
   app.use('/studio/templates', studioTemplatesPublicRouter);
   app.use('/support', supportRoutes);
   app.use('/reader', readlyReaderRoutes);
-  app.get('/library', (req, res, next) => {
+  app.get('/library', /** Handle GET /library requests. Writes the HTTP response. */ (req, res, next) => {
     const accept = req.headers.accept || '';
     if (accept.includes('text/html') && !accept.includes('application/json')) {
       return res.redirect(302, '/library.html');
@@ -297,7 +301,7 @@ async function start() {
   });
   app.use('/library', libraryRoutes);
   // JSON APIs under /community (HTML Accept → community page)
-  app.get('/community', (req, res, next) => {
+  app.get('/community', /** Handle GET /community requests. Writes the HTTP response. */ (req, res, next) => {
     const accept = req.headers.accept || '';
     if (accept.includes('text/html') && !accept.includes('application/json')) {
       return res.redirect(302, '/community.html');
@@ -306,19 +310,20 @@ async function start() {
   });
   app.use('/community', communityRoutes);
   app.use('/spine', spineRoutes);
-  app.get('/error', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
-  app.get('/error.html', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
-  app.get('/shared', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
-  app.get('/shared.html', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
-  app.get('/present', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
-  app.get('/present.html', (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
+  app.get('/error', /** Handle GET /error requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
+  app.get('/error.html', /** Handle GET /error.html requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
+  app.get('/shared', /** Handle GET /shared requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
+  app.get('/shared.html', /** Handle GET /shared.html requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
+  app.get('/present', /** Handle GET /present requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
+  app.get('/present.html', /** Handle GET /present.html requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
 
   // ── Readly (reader SaaS) ─────────────────────────────────────────────────────
   const READLY_DIR = path.join(FRONTEND_DIR, 'readly');
   const fs = require('fs');
 
+  /** Compute serve readly page. */
   function serveReadlyPage(fileName, extraMeta) {
-    return (_req, res) => {
+    return /** Update html within serve readly page. Accesses filesystem data and writes the HTTP response. */ (_req, res) => {
       try {
         let html = fs.readFileSync(path.join(READLY_DIR, fileName), 'utf8');
         const apiBase = (process.env.READLY_ORIGIN || process.env.APP_ORIGIN || '').replace(/"/g, '&quot;');
@@ -337,11 +342,11 @@ async function start() {
   }
 
   app.get('/readly', serveReadlyPage('index.html'));
-  app.get('/readly/p/:slug', (req, res) => {
+  app.get('/readly/p/:slug', /** Handle GET /readly/p/:slug requests. */ (req, res) => {
     const slug = String(req.params.slug || '').replace(/[<>"']/g, '');
     serveReadlyPage('publication.html', `<meta name="readly-slug" content="${slug}">`)(req, res);
   });
-  app.get('/readly/read/:pub/:edition', (req, res) => {
+  app.get('/readly/read/:pub/:edition', /** Handle GET /readly/read/:pub/:edition requests. */ (req, res) => {
     const pub = String(req.params.pub || '').replace(/[<>"']/g, '');
     const edition = String(req.params.edition || '').replace(/[<>"']/g, '');
     serveReadlyPage('read.html', [
@@ -352,14 +357,15 @@ async function start() {
   app.get('/readly/read', serveReadlyPage('read.html'));
   app.use('/readly', express.static(READLY_DIR, { index: false }));
 
-  app.get('/press', (_req, res) => res.redirect(301, '/readly'));
-  app.get('/press/p/:slug', (req, res) => res.redirect(301, '/readly/p/' + encodeURIComponent(req.params.slug)));
-  app.get('/press/read/:pub/:edition', (req, res) => {
+  app.get('/press', /** Handle GET /press requests. Writes the HTTP response. */ (_req, res) => res.redirect(301, '/readly'));
+  app.get('/press/p/:slug', /** Handle GET /press/p/:slug requests. Writes the HTTP response. */ (req, res) => res.redirect(301, '/readly/p/' + encodeURIComponent(req.params.slug)));
+  app.get('/press/read/:pub/:edition', /** Handle GET /press/read/:pub/:edition requests. Writes the HTTP response. */ (req, res) => {
     res.redirect(301, '/readly/read/' + encodeURIComponent(req.params.pub) + '/' + encodeURIComponent(req.params.edition));
   });
-  app.get('/press/read', (_req, res) => res.redirect(301, '/readly/read'));
+  app.get('/press/read', /** Handle GET /press/read requests. Writes the HTTP response. */ (_req, res) => res.redirect(301, '/readly/read'));
 
   // ── Hosted sites (more Deploy) ───────────────────────────────────────────
+  /** Compute serve hosted. Returns the result of res.status.send. Writes the HTTP response. */
   function serveHosted(req, res) {
     const slug = req.params.slug;
     const siteDir = getSiteDir(slug);
@@ -375,11 +381,11 @@ async function start() {
   app.get('/h/:slug/*path', serveHosted);
 
   // ── Health ────────────────────────────────────────────────────────────────
-  app.get('/health', (_req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
-  app.get('/ready', async (_req, res) => {
+  app.get('/health', /** Handle GET /health requests. Writes the HTTP response. */ (_req, res) => res.json({ ok: true, ts: new Date().toISOString() }));
+  app.get('/ready', /** Handle GET /ready requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
     try {
       await db.get('SELECT 1 AS ok');
-      const jobSummary = await require('./src/lib/jobs').summary().catch(() => null);
+      const jobSummary = await require('./src/lib/jobs').summary().catch(/** Handle a rejected start operation. */ () => null);
       res.json({
         ok: true,
         ready: true,
@@ -396,14 +402,14 @@ async function start() {
       res.status(503).json({ ok: false, ready: false, database: 'error', error: err.message });
     }
   });
-  app.get('/health/ws', (_req, res) => {
+  app.get('/health/ws', /** Handle GET /health/ws requests. Writes the HTTP response. */ (_req, res) => {
     const relay = global.wsRelay;
     if (!relay) {
       return res.status(503).json({ ok: false, error: 'WS relay not initialized' });
     }
     res.json({ ok: true, role: 'api', ...relay.getStats(), ts: new Date().toISOString() });
   });
-  app.get('/health/saves', (_req, res) => {
+  app.get('/health/saves', /** Handle GET /health/saves requests. Writes the HTTP response. */ (_req, res) => {
     const saveMetrics = require('./src/lib/saveMetrics');
     const objectStorage = require('./src/lib/objectStorage');
     res.json({
@@ -415,7 +421,7 @@ async function start() {
     });
   });
 
-  app.get('/status', async (_req, res) => {
+  app.get('/status', /** Handle GET /status requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
     try {
       await db.get('SELECT 1 AS ok');
       res.json({
@@ -450,7 +456,7 @@ async function start() {
   app.use('/announcements', announcementsPublicRouter);
   app.use('/advertisements', advertisementsPublicRouter);
 
-  app.get('/stats/public', async (_req, res) => {
+  app.get('/stats/public', /** Handle GET /stats/public requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
     try {
       const users = (await db.get('SELECT COUNT(*)::int AS n FROM users'))?.n || 0;
       const files = (await db.get('SELECT COUNT(*)::int AS n FROM files'))?.n || 0;
@@ -485,7 +491,7 @@ async function start() {
   app.use('/analytics', trackRouter);
 
   // ── Admin analytics (explicit route — matches /admin/stats pattern) ───────
-  app.get('/admin/analytics', async (req, res) => {
+  app.get('/admin/analytics', /** Handle GET /admin/analytics requests. Writes the HTTP response. */ async (req, res) => {
     try {
       const data = await getAdminAnalytics({
         from: req.query.from,
@@ -505,7 +511,7 @@ async function start() {
   app.use('/admin/deploy', adminDeployRoutes);
 
   // ── Legacy admin routes ───────────────────────────────────────────────────
-  app.get('/admin/stats', async (_req, res) => {
+  app.get('/admin/stats', /** Handle GET /admin/stats requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
     try {
       const users         = (await db.get('SELECT COUNT(*) as n FROM users'))?.n || 0;
       const files         = (await db.get('SELECT COUNT(*) as n FROM files'))?.n || 0;
@@ -538,12 +544,12 @@ async function start() {
       fs.writeFileSync(REGISTRY_FILE, JSON.stringify([], null, 2));
     }
 
-    const pluginCors = (_req, res, next) => {
+    const pluginCors = /** Compute plugin cors. */ (_req, res, next) => {
       res.set('Access-Control-Allow-Origin', '*');
       next();
     };
 
-    app.get('/plugins/registry.json', pluginCors, (_req, res) => {
+    app.get('/plugins/registry.json', pluginCors, /** Handle GET /plugins/registry.json requests. Accesses filesystem data and writes the HTTP response. */ (_req, res) => {
       try {
         const raw = fs.readFileSync(REGISTRY_FILE, 'utf8');
         res.type('application/json').send(raw);
@@ -553,7 +559,7 @@ async function start() {
     });
 
     // Serve individual plugin .js files
-    app.get('/plugins/:id.js', pluginCors, (req, res) => {
+    app.get('/plugins/:id.js', pluginCors, /** Handle GET /plugins/:id.js requests. Accesses filesystem data and writes the HTTP response. */ (req, res) => {
       const id = req.params.id;
       if (!/^[a-zA-Z0-9_-]+$/.test(id)) return res.status(400).json({ error: 'Invalid plugin id' });
       const file = path.join(PLUGINS_DIR, id + '.js');
@@ -568,7 +574,7 @@ async function start() {
 
   // ── 404 ───────────────────────────────────────────────────────────────────
   // ── 404 ──────────────────────────────────────────────────────────────────────
-  app.use((req, res) => {
+  app.use(/** Complete app.use; decode the response JSON. Writes the HTTP response. */ (req, res) => {
     const wantsJson = req.xhr
       || (req.headers.accept || '').includes('application/json')
       || req.path.startsWith('/auth')
@@ -600,7 +606,7 @@ async function start() {
   });
 
   // ── Error handler ─────────────────────────────────────────────────────────
-  app.use((err, req, res, _next) => {
+  app.use(/** Complete app.use; decode the response JSON. Writes the HTTP response. */ (err, req, res, _next) => {
     const status = err.status || err.statusCode || 500;
     console.error('[Server]', err.message);
     const wantsJson = req.xhr
@@ -649,6 +655,7 @@ async function start() {
   }
   global.wsRelay = wsRelay;
 
+  /** Compute fatal port in use. */
   function fatalPortInUse() {
     console.error(`\n[FATAL] Port ${PORT} is already in use.`);
     console.error(`  netstat -ano | findstr :${PORT}`);
@@ -657,17 +664,17 @@ async function start() {
     process.exit(1);
   }
 
-  server.on('error', (err) => {
+  server.on('error', /** Handle error for server; run fatalPortInUse. */ (err) => {
     if (err.code === 'EADDRINUSE') return fatalPortInUse();
     throw err;
   });
   if (wsRelay.wss) {
-    wsRelay.wss.on('error', (err) => {
+    wsRelay.wss.on('error', /** Handle error for wsRelay.wss; run fatalPortInUse. */ (err) => {
       if (err.code === 'EADDRINUSE') return fatalPortInUse();
     });
   }
 
-  server.listen(PORT, () => {
+  server.listen(PORT, /** Complete server.listen; run startTrashPurgeScheduler and require. */ () => {
     startTrashPurgeScheduler();
     if (process.env.SEED_TEMPLATES === '1') {
       const { spawn } = require('child_process');
@@ -675,7 +682,7 @@ async function start() {
         cwd: __dirname,
         stdio: 'inherit',
       });
-      seed.on('error', (e) => console.warn('[seed] templates:', e.message));
+      seed.on('error', /** Handle error for seed. */ (e) => console.warn('[seed] templates:', e.message));
     }
     console.log(`\n🚀 more running on http://localhost:${PORT}`);
     console.log(`   Landing page: http://localhost:${PORT}/`);
@@ -684,8 +691,8 @@ async function start() {
       const os = require('os');
       const nets = os.networkInterfaces() || {};
       const scored = [];
-      Object.keys(nets).forEach((name) => {
-        (nets[name] || []).forEach((n) => {
+      Object.keys(nets).forEach(/** Apply forEach to this entry. */ (name) => {
+        (nets[name] || []).forEach(/** Update score from the current entry. */ (n) => {
           if (!n || n.internal) return;
           const family = n.family === 'IPv4' || n.family === 4;
           if (!family) return;
@@ -703,12 +710,12 @@ async function start() {
           scored.push({ addr, name, score });
         });
       });
-      scored.sort((a, b) => b.score - a.score);
+      scored.sort(/** Compare b.score with a.score. */ (a, b) => b.score - a.score);
       if (scored.length && scored[0].score > 0) {
         console.log(`   Phone (same Wi‑Fi): http://${scored[0].addr}:${PORT}/dashboard.html`);
         console.log(`   Phone login:        http://${scored[0].addr}:${PORT}/login.html`);
       } else if (scored.length) {
-        console.log(`   LAN addresses: ${scored.map((s) => s.addr).join(', ')}`);
+        console.log(`   LAN addresses: ${scored.map(/** Select s.addr. */ (s) => s.addr).join(', ')}`);
       }
     } catch (_) { /* ignore */ }
     const dbDisplay = process.env.DATABASE_URL ? process.env.DATABASE_URL.replace(/:[/][/].*@/, '://***@') : 'not configured';
@@ -724,7 +731,7 @@ async function start() {
   });
 }
 
-start().catch(err => {
+start().catch(/** Handle a rejected server operation; run process.exit. */ err => {
   console.error('[Server] Failed to start:', err);
   process.exit(1);
 });

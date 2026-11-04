@@ -10,16 +10,19 @@ const db = require('./db');
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
 
+/** Compute now iso. Returns the transformed text. */
 function nowIso() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Parse json. Returns fallback. */
 function parseJson(raw, fallback) {
   if (raw == null || raw === '') return fallback;
   if (typeof raw === 'object') return raw;
   try { return JSON.parse(raw); } catch { return fallback; }
 }
 
+/** Format job. Returns an object containing id, type, status, user_id, file_id, payload. */
 function formatJob(row) {
   if (!row) return null;
   return {
@@ -39,6 +42,7 @@ function formatJob(row) {
   };
 }
 
+/** Compute enqueue. Returns the result of formatJob. Accesses database state. */
 async function enqueue({ type, userId = null, fileId = null, payload = {}, maxAttempts = 3, delayMs = 0 }) {
   if (!type) throw new Error('job type required');
   const id = uuidv4();
@@ -64,6 +68,7 @@ async function enqueue({ type, userId = null, fileId = null, payload = {}, maxAt
   return formatJob(await db.get(`SELECT * FROM jobs WHERE id = ?`, [id]));
 }
 
+/** Read job. Returns the result of formatJob. Accesses database state. */
 async function getJob(id) {
   return formatJob(await db.get(`SELECT * FROM jobs WHERE id = ?`, [id]));
 }
@@ -80,7 +85,7 @@ async function claimNext(workerId, { types = null } = {}) {
   let typeFilter = '';
   const params = [wid, now, ts, now];
   if (Array.isArray(types) && types.length) {
-    typeFilter = ` AND type IN (${types.map(() => '?').join(',')})`;
+    typeFilter = ` AND type IN (${types.map(/** Build the formatted text. */ () => '?').join(',')})`;
     params.push(...types);
   }
 
@@ -106,6 +111,7 @@ async function claimNext(workerId, { types = null } = {}) {
   return formatJob(row);
 }
 
+/** Complete job id and result. Returns the result of getJob. Accesses database state. */
 async function complete(jobId, result) {
   const ts = nowIso();
   await db.run(
@@ -117,6 +123,7 @@ async function complete(jobId, result) {
   return getJob(jobId);
 }
 
+/** Compute fail. Returns the result of getJob. Accesses database state. */
 async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000 } = {}) {
   const job = await db.get(`SELECT * FROM jobs WHERE id = ?`, [jobId]);
   if (!job) return null;
@@ -143,6 +150,7 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000 } =
   return getJob(jobId);
 }
 
+/** Compute summary. Returns out. Accesses database state. */
 async function summary() {
   const rows = await db.all(
     `SELECT status, COUNT(*)::int AS n FROM jobs GROUP BY status`
@@ -154,6 +162,7 @@ async function summary() {
   return out;
 }
 
+/** Compute inline enabled. */
 function inlineEnabled() {
   return process.env.JOBS_INLINE === '1' || process.env.JOBS_INLINE === 'true';
 }

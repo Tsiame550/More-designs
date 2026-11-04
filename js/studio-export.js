@@ -1,12 +1,14 @@
 /* studio-export.js — Preview & print-ready HTML for magazines */
-(function (global) {
+(/** Initialize the studio export module in its private scope. */ function (global) {
   'use strict';
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Block style. Returns the result of parts.join. */
   function blockStyle(b) {
     const parts = [
       'position:absolute',
@@ -32,6 +34,7 @@
     return parts.join(';');
   }
 
+  /** Compute text block css. */
   function textBlockCss(b, doc) {
     if (global.StudioTypography) {
       const rb = StudioTypography.resolveTypo(
@@ -51,6 +54,7 @@
       'text-align:' + (b.align || 'left') + ';line-height:' + (b.lineHeight || 1.4);
   }
 
+  /** Render export image. */
   function renderExportImage(b) {
     const rb = global.StudioImages ? StudioImages.resolveImage(b) : b;
     const base = blockStyle(b);
@@ -61,6 +65,7 @@
     return '<div class="studio-img-block" style="' + base + ';' + extra + ';overflow:hidden">' + inner + '</div>';
   }
 
+  /** Block html. */
   function blockHtml(b, doc, page) {
     if (b.menuTable && global.StudioFeatures) return '<div style="' + blockStyle(b) + ';overflow:hidden">' + StudioFeatures.menuHtml(b) + '</div>';
     if (b.layerHidden || b.type === 'group') return '';
@@ -119,6 +124,7 @@
     return '<div' + dropClass + ' style="' + base + ';' + esc(textBlockCss(rb, doc)) + ';' + textExtra + 'white-space:' + (rb.textNoWrap ? 'nowrap' : 'pre-wrap') + ';' + clip + '">' + inner + '</div>';
   }
 
+  /** Compute crop marks svg. */
   function cropMarksSvg(w, h, bleed) {
     const W = w + bleed * 2;
     const H = h + bleed * 2;
@@ -137,6 +143,7 @@
       '</svg>';
   }
 
+  /** Build print page html. */
   function buildPrintPageHtml(p, doc, bleed) {
     bleed = bleed == null ? 9 : bleed;
     const w = p.width || 816;
@@ -149,10 +156,11 @@
       cropMarksSvg(w, h, bleed) + '</div>';
   }
 
+  /** Build print document html. */
   function buildPrintDocumentHtml(doc, title, opts) {
     opts = opts || {};
     const bleed = opts.bleed != null ? opts.bleed : (global.StudioData ? StudioData.getBleedSize(doc) : 9);
-    const pages = (doc.pages || []).map(function (p) { return buildPrintPageHtml(p, doc, bleed); }).join('\n');
+    const pages = (doc.pages || []).map(/** Build print page html. */ function (p) { return buildPrintPageHtml(p, doc, bleed); }).join('\n');
     return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
       '<title>' + esc(title || 'Magazine') + ' — Print</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">' +
@@ -168,12 +176,13 @@
       '</style></head><body><div class="studio-wrap">' + pages + '</div></body></html>';
   }
 
+  /** Build epub html. */
   function buildEpubHtml(doc, title) {
-    const chapters = (doc.pages || []).map(function (p, i) {
+    const chapters = (doc.pages || []).map(/** Complete map; run StudioData.getEffectiveBlocks and esc. */ function (p, i) {
       const blocks = global.StudioData ? StudioData.getEffectiveBlocks(p, doc) : (p.blocks || []);
-      const body = blocks.filter(function (b) {
+      const body = blocks.filter(/** Exclude b.layer hidden and exclude b.type against group and exclude b.type against image or select b.src. */ function (b) {
         return !b.layerHidden && b.type !== 'group' && (b.type !== 'image' || b.src);
-      }).map(function (b) {
+      }).map(/** Build the formatted text. */ function (b) {
         if (b.type === 'headline' || b.type === 'masthead') return '<h1>' + esc(b.text || '') + '</h1>';
         if (b.type === 'subhead' || b.type === 'deck') return '<h2>' + esc(b.text || '') + '</h2>';
         if (b.type === 'kicker' || b.type === 'dateline') return '<p class="kicker">' + esc(b.text || '') + '</p>';
@@ -196,6 +205,7 @@
       '<header><h1>' + esc(title || 'Edition') + '</h1></header>' + chapters + '</body></html>';
   }
 
+  /** Download epub. Returns the result of StudioEpub.downloadEpub. */
   function downloadEpub(doc, title) {
     if (global.StudioEpub && StudioEpub.downloadEpub) {
       return StudioEpub.downloadEpub(doc, title);
@@ -209,6 +219,7 @@
     URL.revokeObjectURL(a.href);
   }
 
+  /** Export blocks. Returns blocks. */
   function exportBlocks(p, doc) {
     const blocks = global.StudioData
       ? StudioData.getEffectiveBlocks(p, doc || {}).slice()
@@ -216,7 +227,7 @@
     if (global.StudioData && doc && StudioData.getSpreadPair && StudioData.spreadSpanShift) {
       const pair = StudioData.getSpreadPair(doc, p.id);
       if (pair && pair[0] && pair[1] && pair[1].id === p.id) {
-        StudioData.getEffectiveBlocks(pair[0], doc).forEach(function (b) {
+        StudioData.getEffectiveBlocks(pair[0], doc).forEach(/** Apply StudioData.spreadSpanShift to this entry. */ function (b) {
           if (!b.spreadSpan || b.layerHidden) return;
           const shift = StudioData.spreadSpanShift(b, pair[0].width);
           blocks.push(Object.assign({}, b, shift));
@@ -226,10 +237,11 @@
     return blocks;
   }
 
+  /** Compute page html. */
   function pageHtml(p, doc) {
     const w = p.width || 816;
     const h = p.height || 1056;
-    const blocks = exportBlocks(p, doc).map(function (b) {
+    const blocks = exportBlocks(p, doc).map(/** Block html. */ function (b) {
       const resolved = global.StudioData ? StudioData.resolveBlockProps(b, doc || {}) : b;
       return blockHtml(resolved, doc, p);
     }).join('');
@@ -237,6 +249,7 @@
       blocks + '</div>';
   }
 
+  /** Export extra css. */
   function exportExtraCss(doc) {
     const custom = global.StudioTypography
       ? StudioTypography.customFontFaceCss(doc)
@@ -246,8 +259,9 @@
       '.text-flow{overflow:hidden;white-space:pre-wrap}.studio-wrap-exclude{display:block;pointer-events:none}';
   }
 
+  /** Build document html. */
   function buildDocumentHtml(doc, title) {
-    const pages = (doc.pages || []).map(function (p) { return pageHtml(p, doc); }).join('\n');
+    const pages = (doc.pages || []).map(/** Compute page html. */ function (p) { return pageHtml(p, doc); }).join('\n');
     return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">' +
       '<title>' + esc(title || 'Magazine') + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">' +
@@ -265,6 +279,7 @@
       '</style></head><body><div class="studio-wrap">' + pages + '</div></body></html>';
   }
 
+  /** Download html. */
   function downloadHtml(doc, title) {
     const html = buildDocumentHtml(doc, title);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -275,6 +290,7 @@
     URL.revokeObjectURL(a.href);
   }
 
+  /** Open preview. */
   function openPreview(doc, title) {
     const w = window.open('', '_blank');
     if (!w) return false;
@@ -283,6 +299,7 @@
     return true;
   }
 
+  /** Compute print all. */
   async function printAll(doc, title) {
     const w = window.open('', '_blank');
     if (!w) {
@@ -291,7 +308,7 @@
     }
     w.document.write(buildDocumentHtml(doc, title));
     w.document.close();
-    w.onload = function () { w.focus(); w.print(); };
+    w.onload = /** Compute w.onload. */ function () { w.focus(); w.print(); };
   }
 
   global.StudioExport = {

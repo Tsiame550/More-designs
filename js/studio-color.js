@@ -1,5 +1,5 @@
 /* studio-color.js — Phase 1: CMYK + soft-proof + ICC print intent + image color-space */
-(function (global) {
+(/** Initialize the studio color module in its private scope. */ function (global) {
   'use strict';
 
   const INTENT_PROFILES = [
@@ -10,11 +10,13 @@
     { id: 'japan', label: 'Japan Color 2001 Coated', intent: 'JapanColor2001Coated', profile: 'Japan Color 2001 Coated' },
   ];
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute clamp01. Returns n. */
   function clamp01(n) {
     n = Number(n);
     if (!(n >= 0)) return 0;
@@ -22,6 +24,7 @@
     return n;
   }
 
+  /** Parse hex. Returns an object containing r, g, b. */
   function parseHex(hex) {
     if (!hex || typeof hex !== 'string') return null;
     let h = hex.trim().replace('#', '');
@@ -34,7 +37,9 @@
     };
   }
 
+  /** Convert to hex. */
   function toHex(r, g, b) {
+    /** Compute ch. */
     function ch(x) {
       const n = Math.round(clamp01(x) * 255);
       return (n < 16 ? '0' : '') + n.toString(16).toUpperCase();
@@ -42,6 +47,7 @@
     return '#' + ch(r) + ch(g) + ch(b);
   }
 
+  /** Compute rgb to cmyk. Returns an object containing c, m, y, k. */
   function rgbToCmyk(r, g, b) {
     r = clamp01(r); g = clamp01(g); b = clamp01(b);
     const k = 1 - Math.max(r, g, b);
@@ -57,6 +63,7 @@
     };
   }
 
+  /** Compute cmyk to rgb. Returns an object containing r, g, b. */
   function cmykToRgb(c, m, y, k) {
     c = clamp01(Number(c) / 100);
     m = clamp01(Number(m) / 100);
@@ -69,12 +76,14 @@
     };
   }
 
+  /** Compute hex to cmyk. Returns the result of rgbToCmyk. */
   function hexToCmyk(hex) {
     const rgb = parseHex(hex);
     if (!rgb) return null;
     return rgbToCmyk(rgb.r, rgb.g, rgb.b);
   }
 
+  /** Compute cmyk to hex. Returns the result of toHex. */
   function cmykToHex(c, m, y, k) {
     const rgb = cmykToRgb(c, m, y, k);
     return toHex(rgb.r, rgb.g, rgb.b);
@@ -87,6 +96,7 @@
     return cmykToHex(cmyk.c, cmyk.m, cmyk.y, cmyk.k);
   }
 
+  /** Normalize color doc. Returns doc. */
   function normalizeColorDoc(doc) {
     if (!doc) return doc;
     if (!doc.printExport) doc.printExport = {};
@@ -96,10 +106,12 @@
     return doc;
   }
 
+  /** Compute intent meta. */
   function intentMeta(id) {
-    return INTENT_PROFILES.find(function (p) { return p.id === id; }) || INTENT_PROFILES[0];
+    return INTENT_PROFILES.find(/** Match p.id to id. */ function (p) { return p.id === id; }) || INTENT_PROFILES[0];
   }
 
+  /** Set print intent. Returns meta. */
   function setPrintIntent(doc, profileId) {
     normalizeColorDoc(doc);
     const meta = intentMeta(profileId || 'fogra39');
@@ -111,6 +123,7 @@
     return meta;
   }
 
+  /** Prepare print intent. Returns the result of intentMeta. */
   function preparePrintIntent(doc) {
     normalizeColorDoc(doc);
     if (!doc.printExport.iccProfile) setPrintIntent(doc, 'fogra39');
@@ -121,6 +134,7 @@
     return intentMeta(doc.printExport.iccProfile);
   }
 
+  /** Compute detect image color space. */
   function detectImageColorSpace(block) {
     if (!block || block.type !== 'image') return null;
     if (block.colorSpace) return String(block.colorSpace).toLowerCase();
@@ -133,12 +147,13 @@
     return 'rgb';
   }
 
+  /** Check image color spaces. Returns issues. */
   function checkImageColorSpaces(doc) {
     const issues = [];
     const intent = doc && doc.printExport && doc.printExport.iccProfile;
     const pressy = intent && intent !== 'srgb';
-    (doc.pages || []).forEach(function (page, pi) {
-      (page.blocks || []).forEach(function (b) {
+    (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (page, pi) {
+      (page.blocks || []).forEach(/** Apply detectImageColorSpace to this entry. */ function (b) {
         if (b.type !== 'image' || !b.src) return;
         const cs = detectImageColorSpace(b);
         if (cs === 'rgb' && pressy) {
@@ -157,16 +172,17 @@
     return issues;
   }
 
+  /** Check process colors. Returns issues. */
   function checkProcessColors(doc) {
     const issues = [];
     let rgbOnly = 0;
     let cmykTagged = 0;
     let spot = 0;
-    (doc.pages || []).forEach(function (page) {
-      (page.blocks || []).forEach(function (b) {
+    (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (page) {
+      (page.blocks || []).forEach(/** Update spot, cmykTagged, rgbOnly from the current entry. */ function (b) {
         if (b.spotColor) spot++;
         if (b.fillCmyk || b.strokeCmyk || b.colorCmyk) cmykTagged++;
-        ['color', 'fill', 'stroke'].forEach(function (key) {
+        ['color', 'fill', 'stroke'].forEach(/** Apply String to this entry. */ function (key) {
           if (b[key] && String(b[key]).charAt(0) === '#' && !b[key + 'Cmyk'] && !b[key.replace(/e$/, '') + 'Cmyk']) {
             /* count fills/colors without CMYK twin */
           }
@@ -189,6 +205,7 @@
     return issues;
   }
 
+  /** Compute run color preflight. Returns an object containing issues, intent. */
   function runColorPreflight(doc) {
     normalizeColorDoc(doc);
     const issues = [];
@@ -206,6 +223,7 @@
     return { issues: issues, intent: intent };
   }
 
+  /** Synchronize cmyk from hex. */
   function syncCmykFromHex(block, channel, hex) {
     if (!block || !hex) return;
     const cmyk = hexToCmyk(hex);
@@ -215,6 +233,7 @@
     else if (channel === 'stroke') block.strokeCmyk = cmyk;
   }
 
+  /** Apply cmyk to block. Returns hex. */
   function applyCmykToBlock(block, channel, c, m, y, k) {
     if (!block) return null;
     const hex = cmykToHex(c, m, y, k);
@@ -232,11 +251,12 @@
     return hex;
   }
 
+  /** Open color intent modal. */
   function openColorIntentModal(doc, onDone) {
     normalizeColorDoc(doc);
     const overlay = global.document.createElement('div');
     overlay.className = 'studio-mag-overlay';
-    const chips = INTENT_PROFILES.map(function (p) {
+    const chips = INTENT_PROFILES.map(/** Complete INTENT_PROFILES.map; run esc. */ function (p) {
       const active = (doc.printExport.iccProfile || '') === p.id ? ' active' : '';
       return '<button type="button" class="studio-spot-chip' + active + '" data-icc="' + esc(p.id) + '">' + esc(p.label) + '</button>';
     }).join('');
@@ -247,25 +267,27 @@
       '<div class="studio-spot-grid">' + chips + '</div>' +
       '<div class="studio-mag-actions"><button type="button" class="tb-btn studio-mag-close-btn">Close</button></div></div>';
     global.document.body.appendChild(overlay);
+    /** Close the supplied value. */
     function close() { overlay.remove(); }
-    overlay.querySelectorAll('.studio-mag-close, .studio-mag-close-btn').forEach(function (b) {
+    overlay.querySelectorAll('.studio-mag-close, .studio-mag-close-btn').forEach(/** Apply b.addEventListener to this entry. */ function (b) {
       b.addEventListener('click', close);
     });
-    overlay.querySelectorAll('[data-icc]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    overlay.querySelectorAll('[data-icc]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run setPrintIntent and btn.getAttribute. */ function () {
         const meta = setPrintIntent(doc, btn.getAttribute('data-icc'));
         if (onDone) onDone(meta);
         close();
       });
     });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) { if (e.target === overlay) close(); });
   }
 
+  /** Open color report. Returns report. */
   function openColorReport(doc) {
     const report = runColorPreflight(doc);
     const overlay = global.document.createElement('div');
     overlay.className = 'studio-mag-overlay';
-    const rows = report.issues.map(function (it) {
+    const rows = report.issues.map(/** Complete report.issues.map; run esc. */ function (it) {
       return '<div class="studio-preflight-row studio-pf-' + esc(it.level) + '"><span class="studio-pf-level">' +
         esc(it.level) + '</span>' + esc(it.msg) + '</div>';
     }).join('');
@@ -278,21 +300,23 @@
       '<button type="button" class="tb-btn primary studio-color-intent-btn">Set ICC…</button>' +
       '</div></div>';
     global.document.body.appendChild(overlay);
+    /** Close the supplied value. */
     function close() { overlay.remove(); }
-    overlay.querySelectorAll('.studio-mag-close, .studio-mag-close-btn').forEach(function (b) {
+    overlay.querySelectorAll('.studio-mag-close, .studio-mag-close-btn').forEach(/** Apply b.addEventListener to this entry. */ function (b) {
       b.addEventListener('click', close);
     });
     const intentBtn = overlay.querySelector('.studio-color-intent-btn');
     if (intentBtn) {
-      intentBtn.addEventListener('click', function () {
+      intentBtn.addEventListener('click', /** Handle click for intentBtn; run close and openColorIntentModal. */ function () {
         close();
         openColorIntentModal(doc);
       });
     }
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) { if (e.target === overlay) close(); });
     return report;
   }
 
+  /** Mount cmyk controls. */
   function mountCmykControls(root, block, channel, onChange) {
     if (!root || !block || !global.document) return;
     const hex = channel === 'fill' ? block.fill : (channel === 'stroke' ? block.stroke : block.color);
@@ -307,7 +331,7 @@
     row.innerHTML =
       '<label>CMYK (' + esc(channel) + ')</label>' +
       '<div class="studio-cmyk-inputs">' +
-      ['c', 'm', 'y', 'k'].map(function (key) {
+      ['c', 'm', 'y', 'k'].map(/** Complete map; run key.toUpperCase. */ function (key) {
         return '<label class="studio-cmyk-ch">' + key.toUpperCase() +
           '<input type="number" min="0" max="100" step="0.1" data-cmyk="' + key + '" value="' + cmyk[key] + '"/></label>';
       }).join('') +
@@ -316,10 +340,10 @@
     const host = anchor && anchor.closest ? anchor.closest('.prop') : null;
     if (host && host.parentNode) host.parentNode.insertBefore(row, host.nextSibling);
     else root.appendChild(row);
-    row.querySelectorAll('input[data-cmyk]').forEach(function (input) {
-      input.addEventListener('change', function () {
+    row.querySelectorAll('input[data-cmyk]').forEach(/** Apply input.addEventListener to this entry. */ function (input) {
+      input.addEventListener('change', /** Handle change for input; run row.querySelectorAll and applyCmykToBlock. */ function () {
         const vals = { c: cmyk.c, m: cmyk.m, y: cmyk.y, k: cmyk.k };
-        row.querySelectorAll('input[data-cmyk]').forEach(function (inp) {
+        row.querySelectorAll('input[data-cmyk]').forEach(/** Update vals from row.querySelectorAll. */ function (inp) {
           vals[inp.getAttribute('data-cmyk')] = Number(inp.value) || 0;
         });
         const next = applyCmykToBlock(block, channel, vals.c, vals.m, vals.y, vals.k);
@@ -328,6 +352,7 @@
     });
   }
 
+  /** Compute enrich props panel. */
   function enrichPropsPanel(root, block, onChange) {
     if (!root || !block) return;
     if (block.color && block.color.charAt(0) === '#') mountCmykControls(root, block, 'color', onChange);
@@ -335,6 +360,7 @@
     if (block.stroke && block.stroke.charAt(0) === '#') mountCmykControls(root, block, 'stroke', onChange);
   }
 
+  /** Compute color tools. Returns an array. */
   function colorTools() {
     return [
       {
@@ -342,7 +368,7 @@
         label: 'CMYK soft-proof',
         category: 'Print',
         desc: 'Toggle press-like CMYK soft-proof on the canvas.',
-        run: function (ctx) {
+        run: /** Compute run. */ function (ctx) {
           ctx.doc.cmykPreview = !ctx.doc.cmykPreview;
           if (global.StudioPrint) StudioPrint.applyCanvasPrintModes(ctx.doc);
           ctx.commit();
@@ -354,8 +380,8 @@
         label: 'Print color intent…',
         category: 'Print',
         desc: 'Set ICC / output intent (FOGRA39, GRACoL, sRGB…).',
-        run: function (ctx) {
-          openColorIntentModal(ctx.doc, function (meta) {
+        run: /** Compute run. */ function (ctx) {
+          openColorIntentModal(ctx.doc, /** Complete openColorIntentModal; run ctx.commit and ctx.toast. */ function (meta) {
             ctx.commit();
             ctx.toast('Intent: ' + meta.label);
           });
@@ -366,7 +392,7 @@
         label: 'Prepare print-intent',
         category: 'Print',
         desc: 'FOGRA39 + soft-proof on — Phase 1 print-intent default.',
-        run: function (ctx) {
+        run: /** Compute run. */ function (ctx) {
           const meta = preparePrintIntent(ctx.doc);
           ctx.commit();
           ctx.toast('Print-intent: ' + meta.label);
@@ -377,7 +403,7 @@
         label: 'Color / separation report',
         category: 'Print',
         desc: 'ICC, RGB images, spot/CMYK coverage for press readiness.',
-        run: function (ctx) { openColorReport(ctx.doc); },
+        run: /** Compute run. */ function (ctx) { openColorReport(ctx.doc); },
       },
     ];
   }
@@ -385,7 +411,7 @@
   // Hook print preflight
   if (global.StudioPrint && StudioPrint.runPrintPreflight) {
     const origPf = StudioPrint.runPrintPreflight;
-    StudioPrint.runPrintPreflight = function (doc) {
+    StudioPrint.runPrintPreflight = /** Compute studio print.run print preflight. Returns report. */ function (doc) {
       const report = origPf(doc);
       const color = runColorPreflight(doc);
       report.issues.push.apply(report.issues, color.issues);
@@ -397,7 +423,7 @@
   // Ensure ICC meta always emits output-condition for Phase 1
   if (global.StudioPrintshop && StudioPrintshop.buildPrintMetadataHead) {
     const origHead = StudioPrintshop.buildPrintMetadataHead;
-    StudioPrintshop.buildPrintMetadataHead = function (presetId, title, doc) {
+    StudioPrintshop.buildPrintMetadataHead = /** Compute studio printshop.build print metadata head. Returns meta. */ function (presetId, title, doc) {
       let meta = origHead(presetId, title, doc);
       if (doc && doc.printExport && doc.printExport.iccProfile) {
         const icc = intentMeta(doc.printExport.iccProfile);

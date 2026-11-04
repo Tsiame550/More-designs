@@ -10,11 +10,12 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 
+/** Load template nav. Returns template nav from sandbox. Accesses filesystem data. */
 function loadTemplateNav() {
   const code = fs.readFileSync(path.join(root, 'js/template-nav.js'), 'utf8');
   const sandbox = {
-    window: { addEventListener() {}, moreNavigatePage: null },
-    document: { readyState: 'complete', addEventListener() {} },
+    window: { /** Add event listener. */ addEventListener() {}, moreNavigatePage: null },
+    document: { readyState: 'complete', /** Add event listener. */ addEventListener() {} },
     console,
   };
   sandbox.window.document = sandbox.document;

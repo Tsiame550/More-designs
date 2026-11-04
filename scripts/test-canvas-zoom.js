@@ -7,12 +7,14 @@
 let passed = 0;
 let failed = 0;
 
+/** Check cond and msg. */
 function assert(cond, msg) {
   if (cond) { passed++; return; }
   failed++;
   console.error('FAIL:', msg);
 }
 
+/** Compute shell size. Returns an object containing frameW, frameH, shellW, shellH. */
 function shellSize(fw, fh, zoomPct, pad) {
   const scale = zoomPct / 100;
   const scaledW = Math.round(fw * scale);
@@ -25,6 +27,7 @@ function shellSize(fw, fh, zoomPct, pad) {
   };
 }
 
+/** Compute scroll for center. Returns an object containing left, top. */
 function scrollForCenter(frameW, frameH, vpW, vpH) {
   return {
     left: Math.max(0, (frameW - vpW) / 2),

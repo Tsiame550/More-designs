@@ -53,6 +53,7 @@ document.getElementById('trash-count').innerHTML = '<span class="sv-loading--inl
 
 let FILES = [];
 
+/** Render the supplied value. */
 function render() {
   const list = document.getElementById('trash-list');
   const count = document.getElementById('trash-count');
@@ -65,7 +66,7 @@ function render() {
     return;
   }
 
-  list.innerHTML = FILES.map(f => `
+  list.innerHTML = FILES.map(/** Build the formatted text. */ f => `
     <div class="trash-row" data-id="${AP.esc(f.id)}">
       <div class="trash-icon">📄</div>
       <div class="trash-meta">
@@ -79,6 +80,7 @@ function render() {
     </div>`).join('');
 }
 
+/** Load the supplied value. */
 async function load() {
   try {
     const r = await AP.api('/files/trash');
@@ -89,25 +91,28 @@ async function load() {
   }
 }
 
+/** Restore file. */
 async function restoreFile(id) {
   try {
     await AP.api('/files/' + id + '/restore', 'POST', {});
-    FILES = FILES.filter(f => f.id !== id);
+    FILES = FILES.filter(/** Exclude matching f.id and id. */ f => f.id !== id);
     render();
     AP.toast('File restored');
   } catch (e) { AP.toast(e.message); }
 }
 
+/** Delete forever. */
 async function deleteForever(id) {
   if (!await MoreDialog.confirm('Permanently delete this file? This cannot be undone.')) return;
   try {
     await AP.api('/files/' + id + '/permanent', 'DELETE');
-    FILES = FILES.filter(f => f.id !== id);
+    FILES = FILES.filter(/** Exclude matching f.id and id. */ f => f.id !== id);
     render();
     AP.toast('File permanently deleted');
   } catch (e) { AP.toast(e.message); }
 }
 
+/** Compute empty trash. */
 async function emptyTrash() {
   if (!FILES.length) return;
   if (!await MoreDialog.confirm('Permanently delete all ' + FILES.length + ' files? This cannot be undone.')) return;

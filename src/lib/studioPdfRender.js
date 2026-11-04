@@ -11,6 +11,7 @@ const {expandExportPages}=require('./studioExportBounds');
 
 const { applyPdfxIntent } = require('./studioPdfx');
 
+/** Render pdf raw. Returns pdf. */
 async function renderPdfRaw(html, doc, opts) {
   opts = opts || {};
   if(opts.outside&&(opts.marks||opts.impose))throw Error('Expanded artwork cannot be combined with crop marks or imposition.');
@@ -23,17 +24,17 @@ async function renderPdfRaw(html, doc, opts) {
     const bleed = opts.marks ? (opts.bleed || 9) : 0;
     let size = opts.impose
       ? imposedSheetSize(doc, opts.impose, bleed)
-      : (function () {
+      : (/** Initialize the local renderPdfRaw subtask immediately. */ function () {
         const first = doc.pages[0] || { width: 816, height: 1056 };
         return { width: first.width + bleed * 2, height: first.height + bleed * 2 };
       })();
-    await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode().catch(() => {}))); });
+    await page.evaluate(/** Complete page.evaluate; run Promise.all and map. */ async () => { await document.fonts.ready; await Promise.all([...document.images].map(/** Compute catch. */ image => image.decode().catch(/** Ignore this rejected optional operation. */ () => {}))); });
     const expanded=await expandExportPages(page,opts);if(expanded)size={width:expanded[0].width,height:expanded[0].height};
     if (!opts.impose) {
-      const dimensions = expanded||doc.pages.map(design => ({ width: design.width + bleed * 2, height: design.height + bleed * 2 }));
-      const rules = dimensions.map((dimension, index) => '@page studio_page_' + index + '{size:' + dimension.width + 'px ' + dimension.height + 'px;margin:0}').join('');
+      const dimensions = expanded||doc.pages.map(/** Build a result with width, height. */ design => ({ width: design.width + bleed * 2, height: design.height + bleed * 2 }));
+      const rules = dimensions.map(/** Complete dimensions.map. */ (dimension, index) => '@page studio_page_' + index + '{size:' + dimension.width + 'px ' + dimension.height + 'px;margin:0}').join('');
       await page.addStyleTag({ content: rules + '.studio-page:last-child,.studio-print-sheet:last-child{break-after:auto!important;page-break-after:auto!important}' });
-      await page.evaluate(() => { const sheets = document.querySelectorAll('.studio-print-sheet'); const pages = sheets.length ? sheets : document.querySelectorAll('.studio-page'); pages.forEach((element, index) => { element.style.page = 'studio_page_' + index; element.style.breakAfter = index === pages.length - 1 ? 'auto' : 'page'; element.style.flexShrink = '0'; }); });
+      await page.evaluate(/** Complete page.evaluate; run document.querySelectorAll. */ () => { const sheets = document.querySelectorAll('.studio-print-sheet'); const pages = sheets.length ? sheets : document.querySelectorAll('.studio-page'); pages.forEach(/** Update element.style.page, element.style.breakAfter, element.style.flexShrink from pages. */ (element, index) => { element.style.page = 'studio_page_' + index; element.style.breakAfter = index === pages.length - 1 ? 'auto' : 'page'; element.style.flexShrink = '0'; }); });
     }
     const pdf = await page.pdf({
       printBackground: true,
@@ -45,7 +46,7 @@ async function renderPdfRaw(html, doc, opts) {
     if (opts.marks && !opts.impose) {
       const { PDFDocument } = require('pdf-lib');
       const output = await PDFDocument.load(pdf);
-      output.getPages().forEach((sheet, index) => {
+      output.getPages().forEach(/** Apply sheet.setBleedBox and sheet.getWidth to this entry. */ (sheet, index) => {
         const design = doc.pages[index] || doc.pages[0], inset = bleed * .75;
         sheet.setBleedBox(0, 0, sheet.getWidth(), sheet.getHeight());
         sheet.setTrimBox(inset, inset, design.width * .75, design.height * .75);
@@ -58,6 +59,7 @@ async function renderPdfRaw(html, doc, opts) {
   }
 }
 
+/** Compute wants pdfx. */
 function wantsPdfx(doc, opts) {
   opts = opts || {};
   if(opts.outside)return false;
@@ -68,6 +70,7 @@ function wantsPdfx(doc, opts) {
   return pe.preset === 'pdfx1a' || pe.preset === 'press' || !!pe.pdfxIntent;
 }
 
+/** Render pdf. Returns raw. */
 async function renderPdf(html, doc, opts) {
   opts = opts || {};
   const raw = await renderPdfRaw(html, doc, opts);

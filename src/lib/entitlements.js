@@ -10,18 +10,22 @@ const db = require('./db');
 
 const GRANT_COOKIE = 'meg_reader_grant';
 
+/** Read the current time for entitlements. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Hash token. Returns the result of crypto.createHash.update.digest. */
 function hashToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
+/** Generate grant token. Returns a string representation. */
 function generateGrantToken() {
   return crypto.randomBytes(24).toString('base64url');
 }
 
+/** Create grant for edition. Returns an object containing id, grant_token, edition_id. Accesses database state. */
 async function createGrantForEdition({ editionId, stripeSessionId, purchaserEmail }) {
   const existing = stripeSessionId
     ? await db.get(`SELECT * FROM publication_reader_grants WHERE stripe_session_id = ?`, [stripeSessionId])
@@ -41,6 +45,7 @@ async function createGrantForEdition({ editionId, stripeSessionId, purchaserEmai
   return { id, grant_token: grantToken, edition_id: editionId };
 }
 
+/** Find grant by token. Returns the result of db.get. Accesses database state. */
 async function findGrantByToken(token, editionId) {
   if (!token) return null;
   return db.get(
@@ -49,6 +54,7 @@ async function findGrantByToken(token, editionId) {
   );
 }
 
+/** Read grant from request. */
 function getGrantFromRequest(req) {
   const q = req.query && (req.query.grant || req.query.access_grant);
   if (q) return String(q);
@@ -66,6 +72,7 @@ function getGrantFromRequest(req) {
   return '';
 }
 
+/** Check whether edition grant. */
 async function hasEditionGrant(editionId, req) {
   const token = getGrantFromRequest(req);
   if (!token) return false;
@@ -73,6 +80,7 @@ async function hasEditionGrant(editionId, req) {
   return !!row;
 }
 
+/** Verify stripe session and grant. Returns the result of createGrantForEdition. Performs a network request and writes the HTTP response. */
 async function verifyStripeSessionAndGrant(sessionId) {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeKey || !sessionId) throw new Error('Payment verification unavailable');
@@ -80,7 +88,7 @@ async function verifyStripeSessionAndGrant(sessionId) {
   const res = await fetch('https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(sessionId), {
     headers: { Authorization: 'Bearer ' + stripeKey },
   });
-  const session = await res.json().catch(() => ({}));
+  const session = await res.json().catch(/** Handle a rejected verify stripe session and grant operation. */ () => ({}));
   if (!res.ok) throw new Error(session?.error?.message || 'Invalid checkout session');
   if (session.payment_status !== 'paid') throw new Error('Payment not completed');
 

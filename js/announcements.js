@@ -3,7 +3,7 @@
  * Banners + live toast push via WebSocket.
  */
 
-const Announcements = (() => {
+const Announcements = (/** Initialize the announcements module in its private scope. */ () => {
 
   const POLL_INTERVAL_MS = 5 * 60 * 1000;
   const LOCAL_DISMISS_KEY = 'more_dismissed_announcements';
@@ -13,6 +13,7 @@ const Announcements = (() => {
   let _pollTimer = null;
   let _toastWs = null;
 
+  /** Compute page context. */
   function _pageContext() {
     const path = (window.location.pathname || '').toLowerCase();
     if (path.includes('dashboard')) return 'dashboard';
@@ -20,11 +21,13 @@ const Announcements = (() => {
     return 'landing';
   }
 
+  /** Read local dismissed. Returns an array. */
   function _getLocalDismissed() {
     try { return JSON.parse(localStorage.getItem(LOCAL_DISMISS_KEY) || '[]'); }
     catch { return []; }
   }
 
+  /** Add local dismissed. Updates browser storage. */
   function _addLocalDismissed(id) {
     const existing = _getLocalDismissed();
     if (!existing.includes(id)) {
@@ -33,6 +36,7 @@ const Announcements = (() => {
     }
   }
 
+  /** Fetch the supplied value. Returns an array. */
   async function _fetch() {
     try {
       const page = _pageContext();
@@ -43,13 +47,15 @@ const Announcements = (() => {
     }
   }
 
+  /** Dismiss id and el. */
   async function _dismiss(id, el) {
     if (el) el.remove();
-    _rendered = _rendered.filter(a => a.id !== id);
+    _rendered = _rendered.filter(/** Exclude matching a.id and id. */ a => a.id !== id);
     try { await API.post(`/announcements/${id}/dismiss`); }
     catch { _addLocalDismissed(id); }
   }
 
+  /** Show editor toast. */
   function _showEditorToast(announcement) {
     const text = announcement.body || announcement.message || announcement.title || 'Announcement';
     if (typeof UI !== 'undefined' && UI.showToast) {
@@ -68,9 +74,10 @@ const Announcements = (() => {
     if (announcement.body_html) el.innerHTML = announcement.body_html;
     else el.textContent = text;
     document.body.appendChild(el);
-    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 300ms'; setTimeout(() => el.remove(), 320); }, 6000);
+    setTimeout(/** Defer setTimeout until this scheduled callback. */ () => { el.style.opacity = '0'; el.style.transition = 'opacity 300ms'; setTimeout(/** Defer el.remove until this scheduled callback. */ () => el.remove(), 320); }, 6000);
   }
 
+  /** Build banner. Returns el. */
   function _buildBanner(announcement) {
     const {
       id, title, body, body_html, cta_label, cta_url,
@@ -126,13 +133,14 @@ const Announcements = (() => {
       btn.setAttribute('aria-label', 'Dismiss announcement');
       btn.innerHTML = '&times;';
       if (text_color) btn.style.color = text_color;
-      btn.addEventListener('click', () => _dismiss(id, el));
+      btn.addEventListener('click', /** Handle click for btn; run _dismiss. */ () => _dismiss(id, el));
       el.appendChild(btn);
     }
 
     return el;
   }
 
+  /** Mount banner. */
   function _mountBanner(announcement) {
     const { placement } = announcement;
     const el = _buildBanner(announcement);
@@ -142,7 +150,7 @@ const Announcements = (() => {
       overlay.className = 'announcement-modal-overlay';
       overlay.appendChild(el);
       if (announcement.dismissible !== false && !announcement.emergency) {
-        overlay.addEventListener('click', e => {
+        overlay.addEventListener('click', /** Handle click for overlay; run _dismiss. */ e => {
           if (e.target === overlay) _dismiss(announcement.id, overlay);
         });
       }
@@ -151,11 +159,11 @@ const Announcements = (() => {
     }
 
     const targets = {
-      topbar:    () => document.getElementById('topbar'),
-      app:       () => document.getElementById('topbar'),
-      dashboard: () => document.getElementById('dashboard-content') || document.getElementById('dashboard'),
-      panel:     () => document.querySelector('.sidebar-panel'),
-      landing:   () => document.getElementById('topbar'),
+      topbar:    /** Find the DOM element matching the supplied selector. Returns the result of document.getElementById. */ () => document.getElementById('topbar'),
+      app:       /** Find the DOM element matching the supplied selector. Returns the result of document.getElementById. */ () => document.getElementById('topbar'),
+      dashboard: /** Find the DOM element matching the supplied selector. */ () => document.getElementById('dashboard-content') || document.getElementById('dashboard'),
+      panel:     /** Find the DOM element matching the supplied selector. Returns the result of document.querySelector. */ () => document.querySelector('.sidebar-panel'),
+      landing:   /** Find the DOM element matching the supplied selector. Returns the result of document.getElementById. */ () => document.getElementById('topbar'),
     };
     const container = (targets[placement] || targets.app)() || document.body;
     const existing = container.querySelector(`[data-announcement-id="${announcement.id}"]`);
@@ -163,31 +171,34 @@ const Announcements = (() => {
     container.insertBefore(el, container.firstChild);
   }
 
+  /** Clear banners. */
   function _clearBanners() {
-    document.querySelectorAll('[data-announcement-id]').forEach(el => el.remove());
-    document.querySelectorAll('.announcement-modal-overlay').forEach(el => el.remove());
+    document.querySelectorAll('[data-announcement-id]').forEach(/** Apply el.remove to this entry. */ el => el.remove());
+    document.querySelectorAll('.announcement-modal-overlay').forEach(/** Apply el.remove to this entry. */ el => el.remove());
     _rendered = [];
   }
 
+  /** Render the supplied value. */
   async function _render() {
     const announcements = await _fetch();
     if (!announcements.length) { _clearBanners(); return; }
 
     const localDismissed = _getLocalDismissed();
-    const toShow = announcements.filter(a => !localDismissed.includes(a.id));
+    const toShow = announcements.filter(/** Exclude local dismissed.includes. */ a => !localDismissed.includes(a.id));
 
-    _rendered.forEach(old => {
-      if (!toShow.find(a => a.id === old.id)) {
+    _rendered.forEach(/** Apply toShow.find and document.querySelector to this entry. */ old => {
+      if (!toShow.find(/** Match a.id to old.id. */ a => a.id === old.id)) {
         const el = document.querySelector(`[data-announcement-id="${old.id}"]`);
         if (el) el.remove();
       }
     });
 
     _rendered = toShow;
-    toShow.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+    toShow.sort(/** Complete toShow.sort. */ (a, b) => (b.priority || 0) - (a.priority || 0));
     toShow.forEach(_mountBanner);
   }
 
+  /** Compute connect toast listener. */
   function _connectToastListener() {
     if (_toastWs && (_toastWs.readyState === WebSocket.OPEN || _toastWs.readyState === WebSocket.CONNECTING)) {
       return;
@@ -207,7 +218,7 @@ const Announcements = (() => {
     }
     try {
       _toastWs = new WebSocket(url);
-      _toastWs.onmessage = (ev) => {
+      _toastWs.onmessage = /** Compute toast ws.onmessage. */ (ev) => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'announcement:toast' && msg.announcement) {
@@ -215,10 +226,11 @@ const Announcements = (() => {
           }
         } catch (_) {}
       };
-      _toastWs.onclose = () => { _toastWs = null; };
+      _toastWs.onclose = /** Compute toast ws.onclose. */ () => { _toastWs = null; };
     } catch (_) {}
   }
 
+  /** Initialize the supplied value. */
   function init() {
     _render();
     _connectToastListener();

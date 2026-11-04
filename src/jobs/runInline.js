@@ -8,10 +8,12 @@ const db = require('../lib/db');
 const jobs = require('../lib/jobs');
 const { runHandler } = require('./handlers');
 
+/** Compute now iso. Returns the transformed text. */
 function nowIso() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute run job by id. Returns the result of jobs.fail. Accesses database state. */
 async function runJobById(jobId, workerId = 'inline') {
   const existing = await jobs.getJob(jobId);
   if (!existing) throw new Error('Job not found');

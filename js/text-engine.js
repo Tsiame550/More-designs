@@ -21,7 +21,7 @@
  *   const settings = window.TextEngine.buildVariationSettings(elementData);
  */
 
-(function (global) {
+(/** Initialize the text engine module in its private scope. */ function (global) {
   'use strict';
 
   // ── Constants ──────────────────────────────────────────────────────────────
@@ -192,13 +192,13 @@
       ...descriptors,
     };
 
-    const promise = new Promise((resolve, reject) => {
+    const promise = new Promise(/** Connect completion and rejection for the load variable font promise. */ (resolve, reject) => {
       if (typeof FontFace === 'undefined') {
         reject(new Error('FontFace API not supported'));
         return;
       }
       const face = new FontFace(family, `url(${url})`, defaults);
-      face.load().then(loaded => {
+      face.load().then(/** Continue the load variable font workflow after completion. */ loaded => {
         document.fonts.add(loaded);
         resolve(loaded);
       }).catch(reject);
@@ -228,7 +228,7 @@
       { name: 'Caveat',         query: 'Caveat:wght@400..700' },
     ];
 
-    families.forEach(({ name, query }) => {
+    families.forEach(/** Update link.id, link.rel, link.href from families. */ ({ name, query }) => {
       const id = `te-font-${name.replace(/\s+/g, '-').toLowerCase()}`;
       if (!document.getElementById(id)) {
         const link = document.createElement('link');
@@ -244,6 +244,7 @@
 
   let _ruler = null;
 
+  /** Read ruler. Returns ruler. */
   function _getRuler() {
     if (_ruler) return _ruler;
     _ruler = document.createElement('div');
@@ -304,7 +305,7 @@
     const hardLines = text.split('\n');
     const result    = [];
 
-    const measure = (str) => measureText({ ...el, text: str, textWrap: false }).width;
+    const measure = /** Measure str. Returns width from measureText. */ (str) => measureText({ ...el, text: str, textWrap: false }).width;
 
     for (const hard of hardLines) {
       if (!hard) { result.push(''); continue; }
@@ -429,6 +430,7 @@
 
   // ── Init ───────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     loadDefaultVariableFonts();
   }

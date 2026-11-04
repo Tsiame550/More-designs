@@ -1,7 +1,7 @@
 /* Same-origin CPU/WASM inference. Photos and tensors never leave this worker. */
 'use strict';
 let session, busy = false;
-self.onmessage = async event => {
+self.onmessage = /** Compute self.onmessage. */ async event => {
   const { id, pixels } = event.data;
   if (busy) { self.postMessage({id,error:'Subject selection is already running.'}); return; }
   busy = true;
@@ -25,7 +25,7 @@ self.onmessage = async event => {
     if(!Number.isFinite(lo)||hi-lo<.001)throw new Error('No clear subject was found. Try a photo with a more distinct subject.');
     const alpha = new Uint8ClampedArray(n);let foreground=0;
     for(let i=0;i<n;i++){alpha[i]=Math.round(255*(values[i]-lo)/(hi-lo));if(alpha[i]>160)foreground++;}
-    tensor.dispose();Object.values(output).forEach(value=>value.dispose());
+    tensor.dispose();Object.values(output).forEach(/** Apply value.dispose to this entry. */ value=>value.dispose());
     if(foreground<n*.005)throw new Error('No clear subject was found. Use a manual mask for this photo.');
     self.postMessage({id,alpha:alpha.buffer},[alpha.buffer]);
   }catch(error){session=null;self.postMessage({id,error:error.message||'Could not load subject selection. Try again or use a brush mask.'});}

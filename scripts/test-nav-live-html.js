@@ -40,15 +40,15 @@ const state = {
 };
 
 const sandbox = {
-  window: { addEventListener() {}, moreNavigatePage: null },
-  document: { readyState: 'complete', addEventListener() {} },
+  window: { /** Add event listener. */ addEventListener() {}, moreNavigatePage: null },
+  document: { readyState: 'complete', /** Add event listener. */ addEventListener() {} },
   console,
   State: {
-    get(k) { return state[k]; },
-    set(k, v) { state[k] = v; },
-    getActivePage() { return pages[0]; },
-    getActivePageId() { return 'p1'; },
-    _flushActivePage() {},
+    /** Read k. Returns k from state. */ get(k) { return state[k]; },
+    /** Set k and v. */ set(k, v) { state[k] = v; },
+    /** Read active page. Returns from pages. */ getActivePage() { return pages[0]; },
+    /** Read active page id. */ getActivePageId() { return 'p1'; },
+    /** Flush active page. */ _flushActivePage() {},
   },
 };
 sandbox.window.document = sandbox.document;

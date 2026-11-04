@@ -1,6 +1,6 @@
 /* codebridge.js — Codebridge workspace: multi-file editing, live diagnostics,
  * a captured preview console, CDN libraries and exportable output. */
-(function () {
+(/** Initialize the codebridge module in its private scope. May navigate the current page. */ function () {
   'use strict';
 
   const API = (typeof moreApiBase === 'function' && moreApiBase())
@@ -105,6 +105,10 @@
     exportMenu: document.getElementById('export-menu'),
   };
 
+  /**
+   * Create a fresh version 3 project record, including the legacy entry panes, additional files, folders and
+   * runtime settings.
+   */
   function emptyDoc() {
     return {
       product: 'codebridge',
@@ -120,6 +124,10 @@
     };
   }
 
+  /**
+   * Migrate saved or recovered data into the current project shape. Copy only supported fields so older
+   * snippets remain editable.
+   */
   function normalize(data) {
     const next = emptyDoc();
     if (!data || typeof data !== 'object') return next;
@@ -129,8 +137,8 @@
     next.js = typeof data.js === 'string' ? data.js : '';
     next.head = typeof data.head === 'string' ? data.head : '';
     next.libs = Array.isArray(data.libs)
-      ? data.libs.filter(function (l) { return l && typeof l.url === 'string'; })
-        .map(function (l) { return { url: l.url, type: l.type === 'css' ? 'css' : 'js' }; })
+      ? data.libs.filter(/** Complete data.libs.filter. */ function (l) { return l && typeof l.url === 'string'; })
+        .map(/** Build a result with url, type. */ function (l) { return { url: l.url, type: l.type === 'css' ? 'css' : 'js' }; })
       : [];
     const s = data.settings || {};
     next.settings.jsMode = ['classic', 'module', 'jsx'].indexOf(s.jsMode) >= 0 ? s.jsMode : 'classic';
@@ -180,19 +188,30 @@
       '}catch(bootErr){}';
   }
 
+  /**
+   * Return escaped script or stylesheet tags for libraries of the requested kind; preserve their execution
+   * order.
+   */
   function libTags(libs, kind) {
-    return libs.filter(function (l) { return l.type === kind; })
-      .map(function (l) {
+    return libs.filter(/** Match l.type to kind. */ function (l) { return l.type === kind; })
+      .map(/** Choose the value for the matching condition. */ function (l) {
         return kind === 'css'
           ? '<link rel="stylesheet" href="' + escapeAttr(l.url) + '">'
           : '<script src="' + escapeAttr(l.url) + '"><\/script>';
       }).join('\n');
   }
 
+  /**
+   * Escape a value before placing it in an HTML attribute or generated title.
+   */
   function escapeAttr(s) {
     return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
+  /**
+   * Return the effective preview libraries, adding the React and Babel runtime when JSX mode needs it without
+   * changing the stored library list.
+   */
   function activeLibs() {
     let libs = doc.libs.slice();
     if (doc.settings.jsMode === 'jsx') {
@@ -234,6 +253,10 @@
     return { html: options.standalone ? full : full.replace('__JS_LINE_OFFSET__', String(offset)), offset: offset };
   }
 
+  /**
+   * Rebuild the selected preview page and replace the iframe document. Clear previous runtime findings and
+   * logs so diagnostics describe this run.
+   */
   function run() {
     if (!Object.hasOwn(CodebridgeProject.entries(doc), previewPath)) previewPath = 'index.html';
     const multi = Object.keys(doc.files).length > 0;
@@ -246,13 +269,16 @@
     renderProblems();
   }
 
+  /**
+   * Debounce preview rebuilding while typing, but only when live preview is enabled.
+   */
   function scheduleRun() {
     if (!el.autorun.checked) return;
     clearTimeout(runTimer);
     runTimer = setTimeout(run, 550);
   }
 
-  window.addEventListener('message', function (e) {
+  window.addEventListener('message', /** Handle message for window; run CodebridgeProject.entries and test. */ function (e) {
     const data = e.data;
     if (data && data.source === 'cb-navigate' && e.source === el.frame.contentWindow) {
       if (Object.hasOwn(CodebridgeProject.entries(doc), data.path) && /\.html?$/i.test(data.path)) navigatePreview(data.path, typeof data.hash === 'string' ? data.hash : '');
@@ -280,43 +306,61 @@
 
   // ── Diagnostics ────────────────────────────────────────────────────────────
 
+  /**
+   * Lint the core panes and every supported additional file, update editor markers, then refresh the combined
+   * Problems display.
+   */
   function lintAll() {
     diagnostics.html = window.CodeLint.html(doc.html);
     diagnostics.css = window.CodeLint.css(doc.css);
     diagnostics.js = window.CodeLint.js(doc.js);
-    Object.keys(diagnostics).filter(key => key.startsWith('file:')).forEach(key => delete diagnostics[key]);
-    Object.entries(doc.files).forEach(([name,text]) => { const language = CodebridgeProject.language(name); diagnostics['file:' + name] = window.CodeLint[language] ? window.CodeLint[language](text) : []; });
-    Object.keys(diagnostics).forEach(function (lang) {
+    Object.keys(diagnostics).filter(/** Compute starts with. */ key => key.startsWith('file:')).forEach(/** Visit each entry while preparing lint all. */ key => delete diagnostics[key]);
+    Object.entries(doc.files).forEach(/** Update diagnostics from Object.entries. */ ([name,text]) => { const language = CodebridgeProject.language(name); diagnostics['file:' + name] = window.CodeLint[language] ? window.CodeLint[language](text) : []; });
+    Object.keys(diagnostics).forEach(/** Apply editors.lang.setMarkers to this entry. */ function (lang) {
       if (editors[lang]) editors[lang].setMarkers(diagnostics[lang]);
     });
     renderProblems();
   }
 
+  /**
+   * Debounce static analysis so a burst of keystrokes produces one diagnostics refresh.
+   */
   function scheduleLint() {
     clearTimeout(lintTimer);
     lintTimer = setTimeout(lintAll, 320);
   }
 
+  /**
+   * Translate an editor key into the filename shown in diagnostics, including additional project files.
+   */
   function labelFor(lang) {
-    const f = FILES.filter(function (x) { return x.lang === lang; })[0];
+    const f = FILES.filter(/** Match x.lang to lang. */ function (x) { return x.lang === lang; })[0];
     return f ? f.label : lang.startsWith('file:') ? lang.slice(5) : lang;
   }
 
+  /**
+   * Combine static diagnostics and runtime failures while preserving the editor key needed to open each
+   * source file.
+   */
   function allProblems() {
     const out = [];
-    Object.keys(diagnostics).forEach(function (lang) {
-      diagnostics[lang].forEach(function (d) { out.push({ lang: lang, d: d }); });
+    Object.keys(diagnostics).forEach(/** Visit each entry while preparing all problems. */ function (lang) {
+      diagnostics[lang].forEach(/** Collect this entry in out. */ function (d) { out.push({ lang: lang, d: d }); });
     });
-    runtimeProblems.forEach(function (d) { out.push({ lang: d.file ? fileKey(d.file) : 'js', d: d, runtime: true }); });
+    runtimeProblems.forEach(/** Apply fileKey to this entry. */ function (d) { out.push({ lang: d.file ? fileKey(d.file) : 'js', d: d, runtime: true }); });
     return out;
   }
 
+  /**
+   * Render combined diagnostics, update counts and file badges, and surface newly encountered errors without
+   * repeatedly reopening unchanged findings.
+   */
   function renderProblems() {
     const items = allProblems();
-    const errors = items.filter(function (p) { return p.d.severity === 'error'; }).length;
-    const warnings = items.filter(function (p) { return p.d.severity === 'warning'; }).length;
+    const errors = items.filter(/** Check p.d.severity against error. */ function (p) { return p.d.severity === 'error'; }).length;
+    const warnings = items.filter(/** Check p.d.severity against warning. */ function (p) { return p.d.severity === 'warning'; }).length;
 
-    el.problems.innerHTML = items.length ? items.map(function (p, i) {
+    el.problems.innerHTML = items.length ? items.map(/** Complete items.map; run labelFor and escapeHtml. */ function (p, i) {
       const icon = p.d.severity === 'error' ? '✕' : p.d.severity === 'warning' ? '!' : 'i';
       const where = p.d.line ? labelFor(p.lang) + ':' + p.d.line : labelFor(p.lang);
       return '<li class="problem sev-' + p.d.severity + '" data-i="' + i + '">' +
@@ -326,8 +370,8 @@
         '<span class="problem-where">' + escapeHtml(where) + '</span></li>';
     }).join('') : '<li class="dock-empty"><strong>No problems found.</strong> HTML, CSS and JavaScript all parse cleanly.</li>';
 
-    el.problems.querySelectorAll('.problem').forEach(function (row) {
-      row.addEventListener('click', function () {
+    el.problems.querySelectorAll('.problem').forEach(/** Apply row.addEventListener to this entry. */ function (row) {
+      row.addEventListener('click', /** Handle click for row; run parseInt and setActive. */ function () {
         const p = items[parseInt(row.dataset.i, 10)];
         if (!p) return;
         setActive(p.lang);
@@ -339,7 +383,7 @@
     el.problemsCount.className = 'dock-count' + (errors ? ' has-error' : warnings ? ' has-warn' : '');
     el.statusErrors.textContent = errors + (errors === 1 ? ' error' : ' errors');
     el.statusWarnings.textContent = warnings + (warnings === 1 ? ' warning' : ' warnings');
-    const signature = JSON.stringify(items.filter(p => p.d.severity === 'error').map(p => [p.lang,p.d.line,p.d.message]));
+    const signature = JSON.stringify(items.filter(/** Check p.d.severity against error. */ p => p.d.severity === 'error').map(/** Build a result tuple. */ p => [p.lang,p.d.line,p.d.message]));
     if (errors && signature !== lastProblemErrors) {
       if (document.body.dataset.workspaceView === 'preview') setWorkspaceView('split');
       switchDock('problems');
@@ -348,21 +392,25 @@
     el.statusErrors.classList.toggle('is-clean', errors === 0);
     el.statusWarnings.classList.toggle('is-clean', warnings === 0);
 
-    FILES.forEach(function (f) {
+    FILES.forEach(/** Update badge.hidden, badge.textContent, badge.className from FILES. */ function (f) {
       const tab = document.querySelector('.filetab[data-lang="' + f.lang + '"]');
       const badge = tab && tab.querySelector('.tab-badge');
       if (!badge) return;
-      const list = (diagnostics[f.lang] || []).concat(f.lang === 'js' ? runtimeProblems.filter(problem => !problem.file || problem.file === 'script.js') : []);
-      const e = list.filter(function (d) { return d.severity === 'error'; }).length;
-      const w = list.filter(function (d) { return d.severity === 'warning'; }).length;
+      const list = (diagnostics[f.lang] || []).concat(f.lang === 'js' ? runtimeProblems.filter(/** Exclude problem.file or check problem.file against script.js. */ problem => !problem.file || problem.file === 'script.js') : []);
+      const e = list.filter(/** Check d.severity against error. */ function (d) { return d.severity === 'error'; }).length;
+      const w = list.filter(/** Check d.severity against warning. */ function (d) { return d.severity === 'warning'; }).length;
       badge.hidden = !(e || w);
       badge.textContent = String(e || w);
       badge.className = 'tab-badge' + (e ? '' : ' is-warn');
     });
   }
 
+  /**
+   * Render captured preview messages and source links; keep counts current and escape user output before
+   * inserting it into the editor DOM.
+   */
   function renderConsole() {
-    el.console.innerHTML = logs.length ? logs.map(function (log, i) {
+    el.console.innerHTML = logs.length ? logs.map(/** Complete logs.map; run escapeHtml. */ function (log, i) {
       const where = log.line ? (log.file || 'script.js') + ':' + log.line : '';
       return '<li class="logline level-' + (log.level === 'warn' ? 'warn' : log.level) + '" data-i="' + i + '">' +
         '<span class="log-badge">' + log.level + '</span>' +
@@ -371,25 +419,32 @@
         (where ? '<span class="log-where" data-file="' + escapeHtml(log.file || 'script.js') + '" data-line="' + log.line + '">' + escapeHtml(where) + '</span>' : '') + '</li>';
     }).join('') : '<li class="dock-empty">Nothing logged yet. <code>console.log()</code> from the preview shows up here.</li>';
 
-    el.console.querySelectorAll('.log-where').forEach(function (link) {
-      link.addEventListener('click', function () {
+    el.console.querySelectorAll('.log-where').forEach(/** Apply link.addEventListener to this entry. */ function (link) {
+      link.addEventListener('click', /** Handle click for link; run fileKey and setActive. */ function () {
         const key=fileKey(link.dataset.file || 'script.js');setActive(key);
         if(editors[key])editors[key].revealLine(parseInt(link.dataset.line, 10) || 1, 1);
       });
     });
 
-    const errorCount = logs.filter(function (l) { return l.level === 'error'; }).length;
+    const errorCount = logs.filter(/** Check l.level against error. */ function (l) { return l.level === 'error'; }).length;
     el.consoleCount.textContent = String(logs.length);
     el.consoleCount.className = 'dock-count' + (errorCount ? ' has-error' : '');
     if (el.console.lastElementChild) el.console.parentNode.scrollTop = el.console.parentNode.scrollHeight;
   }
 
+  /**
+   * Encode user supplied text for insertion into generated HTML rather than interpreting it as markup.
+   */
   function escapeHtml(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   // ── Editors ────────────────────────────────────────────────────────────────
 
+  /**
+   * Select and focus a code pane, lazily creating an additional file editor when needed. Selecting an HTML
+   * file also selects its preview page.
+   */
   function setActive(lang) {
     if (lang.startsWith('file:')) ensureFileEditor(lang.slice(5));
     activeLang = lang;
@@ -400,10 +455,10 @@
     renderProjectTree();
     el.libsPane.hidden = true;
     el.stack.hidden = false;
-    Object.keys(editors).forEach(function (k) {
+    Object.keys(editors).forEach(/** Apply editors.k.el.classList.toggle to this entry. */ function (k) {
       editors[k].el.classList.toggle('is-active', k === lang);
     });
-    document.querySelectorAll('.filetab').forEach(function (t) {
+    document.querySelectorAll('.filetab').forEach(/** Apply t.classList.toggle to this entry. */ function (t) {
       t.classList.toggle('is-active', t.dataset.lang === lang);
     });
     el.statusLang.textContent = lang.startsWith('file:') ? CodebridgeProject.language(lang.slice(5)).toUpperCase() : lang === 'head' ? 'HEAD' : lang.toUpperCase();
@@ -413,34 +468,49 @@
     }
   }
 
+  /**
+   * Show project libraries and runtime settings instead of the code stack, updating the active tab and status
+   * label.
+   */
   function showLibs() {
     activeLang = 'libs';
     el.stack.hidden = true;
     el.libsPane.hidden = false;
-    document.querySelectorAll('.filetab').forEach(function (t) {
+    document.querySelectorAll('.filetab').forEach(/** Apply t.classList.toggle to this entry. */ function (t) {
       t.classList.toggle('is-active', t.dataset.pane === 'libs');
     });
     el.statusLang.textContent = 'LIBRARIES';
   }
 
+  /**
+   * Map a project path to its legacy pane key or additional file editor key without consulting inherited
+   * object properties.
+   */
   function fileKey(name) { return name==='index.html'?'html':name==='style.css'?'css':name==='script.js'?'js':'file:'+name; }
 
+  /**
+   * Show or hide the file explorer and synchronize the Files button's expanded state.
+   */
   function toggleExplorer(open) {
     document.getElementById('project-explorer').hidden = !open;
     document.getElementById('btn-files').setAttribute('aria-expanded', String(open));
   }
 
+  /**
+   * Rebuild the explorer from explicit and implied folders plus project files. Bind each entry to selecting a
+   * folder or opening its editor.
+   */
   function renderProjectTree() {
     const tree = document.getElementById('project-tree'); if (!tree) return;
     tree.replaceChildren();
     const entries = CodebridgeProject.entries(doc), folders = CodebridgeProject.directories(doc);
-    [...new Set([...folders,...Object.keys(entries)])].sort().forEach(name => {
+    [...new Set([...folders,...Object.keys(entries)])].sort().forEach(/** Update button.type, button.dataset.path, button.className from sort. */ name => {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.path = name;
       button.className = 'project-file' + (selectedPath === name ? ' is-active' : '');
       button.style.paddingLeft = (8 + name.split('/').length * 9) + 'px';
       button.textContent = (folders.has(name) ? '▸ ' : '') + name.split('/').pop(); button.title = name;
       button.setAttribute('aria-label', (folders.has(name) ? 'Folder ' : 'Open ') + name);
-      button.addEventListener('click', () => {
+      button.addEventListener('click', /** Handle click for button; run document.getElementById and setActive. */ () => {
         selectedPath = name; document.getElementById('project-path').value = name;
         if (!folders.has(name)) setActive(fileKey(name));
         else renderProjectTree();
@@ -448,77 +518,100 @@
     });
   }
 
+  /**
+   * Create an editor for an additional file only once, wiring edits into linting, live preview and saving.
+   */
   function ensureFileEditor(name) {
     const key = 'file:' + name; if (editors[key] || !Object.hasOwn(doc.files,name)) return;
     editors[key] = window.CodeEditor.create({ host:el.stack, language:CodebridgeProject.language(name), value:doc.files[name], onRun:run,
-      onChange:value => { doc.files[name] = value; el.statusLines.textContent=editors[key].lineCount()+' lines'; scheduleLint(); scheduleRun(); scheduleSave(); },
-      onCursor:cursor => { el.statusPos.textContent = 'Ln ' + cursor.line + ', Col ' + cursor.col; },
+      onChange:/** Handle change. */ value => { doc.files[name] = value; el.statusLines.textContent=editors[key].lineCount()+' lines'; scheduleLint(); scheduleRun(); scheduleSave(); },
+      onCursor:/** Handle cursor. */ cursor => { el.statusPos.textContent = 'Ln ' + cursor.line + ', Col ' + cursor.col; },
     });
     editors[key].setMarkers(diagnostics[key] || []);
   }
 
+  /**
+   * Reconcile open editors after filesystem changes or recovery. Remove deleted editors, refresh retained
+   * content and follow renamed active files when a mapping is supplied.
+   */
   function syncProjectEditors(mapping) {
     const prior = activeLang.startsWith('file:') ? activeLang.slice(5) : null;
-    Object.keys(editors).filter(key => key.startsWith('file:')).forEach(key => {
+    Object.keys(editors).filter(/** Compute starts with. */ key => key.startsWith('file:')).forEach(/** Apply editors.key.el.remove and editors.key.setValue to this entry. */ key => {
       if (!Object.hasOwn(doc.files,key.slice(5))) { editors[key].el.remove(); delete editors[key]; }
       else editors[key].setValue(doc.files[key.slice(5)],true);
     });
-    FILES.forEach(file => { if(editors[file.lang]) editors[file.lang].setValue(doc[file.lang],true); });
+    FILES.forEach(/** Apply editors.setValue to this entry. */ file => { if(editors[file.lang]) editors[file.lang].setValue(doc[file.lang],true); });
     if (prior && !Object.hasOwn(doc.files,prior)) setActive(mapping && mapping.has(prior) ? 'file:' + mapping.get(prior) : 'html');
     renderProjectTree(); renderPreviewPages();
   }
 
+  /**
+   * Rebuild the HTML page selector, fall back to index.html if its current page disappeared, and update
+   * preview back navigation availability.
+   */
   function renderPreviewPages() {
     const select = document.getElementById('preview-page');
-    const pages = Object.keys(CodebridgeProject.entries(doc)).filter(name => /\.html?$/i.test(name));
+    const pages = Object.keys(CodebridgeProject.entries(doc)).filter(/** Test the text against this pattern. */ name => /\.html?$/i.test(name));
     if (!pages.includes(previewPath)) { previewPath = 'index.html'; previewHash = ''; }
-    select.replaceChildren();pages.forEach(name => { const option=document.createElement('option');option.value=name;option.textContent=name;select.appendChild(option); });select.value=previewPath;
-    document.getElementById('preview-page-back').disabled = !previewHistory.some(item=>pages.includes(item.path));
+    select.replaceChildren();pages.forEach(/** Update option.value, option.textContent from pages. */ name => { const option=document.createElement('option');option.value=name;option.textContent=name;select.appendChild(option); });select.value=previewPath;
+    document.getElementById('preview-page-back').disabled = !previewHistory.some(/** Check membership in pages. */ item=>pages.includes(item.path));
   }
 
+  /**
+   * Select an existing HTML page and optional anchor, optionally record the previous preview location, then
+   * rebuild the iframe.
+   */
   function navigatePreview(name,hash='',push=true) {
     if (!Object.hasOwn(CodebridgeProject.entries(doc),name) || !/\.html?$/i.test(name)) return;
     if (push && (name !== previewPath || hash !== previewHash)) previewHistory.push({path:previewPath,hash:previewHash});
     previewPath=name;previewHash=hash;renderPreviewPages();run();
   }
 
+  /**
+   * Refresh editors, diagnostics and preview after a filesystem mutation, queue persistence, and reset an
+   * invalid terminal working directory.
+   */
   function projectChanged(mapping) {
     syncProjectEditors(mapping);lintAll();scheduleSave();run();
     if(terminalCwd&&!CodebridgeProject.directories(doc).has(terminalCwd))terminalCwd='';
   }
 
-  document.getElementById('btn-files').addEventListener('click',()=>toggleExplorer(document.getElementById('project-explorer').hidden));
+  document.getElementById('btn-files').addEventListener('click',/** Handle click for document.getElementById; run toggleExplorer and document.getElementById. */ ()=>toggleExplorer(document.getElementById('project-explorer').hidden));
+  /**
+   * Run a filesystem UI action and report any validation error inline rather than losing the current editor
+   * state.
+   */
   function projectAction(action) {
     try { action();document.getElementById('project-file-status').textContent=''; }
     catch(error){document.getElementById('project-file-status').textContent=error.message;}
   }
-  ['page','file','folder'].forEach(kind=>document.getElementById('project-new-'+kind).addEventListener('click',()=>projectAction(()=>{
+  ['page','file','folder'].forEach(/** Apply document.getElementById.addEventListener and document.getElementById to this entry. */ kind=>document.getElementById('project-new-'+kind).addEventListener('click',/** Handle click for document.getElementById; run projectAction. */ ()=>projectAction(/** Complete projectAction; run document.getElementById and Error. */ ()=>{
     let name=document.getElementById('project-path').value.trim();if(!name)throw new Error('Enter a file or folder path first.');if(kind==='page'&&!/\.html?$/i.test(name))name+='.html';
     name=CodebridgeProject.create(doc,name,kind==='folder');
     if(kind==='page')CodebridgeProject.write(doc,name,CodebridgeProject.starter(name));
     selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
   })));
-  document.getElementById('project-rename').addEventListener('click',()=>projectAction(()=>{
+  document.getElementById('project-rename').addEventListener('click',/** Handle click for document.getElementById; run projectAction. */ ()=>projectAction(/** Complete projectAction; run document.getElementById and CodebridgeProject.move. */ ()=>{
     const destination=document.getElementById('project-path').value.trim(),mapping=CodebridgeProject.move(doc,selectedPath,destination);
     selectedPath=destination;if(mapping.has(previewPath))previewPath=mapping.get(previewPath);projectChanged(mapping);
   }));
-  document.getElementById('project-delete').addEventListener('click',async()=>{
+  document.getElementById('project-delete').addEventListener('click',/** Handle click for document.getElementById; run document.getElementById and MoreDialog.confirm. */ async()=>{
     const name=selectedPath;
     if(CodebridgeProject.CORE.includes(name)){document.getElementById('project-file-status').textContent='Keep the entry files; create another page or clear their contents.';return;}
     if(!await MoreDialog.confirm('Delete '+name+' and any files inside it?'))return;
-    projectAction(()=>{CodebridgeProject.remove(doc,name);selectedPath='index.html';projectChanged();});
+    projectAction(/** Complete projectAction; run CodebridgeProject.remove and projectChanged. */ ()=>{CodebridgeProject.remove(doc,name);selectedPath='index.html';projectChanged();});
   });
-  document.getElementById('preview-page').addEventListener('change',event=>navigatePreview(event.target.value));
-  document.getElementById('preview-page-back').addEventListener('click',()=>{
+  document.getElementById('preview-page').addEventListener('change',/** Handle change for document.getElementById; run navigatePreview. */ event=>navigatePreview(event.target.value));
+  document.getElementById('preview-page-back').addEventListener('click',/** Handle click for document.getElementById; run previewHistory.pop and CodebridgeProject.entries. */ ()=>{
     let item;do{item=previewHistory.pop();}while(item&&!Object.hasOwn(CodebridgeProject.entries(doc),item.path));
     if(item)navigatePreview(item.path,item.hash,false);
   });
 
-  document.getElementById('btn-project-terminal').addEventListener('click',()=>{
+  document.getElementById('btn-project-terminal').addEventListener('click',/** Handle click for document.getElementById; run document.getElementById and document.getElementById.focus. */ ()=>{
     document.getElementById('project-terminal').hidden=false;document.getElementById('terminal-input').focus();
   });
-  document.getElementById('terminal-close').addEventListener('click',()=>document.getElementById('project-terminal').hidden=true);
-  document.getElementById('terminal-form').addEventListener('submit',event=>{
+  document.getElementById('terminal-close').addEventListener('click',/** Handle click for document.getElementById; run document.getElementById. */ ()=>document.getElementById('project-terminal').hidden=true);
+  document.getElementById('terminal-form').addEventListener('submit',/** Handle submit for document.getElementById; run event.preventDefault and document.getElementById. */ event=>{
     event.preventDefault();const input=document.getElementById('terminal-input'),command=input.value.trim(),output=document.getElementById('terminal-output');if(!command)return;
     output.textContent+='\n/project'+(terminalCwd?'/'+terminalCwd:'')+' ❯ '+command+'\n';input.value='';
     try{const result=CodebridgeProject.command(doc,command,terminalCwd);terminalCwd=result.cwd;if(result.clear)output.textContent='';else output.textContent+=result.output+'\n';if(result.changed){toggleExplorer(true);projectChanged();}}
@@ -526,21 +619,24 @@
     if(output.textContent.length>40000)output.textContent=output.textContent.slice(-40000);output.scrollTop=output.scrollHeight;
   });
 
+  /**
+   * Create the four legacy code panes, connect edit and cursor callbacks, and select the initial HTML pane.
+   */
   function buildEditors() {
-    FILES.forEach(function (f) {
+    FILES.forEach(/** Update editors from FILES. */ function (f) {
       editors[f.lang] = window.CodeEditor.create({
         host: el.stack,
         language: f.lang === 'head' ? 'html' : f.lang,
         value: doc[f.lang] || '',
         onRun: run,
-        onChange: function (value) {
+        onChange: /** Handle change. */ function (value) {
           doc[f.lang] = value;
           el.statusLines.textContent = editors[f.lang].lineCount() + ' lines';
           scheduleLint();
           scheduleRun();
           scheduleSave();
         },
-        onCursor: async function (c) {
+        onCursor: /** Handle cursor. */ async function (c) {
           el.statusPos.textContent = 'Ln ' + c.line + ', Col ' + c.col + (c.selection ? ' (' + c.selection + ' selected)' : '');
         },
       });
@@ -550,25 +646,29 @@
 
   // ── Libraries pane ─────────────────────────────────────────────────────────
 
+  /**
+   * Render installed and suggested libraries, bind removal actions, and synchronize the runtime settings
+   * controls.
+   */
   function renderLibs() {
-    el.libPresets.innerHTML = LIB_PRESETS.map(function (p, i) {
+    el.libPresets.innerHTML = LIB_PRESETS.map(/** Complete LIB_PRESETS.map; run escapeHtml. */ function (p, i) {
       return '<button type="button" class="chip" data-preset="' + i + '">+ ' + escapeHtml(p.name) + '</button>';
     }).join('');
-    el.libPresets.querySelectorAll('[data-preset]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    el.libPresets.querySelectorAll('[data-preset]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run parseInt and addLib. */ function () {
         const preset = LIB_PRESETS[parseInt(btn.dataset.preset, 10)];
         addLib(preset.url, preset.type);
       });
     });
 
-    el.libList.innerHTML = doc.libs.length ? doc.libs.map(function (lib, i) {
+    el.libList.innerHTML = doc.libs.length ? doc.libs.map(/** Complete doc.libs.map; run escapeAttr and escapeHtml. */ function (lib, i) {
       return '<li><span class="lib-kind">' + lib.type + '</span>' +
         '<span class="lib-url" title="' + escapeAttr(lib.url) + '">' + escapeHtml(lib.url) + '</span>' +
         '<button type="button" class="icon-btn" data-remove="' + i + '" title="Remove">✕</button></li>';
     }).join('') : '<li class="lib-empty">No libraries yet — the preview runs plain HTML, CSS and JavaScript.</li>';
 
-    el.libList.querySelectorAll('[data-remove]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
+    el.libList.querySelectorAll('[data-remove]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run doc.libs.splice and parseInt. */ async function () {
         doc.libs.splice(parseInt(btn.dataset.remove, 10), 1);
         renderLibs();
         scheduleSave();
@@ -582,6 +682,10 @@
     el.cssReset.value = doc.settings.cssReset;
   }
 
+  /**
+   * Validate and deduplicate an HTTP(S) library URL, then update the project, queue saving and rerun the
+   * preview.
+   */
   async function addLib(url, type) {
     url = (url || '').trim();
     if (!url) return;
@@ -590,7 +694,7 @@
       return;
     }
     const kind = type || (/\.css(\?|$)/i.test(url) ? 'css' : 'js');
-    if (doc.libs.some(function (l) { return l.url === url; })) return;
+    if (doc.libs.some(/** Match l.url to url. */ function (l) { return l.url === url; })) return;
     doc.libs.push({ url: url, type: kind });
     renderLibs();
     scheduleSave();
@@ -601,20 +705,27 @@
 
   const TEMPLATES = window.CodebridgeTemplates || [];
 
+  /**
+   * Populate the starter gallery and wire each template to the confirmed replacement workflow.
+   */
   function renderTemplates() {
-    el.templateGrid.innerHTML = TEMPLATES.map(function (t, i) {
+    el.templateGrid.innerHTML = TEMPLATES.map(/** Complete TEMPLATES.map; run escapeHtml. */ function (t, i) {
       return '<button type="button" class="template-card" data-i="' + i + '">' +
         '<span class="template-name">' + escapeHtml(t.name) + '</span>' +
         '<span class="template-desc">' + escapeHtml(t.desc) + '</span>' +
         '<span class="template-tag">' + escapeHtml(t.tag) + '</span></button>';
     }).join('');
-    el.templateGrid.querySelectorAll('.template-card').forEach(function (card) {
-      card.addEventListener('click', function () {
+    el.templateGrid.querySelectorAll('.template-card').forEach(/** Apply card.addEventListener to this entry. */ function (card) {
+      card.addEventListener('click', /** Handle click for card; run applyTemplate and parseInt. */ function () {
         applyTemplate(TEMPLATES[parseInt(card.dataset.i, 10)]);
       });
     });
   }
 
+  /**
+   * Ask before replacing existing code, apply the template's entry panes and runtime choices, and refresh
+   * preview and saving. Additional project files remain intact.
+   */
   async function applyTemplate(tpl) {
     if (!tpl) return;
     const hasWork = (doc.html + doc.css + doc.js).trim().length > 40;
@@ -623,10 +734,10 @@
     doc.css = tpl.css || '';
     doc.js = tpl.js || '';
     doc.head = tpl.head || '';
-    doc.libs = (tpl.libs || []).map(function (l) { return { url: l.url, type: l.type }; });
+    doc.libs = (tpl.libs || []).map(/** Build a result with url, type. */ function (l) { return { url: l.url, type: l.type }; });
     doc.settings.jsMode = (tpl.settings && tpl.settings.jsMode) || 'classic';
     doc.settings.cssReset = (tpl.settings && tpl.settings.cssReset) || 'none';
-    FILES.forEach(function (f) { editors[f.lang].setValue(doc[f.lang], true); });
+    FILES.forEach(/** Apply editors.setValue to this entry. */ function (f) { editors[f.lang].setValue(doc[f.lang], true); });
     renderLibs();
     el.templateModal.hidden = true;
     setActive('html');
@@ -637,23 +748,37 @@
 
   // ── Export ─────────────────────────────────────────────────────────────────
 
+  /**
+   * Derive a filesystem friendly download basename from the project title, with a fallback for empty names.
+   */
   function safeName() {
     return (fileName || 'snippet').trim().replace(/[^\w\-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'snippet';
   }
 
+  /**
+   * Trigger a Blob download through a temporary object URL and revoke that URL after the browser has consumed
+   * it.
+   */
   function download(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
     a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
+  /**
+   * Return the current page as standalone HTML, using the project compiler when additional files exist.
+   */
   function standaloneHtml() {
     if (Object.keys(doc.files).length) return buildProjectPage(true);
     return buildPreview({ standalone: true }).html;
   }
 
+  /**
+   * Build the exported index.html, style.css and script.js entry files, including shared head content, resets
+   * and configured libraries.
+   */
   function coreProjectFiles() {
     const libs = doc.libs.slice();
     const head = [
@@ -680,12 +805,22 @@
     ];
   }
 
+  /**
+   * Combine generated entry files with every additional text file for project compilation and ZIP export.
+   */
   function projectFiles() {
-    return coreProjectFiles().concat(Object.entries(doc.files).map(([name,text]) => ({ name, text })));
+    return coreProjectFiles().concat(Object.entries(doc.files).map(/** Build a result with name, text. */ ([name,text]) => ({ name, text })));
   }
 
+  /**
+   * Compile the chosen page against the virtual file map. Preview output includes console/navigation bridges;
+   * standalone output omits those editor controls.
+   *
+   * @param {boolean} standalone Whether to omit editor bridges.
+   * @returns {string} Compiled selected page HTML.
+   */
   function buildProjectPage(standalone) {
-    const files = Object.fromEntries(projectFiles().map(file => [file.name,file.text]));
+    const files = Object.fromEntries(projectFiles().map(/** Build a result tuple. */ file => [file.name,file.text]));
     return CodebridgeProject.compile(files[previewPath] || files['index.html'], files, previewPath, {
       bridge: standalone ? '' : bridgeScript().replace('__JS_LINE_OFFSET__', '0'),
       navigation: !standalone, hash: previewHash,
@@ -694,7 +829,7 @@
   }
 
   // Minimal store-only ZIP writer so exports need no dependencies.
-  const CRC_TABLE = (function () {
+  const CRC_TABLE = (/** Initialize the codebridge module in its private scope. */ function () {
     const table = new Int32Array(256);
     for (let n = 0; n < 256; n++) {
       let c = n;
@@ -704,19 +839,29 @@
     return table;
   })();
 
+  /**
+   * Compute the unsigned CRC32 checksum required by ZIP entries from a byte sequence.
+   */
   function crc32(bytes) {
     let crc = -1;
     for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]) & 0xFF];
     return (crc ^ -1) >>> 0;
   }
 
+  /**
+   * Build a UTF8, uncompressed ZIP Blob from named text files, writing local headers, the central directory
+   * and end record without an external ZIP dependency.
+   *
+   * @param {Array<{name:string,text:string}>} files Relative filenames and their text contents.
+   * @returns {Blob} ZIP archive ready for download.
+   */
   function zipBlob(files) {
     const encoder = new TextEncoder();
     const chunks = [];
     const central = [];
     let offset = 0;
 
-    files.forEach(function (file) {
+    files.forEach(/** Update offset from files. */ function (file) {
       const nameBytes = encoder.encode(file.name);
       const data = encoder.encode(file.text);
       const sum = crc32(data);
@@ -751,7 +896,7 @@
       offset += 30 + nameBytes.length + data.length;
     });
 
-    const centralSize = central.reduce(function (n, c) { return n + c.length; }, 0);
+    const centralSize = central.reduce(/** Combine n and c.length. */ function (n, c) { return n + c.length; }, 0);
     const end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true);
     end.setUint16(8, files.length, true);
@@ -761,6 +906,9 @@
     return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
   }
 
+  /**
+   * Dispatch the selected export action: current page HTML, project ZIP, clipboard HTML or a new preview tab.
+   */
   function doExport(kind) {
     el.exportMenu.hidden = true;
     if (kind === 'html') {
@@ -768,27 +916,37 @@
     } else if (kind === 'zip') {
       download(zipBlob(projectFiles()), safeName() + '.zip');
     } else if (kind === 'copy') {
-      navigator.clipboard.writeText(standaloneHtml()).then(function () {
+      navigator.clipboard.writeText(standaloneHtml()).then(/** Continue the do export workflow after completion. */ function () {
         flashStatus('Copied');
-      }, async function () {
+      }, /** Continue the do export workflow after completion. */ async function () {
         await MoreDialog.alert('Clipboard is blocked — use "Single HTML file" instead.');
       });
     } else if (kind === 'tab') {
       const blob = new Blob([standaloneHtml()], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank');
-      setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+      setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ function () { URL.revokeObjectURL(url); }, 20000);
     }
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
+  /**
+   * Serialize the exact project data and title shape sent to the cloud and stored in local recovery records.
+   */
   function snapshot() { return JSON.stringify({ data: doc, name: fileName }); }
 
+  /**
+   * Show that browser storage could not preserve a local draft without disabling editing or cloud saving.
+   */
   function localBackupError() {
     document.getElementById('draft-local-status').textContent = 'Local backup unavailable';
   }
 
+  /**
+   * Write the current unsaved snapshot into this session's scoped local backup. Storage failures are reported
+   * without discarding editor content.
+   */
   function persistDraft() {
     clearTimeout(draftTimer);
     if (!draftKey || savedVersion === editVersion) return;
@@ -798,6 +956,10 @@
     } catch (_) { localBackupError(); }
   }
 
+  /**
+   * Remove this session's backup only after the latest edit version is acknowledged. Remove a restored source
+   * record only if another session has not changed it.
+   */
   function clearAcknowledgedDraft() {
     if (!draftKey || savedVersion !== editVersion) return;
     clearTimeout(draftTimer);
@@ -808,6 +970,10 @@
     } catch (_) { localBackupError(); }
   }
 
+  /**
+   * After authorized cloud loading, derive an account/API/project storage scope and offer the newest
+   * differing draft. Never restore or save that draft automatically.
+   */
   async function findDraft() {
     cloudBaseline = snapshot();
     try {
@@ -818,7 +984,7 @@
         if (payload.sub != null) account = 'user:' + String(payload.sub);
       } catch (_) {}
       const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(API + '\n' + account));
-      const scope = Array.from(new Uint8Array(bytes)).map(b => b.toString(16).padStart(2, '0')).join('');
+      const scope = Array.from(new Uint8Array(bytes)).map(/** Compute pad start. */ b => b.toString(16).padStart(2, '0')).join('');
       draftPrefix = 'more.codebridge.draft.v1:' + scope + ':' + encodeURIComponent(fileId) + ':';
       draftKey = draftPrefix + crypto.randomUUID();
       const candidates = [];
@@ -831,7 +997,7 @@
           candidates.push({ key: key, raw: raw, record: record, content: content });
         } catch (_) {}
       }
-      recovery = candidates.sort((a, b) => b.record.updatedAt - a.record.updatedAt)[0] || null;
+      recovery = candidates.sort(/** Compare b.record.updated at with a.record.updated at. */ (a, b) => b.record.updatedAt - a.record.updatedAt)[0] || null;
       if (recovery) {
         const changed = recovery.record.base !== cloudBaseline;
         document.getElementById('draft-recovery-text').textContent = 'Unsaved local draft from ' + new Date(recovery.record.updatedAt).toLocaleString() + (changed ? '. The cloud version has changed since this draft.' : '.');
@@ -840,18 +1006,18 @@
     } catch (_) { localBackupError(); }
   }
 
-  document.getElementById('btn-restore-draft').addEventListener('click', async function () {
+  document.getElementById('btn-restore-draft').addEventListener('click', /** Handle click for document.getElementById; run MoreDialog.confirm and persistDraft. */ async function () {
     if (!recovery) return;
     if (editVersion !== savedVersion && !await MoreDialog.confirm('Replace your current unsaved edits with the recovered draft?')) return;
     if (editVersion !== savedVersion) { persistDraft(); draftKey = draftPrefix + crypto.randomUUID(); }
     restoredDraft = recovery;
     doc = normalize(recovery.content.data); syncProjectEditors(); fileName = recovery.content.name; el.title.value = fileName;
-    FILES.forEach(function (file) { editors[file.lang].setValue(doc[file.lang], true); });
+    FILES.forEach(/** Apply editors.setValue to this entry. */ function (file) { editors[file.lang].setValue(doc[file.lang], true); });
     renderLibs(); el.autorun.checked = doc.settings.autoRun; lintAll(); run();
     recovery = null; document.getElementById('draft-recovery').hidden = true;
     scheduleSave(); persistDraft();
   });
-  document.getElementById('btn-discard-draft').addEventListener('click', function () {
+  document.getElementById('btn-discard-draft').addEventListener('click', /** Handle click for document.getElementById; run localStorage.getItem and localStorage.removeItem. Updates browser storage. */ function () {
     if (!recovery) return;
     try { if (localStorage.getItem(recovery.key) === recovery.raw) localStorage.removeItem(recovery.key); }
     catch (_) { localBackupError(); return; }
@@ -859,18 +1025,29 @@
   });
   window.addEventListener('pagehide', persistDraft);
 
+  /**
+   * Derive save text, styling and retry visibility from acknowledged edit versions and request state rather
+   * than an older response.
+   */
   function renderSaveStatus() {
     el.status.textContent = saveFailed ? 'Save failed' : savedVersion === editVersion ? 'Saved' : savePromise ? 'Saving…' : 'Unsaved changes';
     el.status.className = 'status' + (saveFailed ? ' error' : savedVersion !== editVersion ? ' saving' : '');
     document.getElementById('btn-retry-save').hidden = !saveFailed;
   }
 
+  /**
+   * Temporarily display export feedback, then restore the actual save state; superseded flashes cannot
+   * overwrite newer feedback.
+   */
   function flashStatus(text) {
     const flash = ++statusFlash;
     el.status.textContent = text;
-    setTimeout(function () { if (flash === statusFlash) renderSaveStatus(); }, 1400);
+    setTimeout(/** Defer renderSaveStatus until this scheduled callback. */ function () { if (flash === statusFlash) renderSaveStatus(); }, 1400);
   }
 
+  /**
+   * Advance the edit version and debounce both local backup and cloud persistence after a project change.
+   */
   function scheduleSave() {
     editVersion++;
     clearTimeout(draftTimer); draftTimer = setTimeout(persistDraft, 200);
@@ -879,18 +1056,24 @@
     saveTimer = setTimeout(save, 900);
   }
 
+  /**
+   * Serialize cloud writes so only one request is active. Capture each snapshot/version, follow with newer
+   * edits, retain failed work for retry and report success only after the latest version is acknowledged.
+   *
+   * @returns {Promise<boolean>} Whether the save sequence completed successfully.
+   */
   function save() {
     clearTimeout(saveTimer);
     if (!fileId || savedVersion === editVersion) return Promise.resolve(true);
     if (savePromise) { saveQueued = true; return savePromise; }
     saveFailed = false;
-    savePromise = (async function () {
+    savePromise = (/** Initialize the local save subtask immediately. */ async function () {
       do {
         saveQueued = false;
         const version = editVersion;
         const body = JSON.stringify({ data: doc, name: fileName });
         const controller = new AbortController();
-        const timeout = setTimeout(function () { controller.abort(); }, 15000);
+        const timeout = setTimeout(/** Defer controller.abort until this scheduled callback. */ function () { controller.abort(); }, 15000);
         try {
           const response = await fetch(API + '/files/' + fileId, {
             method: 'PUT',
@@ -910,7 +1093,7 @@
       } while (savedVersion !== editVersion);
       harvestSpine();
       return true;
-    })().finally(function () {
+    })().finally(/** Finish the save operation; reset savePromise and saveTimer. */ function () {
       savePromise = null;
       renderSaveStatus();
       if (saveQueued && savedVersion !== editVersion) saveTimer = setTimeout(save, 900);
@@ -920,8 +1103,8 @@
   }
 
   document.getElementById('btn-retry-save').addEventListener('click', save);
-  window.addEventListener('online', function () { if (savedVersion !== editVersion) save(); });
-  window.addEventListener('beforeunload', function (event) {
+  window.addEventListener('online', /** Handle online for window; run save. */ function () { if (savedVersion !== editVersion) save(); });
+  window.addEventListener('beforeunload', /** Handle beforeunload for window; run persistDraft and event.preventDefault. */ function (event) {
     if (savedVersion === editVersion) return;
     persistDraft();
     event.preventDefault(); event.returnValue = '';
@@ -929,6 +1112,10 @@
 
   // ── Brand spine ────────────────────────────────────────────────────────────
 
+  /**
+   * Collect reusable colors, fonts and assets from saved project content and refresh the optional brand
+   * suggestions.
+   */
   async function harvestSpine() {
     if (!window.moreSpine) return;
     if (moreSpine.recordColor && doc.css) {
@@ -956,6 +1143,10 @@
     mountSpine();
   }
 
+  /**
+   * Create or reuse the optional color/font/asset slots so saving does not repeatedly collapse and rebuild
+   * the editor's brand bar.
+   */
   function mountSpine() {
     const host = document.getElementById('spine-cb-bar');
     if (!host || !window.moreSpine) return;
@@ -977,19 +1168,19 @@
       host.appendChild(assets);
     }
     if (moreSpine.mountFrequentColors) {
-      moreSpine.mountFrequentColors(colors, function (hex) {
+      moreSpine.mountFrequentColors(colors, /** Complete moreSpine.mountFrequentColors; run setActive and editors.css.insert. */ function (hex) {
         setActive('css');
         editors.css.insert(hex);
       }, { label: 'Colors', limit: 10, margin: '0' });
     }
     if (moreSpine.mountFrequentFonts) {
-      moreSpine.mountFrequentFonts(fonts, function (stack) {
+      moreSpine.mountFrequentFonts(fonts, /** Complete moreSpine.mountFrequentFonts; run setActive and editors.css.insert. */ function (stack) {
         setActive('css');
         editors.css.insert('font-family: ' + stack + ';\n');
       }, { label: 'Fonts', limit: 6, margin: '0' });
     }
     if (moreSpine.mountFrequentAssets) {
-      moreSpine.mountFrequentAssets(assets, function (item) {
+      moreSpine.mountFrequentAssets(assets, /** Complete moreSpine.mountFrequentAssets; run setActive and editors.html.insert. */ function (item) {
         if (!item || !item.url) return;
         setActive('html');
         editors.html.insert('<img src="' + item.url + '" alt="' + String(item.name || '').replace(/"/g, '') + '">\n');
@@ -999,23 +1190,26 @@
 
   // ── Wiring ─────────────────────────────────────────────────────────────────
 
-  document.querySelectorAll('.filetab').forEach(function (tab) {
-    tab.addEventListener('click', function () {
+  document.querySelectorAll('.filetab').forEach(/** Apply tab.addEventListener to this entry. */ function (tab) {
+    tab.addEventListener('click', /** Handle click for tab; run showLibs and setActive. */ function () {
       if (tab.dataset.pane === 'libs') showLibs();
       else setActive(tab.dataset.lang);
     });
   });
 
-  document.getElementById('tab-problems').addEventListener('click', function () { switchDock('problems'); });
-  document.getElementById('tab-console').addEventListener('click', function () { switchDock('console'); });
-  document.getElementById('btn-clear-console').addEventListener('click', function () {
+  document.getElementById('tab-problems').addEventListener('click', /** Handle click for document.getElementById; run switchDock. */ function () { switchDock('problems'); });
+  document.getElementById('tab-console').addEventListener('click', /** Handle click for document.getElementById; run switchDock. */ function () { switchDock('console'); });
+  document.getElementById('btn-clear-console').addEventListener('click', /** Handle click for document.getElementById; run renderConsole. */ function () {
     logs = [];
     renderConsole();
   });
-  document.getElementById('btn-dock-toggle').addEventListener('click', function () {
+  document.getElementById('btn-dock-toggle').addEventListener('click', /** Handle click for document.getElementById; run setDockExpanded and el.dock.classList.contains. */ function () {
     setDockExpanded(el.dock.classList.contains('is-collapsed'));
   });
 
+  /**
+   * Set diagnostics visibility and synchronize the toggle's accessible name, expanded state and arrow.
+   */
   function setDockExpanded(expanded) {
     el.dock.classList.toggle('is-collapsed', !expanded);
     const button = document.getElementById('btn-dock-toggle');
@@ -1025,6 +1219,9 @@
     button.title = expanded ? 'Hide diagnostics' : 'Show diagnostics';
   }
 
+  /**
+   * Select Problems or Console, expand diagnostics, and show Clear only where it applies.
+   */
   function switchDock(name) {
     dockTab = name;
     setDockExpanded(true);
@@ -1036,6 +1233,10 @@
   }
 
   const toolsMenu = document.getElementById('tools-menu');
+  /**
+   * Switch between code, preview and split layouts without changing project data, then refresh viewport
+   * measurements.
+   */
   function setWorkspaceView(view) {
     document.body.dataset.workspaceView = view;
     document.getElementById('btn-return-split').hidden = view === 'split';
@@ -1043,22 +1244,22 @@
     window.dispatchEvent(new Event('resize'));
     reportPreviewSize();
   }
-  document.querySelectorAll('[data-workspace-view]').forEach(button => button.addEventListener('click', () => setWorkspaceView(button.dataset.workspaceView)));
-  document.getElementById('btn-return-split').addEventListener('click', () => setWorkspaceView('split'));
+  document.querySelectorAll('[data-workspace-view]').forEach(/** Apply button.addEventListener to this entry. */ button => button.addEventListener('click', /** Handle click for button; run setWorkspaceView. */ () => setWorkspaceView(button.dataset.workspaceView)));
+  document.getElementById('btn-return-split').addEventListener('click', /** Handle click for document.getElementById; run setWorkspaceView. */ () => setWorkspaceView('split'));
   document.getElementById('btn-runtime-settings').addEventListener('click', showLibs);
-  document.getElementById('btn-brand-tools').addEventListener('click', function () {
+  document.getElementById('btn-brand-tools').addEventListener('click', /** Handle click for document.getElementById; run document.getElementById and this.setAttribute. */ function () {
     const bar = document.getElementById('spine-cb-bar'); bar.hidden = !bar.hidden;
     this.setAttribute('aria-expanded', String(!bar.hidden));
   });
-  toolsMenu.addEventListener('toggle', () => {
+  toolsMenu.addEventListener('toggle', /** Handle toggle for toolsMenu; run toolsMenu.style.setProperty and document.querySelector.getBoundingClientRect. */ () => {
     if (toolsMenu.open) {
       el.exportMenu.hidden = true;
       toolsMenu.style.setProperty('--cb-tools-top', (document.querySelector('.topbar').getBoundingClientRect().bottom + 4) + 'px');
     }
   });
-  toolsMenu.addEventListener('click', event => { if (event.target.closest('button')) toolsMenu.open = false; });
-  document.addEventListener('click', event => { if (!toolsMenu.contains(event.target)) toolsMenu.open = false; });
-  document.addEventListener('keydown', event => {
+  toolsMenu.addEventListener('click', /** Handle click for toolsMenu; run event.target.closest. */ event => { if (event.target.closest('button')) toolsMenu.open = false; });
+  document.addEventListener('click', /** Handle click for document; run toolsMenu.contains. */ event => { if (!toolsMenu.contains(event.target)) toolsMenu.open = false; });
+  document.addEventListener('keydown', /** Handle keydown for document; run toolsMenu.querySelector.focus and toolsMenu.querySelector. */ event => {
     if (event.key !== 'Escape') return;
     if (toolsMenu.open) { toolsMenu.open = false; toolsMenu.querySelector('summary').focus(); }
     if (!el.exportMenu.hidden) { el.exportMenu.hidden = true; document.getElementById('btn-export').focus(); }
@@ -1066,12 +1267,12 @@
 
   document.getElementById('btn-run').addEventListener('click', run);
   document.getElementById('btn-reload').addEventListener('click', run);
-  document.getElementById('btn-popout').addEventListener('click', function () { doExport('tab'); });
-  document.getElementById('btn-back').addEventListener('click', async function () {
+  document.getElementById('btn-popout').addEventListener('click', /** Handle click for document.getElementById; run doExport. */ function () { doExport('tab'); });
+  document.getElementById('btn-back').addEventListener('click', /** Handle click for document.getElementById; run save. May navigate the current page. */ async function () {
     if (await save()) location.href = 'dashboard.html#codebridge';
   });
 
-  document.getElementById('btn-tidy').addEventListener('click', function () {
+  document.getElementById('btn-tidy').addEventListener('click', /** Handle click for document.getElementById; run activeLang.startsWith and CodebridgeProject.language. */ function () {
     const lang = activeLang.startsWith('file:') ? CodebridgeProject.language(activeLang.slice(5)) : activeLang === 'head' ? 'html' : activeLang;
     if (!editors[activeLang]) return;
     const tidy = window.CodeEditor.tidy(lang, editors[activeLang].getValue());
@@ -1084,10 +1285,10 @@
 
   const libraryBtn = document.getElementById('btn-library');
   if (libraryBtn) {
-    libraryBtn.addEventListener('click', function () {
+    libraryBtn.addEventListener('click', /** Handle click for libraryBtn; run MoreLibrary.open. */ function () {
       if (!window.MoreLibrary) return;
       MoreLibrary.open({
-        onPick: async function (item) {
+        onPick: /** Handle pick. */ async function (item) {
           const ed = editors[activeLang];
           if (!ed) return;
           if (item.kind === 'video') {
@@ -1114,91 +1315,100 @@
     });
   }
 
-  document.getElementById('btn-template').addEventListener('click', function () {
+  document.getElementById('btn-template').addEventListener('click', /** Handle click for document.getElementById; update el.templateModal.hidden. */ function () {
     el.templateModal.hidden = false;
   });
-  document.getElementById('template-close').addEventListener('click', function () {
+  document.getElementById('template-close').addEventListener('click', /** Handle click for document.getElementById; update el.templateModal.hidden. */ function () {
     el.templateModal.hidden = true;
   });
-  el.templateModal.addEventListener('click', function (e) {
+  el.templateModal.addEventListener('click', /** Handle click for el.templateModal; update el.templateModal.hidden. */ function (e) {
     if (e.target === el.templateModal) el.templateModal.hidden = true;
   });
 
-  document.getElementById('btn-export').addEventListener('click', function (e) {
+  document.getElementById('btn-export').addEventListener('click', /** Handle click for document.getElementById; run e.stopPropagation. */ function (e) {
     e.stopPropagation();
     toolsMenu.open = false;
     el.exportMenu.hidden = !el.exportMenu.hidden;
   });
-  el.exportMenu.querySelectorAll('[data-export]').forEach(function (btn) {
-    btn.addEventListener('click', function () { doExport(btn.dataset.export); });
+  el.exportMenu.querySelectorAll('[data-export]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run doExport. */ function () { doExport(btn.dataset.export); });
   });
-  document.addEventListener('click', function (e) {
+  document.addEventListener('click', /** Handle click for document; run e.target.closest. */ function (e) {
     if (!el.exportMenu.hidden && !e.target.closest('.menu-wrap')) el.exportMenu.hidden = true;
   });
 
-  el.autorun.addEventListener('change', function () {
+  el.autorun.addEventListener('change', /** Handle change for el.autorun; run run and scheduleSave. */ function () {
     doc.settings.autoRun = el.autorun.checked;
     if (el.autorun.checked) run();
     scheduleSave();
   });
-  el.jsMode.addEventListener('change', function () {
+  el.jsMode.addEventListener('change', /** Handle change for el.jsMode; run scheduleSave and run. */ function () {
     doc.settings.jsMode = el.jsMode.value;
     scheduleSave();
     run();
   });
-  el.cssReset.addEventListener('change', function () {
+  el.cssReset.addEventListener('change', /** Handle change for el.cssReset; run scheduleSave and run. */ function () {
     doc.settings.cssReset = el.cssReset.value;
     scheduleSave();
     run();
   });
-  document.getElementById('lib-add-btn').addEventListener('click', function () {
+  document.getElementById('lib-add-btn').addEventListener('click', /** Handle click for document.getElementById; run document.getElementById and addLib. */ function () {
     const input = document.getElementById('lib-url');
     addLib(input.value);
     input.value = '';
   });
-  document.getElementById('lib-url').addEventListener('keydown', function (e) {
+  document.getElementById('lib-url').addEventListener('keydown', /** Handle keydown for document.getElementById; run document.getElementById.click and document.getElementById. */ function (e) {
     if (e.key === 'Enter') document.getElementById('lib-add-btn').click();
   });
 
   // Find and replace
+  /**
+   * Reveal Find and replace and select its query so the next keystroke can replace the previous search.
+   */
   function openFind() {
     el.findbar.hidden = false;
     el.findInput.focus();
     el.findInput.select();
   }
   document.getElementById('btn-find').addEventListener('click', openFind);
-  document.getElementById('find-close').addEventListener('click', function () {
+  document.getElementById('find-close').addEventListener('click', /** Handle click for document.getElementById; run editors.activeLang.focus. */ function () {
     el.findbar.hidden = true;
     if (editors[activeLang]) editors[activeLang].focus();
   });
+  /**
+   * Read case sensitivity from the search controls for the active editor's find/replace operations.
+   */
   function findOpts() { return { caseSensitive: el.findCase.checked }; }
+  /**
+   * Display a grammatically correct search count or the no matches state.
+   */
   function updateFindCount(n) {
     el.findCount.textContent = n ? n + (n === 1 ? ' match' : ' matches') : 'No matches';
   }
-  document.getElementById('find-next').addEventListener('click', function () {
+  document.getElementById('find-next').addEventListener('click', /** Handle click for document.getElementById; run updateFindCount and editors.activeLang.find. */ function () {
     if (editors[activeLang]) updateFindCount(editors[activeLang].find(el.findInput.value, findOpts()));
   });
-  el.findInput.addEventListener('keydown', function (e) {
+  el.findInput.addEventListener('keydown', /** Handle keydown for el.findInput; run e.preventDefault and updateFindCount. */ function (e) {
     if (e.key === 'Enter') {
       e.preventDefault();
       if (editors[activeLang]) updateFindCount(editors[activeLang].find(el.findInput.value, findOpts()));
     }
     if (e.key === 'Escape') document.getElementById('find-close').click();
   });
-  document.getElementById('find-replace').addEventListener('click', function () {
+  document.getElementById('find-replace').addEventListener('click', /** Handle click for document.getElementById; run updateFindCount and editors.activeLang.replaceCurrent. */ function () {
     if (!editors[activeLang]) return;
     updateFindCount(editors[activeLang].replaceCurrent(el.findInput.value, el.replaceInput.value, findOpts()));
   });
-  document.getElementById('find-replace-all').addEventListener('click', function () {
+  document.getElementById('find-replace-all').addEventListener('click', /** Handle click for document.getElementById; run editors.activeLang.replaceAll and findOpts. */ function () {
     if (!editors[activeLang]) return;
     const n = editors[activeLang].replaceAll(el.findInput.value, el.replaceInput.value, findOpts());
     el.findCount.textContent = n + ' replaced';
   });
 
   // Preview device widths
-  document.querySelectorAll('.device').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      document.querySelectorAll('.device').forEach(function (b) { b.classList.remove('is-active'); });
+  document.querySelectorAll('.device').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run document.querySelectorAll and btn.classList.add. */ function () {
+      document.querySelectorAll('.device').forEach(/** Apply b.classList.remove to this entry. */ function (b) { b.classList.remove('is-active'); });
       btn.classList.add('is-active');
       const width = parseInt(btn.dataset.width, 10);
       el.frame.style.width = width ? width + 'px' : '100%';
@@ -1208,6 +1418,9 @@
     });
   });
 
+  /**
+   * Measure and display the current preview dimensions after viewport or layout changes.
+   */
   function reportPreviewSize() {
     const rect = el.frame.getBoundingClientRect();
     el.previewSize.textContent = Math.round(rect.width) + ' × ' + Math.round(rect.height);
@@ -1215,24 +1428,24 @@
   window.addEventListener('resize', reportPreviewSize);
 
   // Splitter
-  (function splitter() {
+  (/** Compute splitter. */ function splitter() {
     const bar = document.getElementById('splitter');
     const col = document.getElementById('editor-col');
     let dragging = false;
-    bar.addEventListener('mousedown', function (e) {
+    bar.addEventListener('mousedown', /** Handle mousedown for bar; run bar.classList.add and e.preventDefault. */ function (e) {
       dragging = true;
       bar.classList.add('is-dragging');
       document.body.style.cursor = 'col-resize';
       e.preventDefault();
     });
-    window.addEventListener('mousemove', function (e) {
+    window.addEventListener('mousemove', /** Handle mousemove for window; run document.getElementById and reportPreviewSize. */ function (e) {
       if (!dragging) return;
       const total = document.getElementById('main').clientWidth;
       const pct = Math.min(80, Math.max(20, (e.clientX / total) * 100));
       col.style.width = pct + '%';
       reportPreviewSize();
     });
-    window.addEventListener('mouseup', function () {
+    window.addEventListener('mouseup', /** Handle mouseup for window; run bar.classList.remove. */ function () {
       if (!dragging) return;
       dragging = false;
       bar.classList.remove('is-dragging');
@@ -1240,7 +1453,7 @@
     });
   })();
 
-  document.addEventListener('keydown', function (e) {
+  document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and openFind. */ function (e) {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); openFind(); }
     if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); clearTimeout(saveTimer); save(); }
@@ -1252,13 +1465,20 @@
     }
   });
 
-  el.title.addEventListener('change', function () {
+  el.title.addEventListener('change', /** Handle change for el.title; run scheduleSave. */ function () {
     fileName = el.title.value.trim() || fileName;
     scheduleSave();
   });
 
   // ── Boot ───────────────────────────────────────────────────────────────────
 
+  /**
+   * Fetch an authorized project, normalize its saved data and update its identity. Reject unsuccessful
+   * responses before recovery or editing is initialized.
+   *
+   * @param {string} id Cloud file identifier.
+   * @returns {Promise<void>} Resolves after authorized data is normalized into workspace state.
+   */
   async function load(id) {
     const r = await fetch(API + '/files/' + id, { headers: { Authorization: 'Bearer ' + TOKEN } });
     if (!r.ok) throw new Error('load failed');
@@ -1270,6 +1490,10 @@
     el.title.value = fileName;
   }
 
+  /**
+   * Boot the project named in the location hash, offer recovery after cloud loading, build the workspace and
+   * render its initial preview; surface retry/navigation controls when loading fails.
+   */
   async function openSnippet() {
     const match = location.hash.match(/file=([^&]+)/);
     if (!match) { location.href = 'dashboard.html#codebridge'; return; }

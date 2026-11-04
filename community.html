@@ -141,7 +141,7 @@
 <script src="/js/loading-ui.js"></script>
 <script src="/js/account-pages.js"></script>
 <script>
-(function () {
+(/** Initialize the community.html module in its private scope. */ function () {
   const AP = AccountPages;
   const L = LoadingUI;
   if (!AP.requireAuth()) return;
@@ -164,8 +164,10 @@
     'Illustration','UI','Website','Template','Brand','Other',
   ];
 
+  /** Compute qs. Returns the result of document.querySelector. */
   function qs(sel) { return document.querySelector(sel); }
 
+  /** Check whether me. */
   function isMe(userOrId) {
     if (!state.me) return false;
     if (!userOrId) return false;
@@ -173,9 +175,10 @@
     return userOrId.id === state.me.id;
   }
 
+  /** Set tab. */
   function setTab(tab, syncHash) {
     state.tab = tab || 'all';
-    qs('#c-tabs').querySelectorAll('.docs-pill').forEach(function (b) {
+    qs('#c-tabs').querySelectorAll('.docs-pill').forEach(/** Apply b.classList.toggle and b.getAttribute to this entry. */ function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === state.tab);
     });
     if (syncHash && state.tab === 'me' && location.hash.replace(/^#/, '') !== 'me') {
@@ -185,6 +188,7 @@
     }
   }
 
+  /** Compute route. */
   function route() {
     const h = location.hash.replace(/^#/, '');
     if (h.indexOf('c/') === 0) {
@@ -203,22 +207,26 @@
     }
   }
 
+  /** Show feed. */
   function showFeed() {
     qs('#view-feed').classList.remove('hidden');
     qs('#view-detail').classList.remove('open');
     qs('#view-profile').classList.remove('open');
   }
+  /** Show detail view. */
   function showDetailView() {
     qs('#view-feed').classList.add('hidden');
     qs('#view-detail').classList.add('open');
     qs('#view-profile').classList.remove('open');
   }
+  /** Show profile view. */
   function showProfileView() {
     qs('#view-feed').classList.add('hidden');
     qs('#view-detail').classList.remove('open');
     qs('#view-profile').classList.add('open');
   }
 
+  /** Compute cover placeholder. */
   function coverPlaceholder(c, extraClass) {
     const title = (c && c.title) || (c && c.category) || 'Creation';
     const meta = (c && c.category) || 'more Library';
@@ -229,6 +237,7 @@
       '</div></div>';
   }
 
+  /** Compute cover html. */
   function coverHtml(c, cls) {
     if (c.cover_url) {
       return '<div class="' + cls + '"><img src="' + AP.esc(c.cover_url) + '" alt="" loading="lazy"></div>';
@@ -236,6 +245,7 @@
     return '<div class="' + cls + '">' + coverPlaceholder(c) + '</div>';
   }
 
+  /** Set detail cover. */
   function setDetailCover(c) {
     const el = qs('#d-cover');
     if (!el) return;
@@ -243,7 +253,7 @@
       el.innerHTML = '<img src="' + AP.esc(c.cover_url) + '?v=' + encodeURIComponent(c.updated_at || '') + '" alt="">';
       const img = el.querySelector('img');
       if (img) {
-        img.onerror = function () {
+        img.onerror = /** Compute img.onerror. */ function () {
           el.innerHTML = coverPlaceholder(c, 'community-cover-ph--tall');
         };
       }
@@ -252,6 +262,7 @@
     el.innerHTML = coverPlaceholder(c, 'community-cover-ph--tall');
   }
 
+  /** Set live preview. */
   async function setLivePreview(c) {
     const wrap = qs('#d-live-preview');
     const frame = qs('#d-preview-frame');
@@ -276,12 +287,14 @@
     }
   }
 
+  /** Compute author label. */
   function authorLabel(a) {
     if (!a) return 'Creator';
     if (a.username) return '@' + a.username;
     return a.name || 'Creator';
   }
 
+  /** Compute type badges. Returns the result of bits.join. */
   function typeBadges(c) {
     const bits = [];
     if (c.is_template) bits.push('Template');
@@ -292,15 +305,16 @@
     return bits.join(' · ');
   }
 
+  /** Render cats. */
   function renderCats() {
     const cats = (state.meta && state.meta.categories) || CATEGORIES_FALLBACK;
     const el = qs('#c-cats');
     el.innerHTML = '<button type="button" class="docs-pill' + (!state.category ? ' active' : '') + '" data-cat="">All</button>' +
-      cats.map(function (c) {
+      cats.map(/** Complete cats.map; run AP.esc. */ function (c) {
         return '<button type="button" class="docs-pill' + (state.category === c ? ' active' : '') + '" data-cat="' + AP.esc(c) + '">' + AP.esc(c) + '</button>';
       }).join('');
-    el.querySelectorAll('[data-cat]').forEach(function (btn) {
-      btn.onclick = function () {
+    el.querySelectorAll('[data-cat]').forEach(/** Update btn.onclick from el.querySelectorAll. */ function (btn) {
+      btn.onclick = /** Compute btn.onclick. */ function () {
         state.category = btn.getAttribute('data-cat') || '';
         renderCats();
         loadFeed();
@@ -308,14 +322,16 @@
     });
   }
 
+  /** Compute fill edit categories. */
   function fillEditCategories() {
     const sel = qs('#edit-category');
     const cats = (state.meta && state.meta.categories) || CATEGORIES_FALLBACK;
-    sel.innerHTML = cats.map(function (c) {
+    sel.innerHTML = cats.map(/** Complete cats.map; run AP.esc. */ function (c) {
       return '<option value="' + AP.esc(c) + '">' + AP.esc(c) + '</option>';
     }).join('');
   }
 
+  /** Compute card html. */
   function cardHtml(c, opts) {
     opts = opts || {};
     const mine = opts.mine || isMe(c.author_id) || isMe(c.author);
@@ -343,6 +359,7 @@
       '</div></div>';
   }
 
+  /** Compute empty copy. Returns an object containing title, copy, cta. */
   function emptyCopy() {
     if (state.tab === 'following') {
       return {
@@ -372,6 +389,7 @@
     };
   }
 
+  /** Load creators. */
   async function loadCreators() {
     const wrap = qs('#c-creators');
     const row = qs('#c-creators-row');
@@ -388,7 +406,7 @@
         return;
       }
       wrap.hidden = false;
-      row.innerHTML = list.map(function (u) {
+      row.innerHTML = list.map(/** Complete list.map; run AP.esc and slice.toUpperCase. */ function (u) {
         const av = u.avatar_url
           ? '<img src="' + AP.esc(u.avatar_url) + '" alt="">'
           : '<div class="community-creator-ph">' + AP.esc((u.name || u.username || '?').slice(0, 1).toUpperCase()) + '</div>';
@@ -400,8 +418,8 @@
           '<button type="button" class="community-creator-follow' + (u.is_following ? ' is-on' : '') + '" data-follow="' + AP.esc(u.username) + '">' +
           (u.is_following ? 'Following' : 'Follow') + '</button></div>';
       }).join('');
-      row.querySelectorAll('[data-follow]').forEach(function (btn) {
-        btn.onclick = async function (ev) {
+      row.querySelectorAll('[data-follow]').forEach(/** Update btn.onclick from row.querySelectorAll. */ function (btn) {
+        btn.onclick = /** Compute btn.onclick. */ async function (ev) {
           ev.preventDefault();
           ev.stopPropagation();
           const uname = btn.getAttribute('data-follow');
@@ -417,6 +435,7 @@
     }
   }
 
+  /** Load feed. */
   async function loadFeed() {
     const loading = qs('#c-loading');
     const grid = qs('#c-grid');
@@ -447,19 +466,20 @@
     }
   }
 
+  /** Bind card. */
   function bindCard(el, c, opts) {
-    el.onclick = function (ev) {
+    el.onclick = /** Compute el.onclick. May navigate the current page. */ function (ev) {
       if (ev.target.closest('[data-stop]')) return;
       location.hash = 'c/' + el.getAttribute('data-id');
     };
-    el.onkeydown = function (ev) {
+    el.onkeydown = /** Compute el.onkeydown. May navigate the current page. */ function (ev) {
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
         location.hash = 'c/' + el.getAttribute('data-id');
       }
     };
-    el.querySelectorAll('[data-act]').forEach(function (btn) {
-      btn.onclick = async function (ev) {
+    el.querySelectorAll('[data-act]').forEach(/** Update btn.onclick from el.querySelectorAll. */ function (btn) {
+      btn.onclick = /** Compute btn.onclick. */ async function (ev) {
         ev.stopPropagation();
         const act = btn.getAttribute('data-act');
         const id = el.getAttribute('data-id');
@@ -486,6 +506,7 @@
     });
   }
 
+  /** Render list. */
   function renderList(list, opts) {
     opts = opts || {};
     const loading = qs('#c-loading');
@@ -503,12 +524,13 @@
     }
     empty.style.display = 'none';
     grid.style.display = 'grid';
-    grid.innerHTML = list.map(function (c) { return cardHtml(c, opts); }).join('');
-    grid.querySelectorAll('.community-card').forEach(function (el, i) {
+    grid.innerHTML = list.map(/** Compute card html. */ function (c) { return cardHtml(c, opts); }).join('');
+    grid.querySelectorAll('.community-card').forEach(/** Apply bindCard to this entry. */ function (el, i) {
       bindCard(el, list[i], opts);
     });
   }
 
+  /** Show detail. */
   async function showDetail(id) {
     state.detailId = id;
     showDetailView();
@@ -558,35 +580,35 @@
       actions += '<button type="button" class="btn btn-sm" id="btn-share">Copy link</button>';
       qs('#d-actions').innerHTML = actions;
 
-      qs('#btn-like').onclick = async function () {
+      qs('#btn-like').onclick = /** Compute qs.onclick. */ async function () {
         const x = await AP.api('/community/creations/' + id + '/like', 'POST', {});
         AP.toast(x.liked ? 'Liked' : 'Unliked');
         showDetail(id);
       };
-      qs('#btn-save').onclick = async function () {
+      qs('#btn-save').onclick = /** Compute qs.onclick. */ async function () {
         const x = await AP.api('/community/creations/' + id + '/save', 'POST', {});
         AP.toast(x.saved ? 'Saved' : 'Removed from saved');
         showDetail(id);
       };
       const useBtn = qs('#btn-use');
-      if (useBtn) useBtn.onclick = function () { materialize(id, 'use'); };
+      if (useBtn) useBtn.onclick = /** Compute use btn.onclick. */ function () { materialize(id, 'use'); };
       const remixBtn = qs('#btn-remix');
-      if (remixBtn) remixBtn.onclick = function () { materialize(id, 'remix'); };
+      if (remixBtn) remixBtn.onclick = /** Compute remix btn.onclick. */ function () { materialize(id, 'remix'); };
       const followBtn = qs('#btn-follow');
       if (followBtn && a.username) {
-        followBtn.onclick = async function () {
+        followBtn.onclick = /** Compute follow btn.onclick. */ async function () {
           const x = await AP.api('/community/users/' + encodeURIComponent(a.username) + '/follow', 'POST', {});
           AP.toast(x.following ? 'Following' : 'Unfollowed');
           showDetail(id);
         };
       }
       const editBtn = qs('#btn-edit');
-      if (editBtn) editBtn.onclick = function () { openEdit(c); };
+      if (editBtn) editBtn.onclick = /** Compute edit btn.onclick. */ function () { openEdit(c); };
       const updateBtn = qs('#btn-update');
-      if (updateBtn) updateBtn.onclick = function () { updateSnapshot(id).then(function () { showDetail(id); }); };
+      if (updateBtn) updateBtn.onclick = /** Update btn.onclick. */ function () { updateSnapshot(id).then(/** Continue the show detail workflow after completion. */ function () { showDetail(id); }); };
       const unpubBtn = qs('#btn-unpublish');
-      if (unpubBtn) unpubBtn.onclick = function () { unpublish(id); };
-      qs('#btn-share').onclick = async function () {
+      if (unpubBtn) unpubBtn.onclick = /** Compute unpub btn.onclick. */ function () { unpublish(id); };
+      qs('#btn-share').onclick = /** Compute qs.onclick. */ async function () {
         const url = location.origin + location.pathname + '#c/' + id;
         try { await navigator.clipboard.writeText(url); AP.toast('Link copied'); }
         catch (_) { AP.toast(url); }
@@ -595,7 +617,7 @@
       const cr = await AP.api('/community/creations/' + id + '/comments');
       const comments = cr.comments || [];
       qs('#d-comments').innerHTML = comments.length
-        ? comments.map(function (cm) {
+        ? comments.map(/** Complete comments.map; run AP.esc and authorLabel. */ function (cm) {
             return '<div class="community-comment"><strong>' + AP.esc(authorLabel(cm.author)) +
               '</strong><p>' + AP.esc(cm.body) + '</p></div>';
           }).join('')
@@ -607,6 +629,7 @@
     }
   }
 
+  /** Compute materialize. May navigate the current page. */
   async function materialize(id, action) {
     try {
       AP.toast(action === 'use' ? 'Creating file…' : 'Remixing…');
@@ -626,6 +649,7 @@
     }
   }
 
+  /** Open edit. */
   function openEdit(c) {
     state.editing = c;
     fillEditCategories();
@@ -642,6 +666,7 @@
     modal.setAttribute('aria-hidden', 'false');
   }
 
+  /** Close edit. */
   function closeEdit() {
     state.editing = null;
     const modal = qs('#edit-creation-modal');
@@ -649,6 +674,7 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
+  /** Save edit. */
   async function saveEdit() {
     if (!state.editing) return;
     const id = state.editing.id;
@@ -679,6 +705,7 @@
     }
   }
 
+  /** Update snapshot. */
   async function updateSnapshot(id) {
     try {
       AP.toast('Updating published snapshot…');
@@ -690,6 +717,7 @@
     }
   }
 
+  /** Compute unpublish. May navigate the current page. */
   async function unpublish(id) {
     if (!await MoreDialog.confirm('Unpublish this creation? It will leave the Library feed.')) return;
     try {
@@ -704,6 +732,7 @@
     }
   }
 
+  /** Show profile. */
   async function showProfile(username) {
     showProfileView();
     qs('#p-head').innerHTML = 'Loading…';
@@ -738,24 +767,24 @@
         '</div></div></div>';
       const followBtn = qs('#p-follow');
       if (followBtn) {
-        followBtn.onclick = async function () {
+        followBtn.onclick = /** Compute follow btn.onclick. */ async function () {
           const x = await AP.api('/community/users/' + encodeURIComponent(username) + '/follow', 'POST', {});
           AP.toast(x.following ? 'Following' : 'Unfollowed');
           showProfile(username);
         };
       }
-      qs('#p-filter-all').onclick = function () {
+      qs('#p-filter-all').onclick = /** Compute qs.onclick. */ function () {
         state.profilePortfolio = false;
         showProfile(username);
       };
-      qs('#p-filter-portfolio').onclick = function () {
+      qs('#p-filter-portfolio').onclick = /** Compute qs.onclick. */ function () {
         state.profilePortfolio = true;
         showProfile(username);
       };
       const list = r.creations || [];
-      qs('#p-grid').innerHTML = list.length ? list.map(function (c) { return cardHtml(c); }).join('') :
+      qs('#p-grid').innerHTML = list.length ? list.map(/** Compute card html. */ function (c) { return cardHtml(c); }).join('') :
         '<div class="empty-state">' + (state.profilePortfolio ? 'No portfolio pieces yet.' : 'No public creations yet.') + '</div>';
-      qs('#p-grid').querySelectorAll('.community-card').forEach(function (el, i) {
+      qs('#p-grid').querySelectorAll('.community-card').forEach(/** Apply bindCard to this entry. */ function (el, i) {
         bindCard(el, list[i], {});
       });
     } catch (e) {
@@ -763,17 +792,17 @@
     }
   }
 
-  qs('#btn-back').onclick = function () { location.hash = state.tab === 'me' ? 'me' : ''; };
-  qs('#btn-back-profile').onclick = function () { location.hash = ''; };
+  qs('#btn-back').onclick = /** Compute qs.onclick. May navigate the current page. */ function () { location.hash = state.tab === 'me' ? 'me' : ''; };
+  qs('#btn-back-profile').onclick = /** Compute qs.onclick. May navigate the current page. */ function () { location.hash = ''; };
   qs('#btn-close-edit').onclick = closeEdit;
   qs('#btn-cancel-edit').onclick = closeEdit;
   qs('#btn-save-edit').onclick = saveEdit;
-  qs('#edit-creation-modal').onclick = function (e) {
+  qs('#edit-creation-modal').onclick = /** Compute qs.onclick. */ function (e) {
     if (e.target === qs('#edit-creation-modal')) closeEdit();
   };
 
-  qs('#c-tabs').querySelectorAll('[data-tab]').forEach(function (btn) {
-    btn.onclick = function () {
+  qs('#c-tabs').querySelectorAll('[data-tab]').forEach(/** Update btn.onclick from qs.querySelectorAll. */ function (btn) {
+    btn.onclick = /** Compute btn.onclick. May navigate the current page. */ function () {
       const tab = btn.getAttribute('data-tab');
       setTab(tab, true);
       if (tab === 'me') location.hash = 'me';
@@ -785,21 +814,21 @@
     };
   });
 
-  qs('#c-sort').onchange = function () {
+  qs('#c-sort').onchange = /** Compute qs.onchange. */ function () {
     state.sort = qs('#c-sort').value;
     loadFeed();
   };
 
   let searchT;
-  qs('#c-search').oninput = function () {
+  qs('#c-search').oninput = /** Compute qs.oninput. */ function () {
     clearTimeout(searchT);
-    searchT = setTimeout(function () {
+    searchT = setTimeout(/** Defer qs and loadFeed until this scheduled callback. */ function () {
       state.q = qs('#c-search').value.trim();
       loadFeed();
     }, 280);
   };
 
-  qs('#d-comment-btn').onclick = async function () {
+  qs('#d-comment-btn').onclick = /** Compute qs.onclick. */ async function () {
     if (!state.detailId) return;
     const body = qs('#d-comment-input').value.trim();
     if (!body) return;
@@ -812,7 +841,7 @@
 
   window.addEventListener('hashchange', route);
 
-  (async function boot() {
+  (/** Compute boot. */ async function boot() {
     try {
       const me = await AP.api('/auth/me');
       state.me = me.user || null;

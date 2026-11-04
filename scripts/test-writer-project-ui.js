@@ -5,13 +5,13 @@ const path = require('path');
 const { chromium } = require('playwright');
 const Zip = require('adm-zip');
 
-(async () => {
+(/** Initialize the test writer project ui module in its private scope. */ async () => {
   const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     const context = await browser.newContext({ viewport: { width: 1600, height: 1050 }, serviceWorkers: 'block' });
     const page = await context.newPage(), errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await context.route('**/*', route => {
+    page.on('pageerror', /** Handle pageerror for page. */ e => errors.push(e.message));
+    await context.route('**/*', /** Complete context.route; compute fulfill or compute fulfill. Performs a network request and accesses filesystem data. */ route => {
       const url = new URL(route.request().url());
       if (url.hostname !== 'localhost') return route.abort();
       const file = path.join(__dirname, '..', url.pathname);
@@ -20,13 +20,13 @@ const Zip = require('adm-zip');
     await page.goto('http://localhost:3001/writer.html#project=new');
     await page.locator('[data-project-select]').first().waitFor();
     assert.match(page.url(), /#project=book-/);
-    assert.strictEqual(await page.evaluate(() => localStorage.getItem('more_api_token')), null, 'writing does not require a cloud login');
-    await page.evaluate(() => { MoreDialog.prompt = async () => 'The Arrival'; MoreDialog.confirm = async () => true; });
+    assert.strictEqual(await page.evaluate(/** Complete page.evaluate; read item. */ () => localStorage.getItem('more_api_token')), null, 'writing does not require a cloud login');
+    await page.evaluate(/** Complete page.evaluate. */ () => { MoreDialog.prompt = /** Compute more dialog.prompt. */ async () => 'The Arrival'; MoreDialog.confirm = /** Compute more dialog.confirm. */ async () => true; });
     await page.locator('#project-add').selectOption('scene');
     const scene = page.getByRole('button', { name: /The Arrival scene/ });
     await scene.waitFor();
     await page.locator('[data-block][contenteditable=true]').first().fill('Mara carries the lantern home.');
-    await page.waitForFunction(async () => (await WriterProject.all('projects'))[0].nodes.some(n => n.title === 'The Arrival' && n.words === 5));
+    await page.waitForFunction(/** Complete page.waitForFunction; compute some. */ async () => (await WriterProject.all('projects'))[0].nodes.some(/** Check n.title against The Arrival and check n.words against 5. */ n => n.title === 'The Arrival' && n.words === 5));
     await page.locator('[data-project-mode=bible]').click();
     await page.locator('input[name=name]').fill('Mara');
     await page.locator('textarea[name=description]').fill('A botanist with a secret.');
@@ -45,20 +45,20 @@ const Zip = require('adm-zip');
     await page.locator('[data-project-action=snapshot]').click();
     await page.locator('.project-version').first().waitFor();
     await page.locator('[data-project-action=comment]').click();
-    await page.waitForFunction(() => document.querySelector('.project-comments')?.textContent.includes('The Arrival'));
+    await page.waitForFunction(/** Complete page.waitForFunction; check membership in document.query selector.text content. */ () => document.querySelector('.project-comments')?.textContent.includes('The Arrival'));
     await page.locator('[data-project-resolve]').click();
     await page.getByRole('button', { name: 'Reopen', exact: true }).waitFor();
     await page.locator('form[data-project-form=replace] input[name=query]').fill('lantern');
     await page.locator('form[data-project-form=replace] input[name=replacement]').fill('beacon');
     await page.locator('form[data-project-form=replace] .book-primary').click();
-    await page.waitForFunction(() => document.getElementById('project-tool').textContent.includes('1 replacements saved'));
+    await page.waitForFunction(/** Complete page.waitForFunction; check membership in document.get element by id.text content. */ () => document.getElementById('project-tool').textContent.includes('1 replacements saved'));
     await page.locator('[data-project-mode=progress]').click();
     await page.locator('input[name=dailyGoal]').fill('1000');
     await page.locator('form[data-project-form=goals] .book-primary').click();
-    await page.waitForFunction(async () => (await WriterProject.all('projects'))[0].dailyGoal === 1000);
-    await page.waitForFunction(() => !document.querySelector('.project-mode-bar').inert);
+    await page.waitForFunction(/** Complete page.waitForFunction; check daily goal against 1000. */ async () => (await WriterProject.all('projects'))[0].dailyGoal === 1000);
+    await page.waitForFunction(/** Complete page.waitForFunction; exclude document.query selector.inert. */ () => !document.querySelector('.project-mode-bar').inert);
     await page.keyboard.press('Control+k');
-    assert.strictEqual(await page.locator('#project-search').evaluate(e => e === document.activeElement), true);
+    assert.strictEqual(await page.locator('#project-search').evaluate(/** Complete page.locator.evaluate; match e to document.active element. */ e => e === document.activeElement), true);
     await page.locator('#project-search').fill('Mara');
     await page.locator('.project-search-result').first().waitFor();
     assert.ok(await page.locator('.project-search-result').count() >= 2);
@@ -69,12 +69,12 @@ const Zip = require('adm-zip');
     const bundle = JSON.parse(zip.readAsText('project.json'));
     assert.strictEqual(bundle.project.bible[0].name, 'Mara');
     assert.strictEqual(bundle.project.notes[0].title, 'The old city');
-    assert.ok(bundle.scenes.some(s => s.text.includes('beacon')));
-    assert.ok(bundle.scenes.some(s => s.doc.bookComments?.[0]?.resolved));
+    assert.ok(bundle.scenes.some(/** Check membership in s.text. */ s => s.text.includes('beacon')));
+    assert.ok(bundle.scenes.some(/** Select s.doc.book comments.resolved. */ s => s.doc.bookComments?.[0]?.resolved));
     await page.reload();
     await page.getByRole('button', { name: /The Arrival scene/ }).waitFor();
-    await page.waitForFunction(() => document.querySelector('[data-writer-pages]').textContent.includes('beacon'));
+    await page.waitForFunction(/** Complete page.waitForFunction; check membership in document.query selector.text content. */ () => document.querySelector('[data-writer-pages]').textContent.includes('beacon'));
     assert.deepStrictEqual(errors, []);
     console.log('Project UI: no-login creation, scene editing, Story Bible, research, beat planning, snapshots/comments, worker replacement, goals, quick search, ZIP download and reload passed');
   } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(/** Handle a rejected test writer project ui operation. */ error => { console.error(error); process.exitCode = 1; });

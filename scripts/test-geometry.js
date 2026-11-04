@@ -10,7 +10,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 
 global.document = undefined;
-global.getComputedStyle = () => ({ getPropertyValue: () => '' });
+global.getComputedStyle = /** Compute global.get computed style. Returns an object containing getPropertyValue. */ () => ({ getPropertyValue: /** Read property value. */ () => '' });
 
 const martinezCode = fs.readFileSync(path.join(root, 'js/vendor/martinez-bundle.js'), 'utf8');
 new Function(martinezCode + '\nglobalThis.MartinezClipping = MartinezClipping;')();
@@ -22,16 +22,19 @@ const G = global.Geometry;
 let passed = 0;
 let failed = 0;
 
+/** Check cond and msg. */
 function assert(cond, msg) {
   if (cond) { passed++; return; }
   failed++;
   console.error('FAIL:', msg);
 }
 
+/** Compute rect. Returns an object containing id, type, x, y, width, height. */
 function rect(x, y, w, h) {
   return { id: 'r', type: 'rect', x, y, width: w, height: h, fill: '#3366cc' };
 }
 
+/** Compute ellipse. Returns an object containing id, type, x, y, width, height. */
 function ellipse(x, y, w, h) {
   return { id: 'e', type: 'ellipse', x, y, width: w, height: h, fill: '#cc6633' };
 }
@@ -43,6 +46,7 @@ assert(r1 && r1.length === 1 && r1[0][0].length >= 4, 'rect produces a closed ri
 // Ellipse paths
 const e1 = G.elementToPaths(ellipse(50, 25, 100, 50));
 assert(e1 && e1[0][0].length >= ELLIPSE_MIN(), 'ellipse produces sampled ring');
+/** Compute ellipse min. */
 function ELLIPSE_MIN() { return 8; }
 
 // Union rect + ellipse should not be axis-aligned square of combined bbox only

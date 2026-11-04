@@ -7,10 +7,11 @@
 const catalog = require('../../js/studio-catalog');
 const EDITORIAL_PACK = [];
 const BUILTIN_TEMPLATES = require('../data/studio-art-pack');
-const VALID_CATEGORIES = [...new Set(catalog.TEMPLATES.map(template => template.category).concat(['Banners','Campaigns','Events','Retail','Brand']))];
+const VALID_CATEGORIES = [...new Set(catalog.TEMPLATES.map(/** Select template.category. */ template => template.category).concat(['Banners','Campaigns','Events','Retail','Brand']))];
 const VALID_FORMATS = Object.keys(catalog.FORMATS).concat(['letter', 'a3', 'custom']);
 const VALID_MODES = ['design'];
 
+/** Parse pages. Returns an array. */
 function parsePages(raw) {
   if (Array.isArray(raw)) return raw;
   if (typeof raw === 'string') {
@@ -19,6 +20,7 @@ function parsePages(raw) {
   return [];
 }
 
+/** Parse content. Returns an object containing images, text, document. */
 function parseContent(raw) {
   if (!raw) return { images: {}, text: {}, document: null };
   if (typeof raw === 'object' && !Array.isArray(raw)) {
@@ -34,6 +36,7 @@ function parseContent(raw) {
   return { images: {}, text: {}, document: null };
 }
 
+/** Parse row. Returns an object containing id, slug, name, description, category, format. */
 function parseRow(row) {
   if (!row) return null;
   return {
@@ -56,6 +59,7 @@ function parseRow(row) {
   };
 }
 
+/** Validate template payload. Writes the HTTP response. */
 function validateTemplatePayload(body, res) {
   if (!body || typeof body !== 'object') {
     res.status(400).json({ error: 'Invalid payload' });
@@ -97,13 +101,14 @@ function validateTemplatePayload(body, res) {
     }
   }
   const design=parseContent(body.content||{document:body.document}).document;
-  if(design?.pages?.some(page=>page.blocks?.some(b=>b.templateSlot&&!/^[a-z0-9_.:-]{1,80}$/i.test(b.templateSlot)))){res.status(400).json({error:'Template slot names may contain letters, numbers, dots, colons, underscores and hyphens.'});return false;}
+  if(design?.pages?.some(/** Compute some. */ page=>page.blocks?.some(/** Select b.template slot and exclude test. */ b=>b.templateSlot&&!/^[a-z0-9_.:-]{1,80}$/i.test(b.templateSlot)))){res.status(400).json({error:'Template slot names may contain letters, numbers, dots, colons, underscores and hyphens.'});return false;}
   if (body.published) {
     const error = publicationError(parseContent(body.content || {document:body.document,images:body.images,text:body.text}));
     if(error){res.status(400).json({error});return false;}
   }
   return true;
 }
+/** Compute publication error. */
 function publicationError(content) {
   const doc=content&&content.document;
   if(!doc||doc.product!=='studio'||!Array.isArray(doc.pages)||!doc.pages.length)return 'Attach an editable Studio design before publishing.';
@@ -111,7 +116,7 @@ function publicationError(content) {
   const ids=new Set();let layers=0;
   for(const f of doc.customFonts||[]){if(!/^[a-z0-9 _-]{1,100}$/i.test(f.family||f.label||'')||typeof f.dataUrl!=='string'||/[<>"'{}]/.test(f.dataUrl)||!(/^(https?:\/\/|\/(?!\/)|data:(font\/|application\/))/i.test(f.dataUrl)))return 'Use valid font asset URLs and plain font family names.';}
   for(const page of doc.pages.concat(doc.masters||[])){if((doc.pages.includes(page)&&(!Number.isFinite(page.width)||!Number.isFinite(page.height)||page.width<40||page.height<40||page.width>8192||page.height>8192))||!Array.isArray(page.blocks))return 'Every page needs valid dimensions and editable layers.';
-    const byId=new Map(page.blocks.map(b=>[b.id,b]));for(const b of page.blocks){let parent=b.parentId;const seen=new Set([b.id]);while(parent){const group=byId.get(parent);if(!group||group.type!=='group')return 'Layer groups must exist on their own page.';if(seen.has(parent))return 'Layer groups cannot contain cycles.';seen.add(parent);parent=group.parentId;}}
+    const byId=new Map(page.blocks.map(/** Build a result tuple. */ b=>[b.id,b]));for(const b of page.blocks){let parent=b.parentId;const seen=new Set([b.id]);while(parent){const group=byId.get(parent);if(!group||group.type!=='group')return 'Layer groups must exist on their own page.';if(seen.has(parent))return 'Layer groups cannot contain cycles.';seen.add(parent);parent=group.parentId;}}
     for(const b of page.blocks){layers++;if(!b.id||ids.has(b.id))return 'Template layer IDs must be unique.';ids.add(b.id);if(!Number.isFinite(b.x)||!Number.isFinite(b.y)||!Number.isFinite(b.width)||!Number.isFinite(b.height)||b.width<=0||b.height<=0)return 'Every layer needs valid position and size.';}
   }
   if(layers>5000)return 'A template can contain at most 5000 layers.';
@@ -119,6 +124,7 @@ function publicationError(content) {
   return '';
 }
 
+/** Convert to client template. Returns an object containing id, slug, name, description, category, format. */
 function toClientTemplate(row) {
   const t = parseRow(row);
   if (!t) return null;

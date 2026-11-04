@@ -9,7 +9,7 @@ const assert = require('assert');
 const root = path.join(__dirname, '..');
 global.window = global;
 global.State = {
-  getAllElements: () => ({
+  getAllElements: /** Read all elements. Returns an object containing nav, heroText, cta, logo. */ () => ({
     nav: {
       id: 'nav', type: 'frame', label: 'Nav Bar',
       x: 0, y: 0, width: 1440, height: 72,
@@ -35,15 +35,15 @@ global.State = {
       visible: true,
     },
   }),
-  getLayerOrder: () => ['nav', 'heroText', 'cta', 'logo'],
-  get: (key) => {
+  getLayerOrder: /** Read layer order. Returns an array. */ () => ['nav', 'heroText', 'cta', 'logo'],
+  get: /** Read key. */ (key) => {
     if (key === 'frameWidth') return 1440;
     if (key === 'frameHeight') return 900;
     if (key === 'breakpoints') return [];
     return null;
   },
-  getProtoLinks: () => [],
-  getProtoLinksFrom: () => [],
+  getProtoLinks: /** Read proto links. Returns an array. */ () => [],
+  getProtoLinksFrom: /** Read proto links from. Returns an array. */ () => [],
 };
 
 const code = fs.readFileSync(path.join(root, 'js', 'codegen.js'), 'utf8');

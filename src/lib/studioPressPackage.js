@@ -52,10 +52,12 @@ const SHOP_PRESETS = [
   },
 ];
 
+/** Compute pad page count. Returns the result of Math.max. */
 function padPageCount(n) {
   return Math.max(4, Math.ceil(Math.max(1, n) / 4) * 4);
 }
 
+/** Compute signature plan. Returns an object containing mode, pageCount, paddedCount, signatureCount, signatures. */
 function signaturePlan(pageCount, impose) {
   const n = impose === 'booklet' ? padPageCount(pageCount) : pageCount;
   if (impose !== 'booklet') {
@@ -63,7 +65,7 @@ function signaturePlan(pageCount, impose) {
       mode: impose || 'single',
       pageCount: pageCount,
       paddedCount: n,
-      signatures: [{ index: 1, pages: Array.from({ length: pageCount }, function (_, i) { return i + 1; }) }],
+      signatures: [{ index: 1, pages: Array.from({ length: pageCount }, /** Complete Array.from. */ function (_, i) { return i + 1; }) }],
     };
   }
   const sigCount = n / 4;
@@ -89,6 +91,7 @@ function signaturePlan(pageCount, impose) {
   };
 }
 
+/** Compute creep for page. */
 function creepForPage(pageIndex, pageCount, creepPx) {
   creepPx = Number(creepPx) || 0;
   if (creepPx <= 0 || pageCount < 2) return 0;
@@ -98,11 +101,12 @@ function creepForPage(pageIndex, pageCount, creepPx) {
   return Math.round(creepPx * (1 - dist) * 10) / 10;
 }
 
+/** Collect asset list. Returns an object containing assets, fonts. */
 function collectAssetList(doc) {
   const assets = [];
   const fonts = {};
-  (doc.pages || []).forEach(function (page, pi) {
-    (page.blocks || []).forEach(function (b) {
+  (doc.pages || []).forEach(/** Apply forEach to this entry. */ function (page, pi) {
+    (page.blocks || []).forEach(/** Update fonts.primary from the current entry. */ function (b) {
       if (b.type === 'image' && b.src) {
         assets.push({ page: pi + 1, type: 'image', src: String(b.src).slice(0, 120) });
       }
@@ -112,12 +116,13 @@ function collectAssetList(doc) {
       }
     });
   });
-  (doc.customFonts || []).forEach(function (f) {
+  (doc.customFonts || []).forEach(/** Update fonts from the current entry. */ function (f) {
     if (f.label) fonts[f.label] = true;
   });
   return { assets: assets, fonts: Object.keys(fonts) };
 }
 
+/** Build job ticket. Returns an object containing format, phase, createdAt, creator, job, shop. */
 function buildJobTicket(doc, title, opts) {
   opts = opts || {};
   const pages = doc.pages || [];
@@ -128,7 +133,7 @@ function buildJobTicket(doc, title, opts) {
   const spineMm = opts.spineMm != null ? opts.spineMm : (pkg.spineMm != null ? pkg.spineMm : 0);
   const coverWrap = opts.coverWrap != null ? opts.coverWrap : !!pkg.coverWrap;
   const shopId = opts.shopId || pkg.shopId || '';
-  const shop = SHOP_PRESETS.find(function (s) { return s.id === shopId; }) || null;
+  const shop = SHOP_PRESETS.find(/** Match s.id to shop id. */ function (s) { return s.id === shopId; }) || null;
   const bleed = doc.bleedSize != null ? doc.bleedSize : 9;
   const first = pages[0] || { width: 816, height: 1056 };
   const plan = signaturePlan(pages.length, impose);
@@ -185,6 +190,7 @@ function buildJobTicket(doc, title, opts) {
   };
 }
 
+/** Build manifest. Returns an object containing format, phase, title, createdAt, shop, imposition. */
 function buildManifest(ticket) {
   return {
     format: 'more-press-package/1',
@@ -204,6 +210,7 @@ function buildManifest(ticket) {
   };
 }
 
+/** Build readme. Returns the result of lines.join. */
 function buildReadme(ticket) {
   const lines = [
     'Studio press package (Phase 4)',
@@ -232,6 +239,7 @@ function buildReadme(ticket) {
   return lines.join('\n');
 }
 
+/** Compute safe filename. */
 function safeFilename(name) {
   return String(name || 'edition').replace(/[^\w\-]+/g, '-').replace(/^-+|-+$/g, '') || 'edition';
 }
@@ -268,7 +276,7 @@ function buildPressPackageZip(doc, title, pdfBuffer, opts) {
   zip.addFile(
     'assets.txt',
     Buffer.from(
-      (ticket.assets || []).map(function (a) {
+      (ticket.assets || []).map(/** Complete map. */ function (a) {
         return 'p' + a.page + '\t' + a.src;
       }).join('\n') || '(no linked images)',
       'utf8'
@@ -328,6 +336,7 @@ function buildPressPackageZip(doc, title, pdfBuffer, opts) {
   };
 }
 
+/** Build rip ticket server. Returns an object containing format, phase, createdAt, title, profile, color. */
 function buildRipTicketServer(doc, title, validation) {
   const rip = doc.rip || {};
   return {

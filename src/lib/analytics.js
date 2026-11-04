@@ -8,15 +8,18 @@ const fs   = require('fs');
 const path = require('path');
 const db   = require('./db');
 
+/** Read the current time for analytics. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Convert to day. Returns the result of String.slice. */
 function toDay(ts) {
   if (!ts) return null;
   return String(ts).slice(0, 10);
 }
 
+/** Parse range. Returns an object containing from, to, fromDay, toDay. */
 function parseRange(from, to) {
   const end = to ? new Date(to) : new Date();
   const start = from
@@ -30,6 +33,7 @@ function parseRange(from, to) {
   return { from: fromIso, to: toIso, fromDay: toDay(fromIso), toDay: toDay(toIso) };
 }
 
+/** Record event. Accesses database state. */
 async function recordEvent(eventType, { userId = null, payload = {} } = {}) {
   try {
     await db.run(
@@ -42,6 +46,7 @@ async function recordEvent(eventType, { userId = null, payload = {} } = {}) {
   }
 }
 
+/** Compute detect country. */
 function detectCountry(req) {
   const cf = req.headers['cf-ipcountry'];
   if (cf && cf !== 'XX' && cf.length === 2) return cf.toUpperCase();
@@ -51,6 +56,7 @@ function detectCountry(req) {
   return null;
 }
 
+/** Compute scan canvas storage bytes. Returns total. Accesses filesystem data. */
 function scanCanvasStorageBytes() {
   const dir = path.resolve(process.env.FILES_DIR || './file-data');
   if (!fs.existsSync(dir)) return 0;
@@ -64,6 +70,7 @@ function scanCanvasStorageBytes() {
   return total;
 }
 
+/** Compute distinct active users. Returns the result of Number. Accesses database state. */
 async function distinctActiveUsers(since, until) {
   const row = await db.get(
     `SELECT COUNT(DISTINCT uid) AS n FROM (
@@ -82,6 +89,7 @@ async function distinctActiveUsers(since, until) {
   return Number(row?.n || 0);
 }
 
+/** Compute daily series. Accesses database state. */
 async function dailySeries(table, dateCol, { from, to }, extraWhere = '') {
   const rows = await db.all(
     `SELECT SUBSTRING(${dateCol}, 1, 10) AS day, COUNT(*)::int AS count
@@ -93,8 +101,9 @@ async function dailySeries(table, dateCol, { from, to }, extraWhere = '') {
   return rows || [];
 }
 
+/** Compute fill daily series. Returns out. */
 async function fillDailySeries(series, fromDay, toDay) {
-  const map = Object.fromEntries((series || []).map(r => [r.day, r.count]));
+  const map = Object.fromEntries((series || []).map(/** Build a result tuple. */ r => [r.day, r.count]));
   const out = [];
   const d   = new Date(fromDay + 'T00:00:00Z');
   const end = new Date(toDay + 'T00:00:00Z');
@@ -106,6 +115,7 @@ async function fillDailySeries(series, fromDay, toDay) {
   return out;
 }
 
+/** Read admin analytics. Returns an object containing range, active_users, signups_per_day, files_per_day, storage, teams. Accesses database state. */
 async function getAdminAnalytics(query = {}) {
   const range = parseRange(query.from, query.to);
   const { from, to, fromDay, toDay } = range;
@@ -194,20 +204,21 @@ async function getAdminAnalytics(query = {}) {
   const signups = await fillDailySeries(signupsRaw, fromDay, toDay);
   const filesPerDay = await fillDailySeries(filesRaw, fromDay, toDay);
 
-  const deployTotal = (deployStats || []).reduce((s, r) => s + r.count, 0);
-  const deploySuccess = (deployStats || []).find(r => r.status === 'success')?.count || 0;
+  const deployTotal = (deployStats || []).reduce(/** Combine s and r.count. */ (s, r) => s + r.count, 0);
+  const deploySuccess = (deployStats || []).find(/** Check r.status against success. */ r => r.status === 'success')?.count || 0;
   const deployRate = deployTotal ? Math.round((deploySuccess / deployTotal) * 100) : null;
 
+  /** Parse payload. Returns an object. */
   function parsePayload(row) {
     try { return JSON.parse(row.payload || '{}'); } catch { return {}; }
   }
 
-  const templates = (templateUsage || []).map(r => {
+  const templates = (templateUsage || []).map(/** Build a result with template_id, name, count. */ r => {
     const p = parsePayload(r);
     return { template_id: p.template_id, name: p.name || p.template_id, count: r.count };
   });
 
-  const plugins = (pluginInstalls || []).map(r => {
+  const plugins = (pluginInstalls || []).map(/** Build a result with plugin_id, name, count. */ r => {
     const p = parsePayload(r);
     return { plugin_id: p.plugin_id || p.registry_id, name: p.name || p.plugin_id, count: r.count };
   });
@@ -250,7 +261,7 @@ async function getAdminAnalytics(query = {}) {
     template_usage: templates,
     plugin_installs: plugins,
     realtime,
-    geography: (geoRows || []).map(r => ({
+    geography: (geoRows || []).map(/** Build a result with country, code, count. */ r => ({
       country: r.country === 'ZZ' ? 'Unknown' : r.country,
       code: r.country,
       count: r.count,
@@ -265,6 +276,7 @@ async function getAdminAnalytics(query = {}) {
   };
 }
 
+/** Compute cohort retention. Returns out. Accesses database state. */
 async function computeCohortRetention() {
   const users = await db.all(
     `SELECT id, SUBSTRING(created_at, 1, 10) AS signup_day FROM users
@@ -288,7 +300,7 @@ async function computeCohortRetention() {
   for (const week of weeks) {
     const ids = byWeek[week];
     if (!ids.length) continue;
-    const placeholders = ids.map(() => '?').join(',');
+    const placeholders = ids.map(/** Build the formatted text. */ () => '?').join(',');
 
     const week1Start = new Date(week + 'T00:00:00Z');
     week1Start.setUTCDate(week1Start.getUTCDate() + 7);
@@ -299,7 +311,7 @@ async function computeCohortRetention() {
     const week4End = new Date(week4Start);
     week4End.setUTCDate(week4End.getUTCDate() + 7);
 
-    const fmt = dt => dt.toISOString().replace('T', ' ').replace('Z', '');
+    const fmt = /** Compute fmt. Returns the transformed text. */ dt => dt.toISOString().replace('T', ' ').replace('Z', '');
 
     const w1 = await db.get(
       `SELECT COUNT(DISTINCT uid)::int AS n FROM (

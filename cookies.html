@@ -24,7 +24,7 @@
     <p>Clear site data in your browser or click <button class="btn btn-sm" type="button" id="reset-consent">Reset consent</button></p>
     <script src="/js/dialogs.js"></script>
     <script>
-      document.getElementById('reset-consent').addEventListener('click', function () {
+      document.getElementById('reset-consent').addEventListener('click', /** Handle click for document.getElementById; run localStorage.removeItem and MoreDialog.alert. Updates browser storage. */ function () {
         localStorage.removeItem('more_cookie_consent');
         MoreDialog.alert('Consent reset — reload the page');
       });

@@ -59,10 +59,12 @@ const TABLES = [
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** Compute pg placeholders. Returns the result of keys.map.join. */
 function pgPlaceholders(keys) {
-  return keys.map((_, i) => `$${i + 1}`).join(', ');
+  return keys.map(/** Build the formatted text. */ (_, i) => `$${i + 1}`).join(', ');
 }
 
+/** Migrate table. Returns inserted. Accesses database state. */
 async function migrateTable(sqliteDb, pgPool, table) {
   // Fetch all rows from SQLite
   let rows;
@@ -86,7 +88,7 @@ async function migrateTable(sqliteDb, pgPool, table) {
   }
 
   const keys   = Object.keys(rows[0]);
-  const colList = keys.map(k => `"${k}"`).join(', ');
+  const colList = keys.map(/** Build the formatted text. */ k => `"${k}"`).join(', ');
   const valList = pgPlaceholders(keys);
   const sql     = `INSERT INTO ${table} (${colList}) VALUES (${valList}) ON CONFLICT DO NOTHING`;
 
@@ -95,7 +97,7 @@ async function migrateTable(sqliteDb, pgPool, table) {
   try {
     await client.query('BEGIN');
     for (const row of rows) {
-      const values = keys.map(k => {
+      const values = keys.map(/** Reuse v. */ k => {
         const v = row[k];
         // sql.js returns Uint8Array for BLOB columns — convert to Buffer
         if (v instanceof Uint8Array) return Buffer.from(v);
@@ -118,6 +120,7 @@ async function migrateTable(sqliteDb, pgPool, table) {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
+/** Run this module’s main workflow. Accesses database state and accesses filesystem data. */
 async function main() {
   const dbPath = path.resolve(SQLITE_PATH);
   if (!fs.existsSync(dbPath)) {
@@ -166,7 +169,7 @@ async function main() {
   console.log(`\nDone. ${totalInserted} rows migrated total.\n`);
 }
 
-main().catch(err => {
+main().catch(/** Handle a rejected migrate sqlite to postgres operation; run process.exit. */ err => {
   console.error('\nMigration failed:', err.message);
   process.exit(1);
 });

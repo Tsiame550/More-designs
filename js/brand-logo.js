@@ -1,12 +1,13 @@
 /**
  * MORE cube and wordmark lockup + post-sign-in boot splash
  */
-(function () {
+(/** Initialize the brand logo module in its private scope. */ function () {
   'use strict';
 
   var MARK =
     '<img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false">';
 
+  /** Compute markup. */
   function markup(opts) {
     opts = opts || {};
     var cls = 'more-logo sv-logo' +
@@ -22,6 +23,7 @@
       '<span class="more-boot-caption">Opening your workspace…</span>' +
     '</div>';
 
+  /** Ensure splash. Returns el. */
   function ensureSplash() {
     var el = document.getElementById('sv-boot-splash');
     if (!el) {
@@ -37,6 +39,7 @@
     return el;
   }
 
+  /** Show the supplied value. Returns el. */
   function show() {
     var el = ensureSplash();
     el.hidden = false;
@@ -48,12 +51,13 @@
     return el;
   }
 
+  /** Hide the supplied value. */
   function hide() {
     var el = document.getElementById('sv-boot-splash');
     if (!el || el.hidden || el.classList.contains('is-done') || el.classList.contains('is-leaving')) return;
     el.setAttribute('aria-busy', 'false');
     el.classList.add('is-leaving');
-    hide._transition = setTimeout(function () {
+    hide._transition = setTimeout(/** Defer el.classList.add and el.classList.remove until this scheduled callback. */ function () {
       el.hidden = true;
       el.classList.add('is-done');
       el.classList.remove('is-leaving');

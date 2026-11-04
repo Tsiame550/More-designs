@@ -16,16 +16,18 @@ const storage = require(path.join(root, 'src/lib/communityStorage'));
 const rateLimit = require(path.join(root, 'src/lib/communityRateLimit'));
 
 let passed = 0;
+/** Compute ok. */
 function ok(label, cond) {
   assert.ok(cond, label);
   passed++;
   console.log('  OK  ' + label);
 }
 
+/** Request base url and method and url path and input. Returns a new Promise value. */
 function request(baseUrl, method, urlPath, { token, body } = {}) {
   const u = new URL(urlPath, baseUrl);
   const payload = body != null ? JSON.stringify(body) : null;
-  return new Promise((resolve, reject) => {
+  return new Promise(/** Connect completion and rejection for the request promise. Performs a network request. */ (resolve, reject) => {
     const req = http.request(
       {
         hostname: u.hostname,
@@ -40,10 +42,10 @@ function request(baseUrl, method, urlPath, { token, body } = {}) {
             : {}),
         },
       },
-      (res) => {
+      /** Complete http.request; run res.on. */ (res) => {
         let raw = '';
-        res.on('data', (c) => { raw += c; });
-        res.on('end', () => {
+        res.on('data', /** Handle data for res; update raw. */ (c) => { raw += c; });
+        res.on('end', /** Handle end for res; run resolve. */ () => {
           let data = {};
           try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = { raw }; }
           resolve({ status: res.statusCode, data });
@@ -141,7 +143,7 @@ const bridgeSrc = fs.readFileSync(path.join(root, 'js/api-bridge.js'), 'utf8');
 ok('ApiBridge captures boot #file= before Sync', bridgeSrc.includes('_bootHashFileId') && bridgeSrc.includes('_clearFileHashKeepRoom'));
 
 console.log('\n4) live DB + Use/Remix E2E');
-(async function () {
+(/** Initialize the test community module in its private scope. Accesses database state and accesses filesystem data. */ async function () {
   require('dotenv').config({ path: path.join(root, '.env') });
   if (!process.env.DATABASE_URL) {
     console.log('  SKIP live DB (no DATABASE_URL)');
@@ -163,7 +165,7 @@ console.log('\n4) live DB + Use/Remix E2E');
      WHERE table_schema = 'public'
        AND table_name IN ('creations','creation_likes','creation_saves','creation_comments','user_follows','creation_uses','creation_views')`
   );
-  const names = new Set((tables || []).map(t => t.table_name));
+  const names = new Set((tables || []).map(/** Select t.table name. */ t => t.table_name));
   ok('creations table live', names.has('creations'));
   ok('creation_likes live', names.has('creation_likes'));
   ok('user_follows live', names.has('user_follows'));
@@ -187,6 +189,7 @@ console.log('\n4) live DB + Use/Remix E2E');
   const createdFileIds = [];
   const creationIds = [];
 
+  /** Compute issue token. Returns token. Accesses database state. */
   async function issueToken(userId) {
     const { token, jti, expiresAt } = sign(userId);
     await db.run(
@@ -196,6 +199,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     return token;
   }
 
+  /** Clean up the supplied value. Accesses database state. */
   async function cleanup() {
     for (const cid of creationIds) {
       try { storage.deleteSnapshot(cid); } catch (_) {}
@@ -247,8 +251,8 @@ console.log('\n4) live DB + Use/Remix E2E');
     // Admin content router is mounted bare here — the /admin security chain is
     // exercised separately; this covers the Library moderation handlers.
     app.use('/admin/content', require(path.join(root, 'src/routes/adminContent')));
-    const server = await new Promise((resolve) => {
-      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    const server = await new Promise(/** Connect completion and rejection for the test community promise. */ (resolve) => {
+      const s = app.listen(0, '127.0.0.1', /** Complete app.listen; resolve the supplied value. */ () => resolve(s));
     });
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -373,14 +377,14 @@ console.log('\n4) live DB + Use/Remix E2E');
     ok(
       'following feed includes creation',
       followingFeed.status === 200 &&
-        (followingFeed.data.creations || []).some((c) => c.id === creationId)
+        (followingFeed.data.creations || []).some(/** Match c.id to creation id. */ (c) => c.id === creationId)
     );
 
     const savedFeed = await request(baseUrl, 'GET', '/community/feed?saved=1', { token: tokenB });
     ok(
       'saved feed includes creation',
       savedFeed.status === 200 &&
-        (savedFeed.data.creations || []).some((c) => c.id === creationId)
+        (savedFeed.data.creations || []).some(/** Match c.id to creation id. */ (c) => c.id === creationId)
     );
 
     const profile = await request(baseUrl, 'GET', `/community/users/${encodeURIComponent(userA.username)}`, {
@@ -436,7 +440,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     const meList = await request(baseUrl, 'GET', '/community/me', { token: tokenA });
     ok(
       'me includes creation',
-      meList.status === 200 && (meList.data.creations || []).some((c) => c.id === creationId)
+      meList.status === 200 && (meList.data.creations || []).some(/** Match c.id to creation id. */ (c) => c.id === creationId)
     );
 
     const uiSrc2 = fs.readFileSync(path.join(root, 'community.html'), 'utf8');
@@ -481,8 +485,8 @@ console.log('\n4) live DB + Use/Remix E2E');
       'trending meta has window',
       trendFeed.data.meta && trendFeed.data.meta.trending_window_days === 7
     );
-    const recentIds = (recentFeed.data.creations || []).map((c) => c.id);
-    const trendIds = (trendFeed.data.creations || []).map((c) => c.id);
+    const recentIds = (recentFeed.data.creations || []).map(/** Select c.id. */ (c) => c.id);
+    const trendIds = (trendFeed.data.creations || []).map(/** Select c.id. */ (c) => c.id);
     const recentQuietIdx = recentIds.indexOf(quietId);
     const recentEngagedIdx = recentIds.indexOf(creationId);
     const trendQuietIdx = trendIds.indexOf(quietId);
@@ -505,7 +509,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     ok('creators 200', creators.status === 200);
     ok(
       'creators includes author A',
-      (creators.data.creators || []).some((c) => c.username === userA.username)
+      (creators.data.creators || []).some(/** Match c.username to user a.username. */ (c) => c.username === userA.username)
     );
 
     const portfolio = await request(
@@ -518,7 +522,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     ok(
       'portfolio only portfolio pieces',
       (portfolio.data.creations || []).length >= 1 &&
-        (portfolio.data.creations || []).every((c) => c.is_portfolio)
+        (portfolio.data.creations || []).every(/** Select c.is portfolio. */ (c) => c.is_portfolio)
     );
 
     // Studio source_type Use opens studio.html
@@ -568,7 +572,7 @@ console.log('\n4) live DB + Use/Remix E2E');
 
     console.log('\n7) hardening — rate limits, admin remove, payload');
     ok('rate limit actions cover writes',
-      ['publish', 'comment', 'reaction', 'follow', 'materialize'].every(a => rateLimit.ACTIONS.includes(a)));
+      ['publish', 'comment', 'reaction', 'follow', 'materialize'].every(/** Check membership in rate limit.actions. */ a => rateLimit.ACTIONS.includes(a)));
     ok('publish route rate-limited', communityRouteSrc.includes("rateLimit.limit('publish')"));
     ok('comment route rate-limited', communityRouteSrc.includes("rateLimit.limit('comment')"));
     ok('follow route rate-limited', communityRouteSrc.includes("rateLimit.limit('follow')"));
@@ -596,13 +600,13 @@ console.log('\n4) live DB + Use/Remix E2E');
     ok('feed 200', payloadFeed.status === 200);
     ok(
       'feed omits snapshot_path',
-      (payloadFeed.data.creations || []).every(c => c.snapshot_path === undefined)
+      (payloadFeed.data.creations || []).every(/** Match c.snapshot path to undefined. */ c => c.snapshot_path === undefined)
     );
     ok(
       'feed payload has no snapshot blob',
       !JSON.stringify(payloadFeed.data).includes('snapshot_path')
     );
-    const feedEntry = (payloadFeed.data.creations || []).find(c => c.id === creationId);
+    const feedEntry = (payloadFeed.data.creations || []).find(/** Match c.id to creation id. */ c => c.id === creationId);
     ok('batched viewer flags preserved liked', !!(feedEntry && feedEntry.liked));
     ok('batched viewer flags preserved saved', !!(feedEntry && feedEntry.saved));
     ok('batched viewer flags preserved following', !!(feedEntry && feedEntry.following_author));
@@ -612,7 +616,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     ok('admin creations list 200', adminList.status === 200);
     ok(
       'admin list includes creation',
-      (adminList.data.creations || []).some(c => c.id === creationId)
+      (adminList.data.creations || []).some(/** Match c.id to creation id. */ c => c.id === creationId)
     );
 
     const adminRemove = await request(baseUrl, 'PATCH', `/admin/content/creations/${creationId}`, {
@@ -623,7 +627,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     const removedFeed = await request(baseUrl, 'GET', '/community/feed?limit=20', { token: tokenB });
     ok(
       'removed creation drops out of feed',
-      !(removedFeed.data.creations || []).some(c => c.id === creationId)
+      !(removedFeed.data.creations || []).some(/** Match c.id to creation id. */ c => c.id === creationId)
     );
 
     const adminRestore = await request(baseUrl, 'PATCH', `/admin/content/creations/${creationId}`, {
@@ -638,7 +642,7 @@ console.log('\n4) live DB + Use/Remix E2E');
 
     // Admin comment hide
     const beforeHide = await request(baseUrl, 'GET', `/community/creations/${creationId}/comments`, { token: tokenB });
-    const hadComment = (beforeHide.data.comments || []).some(c => c.id === commentId);
+    const hadComment = (beforeHide.data.comments || []).some(/** Match c.id to comment id. */ c => c.id === commentId);
     ok('comment visible before hide', hadComment);
     const hide = await request(baseUrl, 'PATCH', `/admin/content/creations/comments/${commentId}`, {
       body: { hidden: true },
@@ -647,7 +651,7 @@ console.log('\n4) live DB + Use/Remix E2E');
     const afterHide = await request(baseUrl, 'GET', `/community/creations/${creationId}/comments`, { token: tokenB });
     ok(
       'hidden comment excluded',
-      !(afterHide.data.comments || []).some(c => c.id === commentId)
+      !(afterHide.data.comments || []).some(/** Match c.id to comment id. */ c => c.id === commentId)
     );
 
     const adminUiSrc = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
@@ -659,14 +663,14 @@ console.log('\n4) live DB + Use/Remix E2E');
     const gone = await request(baseUrl, 'GET', `/community/creations/${creationId}`, { token: tokenB });
     ok('unpublished hidden from others', gone.status === 404);
 
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise(/** Connect completion and rejection for the test community promise. */ (resolve) => server.close(resolve));
   } finally {
     await cleanup();
   }
 
   console.log('\n' + passed + ' passed');
   process.exit(0);
-})().catch(err => {
+})().catch(/** Handle a rejected test community operation; run process.exit. */ err => {
   console.error(err);
   process.exit(1);
 });

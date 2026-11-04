@@ -2,9 +2,10 @@
  * writer/comments.js — Threaded comments on Writer blocks via /files/:id/comments.
  * Uses node_id = block.id. Not live cursors or track changes.
  */
-const WriterComments = (() => {
+const WriterComments = (/** Initialize the comments module in its private scope. */ () => {
   'use strict';
 
+  /** Resolve the API base URL used by this module’s requests. */
   function apiBase() {
     if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       return location.origin;
@@ -12,10 +13,12 @@ const WriterComments = (() => {
     return (typeof location !== 'undefined' ? location.origin : '') || '';
   }
 
+  /** Compute token. */
   function token() {
     try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; }
   }
 
+  /** Compute req. Returns data. Performs a network request. */
   async function req(method, path, body) {
     const headers = { Authorization: 'Bearer ' + token() };
     const opts = { method: method, headers: headers };
@@ -24,7 +27,7 @@ const WriterComments = (() => {
       opts.body = JSON.stringify(body);
     }
     const r = await fetch(apiBase() + path, opts);
-    const data = await r.json().catch(function () { return {}; });
+    const data = await r.json().catch(/** Handle a rejected req operation. */ function () { return {}; });
     if (!r.ok) {
       const err = new Error(data.error || data.message || ('HTTP ' + r.status));
       err.status = r.status;
@@ -34,44 +37,52 @@ const WriterComments = (() => {
     return data;
   }
 
+  /** Compute list. Returns the result of req.then. */
   function list(fileId, opts) {
     opts = opts || {};
     let q = '';
     if (opts.resolved === true) q = '?resolved=true';
     else if (opts.resolved === false) q = '?resolved=false';
-    return req('GET', '/files/' + encodeURIComponent(fileId) + '/comments' + q).then(function (d) {
+    return req('GET', '/files/' + encodeURIComponent(fileId) + '/comments' + q).then(/** Select d.comments or build a result tuple. */ function (d) {
       return d.comments || [];
     });
   }
 
+  /** Create file id and payload. Returns the result of req.then. */
   function create(fileId, payload) {
-    return req('POST', '/files/' + encodeURIComponent(fileId) + '/comments', payload || {}).then(function (d) {
+    return req('POST', '/files/' + encodeURIComponent(fileId) + '/comments', payload || {}).then(/** Select d.comment. */ function (d) {
       return d.comment;
     });
   }
 
+  /** Compute reply. Returns the result of create. */
   function reply(fileId, parentId, content) {
     return create(fileId, { content: content, parent_id: parentId });
   }
 
+  /** Resolve file id and comment id. Returns the result of req. */
   function resolve(fileId, commentId) {
     return req('POST', '/files/' + encodeURIComponent(fileId) + '/comments/' + encodeURIComponent(commentId) + '/resolve');
   }
 
+  /** Compute unresolve. Returns the result of req. */
   function unresolve(fileId, commentId) {
     return req('POST', '/files/' + encodeURIComponent(fileId) + '/comments/' + encodeURIComponent(commentId) + '/unresolve');
   }
 
+  /** Remove file id and comment id. Returns the result of req. */
   function remove(fileId, commentId) {
     return req('DELETE', '/files/' + encodeURIComponent(fileId) + '/comments/' + encodeURIComponent(commentId));
   }
 
+  /** Compute author name. */
   function authorName(comment) {
     const a = comment && comment.author;
     if (!a) return 'Someone';
     return a.name || a.email || 'Someone';
   }
 
+  /** Format when. Returns the result of String. */
   function formatWhen(iso) {
     if (!iso) return '';
     try {
@@ -83,9 +94,10 @@ const WriterComments = (() => {
     }
   }
 
+  /** Block label. */
   function blockLabel(doc, blockId) {
     if (!doc || !blockId) return 'Block';
-    const b = (doc.content || []).find(function (x) { return x && x.id === blockId; });
+    const b = (doc.content || []).find(/** Reuse x and match x.id to block id. */ function (x) { return x && x.id === blockId; });
     if (!b) return 'Missing block';
     if (b.type === 'heading') return (b.text || 'Heading').slice(0, 48);
     if (b.type === 'paragraph' || b.type === 'listItem') return (b.text || 'Paragraph').slice(0, 48);
@@ -103,7 +115,7 @@ const WriterComments = (() => {
   /** Map node_id → array of top-level threads (with replies). */
   function groupByBlock(comments) {
     const map = {};
-    (comments || []).forEach(function (c) {
+    (comments || []).forEach(/** Update map from the current entry. */ function (c) {
       if (!c || !c.node_id) return;
       if (!map[c.node_id]) map[c.node_id] = [];
       map[c.node_id].push(c);
@@ -111,10 +123,12 @@ const WriterComments = (() => {
     return map;
   }
 
+  /** Open count. Returns length from filter. */
   function openCount(comments) {
-    return (comments || []).filter(function (c) { return c && !c.resolved; }).length;
+    return (comments || []).filter(/** Reuse c and exclude c.resolved. */ function (c) { return c && !c.resolved; }).length;
   }
 
+  /** Compute thread preview. Returns the result of stripRangeMeta.slice. */
   function threadPreview(thread) {
     if (!thread) return '';
     return stripRangeMeta(String(thread.content || '')).slice(0, 100);
@@ -129,6 +143,7 @@ const WriterComments = (() => {
     return { from: from, to: to };
   }
 
+  /** Run with range. Returns payload. */
   function withRange(payload, from, to) {
     payload = payload || {};
     if (from != null && to != null && Number(to) > Number(from)) {
@@ -138,10 +153,12 @@ const WriterComments = (() => {
     return payload;
   }
 
+  /** Compute strip range meta. Returns the transformed text. */
   function stripRangeMeta(text) {
     return String(text || '').replace(/^<!--range:\d+:\d+-->\s*/i, '');
   }
 
+  /** Format body html. Returns the transformed text. */
   function formatBodyHtml(text) {
     const raw = stripRangeMeta(text);
     const esc = raw
@@ -151,6 +168,7 @@ const WriterComments = (() => {
     return esc.replace(/@([A-Za-z0-9_.-]{2,32})/g, '<span class="cmt-mention">@$1</span>');
   }
 
+  /** Compute mention names. Returns out. */
   function mentionNames(text) {
     const out = [];
     const re = /@([A-Za-z0-9_.-]{2,32})/g;
@@ -166,10 +184,10 @@ const WriterComments = (() => {
   function decorate(root, byBlock, opts) {
     opts = opts || {};
     if (!root) return;
-    Array.prototype.forEach.call(root.querySelectorAll('.w-cmt-mark'), function (n) { n.remove(); });
-    Object.keys(byBlock || {}).forEach(function (blockId) {
+    Array.prototype.forEach.call(root.querySelectorAll('.w-cmt-mark'), /** Complete Array.prototype.forEach.call; run n.remove. */ function (n) { n.remove(); });
+    Object.keys(byBlock || {}).forEach(/** Update btn.type, btn.className, btn.title from Object.keys. */ function (blockId) {
       const threads = byBlock[blockId] || [];
-      const open = threads.filter(function (t) { return !t.resolved; }).length;
+      const open = threads.filter(/** Exclude t.resolved. */ function (t) { return !t.resolved; }).length;
       const total = threads.length;
       if (!total) return;
       const el = root.querySelector('[data-block="' + blockId + '"]');
@@ -181,7 +199,7 @@ const WriterComments = (() => {
       btn.setAttribute('data-cmt-block', blockId);
       btn.title = open ? (open + ' open comment' + (open === 1 ? '' : 's')) : (total + ' resolved');
       btn.textContent = String(open || total);
-      btn.addEventListener('click', function (e) {
+      btn.addEventListener('click', /** Handle click for btn; run e.preventDefault and e.stopPropagation. */ function (e) {
         e.preventDefault();
         e.stopPropagation();
         if (opts.onOpen) opts.onOpen(blockId, threads);
@@ -193,7 +211,7 @@ const WriterComments = (() => {
   /** Synthetic marks for ranged comments (editor injects like proof hits). */
   function marksForBlock(threads, blockId) {
     const out = [];
-    (threads || []).forEach(function (t) {
+    (threads || []).forEach(/** Apply rangeOf to this entry. */ function (t) {
       if (!t || t.node_id !== blockId || t.resolved) return;
       const r = rangeOf(t);
       if (!r) return;
@@ -204,7 +222,7 @@ const WriterComments = (() => {
 
   /** Flatten threads into the shape HTML / DOCX exporters consume. */
   function forExport(comments) {
-    return (comments || []).filter(function (c) { return c && c.node_id; }).map(function (c) {
+    return (comments || []).filter(/** Reuse c and select c.node id. */ function (c) { return c && c.node_id; }).map(/** Build a result with id, node_id, parent_id, content, resolved, created_at. */ function (c) {
       return {
         id: String(c.id || ''),
         node_id: String(c.node_id),

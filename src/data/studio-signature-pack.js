@@ -1,8 +1,9 @@
 /* Signature campaigns: generated photography plus native, editable artwork. */
 'use strict';
 const {composition,DISPLAY}=require('./studio-art-builder');
-const mask=(w,h,props={})=>Object.assign({coordinateSpace:'layout',width:w,height:h,baseHidden:false,strokes:[],feather:0,density:1,revision:1},props);
-const revealBand=(top,bottom)=>({polygon:true,reveal:true,points:[[0,top],[1,top],[1,bottom],[0,bottom]]});
+const mask=/** Compute mask. Returns a merged object. */ (w,h,props={})=>Object.assign({coordinateSpace:'layout',width:w,height:h,baseHidden:false,strokes:[],feather:0,density:1,revision:1},props);
+const revealBand=/** Compute reveal band. Returns an object containing polygon, reveal, points. */ (top,bottom)=>({polygon:true,reveal:true,points:[[0,top],[1,top],[1,bottom],[0,bottom]]});
+/** Compute rouge. Returns the result of c.finish. */
 function rouge(){
  const c=composition('rouge-silk-after-dark','Rouge / Silk after dark','Retail','product'),{text,shape,photo}=c;
  c.page('Fragrance / Silk after dark',1080,1350,'#eedbd5');
@@ -23,6 +24,7 @@ function rouge(){
  text('LEAVE A LITTLE MYSTERY  →',60,1280,900,45,22,{letterSpacing:3,color:'#591d2b',fontWeight:700,campaignRole:'cta'});
  return c.finish('perfume','Ruby glass, translucent silk and glossy cherries in a blush luxury campaign. A silver cap weaves through live serif typography; bottle monogram, labels, halo and shadows remain editable.',['Luxury still-life compositing','Foreground cap reveal mask','Editable bottle label','Native serif masthead','Soft grounding shadow']);
 }
+/** Compute muse. Returns the result of c.finish. */
 function muse(){
  const c=composition('muse-cobalt-couture','Muse / Cobalt couture','Posters','event'),{text,shape,photo}=c;
  c.page('Couture / A study in bold',1080,1350,'#e9edce');
@@ -40,6 +42,7 @@ function muse(){
  text('04',935,1270,85,65,43,{fontFamily:'Georgia, serif',align:'right'});
  return c.finish('fashion','Sculptural cobalt satin against pale citron. An editorial masthead sits behind the model while the flowing garment occupies its own photographic layer; all copy, reveal bands and rules are editable.',['Couture photographic compositing','Interwoven masthead','Feathered reveal mask','Contrasting editorial typography','Layered garment silhouette']);
 }
+/** Compute stack. Returns the result of c.finish. */
 function stack(){
  const c=composition('stack-double-trouble','Stack / Double trouble','Retail','product'),{text,shape,photo}=c;
  c.page('Kitchen / Double trouble',1080,1350,'#45190d');
@@ -57,6 +60,7 @@ function stack(){
  text('HOT / 02',850,1288,170,42,20,{color:'#ffe7b2',align:'right'});
  return c.finish('burger','A cinematic double-smash launch with fresh generated food photography, molten cheese detail, an editable golden halo and a rotated native price badge. Oversized type meets an edge-to-edge hero.',['Photographic food campaign','Foreground headline overlap','Editable price badge','Layered warm lighting','Native typography and gradients']);
 }
+/** Compute frequency. Returns the result of c.finish. */
 function frequency(){
  const c=composition('frequency-silver-silence','Frequency / Silver silence','Retail','product'),{text,shape,photo}=c;
  c.page('Audio / Silver silence',1080,1350,'#151c2f');
@@ -73,8 +77,8 @@ function frequency(){
  text('FIND YOUR FREQUENCY  →',60,1288,900,42,22,{color:'#9ac8ff',fontWeight:700,letterSpacing:3,campaignRole:'cta'});
  return c.finish('headphones','Satin silver and midnight blue in a sculptural audio campaign. Editable sound-orbit vectors pass behind and in front of the floating product, with a soft lighting halo and live display typography.',['Foreground/background vector orbit','Floating product composition','Editable rim-light halo','Soft product shadow','Premium audio campaign']);
 }
-module.exports=[rouge(),muse(),stack(),frequency()].map((t,i)=>{
+module.exports=[rouge(),muse(),stack(),frequency()].map(/** Reuse t. */ (t,i)=>{
  t.sort_order=30+i;t.content.document.artDirection.collection='Photo Art / Volume 04 / Signature campaigns';
- t.content.document.pages.forEach(p=>p.blocks.filter(b=>b.assetCredit).forEach(b=>b.assetCredit.meta.collection='Photo Art / Volume 04 / Signature campaigns'));
+ t.content.document.pages.forEach(/** Visit each entry while preparing studio signature pack. */ p=>p.blocks.filter(/** Select b.asset credit. */ b=>b.assetCredit).forEach(/** Update b.assetCredit.meta.collection from p.blocks.filter. */ b=>b.assetCredit.meta.collection='Photo Art / Volume 04 / Signature campaigns'));
  return t;
 });

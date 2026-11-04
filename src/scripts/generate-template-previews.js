@@ -18,21 +18,24 @@ const TMP_DIR = path.join(PREVIEW_DIR, '.tmp');
 const WIDTH = 1280;
 const HEIGHT = 800;
 
+/** Compute slug from preview url. */
 function slugFromPreviewUrl(url) {
   const base = path.basename(String(url || ''), path.extname(String(url || '')));
   return base || 'template';
 }
 
+/** Compute home html. Returns the value selected by the condition. */
 function homeHtml(tpl) {
   let code = tpl.code;
   if (typeof code === 'string') {
     try { code = JSON.parse(code); } catch (_) { return null; }
   }
   if (!code || !Array.isArray(code.pages) || !code.pages.length) return null;
-  const home = code.pages.find(p => p.slug === 'home' || /^home$/i.test(p.name)) || code.pages[0];
+  const home = code.pages.find(/** Check p.slug against home or test the text against this pattern. */ p => p.slug === 'home' || /^home$/i.test(p.name)) || code.pages[0];
   return home && home.html ? home.html : null;
 }
 
+/** Capture the supplied value. Returns results. Accesses database state and accesses filesystem data. */
 async function capture() {
   let chromium;
   try {
@@ -49,7 +52,7 @@ async function capture() {
   const browser = await chromium.launch({
     headless: true,
     channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge',
-  }).catch(async () => {
+  }).catch(/** Handle a rejected capture operation; run chromium.launch. */ async () => {
     try {
       return await chromium.launch({ headless: true, channel: 'chrome' });
     } catch (_) {
@@ -80,12 +83,12 @@ async function capture() {
       await page.goto('file:///' + tmpHtml.replace(/\\/g, '/'), { waitUntil: 'domcontentloaded', timeout: 60000 });
       // Wait for fonts + remote stock photos (best-effort)
       await page.waitForTimeout(1200);
-      await page.evaluate(async () => {
+      await page.evaluate(/** Complete page.evaluate; run Promise.all. */ async () => {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         const imgs = [...document.images];
-        await Promise.all(imgs.map(img => {
+        await Promise.all(imgs.map(/** Create a new Promise. */ img => {
           if (img.complete) return Promise.resolve();
-          return new Promise(resolve => {
+          return new Promise(/** Connect completion and rejection for the capture promise. */ resolve => {
             img.addEventListener('load', resolve, { once: true });
             img.addEventListener('error', resolve, { once: true });
             setTimeout(resolve, 4000);
@@ -137,7 +140,7 @@ async function capture() {
   return results;
 }
 
-capture().catch(err => {
+capture().catch(/** Handle a rejected generate template previews operation; run process.exit. */ err => {
   console.error(err);
   process.exit(1);
 });

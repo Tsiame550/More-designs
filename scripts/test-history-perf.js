@@ -12,15 +12,16 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 
+/** Load state. Returns state from sandbox. Accesses filesystem data. */
 function loadState() {
   const code = fs.readFileSync(path.join(root, 'js/state.js'), 'utf8');
   const sandbox = {
     console,
-    performance: { now: () => Date.now() },
+    performance: { now: /** Read the current time for test history perf. Returns the result of Date.now. */ () => Date.now() },
     setTimeout,
     clearTimeout,
     window: {},
-    document: { readyState: 'complete', addEventListener() {} },
+    document: { readyState: 'complete', /** Add event listener. */ addEventListener() {} },
   };
   sandbox.window = sandbox;
   vm.runInNewContext(code + '\nthis.State = State;', sandbox);
@@ -82,7 +83,7 @@ assert.strictEqual(State.elementCount(), Object.keys(State.peekElements()).lengt
 
 console.log('5) subscribe alias wires elements listeners…');
 let fired = 0;
-State.subscribe('elements', () => { fired += 1; });
+State.subscribe('elements', /** Complete State.subscribe. */ () => { fired += 1; });
 State.addElement({ type: 'rect', x: 1, y: 1, width: 10, height: 10 });
 assert.ok(fired >= 1, 'subscribe fires');
 

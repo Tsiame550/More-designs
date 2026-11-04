@@ -31,18 +31,20 @@ const L = LoadingUI;
 if (!AP.requireAuth()) throw 0;
 AP.renderSidebar('components');
 LoadingUI.show(document.getElementById('lib-list'), L.listRows(4, true));
+/** Load the supplied value. */
 async function load() {
   try {
     const r = await AP.api('/library');
     const items = r.items || [];
     const el = document.getElementById('lib-list');
     if (!items.length) { el.innerHTML = '<div class="empty-state"><h3>No components yet</h3><p>Save components from the editor or add one here.</p></div>'; return; }
-    el.innerHTML = items.map(i => '<div class="trash-row"><div class="trash-meta"><div class="trash-name">' + AP.esc(i.name) + '</div><div class="trash-date">' + AP.esc(i.kind) + ' · ' + AP.formatDate(i.updated_at) + '</div></div><button class="btn btn-danger btn-sm" onclick="delItem(\'' + i.id + '\')">Delete</button></div>').join('');
+    el.innerHTML = items.map(/** Complete items.map; run AP.esc and AP.formatDate. */ i => '<div class="trash-row"><div class="trash-meta"><div class="trash-name">' + AP.esc(i.name) + '</div><div class="trash-date">' + AP.esc(i.kind) + ' · ' + AP.formatDate(i.updated_at) + '</div></div><button class="btn btn-danger btn-sm" onclick="delItem(\'' + i.id + '\')">Delete</button></div>').join('');
   } catch (e) {
     if (e.message && e.message.includes('403')) document.getElementById('plan-notice').style.display = 'block';
     document.getElementById('lib-list').textContent = e.message;
   }
 }
+/** Add item. */
 async function addItem() {
   const name = await MoreDialog.prompt('Component name');
   if (!name) return;
@@ -51,6 +53,7 @@ async function addItem() {
     AP.toast('Saved'); load();
   } catch (e) { AP.toast(e.message); }
 }
+/** Compute del item. */
 async function delItem(id) {
   if (!await MoreDialog.confirm('Delete this item?')) return;
   await AP.api('/library/' + id, 'DELETE'); load();

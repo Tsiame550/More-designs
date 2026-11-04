@@ -1,12 +1,12 @@
 /**
  * writer/qr.js — Byte-mode QR (ECC M, versions 1 to 8). No network.
  */
-const WriterQR = (() => {
+const WriterQR = (/** Initialize the qr module in its private scope. */ () => {
   'use strict';
 
   const EXP = new Array(512);
   const LOG = new Array(256);
-  (function () {
+  (/** Initialize the qr module in its private scope. */ function () {
     let x = 1;
     for (let i = 0; i < 255; i++) {
       EXP[i] = x;
@@ -17,6 +17,7 @@ const WriterQR = (() => {
     for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
   })();
 
+  /** Compute mul. Returns from EXP. */
   function mul(a, b) {
     if (!a || !b) return 0;
     return EXP[LOG[a] + LOG[b]];
@@ -37,6 +38,7 @@ const WriterQR = (() => {
     [6, 24, 42],
   ];
 
+  /** Compute rs poly. Returns poly. */
   function rsPoly(ec) {
     let poly = [1];
     for (let i = 0; i < ec; i++) {
@@ -50,6 +52,7 @@ const WriterQR = (() => {
     return poly;
   }
 
+  /** Compute rs encode. Returns the result of out.slice. */
   function rsEncode(data, ec) {
     const poly = rsPoly(ec);
     const out = data.slice().concat(new Array(ec).fill(0));
@@ -61,10 +64,12 @@ const WriterQR = (() => {
     return out.slice(data.length);
   }
 
+  /** Compute bits push. */
   function bitsPush(arr, val, n) {
     for (let i = n - 1; i >= 0; i--) arr.push((val >> i) & 1);
   }
 
+  /** Choose version. */
   function chooseVersion(len) {
     for (let v = 1; v <= 8; v++) {
       const cap = DATA[v] - 2;
@@ -74,6 +79,7 @@ const WriterQR = (() => {
     return 8;
   }
 
+  /** Encode data. Returns interleaved. */
   function encodeData(text, version) {
     const bytes = [];
     for (let i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i) & 255);
@@ -81,7 +87,7 @@ const WriterQR = (() => {
     const bits = [];
     bitsPush(bits, 0x4, 4);
     bitsPush(bits, bytes.length, version >= 10 ? 16 : 8);
-    bytes.forEach(function (b) { bitsPush(bits, b, 8); });
+    bytes.forEach(/** Apply bitsPush to this entry. */ function (b) { bitsPush(bits, b, 8); });
     bitsPush(bits, 0, 4);
     while (bits.length % 8) bits.push(0);
     const data = [];
@@ -110,19 +116,22 @@ const WriterQR = (() => {
       blocks.push({ data: chunk, ecc: rsEncode(chunk, ec) });
     }
     const interleaved = [];
-    const maxD = Math.max.apply(null, blocks.map(function (b) { return b.data.length; }));
+    const maxD = Math.max.apply(null, blocks.map(/** Select b.data.length. */ function (b) { return b.data.length; }));
     for (let i = 0; i < maxD; i++) {
-      blocks.forEach(function (b) { if (i < b.data.length) interleaved.push(b.data[i]); });
+      blocks.forEach(/** Collect this entry in interleaved. */ function (b) { if (i < b.data.length) interleaved.push(b.data[i]); });
     }
     for (let i = 0; i < ec; i++) {
-      blocks.forEach(function (b) { interleaved.push(b.ecc[i]); });
+      blocks.forEach(/** Collect this entry in interleaved. */ function (b) { interleaved.push(b.ecc[i]); });
     }
     return interleaved;
   }
 
+  /** Compute size of. */
   function sizeOf(v) { return 21 + 4 * (v - 1); }
 
+  /** Compute place finders. */
   function placeFinders(mod, size) {
+    /** Compute finder. */
     function finder(x, y) {
       for (let r = -1; r <= 7; r++) {
         for (let c = -1; c <= 7; c++) {
@@ -141,6 +150,7 @@ const WriterQR = (() => {
     finder(0, size - 7);
   }
 
+  /** Compute place timing. */
   function placeTiming(mod, size) {
     for (let i = 8; i < size - 8; i++) {
       mod[6][i] = i % 2 ? 0 : 1;
@@ -148,6 +158,7 @@ const WriterQR = (() => {
     }
   }
 
+  /** Compute place align. */
   function placeAlign(mod, version) {
     const pos = ALIGN[version];
     for (let i = 0; i < pos.length; i++) {
@@ -165,12 +176,14 @@ const WriterQR = (() => {
     }
   }
 
+  /** Compute reserved. Returns r. */
   function reserved(size, version) {
     const r = [];
     for (let y = 0; y < size; y++) {
       r[y] = [];
       for (let x = 0; x < size; x++) r[y][x] = false;
     }
+    /** Mark x0 and y0 and w and h. */
     function mark(x0, y0, w, h) {
       for (let y = y0; y < y0 + h; y++) {
         for (let x = x0; x < x0 + w; x++) {
@@ -183,8 +196,8 @@ const WriterQR = (() => {
     mark(0, size - 8, 9, 8);
     mark(6, 0, 1, size);
     mark(0, 6, size, 1);
-    ALIGN[version].forEach(function (ry) {
-      ALIGN[version].forEach(function (cx) {
+    ALIGN[version].forEach(/** Visit each entry while preparing reserved. */ function (ry) {
+      ALIGN[version].forEach(/** Apply mark to this entry. */ function (cx) {
         if ((ry < 10 && cx < 10) || (ry < 10 && cx > size - 11) || (ry > size - 11 && cx < 10)) return;
         mark(cx - 2, ry - 2, 5, 5);
       });
@@ -196,6 +209,7 @@ const WriterQR = (() => {
     return r;
   }
 
+  /** Compute mask fn. */
   function maskFn(id, x, y) {
     switch (id) {
       case 0: return (x + y) % 2 === 0;
@@ -209,10 +223,11 @@ const WriterQR = (() => {
     }
   }
 
+  /** Compute place data. */
   function placeData(mod, res, bytes) {
     const size = mod.length;
     const bits = [];
-    bytes.forEach(function (b) {
+    bytes.forEach(/** Collect this entry in bits. */ function (b) {
       for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1);
     });
     let bi = 0;
@@ -233,9 +248,10 @@ const WriterQR = (() => {
     }
   }
 
+  /** Apply mask. Returns out. */
   function applyMask(mod, res, id) {
     const size = mod.length;
-    const out = mod.map(function (row) { return row.slice(); });
+    const out = mod.map(/** Select a bounded part of row. */ function (row) { return row.slice(); });
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         if (!res[y][x] && maskFn(id, x, y)) out[y][x] ^= 1;
@@ -244,6 +260,7 @@ const WriterQR = (() => {
     return out;
   }
 
+  /** Format bits. */
   function formatBits(mask) {
     const data = (0x00 << 3) | mask;
     let bits = data << 10;
@@ -254,6 +271,7 @@ const WriterQR = (() => {
     return (data << 10 | bits) ^ 0x5412;
   }
 
+  /** Draw format. */
   function drawFormat(mod, mask) {
     const bits = formatBits(mask);
     const size = mod.length;
@@ -269,6 +287,7 @@ const WriterQR = (() => {
     mod[size - 8][8] = 1;
   }
 
+  /** Compute score. Returns s. */
   function score(mod) {
     const n = mod.length;
     let s = 0;
@@ -296,6 +315,7 @@ const WriterQR = (() => {
     return s;
   }
 
+  /** Compute matrix. Returns an object containing modules, version, size, text. */
   function matrix(text) {
     const payload = String(text || '').slice(0, 140);
     const version = chooseVersion(payload.length);
@@ -325,6 +345,7 @@ const WriterQR = (() => {
     return { modules: best, version: version, size: size, text: payload };
   }
 
+  /** Convert to svg. Returns an object containing svg, version, size. */
   function toSvg(text, px) {
     const m = matrix(text);
     px = px || 120;

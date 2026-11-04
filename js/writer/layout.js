@@ -7,7 +7,7 @@
  *
  * Uses canvas text metrics when available; accepts measured DOM heights.
  */
-const WriterLayout = (() => {
+const WriterLayout = (/** Initialize the layout module in its private scope. */ () => {
   'use strict';
 
   const DEFAULT_MARGINS = { top: 96, right: 96, bottom: 96, left: 96 };
@@ -15,6 +15,7 @@ const WriterLayout = (() => {
   const COLUMN_GAP = 28;
   const MIN_LINES = 2; // widow / orphan floor
 
+  /** Compute style metrics. Returns an object containing fontSize, lineHeight, spaceAfter, fontWeight, fontFamily. */
   function styleMetrics(doc, block) {
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
     const sid = block.styleId || (block.type === 'heading' ? ('h' + (block.level || 1)) : 'normal');
@@ -28,6 +29,7 @@ const WriterLayout = (() => {
     };
   }
 
+  /** Compute canvas ctx. Returns x from canvasCtx. */
   function canvasCtx() {
     if (typeof document === 'undefined') return null;
     if (!canvasCtx._c) {
@@ -37,6 +39,7 @@ const WriterLayout = (() => {
     return canvasCtx._x;
   }
 
+  /** Wrap text. Returns lines. */
   function wrapText(text, fontSize, fontFamily, fontWeight, contentWidth) {
     const words = String(text || '').split(/\s+/).filter(Boolean);
     if (!words.length) return [''];
@@ -46,7 +49,7 @@ const WriterLayout = (() => {
       const chars = Math.max(1, Math.floor((Number(contentWidth) || 1) / Math.max(avg, 6)));
       const lines = [];
       let cur = '';
-      words.forEach(function (w) {
+      words.forEach(/** Update cur from words. */ function (w) {
         const next = cur ? cur + ' ' + w : w;
         if (next.length > chars && cur) {
           lines.push(cur);
@@ -59,7 +62,7 @@ const WriterLayout = (() => {
     ctx.font = (fontWeight >= 600 ? '600 ' : '400 ') + fontSize + 'px ' + (fontFamily || 'Calibri, sans-serif');
     const lines = [];
     let line = '';
-    words.forEach(function (w) {
+    words.forEach(/** Update line from words. */ function (w) {
       const next = line ? line + ' ' + w : w;
       if (ctx.measureText(next).width > contentWidth && line) {
         lines.push(line);
@@ -70,10 +73,12 @@ const WriterLayout = (() => {
     return lines;
   }
 
+  /** Wrap line count. Returns length from wrapText. */
   function wrapLineCount(text, fontSize, fontFamily, fontWeight, contentWidth) {
     return wrapText(text, fontSize, fontFamily, fontWeight, contentWidth).length;
   }
 
+  /** Compute line count. Returns the result of wrapLineCount. */
   function lineCount(doc, block, contentWidth) {
     if (!block || typeof block.text !== 'string') return 1;
     const m = styleMetrics(doc, block);
@@ -81,6 +86,7 @@ const WriterLayout = (() => {
     return wrapLineCount(block.text || ' ', px, m.fontFamily, m.fontWeight, contentWidth);
   }
 
+  /** Estimate height. */
   function estimateHeight(doc, block, contentWidth, measured) {
     if (!block) return 0;
     if (measured && measured[block.id] != null) {
@@ -120,6 +126,7 @@ const WriterLayout = (() => {
     return lines * px * m.lineHeight + m.spaceAfter;
   }
 
+  /** Compute section at. */
   function sectionAt(doc, index) {
     if (typeof WriterSections !== 'undefined' && WriterSections.sectionIndexAtContent) {
       const i = WriterSections.sectionIndexAtContent(doc, index);
@@ -128,6 +135,7 @@ const WriterLayout = (() => {
     return (doc.sections || [])[0] || {};
   }
 
+  /** Compute chrome heights for. Returns an object containing header, footer. */
   function chromeHeightsFor(sec) {
     sec = sec || {};
     const headerOn = !!(sec.header && sec.header.enabled === true);
@@ -135,6 +143,7 @@ const WriterLayout = (() => {
     return { header: headerOn ? CHROME_H : 0, footer: footerOn ? CHROME_H : 0 };
   }
 
+  /** Compute chrome heights. Returns the result of chromeHeightsFor. */
   function chromeHeights(doc) {
     return chromeHeightsFor((doc.sections || [])[0]);
   }
@@ -166,23 +175,28 @@ const WriterLayout = (() => {
     };
   }
 
+  /** Compute column width. */
   function columnWidth(geo, cols) {
     const n = Math.max(1, cols || 1);
     return (geo.contentWidth - COLUMN_GAP * (n - 1)) / n;
   }
 
+  /** Check whether heading. */
   function isHeading(b) {
     return !!(b && b.type === 'heading');
   }
 
+  /** Check whether break. */
   function isBreak(b) {
     return !!(b && (b.type === 'pageBreak' || b.type === 'sectionBreak'));
   }
 
+  /** Check whether object. */
   function isObject(b) {
     return !!(b && (b.type === 'figure' || b.type === 'table' || b.type === 'chart'));
   }
 
+  /** Check whether like caption. */
   function looksLikeCaption(b) {
     return !!(b && b.type === 'paragraph' && /^(figure|table|chart|source|note)\b/i.test(String(b.text || '')));
   }
@@ -207,6 +221,7 @@ const WriterLayout = (() => {
     return isObject(prev) && looksLikeCaption(block);
   }
 
+  /** Compute paginate. Returns an object containing pages, pageWidth, pageHeight, margins, chrome, contentWidth. */
   function paginate(doc, opts) {
     opts = opts || {};
     const measured = opts.heights || null;
@@ -220,12 +235,14 @@ const WriterLayout = (() => {
     let usable = geo.usable;
     let nextOpener = null;
 
+    /** Compute usable for. Returns the result of Math.max. */
     function usableFor(index) {
       const sec = sectionAt(doc, index);
       const ch = chromeHeightsFor(sec);
       return Math.max(120, geo.pageHeight - geo.margins.top - geo.margins.bottom - ch.header - ch.footer);
     }
 
+    /** Flush closer id. */
     function flush(closerId) {
       pages.push({
         blockIds: ids.slice(),
@@ -241,6 +258,7 @@ const WriterLayout = (() => {
     }
 
     const heights = new Array(blocks.length);
+    /** Compute h. Returns i from heights. */
     function h(i) {
       if (heights[i] == null) {
         heights[i] = estimateHeight(doc, blocks[i], columnWidth(geo, colCount), measured);
@@ -343,8 +361,9 @@ const WriterLayout = (() => {
     };
   }
 
+  /** Compute pages signature. Returns the result of map.join. */
   function pagesSignature(layout) {
-    return (layout.pages || []).map(function (p) {
+    return (layout.pages || []).map(/** Compute join. */ function (p) {
       return (p.blockIds || []).join(',');
     }).join('|');
   }
@@ -361,7 +380,7 @@ const WriterLayout = (() => {
       if (!page || page.openerBreakId || page.createdByBreakId) continue;
       const first = (page.blockIds || [])[0];
       if (!first) continue;
-      const idx = content.findIndex(function (b) { return b && b.id === first; });
+      const idx = content.findIndex(/** Reuse b and match b.id to first. */ function (b) { return b && b.id === first; });
       if (idx <= 0) continue;
       const prev = content[idx - 1];
       if (prev && (prev.type === 'pageBreak' || prev.type === 'sectionBreak')) continue;
@@ -387,18 +406,18 @@ const WriterLayout = (() => {
     const anchor = (page.blockIds && page.blockIds.length)
       ? page.blockIds[page.blockIds.length - 1]
       : (page.createdByBreakId || page.closerBreakId || page.openerBreakId || null);
-    const anchorBlock = anchor && (doc.content || []).find(function (b) { return b && b.id === anchor; });
+    const anchorBlock = anchor && (doc.content || []).find(/** Reuse b and match b.id to anchor. */ function (b) { return b && b.id === anchor; });
     const blank = anchorBlock && (!page.blockIds || !page.blockIds.length) && anchorBlock.type === 'pageBreak';
     if (!anchor) {
       doc.content.push(br, para);
     } else if (blank) {
-      const anchorIdx = doc.content.findIndex(function (b) { return b && b.id === anchor; });
+      const anchorIdx = doc.content.findIndex(/** Reuse b and match b.id to anchor. */ function (b) { return b && b.id === anchor; });
       const next = anchorIdx >= 0 ? doc.content[anchorIdx + 1] : null;
       WriterModel.insertAfter(doc, anchor, para);
       const follows = next && next.type !== 'pageBreak' && next.type !== 'sectionBreak';
       if (follows) WriterModel.insertAfter(doc, para.id, WriterModel.pageBreakBlock());
     } else {
-      const anchorIdx = doc.content.findIndex(function (b) { return b && b.id === anchor; });
+      const anchorIdx = doc.content.findIndex(/** Reuse b and match b.id to anchor. */ function (b) { return b && b.id === anchor; });
       const next = anchorIdx >= 0 ? doc.content[anchorIdx + 1] : null;
       WriterModel.insertAfter(doc, anchor, br);
       WriterModel.insertAfter(doc, br.id, para);
@@ -425,11 +444,11 @@ const WriterLayout = (() => {
     const ids = pageRemovalIds(layout, pageIndex);
     if (!ids || !ids.length) return null;
     const idSet = {};
-    ids.forEach(function (id) { idSet[id] = 1; });
+    ids.forEach(/** Update idSet.id from ids. */ function (id) { idSet[id] = 1; });
     const removed = [];
     let insertBeforeId = null;
     let seen = false;
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Update seen, insertBeforeId from the current entry. */ function (b) {
       if (!b) return;
       if (idSet[b.id]) {
         seen = true;
@@ -438,25 +457,26 @@ const WriterLayout = (() => {
       }
       if (seen && !insertBeforeId) insertBeforeId = b.id;
     });
-    ids.forEach(function (id) { WriterModel.removeBlock(doc, id); });
+    ids.forEach(/** Apply WriterModel.removeBlock to this entry. */ function (id) { WriterModel.removeBlock(doc, id); });
     return { removed: removed, insertBeforeId: insertBeforeId, pageIndex: pageIndex };
   }
 
+  /** Restore sheet. */
   function restoreSheet(doc, item) {
     if (!doc || !item || !item.removed || !item.removed.length) return false;
-    const blocks = item.removed.map(function (b) {
+    const blocks = item.removed.map(/** Reuse copy. */ function (b) {
       const copy = JSON.parse(JSON.stringify(b));
-      const clash = (doc.content || []).some(function (x) { return x && x.id === copy.id; });
+      const clash = (doc.content || []).some(/** Reuse x and match x.id to copy.id. */ function (x) { return x && x.id === copy.id; });
       if (clash && WriterModel.uid) copy.id = WriterModel.uid(copy.type === 'pageBreak' ? 'brk' : 'blk');
       return copy;
     });
     const idx = item.insertBeforeId
-      ? (doc.content || []).findIndex(function (b) { return b && b.id === item.insertBeforeId; })
+      ? (doc.content || []).findIndex(/** Reuse b and match b.id to item.insert before id. */ function (b) { return b && b.id === item.insertBeforeId; })
       : -1;
     if (idx >= 0) {
-      blocks.forEach(function (b, k) { doc.content.splice(idx + k, 0, b); });
+      blocks.forEach(/** Apply doc.content.splice to this entry. */ function (b, k) { doc.content.splice(idx + k, 0, b); });
     } else {
-      blocks.forEach(function (b) { doc.content.push(b); });
+      blocks.forEach(/** Collect this entry in doc.content. */ function (b) { doc.content.push(b); });
     }
     return true;
   }
@@ -480,12 +500,13 @@ const WriterLayout = (() => {
   /** Map blockId → page index (0-based). */
   function pageIndexMap(layout) {
     const map = {};
-    (layout.pages || []).forEach(function (p, i) {
-      (p.blockIds || []).forEach(function (id) { map[id] = i; });
+    (layout.pages || []).forEach(/** Apply forEach to this entry. */ function (p, i) {
+      (p.blockIds || []).forEach(/** Update map.id from the current entry. */ function (id) { map[id] = i; });
     });
     return map;
   }
 
+  /** Compute page of. Returns the value selected by the condition. */
   function pageOf(doc, blockId, layout) {
     const lay = layout || paginate(doc);
     const map = pageIndexMap(lay);
@@ -513,7 +534,7 @@ const WriterLayout = (() => {
   function pagesForBlocks(layout, blockIds) {
     const map = pageIndexMap(layout);
     const out = [];
-    (blockIds || []).forEach(function (id) {
+    (blockIds || []).forEach(/** Apply out.indexOf to this entry. */ function (id) {
       const i = map[id];
       if (i == null) return;
       if (out.indexOf(i) < 0) out.push(i);

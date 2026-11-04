@@ -7,7 +7,7 @@
  * Requires: MartinezClipping global (js/vendor/martinez-bundle.js)
  */
 
-const Geometry = (function () {
+const Geometry = (/** Initialize the geometry module in its private scope. */ function () {
   'use strict';
 
   const BOOLEAN_TYPES = new Set(['rect', 'ellipse', 'pen', 'svg', 'polygon', 'star', 'frame']);
@@ -19,8 +19,9 @@ const Geometry = (function () {
   const SIMPLIFY_DIAG_RATIO = 0.004;
   const SIMPLIFY_MIN_TOL = 0.35;
 
-  const _clip = () => globalThis.MartinezClipping;
+  const _clip = /** Compute clip. Returns martinez clipping from globalThis. */ () => globalThis.MartinezClipping;
 
+  /** Close ring. Returns points. */
   function _closeRing(points) {
     if (!points.length) return points;
     const first = points[0];
@@ -31,6 +32,7 @@ const Geometry = (function () {
     return points;
   }
 
+  /** Compute perp dist sq. */
   function _perpDistSq(p, a, b) {
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
@@ -67,6 +69,7 @@ const Geometry = (function () {
     return [points[0], points[end]];
   }
 
+  /** Compute simplify ring. Returns the result of _closeRing. */
   function _simplifyRing(ring, tolerance) {
     if (!ring || ring.length < 4) return ring;
     let open = ring.slice();
@@ -80,30 +83,35 @@ const Geometry = (function () {
     return _closeRing(simplified);
   }
 
+  /** Compute simplify tolerance for bounds. Returns the result of Math.max. */
   function simplifyToleranceForBounds(bounds) {
     if (!bounds) return SIMPLIFY_MIN_TOL;
     const diag = Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
     return Math.max(SIMPLIFY_MIN_TOL, diag * SIMPLIFY_DIAG_RATIO);
   }
 
+  /** Compute simplify multipolygon. Returns a derived array. */
   function simplifyMultipolygon(multipoly, tolerance) {
     if (!multipoly || !multipoly.length) return multipoly;
     const tol = tolerance != null ? tolerance : SIMPLIFY_MIN_TOL;
-    return multipoly.map(poly => poly.map(ring => _simplifyRing(ring, tol)));
+    return multipoly.map(/** Transform the collection into result values. */ poly => poly.map(/** Compute simplify ring. */ ring => _simplifyRing(ring, tol)));
   }
 
+  /** Compute multipolygon has holes. */
   function multipolygonHasHoles(multipoly) {
-    return !!(multipoly && multipoly.some(poly => poly.length > 1));
+    return !!(multipoly && multipoly.some(/** Check poly.length against 1. */ poly => poly.length > 1));
   }
 
+  /** Compute pen needs even odd. Returns the result of multipolygonHasHoles. */
   function penNeedsEvenOdd(el) {
     if (!el) return false;
     if (el.penEvenOdd) return true;
-    if (el.points && el.points.some(p => p.moveTo)) return true;
+    if (el.points && el.points.some(/** Select p.move to. */ p => p.moveTo)) return true;
     const mp = elementToPaths(el);
     return multipolygonHasHoles(mp);
   }
 
+  /** Map local. Returns an array. */
   function _mapLocal(el, lx, ly) {
     const x = el.x + lx;
     const y = el.y + ly;
@@ -127,6 +135,7 @@ const Geometry = (function () {
     return [cx + dx, cy + dy];
   }
 
+  /** Compute rect ring. Returns the result of _closeRing. */
   function _rectRing(el) {
     const w = el.width || 0;
     const h = el.height || 0;
@@ -149,7 +158,7 @@ const Geometry = (function () {
       { cx: r,     cy: h - r, a0: Math.PI * 0.5, a1: Math.PI },
     ];
 
-    corners.forEach((c, i) => {
+    corners.forEach(/** Update s from corners. */ (c, i) => {
       const steps = ARC_SEGMENTS;
       for (let s = 0; s <= steps; s++) {
         if (s === 0 && i > 0) continue;
@@ -161,6 +170,7 @@ const Geometry = (function () {
     return _closeRing(pts);
   }
 
+  /** Compute ellipse ring. Returns the result of _closeRing. */
   function _ellipseRing(el) {
     const w = el.width || 0;
     const h = el.height || 0;
@@ -176,6 +186,7 @@ const Geometry = (function () {
     return _closeRing(pts);
   }
 
+  /** Compute polygon ring. Returns the result of _closeRing. */
   function _polygonRing(el) {
     const w = el.width || 0;
     const h = el.height || 0;
@@ -206,6 +217,7 @@ const Geometry = (function () {
     return _closeRing(pts);
   }
 
+  /** Compute bezier point. Returns an array. */
   function _bezierPoint(p0, p1, p2, p3, t) {
     const u = 1 - t;
     return [
@@ -214,9 +226,10 @@ const Geometry = (function () {
     ];
   }
 
+  /** Compute sample pen subpath local. Returns pts. */
   function _samplePenSubpathLocal(points) {
     const pts = [];
-    points.forEach((p, i) => {
+    points.forEach(/** Update s from points. */ (p, i) => {
       if (i === 0) {
         pts.push([p.x, p.y]);
         return;
@@ -245,12 +258,13 @@ const Geometry = (function () {
     return pts;
   }
 
+  /** Compute pen rings. Returns the value selected by the condition. */
   function _penRings(el) {
     if (!el.points || el.points.length < 2 || !el.penClosed) return null;
     const subpaths = [];
     let current = [];
 
-    el.points.forEach(p => {
+    el.points.forEach(/** Update current from el.points. */ p => {
       if (p.moveTo && current.length) {
         subpaths.push(current);
         current = [];
@@ -260,23 +274,24 @@ const Geometry = (function () {
     if (current.length) subpaths.push(current);
 
     const rings = subpaths
-      .map(pts => _closeRing(_samplePenSubpathLocal(pts).map(([lx, ly]) => _mapLocal(el, lx, ly))))
-      .filter(ring => ring.length >= 3);
+      .map(/** Close ring. */ pts => _closeRing(_samplePenSubpathLocal(pts).map(/** Map local. */ ([lx, ly]) => _mapLocal(el, lx, ly))))
+      .filter(/** Check ring.length against 3. */ ring => ring.length >= 3);
     return rings.length ? rings : null;
   }
 
+  /** Compute pen to multipolygon. Returns a derived array. */
   function _penToMultipolygon(el) {
     const rings = _penRings(el);
     if (!rings) return null;
     if (el.penEvenOdd) return [rings];
-    return rings.map(ring => [ring]);
+    return rings.map(/** Build a result tuple. */ ring => [ring]);
   }
 
   /** Build SVG path `d` for a pen element (supports compound paths via point.moveTo). */
   function buildPenPathD(points, penClosed, penEvenOdd) {
     if (!points || points.length < 2) return '';
     let d = '';
-    points.forEach((p, i) => {
+    points.forEach(/** Update d from points. */ (p, i) => {
       if (i === 0 || p.moveTo) {
         if (i > 0 && penClosed) d += ' Z';
         d += `${i === 0 ? 'M' : ' M'}${p.x},${p.y}`;
@@ -297,6 +312,7 @@ const Geometry = (function () {
     return d;
   }
 
+  /** Compute path d to rings. Returns the value selected by the condition. */
   function _pathDToRings(d, vb, scaleX, scaleY, el) {
     if (!d || /[CQTAcqta]/.test(d)) return null;
     const vb0 = vb[0] || 0;
@@ -305,7 +321,7 @@ const Geometry = (function () {
     let current = [];
     const parts = d.trim().split(/(?=[MLZ])/i);
 
-    const _pushVerts = (nums, closeBefore) => {
+    const _pushVerts = /** Push verts. */ (nums, closeBefore) => {
       for (let i = 0; i + 1 < nums.length; i += 2) {
         if (i > 0 && closeBefore) closeBefore = false;
         if (i === 0 && closeBefore && current.length >= 3) {
@@ -316,14 +332,14 @@ const Geometry = (function () {
       }
     };
 
-    parts.forEach(part => {
+    parts.forEach(/** Update current from parts. */ part => {
       const cmd = part[0]?.toUpperCase();
       if (cmd === 'Z') {
         if (current.length >= 3) rings.push(_closeRing(current));
         current = [];
         return;
       }
-      const nums = part.slice(1).trim().split(/[\s,]+/).map(Number).filter(n => !Number.isNaN(n));
+      const nums = part.slice(1).trim().split(/[\s,]+/).map(Number).filter(/** Exclude number.is na n. */ n => !Number.isNaN(n));
       if (cmd === 'M') _pushVerts(nums, true);
       else if (cmd === 'L') _pushVerts(nums, false);
     });
@@ -331,12 +347,14 @@ const Geometry = (function () {
     return rings.length ? rings : null;
   }
 
+  /** Parse simple path d ring. Returns from rings. */
   function _parseSimplePathDRing(d, vb, scaleX, scaleY, el) {
     const rings = _pathDToRings(d, vb, scaleX, scaleY, el);
     if (!rings || rings.length !== 1) return null;
     return rings[0];
   }
 
+  /** Compute rings from path d. */
   function _ringsFromPathD(d, vb, scaleX, scaleY, el) {
     const parsed = _pathDToRings(d, vb, scaleX, scaleY, el);
     if (parsed) return parsed;
@@ -360,6 +378,7 @@ const Geometry = (function () {
     }
   }
 
+  /** Compute svg to multipolygon. */
   function _svgToMultipolygon(el) {
     if (!el.svgContent) return null;
     try {
@@ -371,7 +390,7 @@ const Geometry = (function () {
         const svgEl = doc.querySelector('svg');
         const vbAttr = svgEl?.getAttribute('viewBox');
         if (vbAttr) vb = vbAttr.split(/[\s,]+/).map(Number);
-        doc.querySelectorAll('path').forEach(pathEl => {
+        doc.querySelectorAll('path').forEach(/** Apply pathEl.getAttribute and toLowerCase to this entry. */ pathEl => {
           const d = pathEl.getAttribute('d');
           if (!d) return;
           const rule = (pathEl.getAttribute('fill-rule') || '').toLowerCase();
@@ -397,11 +416,11 @@ const Geometry = (function () {
       const scaleY = (el.height || vbH) / vbH;
       const polygons = [];
 
-      pathEntries.forEach(({ d, evenodd }) => {
+      pathEntries.forEach(/** Apply _ringsFromPathD to this entry. */ ({ d, evenodd }) => {
         const rings = _ringsFromPathD(d, vb, scaleX, scaleY, el);
         if (!rings || !rings.length) return;
         if (evenodd || rings.length > 1) polygons.push(rings);
-        else rings.forEach(ring => polygons.push([ring]));
+        else rings.forEach(/** Collect this entry in polygons. */ ring => polygons.push([ring]));
       });
 
       return polygons.length ? polygons : null;
@@ -436,15 +455,16 @@ const Geometry = (function () {
     }
 
     if (!rings || !rings.length) return null;
-    return rings.map(ring => [ring]);
+    return rings.map(/** Build a result tuple. */ ring => [ring]);
   }
 
+  /** Compute paths bounds. Returns an object containing minX, minY, maxX, maxY. */
   function pathsBounds(multipoly) {
     if (!multipoly || !multipoly.length) return null;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    multipoly.forEach(poly => {
-      poly.forEach(ring => {
-        ring.forEach(([x, y]) => {
+    multipoly.forEach(/** Visit each entry while preparing paths bounds. */ poly => {
+      poly.forEach(/** Visit each entry while preparing paths bounds. */ ring => {
+        ring.forEach(/** Update minX, minY, maxX from ring. */ ([x, y]) => {
           minX = Math.min(minX, x);
           minY = Math.min(minY, y);
           maxX = Math.max(maxX, x);
@@ -456,6 +476,7 @@ const Geometry = (function () {
     return { minX, minY, maxX, maxY };
   }
 
+  /** Normalize multipoly. Returns geo. */
   function _normalizeMultipoly(geo) {
     if (!geo) return null;
     if (!geo.length) return null;
@@ -463,6 +484,7 @@ const Geometry = (function () {
     return geo;
   }
 
+  /** Compute boolean op. Returns the result of clip.xor. */
   function booleanOp(geoA, geoB, operation) {
     const clip = _clip();
     if (!clip) throw new Error('MartinezClipping not loaded');
@@ -502,14 +524,15 @@ const Geometry = (function () {
     return acc;
   }
 
+  /** Compute multipolygon to path d. Returns d. */
   function multipolygonToPathD(multipoly, originX, originY) {
     if (!multipoly || !multipoly.length) return '';
     const ox = originX || 0;
     const oy = originY || 0;
     let d = '';
 
-    multipoly.forEach(poly => {
-      poly.forEach(ring => {
+    multipoly.forEach(/** Visit each entry while preparing multipolygon to path d. */ poly => {
+      poly.forEach(/** Update d from poly. */ ring => {
         if (!ring || ring.length < 3) return;
         d += `M${(ring[0][0] - ox).toFixed(2)},${(ring[0][1] - oy).toFixed(2)}`;
         for (let i = 1; i < ring.length; i++) {
@@ -522,6 +545,7 @@ const Geometry = (function () {
     return d;
   }
 
+  /** Compute multipolygon to pen. Returns an object containing x, y, width, height, points, penClosed. */
   function multipolygonToPen(multipoly, fill, bounds, opts = {}) {
     if (!multipoly || !multipoly.length || !bounds) return null;
 
@@ -538,8 +562,8 @@ const Geometry = (function () {
     let totalRings = 0;
     const hasHoles = multipolygonHasHoles(multipoly);
 
-    multipoly.forEach((poly, pi) => {
-      poly.forEach((ring, ri) => {
+    multipoly.forEach(/** Visit each entry while preparing multipolygon to pen. */ (poly, pi) => {
+      poly.forEach(/** Update totalRings from poly. */ (ring, ri) => {
         if (!ring || ring.length < 3) return;
         totalRings++;
         let verts = ring.slice();
@@ -547,7 +571,7 @@ const Geometry = (function () {
         const last = verts[verts.length - 1];
         if (verts.length > 1 && first[0] === last[0] && first[1] === last[1]) verts.pop();
 
-        verts.forEach(([x, y], vi) => {
+        verts.forEach(/** Update pt.moveTo from verts. */ ([x, y], vi) => {
           const pt = { x: +(x - ox).toFixed(2), y: +(y - oy).toFixed(2) };
           if (points.length > 0 && vi === 0 && (pi > 0 || ri > 0)) pt.moveTo = true;
           points.push(pt);
@@ -571,6 +595,7 @@ const Geometry = (function () {
     };
   }
 
+  /** Compute multipolygon to svg. Returns an object containing x, y, width, height, svgContent. */
   function multipolygonToSvg(multipoly, fill, bounds) {
     if (!multipoly || !multipoly.length || !bounds) return null;
     const ox = Math.floor(bounds.minX);
@@ -592,6 +617,7 @@ const Geometry = (function () {
     };
   }
 
+  /** Resolve color. Returns c. */
   function _resolveColor(c) {
     if (!c || c === 'none' || c === 'transparent') return null;
     if (typeof c === 'string' && c.startsWith('--')) {
@@ -604,6 +630,7 @@ const Geometry = (function () {
     return c;
   }
 
+  /** Resolve fill. */
   function resolveFill(elements) {
     for (const el of elements) {
       const fill = _resolveColor(el.fill);
@@ -624,8 +651,8 @@ const Geometry = (function () {
   /** Shift multipolygon from canvas space to coordinates relative to (ox, oy). */
   function pathsToLocal(multipoly, ox, oy) {
     if (!multipoly) return null;
-    return multipoly.map(poly =>
-      poly.map(ring => ring.map(([x, y]) => [x - ox, y - oy]))
+    return multipoly.map(/** Transform the collection into result values. */ poly =>
+      poly.map(/** Transform the collection into result values. */ ring => ring.map(/** Build a result tuple. */ ([x, y]) => [x - ox, y - oy]))
     );
   }
 
@@ -721,7 +748,7 @@ const Geometry = (function () {
     const h = (el && el.height) || 24;
     svg = svg.replace(/currentColor/gi, color);
     const sw = iconStrokeWidth(el);
-    svg = svg.replace(/<svg\b([^>]*)>/i, function (_, attrs) {
+    svg = svg.replace(/<svg\b([^>]*)>/i, /** Complete svg.replace; run String and test. */ function (_, attrs) {
       let a = String(attrs).replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
       if (!/\sxmlns=/i.test(a)) a += ' xmlns="http://www.w3.org/2000/svg"';
       if (sw != null) {

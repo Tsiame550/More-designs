@@ -21,7 +21,7 @@ doc.pages[0].blocks = [
 ];
 let savedDoc = doc;
 let saves = 0;
-const server = http.createServer(async (req, res) => {
+const server = http.createServer(/** Complete http.createServer; run URL and res.setHeader. Accesses filesystem data and writes the HTTP response. */ async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', '*');
@@ -47,8 +47,8 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ user: { id: 'quality-user', name: 'Quality test' }, files: [], assets: [], kits: [], styles: [], notifications: [] }));
 });
 
-(async () => {
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+(/** Initialize the test studio layers browser module in its private scope. Accesses filesystem data. */ async () => {
+  await new Promise(/** Connect completion and rejection for the test studio layers browser promise. */ resolve => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
   let browser;
@@ -56,17 +56,17 @@ const server = http.createServer(async (req, res) => {
     browser = await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem('more_api_token', 'isolated-browser-test'));
+    page.on('pageerror', /** Handle pageerror for page. */ e => errors.push(e.message));
+    await page.addInitScript(/** Complete page.addInitScript; set item. Updates browser storage. */ () => localStorage.setItem('more_api_token', 'isolated-browser-test'));
     // The app uses localhost:3001 for its API; route it to this test server.
-    await page.route('http://localhost:3001/**', async route => {
+    await page.route('http://localhost:3001/**', /** Complete page.route; run URL and route.request.url. Performs a network request. */ async route => {
       const url = new URL(route.request().url());
       await route.continue({ url: 'http://127.0.0.1:' + port + url.pathname + url.search });
     });
     await page.goto('http://127.0.0.1:' + port + '/studio.html#file=quality-test');
     await page.locator('#page-stage .block[data-id="headline"]').waitFor();
     await page.locator('[data-tab="layers"]').click();
-    const row = id => page.locator('#layer-list .layer-item[data-id="' + id + '"]');
+    const row = /** Compute row. Returns the result of page.locator. */ id => page.locator('#layer-list .layer-item[data-id="' + id + '"]');
     await row('headline').locator('.layer-label').click();
     assert.equal(await row('headline').getAttribute('aria-selected'), 'true', 'clicking a name selects its layer');
     await row('deck').click({ modifiers: ['Control'] });
@@ -90,7 +90,7 @@ const server = http.createServer(async (req, res) => {
     await row(gid).locator('[data-layer="collapse"]').click();
     // Arrow keys move a selected group and its children together.
     await row(gid).locator('.layer-label').click();
-    await page.locator('#page-stage').evaluate(el => { el.tabIndex = -1; el.focus(); });
+    await page.locator('#page-stage').evaluate(/** Complete page.locator.evaluate; run el.focus. */ el => { el.tabIndex = -1; el.focus(); });
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Control+d');
     assert.equal(await page.locator('#layer-list .layer-group').count(), 2, 'duplicate includes a new group');
@@ -105,23 +105,23 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator('#layer-list .layer-item').count(), 3, 'delete removes the copied group and children');
     await row(gid).locator('.layer-label').click();
     await row(gid).locator('[data-layer="lock"]').click();
-    await page.locator('#page-stage').evaluate(el => { el.tabIndex = -1; el.focus(); });
+    await page.locator('#page-stage').evaluate(/** Complete page.locator.evaluate; run el.focus. */ el => { el.tabIndex = -1; el.focus(); });
     await page.keyboard.press('Delete');
     assert.equal(await page.locator('#layer-list .layer-item').count(), 3, 'locked group survives Delete');
     await row(gid).locator('[data-layer="lock"]').click();
-    await page.waitForFunction(() => document.getElementById('save-status')?.textContent === 'Saved', null, { timeout: 10000 });
+    await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status')?.textContent === 'Saved', null, { timeout: 10000 });
     assert.ok(saves > 0, 'autosave sent a document');
-    const storedGroup = savedDoc.pages[0].blocks.find(b => b.id === gid);
+    const storedGroup = savedDoc.pages[0].blocks.find(/** Match b.id to gid. */ b => b.id === gid);
     assert.ok(storedGroup, 'saved document contains group');
-    assert.equal(savedDoc.pages[0].blocks.find(b => b.id === 'headline').parentId, gid);
-    assert.ok(savedDoc.pages[0].blocks.find(b => b.id === 'headline').x > 80, 'nudge moves the group headline');
-    assert.ok(savedDoc.pages[0].blocks.find(b => b.id === 'deck').x > 80, 'nudge moves the group deck');
+    assert.equal(savedDoc.pages[0].blocks.find(/** Check b.id against headline. */ b => b.id === 'headline').parentId, gid);
+    assert.ok(savedDoc.pages[0].blocks.find(/** Check b.id against headline. */ b => b.id === 'headline').x > 80, 'nudge moves the group headline');
+    assert.ok(savedDoc.pages[0].blocks.find(/** Check b.id against deck. */ b => b.id === 'deck').x > 80, 'nudge moves the group deck');
     await page.reload();
     await page.locator('#page-stage .block[data-id="headline"]').waitFor();
-    assert.ok(savedDoc.pages[0].blocks.find(b => b.id === 'deck').parentId === gid);
+    assert.ok(savedDoc.pages[0].blocks.find(/** Check b.id against deck. */ b => b.id === 'deck').parentId === gid);
     await page.locator('[data-tab="layers"]').click();
     await row(gid).locator('.layer-label').click();
-    const beforeWidth = await page.locator('#page-stage .block[data-id="headline"]').evaluate(el => parseFloat(el.style.width));
+    const beforeWidth = await page.locator('#page-stage .block[data-id="headline"]').evaluate(/** Complete page.locator.evaluate; parse float. */ el => parseFloat(el.style.width));
     const handle = page.locator('#page-stage .block[data-id="' + gid + '"] [data-handle="se"]');
     const box = await handle.boundingBox();
     assert.ok(box, 'group has a resize handle');
@@ -129,15 +129,15 @@ const server = http.createServer(async (req, res) => {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 48, box.y + box.height / 2 + 32, { steps: 5 });
     await page.mouse.up();
-    const afterWidth = await page.locator('#page-stage .block[data-id="headline"]').evaluate(el => parseFloat(el.style.width));
+    const afterWidth = await page.locator('#page-stage .block[data-id="headline"]').evaluate(/** Complete page.locator.evaluate; parse float. */ el => parseFloat(el.style.width));
     assert.ok(afterWidth > beforeWidth, 'resizing a group resizes its headline');
     await page.locator('#btn-undo').click();
-    assert.equal(await page.locator('#page-stage .block[data-id="headline"]').evaluate(el => parseFloat(el.style.width)), beforeWidth, 'one undo restores the group resize');
+    assert.equal(await page.locator('#page-stage .block[data-id="headline"]').evaluate(/** Complete page.locator.evaluate; parse float. */ el => parseFloat(el.style.width)), beforeWidth, 'one undo restores the group resize');
     if (process.env.STUDIO_SCREENSHOT) await page.screenshot({ path: process.env.STUDIO_SCREENSHOT, fullPage: true });
     assert.deepEqual(errors, [], 'no uncaught editor errors');
     console.log('Studio browser: name selection, multi-select, grouping, inherited visibility, undo/redo, duplicate, copy/paste, protected deletion, group resizing, search and save/reload passed');
   } finally {
     if (browser) await browser.close();
-    await new Promise(resolve => server.close(resolve));
+    await new Promise(/** Connect completion and rejection for the test studio layers browser promise. */ resolve => server.close(resolve));
   }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+})().catch(/** Handle a rejected test studio layers browser operation. */ error => { console.error(error); process.exitCode = 1; });

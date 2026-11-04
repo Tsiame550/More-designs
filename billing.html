@@ -132,6 +132,7 @@ document.getElementById('plan-email').innerHTML = L.spinner('sm') + ' Loading pl
 
 let SUMMARY = null;
 
+/** Load billing. */
 async function loadBilling() {
   try {
     SUMMARY = await AP.api('/billing/summary');
@@ -168,7 +169,7 @@ async function loadBilling() {
       document.getElementById('btn-manage-portal').style.display = 'inline-flex';
     }
 
-    document.querySelectorAll('.plan-card').forEach(card => {
+    document.querySelectorAll('.plan-card').forEach(/** Update btn.textContent, btn.disabled from document.querySelectorAll. */ card => {
       const p = card.dataset.plan;
       const btn = card.querySelector('button');
       if (p === plan) {
@@ -187,6 +188,7 @@ async function loadBilling() {
   }
 }
 
+/** Start checkout. May navigate the current page. */
 async function startCheckout(plan) {
   if (plan === 'team') {
     window.location.href = 'checkout.html?plan=team';
@@ -200,6 +202,7 @@ async function startCheckout(plan) {
   }
 }
 
+/** Open portal. May navigate the current page. */
 async function openPortal() {
   try {
     const r = await AP.api('/billing/portal', 'POST', {});
@@ -211,13 +214,14 @@ async function openPortal() {
 
 loadBilling();
 
+/** Load invoices. */
 async function loadInvoices() {
   try {
     const r = await AP.api('/billing/invoices');
     const list = r.invoices || [];
     const empty = document.getElementById('invoices-empty');
     if (!list.length) return;
-    empty.outerHTML = '<div id="invoice-list">' + list.map(inv => {
+    empty.outerHTML = '<div id="invoice-list">' + list.map(/** Complete list.map; run toFixed and toLocaleDateString. */ inv => {
       const amt = (inv.amount_due / 100).toFixed(2);
       const date = new Date(inv.created * 1000).toLocaleDateString();
       const link = inv.hosted_invoice_url ? '<a href="' + inv.hosted_invoice_url + '" target="_blank" class="btn btn-sm">View</a>' : '';

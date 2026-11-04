@@ -9,14 +9,17 @@ const path = require('path');
 const db   = require('./db');
 const { isBillingDisabled } = require('./billingBypass');
 
+/** Compute files dir. Returns the result of path.resolve. */
 function filesDir() {
   return path.resolve(process.env.FILES_DIR || './file-data');
 }
 
+/** Compute versions dir. Returns the result of path.resolve. */
 function versionsDir() {
   return path.resolve(process.env.VERSIONS_DIR || './version-data');
 }
 
+/** Read user storage bytes. Returns bytes. Accesses database state and accesses filesystem data. */
 async function getUserStorageBytes(userId) {
   const assetRow = await db.get(
     `SELECT COALESCE(SUM(size), 0)::bigint AS n FROM assets WHERE owner_id = ?`,
@@ -52,6 +55,7 @@ async function getUserStorageBytes(userId) {
   return bytes;
 }
 
+/** Read user quota. Returns an object containing used_bytes, quota_bytes, unlimited, percent. Accesses database state. */
 async function getUserQuota(userId) {
   const row = await db.get(`SELECT storage_quota_bytes FROM users WHERE id = ?`, [userId]);
   const quota = row?.storage_quota_bytes != null ? Number(row.storage_quota_bytes) : null;
@@ -64,6 +68,7 @@ async function getUserQuota(userId) {
   };
 }
 
+/** Check storage available. Returns an object containing ok. */
 async function assertStorageAvailable(userId, additionalBytes = 0) {
   if (isBillingDisabled()) return { ok: true, billing_disabled: true };
   const { used_bytes, quota_bytes, unlimited } = await getUserQuota(userId);
@@ -79,6 +84,7 @@ async function assertStorageAvailable(userId, additionalBytes = 0) {
   return { ok: true };
 }
 
+/** Format bytes. */
 function formatBytes(n) {
   const b = Number(n) || 0;
   if (b < 1024) return `${b} B`;

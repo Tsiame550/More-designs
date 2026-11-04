@@ -172,7 +172,7 @@ button{cursor:pointer;font-family:var(--font-ui)}
 }
 </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
-<script>(function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
+<script>(/** Initialize the onboarding.html module in its private scope. */ function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
 <script src="/js/brand-logo.js"></script>
 </head>
 <body>
@@ -389,7 +389,7 @@ button{cursor:pointer;font-family:var(--font-ui)}
 <script src="/js/more-api-base.js"></script>
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
-const API_BASE = (() => {
+const API_BASE = (/** Initialize the onboarding.html module in its private scope. */ () => {
   if (typeof moreApiBase === 'function') return moreApiBase();
   const stored = localStorage.getItem('more_api_base');
   if (stored) return stored;
@@ -399,11 +399,12 @@ const API_BASE = (() => {
   return (meta && meta.content) ? meta.content : window.location.origin;
 })();
 
-const token = () => localStorage.getItem('more_api_token');
+const token = /** Compute token. Returns the result of localStorage.getItem. */ () => localStorage.getItem('more_api_token');
 sessionStorage.removeItem('more_new_user');
 
 // ── SAMPLE PROJECT ───────────────────────────────────────────────────────────
 
+/** Build todo flow canvas. Returns an object containing version, elements, layerOrder, fileName, frameWidth, frameHeight. */
 function _buildTodoFlowCanvas() {
   // ── Design tokens ──────────────────────────────────────────────────────────
   // Brand: teal #0D9488  Surface: #F9FAFB / #FFFFFF
@@ -489,6 +490,7 @@ function _buildTodoFlowCanvas() {
   const elements = {};
   const layerOrder = [];
 
+  /** Add el. */
   function add(el) {
     const defaults = {
       type:'rect', label:'Element',
@@ -537,7 +539,7 @@ function _buildTodoFlowCanvas() {
     { id:ids.navProjects, label:'Nav — Projects', y:144, text:'Projects', active:false },
     { id:ids.navLabels,   label:'Nav — Labels',   y:180, text:'Labels',   active:false },
   ];
-  navItems.forEach(n => {
+  navItems.forEach(/** Apply add to this entry. */ n => {
     add({ id:n.id, label:n.label, type:'rect',
       x:SB_X+8, y:n.y, width:SB_W-16, height:32,
       borderRadius:6,
@@ -743,7 +745,7 @@ function _buildTodoFlowCanvas() {
     { id:ids.codeLine6, y:110, text:"    </div>", color:'#86EFAC' },
   ];
   const CODE_START_Y = TB_H + 52;
-  codeLines.forEach(l => {
+  codeLines.forEach(/** Apply add to this entry. */ l => {
     add({ id:l.id, label:'Code Line', type:'text',
       x:CP_X+16, y:CODE_START_Y+l.y, width:CP_W-32, height:18,
       text:l.text, textColor:l.color,
@@ -793,6 +795,7 @@ function _buildTodoFlowCanvas() {
   };
 }
 
+/** Open sample project. May navigate the current page. */
 async function openSampleProject(btn) {
   btn.disabled = true;
   btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="animation:spin 0.8s linear infinite"><path d="M8 2a6 6 0 1 1 0 12A6 6 0 0 1 8 2"/></svg> Setting up…';
@@ -818,11 +821,12 @@ let saving = false;
 const MAX_INVITES = 5;
 
 // ── PROGRESS ─────────────────────────────────────────────────────────────────
+/** Update progress. */
 function updateProgress(step) {
   const pct = (step / totalSteps) * 100;
   document.getElementById('progress-fill').style.width = pct + '%';
   // dots
-  document.querySelectorAll('.step-dot').forEach(d => {
+  document.querySelectorAll('.step-dot').forEach(/** Update d.className from document.querySelectorAll. */ d => {
     const s = parseInt(d.dataset.step);
     d.className = 'step-dot' + (s < step ? ' done' : s === step ? ' active' : '');
   });
@@ -831,12 +835,13 @@ function updateProgress(step) {
 }
 
 // ── STEP NAVIGATION ──────────────────────────────────────────────────────────
+/** Compute go to step. */
 function goToStep(n) {
   if (n === currentStep) return;
   const cur = document.getElementById('step-' + currentStep);
   const next = document.getElementById('step-' + n);
   cur.classList.add('leaving');
-  setTimeout(() => {
+  setTimeout(/** Defer cur.classList.remove and next.classList.add until this scheduled callback. */ () => {
     cur.classList.remove('active','leaving');
     next.classList.add('active');
     currentStep = n;
@@ -845,6 +850,7 @@ function goToStep(n) {
   }, 200);
 }
 
+/** Compute skip to step. */
 function skipToStep(n) {
   if (n === 3 && currentStep < 3) {
     markOnboardingComplete({ minimal: true });
@@ -852,12 +858,14 @@ function skipToStep(n) {
   goToStep(n);
 }
 
+/** Compute skip onboarding entirely. */
 function skipOnboardingEntirely(e) {
   if (e) e.preventDefault();
   markOnboardingComplete({ minimal: true });
   finishOnboardingRedirect(e);
 }
 
+/** Compute finish onboarding redirect. Updates browser storage and may navigate the current page. */
 function finishOnboardingRedirect(e) {
   if (e) e.preventDefault();
   markOnboardingComplete({ minimal: true });
@@ -866,6 +874,7 @@ function finishOnboardingRedirect(e) {
   window.location.href = dest;
 }
 
+/** Mark onboarding complete. Updates browser storage. */
 async function markOnboardingComplete(opts) {
   localStorage.setItem('more_onboarded', '1');
   if (selectedType) localStorage.setItem('more_workspace_type', selectedType);
@@ -881,16 +890,17 @@ async function markOnboardingComplete(opts) {
 }
 
 // ── STEP 1: PROFILE ───────────────────────────────────────────────────────────
+/** Handle name input. */
 function onNameInput() {
   const val = document.getElementById('full-name').value.trim();
   document.getElementById('step1-next').disabled = val.length < 2;
   // update avatar initials
-  const initials = val.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase() || '?';
+  const initials = val.split(' ').map(/** Select w. */ w=>w[0]).join('').slice(0,2).toUpperCase() || '?';
   document.getElementById('avatar-initials').textContent = initials;
 }
 
 // Avatar upload
-document.getElementById('avatar-file-input').addEventListener('change', function(e) {
+document.getElementById('avatar-file-input').addEventListener('change', /** Handle change for document.getElementById; run showToast and FileReader. */ function(e) {
   const file = e.target.files[0];
   if (!file) return;
   // Reject files over 1 MB before reading — base64 encoding adds ~37% overhead
@@ -900,7 +910,7 @@ document.getElementById('avatar-file-input').addEventListener('change', function
     return;
   }
   const reader = new FileReader();
-  reader.onload = function(ev) {
+  reader.onload = /** Compute reader.onload. */ function(ev) {
     avatarDataUrl = ev.target.result;
     const img = document.getElementById('avatar-img');
     img.src = avatarDataUrl;
@@ -912,6 +922,7 @@ document.getElementById('avatar-file-input').addEventListener('change', function
   reader.readAsDataURL(file);
 });
 
+/** Remove avatar. */
 function removeAvatar() {
   avatarDataUrl = null;
   document.getElementById('avatar-img').style.display = 'none';
@@ -922,8 +933,9 @@ function removeAvatar() {
 }
 
 // ── STEP 2: WORKSPACE ────────────────────────────────────────────────────────
+/** Select type. */
 function selectType(card) {
-  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.type-card').forEach(/** Apply c.classList.remove to this entry. */ c => c.classList.remove('selected'));
   card.classList.add('selected');
   selectedType = card.dataset.type;
   document.getElementById('step2-next').disabled = false;
@@ -936,6 +948,7 @@ function selectType(card) {
 }
 
 // Invite rows
+/** Add invite row. */
 function addInviteRow() {
   const list = document.getElementById('invite-list');
   const rows = list.querySelectorAll('.invite-row');
@@ -954,11 +967,13 @@ function addInviteRow() {
   row.querySelector('input').focus();
 }
 
+/** Remove invite row. */
 function removeInviteRow(btn) {
   btn.closest('.invite-row').remove();
   updateInviteUI();
 }
 
+/** Update invite ui. */
 function updateInviteUI() {
   const list = document.getElementById('invite-list');
   const rows = list.querySelectorAll('.invite-row');
@@ -966,7 +981,7 @@ function updateInviteUI() {
   const limitMsg = document.getElementById('invite-limit-msg');
 
   // Show remove buttons only when there's more than 1 row
-  rows.forEach((r, i) => {
+  rows.forEach(/** Update rmBtn.style.display from rows. */ (r, i) => {
     const rmBtn = r.querySelector('.invite-remove');
     if (rmBtn) rmBtn.style.display = rows.length > 1 ? '' : 'none';
   });
@@ -976,13 +991,14 @@ function updateInviteUI() {
 }
 
 // ── STEP 2 → SAVE + PROCEED ──────────────────────────────────────────────────
+/** Handle step2 next. Updates browser storage. */
 async function handleStep2Next() {
   if (saving) return;
   const btn = document.getElementById('step2-next');
 
   // Gather invites
   const inviteEmails = [...document.querySelectorAll('.invite-email')]
-    .map(i => i.value.trim())
+    .map(/** Trim the supplied value. */ i => i.value.trim())
     .filter(Boolean);
 
   // Validate emails
@@ -1075,6 +1091,7 @@ async function handleStep2Next() {
 }
 
 // ── API HELPER ───────────────────────────────────────────────────────────────
+/** Compute api fetch. Returns the result of res.json.catch. Performs a network request and writes the HTTP response. */
 async function apiFetch(path, method = 'GET', body) {
   const opts = {
     method,
@@ -1084,21 +1101,22 @@ async function apiFetch(path, method = 'GET', body) {
   if (body) opts.body = JSON.stringify(body);
   const res = await fetch(API_BASE + path, opts);
   if (!res.ok) throw new Error('API error ' + res.status);
-  return res.json().catch(() => null);
+  return res.json().catch(/** Handle a rejected api fetch operation. */ () => null);
 }
 
 // ── TOAST ────────────────────────────────────────────────────────────────────
 let toastTimer;
+/** Show toast. */
 function showToast(msg, duration = 3000) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), duration);
+  toastTimer = setTimeout(/** Defer t.classList.remove until this scheduled callback. */ () => t.classList.remove('show'), duration);
 }
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
-(async function init() {
+(/** Initialize the supplied value. Performs a network request and updates browser storage. */ async function init() {
   if (!token()) {
     window.location.replace('login.html?redirect=' + encodeURIComponent('onboarding.html'));
     return;
@@ -1106,9 +1124,9 @@ function showToast(msg, duration = 3000) {
   try {
     const r = await fetch(API_BASE + '/auth/me', {
       headers: { Authorization: 'Bearer ' + token() },
-      signal: (typeof AbortController !== 'undefined' ? (function () {
+      signal: (typeof AbortController !== 'undefined' ? (/** Initialize the onboarding.html module in its private scope. */ function () {
         const c = new AbortController();
-        setTimeout(function () { try { c.abort(); } catch (_) {} }, 5000);
+        setTimeout(/** Defer c.abort until this scheduled callback. */ function () { try { c.abort(); } catch (_) {} }, 5000);
         return c.signal;
       })() : undefined),
     });
