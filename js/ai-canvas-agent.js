@@ -22,6 +22,13 @@ For LIVE_CONTEXT.html pages use target {"selector":"one of the supplied exact se
 For a fresh design or 'try another/different design', use mode design and replace_page. FREESTYLE the composition, hierarchy, visual rhythm, negative space, typography and section arrangement for this brief. There is no fixed section order, layout catalog, three-attempt cycle, or obligatory hero/cards/testimonial formula. Honor explicit constraints and keep relevant brand/content for redesigns. Use plain professional sans-serif type unless requested otherwise. Supply finished copy and native editable elements; use only supplied or real usable image URLs. Recent design signatures and geometry are supplied: vary structure substantially, not just colors or wording. Use a new composition for every attempt; do not recycle recent layouts. New design variations may replace this active page, never delete other pages. Do not add a replace_page action for a small edit. Do not emit scripts, event handlers, executable HTML, deletion tools, or unsupported tools. Never claim that changes succeeded: the executor reports what actually happened.`;
 
   function planError(message) { const error=new Error(message);error.code='AI_PLAN_INVALID';return error; }
+  function normalizeProps(value) {
+    if(!value||typeof value!=='object'||Array.isArray(value))return value;
+    const result={...value};
+    // CSS color means foreground ink; fill remains the background.
+    if(Object.hasOwn(result,'color')){if(result.textColor==null)result.textColor=result.color;delete result.color;}
+    return result;
+  }
   function normalizePlan(value) {
     if(!value||typeof value!=='object')return value;
     const plan=copy(value);
@@ -37,7 +44,7 @@ For a fresh design or 'try another/different design', use mode design and replac
     function element(raw,index){
       if(!raw||typeof raw!=='object')return raw;
       const type=raw.type==='input'?'form-input':raw.type==='textarea'?'form-textarea':raw.type;
-      const style=raw.props||Object.fromEntries(Object.entries(raw).filter(([key])=>editable.has(key)));
+      const style=normalizeProps(raw.props||Object.fromEntries(Object.entries(raw).filter(([key])=>editable.has(key)||key==='color')));
       return {ref:raw.ref||raw.id||'part-'+index,type,props:style,...(raw.parent||raw.parentId?{parent:raw.parent||raw.parentId}:{}),...(raw.anchor?{anchor:raw.anchor}:{}),...(raw.margin!=null?{margin:raw.margin}:{})};
     }
     if((!plan.actions||!plan.actions.length)&&Array.isArray(plan.elements)&&plan.elements.length&&['design','edit'].includes(plan.mode)){
@@ -47,7 +54,7 @@ For a fresh design or 'try another/different design', use mode design and replac
       if(!action||typeof action!=='object')return action;
       if(action.tool==='replace_page'&&Array.isArray(action.elements))return {...action,elements:flatten(action.elements).map(element)};
       if(action.tool==='create_element')return {...action,...element(action,index)};
-      return action;
+      return action.props?{...action,props:normalizeProps(action.props)}:action;
     });
     return plan;
   }
@@ -91,6 +98,7 @@ For a fresh design or 'try another/different design', use mode design and replac
   function number(value, min, max, name) { if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw planError('Invalid '+name+'. Nothing changed.'); return value; }
   function color(value) { if (typeof value !== 'string' || !/^(#[\da-f]{3,8}|[a-z]{1,25}|rgba?\([\d.,%\s]+\))$/i.test(value) || (global.CSS && !CSS.supports('color',value))) throw planError('Invalid color. Nothing changed.'); return value; }
   function props(input) {
+    input=normalizeProps(input);
     const out = {};
     for (const [key,value] of Object.entries(input || {})) {
       if (!editable.has(key)) throw planError('Unsupported property '+key+'. Nothing changed.');
@@ -176,7 +184,7 @@ For a fresh design or 'try another/different design', use mode design and replac
         if(op.background)background(op.background);op.elements.forEach(add);receipts.length=0;receipts.push('created a new editable composition with '+results.length+' elements');
       } else if(op.tool==='set_page_background') background(op.color);
       else if(op.tool==='create_element') add(op);
-      else if(op.tool==='update_element'){const found=target(draft.elements,op.target,refs);const patch=props(op.props);if(!Object.keys(patch).length)throw new Error('The edit had no properties. Nothing changed.');Object.assign(found.node,patch);if(found.node.type==='text'&&patch.textColor)found.node.preserveTextColor=true;if(found.node.type==='text'&&patch.fill){found.node.textColor=patch.fill;found.node.fill='transparent';found.node.preserveTextColor=true;}const buttonText=(found.node.children||[]).find(n=>n.id===found.node.id+'-label');if(buttonText){for(const key of ['text','fontSize','fontFamily','fontWeight'])if(key in patch)buttonText[key]=patch[key];if(patch.textColor)buttonText.textColor=patch.textColor;if('text' in patch)delete found.node.text;}results.push({id:found.node.id,label:found.node.label});receipts.push('updated '+found.node.label+' ('+Object.keys(patch).map(k=>k+'='+patch[k]).join(', ')+')');}
+      else if(op.tool==='update_element'){const found=target(draft.elements,op.target,refs);const patch=props(op.props);if(!Object.keys(patch).length)throw new Error('The edit had no properties. Nothing changed.');Object.assign(found.node,patch);if(['form-input','form-textarea'].includes(found.node.type)&&patch.textColor)found.node.color=patch.textColor;if(found.node.type==='text'&&patch.textColor)found.node.preserveTextColor=true;if(found.node.type==='text'&&patch.fill){found.node.textColor=patch.fill;found.node.fill='transparent';found.node.preserveTextColor=true;}const buttonText=(found.node.children||[]).find(n=>n.id===found.node.id+'-label');if(buttonText){for(const key of ['text','fontSize','fontFamily','fontWeight'])if(key in patch)buttonText[key]=patch[key];if(patch.textColor)buttonText.textColor=patch.textColor;if('text' in patch)delete found.node.text;}results.push({id:found.node.id,label:found.node.label});receipts.push('updated '+found.node.label+' ('+Object.keys(patch).map(k=>k+'='+patch[k]).join(', ')+')');}
       else if(op.tool==='move_element'){if(op.x==null&&op.y==null&&!op.anchor)throw new Error('Where should I move it?');const found=target(draft.elements,op.target,refs);geometry(found.node,op,found.parent||draft);results.push({id:found.node.id,label:found.node.label});receipts.push('moved '+found.node.label+' to '+Math.round(found.node.x)+', '+Math.round(found.node.y));}
       else if(op.tool==='nest_elements'){
         const child=target(draft.elements,op.target,refs),parent=target(draft.elements,op.parent,refs);
