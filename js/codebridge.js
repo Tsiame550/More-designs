@@ -50,6 +50,12 @@
   let fileName = 'Untitled snippet';
   let doc = emptyDoc();
   let saveTimer = null;
+  let savePromise = null;
+  let editVersion = 0;
+  let savedVersion = 0;
+  let saveQueued = false;
+  let saveFailed = false;
+  let statusFlash = 0;
   let lintTimer = null;
   let runTimer = null;
   let activeLang = 'html';
@@ -631,36 +637,68 @@
 
   // ── Save ───────────────────────────────────────────────────────────────────
 
+  function renderSaveStatus() {
+    el.status.textContent = saveFailed ? 'Save failed' : savedVersion === editVersion ? 'Saved' : savePromise ? 'Saving…' : 'Unsaved changes';
+    el.status.className = 'status' + (saveFailed ? ' error' : savedVersion !== editVersion ? ' saving' : '');
+    document.getElementById('btn-retry-save').hidden = !saveFailed;
+  }
+
   function flashStatus(text) {
+    const flash = ++statusFlash;
     el.status.textContent = text;
-    el.status.className = 'status';
-    setTimeout(function () { el.status.textContent = 'Saved'; }, 1400);
+    setTimeout(function () { if (flash === statusFlash) renderSaveStatus(); }, 1400);
   }
 
   function scheduleSave() {
+    editVersion++;
     clearTimeout(saveTimer);
-    el.status.textContent = 'Saving…';
-    el.status.className = 'status saving';
+    renderSaveStatus();
     saveTimer = setTimeout(save, 900);
   }
 
-  async function save() {
-    if (!fileId) return;
-    try {
-      const r = await fetch(API + '/files/' + fileId, {
-        method: 'PUT',
-        headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: doc, name: fileName }),
-      });
-      if (!r.ok) throw new Error('save failed');
-      el.status.textContent = 'Saved';
-      el.status.className = 'status';
+  function save() {
+    clearTimeout(saveTimer);
+    if (!fileId || savedVersion === editVersion) return Promise.resolve(true);
+    if (savePromise) { saveQueued = true; return savePromise; }
+    saveFailed = false;
+    savePromise = (async function () {
+      do {
+        saveQueued = false;
+        const version = editVersion;
+        const body = JSON.stringify({ data: doc, name: fileName });
+        const controller = new AbortController();
+        const timeout = setTimeout(function () { controller.abort(); }, 15000);
+        try {
+          const response = await fetch(API + '/files/' + fileId, {
+            method: 'PUT',
+            headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+            body: body, signal: controller.signal,
+          });
+          if (!response.ok) throw new Error('save failed');
+          savedVersion = version;
+        } catch (_) {
+          saveFailed = true;
+          return false;
+        } finally { clearTimeout(timeout); }
+        renderSaveStatus();
+      } while (savedVersion !== editVersion);
       harvestSpine();
-    } catch (_) {
-      el.status.textContent = 'Save failed';
-      el.status.className = 'status error';
-    }
+      return true;
+    })().finally(function () {
+      savePromise = null;
+      renderSaveStatus();
+      if (saveQueued && savedVersion !== editVersion) saveTimer = setTimeout(save, 900);
+    });
+    renderSaveStatus();
+    return savePromise;
   }
+
+  document.getElementById('btn-retry-save').addEventListener('click', save);
+  window.addEventListener('online', function () { if (savedVersion !== editVersion) save(); });
+  window.addEventListener('beforeunload', function (event) {
+    if (savedVersion === editVersion) return;
+    event.preventDefault(); event.returnValue = '';
+  });
 
   // ── Brand spine ────────────────────────────────────────────────────────────
 
@@ -764,7 +802,9 @@
   document.getElementById('btn-run').addEventListener('click', run);
   document.getElementById('btn-reload').addEventListener('click', run);
   document.getElementById('btn-popout').addEventListener('click', function () { doExport('tab'); });
-  document.getElementById('btn-back').addEventListener('click', function () { location.href = 'dashboard.html#codebridge'; });
+  document.getElementById('btn-back').addEventListener('click', async function () {
+    if (await save()) location.href = 'dashboard.html#codebridge';
+  });
 
   document.getElementById('btn-tidy').addEventListener('click', function () {
     const lang = activeLang === 'head' ? 'html' : activeLang;

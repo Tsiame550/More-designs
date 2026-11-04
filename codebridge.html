@@ -15,7 +15,8 @@
 <header class="topbar">
   <button type="button" id="btn-back" class="back" title="Back to dashboard">← Dashboard</button>
   <input id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
-  <span id="save-status" class="status">Saved</span>
+  <span id="save-status" class="status" role="status" aria-live="polite">Saved</span>
+  <button type="button" id="btn-retry-save" class="btn tiny" hidden>Retry save</button>
 
   <div class="top-actions">
     <button type="button" class="btn" id="btn-template" title="Start from a working template">Templates</button>
