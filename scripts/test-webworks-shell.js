@@ -82,6 +82,15 @@ const server = http.createServer(async(req,res)=>{
       const exportedGeometry=await exportedPage.evaluate(id=>{const n=document.querySelector('[data-more-id="'+id+'"]');if(!n)return null;const css=getComputedStyle(n);return {width:parseFloat(css.width),height:parseFloat(css.height),x:parseFloat(css.left),y:parseFloat(css.top)};},parity.id);
       assert.ok(exportedGeometry,'export retains nested element IDs');for(const key of ['width','height','x','y'])assert.ok(Math.abs(exportedGeometry[key]-parity.expected[key])<1,'exported nested '+key+' matches mobile canvas');await exportedPage.close();
       await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeSections,'whole page generation is one real undo step');
+      await page.locator('.ai-tools-disclosure').evaluate(el=>el.open=true);
+      const beforeReview=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      agentPlans.push({mode:'chat',message:'Align the heading and button to establish a consistent left edge.',actions:[]});
+      await page.locator('[data-ai-action="review-page"]').click();await page.waitForFunction(()=>!document.getElementById('ai-send-btn').disabled);
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeReview,'review button leaves design untouched');
+      agentPlans.push(edit([{tool:'create_element',ref:'contact',type:'text',props:{x:40,y:820,width:600,height:50,text:'Let us build something together',fill:'#7253c9'}},{tool:'set_page_height',height:1000}]));
+      await page.locator('[data-ai-action="finish-page"]').click();await page.waitForFunction(()=>!document.getElementById('ai-send-btn').disabled);
+      assert.match(await page.locator('.ai-message--assistant').last().textContent(),/added/);assert.equal(await page.evaluate(()=>State.get('frameHeight')),1000);
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeReview,'completion can be undone as one edit');
       assert.deepEqual(errors,[]);console.log('Canvas agent browser: live chat actions without selection, button placement/follow-up, true nesting, actual undo/redo, clarification without mutation, four freestyle designs with retry, live HTML background and undo passed');return;
     }
     if(process.env.WEBWORKS_AI_ONLY){

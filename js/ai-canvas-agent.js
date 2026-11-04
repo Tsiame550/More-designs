@@ -8,12 +8,14 @@
 Return JSON only: {"mode":"edit"|"design"|"chat"|"clarify", "message":"...", "brief":"the current design goal and constraints when designing", "actions":[...]}. For edit/design, actions MUST be a nonempty array of complete tool calls; message alone is never a design. For advice use chat with no actions. Keep plans compact enough to finish: omit default-valued properties and redundant copy. Ask a concise question only for genuine ambiguity (such as 'left right corner' or several equally plausible targets). Do not require selection when the request names a page, shape to create, or identifiable object. Resolve references such as 'that button' using recentResults, element IDs/names/text, and conversation; selection is optional context, not a prerequisite. Don't silently choose among multiple matches.
 A valid minimal edit is {"mode":"edit","actions":[{"tool":"set_page_background","color":"#008000"}]}. For a design, put the editable elements inside a replace_page action. Do not return a promise to create the page in place of the actual elements.
 For a new full website or substantial multi-section redesign, first return {"mode":"compose","brief":"...","width":1440,"background":"#ffffff","style":{"fontFamily":"Arial","ink":"#202020","accent":"#7253c9"},"sections":[{"name":"...","height":600,"goal":"specific finished content and layout"},...]}. Choose 2–8 sections to suit the brief, not a fixed template. This is an outline, not a completed edit. Small edits and single-screen forms may use normal actions. When LIVE_CONTEXT.sectionTask exists, return ONLY a design with one replace_page action for that section; use section-local coordinates, supplied dimensions/style/assets, 3–12 essential elements and finished copy. Never return another outline or search during section generation.
+If LIVE_CONTEXT.workflow is "review", return mode chat with 1–3 concrete improvements grounded in the visible elements, explaining what and why; never actions. If workflow is "finish", extend the incomplete page using its existing palette, type scale, spacing and content. Return mode edit using ONLY create_element and optional set_page_height (grow only). Preserve all existing layers, positions, styles and copy; no replacement, restyling, or invented claims about the business. Choose additions to fill actual gaps rather than a fixed template.
 Available tools (all coordinates are pixels):
 {"tool":"search_assets","query":"photo subject"} looks up real photos in More Library. Use this alone in actions before planning a design that needs new photography. The results will arrive in LIVE_CONTEXT.assets; use their exact URLs. Never invent a photo URL. If LIVE_CONTEXT.assetSearch.available is false, do not search again: complete the requested design with existing assets, typography and shapes.
 {"tool":"create_element","ref":"unique-local-name","type":"button"|"rect"|"frame"|"text"|"ellipse"|"image"|"form-input"|"form-textarea","props":{...},"parent":"local-ref or existing ID, optional","anchor":"top-left"|"top-right"|"bottom-left"|"bottom-right"|"center","margin":24}. props include label,text,fill,textColor,x,y,width,height,fontSize,fontFamily,fontWeight,lineHeight,borderRadius,opacity,src,placeholder,inputType,name,required. Use form-input with inputType email/password for login fields; these are editable form controls, not text imitations. Use sensible complete defaults. Keep child coordinates relative to their parent and list parents before children. A button is an editable frame containing its text. A container with a smaller shape inside must be genuinely nested, not merely overlapping. Children use coordinates relative to their parent.
 {"tool":"update_element","target":{"id":"exact ID"}|{"label":"exact label"}|{"text":"exact text"}|{"last":true},"props":{...}}
 {"tool":"move_element","target":{...},"x":number,"y":number} or anchor and margin.
 {"tool":"nest_elements","target":{...},"parent":{...}} preserves position relative to its new parent and must stay within it.
+{"tool":"set_page_height","height":1800} extends page height without replacing content.
 {"tool":"set_page_background","color":"#RRGGBB"}
 {"tool":"replace_page","background":"#RRGGBB","width":1440,"height":1800,"elements":[{ref,type,props,parent,anchor,margin},...]}
 For LIVE_CONTEXT.html pages use target {"selector":"one of the supplied exact selectors"}, update allowed properties or create/nest elements; preserve existing HTML. Don't replace a live HTML page without an explicit redesign request.
@@ -164,7 +166,8 @@ For a fresh design or 'try another/different design', use mode design and replac
     }
     function add(operation) {const box={};Object.defineProperties(box,{__width:{value:draft.width},__height:{value:draft.height}});Object.assign(box,draft.elements);const node=createNode(operation,refs,box);for(const [id,n]of Object.entries(box)){draft.elements[id]=n;if(!draft.order.includes(id))draft.order.push(id);}results.push({id:node.id,label:node.label});receipts.push('added '+node.label+(operation.anchor?' at '+operation.anchor:''));}
     for(const op of plan.actions){
-      if(op.tool==='replace_page'){
+      if(op.tool==='set_page_height'){draft.height=number(op.height,40,40000,'page height');receipts.push('extended the page height');}
+      else if(op.tool==='replace_page'){
         if(plan.mode!=='design'||replaced||plan.actions.length!==1)throw new Error('A full redesign must be a separate request. Nothing changed.');
         if(!Array.isArray(op.elements)||!op.elements.length||op.elements.length>120)throw planError('The design is incomplete. Your current page was kept.');
         replaced=true;draft.elements={};draft.order=[];draft.html=null;
@@ -215,6 +218,37 @@ For a fresh design or 'try another/different design', use mode design and replac
     if(['MAX_TOKENS','length','max_tokens'].includes(data.finish_reason))throw planError('The response reached its output limit. Return a more compact complete plan.');
     const raw=String(data.text||'').replace(/<think>[\s\S]*?<\/think>/gi,'').trim().replace(/^\s*```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'');try{const start=raw.indexOf('{'),end=raw.lastIndexOf('}');return JSON.parse(start>=0&&end>=start?raw.slice(start,end+1):raw);}catch(_){throw planError('The AI returned an incomplete plan. Your design was kept.');}
   }
+  function styleEvidence(live) {
+    const ranked=key=>{
+      const counts=new Map();live.elements.forEach(el=>{const value=el[key];if(value!=null&&value!==''&&value!=='transparent')counts.set(value,(counts.get(value)||0)+1);});
+      return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([value,count])=>({value,count}));
+    };
+    return {palette:ranked('fill'),ink:ranked('textColor'),fonts:ranked('fontFamily'),typeScale:ranked('fontSize'),radii:ranked('borderRadius')};
+  }
+  function guardWorkflow(plan,workflow,snap) {
+    if(workflow==='review'&&(plan.mode!=='chat'||plan.actions?.length))throw planError('This is a read-only review. Return chat advice with no actions.');
+    if(workflow==='finish'){
+      if(plan.mode!=='edit'||!Array.isArray(plan.actions)||!plan.actions.length||plan.actions.some(a=>!a||!['create_element','set_page_height'].includes(a.tool)))throw planError('Finish by adding missing content only: mode edit with create_element and optional set_page_height. Preserve the current design.');
+      if(plan.actions.some(a=>a.tool==='set_page_height'&&a.height<snap.height))throw planError('Completion may grow the page, never shrink it.');
+      if(snap.html&&plan.actions.some(a=>a.tool==='set_page_height'))throw planError('For live HTML, append content using create_element; do not change page height.');
+    }
+  }
+  function verifyPreserved(before,after) {
+    if(before.html){
+      const oldDoc=htmlDocument(before.html),newDoc=htmlDocument(after.html);
+      for(const original of oldDoc.body.querySelectorAll('*')){
+        const node=newDoc.querySelector(selector(original));
+        if(!node||JSON.stringify([...node.attributes].map(a=>[a.name,a.value]))!==JSON.stringify([...original.attributes].map(a=>[a.name,a.value]))||[...node.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('')!==[...original.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join(''))throw planError('Completion must preserve existing HTML content and styling.');
+      }
+    }else{
+      const current=new Map(walk(after.elements).map(row=>[row.node.id,row]));
+      for(const row of walk(before.elements)){
+        const found=current.get(row.node.id),old={...row.node},next={...found?.node};delete old.children;delete next.children;
+        if(!found||JSON.stringify(old)!==JSON.stringify(next)||row.parent?.id!==found.parent?.id)throw planError('Completion must preserve existing layers and styling.');
+      }
+    }
+  }
+
   async function composeSections(outline,prompt,live,snap,options) {
     const width=number(outline.width||snap.width,320,8192,'page width');
     if(!Array.isArray(outline.sections)||outline.sections.length<2||outline.sections.length>8)throw planError('A page outline needs 2–8 sections.');
@@ -252,7 +286,7 @@ For a fresh design or 'try another/different design', use mode design and replac
   }
 
   async function execute(prompt,options) {
-    options=options||{};const snap=snapshot(),live=context(snap);live.exploration=options.exploration||'fresh';live.assets=live.assets.concat((options.assets||[]).filter(a=>a.kind==='image'&&a.src).map(a=>({src:a.src,label:a.name||'Your photo'})));let prepared,retry=null;
+    options=options||{};const snap=snapshot(),live=context(snap);live.exploration=options.exploration||'fresh';live.workflow=options.workflow||null;if(live.workflow){live.styleEvidence=styleEvidence(live);}live.assets=live.assets.concat((options.assets||[]).filter(a=>a.kind==='image'&&a.src).map(a=>({src:a.src,label:a.name||'Your photo'})));let prepared,retry=null;
     const recent=memory();const previous=(recent.designs||[]).map(d=>d.signature);if(!snap.html&&Object.keys(snap.elements).length)previous.push(signature(snap.elements,snap.width,snap.height));
     let duplicates=0,lookups=0,repairs=0;
     for(let attempt=0;attempt<6;attempt++){
@@ -278,7 +312,7 @@ For a fresh design or 'try another/different design', use mode design and replac
         retry=added?'Photo search finished. Use the supplied real asset URLs and return the complete design plan now.':'Photo search is unavailable or has no matches. Finish the original design with existing assets, typography and shapes. Do not search again or invent URLs. Mention that photos can be added later.';
         continue;
       }
-      try{if(plan.mode==='compose')plan=await composeSections(plan,prompt,live,snap,options);prepared=prepare(plan,snap);}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('The AI could not complete the plan: '+error.message+' Your work is unchanged.');retry={validationError:error.message,previousResponse:JSON.stringify(plan).slice(0,6000),instruction:'Repair the plan, not the design brief. Return complete JSON actions. Creation does not need selection. Do not claim completion without actions.'};continue;}
+      try{guardWorkflow(plan,options.workflow,snap);if(plan.mode==='compose')plan=await composeSections(plan,prompt,live,snap,options);prepared=prepare(plan,snap);if(options.workflow==='finish')verifyPreserved(snap,prepared.draft);}catch(error){if(error.code!=='AI_PLAN_INVALID')throw error;if(++repairs>2)throw new Error('The AI could not complete the plan: '+error.message+' Your work is unchanged.');retry={validationError:error.message,previousResponse:JSON.stringify(plan).slice(0,6000),instruction:'Repair the plan, not the design brief. Return complete JSON actions. Creation does not need selection. Do not claim completion without actions.'};continue;}
       prepared.brief=typeof plan.brief==='string'?plan.brief.slice(0,8000):prompt;
       if(prepared.draft&&!prepared.draft.html)walk(prepared.draft.elements).forEach(({node})=>{const asset=live.assets.find(a=>a.src===node.src);if(asset?.credit)node.assetCredit=asset.credit;});
       if(prepared.replaced&&previous.some(s=>similarity(s,prepared.signature)>.82)){retry='The geometry repeats an earlier design. Choose a different composition, spacing, hierarchy and section arrangement. Keep the brief. Rejected signature: '+JSON.stringify(prepared.signature);prepared=null;if(++duplicates>=3)break;continue;}

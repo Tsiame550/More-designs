@@ -978,7 +978,7 @@ Design guidelines to follow:
     const closeBtn = document.getElementById('ai-close-btn');
     const chips    = panel.querySelectorAll('.ai-suggestion-chip');
 
-    async function _send(text) {
+    async function _send(text, workflow) {
       if (sendBtn.disabled) return;
       text = String(text || '');
       const images = _media.filter(function (m) { return m.kind === 'image' && m.status !== 'error'; });
@@ -998,7 +998,7 @@ Design guidelines to follow:
           // A follow-up adopts the visible preview; do not revert it after the new edit.
           _liveBuild = null; _showProposal(null);
           const assets = _media.length ? await _readyMedia(msg => _setThinking(thinking, msg)) : [];
-          const result = await AICanvasAgent.execute(text, { assets, exploration:_exploreMode, history: conversationMessages(text), onStatus: msg => _setThinking(thinking, msg) });
+          const result = await AICanvasAgent.execute(text, { assets, workflow, exploration:_exploreMode, history: conversationMessages(text), onStatus: msg => _setThinking(thinking, msg) });
           thinking.remove(); _showProposal(null);
           _appendMessage(result.message, 'assistant'); _paintContext();
           if (result.replaced) { _brief = result.brief || text; _saveMemory(); }
@@ -1185,6 +1185,8 @@ Design guidelines to follow:
         const btn = e.target.closest('[data-ai-action]');
         if (!btn || btn.disabled) return;
         const id = btn.getAttribute('data-ai-action');
+        if(id==='review-page'){await _send('Suggest up to three concrete improvements to this page. Explain what to improve and why; leave the design unchanged.','review');return;}
+        if(id==='finish-page'){await _send('Finish this incomplete page using the existing design style. Add only what is missing and preserve my current content and layers.','finish');return;}
         if (id === 'screenshot') {
           _screenshotArmed = true;
           const panel = document.getElementById('ai-assistant-panel');
@@ -1642,6 +1644,7 @@ Design guidelines to follow:
       return '<button type="button" class="ai-action" data-ai-action="' + action.id + '">' + _escape(action.label) + '</button>';
     }).join('');
     if (_hasCanvasWork()) {
+      html += '<button type="button" class="ai-action" data-ai-action="review-page">Suggest improvements</button><button type="button" class="ai-action" data-ai-action="finish-page">Finish this page</button>';
       html += '<button type="button" class="ai-action ai-action--different" data-ai-action="different-design">Different design</button>';
     }
     host.innerHTML = html;
