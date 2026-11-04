@@ -152,6 +152,16 @@ const CanvasFeatures = (() => {
   }
 
   /** Rolling hash of the inputs the solver reads — cheap enough to run per notify. */
+  function _mixText(value, mix) {
+    const text = String(value ?? ""); mix(text.length);
+    for (let i = 0; i < text.length; i++) mix(text.charCodeAt(i));
+  }
+  function _mixTypography(el, mix) {
+    mix(el.fontSize || 0); mix(el.fontWeight || 0); mix(el.padding || 0);
+    mix(Math.round((el.lineHeight || 0) * 100)); mix(Math.round((el.letterSpacing || 0) * 100));
+    mix(el.italic ? 1 : 0);
+    _mixText(el.text, mix); _mixText(el.fontFamily, mix); _mixText(el.type, mix);
+  }
   function _mixChildren(children, mix, depth) {
     if (!children || !children.length || depth > 4) return;
     mix(children.length);
@@ -159,7 +169,7 @@ const CanvasFeatures = (() => {
       const ch = children[i];
       if (!ch) continue;
       mix(ch.x); mix(ch.y); mix(ch.width); mix(ch.height);
-      mix(ch.fontSize || 0); mix((ch.text || '').length);
+      _mixText(ch.id, mix); _mixTypography(ch, mix);
       mix(ch.visible === false ? 1 : 0);
       _mixChildren(ch.children, mix, depth + 1);
     }
@@ -175,9 +185,7 @@ const CanvasFeatures = (() => {
       if (!el) continue;
       mix(i);
       mix(el.x); mix(el.y); mix(el.width); mix(el.height);
-      mix(el.fontSize || 0); mix(el.fontWeight || 0); mix(el.padding || 0);
-      mix(Math.round((el.lineHeight || 0) * 100));
-      mix((el.text || '').length);
+      _mixText(el.id, mix); _mixTypography(el, mix);
       mix(el.visible === false ? 1 : 0);
       _mixChildren(el.children, mix, 0);
     }

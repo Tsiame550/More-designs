@@ -206,6 +206,21 @@ const resolvedPinned = autoDoc.CF.resolveElement(pinned);
 assert(resolvedPinned.x === 12 && resolvedPinned.width === 500, 'manual overrides win over auto-fit');
 assert(resolvedPinned.height === fittedCard.height, 'unpinned props still come from auto-fit');
 
+// Equal character counts can have different measured widths; cache must follow actual content.
+const cachedDoc=loadWithDocument();
+Object.assign(cachedDoc.elements.card1,{type:'text',text:'iiiiiiii',fontSize:24,fontFamily:'Arial'});
+const cachedMap=cachedDoc.CF.getAutoLayoutMap('tablet');
+cachedDoc.elements.card1.text='WWWWWWWW';cachedDoc.CF.invalidateAutoLayout();
+const updatedMap=cachedDoc.CF.getAutoLayoutMap('tablet');
+assert(cachedMap!==updatedMap,'same-length text changes invalidate responsive cache');
+cachedDoc.elements.card1.children=[{id:'nested',type:'text',x:0,y:0,width:200,height:40,fontSize:18,text:'iiii'}];cachedDoc.CF.invalidateAutoLayout();
+const nestedMap=cachedDoc.CF.getAutoLayoutMap('tablet');
+cachedDoc.elements.card1.children[0].text='WWWW';cachedDoc.CF.invalidateAutoLayout();
+assert(cachedDoc.CF.getAutoLayoutMap('tablet')!==nestedMap,'nested text changes invalidate responsive cache');
+const typographyMap=cachedDoc.CF.getAutoLayoutMap('tablet');
+cachedDoc.elements.card1.children[0].letterSpacing=2;cachedDoc.CF.invalidateAutoLayout();
+assert(cachedDoc.CF.getAutoLayoutMap('tablet')!==typographyMap,'nested tracking changes invalidate responsive cache');
+
 const offDoc = loadWithDocument({ autoResponsive: false });
 assert(offDoc.CF.getAutoLayoutMap('tablet') === null, 'auto-fit off yields no map');
 assert(offDoc.CF.resolveElement(offDoc.elements.card1).x === 80, 'auto-fit off keeps desktop coordinates');

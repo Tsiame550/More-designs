@@ -43,6 +43,7 @@ const AutoResponsive = (() => {
     fontFloor:        16,    // px — body copy stays readable on mobile
     fontDamp:         0.45,  // exponent: headings shrink, body barely moves
     minContainerH:    64,
+    minControlH:      44,
     maxDepth:         4,
   };
 
@@ -434,6 +435,7 @@ const AutoResponsive = (() => {
   const ASPECT_TYPES = { image: 1, video: 1, lottie: 1, svg: 1, icon: 1 };
 
   function _heightFactor(el, k) {
+    if (el && /^form-(input|select|button|textarea)$/.test(el.type)) return Math.max(Math.min(k, 1), CFG.minControlH / Math.max(1, +el.height || 1));
     if (ASPECT_TYPES[el && el.type] || (el && el.src)) return k;
     return Math.min(k, 1);
   }

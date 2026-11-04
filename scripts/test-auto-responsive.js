@@ -209,5 +209,20 @@ const ms = Date.now() - t0;
 assert(Object.keys(bigOut.map).length === 500, '500-element page reflows completely');
 assert(ms < 250, 'reflow of 500 elements stays under 250ms (took ' + ms + 'ms)');
 
+// Controls must remain usable when a wide desktop form contracts.
+const controls=fit([el({id:'email',type:'form-input',x:80,y:20,width:1100,height:48}),el({id:'password',type:'form-input',x:80,y:100,width:1100,height:48})],390);
+assert(controls.map.email.height>=44 && controls.map.password.height>=44,'mobile inputs keep a 44px touch target');
+assert(controls.map.password.y>=controls.map.email.y+controls.map.email.height,'control growth pushes the next row');
+// AI section wrappers, page background, and nested content should retain reading order.
+const sectionPage=[el({id:'bg',x:0,y:0,width:1440,height:1100}),el({id:'intro',type:'frame',x:0,y:0,width:1440,height:500,children:[el({id:'copy',type:'text',x:80,y:60,width:560,height:100,text:'A clear introduction to our work and our services.',fontSize:40}),el({id:'photo',type:'image',x:800,y:60,width:560,height:320})]}),el({id:'work',type:'frame',x:0,y:500,width:1440,height:600,children:[el({id:'heading',type:'text',x:80,y:40,width:1000,height:80,text:'Selected projects',fontSize:40})]})];
+const original=JSON.stringify(sectionPage);
+for(const width of [390,768]){
+  const responsive=fit(sectionPage,width);
+  assert(responsive.map.work.y>=responsive.map.intro.y+responsive.map.intro.height,'sections do not overlap at '+width);
+  assert(responsive.map.intro.width<=width,'section stays within '+width+'px artboard');
+  assert(responsive.map.intro.children[0].fontSize>=16,'nested text stays readable at '+width);
+}
+assert(JSON.stringify(sectionPage)===original,'responsive derivation preserves desktop geometry');
+
 console.log('\nAuto-responsive tests: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed > 0 ? 1 : 0);
