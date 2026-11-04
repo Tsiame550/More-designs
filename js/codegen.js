@@ -342,8 +342,8 @@ const CodeGen = (function () {
     const fit = el && el.imageFit;
     const objectFit = (fit === 'contain' || fit === 'fill' || fit === 'none' || fit === 'scale-down')
       ? fit : 'cover';
-    const ox = el && el.imageOffsetX != null ? Number(el.imageOffsetX) : 50;
-    const oy = el && el.imageOffsetY != null ? Number(el.imageOffsetY) : 50;
+    const ox = el && el.imageOffsetX != null ? Math.max(0,Math.min(100,Number.isFinite(Number(el.imageOffsetX))?Number(el.imageOffsetX):50)) : 50;
+    const oy = el && el.imageOffsetY != null ? Math.max(0,Math.min(100,Number.isFinite(Number(el.imageOffsetY))?Number(el.imageOffsetY):50)) : 50;
     return `.${className} {\n  overflow: hidden;\n}\n.${className} img {\n  width: 100%;\n  height: 100%;\n  object-fit: ${objectFit};\n  object-position: ${ox}% ${oy}%;\n  display: block;\n}`;
   }
 

@@ -629,6 +629,16 @@ const CanvasOverlay = (function () {
   }
 
   // ── Draw image element ────────────────────────────────────────────────
+  function imagePlacement(w,h,iw,ih,fit='cover',offsetX=50,offsetY=50) {
+    const clamp=value=>Math.max(0,Math.min(100,Number.isFinite(+value)?+value:50))/100;
+    let width=w,height=h;
+    if(fit!=='fill'){
+      const contain=Math.min(w/iw,h/ih),scale=fit==='none'?1:fit==='contain'?contain:fit==='scale-down'?Math.min(1,contain):Math.max(w/iw,h/ih);
+      width=iw*scale;height=ih*scale;
+    }
+    return {x:(w-width)*clamp(offsetX),y:(h-height)*clamp(offsetY),width,height};
+  }
+
   function _drawImage(ctx, el, x, y, w, h) {
     if (!el.src) {
       // Placeholder
@@ -659,21 +669,8 @@ const CanvasOverlay = (function () {
         const fit = el.imageFit || 'cover';
         const iw = img.naturalWidth || w;
         const ih = img.naturalHeight || h;
-        let dw, dh, dx, dy;
-        if (fit === 'contain') {
-          const scale = Math.min(w / iw, h / ih);
-          dw = iw * scale; dh = ih * scale;
-          dx = x + (w - dw) / 2; dy = y + (h - dh) / 2;
-        } else if (fit === 'fill' || fit === 'none') {
-          dw = w; dh = h; dx = x; dy = y;
-        } else {
-          const scale = Math.max(w / iw, h / ih);
-          dw = iw * scale; dh = ih * scale;
-          const offX = ((el.imageOffsetX ?? 50) / 100) * (w - dw);
-          const offY = ((el.imageOffsetY ?? 50) / 100) * (h - dh);
-          dx = x + offX; dy = y + offY;
-        }
-        try { ctx.drawImage(img, dx, dy, dw, dh); } catch (_) { /* tainted or undecoded */ }
+        const placement=imagePlacement(w,h,iw,ih,fit,el.imageOffsetX??50,el.imageOffsetY??50);
+        try { ctx.drawImage(img,x+placement.x,y+placement.y,placement.width,placement.height); } catch (_) { /* tainted or undecoded */ }
         ctx.restore();
       } else if (img.complete && w > 0 && h > 0) {
         try { ctx.drawImage(img, x, y, w, h); } catch (_) {}
@@ -1516,7 +1513,7 @@ const CanvasOverlay = (function () {
   }
 
   // ── Public API ────────────────────────────────────────────────────────
-  return { init, render, syncZoom, scheduleRender, scheduleDirty, lastPaint: () => _lastPaint, isOverlayType: _isOverlayType };
+  return { imagePlacement, init, render, syncZoom, scheduleRender, scheduleDirty, lastPaint: () => _lastPaint, isOverlayType: _isOverlayType };
 
 })();
 

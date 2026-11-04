@@ -2174,11 +2174,12 @@ REWRITE RULES:
 
     // Image fit
     const imageFitSel = document.getElementById('image-fit-select');
-    if (imageFitSel) imageFitSel.value = el.imageFit || 'cover';
+    if (imageFitSel) {imageFitSel.value = el.imageFit || 'cover';imageFitSel.disabled=!!el.locked;}
     const ioxEl = document.getElementById('image-offset-x');
     const ioyEl = document.getElementById('image-offset-y');
-    if (ioxEl) ioxEl.value = el.imageOffsetX ?? 50;
-    if (ioyEl) ioyEl.value = el.imageOffsetY ?? 50;
+    if (ioxEl) {ioxEl.value = el.imageOffsetX ?? 50;ioxEl.disabled=!!el.locked;}
+    if (ioyEl) {ioyEl.value = el.imageOffsetY ?? 50;ioyEl.disabled=!!el.locked;}
+    document.querySelectorAll('.image-position-preset,#image-reset-crop,#btn-pick-image').forEach(button=>button.disabled=!!el.locked);
 
     const lottieUrl = document.getElementById('lottie-url-input');
     if (lottieUrl) lottieUrl.value = (el.lottieSrc && !String(el.lottieSrc).startsWith('{')) ? el.lottieSrc : '';
@@ -4894,28 +4895,31 @@ REWRITE RULES:
         _updateEl(id, { imageFit: imageFitSelect.value });
       });
     }
-    if (imageOffsetX) {
-      imageOffsetX.addEventListener('input', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetX: parseInt(imageOffsetX.value) }, true);
-        Canvas.renderAll();
+    function bindImageOffset(input,key) {
+      if(!input)return;let gesture=null;
+      input.addEventListener('input',()=>{
+        const id=State.get('selectedElementId'),el=State.getElement(id);if(!el||el.locked)return;
+        const value=Math.max(0,Math.min(100,Number(input.value)||0));if(value===el[key])return;
+        if(!gesture){State.pushHistory();gesture={id};}
+        if(gesture.id!==id)return;
+        _updateEl(id,{[key]:value},true);State.scheduleDirty();Canvas.renderAll();
       });
-      imageOffsetX.addEventListener('change', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetX: parseInt(imageOffsetX.value) });
-      });
+      const finish=()=>{
+        const id=State.get('selectedElementId'),el=State.getElement(id),value=Math.max(0,Math.min(100,Number(input.value)||0));
+        if(gesture){gesture=null;State.notifyElements();State.markDirty();}
+        else if(el&&['image','video'].includes(el.type)&&!el.locked&&value!==el[key])_updateEl(id,{[key]:value});
+      };
+      input.addEventListener('change',finish);input.addEventListener('pointerup',finish);input.addEventListener('pointercancel',finish);
     }
-    if (imageOffsetY) {
-      imageOffsetY.addEventListener('input', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetY: parseInt(imageOffsetY.value) }, true);
-        Canvas.renderAll();
-      });
-      imageOffsetY.addEventListener('change', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetY: parseInt(imageOffsetY.value) });
-      });
-    }
+    bindImageOffset(imageOffsetX,'imageOffsetX');bindImageOffset(imageOffsetY,'imageOffsetY');
+    document.querySelectorAll('.image-position-preset').forEach(button=>button.addEventListener('click',()=>{
+      const id=State.get('selectedElementId'),el=State.getElement(id);if(!el||el.locked)return;
+      _updateEl(id,{imageOffsetX:Number(button.dataset.x),imageOffsetY:Number(button.dataset.y)});populateProperties(State.getElement(id));Canvas.renderAll();
+    }));
+    document.getElementById('image-reset-crop')?.addEventListener('click',()=>{
+      const id=State.get('selectedElementId'),el=State.getElement(id);if(!el||el.locked)return;
+      _updateEl(id,{imageFit:'cover',imageOffsetX:50,imageOffsetY:50});populateProperties(State.getElement(id));Canvas.renderAll();
+    });
 
     // ── Clip mask buttons ─────────────────────────
     document.querySelectorAll('.clip-btn').forEach(btn => {

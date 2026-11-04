@@ -3862,7 +3862,11 @@ const Canvas = (function () {
   }
 
   // ── Image file picker ─────────────────────────
+  const _imageReplaceRequests = new Map();
   function _promptImageFile(elementId) {
+    const original=State.getElement(elementId);if(!original||original.locked)return;
+    const pageId=State.get('activePageId'),request={};_imageReplaceRequests.set(elementId,request);
+    const canApply=()=>{const current=_imageReplaceRequests.get(elementId)===request;const valid=current&&State.get('activePageId')===pageId&&State.getElement(elementId)===original&&!original.locked;if(current&&!valid)_imageReplaceRequests.delete(elementId);return valid;};
     const input    = document.createElement('input');
     input.type     = 'file';
     input.accept   = 'image/*';
@@ -3871,18 +3875,21 @@ const Canvas = (function () {
 
     input.addEventListener('change', function () {
       const file = this.files[0];
-      if (!file) { document.body.removeChild(input); return; }
+      if (!file) { document.body.removeChild(input);if(_imageReplaceRequests.get(elementId)===request)_imageReplaceRequests.delete(elementId);return; }
       document.body.removeChild(input);
 
       const applySrc = function (src, label, note) {
+        if(!canApply())return;
         const props = { src: src, label: label };
         // Fit frame to optimized pixel size when we know it
         State.updateElement(elementId, props);
+        _imageReplaceRequests.delete(elementId);
         UI.showToast(note || 'Image loaded');
       };
 
       if (typeof ImageOptimize !== 'undefined' && ImageOptimize.optimizeImageFile) {
         ImageOptimize.optimizeImageFile(file).then(function (opt) {
+          if(!canApply())return;
           const el = State.getElement(elementId);
           const props = {
             src: opt.dataUrl,
@@ -3890,7 +3897,7 @@ const Canvas = (function () {
           };
           if (opt.width && opt.height && el) {
             // Keep existing box unless it's still the default placeholder size
-            if (!el.width || el.width === 200 || el.width === 320) {
+            if (!el.src && (!el.width || el.width === 200 || el.width === 320)) {
               const maxW = 640;
               const scale = Math.min(1, maxW / opt.width);
               props.width = Math.round(opt.width * scale);
@@ -3898,6 +3905,7 @@ const Canvas = (function () {
             }
           }
           State.updateElement(elementId, props);
+          _imageReplaceRequests.delete(elementId);
           const savings = ImageOptimize.formatSavings(opt);
           UI.showToast(savings ? ('Image optimized (' + savings + ')') : 'Image loaded');
         }).catch(function () {
@@ -3919,6 +3927,7 @@ const Canvas = (function () {
 
     input.addEventListener('cancel', () => {
       if (input.parentNode) document.body.removeChild(input);
+      if(_imageReplaceRequests.get(elementId)===request)_imageReplaceRequests.delete(elementId);
     });
     input.click();
   }

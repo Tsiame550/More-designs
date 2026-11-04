@@ -1532,13 +1532,21 @@ function handleFetchError(e, fallback){
               </div>
               <div class="prop-grid-2">
                 <div class="prop-field">
-                  <label class="prop-label">Pos X %</label>
+                  <label class="prop-label" for="image-offset-x">Pos X %</label>
                   <input class="prop-input" type="range" id="image-offset-x" min="0" max="100" value="50" style="padding:0;height:20px;">
                 </div>
                 <div class="prop-field">
-                  <label class="prop-label">Pos Y %</label>
+                  <label class="prop-label" for="image-offset-y">Pos Y %</label>
                   <input class="prop-input" type="range" id="image-offset-y" min="0" max="100" value="50" style="padding:0;height:20px;">
                 </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+                <div style="display:grid;grid-template-columns:repeat(3,22px);gap:3px;" aria-label="Image position presets">
+                  <button type="button" class="btn-secondary image-position-preset" data-x="0" data-y="0" aria-label="Top left" title="Top left">↖</button><button type="button" class="btn-secondary image-position-preset" data-x="50" data-y="0" aria-label="Top center" title="Top center">↑</button><button type="button" class="btn-secondary image-position-preset" data-x="100" data-y="0" aria-label="Top right" title="Top right">↗</button>
+                  <button type="button" class="btn-secondary image-position-preset" data-x="0" data-y="50" aria-label="Center left" title="Center left">←</button><button type="button" class="btn-secondary image-position-preset" data-x="50" data-y="50" aria-label="Center" title="Center">·</button><button type="button" class="btn-secondary image-position-preset" data-x="100" data-y="50" aria-label="Center right" title="Center right">→</button>
+                  <button type="button" class="btn-secondary image-position-preset" data-x="0" data-y="100" aria-label="Bottom left" title="Bottom left">↙</button><button type="button" class="btn-secondary image-position-preset" data-x="50" data-y="100" aria-label="Bottom center" title="Bottom center">↓</button><button type="button" class="btn-secondary image-position-preset" data-x="100" data-y="100" aria-label="Bottom right" title="Bottom right">↘</button>
+                </div>
+                <button type="button" class="btn-secondary" id="image-reset-crop" style="font-size:11px;">Reset crop</button>
               </div>
             </div>
           </div>
