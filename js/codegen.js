@@ -134,7 +134,7 @@ const CodeGen = (function () {
     return ['display: grid;','grid-template-columns: repeat('+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+', minmax(0, 1fr));','grid-auto-rows: max-content;','align-content: start;'];
   }
   function _gridChildCSS(child,al) {
-    return ['position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.alCounterSizing==='stretch'?'100%':px(child.height))+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
+    return ['grid-column: span '+Math.max(1,Math.min(12,Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)))+';','position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.alCounterSizing==='stretch'?'100%':px(child.height))+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
   }
   function _childAutoLayout(el) {
     return el && el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;

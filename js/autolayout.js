@@ -45,15 +45,21 @@ const AutoLayout = (function () {
     const children=(parent.children||[]).map(c=>({...c}));
     if(al.direction==='grid'){
       const columns=Math.max(1,Math.min(12,Math.round(+al.columns||3))),cell=Math.max(0,(parent.width-left-right-gap*(columns-1))/columns);
-      const visible=children.filter(child=>child.visible!==false);let y=top;
-      for(let start=0;start<visible.length;start+=columns){
-        const items=visible.slice(start,start+columns),height=Math.max(0,...items.map(child=>+child.height||0));
-        items.forEach((child,index)=>{
-          const width=child.alSizing==='fill'?cell:child.width;
-          const justify=al.justify==='center'?(cell-width)/2:al.justify==='flex-end'?cell-width:0;
+      const visible=children.filter(child=>child.visible!==false),rows=[];let items=[],used=0,y=top;
+      for(const child of visible){
+        const span=Math.max(1,Math.min(columns,Math.round(+child.gridColumnSpan||1)));
+        if(items.length&&used+span>columns){rows.push(items);items=[];used=0;}
+        items.push({child,column:used,span});used+=span;
+      }
+      if(items.length)rows.push(items);
+      for(const rowItems of rows){
+        const height=Math.max(0,...rowItems.map(({child})=>+child.height||0));
+        rowItems.forEach(({child,column,span})=>{
+          const area=cell*span+gap*(span-1),width=child.alSizing==='fill'?area:child.width;
+          const justify=al.justify==='center'?(area-width)/2:al.justify==='flex-end'?area-width:0;
           const h=child.alCounterSizing==='stretch'?height:child.height;
           const offset=al.align==='center'?(height-h)/2:al.align==='flex-end'?height-h:0;
-          Object.assign(child,{x:left+index*(cell+gap)+justify,y:y+offset,width,height:h});
+          Object.assign(child,{x:left+column*(cell+gap)+justify,y:y+offset,width,height:h});
           if(child.autoLayout?.enabled)child.children=layoutChildren(child);
         });y+=height+gap;
       }
@@ -217,12 +223,13 @@ const AutoLayout = (function () {
 
     if(dir==='grid'){
       childDom.style.flexGrow='0';childDom.style.flexBasis='auto';childDom.style.minWidth='0';
+      childDom.style.gridColumn='span '+Math.max(1,Math.min(Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)));
       childDom.style.width=sizing==='fill'?'100%':sizing==='hug'?'fit-content':child.width+'px';
       childDom.style.height=counterSz==='stretch'?'100%':child.height+'px';
       childDom.style.justifySelf=al.justify==='center'?'center':al.justify==='flex-end'?'end':'start';
       childDom.style.alignSelf=al.align==='center'?'center':al.align==='flex-end'?'end':'start';return;
     }
-    childDom.style.justifySelf='';
+    childDom.style.justifySelf='';childDom.style.gridColumn='';
     // Main-axis sizing
     if (sizing === 'fill') {
       childDom.style.flexGrow  = '1';
@@ -446,6 +453,16 @@ const AutoLayout = (function () {
     if (typeof Panel  !== 'undefined') Panel.refresh(parentId);
   }
 
+  function setChildSpan(parentId,childId,value) {
+    const parent=State.getElement(parentId),child=parent?.children?.find(node=>node.id===childId);
+    if(!parent?.autoLayout?.enabled||parent.autoLayout.direction!=='grid'||parent.locked||!child||child.locked)return;
+    const span=Math.max(1,Math.min(12,Math.round(+parent.autoLayout.columns||3),Math.round(+value||1)));
+    if(child.gridColumnSpan===span)return;
+    State.updateElement(parentId,{children:parent.children.map(node=>node.id===childId?{...node,gridColumnSpan:span}:node)});
+    if(parent.alSizing==='hug')hugContainer(parentId);
+    Canvas.renderAll();
+  }
+
   // ─── Reorder children ───────────────────────────────────────────
   function reorderChild(parentId, childId, direction) {
     // direction: 'up' | 'down' (up = earlier in array = visually left/top)
@@ -658,7 +675,7 @@ const AutoLayout = (function () {
         `<option value="${m}" ${counterSz===m?'selected':''}>${_cap(m)}</option>`
       ).join('');
 
-      return `<div style="display:flex;align-items:center;gap:4px;padding:3px 0;
+      return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 0;
                            border-bottom:1px solid var(--color-border-subtle,#f3f4f6);">
         <span style="flex:1;font-size:11px;color:var(--color-text-secondary);
                      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">
@@ -695,6 +712,7 @@ const AutoLayout = (function () {
           </svg>
         </button>
         <button type="button" class="al-child-extract-btn" data-child-id="${child.id}" title="Move to page" aria-label="Move ${_esc(child.label||child.type)} to page" style="font-size:10px;border:1px solid var(--color-border);border-radius:3px;background:var(--color-surface);cursor:pointer;">Move out</button>
+        ${dir==='grid'?'<label style="flex-basis:100%;display:flex;align-items:center;justify-content:space-between;font-size:10px;">Column span<select class="al-child-span" data-child-id="'+_esc(child.id)+'" aria-label="Column span for '+_esc(child.label||child.type)+'" style="width:52px;font-size:10px;">'+Array.from({length:Math.max(1,Math.min(12,Math.round(+al.columns||3)))},(_,index)=>'<option value="'+(index+1)+'" '+(index+1===Math.max(1,Math.min(Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)))?'selected':'')+'>'+(index+1)+'</option>').join('')+'</select></label>':''}
       </div>`;
     }).join('');
 
@@ -819,6 +837,8 @@ const AutoLayout = (function () {
       });
     });
 
+    section.querySelectorAll('.al-child-span').forEach(select=>select.addEventListener('change',()=>{setChildSpan(elId,select.dataset.childId,select.value);renderPanel(State.getElement(elId));}));
+
     // Child reorder up
     section.querySelectorAll('.al-child-up-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -904,6 +924,7 @@ const AutoLayout = (function () {
     patch,
     setContainerSizing,
     setChildSizing,
+    setChildSpan,
     reorderChild,
     renderPanel,
   };

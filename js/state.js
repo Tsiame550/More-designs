@@ -146,6 +146,7 @@ const State = (function () {
   const CONTROL_KEYS = [
     'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
     'checked', 'accentColor', 'rows', 'options', 'formRef', 'formName', 'autocomplete',
+    'gridColumnSpan',
     'poster', 'videoMuted', 'videoLoop', 'videoPaused',
   ];
 
