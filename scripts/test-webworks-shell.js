@@ -62,6 +62,12 @@ const server = http.createServer(async(req,res)=>{
       await page.locator('.rail-btn[data-rail-tab=ai]').click();await page.waitForFunction(()=>document.body.classList.contains('ai-workspace-open'));await page.evaluate(()=>State.selectElement(null));
       const send=async(text,plan)=>{agentPlans.push(plan);await page.locator('#ai-input').fill(text);await page.locator('#ai-send-btn').click();await page.waitForFunction(()=>!document.getElementById('ai-send-btn').disabled);return page.locator('.ai-message--assistant').last().textContent();};
       const edit=actions=>({mode:'edit',actions});
+      const baseline=await page.evaluate(()=>({elements:State.peekElements(),order:State.getLayerOrder()}));
+      await page.evaluate(()=>{State.set('elements',{});State.set('layerOrder',[]);Canvas.renderAll();});
+      agentPlans.push(edit([{tool:'update_element',target:{id:'missing-hero'},props:{text:'Treehouse stays'}}]));
+      assert.match(await send('A booking page for a treehouse hotel',{mode:'design',elements:[{ref:'heading',type:'text',x:80,y:100,width:600,height:100,text:'Treehouse stays',fontSize:40}]}),/new editable composition/);
+      assert.equal(await page.evaluate(()=>Object.values(State.peekElements()).some(n=>n.text==='Treehouse stays')),true,'empty-page creation recovers from invented edit targets');
+      await page.evaluate(({elements,order})=>{State.set('elements',elements);State.set('layerOrder',order);Canvas.renderAll();},baseline);
       assert.match(await send('Change the background to green',edit([{tool:'set_page_background',color:'#008000'}])),/Done/);
       assert.equal(await page.evaluate(()=>Object.values(State.peekElements()).find(n=>n.label==='Page background').fill),'#008000');
       await send('Put a green button in the bottom-left corner',edit([{tool:'create_element',ref:'button',type:'button',props:{label:'Green button',text:'Shop now',fill:'#008000',width:160,height:48},anchor:'bottom-left',margin:24}]));
