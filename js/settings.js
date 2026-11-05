@@ -954,7 +954,7 @@ const Settings = (function () {
       if (!cur || !nw || !conf) { showMsg('Please fill all fields.', false); return; }
       if (nw !== conf) { showMsg('New passwords do not match.', false); return; }
       if (nw.length < 8) { showMsg('Password must be at least 8 characters.', false); return; }
-      if (/^\\s|\\s$/.test(nw)) { showMsg('Password cannot start or end with a space.', false); return; }
+      if (/^\s|\s$/.test(nw)) { showMsg('Password cannot start or end with a space.', false); return; }
       const token = localStorage.getItem('more_api_token');
       if (!token) { showMsg('Sign in to change your account password.', false); return; }
       const apiBase = window._more_API_BASE || 'http://localhost:3001';
