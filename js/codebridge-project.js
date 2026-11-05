@@ -327,6 +327,24 @@
     function clear(){past.length=0;future.length=0;}
     return {prepare,commit,perform,apply,state,clear};
   }
+  /** Import a bounded batch of UTF-8 text files into a new folder, committing only after full validation. */
+  function importFiles(doc,destination,files){
+    destination=path(destination);available(doc,destination);
+    if(!Array.isArray(files)||!files.length||files.length>100)throw new Error('Select between 1 and 100 text files.');
+    const staged={html:doc.html,css:doc.css,js:doc.js,...normalize(doc)};
+    create(staged,destination,true);
+    let bytes=0;
+    for(const file of files){
+      const name=path(file.name);
+      if(name.includes('/')||!/\.(?:html?|css|m?js|json|svg|txt|md|xml|csv|ya?ml)$/i.test(name))throw new Error('Import HTML, CSS, JS, JSON, SVG or other supported text files only.');
+      if(typeof file.text!=='string'||/[\u0000-\u0008\u000e-\u001f]/.test(file.text))throw new Error('A selected file is not valid UTF-8 text.');
+      bytes+=new TextEncoder().encode(file.text).length;
+      if(bytes>2*1024*1024)throw new Error('Keep each import under 2 MB of text.');
+      const target=create(staged,destination+'/'+name);write(staged,target,file.text);
+    }
+    doc.files=staged.files;doc.folders=staged.folders;
+    return destination;
+  }
   /** Search literal text, case insensitively, returning one result per matching line up to a bounded limit. */
   function search(doc,query,limit=100){
     query=String(query||'').trim().toLowerCase();
@@ -344,5 +362,5 @@
     }
     return {results,truncated:false};
   }
-  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory,search};
+  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory,search,importFiles};
 });

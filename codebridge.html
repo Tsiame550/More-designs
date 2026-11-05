@@ -65,6 +65,7 @@
       <input type="search" id="project-filter" class="project-path" aria-label="Filter project files" placeholder="Filter files…" spellcheck="false">
       <input id="project-path" class="project-path" aria-label="File or folder path" placeholder="pages/about.html" spellcheck="false">
       <div class="project-actions"><button class="btn tiny" id="project-new-page">New page</button><button class="btn tiny" id="project-new-file">New file</button><button class="btn tiny" id="project-new-folder">Folder</button><button class="btn tiny" id="project-rename">Rename</button><button class="btn tiny" id="project-duplicate">Duplicate</button><button class="btn tiny" id="project-delete">Delete</button></div>
+      <div class="project-actions"><button type="button" class="btn tiny" id="project-import" title="Import text files into the new folder entered above">Import files</button><input type="file" id="project-import-input" multiple hidden accept=".html,.htm,.css,.js,.mjs,.json,.svg,.txt,.md,.xml,.csv,.yaml,.yml"></div>
       <div class="project-actions"><button type="button" class="btn tiny" id="project-undo" disabled>Undo file action</button><button type="button" class="btn tiny" id="project-redo" disabled>Redo file action</button></div>
       <p id="project-file-status" role="status"></p>
       <div id="project-tree" class="project-tree"></div>

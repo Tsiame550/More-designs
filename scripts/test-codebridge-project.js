@@ -67,3 +67,14 @@ assert.equal(P.search(searchDoc,'[x]').results[0].line,3);assert.equal(P.search(
 assert.equal(P.search(searchDoc,'needle',1).truncated,true);assert.equal(P.search(searchDoc,'not found').results.length,0);assert.equal(JSON.stringify(searchDoc),searchBefore);
 searchDoc.files['notes.txt']='Changed';assert.equal(P.search(searchDoc,'needle').results.length,1);
 console.log('Codebridge project search: literal case-insensitive matching, head content, line/column coordinates, limits and current content passed');
+
+const importDoc=project(),importHistory=P.createHistory();
+importHistory.perform(importDoc,{kind:'create',path:'site'},/** Import sibling pages and assets as one operation. */ ()=>P.importFiles(importDoc,'site',[{name:'index.html',text:'<link href="theme.css"><a href="about.html">About</a>'},{name:'about.html',text:'<h1>Imported</h1>'},{name:'theme.css',text:'body{color:green}'}]));
+assert.equal(P.read(importDoc,'site/index.html'),'<link href="theme.css"><a href="about.html">About</a>');assert.equal(importDoc.html,project().html);
+const importBefore=JSON.stringify(importDoc);
+for(const files of [[{name:'ok.txt',text:'Valid'},{name:'bad.png',text:'binary'}],[{name:'same.txt',text:'a'},{name:'same.txt',text:'b'}],[{name:'../escape.txt',text:'escape'}],[{name:'null.txt',text:'\0'}],[{name:'large.txt',text:'x'.repeat(2*1024*1024+1)}],[]]){
+  assert.throws(/** Reject an entire malformed import without partial writes. */ ()=>P.importFiles(importDoc,'rejected',files));assert.equal(JSON.stringify(importDoc),importBefore);
+}
+assert.throws(/** Refuse replacing an existing destination. */ ()=>P.importFiles(importDoc,'site',[{name:'other.txt',text:'new'}]));
+P.write(importDoc,'site/about.html','Edited import');importHistory.apply(importDoc);assert.equal(Object.hasOwn(importDoc.files,'site/about.html'),false);importHistory.apply(importDoc,true);assert.equal(P.read(importDoc,'site/about.html'),'Edited import');
+console.log('Codebridge imports: text batches, entry preservation, atomic rejection, collisions, size limits and undo/redo passed');
