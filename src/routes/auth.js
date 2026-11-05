@@ -553,6 +553,21 @@ router.post('/logout', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+// POST /auth/logout-others — revoke every other session, keep this device signed in.
+router.post('/logout-others', requireAuth, async (req, res) => {
+  if (req.authBypass || !req.jwtJti || req.jwtJti === 'auth-bypass') {
+    return res.status(403).json({ error: 'Sign in normally to manage active sessions' });
+  }
+  if (req.isImpersonating) {
+    return res.status(403).json({ error: 'Cannot manage sessions while impersonating' });
+  }
+  await db.run(
+    `DELETE FROM sessions WHERE user_id = ? AND jwt_jti != ?`,
+    [req.user.id, req.jwtJti]
+  );
+  res.json({ ok: true });
+});
+
 // ── Google OAuth ──────────────────────────────────────────────────────────────
 
 function isDevOAuthHost(hostname) {
