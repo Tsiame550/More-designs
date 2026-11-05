@@ -16,6 +16,7 @@ module.exports = [
   'js/state.js',
   'js/local-store.js',
   'js/canvas-persist.js',
+  'js/canvas-recovery.js',
   'js/image-optimize.js',
   'js/ui.js',
   'js/settings.js',

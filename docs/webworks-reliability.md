@@ -18,6 +18,10 @@ React exports serialize copy, image defaults and labels as JavaScript string lit
 
 The preview bridge accepts messages only from the current preview iframe. Sandboxed srcdoc has an opaque origin, so the source WindowProxy is checked rather than expecting the editor's origin. Requests to open a URL also pass through the existing link-protocol validator.
 
+## Module boundaries
+
+`js/canvas-recovery.js` owns the serialized browser write queue, revision checks and storage fallback. It receives small adapters rather than reading editor globals. `js/ui.js` supplies capture/storage callbacks and translates completion or failure into editor feedback. The canonical editor boot list loads recovery before the UI; the module can also be required directly by isolated tests.
+
 ## Verification
 
 `npm run test:webworks-reliability` covers controlled storage races and failures, account/file changes, page duplication and deletion, TSX parsing, preview message trust, and browser confirmation/undo/export workflows. Existing clipboard, component, history, cloud-save recovery, image-autosave and responsive appearance checks cover nearby behavior.

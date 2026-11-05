@@ -69,22 +69,29 @@ function testPageDeletion() {
 /** Run the production recovery queue with controlled storage latency and failures. */
 async function testRecoveryWrites() {
   const source = fs.readFileSync('js/ui.js', 'utf8');
-  const code = source.slice(source.indexOf('  let _localSavePromise'), source.indexOf('  /** Apply autosave data. */'));
+  const code = source.slice(source.indexOf('  let _recoverySaver'), source.indexOf('  /** Apply autosave data. */'));
   let generation = 1, file = 'one', value = 'first', dirty = true, release;
   const writes = [], statuses = [];
+  let mirrorAccepted = false;
   const box = {
     console: { warn() {} }, setTimeout, _restoreSettled: true,
     _autosaveKey: () => 'draft:' + file, _currentCloudFileId: () => file,
     _buildAutosaveDoc: () => ({ text: value, cloudFileId: file }),
-    _mirrorAutosaveToLocalStorage: () => false,
+    _mirrorAutosaveToLocalStorage: () => mirrorAccepted,
     State: { getEditGeneration: () => generation, markSaved: () => { dirty = false; } },
     LocalStore: { async set(key, doc) { writes.push({ key, doc }); if (writes.length === 1) await new Promise(resolve => { release = resolve; }); } },
     showToast: message => statuses.push(message), setSyncState: status => statuses.push(status),
   };
   vm.createContext(box);
+  vm.runInContext(fs.readFileSync('js/canvas-recovery.js', 'utf8'), box);
   vm.runInContext(code + ';this.save = _autoSave;', box);
+  box._restoreSettled = false;
+  await box.save();
+  assert.equal(writes.length, 0, 'recovery must wait until document restoration settles');
+  box._restoreSettled = true;
   const saving = box.save();
   while (!release) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(box.save(), saving, 'concurrent callers share one in-flight recovery queue');
   value = 'second'; generation++;
   release();
   await saving;
@@ -97,7 +104,8 @@ async function testRecoveryWrites() {
   await box.save();
   assert.equal(dirty, true, 'failure of every storage target must not mark saved');
   assert.equal(statuses.at(-1), 'error');
-  box._mirrorAutosaveToLocalStorage = () => true;
+  mirrorAccepted = true;
+  box.LocalStore = { set: async () => { throw new Error('IndexedDB unavailable'); } };
   await box.save();
   assert.equal(dirty, false, 'the localStorage fallback is a durable save');
 

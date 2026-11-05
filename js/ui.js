@@ -1159,58 +1159,40 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
     _mirrorAutosaveToLocalStorage(key, doc);
   }
 
-  let _localSavePromise = null;
-  let _localSaveRequested = false;
+  let _recoverySaver = null;
 
-  /** Serialize recovery writes so a slower old write cannot replace a newer document. */
+  /** Supply editor adapters to the recovery module; cloud status stays owned by the cloud client. */
   function _autoSave() {
-    if (!_restoreSettled) return Promise.resolve();
-    _localSaveRequested = true;
-    if (_localSavePromise) return _localSavePromise;
-    _localSavePromise = (async function drainRecoveryWrites() {
-      while (_localSaveRequested) {
-        _localSaveRequested = false;
-        await _persistRecovery();
-      }
-    })().finally(function releaseRecoveryQueue() { _localSavePromise = null; });
-    return _localSavePromise;
-  }
-
-  /** Persist one captured revision and only acknowledge that revision after durable storage. */
-  async function _persistRecovery() {
-    await new Promise(function yieldBeforeCapture(resolve) { setTimeout(resolve, 0); });
-    try {
-      const key = _autosaveKey();
-      const generation = State.getEditGeneration?.();
-      const doc = _buildAutosaveDoc();
-      if (!doc) return;
-      let indexed = false;
-      if (typeof LocalStore !== 'undefined' && LocalStore.set) {
-        try {
+    if (!_recoverySaver) {
+      _recoverySaver = CanvasRecovery.create({
+        ready: () => _restoreSettled,
+        key: _autosaveKey,
+        fileId: _currentCloudFileId,
+        generation: () => State.getEditGeneration?.(),
+        capture: _buildAutosaveDoc,
+        mirror: _mirrorAutosaveToLocalStorage,
+        /** Report whether IndexedDB actually accepted this backup. */
+        async store(key, doc) {
+          if (typeof LocalStore === 'undefined' || !LocalStore.set) return false;
           await LocalStore.set(key, doc);
-          indexed = true;
-        } catch (error) {
-          console.warn('[more] IndexedDB recovery failed; trying browser mirror:', error);
-        }
-      }
-      const mirrored = _mirrorAutosaveToLocalStorage(key, doc);
-      if (!indexed && !mirrored) throw new Error('No recovery storage accepted this document');
-
-      // Navigation or account changes invalidate acknowledgement, not the captured backup.
-      if (key !== _autosaveKey() || doc.cloudFileId !== _currentCloudFileId()) return;
-      _autosaveRecord = doc;
-      if (generation != null && generation !== State.getEditGeneration()) {
-        _localSaveRequested = true;
-        return;
-      }
-      State.markSaved();
-      // The cloud client owns cloud/conflict/offline status; a local backup cannot override it.
-      if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('local');
-    } catch (error) {
-      console.warn('[more] Recovery save failed:', error);
-      showToast('Autosave failed. Export your work to avoid losing it.', 6000);
-      if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('error');
+          return true;
+        },
+        onStored: doc => { _autosaveRecord = doc; },
+        /** A browser backup must not overwrite cloud conflict or offline status. */
+        onSaved() {
+          State.markSaved();
+          if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('local');
+        },
+        /** Warn only when neither recovery storage target accepted the document. */
+        onError(error) {
+          console.warn('[more] Recovery save failed:', error);
+          showToast('Autosave failed. Export your work to avoid losing it.', 6000);
+          if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('error');
+        },
+        onStorageFallback: error => console.warn('[more] IndexedDB recovery failed; trying browser mirror:', error),
+      });
     }
+    return _recoverySaver.save();
   }
 
   /** Apply autosave data. */

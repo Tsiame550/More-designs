@@ -26,6 +26,7 @@ assert(uiSrc.includes('LocalStore.set'), 'ui autosave writes IndexedDB');
 assert(uiSrc.includes('LS_MIRROR_MAX_BYTES'), 'ui keeps small LS mirror');
 assert(!uiSrc.includes('LS_MAX_BYTES'), 'hard 4.8MB block removed');
 assert(canvasSrc.includes('ImageOptimize.optimizeImageFile'), 'canvas import optimizes');
+assert(boot.indexOf('js/canvas-recovery.js') >= 0 && boot.indexOf('js/canvas-recovery.js') < boot.indexOf('js/ui.js'), 'recovery module loads before the UI adapter');
 assert(boot.includes('js/local-store.js'), 'editor boot list loads local-store');
 assert(boot.includes('js/image-optimize.js'), 'editor boot list loads image-optimize');
 assert(html.includes('MORE_EDITOR_SCRIPTS'), 'app.html defers editor scripts to the boot list');
