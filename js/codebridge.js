@@ -616,6 +616,13 @@
     });
     selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
   })));
+  document.getElementById('project-duplicate').addEventListener('click',/** Duplicate the selected subtree as one reversible file action. */ ()=>projectAction(/** Validate the requested destination before copying or refreshing editors. */ ()=>{
+    const destination=CodebridgeProject.path(document.getElementById('project-path').value.trim());
+    fileHistory.perform(doc,{kind:'create',path:destination},/** Capture creation history only after the copy succeeds. */ ()=>CodebridgeProject.duplicate(doc,selectedPath,destination));
+    selectedPath=destination;projectChanged();
+    if(Object.hasOwn(doc.files,destination))setActive(fileKey(destination));
+    document.getElementById('project-file-status').textContent='Duplicated to '+destination+'.';
+  }));
   document.getElementById('project-rename').addEventListener('click',/** Handle click for document.getElementById; run projectAction. */ ()=>projectAction(/** Complete projectAction; run document.getElementById and CodebridgeProject.move. */ ()=>{
     const destination=CodebridgeProject.path(document.getElementById('project-path').value.trim()),mapping=fileHistory.perform(doc,{kind:'move',from:selectedPath,to:destination},/** Move the selected subtree and rebase recognized references before recording history. */ ()=>CodebridgeProject.move(doc,selectedPath,destination));
     selectedPath=destination;if(mapping.has(previewPath))previewPath=mapping.get(previewPath);projectChanged(mapping);

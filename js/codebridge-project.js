@@ -134,6 +134,22 @@
     return mapping;
   }
   /**
+   * Copy an additional file or folder without rewriting the original project. Reuse move's
+   * reference rebasing on a detached document, then publish only the copied subtree.
+   * Validate the entire destination before mutating live content.
+   */
+  function duplicate(doc,source,target){
+    source=path(source);target=path(target);
+    if(CORE.includes(source))throw new Error('Duplicate an additional page, file or folder; the entry files are managed separately.');
+    const copy={html:doc.html,css:doc.css,js:doc.js,...normalize(doc)};
+    move(copy,source,target);
+    const copied=Object.entries(copy.files).filter(/** Select only the destination subtree from the detached copy. */ ([name])=>name===target||name.startsWith(target+'/'));
+    const folders=copy.folders.filter(/** Keep explicit folders belonging to the duplicate. */ name=>name===target||name.startsWith(target+'/'));
+    copied.forEach(/** Publish copied text after all reference transformations succeed. */ ([name,text])=>write(doc,name,text));
+    folders.forEach(/** Preserve explicit empty folders in the duplicated subtree. */ name=>doc.folders.push(name));
+    return target;
+  }
+  /**
    * Generate a complete HTML page with relative references to the shared entry stylesheet, script and home
    * page.
    */
@@ -311,5 +327,5 @@
     function clear(){past.length=0;future.length=0;}
     return {prepare,commit,perform,apply,state,clear};
   }
-  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,relative,resolve,starter,language,command,compile,createHistory};
+  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory};
 });

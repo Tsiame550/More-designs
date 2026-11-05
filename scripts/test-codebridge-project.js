@@ -35,3 +35,27 @@ const beforeFailure=history.state();assert.throws(/** Failed file operations mus
 const collisionDoc=project(),collision=P.createHistory();P.create(collisionDoc,'draft.txt');P.write(collisionDoc,'draft.txt','Original');collision.perform(collisionDoc,{kind:'delete',path:'draft.txt'},/** Capture the original contents before the collision scenario. */ ()=>P.remove(collisionDoc,'draft.txt'));P.create(collisionDoc,'draft.txt');P.write(collisionDoc,'draft.txt','New content');assert.throws(/** Restoration must refuse to overwrite newer content. */ ()=>collision.apply(collisionDoc),/now contains a file/);assert.equal(P.read(collisionDoc,'draft.txt'),'New content');assert.ok(collision.state().undo);
 const bounded=P.createHistory(2);for(const name of ['one.txt','two.txt','three.txt'])bounded.perform(historyDoc,{kind:'create',path:name},/** Record another file to exercise the history limit. */ ()=>P.create(historyDoc,name));bounded.apply(historyDoc);bounded.apply(historyDoc);assert.equal(bounded.apply(historyDoc),null);assert.ok(Object.hasOwn(historyDoc.files,'one.txt'));bounded.clear();assert.deepEqual(bounded.state(),{undo:'',redo:''});
 console.log('Codebridge file history: create/move/delete inverses, edited-content preservation, reference updates, unrelated edits, redo branches, collisions and limits passed');
+
+// Duplicates rebase copied references while leaving all original files untouched.
+const duplicateDoc=project();
+P.create(duplicateDoc,'pages/about.html');P.write(duplicateDoc,'pages/about.html','<link href="../style.css"><a href="about.html#bio">Bio</a>');
+const originalPage=P.read(duplicateDoc,'pages/about.html'),originalHome=duplicateDoc.html;
+P.duplicate(duplicateDoc,'pages/about.html','about-copy.html');
+assert.match(P.read(duplicateDoc,'about-copy.html'),/href="style.css"/);
+assert.match(P.read(duplicateDoc,'about-copy.html'),/href="about-copy.html#bio"/);
+assert.equal(P.read(duplicateDoc,'pages/about.html'),originalPage);assert.equal(duplicateDoc.html,originalHome);
+P.create(duplicateDoc,'pages/empty',true);P.create(duplicateDoc,'pages/theme.css');P.write(duplicateDoc,'pages/theme.css','@import "../style.css";');
+const duplicateHistory=P.createHistory();
+duplicateHistory.perform(duplicateDoc,{kind:'create',path:'archive/pages'},/** Duplicate a folder as a single history entry. */ ()=>P.duplicate(duplicateDoc,'pages','archive/pages'));
+assert.match(P.read(duplicateDoc,'archive/pages/about.html'),/href="..\/..\/style.css"/);
+assert.match(P.read(duplicateDoc,'archive/pages/about.html'),/href="about.html#bio"/);
+assert.ok(duplicateDoc.folders.includes('archive/pages/empty'));
+assert.match(P.read(duplicateDoc,'archive/pages/theme.css'),/\.\.\/\.\.\/style.css/);
+const beforeCopyFailure=JSON.stringify(duplicateDoc);
+assert.throws(/** Reject occupied destinations without touching live files. */ ()=>P.duplicate(duplicateDoc,'pages','archive/pages'));
+assert.throws(/** Reject recursive duplication. */ ()=>P.duplicate(duplicateDoc,'pages','pages/nested'));
+assert.throws(/** Protect managed entry file semantics. */ ()=>P.duplicate(duplicateDoc,'index.html','home.html'));
+assert.equal(JSON.stringify(duplicateDoc),beforeCopyFailure);
+duplicateHistory.apply(duplicateDoc);assert.equal(Object.hasOwn(duplicateDoc.files,'archive/pages/about.html'),false);assert.equal(P.read(duplicateDoc,'pages/about.html'),originalPage);
+duplicateHistory.apply(duplicateDoc,true);assert.ok(Object.hasOwn(duplicateDoc.files,'archive/pages/about.html'));
+console.log('Codebridge duplication: page/folder rebasing, original preservation, empty folders, collision safety and undo/redo passed');

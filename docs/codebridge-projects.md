@@ -14,6 +14,8 @@ New pages get an HTML document with relative links to the shared stylesheet, scr
 
 Select a file or folder, enter its destination in the path field and choose **Rename** to rename or move it. HTML href/src/action references, CSS imports/URLs and static JavaScript imports are updated when their targets move. Runtime-generated URLs and document-relative `fetch()` expressions require review; the editor does not guess at arbitrary JavaScript string intent. Delete asks for confirmation and removes a selected folder's contents too.
 
+Select an additional page, file or folder, enter a new path and choose **Duplicate** to reuse it. Recognized local references are rebased for the new location, including references between files inside a copied folder. Existing source files stay unchanged. Occupied destinations are refused. A duplicate is one undoable creation action. Managed entry files cannot be duplicated through this action.
+
 The managed entry files `index.html`, `style.css` and `script.js` keep their names and cannot be removed. Their contents remain editable. This preserves compatibility with existing snippets and the shared head/runtime settings.
 
 ## Undo file actions
