@@ -4174,6 +4174,27 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     return true;
   }
 
+  /** Translate editable selected layers by one shared device-space delta, preserving visual spacing.
+   * Boundary-limited and locked-only requests are no-ops; rapid keyboard repeats can share one undo entry.
+   */
+  function nudgeSelection(dx,dy,coalesce=false){
+    dx=Number(dx);dy=Number(dy);if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy)||_isPassthroughMode())return false;
+    const activeGroup=State.getActiveGroupId?.();if(activeGroup&&State.getElement(activeGroup)?.locked)return false;
+    const items=State.getSelectedIds().map(/** Pair raw mutation targets with effective device coordinates. */ id=>({id,raw:State.getElement(id),el:_layoutEl(State.getElement(id))})).filter(/** Skip locked and malformed geometry rather than corrupting positions. */ item=>item.raw&&!item.raw.locked&&[item.el.x,item.el.y,item.el.width,item.el.height].every(Number.isFinite));
+    if(!items.length)return false;
+    const boxes=items.map(/** Use rotated visible bounds for common boundary constraints. */ item=>_visualBounds(item.el));
+    const left=Math.min(...boxes.map(/** Find the selection's leading edge. */ box=>box.x1)),right=Math.max(...boxes.map(/** Find the selection's trailing edge. */ box=>box.x2)),top=Math.min(...boxes.map(/** Find the topmost visual edge. */ box=>box.y1));
+    const requested=dx+','+dy,fw=State.get('frameWidth')||1440;
+    dx=Math.max(Math.min(0,-left),Math.min(dx,Math.max(0,fw-right)));dy=Math.max(Math.min(0,-top),dy);
+    if(Math.abs(dx)<.001&&Math.abs(dy)<.001)return false;
+    const key='nudge:'+State.get('activePageId')+':'+State.get('activeBreakpointId')+':'+items.map(/** Keep selection order from splitting an otherwise identical repeat burst. */ item=>item.id).sort().join(',')+':'+requested;
+    State.pushHistory(coalesce?{coalesceKey:key}:undefined);
+    items.forEach(/** Apply only moved axes and keep promoted child updates on their existing editing path. */ item=>{
+      const patch={};if(Math.abs(dx)>=.001)patch.x=item.el.x+dx;if(Math.abs(dy)>=.001)patch.y=item.el.y+dy;
+      if(item.raw._groupChild)State.updateGroupChildSilent(item.id,patch);else State.updateElementSilent(item.id,patch);
+    });_commitPrecisionEdit();return true;
+  }
+
   /** Align current-device visible bounds against the selection or artboard as one undoable edit. */
   function align(direction,reference='auto') {
     if(!['left','center-h','right','top','center-v','bottom'].includes(direction)||!['auto','selection','artboard'].includes(reference))return false;
@@ -5294,26 +5315,15 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       // Grid
       if (e.key === "'") { e.preventDefault(); toggleGrid(); return; }
 
-      // Arrow nudge
-      const selIds = State.getSelectedIds();
-      if (selIds.length > 0 && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+      // Nudge from the active device's geometry, using one shared translation and history entry.
+      const selIds=State.getSelectedIds();
+      if(selIds.length&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+        if(document.activeElement.closest?.('.ww-disclosure[open]'))return;
         e.preventDefault();
-        const step = e.shiftKey
-          ? (typeof Settings !== 'undefined' ? Settings.get('nudgeLarge') || 10 : 10)
-          : (typeof Settings !== 'undefined' ? Settings.get('nudgeSmall') || 1  : 1);
-        const dx   = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
-        const dy   = e.key === 'ArrowUp'   ? -step : e.key === 'ArrowDown'  ? step : 0;
-        selIds.forEach(/** Apply State.getElement and _clampPosition to this entry. */ id => {
-          const el = State.getElement(id);
-          if (!el) return;
-          const clamped = _clampPosition(el.x + dx, el.y + dy, el.width, el.height, el.rotation);
-          if (el._groupChild) {
-            State.updateGroupChild(id, { x: clamped.x, y: clamped.y });
-          } else {
-            State.updateElement(id, { x: clamped.x, y: clamped.y });
-          }
-        });
-        return;
+        const configured=typeof Settings!=='undefined'?Settings.get(e.shiftKey?'nudgeLarge':'nudgeSmall'):null;
+        const step=Number(configured)>0?Number(configured):e.shiftKey?10:1;
+        const dx=e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0,dy=e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0;
+        nudgeSelection(dx,dy,true);return;
       }
 
       // Tool shortcuts
@@ -5684,7 +5694,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     restorePassthroughHtml, placeImage,
     isPassthroughMode: _isPassthroughMode,
     isBusy,
-    align, distribute, scaleSelection, fitTextHeight,
+    align, distribute, nudgeSelection, scaleSelection, fitTextHeight,
     doGroup, doUngroup,
     enterPenEditMode,
     exitGroupEdit:   _exitGroupEditMode,

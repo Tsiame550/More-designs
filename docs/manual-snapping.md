@@ -9,3 +9,9 @@ Select multiple layers and drag any selected unlocked layer to move the selectio
 These are editor positioning aids; exported pages use the resulting coordinates without guide overlays.
 
 Run `npm run test:manual-snapping` for Chromium mouse tests of multi-selection spacing, locked layers, undo, Alt bypass, artboard alignment and zoom-dependent capture distance.
+
+## Keyboard nudging
+
+Arrow keys nudge the editable selection by the configured small step (1px by default); **Shift+Arrow** uses the large step (10px by default). Nudges start from the active device's resolved positions and write only the moved x/y axes. Desktop and other device values remain unchanged while editing tablet/mobile. Locked layers stay fixed.
+
+A multi-selection moves by one common delta, preserving its spacing when a member reaches the horizontal edge or top of the artboard. Layers already outside an edge can move inward without being teleported. Downward movement can extend the document. Each selection movement is a single undoable batch; rapid repeats with the same step/direction/selection coalesce through the existing history window. Boundary no-ops and locked-only requests create no history entry. Focused text inputs, inline text editing and open tool menus retain their own arrow-key behavior.
