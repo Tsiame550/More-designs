@@ -74,6 +74,7 @@
     "test:manual-components": "WEBWORKS_COMPONENTS_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-nesting": "WEBWORKS_NESTING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-layout": "node scripts/test-manual-layout.js && WEBWORKS_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:webworks-drag": "WEBWORKS_DRAG_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-resize": "WEBWORKS_RESIZE_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-nudge": "WEBWORKS_NUDGE_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-alignment": "WEBWORKS_ALIGNMENT_ONLY=1 node scripts/test-webworks-shell.js",

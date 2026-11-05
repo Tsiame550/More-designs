@@ -15,3 +15,9 @@ Run `npm run test:manual-snapping` for Chromium mouse tests of multi-selection s
 Arrow keys nudge the editable selection by the configured small step (1px by default); **Shift+Arrow** uses the large step (10px by default). Nudges start from the active device's resolved positions and write only the moved x/y axes. Desktop and other device values remain unchanged while editing tablet/mobile. Locked layers stay fixed.
 
 A multi-selection moves by one common delta, preserving its spacing when a member reaches the horizontal edge or top of the artboard. Layers already outside an edge can move inward without being teleported. Downward movement can extend the document. Each selection movement is a single undoable batch; rapid repeats with the same step/direction/selection coalesce through the existing history window. Boundary no-ops and locked-only requests create no history entry. Focused text inputs, inline text editing and open tool menus retain their own arrow-key behavior.
+
+## Dragging on smaller devices
+
+Pointer dragging uses current-device positions, sizes and snap targets through release. Multi-selection movement keeps one common translation, including at artboard boundaries, while locked layers stay fixed. Only actually moved position axes become device overrides; desktop and other devices stay unchanged.
+
+Each drag is one undo step from its first actual movement. A selection click without movement adds neither history nor dirty state. Released positions are retained and spatial hit targets are refreshed rather than being overwritten with desktop coordinates.

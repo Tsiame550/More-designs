@@ -87,7 +87,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   let dragStartY    = 0;
   let dragOrigX     = 0;
   let dragOrigY     = 0;
-  let dragGroupOrig = {}; // id → {x, y} for multi-drag
+  let dragGroupOrig = {}; // id → resolved geometry for multi-drag
+  let dragChanged = false;
 
   let isResizing    = false;
   let resizeId      = null;
@@ -628,7 +629,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const others = [...nearbyIds].filter(/** Reuse el and exclude el.visible against false. */ id => {
       if (excludeSet.has(id)) return false;
       const el = elements[id];
-      return el && el.visible !== false;
+      return el && _layoutEl(el).visible !== false;
     });
 
     let snapX = x, snapY = y;
@@ -641,7 +642,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
     let closestH = null; // {id, dist, side} for distance labels when Shift held
 
-    const boxes = others.map(/** Select elements.id. */ id => elements[id]);
+    const boxes = others.map(/** Snap against each neighboring layer's current-device geometry. */ id => _layoutEl(elements[id]));
     boxes.unshift({ x: 0, y: 0, width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, _artboard: true });
     boxes.forEach(/** Update closestH from boxes. */ o => {
       const oLeft = o.x, oRight = o.x + o.width, oCX = o.x + o.width / 2;
@@ -2651,10 +2652,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     dragEl     = dom;
     dragElId   = dom.dataset.elementId;
     const el   = State.getElement(dragElId);
-    if (!el) { isDragging = false; return; } // guard: stale DOM node
-    // Snapshot BEFORE silent moves — pushing on mouseup captured the moved state
-    // and made Undo jump past the AI layout (elements looked like they vanished).
-    if (State.pushHistory) State.pushHistory();
+    if (!el || el.locked) { isDragging=false;dragEl=null;dragElId=null;return; }
+    dragChanged=false; // History starts at the first actual movement, not a selection click.
     const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
       ? CanvasFeatures.getResolvedLayout(el) : el;
     dragOrigX  = resolved.x;
@@ -2669,11 +2668,11 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       if (sEl && !sEl.locked) {
         const r = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
           ? CanvasFeatures.getResolvedLayout(sEl) : sEl;
-        dragGroupOrig[id] = { x: r.x, y: r.y };
+        dragGroupOrig[id] = {x:r.x,y:r.y,width:r.width,height:r.height,rotation:r.rotation};
       }
     });
     // Ensure dragged element is always in the group
-    dragGroupOrig[dragElId] = { x: dragOrigX, y: dragOrigY };
+    dragGroupOrig[dragElId] = {x:dragOrigX,y:dragOrigY,width:resolved.width,height:resolved.height,rotation:resolved.rotation};
 
     dom.style.cursor = 'grabbing';
     dom.style.willChange = 'transform'; // promote to compositor layer during drag
@@ -4478,7 +4477,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
       // Compute raw snapped position for the primary element
       const primaryOrig = dragGroupOrig[dragElId];
-      const primaryEl   = State.getElement(dragElId);
+      const primaryEl = _layoutEl(State.getElement(dragElId));
+      if(!dragChanged&&Math.abs(dx)+Math.abs(dy)<.001)return;
       let rawX = e.altKey ? primaryOrig.x + dx : snap(primaryOrig.x + dx);
       let rawY = e.altKey ? primaryOrig.y + dy : snap(primaryOrig.y + dy);
       if (e.altKey) _clearGuides();
@@ -4498,33 +4498,26 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       // layer changes spacing, especially when their origins are off the grid.
       let moveX = rawX + snapOffsetX - primaryOrig.x;
       let moveY = rawY + snapOffsetY - primaryOrig.y;
-      Object.keys(dragGroupOrig).forEach(/** Update moveX, moveY from Object.keys. */ id => {
-        const orig = dragGroupOrig[id], el = State.getElement(id);
-        if (!el) return;
-        const clamped = _clampPosition(orig.x + moveX, orig.y + moveY, el.width, el.height, el.rotation);
-        moveX = clamped.x - orig.x; moveY = clamped.y - orig.y;
-      });
+      const bounds=Object.values(dragGroupOrig).map(_visualBounds),fw=State.get('frameWidth')||1440;
+      const left=Math.min(...bounds.map(/** Read the selection's leftmost visual edge. */ box=>box.x1)),right=Math.max(...bounds.map(/** Read the selection's rightmost visual edge. */ box=>box.x2)),top=Math.min(...bounds.map(/** Read the selection's topmost visual edge. */ box=>box.y1));
+      moveX=Math.max(Math.min(0,-left),Math.min(moveX,Math.max(0,fw-right)));moveY=Math.max(Math.min(0,-top),moveY);
       if (Math.abs(moveX - (snapped.x - primaryOrig.x)) > 0.01 || Math.abs(moveY - (snapped.y - primaryOrig.y)) > 0.01) _clearGuides();
-      Object.keys(dragGroupOrig).forEach(/** Update resolved.x, resolved.y, dom.style.transform from Object.keys. */ id => {
-        const orig = dragGroupOrig[id];
-        const x = orig.x + moveX, y = orig.y + moveY;
-        State.updateElementSilent(id, { x, y });
-        const dom  = _elDomMap.get(id)  // O(1) cache;
-        if (dom) {
-          // Compositor-only update during drag — no layout pass triggered
-          const el2 = State.getElement(id);
-          const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement)
-            ? CanvasFeatures.resolveElement(el2) : el2;
-          if (resolved) {
-            resolved.x = x;
-            resolved.y = y;
-            dom.style.transform = _elBoxTransform(x, y, resolved);
-          }
-        }
+      const updates=[];
+      Object.keys(dragGroupOrig).forEach(/** Prepare only changed device axes for each unlocked selected layer. */ id=>{
+        const raw=State.getElement(id),current=_layoutEl(raw),orig=dragGroupOrig[id];if(!raw||raw.locked)return;
+        const patch={};if(Math.abs(orig.x+moveX-current.x)>.001)patch.x=orig.x+moveX;if(Math.abs(orig.y+moveY-current.y)>.001)patch.y=orig.y+moveY;
+        if(Object.keys(patch).length)updates.push({id,raw,patch});
+      });
+      if(!updates.length)return;
+      if(!dragChanged){State.pushHistory();dragChanged=true;}
+      updates.forEach(/** Apply one shared translation without changing base positions on smaller devices. */ ({id,raw,patch})=>{if(raw._groupChild)State.updateGroupChildSilent(id,patch);else State.updateElementSilent(id,patch);});
+      if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
+      Object.keys(dragGroupOrig).forEach(/** Refresh compositor transforms from current-device positions. */ id=>{
+        const dom=_elDomMap.get(id),resolved=_layoutEl(State.getElement(id));if(dom&&resolved)dom.style.transform=_elBoxTransform(resolved.x,resolved.y,resolved);
       });
 
       // Update status bar from primary dragged element
-      const primary = State.getElement(dragElId);
+      const primary = _layoutEl(State.getElement(dragElId));
       if (statusCoords && primary) {
         statusCoords.textContent = `X: ${Math.round(primary.x)} · Y: ${Math.round(primary.y)}`;
       }
@@ -4609,22 +4602,12 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   function onMouseUp(e) {
     if (isDragging && dragElId) {
       _clearGuides();
-      // History was pushed at drag start; only persist final coords here.
-      Object.keys(dragGroupOrig).forEach(/** Apply State.getElement and _spatialRemove to this entry. */ id => {
-        const el = State.getElement(id);
-        if (el) {
-          _spatialRemove(id, dragGroupOrig[id]); // remove old position
-          State.updateElementSilent(id, { x: el.x, y: el.y });
-          _spatialAdd(id, el);                   // add new position
-        }
-      });
-      if (State.scheduleDirty) State.scheduleDirty();
-      else if (State.markDirty) State.markDirty();
-      // Trigger panel refresh via selectedElementId notification
-      State.set('selectedElementId', State.get('selectedElementId'));
-      if (dragEl) dragEl.style.cursor = '';
-      if (dragEl) dragEl.style.willChange = 'auto'; // release compositor layer
-      isDragging = false; dragEl = null; dragElId = null; dragGroupOrig = {};
+      if(dragChanged){
+        Object.keys(dragGroupOrig).forEach(/** Reindex the released device positions without writing desktop coordinates over them. */ id=>{const el=_layoutEl(State.getElement(id));if(el){_spatialRemove(id,dragGroupOrig[id]);_spatialAdd(id,el);}});
+        State.notifyElements();State.markDirty();renderAll();State.set('selectedElementId',State.get('selectedElementId'));
+      }
+      if(dragEl){dragEl.style.cursor='';dragEl.style.willChange='auto';}
+      isDragging=false;dragEl=null;dragElId=null;dragGroupOrig={};dragChanged=false;
     }
 
     if (isResizing && resizeId) {
