@@ -95,6 +95,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   let resizeStart   = {};
   let resizeOrig    = {};
   let resizeAspect  = null;
+  let resizeChanged = false;
 
   let isRotating    = false;
   let rotateId      = null;
@@ -2689,14 +2690,14 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     resizeId     = elementId;
     resizeHandle = handleName || (e.target && e.target.dataset && e.target.dataset.handle) || 'se';
     const el     = State.getElement(resizeId);
-    if (!el) { isResizing = false; return; }
-    if (State.pushHistory) State.pushHistory();
+    if (!el || el.locked) { isResizing = false;resizeId=null;return; }
+    resizeChanged=false;
     const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
       ? CanvasFeatures.getResolvedLayout(el) : el;
     resizeStart  = { x: e.clientX, y: e.clientY };
     resizeOrig   = { x: resolved.x, y: resolved.y, width: resolved.width, height: resolved.height };
     // Capture current aspect ratio — used when Shift is held during drag
-    resizeAspect = el.width / (el.height || 1);
+    resizeAspect = resolved.width / (resolved.height || 1);
     const resizeDom = _elDomMap.get(resizeId)  // O(1) cache;
     if (resizeDom) resizeDom.style.willChange = 'transform';
     selectElement(resizeId);
@@ -4543,7 +4544,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       const dy    = (e.clientY - resizeStart.y) / scale;
       applyResize(dx, dy);
       // Update status bar with new dimensions
-      const rel = State.getElement(resizeId);
+      const rel = _layoutEl(State.getElement(resizeId));
       if (statusCoords && rel) {
         statusCoords.textContent = `W: ${Math.round(rel.width)} · H: ${Math.round(rel.height)}`;
       }
@@ -4628,24 +4629,16 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
     if (isResizing && resizeId) {
       _clearGuides();
-      const el = State.getElement(resizeId);
-      if (el) {
-        State.updateElementSilent(resizeId, { x: el.x, y: el.y, width: el.width, height: el.height });
-        if (State.scheduleDirty) State.scheduleDirty();
-        else if (State.markDirty) State.markDirty();
-        State.set('selectedElementId', State.get('selectedElementId'));
+      if(resizeChanged){
+        // Pointer movement already wrote the correct device geometry; never copy base dimensions over it.
+        State.notifyElements();State.markDirty();
+        if(AutoLayout?.hugContainer&&State.get('activeBreakpointId')==='desktop'){
+          const target=State.getElement(resizeId);if(target?.autoLayout?.enabled&&target.alSizing==='hug')AutoLayout.hugContainer(resizeId);
+        }
+        renderAll();State.set('selectedElementId',State.get('selectedElementId'));
       }
-      if (AutoLayout && AutoLayout.hugContainer) {
-        State.getLayerOrder().forEach(/** Apply State.getElement and AutoLayout.hugContainer to this entry. */ function (id) {
-          const fe = State.getElement(id);
-          if (fe && fe.alSizing === 'hug' && fe.autoLayout && fe.autoLayout.enabled) {
-            AutoLayout.hugContainer(id);
-          }
-        });
-      }
-      const resEndDom = resizeId && _elDomMap.get(resizeId);  // O(1) cache
-      if (resEndDom) resEndDom.style.willChange = 'auto';
-      isResizing = false; resizeId = null;
+      const resEndDom=_elDomMap.get(resizeId);if(resEndDom)resEndDom.style.willChange='auto';
+      isResizing=false;resizeId=null;resizeChanged=false;
     }
 
     if (isRotating && rotateId) {
@@ -4669,8 +4662,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
   /** Apply resize. */
   function applyResize(dx, dy) {
-    const el = State.getElement(resizeId);
-    if (!el) return;
+    const raw=State.getElement(resizeId),el=_layoutEl(raw);
+    if(!el||raw.locked||Math.abs(dx)+Math.abs(dy)<.001)return;
     const local = _localDelta(dx, dy, el.rotation);
     dx = local.dx;
     dy = local.dy;
@@ -4714,6 +4707,10 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const clamped = _clampRect(x, y, width, height, el.rotation);
     x = clamped.x; y = clamped.y; width = clamped.width; height = clamped.height;
 
+    const values={x,y,width,height},patch={};
+    Object.keys(values).forEach(/** Do not pin untouched axes or dimensions on a narrower device. */ key=>{if(Math.abs(values[key]-el[key])>.001)patch[key]=values[key];});
+    if(!Object.keys(patch).length)return;
+    if(!resizeChanged){State.pushHistory();resizeChanged=true;}
     const dom = _elDomMap.get(resizeId)  // O(1) cache;
     if (dom) {
       const live = Object.assign({}, el, { x, y, width, height });
@@ -4722,8 +4719,10 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       dom.style.setProperty('--el-h', height + 'px');
     }
 
-    // Silent mutate during drag (history pushed on mouseup via updateElement)
-    State.updateElementSilent(resizeId, { x, y, width, height });
+    // One snapshot per gesture; update effective flow before the next canvas paint.
+    if(raw._groupChild)State.updateGroupChildSilent(resizeId,patch);else State.updateElementSilent(resizeId,patch);
+    AutoLayout?.syncLayout?.(resizeId);
+    if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
   }
 
 

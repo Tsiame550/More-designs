@@ -76,3 +76,9 @@ Commands use the current device's resolved positions, sizes and rotated bounds. 
 Canvas history now restores the relevant top-level selection, including multi-selection and the primary layer. Undoing grouping or deletion can reselect the restored layers; redo restores the resulting selection. Selection IDs that are absent or temporary group-editing proxies are discarded. Older snapshots retain the current valid selection. This metadata belongs to editor history and does not appear in exported HTML.
 
 Escape closes an open Webworks tools dropdown without clearing the layer selection. With no menu open, Escape keeps its normal canvas deselection behavior. Dialog keyboard handling remains independent.
+
+### Resize on tablet and mobile
+
+Resize handles use the layer's effective device dimensions throughout the drag and on release. Holding **Shift** on a corner keeps the current device's aspect ratio, rather than the desktop ratio. Only changed position/dimension fields become device overrides. Desktop and other devices stay intact, and enabled stack children reflow to the new width.
+
+Each resize gesture is one undoable edit. Clicking a handle without changing geometry adds no history entry or dirty state. Locked layers are protected. Device-specific resizing does not run shared Hug updates on unrelated desktop containers.
