@@ -64,15 +64,36 @@
     <aside id="project-explorer" class="project-explorer" aria-label="Project files" hidden>
       <strong>Project files</strong>
       <input type="search" id="project-filter" class="project-path" aria-label="Filter project files" placeholder="Filter files…" spellcheck="false">
-      <input id="project-path" class="project-path" aria-label="File or folder path" placeholder="pages/about.html" spellcheck="false">
-      <div class="project-actions"><button class="btn tiny" id="project-new-page">New page</button><button class="btn tiny" id="project-new-file">New file</button><button class="btn tiny" id="project-new-folder">Folder</button><button class="btn tiny" id="project-rename">Rename</button><button class="btn tiny" id="project-duplicate">Duplicate</button><button class="btn tiny" id="project-delete">Delete</button></div>
-      <div class="project-actions"><button type="button" class="btn tiny" id="project-import" title="Import text files into the new folder entered above">Import files</button><button type="button" class="btn tiny" id="project-import-folder" title="Keep nested paths when importing a text-only website folder">Import folder</button><input type="file" id="project-import-folder-input" webkitdirectory multiple hidden><input type="file" id="project-import-input" multiple hidden accept=".html,.htm,.css,.js,.mjs,.json,.svg,.txt,.md,.xml,.csv,.yaml,.yml"></div>
-      <div class="project-actions"><button type="button" class="btn tiny" id="project-undo" disabled>Undo file action</button><button type="button" class="btn tiny" id="project-redo" disabled>Redo file action</button></div>
-      <p id="project-file-status" role="status"></p>
       <div id="project-tree" class="project-tree"></div>
+      <details id="project-file-actions" class="project-file-actions">
+        <summary>File actions</summary>
+        <label for="project-path">Destination path</label>
+        <input id="project-path" class="project-path" aria-label="File or folder path" placeholder="pages/about.html" spellcheck="false">
+        <div class="project-actions" aria-label="Create">
+          <button type="button" id="project-new-page">New page</button>
+          <button type="button" id="project-new-file">New file</button>
+          <button type="button" id="project-new-folder">New folder</button>
+        </div>
+        <div class="project-actions" aria-label="Organize">
+          <button type="button" id="project-rename">Rename or move</button>
+          <button type="button" id="project-duplicate">Duplicate</button>
+          <button type="button" id="project-delete">Delete</button>
+        </div>
+        <div class="project-actions" aria-label="Import">
+          <button type="button" id="project-import" title="Import text files into a new destination folder">Import files</button>
+          <button type="button" id="project-import-folder" title="Keep nested paths when importing a text-only website folder">Import folder</button>
+          <input type="file" id="project-import-folder-input" webkitdirectory multiple hidden>
+          <input type="file" id="project-import-input" multiple hidden accept=".html,.htm,.css,.js,.mjs,.json,.svg,.txt,.md,.xml,.csv,.yaml,.yml">
+        </div>
+        <div class="project-actions" aria-label="History">
+          <button type="button" id="project-undo" disabled>Undo file action</button>
+          <button type="button" id="project-redo" disabled>Redo file action</button>
+        </div>
+      </details>
+      <p id="project-file-status" role="status"></p>
       <details id="project-links" class="project-search" hidden><summary>Local link checks</summary><p id="project-links-status" role="status"></p><div id="project-links-results"></div></details>
       <details class="project-search"><summary>Search code</summary>
-        <form id="project-search-form"><input type="search" id="project-search-query" class="project-path" aria-label="Search code in project" placeholder="Text to find…" required><button type="submit" class="btn tiny">Search</button></form>
+        <form id="project-search-form"><input type="search" id="project-search-query" class="project-path" aria-label="Search code in project" placeholder="Text to find…" required><button type="submit" >Search</button></form>
         <p id="project-search-status" role="status"></p><div id="project-search-results"></div>
       </details>
     </aside>

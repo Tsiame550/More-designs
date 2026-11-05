@@ -48,7 +48,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
     if(process.env.CODEBRIDGE_HISTORY_ONLY){
-      hold=false;fail=false;await page.locator('#btn-files').click();
+      hold=false;fail=false;await page.locator('#btn-files').click();await page.locator('#project-file-actions summary').click();
       assert.equal(await page.locator('#project-undo').isDisabled(),true);
       await page.locator('#project-path').fill('pages/about.html');await page.locator('#project-new-page').click();await page.locator('.ce.is-active .ce-input').fill('<h1>Original page</h1><a href="../index.html">Home</a>');
       await page.getByRole('button',{name:'Open index.html',exact:true}).click();await page.locator('.ce.is-active .ce-input').fill('<h1>Home</h1><a href="pages/about.html">About</a>');
@@ -112,7 +112,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       assert.deepEqual(errors,[]);console.log('Codebridge file history: explorer undo/redo, rename edits and references, deletion restoration, terminal history/focus, failure protection and saved reopen passed');return;
     }
     if(process.env.CODEBRIDGE_PROJECT_ONLY){
-      hold=false;fail=false;await page.locator('#btn-files').click();
+      hold=false;fail=false;await page.locator('#btn-files').click();await page.locator('#project-file-actions summary').click();
       /** Create kind and name and text. */
       async function create(kind,name,text){await page.locator('#project-path').fill(name);await page.locator('#project-new-'+kind).click();assert.equal(await page.locator('#project-file-status').textContent(),'');if(text!==undefined)await page.locator('.ce.is-active .ce-input').fill(text);}
       await create('folder','assets');
@@ -155,6 +155,11 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       assert.deepEqual(errors.filter(/** Exclude message.includes. */ message=>!message.includes('Additional file error')),[]);console.log('Codebridge projects: manual files/folders/pages, relative CSS/JS/SVG/JSON, navigation, rename, project terminal, saving/reopening and working ZIP export passed');return;
     }
     if(process.env.CODEBRIDGE_UI_ONLY){
+      await page.locator('#btn-files').click();assert.equal(await page.locator('#project-new-page').isVisible(),false);assert.equal(await page.getByRole('button',{name:'Open index.html',exact:true}).isVisible(),true);
+      await page.locator('#project-file-actions summary').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#project-new-page').isVisible(),true);
+      const chrome=await page.locator('#project-explorer').evaluate(/** Verify file settings stay borderless and the action groups use a single column. */ node=>({borders:Array.from(node.querySelectorAll('button,input:not([type=file])')).map(/** Read the computed control border widths. */ control=>getComputedStyle(control).borderTopWidth),columns:Array.from(node.querySelectorAll('.project-actions')).map(/** Read action layout without relying on screenshots alone. */ group=>getComputedStyle(group).flexDirection)}));assert.ok(chrome.borders.every(/** All file-panel controls should be plain text, with no boxes. */ width=>width==='0px'));assert.ok(chrome.columns.every(/** Each action group should remain vertical. */ direction=>direction==='column'));
+      if(process.env.CODEBRIDGE_FILES_SCREENSHOT)await page.screenshot({path:process.env.CODEBRIDGE_FILES_SCREENSHOT});
+      await page.locator('#project-file-actions summary').click();assert.equal(await page.locator('#project-new-page').isVisible(),false);await page.locator('#btn-files').click();
       const tools=page.locator('#tools-menu');
       if(process.env.CODEBRIDGE_SCREENSHOT)await page.screenshot({path:process.env.CODEBRIDGE_SCREENSHOT});
       assert.equal(await page.locator('#dock').evaluate(/** Complete page.locator.evaluate; check whether. */ n=>n.classList.contains('is-collapsed')),true);
@@ -183,7 +188,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     if(process.env.CODEBRIDGE_DRAFTS_ONLY){
       const draftKeys=/** Compute draft keys. Returns the result of target.evaluate. */ target=>target.evaluate(/** Complete target.evaluate; keep matching collection entries. */ ()=>Object.keys(localStorage).filter(/** Compute starts with. */ key=>key.startsWith('more.codebridge.draft.v1:')));
       hold=false;fail=true;
-      await page.locator('#btn-files').click();await page.locator('#project-path').fill('recovered.txt');await page.locator('#project-new-file').click();await page.locator('.ce.is-active .ce-input').fill('Recovered extra file');await page.locator('.filetab[data-lang=html]').click();
+      await page.locator('#btn-files').click();await page.locator('#project-file-actions summary').click();await page.locator('#project-path').fill('recovered.txt');await page.locator('#project-new-file').click();await page.locator('.ce.is-active .ce-input').fill('Recovered extra file');await page.locator('.filetab[data-lang=html]').click();
       await editor.fill('<h1>Recovered local work</h1>');
       await page.locator('.filetab[data-lang=css]').click();await page.locator('.ce-input').nth(1).fill('body { color: #123456; }');
       await page.locator('.filetab[data-lang=js]').click();await page.locator('.ce-input').nth(2).fill('console.log("Recovered draft");');
