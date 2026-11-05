@@ -85,7 +85,14 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       button.addEventListener('click',/** Reset this property only and refresh both resolved fields and canvas. */ ()=>features.resetResponsiveProperties([el.id],[key]));row.append(label,button);details.appendChild(row);
     });
     const reset=document.createElement('button');reset.type='button';reset.textContent='Reset all device changes';reset.id='ww-reset-device-changes';reset.disabled=!!(el.locked||el._groupChild);
-    reset.addEventListener('click',/** Restore inherited values only for this selected layer and device. */ ()=>features.resetResponsiveProperties([el.id]));details.appendChild(reset);banner.appendChild(details);
+    reset.addEventListener('click',/** Restore inherited values only for this selected layer and device. */ ()=>features.resetResponsiveProperties([el.id]));details.appendChild(reset);
+    const target=bpId==='mobile'?'tablet':'mobile',targetName=target==='mobile'?'Mobile':'Tablet';
+    const copy=document.createElement('button');copy.type='button';copy.id='ww-copy-device-changes';copy.textContent='Copy changes to '+targetName;copy.disabled=!!(el.locked||el._groupChild);
+    copy.addEventListener('click',/** Copy this layer's manual values to the other small-screen device, keeping unmatched overrides. */ ()=>{
+      const count=features.copyResponsiveProperties([el.id],bpId,target);
+      if(typeof UI!=='undefined')UI.showToast?.(count?'Changes copied to '+targetName:'No editable changes to copy');
+    });details.appendChild(copy);
+    const hint=document.createElement('p');hint.className='ww-responsive-copy-hint';hint.textContent='Copy replaces matching values on the other device. Other changes stay.';details.appendChild(hint);banner.appendChild(details);
     if(hadFocus)summary.focus();
   }
 

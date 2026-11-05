@@ -1722,7 +1722,8 @@ ${linkJS}` : base;
         const lines = [];
         if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
-        const fullBleed = ov.width != null && ov.width >= parentWidth - 1;
+        // Explicit device widths preserve the user's sizing; only derived edge-to-edge layouts become fluid.
+        const fullBleed = manual?.width == null && ov.width != null && ov.width >= parentWidth - 1;
         if (fullBleed) lines.push('width: 100%;', 'left: 0;');
         else if (ov.width != null) lines.push(`width: ${px(ov.width)};`);
         if (ov.height != null && ov.height !== 'auto') lines.push(`height: ${px(ov.height)};`);

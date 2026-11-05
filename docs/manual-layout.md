@@ -26,3 +26,9 @@ The properties inspector shows the active device and whether the selected layer 
 Resets are one undo step, mark the document for saving, and refresh the canvas and resolved property fields. Locked layers and nested group-editing selections cannot be reset here. Empty resets add no history entry. With auto-fit enabled, a reset follows the computed responsive value; with auto-fit disabled it inherits the desktop base. Position, size and supported appearance fields are device-specific; other settings remain shared. These controls do not introduce per-device auto-layout direction or grid-column settings.
 
 Validation: `npm run test:webworks-responsive` checks individual/all-property resets, independent device values, undo/redo, dirty state, locks/no-ops and exported mobile font values.
+
+### Reuse device changes
+
+Inside **Device changes**, **Copy changes to Tablet/Mobile** copies the selected layer's manually overridden values to the other small-screen device. Matching target properties are replaced, while unrelated target properties, the source device and desktop base remain untouched. Values copy literally rather than scaling to the target width; preview the target device afterward. The action is one undo step, skips locked/nested selections and makes no history entry when values already match. The API can also copy an explicit subset of source properties without affecting the rest.
+
+Export keeps explicitly overridden device widths as pixel values, including values wider than the target artboard. Auto-derived edge-to-edge layouts still become fluid. This prevents a copied manual width from silently changing between the editor and downloaded HTML.

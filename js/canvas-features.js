@@ -294,6 +294,27 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     _refreshBreakpointBar();return updates.length;
   }
 
+  /** Copy selected layers' manual tablet/mobile values without replacing unrelated target overrides.
+   * The desktop base and source device stay untouched; a changed batch is one undo step.
+   */
+  function copyResponsiveProperties(ids,fromId,toId,properties=null){
+    if(!['tablet','mobile'].includes(fromId)||!['tablet','mobile'].includes(toId)||fromId===toId)return 0;
+    const list=[...new Set(Array.isArray(ids)?ids:State.getSelectedIds())],updates=[];
+    for(const id of list){
+      const el=State.getElement(id),source=el?.responsive?.[fromId];
+      if(!source||el.locked||el._groupChild)continue;
+      const keys=properties===null?Object.keys(source):Array.isArray(properties)?properties.filter(/** Copy only explicitly stored source properties. */ key=>Object.hasOwn(source,key)):[];
+      const changed=keys.some(/** Equal target values should not generate no-op history entries. */ key=>JSON.stringify(source[key])!==JSON.stringify(el.responsive?.[toId]?.[key]));
+      if(!changed)continue;
+      const responsive=JSON.parse(JSON.stringify(el.responsive)),target=responsive[toId]||{};
+      keys.forEach(/** Clone copied values so source and target never share mutable objects. */ key=>{target[key]=JSON.parse(JSON.stringify(source[key]));});responsive[toId]=target;updates.push({id,responsive});
+    }
+    if(!updates.length)return 0;
+    State.pushHistory?.();updates.forEach(/** Commit the prepared target-device changes as a single batch. */ ({id,responsive})=>State.updateElementSilent(id,{responsive}));
+    State.notifyElements?.();State.markDirty?.();_refreshBreakpointBar();
+    if(typeof Canvas!=='undefined')Canvas.renderAll?.();return updates.length;
+  }
+
   /** Drop selected layers' active-device overrides so inherited or auto-fit values apply again. */
   function resetToAuto(ids) {
     if(getActiveBreakpointId()==='desktop'){_toast('Switch to tablet or mobile first');return 0;}
@@ -2195,7 +2216,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     init, resolveElement, getResolvedLayout, routeElementUpdate, getActiveBreakpointId, getBreakpoints, setActiveBreakpoint, updateCanvasBreakpointBadge,
     restoreDesignCanvasIfNeeded: _restoreDesignCanvasIfNeeded,
     getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
-    resetToAuto, resetResponsiveProperties, invalidateAutoLayout,
+    resetToAuto, resetResponsiveProperties, copyResponsiveProperties, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
     cycleBreakpoint, openImportMenu, runDomChecks, aiGenerateLayout,
     showVersionDiff, diffSnapshots, importHtmlFile, importHtmlContent, importFigmaFile, importTokens, importTokensFile,

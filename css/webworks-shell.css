@@ -163,3 +163,6 @@ body.webworks-shell .ww-header-actions .view-mode-group .tb-btn.active { backgro
 #prop-bp-edit-banner button{padding:5px 0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #prop-bp-edit-banner button:hover,#prop-bp-edit-banner button:focus-visible,#prop-bp-edit-banner summary:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
 #prop-bp-edit-banner button:disabled{opacity:.4;cursor:default}
+
+#ww-copy-device-changes,#ww-reset-device-changes{display:block}
+#prop-bp-edit-banner .ww-responsive-copy-hint{font-size:10px;opacity:.8;margin:3px 0 0}
