@@ -938,49 +938,45 @@ const Settings = (function () {
     });
 
 
-    // ── Password change — SHA-256 via Web Crypto ──
+    // ── Password change — verify current password on the server ──
     _v('btn-change-password')?.addEventListener('click', async () => {
-      const cur  = _v('s-cur-password')?.value;
-      const nw   = _v('s-new-password')?.value;
+      const cur = _v('s-cur-password')?.value;
+      const nw = _v('s-new-password')?.value;
       const conf = _v('s-confirm-password')?.value;
-      const msg  = _v('password-msg');
-
-      function _showMsg(text, ok) {
+      const msg = _v('password-msg');
+      const btn = _v('btn-change-password');
+      function showMsg(text, ok) {
         if (!msg) return;
         msg.style.display = 'block';
         msg.style.color = ok ? 'var(--success, #16a34a)' : 'var(--danger, #dc2626)';
         msg.textContent = text;
       }
-
-      if (!cur || !nw || !conf) { _showMsg('Please fill all fields.', false); return; }
-      if (nw !== conf)           { _showMsg('New passwords do not match.', false); return; }
-      if (nw.length < 8)         { _showMsg('Password must be at least 8 characters.', false); return; }
-      if (/^\s|\s$/.test(nw))    { _showMsg('Password cannot start or end with a space.', false); return; }
-
-      // Hash a string with SHA-256 → hex string
-      async function _sha256(str) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-
+      if (!cur || !nw || !conf) { showMsg('Please fill all fields.', false); return; }
+      if (nw !== conf) { showMsg('New passwords do not match.', false); return; }
+      if (nw.length < 8) { showMsg('Password must be at least 8 characters.', false); return; }
+      if (/^\s|\s$/.test(nw)) { showMsg('Password cannot start or end with a space.', false); return; }
+      const token = localStorage.getItem('more_api_token');
+      if (!token) { showMsg('Sign in to change your account password.', false); return; }
+      const apiBase = window._more_API_BASE || 'http://localhost:3001';
+      btn.disabled = true;
       try {
-        const curHash = await _sha256(cur);
-
-        // If a password hash is already stored, verify the current password first
-        if (_prefs.passwordHash && _prefs.passwordHash !== curHash) {
-          _showMsg('Current password is incorrect.', false);
-          return;
-        }
-
-        const newHash = await _sha256(nw);
-        _prefs.passwordHash = newHash;
-        _prefs.hasPassword  = true;
+        const response = await fetch(apiBase + '/auth/me', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ current_password: cur, password: nw })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Password update failed. Please try again.');
+        // Remove obsolete local password metadata from the old implementation.
+        delete _prefs.passwordHash;
+        delete _prefs.hasPassword;
         _save();
-
-        _showMsg('Password updated.', true);
-        [_v('s-cur-password'), _v('s-new-password'), _v('s-confirm-password')].forEach(async el => { if (el) el.value = ''; });
-      } catch (e) {
-        _showMsg('Could not hash password: ' + e.message, false);
+        [_v('s-cur-password'), _v('s-new-password'), _v('s-confirm-password')].forEach(el => { if (el) el.value = ''; });
+        showMsg('Password updated successfully.', true);
+      } catch (error) {
+        showMsg(error.message || 'Could not update password.', false);
+      } finally {
+        btn.disabled = false;
       }
     });
 
