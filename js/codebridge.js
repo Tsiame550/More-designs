@@ -626,6 +626,21 @@
     });
     selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
   })));
+  document.getElementById('project-search-form').addEventListener('submit',/** Search current in-memory code only when requested, without changing source or saving. */ event=>{
+    event.preventDefault();
+    const {results,truncated}=CodebridgeProject.search(doc,document.getElementById('project-search-query').value);
+    const host=document.getElementById('project-search-results');host.replaceChildren();
+    document.getElementById('project-search-status').textContent=truncated?'First 100 matching lines. Refine your search.':results.length+' matching line'+(results.length===1?'':'s')+'.';
+    results.forEach(/** Render source text safely and open the current matching line on activation. */ result=>{
+      const button=document.createElement('button');button.type='button';button.className='project-file';
+      button.textContent=result.name+':'+result.line+' '+result.excerpt;button.title=button.textContent;
+      button.addEventListener('click',/** Recheck the current file and search query before navigating a potentially stale result. */ ()=>{
+        const current=CodebridgeProject.search(doc,document.getElementById('project-search-query').value).results.find(/** Locate the same matching line in current content. */ item=>item.name===result.name&&item.line===result.line);
+        if(!current){document.getElementById('project-search-status').textContent='This result changed. Search again.';return;}
+        const key=current.name==='<head>'?'head':fileKey(current.name);setActive(key);editors[key].revealLine(current.line,current.col);
+      });host.appendChild(button);
+    });
+  });
   document.getElementById('project-filter').addEventListener('input',/** Filter the explorer without changing editors or project contents. */ ()=>renderProjectTree());
   document.getElementById('project-duplicate').addEventListener('click',/** Duplicate the selected subtree as one reversible file action. */ ()=>projectAction(/** Validate the requested destination before copying or refreshing editors. */ ()=>{
     const destination=CodebridgeProject.path(document.getElementById('project-path').value.trim());

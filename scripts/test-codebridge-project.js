@@ -59,3 +59,11 @@ assert.equal(JSON.stringify(duplicateDoc),beforeCopyFailure);
 duplicateHistory.apply(duplicateDoc);assert.equal(Object.hasOwn(duplicateDoc.files,'archive/pages/about.html'),false);assert.equal(P.read(duplicateDoc,'pages/about.html'),originalPage);
 duplicateHistory.apply(duplicateDoc,true);assert.ok(Object.hasOwn(duplicateDoc.files,'archive/pages/about.html'));
 console.log('Codebridge duplication: page/folder rebasing, original preservation, empty folders, collision safety and undo/redo passed');
+
+const searchDoc=project();searchDoc.head='<meta name="description" content="Needle">';searchDoc.files['notes.txt']='First line\nA NEEDLE in text\nLiteral [x].';
+const searchBefore=JSON.stringify(searchDoc);
+assert.deepEqual(P.search(searchDoc,'needle').results.map(/** Compare only navigation coordinates for the literal match. */ item=>[item.name,item.line,item.col]),[['<head>',1,35],['notes.txt',2,3]]);
+assert.equal(P.search(searchDoc,'[x]').results[0].line,3);assert.equal(P.search(searchDoc,'   ').results.length,0);
+assert.equal(P.search(searchDoc,'needle',1).truncated,true);assert.equal(P.search(searchDoc,'not found').results.length,0);assert.equal(JSON.stringify(searchDoc),searchBefore);
+searchDoc.files['notes.txt']='Changed';assert.equal(P.search(searchDoc,'needle').results.length,1);
+console.log('Codebridge project search: literal case-insensitive matching, head content, line/column coordinates, limits and current content passed');

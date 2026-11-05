@@ -327,5 +327,22 @@
     function clear(){past.length=0;future.length=0;}
     return {prepare,commit,perform,apply,state,clear};
   }
-  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory};
+  /** Search literal text, case insensitively, returning one result per matching line up to a bounded limit. */
+  function search(doc,query,limit=100){
+    query=String(query||'').trim().toLowerCase();
+    if(!query)return {results:[],truncated:false};
+    const results=[];
+    const files=entries(doc);files['<head>']=doc.head||'';
+    for(const name of Object.keys(files).sort()){
+      const lines=files[name].split('\n');
+      for(let index=0;index<lines.length;index++){
+        const col=lines[index].toLowerCase().indexOf(query);
+        if(col<0)continue;
+        if(results.length>=limit)return {results,truncated:true};
+        results.push({name,line:index+1,col:col+1,excerpt:lines[index].slice(Math.max(0,col-35),col+125).trim()});
+      }
+    }
+    return {results,truncated:false};
+  }
+  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory,search};
 });

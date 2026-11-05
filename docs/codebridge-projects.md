@@ -18,6 +18,10 @@ Select an additional page, file or folder, enter a new path and choose **Duplica
 
 The managed entry files `index.html`, `style.css` and `script.js` keep their names and cannot be removed. Their contents remain editable. This preserves compatibility with existing snippets and the shared head/runtime settings.
 
+## Search project code
+
+In **Files**, expand **Search code**, enter text and click **Search**. Searches include all text files and the entry page’s Head pane, ignore case and treat the query literally. Results show matching lines and open the matching file at its line and column. Search reads unsaved editor content without changing it. Up to 100 matching lines are shown; narrow the query for more precise results. Run the search again after editing or moving files to refresh results.
+
 ## Undo file actions
 
 The explorer offers **Undo file action** and **Redo file action** for creation, rename/move and deletion. The project terminal accepts `undo` and `redo` for the same history. Ctrl/Cmd+Z in the code textarea keeps its normal text-editing behavior.

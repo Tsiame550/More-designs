@@ -397,3 +397,9 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
 #terminal-input{flex:1;min-width:0;border:0;background:transparent;color:var(--cb-text);outline:0;font:11px var(--cb-mono)}
 @media(max-width:700px){.editor-col{flex-direction:column}.project-explorer{width:100%;max-height:180px;border-right:0;border-bottom:1px solid var(--cb-border)}.project-terminal{height:160px}.project-actions{flex-wrap:wrap}}
 .extra-file-tab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.project-search{margin-top:12px;border-top:1px solid var(--cb-border);padding-top:8px}
+.project-search summary{cursor:pointer;padding:4px}
+#project-search-form{display:flex;gap:4px;margin-top:6px}
+#project-search-results .project-file{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+#project-search-status{color:var(--cb-text-3)}

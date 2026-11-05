@@ -68,6 +68,10 @@
       <div class="project-actions"><button type="button" class="btn tiny" id="project-undo" disabled>Undo file action</button><button type="button" class="btn tiny" id="project-redo" disabled>Redo file action</button></div>
       <p id="project-file-status" role="status"></p>
       <div id="project-tree" class="project-tree"></div>
+      <details class="project-search"><summary>Search code</summary>
+        <form id="project-search-form"><input type="search" id="project-search-query" class="project-path" aria-label="Search code in project" placeholder="Text to find…" required><button type="submit" class="btn tiny">Search</button></form>
+        <p id="project-search-status" role="status"></p><div id="project-search-results"></div>
+      </details>
     </aside>
     <div class="code-area">
     <div class="filetabs" role="tablist">
