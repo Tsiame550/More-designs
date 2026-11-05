@@ -354,61 +354,36 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
   // ── Fetch /auth/me and populate all profile fields ──────────────────────────
   // Called both from open() (modal mode) and from init() (standalone settings page).
   /** Fetch and populate profile. Performs a network request. */
+  let _profileFetchId = 0;
   function _fetchAndPopulateProfile() {
     const token = localStorage.getItem('more_api_token');
     if (!token) return;
+    const requestId = ++_profileFetchId;
+    const fields = ['s-display-name', 's-username', 's-bio', 's-website', 's-location'];
+    const original = Object.fromEntries(fields.map(id => [id, _v(id)?.value]));
     const apiBase = window._more_API_BASE || 'http://localhost:3001';
-    fetch(apiBase + '/auth/me', {
-      headers: { Authorization: 'Bearer ' + token }
-    })
-    .then(async function requireProfileSuccess(r) { if (!r.ok) throw new Error('Profile update rejected (' + r.status + ')'); return r.json(); })
-    .then(/** Continue the fetch and populate profile workflow after completion. */ data => {
-      if (!data || !data.user) return;
-      const u = data.user;
-      // Authoritative fields come from the server — always overwrite local prefs
-      if (u.name)     { _prefs.displayName = u.name; }
-      if (u.email)    { _prefs.email       = u.email; }
-      // Extended profile fields (server may return empty string — still populate)
-      if (u.username !== undefined) _prefs.username = u.username;
-      if (u.bio      !== undefined) _prefs.bio      = u.bio;
-      if (u.website  !== undefined) _prefs.website  = u.website;
-      if (u.location !== undefined) _prefs.location = u.location;
-
-      // Update avatar
-      if (u.avatar_url) {
-        _prefs.googleLinked = true;
-        _prefs.avatarUrl    = u.avatar_url;
-        const av = document.getElementById('settings-avatar-preview');
-        if (av) {
-          av.textContent = '';
-          av.style.background = 'none';
-          av.style.padding = '0';
-          const img = document.createElement('img');
-          img.src = u.avatar_url;
-          img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-          img.onerror = /** Compute img.onerror. */ () => {
-            if (img.parentNode === av) av.removeChild(img);
-            av.style.background = '';
-            av.textContent = (u.name || u.email || '?')[0].toUpperCase();
-          };
-          av.appendChild(img);
-        }
-        const badge = document.getElementById('s-google-badge');
-        if (badge) {
-          badge.textContent = '✓ Connected as ' + (u.email || 'Google Account');
-          badge.className = 'settings-badge green';
-          badge.style.display = '';
-        }
-        const hint = document.querySelector('.settings-avatar-hint');
-        if (hint) hint.textContent = 'Profile photo from Google';
-        _prefs.googleLinked = true;
-        _showGoogleButtons();
-      }
-
-      // Refresh all form fields with authoritative data
-      _populateProfile();
-    })
-    .catch(/** Ignore this rejected optional operation. */ () => {}); // silently fail if server is down
+    fetch(apiBase + '/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+      .then(async r => { if (!r.ok) throw new Error('Profile fetch failed'); return r.json(); })
+      .then(data => {
+        if (requestId !== _profileFetchId ||
+            localStorage.getItem('more_api_token') !== token ||
+            !data?.user) return;
+        const u = data.user;
+        _prefs.displayName = u.name ?? '';
+        _prefs.email = u.email ?? '';
+        _prefs.username = u.username ?? '';
+        _prefs.bio = u.bio ?? '';
+        _prefs.website = u.website ?? '';
+        _prefs.location = u.location ?? '';
+        if (u.avatar_url !== undefined) _prefs.avatarUrl = u.avatar_url || '';
+        _save();
+        const changed = Object.fromEntries(fields
+          .filter(id => _v(id) && _v(id).value !== original[id])
+          .map(id => [id, _v(id).value]));
+        _populateProfile();
+        Object.entries(changed).forEach(([id, value]) => { _v(id).value = value; });
+      })
+      .catch(() => {}); // Keep the form unchanged if the server is unavailable.
   }
 
   /** Close the supplied value. May navigate the current page. */
@@ -764,56 +739,45 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     // ── Profile ──
     const saveProfileBtn = _v('btn-save-profile');
     if (saveProfileBtn) {
-      saveProfileBtn.addEventListener('click', /** Handle click for saveProfileBtn; run _v and set. Performs a network request. */ () => {
-        const name     = _v('s-display-name')?.value.trim() || '';
-        const username = _v('s-username')?.value.trim()     || '';
-        const bio      = _v('s-bio')?.value.trim()          || '';
-        const website  = _v('s-website')?.value.trim()      || '';
-        const location = _v('s-location')?.value.trim()     || '';
-        // Note: email field is read-only (comes from auth) — never overwrite
-        // with whatever happens to be in the input, to avoid the email-in-location bug.
-        set('displayName', name);
-        set('username',    username);
-        set('bio',         bio);
-        set('website',     website);
-        set('location',    location);
-
-        // Persist to backend so data survives across devices/browsers
+      saveProfileBtn.addEventListener('click', async () => {
+        const name = _v('s-display-name')?.value.trim() || '';
+        const username = _v('s-username')?.value.trim() || '';
+        const bio = _v('s-bio')?.value.trim() || '';
+        const website = _v('s-website')?.value.trim() || '';
+        const location = _v('s-location')?.value.trim() || '';
         const token = localStorage.getItem('more_api_token');
-        if (token) {
+        const notify = async (message, error = false) => {
+          if (typeof UI !== 'undefined' && typeof UI.showToast === 'function') UI.showToast(message, error);
+          else if (typeof MoreDialog !== 'undefined') await MoreDialog.alert(message);
+        };
+        if (!token) { await notify('Sign in to save your profile.', true); return; }
+        saveProfileBtn.disabled = true;
+        // Invalidate older profile fetches so they cannot overwrite the save.
+        ++_profileFetchId;
+        try {
           const apiBase = window._more_API_BASE || 'http://localhost:3001';
-          fetch(apiBase + '/auth/me', {
+          const response = await fetch(apiBase + '/auth/me', {
             method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + token
-            },
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
             body: JSON.stringify({ name, username, bio, website, location })
-          })
-          .then(async function requireProfileSuccess(r) { if (!r.ok) throw new Error('Profile update rejected (' + r.status + ')'); return r.json(); })
-          .then(/** Continue the bind controls workflow after completion. */ async data => {
-            if (data && data.user) {
-              // Sync any server-side normalisation back into prefs
-              const u = data.user;
-              if (u.name)     _prefs.displayName = u.name;
-              if (u.username !== undefined) _prefs.username = u.username;
-              if (u.bio      !== undefined) _prefs.bio      = u.bio;
-              if (u.website  !== undefined) _prefs.website  = u.website;
-              if (u.location !== undefined) _prefs.location = u.location;
-              _save();
-            }
-            _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Profile saved ✓');
-            else await MoreDialog.alert('Profile saved');
-          })
-          .catch(/** Handle a rejected bind controls operation; run _populateProfile and UI.showToast. */ () => {
-            // Offline — saved locally only
-            _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Saved on this browser only. Cloud profile was not updated.', true);
           });
-        } else {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.user) throw new Error(data.error || 'Profile could not be saved.');
+          if (localStorage.getItem('more_api_token') !== token) return;
+          const u = data.user;
+          _prefs.displayName = u.name ?? '';
+          _prefs.username = u.username ?? '';
+          _prefs.bio = u.bio ?? '';
+          _prefs.website = u.website ?? '';
+          _prefs.location = u.location ?? '';
+          if (u.email !== undefined) _prefs.email = u.email;
+          _save();
           _populateProfile();
-          if (typeof UI !== 'undefined') UI.showToast('Profile saved');
+          await notify('Profile saved successfully.');
+        } catch (error) {
+          await notify(error.message || 'Profile could not be saved.', true);
+        } finally {
+          saveProfileBtn.disabled = false;
         }
       });
     }
