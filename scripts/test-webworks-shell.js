@@ -38,6 +38,23 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_OVERFLOW_ONLY){
+      const setup=await page.evaluate(/** Create explicit overflow, rotated overhang and a hidden oversized layer. */ id=>{
+        CanvasFeatures.setAutoFit(false);State.updateElement(id,{x:10,width:420,responsive:{tablet:{x:10,width:400},mobile:{x:10,width:420}}});
+        const rotated=State.addElement({type:'rect',label:'Rotated card',x:0,y:20,width:200,height:400,rotation:90});
+        const hidden=State.addElement({type:'rect',label:'Hidden oversize',x:0,y:0,width:2000,height:100,visible:false});
+        Canvas.renderAll();State.markSaved();return {rotated:rotated.id,hidden:hidden.id,history:State.get('history').past.length,elements:JSON.stringify(State.peekElements()),active:State.get('activeBreakpointId')};
+      },id);
+      const inspected=await page.evaluate(/** Check both devices without changing source, selection history or active device. */ ()=>({report:CanvasFeatures.checkResponsiveOverflow(),limited:CanvasFeatures.checkResponsiveOverflow(1),history:State.get('history').past.length,elements:JSON.stringify(State.peekElements()),active:State.get('activeBreakpointId'),dirty:State.get('isDirty')}));
+      assert.equal(inspected.history,setup.history);assert.equal(inspected.elements,setup.elements);assert.equal(inspected.active,setup.active);assert.equal(inspected.dirty,false);assert.equal(inspected.limited.truncated,true);
+      assert.equal(inspected.report.results.find(/** Locate the manually oversized mobile layer. */ item=>item.id===id&&item.breakpoint==='mobile').right,40);assert.equal(inspected.report.results.some(/** A fitting tablet override must not be reported. */ item=>item.id===id&&item.breakpoint==='tablet'),false);assert.equal(inspected.report.results.find(/** Rotation can overhang the left edge even when x is nonnegative. */ item=>item.id===setup.rotated&&item.breakpoint==='mobile').left,100);assert.equal(inspected.report.results.some(/** Hidden layers do not contribute visible bounds. */ item=>item.id===setup.hidden),false);
+      await page.locator('#ww-responsive-options summary').click();await page.locator('#ww-check-overflow').click();
+      const result=page.locator('[data-overflow-id="'+id+'"][data-overflow-breakpoint="mobile"]');await result.click();assert.equal(await page.evaluate(/** Navigation activates the affected device. */ ()=>State.get('activeBreakpointId')),'mobile');assert.equal(await page.evaluate(/** Navigation selects the offending layer. */ ()=>State.get('selectedElementId')),id);
+      await page.evaluate(/** Fix the width on mobile, leaving existing review results stale. */ id=>State.updateElement(id,{width:300}),id);await page.locator('#ww-responsive-options summary').click();await result.click();assert.match(await page.locator('#ww-overflow-status').textContent(),/result changed/);
+      await page.locator('#ww-check-overflow').click();assert.equal(await result.count(),0);assert.equal(await page.locator('#ww-check-overflow').evaluate(/** New review controls remain borderless. */ node=>getComputedStyle(node).borderTopWidth),'0px');
+      const unsupported=await page.evaluate(/** Live HTML is explicitly outside the geometric design-layer check. */ ()=>{State.set('rawPageHtml','<h1>Live page</h1>');const report=CanvasFeatures.checkResponsiveOverflow();State.set('rawPageHtml',null);return report;});assert.equal(unsupported.unsupported,true);
+      assert.deepEqual(errors,[]);console.log('Responsive overflow: independent device geometry, rotated bounds, hidden layers, bounded/nonmutating checks, result navigation and stale/live-HTML handling passed');return;
+    }
     if(process.env.WEBWORKS_RESPONSIVE_ONLY){
       const baseline=await page.evaluate(/** Set up independent tablet and mobile edits against an unchanged desktop base. */ id=>{
         CanvasFeatures.setAutoFit(false);CanvasFeatures.setActiveBreakpoint('tablet');State.updateElement(id,{width:420,fontSize:48});

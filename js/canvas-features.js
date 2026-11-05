@@ -315,6 +315,30 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     if(typeof Canvas!=='undefined')Canvas.renderAll?.();return updates.length;
   }
 
+  /** Inspect top-level rotated layer bounds on smaller devices without switching the active editor device.
+   * This is a geometry check, not a DOM/CSS or nested-content audit. Live HTML requires its own preview.
+   */
+  function checkResponsiveOverflow(limit=100){
+    if(_isLiveHtmlPage())return {results:[],truncated:false,unsupported:true};
+    const results=[],elements=_peekEls();
+    for(const bp of getBreakpoints().filter(/** Check only the tablet and mobile artboards. */ item=>['tablet','mobile'].includes(item.id))){
+      const auto=getAutoLayoutMap(bp.id)||{};
+      for(const id of State.getLayerOrder()){
+        const raw=elements[id];if(!raw||raw._groupChild)continue;
+        const source=typeof Components!=='undefined'&&raw.mainId?Components.resolve(raw):raw;
+        const el={...source,...auto[id],...raw.responsive?.[bp.id]};if(el.visible===false)continue;
+        const x=Number(el.x||0),width=Number(el.width),height=Number(el.height)||0,rotation=(Number(el.rotation)||0)*Math.PI/180;
+        if(!Number.isFinite(x)||!Number.isFinite(width)||width<0)continue;
+        const half=(Math.abs(width*Math.cos(rotation))+Math.abs(height*Math.sin(rotation)))/2,center=x+width/2;
+        const left=Math.max(0,-(center-half)),right=Math.max(0,center+half-bp.width);
+        if(left<=.5&&right<=.5)continue;
+        if(results.length>=limit)return {results,truncated:true,unsupported:false};
+        results.push({id,breakpoint:bp.id,device:bp.name,label:raw.label||raw.type||'Layer',left:Math.ceil(left),right:Math.ceil(right)});
+      }
+    }
+    return {results,truncated:false,unsupported:false};
+  }
+
   /** Drop selected layers' active-device overrides so inherited or auto-fit values apply again. */
   function resetToAuto(ids) {
     if(getActiveBreakpointId()==='desktop'){_toast('Switch to tablet or mobile first');return 0;}
@@ -2216,7 +2240,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     init, resolveElement, getResolvedLayout, routeElementUpdate, getActiveBreakpointId, getBreakpoints, setActiveBreakpoint, updateCanvasBreakpointBadge,
     restoreDesignCanvasIfNeeded: _restoreDesignCanvasIfNeeded,
     getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
-    resetToAuto, resetResponsiveProperties, copyResponsiveProperties, invalidateAutoLayout,
+    resetToAuto, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
     cycleBreakpoint, openImportMenu, runDomChecks, aiGenerateLayout,
     showVersionDiff, diffSnapshots, importHtmlFile, importHtmlContent, importFigmaFile, importTokens, importTokensFile,

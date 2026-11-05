@@ -166,3 +166,9 @@ body.webworks-shell .ww-header-actions .view-mode-group .tb-btn.active { backgro
 
 #ww-copy-device-changes,#ww-reset-device-changes{display:block}
 #prop-bp-edit-banner .ww-responsive-copy-hint{font-size:10px;opacity:.8;margin:3px 0 0}
+
+/* Responsive review remains a column of text inside the settings dropdown. */
+#ww-responsive-options>.ww-popover{border:0;border-radius:0;box-shadow:none;max-width:min(360px,calc(100vw - 24px))}
+#ww-responsive-options .ww-text-action{display:block;width:100%;padding:8px 9px;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;text-align:left;font:inherit;font-size:11px;color:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#ww-responsive-options .ww-text-action:hover,#ww-responsive-options .ww-text-action:focus-visible{background:transparent;outline:0;text-decoration:underline;text-underline-offset:4px}
+.ww-overflow-status{margin:8px 9px;font-size:11px;line-height:1.5;color:var(--color-text-secondary)}

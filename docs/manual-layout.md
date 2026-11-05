@@ -32,3 +32,9 @@ Validation: `npm run test:webworks-responsive` checks individual/all-property re
 Inside **Device changes**, **Copy changes to Tablet/Mobile** copies the selected layer's manually overridden values to the other small-screen device. Matching target properties are replaced, while unrelated target properties, the source device and desktop base remain untouched. Values copy literally rather than scaling to the target width; preview the target device afterward. The action is one undo step, skips locked/nested selections and makes no history entry when values already match. The API can also copy an explicit subset of source properties without affecting the rest.
 
 Export keeps explicitly overridden device widths as pixel values, including values wider than the target artboard. Auto-derived edge-to-edge layouts still become fluid. This prevents a copied manual width from silently changing between the editor and downloaded HTML.
+
+### Review responsive overflow
+
+Open **Responsive settings → Check responsive overflow** to review top-level layers whose rotated bounds extend horizontally past tablet or mobile artboards. Results include the layer, device and overhang in pixels; click one to select that layer on the affected device. The check reads inherited/auto-fit values plus manual overrides without changing the active device, document or undo history. Hidden layers are ignored. Run it again after fixes; results are capped at 100.
+
+This checks top-level design-layer bounds, including rotation, rather than nested content, shadows, intentional bleed, text overflow or live HTML/CSS. Some reported overhangs may be intentional. Live HTML directs users to responsive preview instead of claiming a clean result.

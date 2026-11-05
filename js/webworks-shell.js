@@ -66,6 +66,22 @@
     const modes = document.querySelector('.view-mode-group'); actions.prepend(modes);
     const history = make('div', 'ww-history'); history.id = 'ww-history'; move('btn-undo', history); move('btn-redo', history); bar.appendChild(history);
     const responsive = disclosure('Responsive settings', 'ww-responsive-options'); bar.appendChild(responsive);
+    const checkOverflow=make('button','ww-text-action','Check responsive overflow');checkOverflow.id='ww-check-overflow';checkOverflow.type='button';responsive.lastElementChild.appendChild(checkOverflow);
+    const overflowStatus=make('p','ww-overflow-status');overflowStatus.id='ww-overflow-status';overflowStatus.setAttribute('role','status');overflowStatus.hidden=true;
+    const overflowResults=make('div','ww-overflow-results');overflowResults.id='ww-overflow-results';responsive.lastElementChild.append(overflowStatus,overflowResults);
+    checkOverflow.addEventListener('click',/** Inspect both small-screen layouts without altering the current canvas or history. */ ()=>{
+      const report=CanvasFeatures.checkResponsiveOverflow();overflowStatus.hidden=false;overflowResults.replaceChildren();
+      overflowStatus.textContent=report.unsupported?'Live HTML uses its own CSS. Check its responsive preview.':report.truncated?'First 100 layer bounds to review.':report.results.length?report.results.length+' layer bounds to review.':'No top-level horizontal overflow found.';
+      report.results.forEach(/** Render each out-of-bounds layer as a plain text navigation action. */ issue=>{
+        const button=make('button','ww-text-action');button.type='button';button.dataset.overflowId=issue.id;button.dataset.overflowBreakpoint=issue.breakpoint;
+        button.textContent=issue.device+' · '+issue.label+' · '+[issue.left?issue.left+'px left':'',issue.right?issue.right+'px right':''].filter(Boolean).join(', ');
+        button.addEventListener('click',/** Revalidate old results before selecting the layer on its affected device. */ ()=>{
+          const current=CanvasFeatures.checkResponsiveOverflow().results.find(/** Locate the same layer and device in current geometry. */ item=>item.id===issue.id&&item.breakpoint===issue.breakpoint);
+          if(!current){overflowStatus.textContent='This result changed. Run the check again.';return;}
+          CanvasFeatures.setActiveBreakpoint(issue.breakpoint);Canvas.selectElement(issue.id);responsive.open=false;
+        });overflowResults.appendChild(button);
+      });
+    });
     const project = disclosure('Project tools', 'ww-project-options'); bar.appendChild(project);
     ['btn-share','btn-add-library','btn-browse-library','view-proto','view-split','btn-grid','btn-rulers','btn-snap','btn-group','btn-ungroup','stb-frame-preset'].forEach(/** Apply move to this entry. */ id => move(id, project.lastElementChild));
     const focus = make('button', 'ww-icon', icon('focus')); focus.id = 'ww-focus'; focus.title = 'Focus mode'; focus.setAttribute('aria-label', 'Enter focus mode'); focus.setAttribute('aria-pressed', 'false');
