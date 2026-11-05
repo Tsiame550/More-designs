@@ -309,61 +309,41 @@ const Settings = (function () {
 
   // ── Fetch /auth/me and populate all profile fields ──────────────────────────
   // Called both from open() (modal mode) and from init() (standalone settings page).
+  let _profileFetchId = 0;
   function _fetchAndPopulateProfile() {
     const token = localStorage.getItem('more_api_token');
     if (!token) return;
+    const requestId = ++_profileFetchId;
+    const fields = ['s-display-name', 's-username', 's-bio', 's-website', 's-location'];
+    const original = Object.fromEntries(fields.map(id => [id, _v(id)?.value]));
     const apiBase = window._more_API_BASE || 'http://localhost:3001';
     fetch(apiBase + '/auth/me', {
       headers: { Authorization: 'Bearer ' + token }
     })
     .then(r => r.ok ? r.json() : null)
     .then(data => {
-      if (!data || !data.user) return;
+      // Ignore responses from older requests or a different signed-in account.
+      if (requestId !== _profileFetchId ||
+          localStorage.getItem('more_api_token') !== token ||
+          !data || !data.user) return;
       const u = data.user;
-      // Authoritative fields come from the server — always overwrite local prefs
-      if (u.name)     { _prefs.displayName = u.name; }
-      if (u.email)    { _prefs.email       = u.email; }
-      // Extended profile fields (server may return empty string — still populate)
-      if (u.username !== undefined) _prefs.username = u.username;
-      if (u.bio      !== undefined) _prefs.bio      = u.bio;
-      if (u.website  !== undefined) _prefs.website  = u.website;
-      if (u.location !== undefined) _prefs.location = u.location;
+      _prefs.displayName = u.name ?? '';
+      _prefs.email = u.email ?? '';
+      _prefs.username = u.username ?? '';
+      _prefs.bio = u.bio ?? '';
+      _prefs.website = u.website ?? '';
+      _prefs.location = u.location ?? '';
+      if (u.avatar_url !== undefined) _prefs.avatarUrl = u.avatar_url || '';
+      _save();
 
-      // Update avatar
-      if (u.avatar_url) {
-        _prefs.googleLinked = true;
-        _prefs.avatarUrl    = u.avatar_url;
-        const av = document.getElementById('settings-avatar-preview');
-        if (av) {
-          av.textContent = '';
-          av.style.background = 'none';
-          av.style.padding = '0';
-          const img = document.createElement('img');
-          img.src = u.avatar_url;
-          img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-          img.onerror = () => {
-            if (img.parentNode === av) av.removeChild(img);
-            av.style.background = '';
-            av.textContent = (u.name || u.email || '?')[0].toUpperCase();
-          };
-          av.appendChild(img);
-        }
-        const badge = document.getElementById('s-google-badge');
-        if (badge) {
-          badge.textContent = '✓ Connected as ' + (u.email || 'Google Account');
-          badge.className = 'settings-badge green';
-          badge.style.display = '';
-        }
-        const hint = document.querySelector('.settings-avatar-hint');
-        if (hint) hint.textContent = 'Profile photo from Google';
-        _prefs.googleLinked = true;
-        _showGoogleButtons();
-      }
-
-      // Refresh all form fields with authoritative data
+      // Do not erase changes typed while the server request was in flight.
+      const changed = Object.fromEntries(fields
+        .filter(id => _v(id) && _v(id).value !== original[id])
+        .map(id => [id, _v(id).value]));
       _populateProfile();
+      Object.entries(changed).forEach(([id, value]) => { _v(id).value = value; });
     })
-    .catch(() => {}); // silently fail if server is down
+    .catch(() => {}); // Keep existing form values when offline.
   }
 
   function close() {

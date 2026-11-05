@@ -858,28 +858,36 @@ router.patch('/me', requireAuth, async (req, res) => {
     nextUsername = slug;
   }
 
-  // Update all profile fields that were provided
-  await db.run(
-    `UPDATE users SET
-      name       = COALESCE(?, name),
-      avatar_url = COALESCE(?, avatar_url),
-      username   = COALESCE(?, username),
-      bio        = COALESCE(?, bio),
-      website    = COALESCE(?, website),
-      location   = COALESCE(?, location),
-      updated_at = ?
-     WHERE id = ?`,
-    [
-      name       || null,
-      avatar_url || null,
-      username   !== undefined ? nextUsername : null,
-      bio        !== undefined ? (bio        || null) : null,
-      website    !== undefined ? (website    || null) : null,
-      location   !== undefined ? (location   || null) : null,
-      now(),
-      req.user.id
-    ]
-  );
+  // Update only supplied fields. Explicitly empty optional fields must clear
+  // their database values instead of being ignored by COALESCE.
+  const updates = [];
+  const values = [];
+  if (name !== undefined) {
+    updates.push('name = ?');
+    values.push(name);
+  }
+  if (avatar_url !== undefined) {
+    updates.push('avatar_url = ?');
+    values.push(avatar_url || null);
+  }
+  if (username !== undefined) {
+    updates.push('username = ?');
+    values.push(nextUsername);
+  }
+  for (const [field, value] of Object.entries({ bio, website, location })) {
+    if (value !== undefined) {
+      updates.push(field + ' = ?');
+      values.push(value || null);
+    }
+  }
+  if (updates.length) {
+    updates.push('updated_at = ?');
+    values.push(now(), req.user.id);
+    await db.run(
+      `UPDATE users SET ${updates.join(', ')} WHERE id = ?`,
+      values
+    );
+  }
 
   const updated = await db.get(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
   res.json({ user: safeUser(updated) });
