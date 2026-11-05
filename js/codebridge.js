@@ -626,26 +626,34 @@
     });
     selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
   })));
-  document.getElementById('project-import').addEventListener('click',/** Ask for a new destination folder before opening the text-file picker. */ ()=>projectAction(/** Preserve the requested destination while the browser file picker is open. */ ()=>{
+  ['project-import','project-import-folder'].forEach(/** Share destination validation for file and folder pickers. */ id=>{
+  document.getElementById(id).addEventListener('click',/** Ask for a new destination folder before opening the text-file picker. */ ()=>projectAction(/** Preserve the requested destination while the browser file picker is open. */ ()=>{
     const requested=document.getElementById('project-path').value.trim();
     if(!requested)throw new Error('Enter a new destination folder above, then choose Import files.');
     const destination=CodebridgeProject.path(requested);
-    const input=document.getElementById('project-import-input');input.dataset.destination=destination;input.value='';input.click();
+    const input=document.getElementById(id+'-input');input.dataset.destination=destination;input.value='';input.click();
   }));
-  document.getElementById('project-import-input').addEventListener('change',/** Decode selected files before committing the entire import as one recoverable creation. */ async event=>{
+  document.getElementById(id+'-input').addEventListener('change',/** Decode selected files before committing the entire import as one recoverable creation. */ async event=>{
     const input=event.target,files=Array.from(input.files||[]),destination=input.dataset.destination,project=doc;
     if(!files.length)return;
-    const button=document.getElementById('project-import');button.disabled=true;
+    const buttons=['project-import','project-import-folder'].map(/** Disable both entry points while a batch is decoding. */ key=>document.getElementById(key));buttons.forEach(/** Prevent overlapping picker requests. */ button=>button.disabled=true);
+    const preservePaths=id==='project-import-folder';
     try{
       if(files.length>100||files.reduce(/** Bound file reads before allocating text buffers. */ (total,file)=>total+file.size,0)>2*1024*1024)throw new Error('Select up to 100 text files totaling at most 2 MB.');
       const decoded=[];
-      for(const file of files)decoded.push({name:file.name,text:new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())});
+      const root=preservePaths?files[0].webkitRelativePath.split('/')[0]:'';
+      for(const file of files){
+        if(preservePaths&&(!root||!file.webkitRelativePath.startsWith(root+'/')))throw new Error('Choose one folder with valid relative file paths.');
+        const name=preservePaths?file.webkitRelativePath.slice(root.length+1):file.name;
+        decoded.push({name,text:new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())});
+      }
       if(doc!==project)throw new Error('The project changed. Import into the current project again.');
-      fileHistory.perform(doc,{kind:'create',path:destination},/** Validate and import against current contents to refuse new path conflicts. */ ()=>CodebridgeProject.importFiles(doc,destination,decoded));
+      fileHistory.perform(doc,{kind:'create',path:destination},/** Validate and import against current contents to refuse new path conflicts. */ ()=>CodebridgeProject.importFiles(doc,destination,decoded,preservePaths));
       selectedPath=destination;document.getElementById('project-filter').value='';projectChanged();
       document.getElementById('project-file-status').textContent='Imported '+files.length+' file'+(files.length===1?'':'s')+' into '+destination+'.';
     }catch(error){document.getElementById('project-file-status').textContent=error instanceof TypeError?'A selected file is not valid UTF-8 text.':error.message;}
-    finally{button.disabled=false;input.value='';}
+    finally{buttons.forEach(/** Reenable import controls after either validation or success. */ button=>button.disabled=false);input.value='';}
+  });
   });
   document.getElementById('project-search-form').addEventListener('submit',/** Search current in-memory code only when requested, without changing source or saving. */ event=>{
     event.preventDefault();

@@ -78,3 +78,12 @@ for(const files of [[{name:'ok.txt',text:'Valid'},{name:'bad.png',text:'binary'}
 assert.throws(/** Refuse replacing an existing destination. */ ()=>P.importFiles(importDoc,'site',[{name:'other.txt',text:'new'}]));
 P.write(importDoc,'site/about.html','Edited import');importHistory.apply(importDoc);assert.equal(Object.hasOwn(importDoc.files,'site/about.html'),false);importHistory.apply(importDoc,true);assert.equal(P.read(importDoc,'site/about.html'),'Edited import');
 console.log('Codebridge imports: text batches, entry preservation, atomic rejection, collisions, size limits and undo/redo passed');
+
+const folderDoc=project(),folderHistory=P.createHistory();
+folderHistory.perform(folderDoc,{kind:'create',path:'nested-site'},/** Preserve directory structure within the destination. */ ()=>P.importFiles(folderDoc,'nested-site',[{name:'pages/about.html',text:'<link href="../assets/theme.css">'},{name:'assets/theme.css',text:'body{color:green}'},{name:'pages/sub/about.html',text:'Nested page'}],true));
+assert.match(P.read(folderDoc,'nested-site/pages/about.html'),/\.\.\/assets\/theme.css/);assert.equal(P.read(folderDoc,'nested-site/pages/sub/about.html'),'Nested page');
+const beforeFolderFailure=JSON.stringify(folderDoc);
+assert.throws(/** Prevent parent traversal even in directory mode. */ ()=>P.importFiles(folderDoc,'invalid',[{name:'../escape.txt',text:'x'}],true));
+assert.throws(/** A file cannot simultaneously become a parent folder. */ ()=>P.importFiles(folderDoc,'invalid',[{name:'a.txt',text:'x'},{name:'a.txt/b.txt',text:'y'}],true));assert.equal(JSON.stringify(folderDoc),beforeFolderFailure);
+folderHistory.apply(folderDoc);assert.equal(Object.keys(folderDoc.files).length,0);folderHistory.apply(folderDoc,true);assert.ok(Object.hasOwn(folderDoc.files,'nested-site/assets/theme.css'));
+console.log('Codebridge folder imports: preserved nested paths, same-named pages, traversal/parent conflicts and undo/redo passed');

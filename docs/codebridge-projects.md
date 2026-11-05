@@ -22,7 +22,7 @@ The managed entry files `index.html`, `style.css` and `script.js` keep their nam
 
 In **Files**, enter a new destination folder such as `imported-site`, choose **Import files**, then select local HTML, CSS, JavaScript, JSON, SVG, TXT, Markdown, XML, CSV or YAML files. Up to 100 UTF-8 text files totaling 2 MB can be imported together. The entire selection is validated before any files are added. Conflicts or unsupported files leave the project unchanged. Import is one undoable file action and uses normal cloud saving and local draft backup.
 
-Imported filenames are retained inside the new folder, so relative links between selected sibling files continue working. Folder picking, ZIP archives, binary assets and replacement of existing files are not supported here. Include all referenced text files in your selection or adjust their paths afterward. Imported `index.html` is an additional complete page, preserving the existing managed entry page.
+Imported filenames are retained inside the new folder, so relative links between selected sibling files continue working. **Import folder** selects a text-only website directory and keeps nested paths inside your destination (the selected root folder name is replaced by the destination). Browser folder picking does not retain empty directories. ZIP archives, binary assets and replacement of existing files are not supported here. A folder containing unsupported files is rejected as a whole; select a clean text-only source folder. Include all referenced text files in your selection or adjust their paths afterward. Imported `index.html` is an additional complete page, preserving the existing managed entry page.
 
 ## Search project code
 
