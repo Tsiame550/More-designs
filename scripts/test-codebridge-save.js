@@ -162,6 +162,9 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       await page.locator('#project-file-actions summary').click();assert.equal(await page.locator('#project-new-page').isVisible(),false);await page.locator('#btn-files').click();
       const tools=page.locator('#tools-menu');
       if(process.env.CODEBRIDGE_SCREENSHOT)await page.screenshot({path:process.env.CODEBRIDGE_SCREENSHOT});
+      const toolbarBorders=await page.locator('.topbar').evaluate(/** Keep toolbar actions flat and borderless. */ node=>Array.from(node.querySelectorAll('button,summary,input')).map(/** Read actual rendered control borders. */ control=>getComputedStyle(control).borderTopWidth));assert.ok(toolbarBorders.every(/** Reject a return to boxed toolbar buttons. */ width=>width==='0px'));
+      assert.equal(await page.locator('#preview-frame').evaluate(/** Keep the preview artwork free of a surrounding card border. */ node=>getComputedStyle(node).borderTopWidth),'0px');
+      assert.equal(await page.locator('#preview-page').evaluate(/** Keep the page selector visually consistent with plain text controls. */ node=>getComputedStyle(node).borderTopWidth),'0px');
       assert.equal(await page.locator('#dock').evaluate(/** Complete page.locator.evaluate; check whether. */ n=>n.classList.contains('is-collapsed')),true);
       assert.equal(await page.locator('#spine-cb-bar').isVisible(),false);
       assert.equal(await page.locator('#btn-find').isVisible(),false);

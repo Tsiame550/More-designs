@@ -77,3 +77,7 @@ A full execution terminal remains a separate backend capability. It needs authen
 ## Verification
 
 `npm run test:codebridge-project` checks path rules, filesystem commands, manual page/file creation, relative CSS/JS/SVG/JSON loading, local module imports, page navigation, reference-aware moves, saving/reopening and a ZIP served as a separate working website. Recovery tests also cover an additional project file.
+
+## Workspace presentation
+
+Toolbar actions, preview devices, file actions and menus use borderless text controls. Advanced tools stay in dropdowns, active devices use an underline, and keyboard focus remains visible through underlining. The preview has no rounded card or shadow. Keep new UI consistent with this plain text direction rather than adding outlined button boxes.

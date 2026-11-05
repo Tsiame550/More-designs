@@ -40,7 +40,7 @@ body{
 /* ── Topbar ─────────────────────────────────────────────────────────────── */
 .topbar{
   flex:none;height:var(--cb-topbar);display:flex;align-items:center;gap:10px;padding:0 12px;
-  background:var(--cb-surface);border-bottom:1px solid var(--cb-border);
+  background:var(--cb-surface);border:0;
 }
 .back{
   height:28px;padding:0 8px;border:none;background:transparent;border-radius:6px;
@@ -49,29 +49,29 @@ body{
 .back:hover{background:var(--cb-surface-2);color:var(--cb-text)}
 .doc-title{
   flex:1 1 100px;min-width:0;max-width:320px;height:30px;padding:0 8px;border-radius:6px;
-  border:1px solid transparent;background:transparent;color:var(--cb-text);
+  border:0;background:transparent;color:var(--cb-text);
   font:inherit;font-size:13px;font-weight:600;
 }
-.doc-title:hover{border-color:var(--cb-border)}
-.doc-title:focus{outline:none;border-color:var(--cb-accent);background:var(--cb-surface)}
+.doc-title:hover{text-decoration:underline;text-underline-offset:4px}
+.doc-title:focus{outline:none;text-decoration:underline;text-underline-offset:4px;background:transparent}
 .status{font-size:11px;color:var(--cb-text-3);min-width:58px}
 .status.saving{color:var(--cb-accent)}
 .status.error{color:var(--cb-error)}
 .top-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
 
 .btn{
-  height:28px;padding:0 11px;border-radius:6px;border:1px solid var(--cb-border-md);
-  background:var(--cb-surface);color:var(--cb-text);font:inherit;font-size:12px;cursor:pointer;
-}
-.btn:hover{background:var(--cb-surface-2);border-color:var(--cb-text-3)}
-.btn.primary{background:var(--cb-accent);border-color:var(--cb-accent);color:#fff;font-weight:600}
-.btn.primary:hover{background:#6a1a8d}
-.btn.tiny{height:24px;padding:0 8px;font-size:11px}
-.icon-btn{
-  height:26px;min-width:26px;padding:0 6px;border-radius:6px;border:1px solid transparent;
+  height:28px;padding:0 11px;border-radius:0;border:0;
   background:transparent;color:var(--cb-text-2);font:inherit;font-size:12px;cursor:pointer;
 }
-.icon-btn:hover{background:var(--cb-surface-2);border-color:var(--cb-border);color:var(--cb-text)}
+.btn:hover{color:var(--cb-text);text-decoration:underline;text-underline-offset:4px}
+.btn.primary{background:transparent;color:var(--cb-text);font-weight:600}
+.btn.primary:hover{background:transparent}
+.btn.tiny{height:24px;padding:0 8px;font-size:11px}
+.icon-btn{
+  height:26px;min-width:26px;padding:0 6px;border-radius:0;border:0;
+  background:transparent;color:var(--cb-text-2);font:inherit;font-size:12px;cursor:pointer;
+}
+.icon-btn:hover{color:var(--cb-text);text-decoration:underline;text-underline-offset:4px}
 .toggle{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--cb-text-2);cursor:pointer;user-select:none}
 .toggle input{margin:0;accent-color:var(--cb-accent)}
 .toggle.tiny{font-size:11px}
@@ -79,20 +79,19 @@ body{
 .menu-wrap{position:relative}
 .menu{
   position:absolute;right:0;top:32px;z-index:40;min-width:210px;padding:4px;
-  background:var(--cb-surface);border:1px solid var(--cb-border-md);border-radius:8px;
-  box-shadow:0 12px 32px rgba(15,23,42,.14);
+  background:var(--cb-surface);border:0;border-radius:0;box-shadow:none;
 }
 .menu button{
   display:block;width:100%;padding:7px 9px;border:none;border-radius:6px;background:transparent;
   color:var(--cb-text);font:inherit;font-size:12px;text-align:left;cursor:pointer;
 }
-.menu button:hover{background:var(--cb-accent-dim);color:var(--cb-accent)}
+.menu button:hover{color:var(--cb-text);text-decoration:underline;text-underline-offset:4px}
 
 /* ── Layout ─────────────────────────────────────────────────────────────── */
 .main{display:flex;flex:1;min-height:0}
 .editor-col{display:flex;flex-direction:column;min-width:320px;min-height:0;width:52%;background:var(--cb-surface)}
 .preview-col{display:flex;flex-direction:column;flex:1;min-width:260px;min-height:0;background:var(--cb-bg)}
-.splitter{width:5px;flex:0 0 5px;cursor:col-resize;background:var(--cb-border)}
+.splitter{width:5px;flex:0 0 5px;cursor:col-resize;background:transparent}
 .splitter:hover,.splitter.is-dragging{background:var(--cb-accent)}
 
 /* ── File tabs ──────────────────────────────────────────────────────────── */
@@ -294,16 +293,15 @@ body{
 .preview-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cb-text-3)}
 .device-row{display:flex;gap:2px}
 .device{
-  height:24px;padding:0 9px;border:1px solid transparent;border-radius:6px;background:transparent;
+  height:24px;padding:0 9px;border:0;border-radius:0;background:transparent;
   color:var(--cb-text-2);font:inherit;font-size:11px;cursor:pointer;
 }
-.device:hover{background:var(--cb-surface-2);border-color:var(--cb-border)}
-.device.is-active{background:var(--cb-accent-dim);border-color:rgba(123,31,162,.25);color:var(--cb-accent);font-weight:600}
+.device:hover{color:var(--cb-text);text-decoration:underline;text-underline-offset:4px}
+.device.is-active{color:var(--cb-text);font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .preview-size{font-size:10.5px;color:var(--cb-text-3);font-family:var(--cb-mono)}
 .preview-stage{flex:1;min-height:0;display:flex;justify-content:center;padding:12px;overflow:auto;background:var(--cb-bg)}
 #preview-frame{
-  width:100%;height:100%;border:1px solid var(--cb-border);border-radius:8px;background:#fff;
-  box-shadow:0 2px 12px rgba(15,23,42,.06);
+  width:100%;height:100%;border:0;border-radius:0;background:#fff;box-shadow:none;
 }
 .preview-stage.is-constrained #preview-frame{height:100%;max-width:100%}
 
@@ -347,13 +345,13 @@ body{
 .topbar{height:auto;min-height:var(--cb-topbar);flex-wrap:wrap;padding-block:8px}
 .brand-back{display:flex;align-items:center;gap:10px;padding-left:0;color:var(--cb-text);font-weight:600}
 .brand-back img{display:block;width:70px;height:24px;object-fit:contain}
-.brand-back span{font-size:12px;padding-left:10px;border-left:1px solid var(--cb-border)}
+.brand-back span{font-size:12px;padding-left:10px;border:0}
 .tools-menu>summary{display:flex;align-items:center;list-style:none;user-select:none}
 .tools-menu>summary::-webkit-details-marker{display:none}
 .tools-menu:not([open])>.menu{display:none}
 .tools-menu .menu{max-height:calc(100dvh - 90px);overflow:auto}
 .tools-menu .menu small{float:right;color:var(--cb-text-3);font-size:10px}
-.tools-menu .menu hr{border:0;border-top:1px solid var(--cb-border);margin:5px}
+.tools-menu .menu hr{border:0;margin:10px 0}
 .tools-menu .menu .toggle{padding:10px 9px;white-space:nowrap}
 body[data-workspace-view="code"] .preview-col,body[data-workspace-view="code"] #splitter{display:none}
 body[data-workspace-view="code"] .editor-col{width:100%;flex:1}
@@ -399,7 +397,7 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
 .project-file.is-active{font-weight:600}
 .project-file:hover{text-decoration:underline;text-underline-offset:4px}
 .extra-file-tab{padding:7px 12px;border-bottom:1px solid var(--cb-border);font:11px var(--cb-mono);flex:none}
-#preview-page{max-width:150px;min-width:65px;padding:3px;border:1px solid var(--cb-border);border-radius:4px;font:11px var(--cb-font);color:var(--cb-text);background:var(--cb-surface)}
+#preview-page{max-width:150px;min-width:65px;padding:3px;border:0;border-radius:0;font:11px var(--cb-font);color:var(--cb-text);background:var(--cb-surface)}
 .preview-bar{height:auto;min-height:36px;flex-wrap:wrap;flex:none}
 .project-terminal{display:flex;flex-direction:column;height:190px;min-height:100px;flex:none;border-top:1px solid var(--cb-border);padding:8px 10px;background:var(--cb-surface)}
 .terminal-heading{display:flex;align-items:center;justify-content:space-between;font-size:11px}
@@ -415,3 +413,7 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
 #project-search-form{display:flex;gap:4px;margin-top:6px}
 #project-search-results .project-file,#project-links-results .project-file{white-space:normal;overflow-wrap:anywhere;font-size:11px}
 #project-search-status{color:var(--cb-text-3)}
+
+/* Text actions stay discoverable by keyboard without outlined control boxes. */
+.btn:focus-visible,.icon-btn:focus-visible,.device:focus-visible,.menu button:focus-visible,.back:focus-visible,#preview-page:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+.btn:disabled,.icon-btn:disabled{opacity:.4;cursor:default}
