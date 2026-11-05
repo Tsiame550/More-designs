@@ -23,7 +23,7 @@ Validation: `npm run test:manual-nesting` covers real layer dragging, extraction
 
 The properties inspector shows the active device and whether the selected layer uses desktop base values, inherited values or custom device overrides. On tablet/mobile, expand **Device changes** to see the exact overrides. Each plain text **Reset** action removes only that property on the current device; **Reset all device changes** removes all overrides on that layer for that device. Other devices and desktop base values remain intact.
 
-Resets are one undo step, mark the document for saving, and refresh the canvas and resolved property fields. Locked layers and nested group-editing selections cannot be reset here. Empty resets add no history entry. With auto-fit enabled, a reset follows the computed responsive value; with auto-fit disabled it inherits the desktop base. Position, size and supported appearance fields are device-specific; other settings remain shared. These controls do not introduce per-device auto-layout direction or grid-column settings.
+Resets are one undo step, mark the document for saving, and refresh the canvas and resolved property fields. Locked layers and nested group-editing selections cannot be reset here. Empty resets add no history entry. With auto-fit enabled, a reset follows the computed responsive value; with auto-fit disabled it inherits the desktop base. Position, size and supported appearance fields are device-specific; other settings remain shared. Device-specific stack settings are described below.
 
 Validation: `npm run test:webworks-responsive` checks individual/all-property resets, independent device values, undo/redo, dirty state, locks/no-ops and exported mobile font values.
 
@@ -38,3 +38,11 @@ Export keeps explicitly overridden device widths as pixel values, including valu
 Open **Responsive settings → Check responsive overflow** to review top-level layers whose rotated bounds extend horizontally past tablet or mobile artboards. Results include the layer, device and overhang in pixels; click one to select that layer on the affected device. The check reads inherited/auto-fit values plus manual overrides without changing the active device, document or undo history. Hidden layers are ignored. Run it again after fixes; results are capped at 100.
 
 This checks top-level design-layer bounds, including rotation, rather than nested content, shadows, intentional bleed, text overflow or live HTML/CSS. Some reported overhangs may be intentional. Live HTML directs users to responsive preview instead of claiming a clean result.
+
+### Device-specific stacks
+
+For an existing enabled Auto layout container, direction, gap, alignment, distribution, padding and grid-column edits on **Tablet/Mobile** are stored as partial overrides on that device. Untouched settings continue inheriting the desktop base. The inspector displays the effective device settings; its scope note explains that enabling layout, container/child sizing and child order remain shared.
+
+A desktop grid can keep three columns while tablet uses two and mobile uses one column or a vertical stack. Changing device width recalculates child geometry without overwriting desktop children. The canvas and HTML export use the resulting numeric positions, with one undoable change per committed setting. Reset **Stack layout** in Device changes to restore inherited flow while preserving independent width/appearance overrides. Copying device changes can also transfer the stack override.
+
+`npm run test:webworks-device-layout` checks independent columns/gap/direction, inherited fields, unchanged base children, undo/redo, device reset and exported child geometry at desktop/tablet/mobile sizes.

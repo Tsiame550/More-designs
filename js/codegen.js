@@ -1720,6 +1720,12 @@ ${linkJS}` : base;
         const manual = el.responsive && el.responsive[bp.id];
         const ov = Object.assign({}, derived, manual);
         const lines = [];
+        if(manual?.autoLayout){
+          const al={...el.autoLayout,...manual.autoLayout,padding:{...el.autoLayout?.padding,...manual.autoLayout.padding}};
+          if(al.direction==='grid')lines.push(..._gridCSS(al));
+          else lines.push('display: flex;','grid-template-columns: none;','flex-direction: '+(al.direction==='column'?'column':'row')+';','flex-wrap: '+(al.direction==='row-wrap'?'wrap':'nowrap')+';');
+          lines.push('gap: '+px(al.gap||0)+';','padding: '+['top','right','bottom','left'].map(/** Serialize device-specific four-sided spacing. */ side=>px(al.padding[side]||0)).join(' ')+';');
+        }
         if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
         // Explicit device widths preserve the user's sizing; only derived edge-to-edge layouts become fluid.

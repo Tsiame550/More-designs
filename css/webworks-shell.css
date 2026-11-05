@@ -172,3 +172,8 @@ body.webworks-shell .ww-header-actions .view-mode-group .tb-btn.active { backgro
 #ww-responsive-options .ww-text-action{display:block;width:100%;padding:8px 9px;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;text-align:left;font:inherit;font-size:11px;color:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 #ww-responsive-options .ww-text-action:hover,#ww-responsive-options .ww-text-action:focus-visible{background:transparent;outline:0;text-decoration:underline;text-underline-offset:4px}
 .ww-overflow-status{margin:8px 9px;font-size:11px;line-height:1.5;color:var(--color-text-secondary)}
+
+/* New device layout context and controls stay flat and text based. */
+.al-device-scope{font-size:11px;line-height:1.5;color:var(--color-text-secondary);margin:4px 0 12px}
+body.webworks-shell #prop-section-autolayout button,body.webworks-shell #prop-section-autolayout input,body.webworks-shell #prop-section-autolayout select{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
+body.webworks-shell #prop-section-autolayout button:focus-visible,body.webworks-shell #prop-section-autolayout input:focus-visible,body.webworks-shell #prop-section-autolayout select:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}

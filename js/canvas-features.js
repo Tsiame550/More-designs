@@ -135,9 +135,10 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
   let _autoSig    = null;  // geometry signature the cache was built from
   let _autoDirty  = true;
   let _autoResolved = null;
+  let _deviceFlowCache = {};
 
   /** Compute invalidate auto layout. */
-  function invalidateAutoLayout() { _autoDirty = true; }
+  function invalidateAutoLayout() { _autoDirty = true; _deviceFlowCache = {}; }
 
   /** Check whether auto fit enabled. Returns the value selected by the condition. */
   function isAutoFitEnabled() {
@@ -247,16 +248,32 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     return result;
   }
 
-  /** Patch map for a breakpoint ({ id: {x,y,width,…} }) or null when auto-fit is off. */
+  /** Derive breakpoint geometry from auto-fit and explicit device stack/size overrides; cache between element changes. */
   function getAutoLayoutMap(bpId) {
     const r = _autoLayoutFor(bpId);
-    return r ? r.map : null;
+    if(!bpId||bpId==='desktop'||_isLiveHtmlPage())return r?r.map:null;
+    if(Object.hasOwn(_deviceFlowCache,bpId))return _deviceFlowCache[bpId];
+    let map=r?r.map:null;
+    if(typeof AutoLayout!=='undefined')for(const raw of Object.values(_peekEls())){
+      const manual=raw.responsive?.[bpId];if(!raw.autoLayout?.enabled||!(manual?.autoLayout||manual?.width!=null||manual?.height!=null))continue;
+      if(!map||map===r?.map)map={...(map||{})};
+      const derived=map[raw.id]||{},autoLayout={...raw.autoLayout,...manual.autoLayout,padding:{...raw.autoLayout.padding,...manual.autoLayout?.padding}};
+      const parent={...raw,...derived,...manual,autoLayout,children:derived.children||raw.children};
+      const children=AutoLayout.layoutChildren(parent),patch={...derived,x:parent.x,y:parent.y,width:parent.width,height:parent.height,autoLayout,children};
+      if(raw.alSizing==='hug'){
+        const visible=children.filter(/** Hidden children do not contribute to responsive hug bounds. */ child=>child.visible!==false);
+        patch.height=Math.max(1,...visible.map(/** Measure arranged children in their local coordinate system. */ child=>(+child.y||0)+(+child.height||0)))+(+autoLayout.padding.bottom||0);
+      }
+      map[raw.id]=patch;
+    }
+    _deviceFlowCache[bpId]=map;
+    return map;
   }
 
   /** Read auto layout height. Returns the value selected by the condition. */
   function getAutoLayoutHeight(bpId) {
-    const r = _autoLayoutFor(bpId);
-    return r ? r.height : 0;
+    const r = _autoLayoutFor(bpId),map=getAutoLayoutMap(bpId);
+    return map?Math.max(r?.height||0,...Object.values(map).map(/** Include device-specific stack heights when sizing the responsive artboard. */ el=>(+el.y||0)+(+el.height||0))):r?.height||0;
   }
 
   /** True when this element sits where auto-fit put it (no manual override). */
@@ -358,8 +375,9 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     const manual = el.responsive && el.responsive[bpId];
     const map = getAutoLayoutMap(bpId);
     const auto = map && map[el.id];
-    if (!auto) return manual ? { ...el, ...manual } : el;
-    return manual ? { ...el, ...auto, ...manual } : { ...el, ...auto };
+    const resolved={...el,...auto,...manual};
+    if(manual?.autoLayout)resolved.autoLayout={...el.autoLayout,...auto?.autoLayout,...manual.autoLayout,padding:{...el.autoLayout?.padding,...auto?.autoLayout?.padding,...manual.autoLayout?.padding}};
+    return resolved;
   }
 
   /** Set active breakpoint. */

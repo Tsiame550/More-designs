@@ -77,10 +77,10 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){heading.tabIndex=-1;heading.focus();}return;}
     const details=document.createElement('details');details.open=expanded;
     const summary=document.createElement('summary');summary.textContent='Device changes ('+Object.keys(manual).length+')';details.appendChild(summary);
-    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight'};
+    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout'};
     Object.entries(manual).forEach(/** Render safe text values and a property-specific reset action. */ ([key,value])=>{
       const row=document.createElement('div');row.className='ww-responsive-change';
-      const label=document.createElement('span');label.textContent=(names[key]||key)+': '+String(value);label.title=label.textContent;
+      const label=document.createElement('span');label.textContent=(names[key]||key)+': '+(key==='autoLayout'?Object.entries(value||{}).map(/** Describe overridden layout settings without displaying raw object text. */ ([setting,chosen])=>setting+': '+(typeof chosen==='object'?'custom':chosen)).join(', '):String(value));label.title=label.textContent;
       const button=document.createElement('button');button.type='button';button.textContent='Reset';button.dataset.responsiveReset=key;button.setAttribute('aria-label','Reset '+(names[key]||key)+' on '+(bp?.name||bpId));button.disabled=!!(el.locked||el._groupChild);
       button.addEventListener('click',/** Reset this property only and refresh both resolved fields and canvas. */ ()=>features.resetResponsiveProperties([el.id],[key]));row.append(label,button);details.appendChild(row);
     });

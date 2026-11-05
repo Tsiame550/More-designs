@@ -409,6 +409,15 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
   function patch(elId, props) {
     const el = State.getElement(elId);
     if (!el || el.locked) return;
+    const bp=typeof CanvasFeatures!=='undefined'?CanvasFeatures.getActiveBreakpointId():'desktop';
+    if(bp!=='desktop'&&el.autoLayout?.enabled){
+      const responsive=JSON.parse(JSON.stringify(el.responsive||{})),current=responsive[bp]?.autoLayout||{};
+      if(Object.entries(props).every(/** Skip device edits that already have identical explicit overrides. */ ([key,value])=>JSON.stringify(current[key])===JSON.stringify(value)))return;
+      responsive[bp]={...responsive[bp],autoLayout:{...current,...props}};
+      State.updateElement(elId,{responsive});CanvasFeatures.invalidateAutoLayout();
+      if(typeof Canvas!=='undefined')Canvas.renderAll();
+      if(typeof Panel!=='undefined')Panel.refreshCode?.();return;
+    }
     const base = el.autoLayout || {
       enabled: true, direction: 'row', gap: 8,
       align: 'flex-start', justify: 'flex-start',
@@ -505,6 +514,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
    */
   function renderPanel(el) {
     if (!el) return;
+    if(typeof CanvasFeatures!=='undefined')el=CanvasFeatures.resolveElement(State.getElement(el.id)||el);
     const section = document.getElementById('prop-section-autolayout');
     if (!section) return;
     if(document.activeElement?.id==='al-grid-columns' && section.contains(document.activeElement) && section.dataset.layoutElement===el.id)return;
@@ -554,7 +564,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
         </button>`;
       };
 
-      html += `<div id="al-controls" style="padding-top:6px;">
+      html += `<p class="al-device-scope">${typeof CanvasFeatures!=='undefined'&&CanvasFeatures.getActiveBreakpointId()!=='desktop'?'Direction, spacing, padding and columns apply to this device. Enable, sizing and child order stay shared.':'Desktop base layout. Device overrides stay independent.'}</p><div id="al-controls" style="padding-top:6px;">
 
         <!-- Direction row -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -793,8 +803,8 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     }
 
     const gridColumns=section.querySelector('#al-grid-columns');
-    gridColumns?.addEventListener('input',/** Handle input for gridColumns; run State.getElement and patch. */ event=>{const columns=Math.max(1,Math.min(12,Math.round(+event.target.value||1)));if(State.getElement(elId)?.autoLayout?.columns!==columns)patch(elId,{columns});});
-    gridColumns?.addEventListener('change',/** Handle change for gridColumns; run State.getElement. */ event=>{event.target.value=State.getElement(elId)?.autoLayout?.columns||3;});
+    gridColumns?.addEventListener('input',/** Handle input for gridColumns; run State.getElement and patch. */ event=>{const columns=Math.max(1,Math.min(12,Math.round(+event.target.value||1)));patch(elId,{columns});});
+    gridColumns?.addEventListener('change',/** Handle change for gridColumns; run State.getElement. */ event=>{const raw=State.getElement(elId);event.target.value=(typeof CanvasFeatures!=='undefined'?CanvasFeatures.resolveElement(raw):raw)?.autoLayout?.columns||3;});
 
     // Gap
     const gapInput = section.querySelector('#al-gap');
