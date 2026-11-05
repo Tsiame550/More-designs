@@ -4110,6 +4110,28 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     State.notifyElements(); State.markDirty(); renderAll();
   }
 
+  /** Fit a plain text layer's wrapped height using the same metrics as canvas rendering.
+   * Font loading is awaited; changes of document, selection or device cancel the pending action.
+   */
+  async function fitTextHeight(id){
+    const original=State.getElement(id),bp=typeof CanvasFeatures!=='undefined'?CanvasFeatures.getActiveBreakpointId():'desktop',page=State.get('activePageId');
+    if(!original||original.type!=='text'||original.locked||original._groupChild||original.textSpans?.length||!_layoutEl(original).text?.trim()||typeof TextLayoutEngine==='undefined')return false;
+    await TextLayoutEngine.ensureFontsReady();await TextLayoutEngine.ensureFontFamilyLoaded(original.fontFamily||'Arial');
+    if(State.getElement(id)!==original||State.get('activePageId')!==page||State.get('selectedElementId')!==id||(typeof CanvasFeatures!=='undefined'&&CanvasFeatures.getActiveBreakpointId()!==bp))return false;
+    const el=_layoutEl(original);if(el.locked||el._groupChild||el.textSpans?.length||!el.text?.trim())return false;
+    const width=Number(el.width),fontSize=Number(el.fontSize)||14,pad=Math.max(0,Number(el.padding)||0);
+    if(!Number.isFinite(width)||width<=pad*2)return false;
+    const layout=TextLayoutEngine.calculateLayout(el.text,{x:0,y:0,width,height:Number(el.height)||0},{fontFamily:el.fontFamily||'Arial',fontSize,fontWeight:el.fontWeight||400,fontStyle:el.italic?'italic':'normal',lineHeight:Number(el.lineHeight)||1.5,letterSpacing:Number(el.letterSpacing)||0,textWrap:true,maxWidth:width-pad*2,padding:{top:pad,right:pad,bottom:pad,left:pad}});
+    // Browser wrapping can differ slightly from the canvas word metrics; keep enough room for both.
+    const ruler=document.createElement('div');ruler.dataset.moreTextMeasure='';
+    ruler.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;display:block;height:auto;min-height:0;max-height:none;margin:0;border:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;';
+    Object.assign(ruler.style,{width:width+'px',fontFamily:el.fontFamily||'Arial',fontSize:fontSize+'px',fontWeight:String(el.fontWeight||400),fontStyle:el.italic?'italic':'normal',lineHeight:String(el.lineHeight||1.5),letterSpacing:(Number(el.letterSpacing)||0)+'px',padding:pad+'px',textTransform:el.textTransform||'none'});ruler.textContent=el.text;
+    let browserHeight=0;try{document.body.appendChild(ruler);browserHeight=ruler.getBoundingClientRect().height;}finally{ruler.remove();}
+    const height=Math.max(1,Math.ceil(layout.totalHeight+pad*2),Math.ceil(browserHeight));if(!Number.isFinite(height)||height>100000)return false;
+    if(el.textWrap===true&&el.height===height)return false;
+    State.pushHistory();State.updateElementSilent(id,{height,textWrap:true});_commitPrecisionEdit();return true;
+  }
+
   /** Scale selection. Records undo history. */
   function scaleSelection(percent, scaleAppearance = true) {
     const factor = Number(percent) / 100;
@@ -5685,7 +5707,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     restorePassthroughHtml, placeImage,
     isPassthroughMode: _isPassthroughMode,
     isBusy,
-    align, distribute, scaleSelection,
+    align, distribute, scaleSelection, fitTextHeight,
     doGroup, doUngroup,
     enterPenEditMode,
     exitGroupEdit:   _exitGroupEditMode,

@@ -1990,9 +1990,10 @@ function handleFetchError(e, fallback){
           <!-- Wrap toggle -->
           <div class="toggle-option" style="margin-top:6px;">
             <span class="toggle-label" style="font-size:11px;">Text wrap</span>
-            <button class="toggle-btn" id="typo-textwrap" data-prop="textWrap" role="switch" aria-checked="false"
-              title="No wrap engine by default. Enable to allow explicit newlines to wrap."></button>
+            <button class="toggle-btn" id="typo-textwrap" role="switch" aria-checked="false"
+              title="Wrap text to the layer width on the current device."></button>
           </div>
+          <button type="button" id="typo-fit-height" class="ww-text-fit" title="Wrap plain text at its current width and fit the box height on this device">Wrap and fit height</button>
         </div>
 
         <!-- Code generation options -->

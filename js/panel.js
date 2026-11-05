@@ -88,7 +88,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){if(visibilityFocus)visibilitySummary.focus();else{heading.tabIndex=-1;heading.focus();}}return;}
     const details=document.createElement('details');details.dataset.deviceChanges='';details.open=expanded;
     const summary=document.createElement('summary');summary.textContent='Device changes ('+Object.keys(manual).length+')';details.appendChild(summary);
-    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout'};
+    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout',textWrap:'Text wrap'};
     Object.entries(manual).forEach(/** Render safe text values and a property-specific reset action. */ ([key,value])=>{
       const row=document.createElement('div');row.className='ww-responsive-change';
       const label=document.createElement('span');label.textContent=(names[key]||key)+': '+(key==='autoLayout'?Object.entries(value||{}).map(/** Describe overridden layout settings without displaying raw object text. */ ([setting,chosen])=>setting+': '+(typeof chosen==='object'?'custom':chosen)).join(', '):String(value));label.title=label.textContent;
@@ -2176,16 +2176,28 @@ REWRITE RULES:
       const isWrapping = !!el.textWrap;
       wrapBtn.setAttribute('aria-checked', String(isWrapping));
       wrapBtn.classList.toggle('active', isWrapping);
+      wrapBtn.disabled=!!(el.locked||el._groupChild);
       if (!wrapBtn._wired) {
         wrapBtn._wired = true;
         wrapBtn.addEventListener('click', /** Handle click for wrapBtn; run State.selectedIds and State.getElementById. */ () => {
-          const sel = State.selectedIds();
+          const sel = State.getSelectedIds();
           if (!sel.length) return;
-          const cur = State.getElementById(sel[0]);
+          const cur = _resolvedEl(sel[0]);
           const next = !cur?.textWrap;
-          sel.forEach(/** Apply State.updateElement to this entry. */ id => State.updateElement(id, { textWrap: next }));
+          sel.forEach(/** Update wrapping only on editable text layers. */ id=>{const target=State.getElement(id);if(target?.type==='text'&&!target.locked&&!target._groupChild)State.updateElement(id,{textWrap:next});});
+          wrapBtn.setAttribute('aria-checked',String(next));wrapBtn.classList.toggle('active',next);
         });
       }
+    }
+
+    const fitHeight=document.getElementById('typo-fit-height');
+    if(fitHeight){
+      fitHeight.disabled=!!(fitHeight.dataset.busy||el.locked||el._groupChild||el.type!=='text'||el.textSpans?.length||!el.text?.trim());
+      if(!fitHeight._wired){fitHeight._wired=true;fitHeight.addEventListener('click',/** Measure current plain text and commit one device-aware height edit. */ async ()=>{
+        const id=State.get('selectedElementId');fitHeight.dataset.busy='true';fitHeight.disabled=true;
+        try{const changed=await Canvas.fitTextHeight(id);if(changed)UI.showToast('Text height fitted');}
+        finally{delete fitHeight.dataset.busy;const current=_selectedResolved();fitHeight.disabled=!current||current.locked||current._groupChild||current.type!=='text'||!!current.textSpans?.length||!current.text?.trim();}
+      });}
     }
 
     // Text decorations

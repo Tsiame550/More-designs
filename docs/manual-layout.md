@@ -58,3 +58,9 @@ HTML export retains base-hidden layers explicitly shown on a smaller device, and
 Overflow results offer **Fit width on Tablet/Mobile** when an unlocked, unrotated top-level layer can be adjusted directly. The action narrows an oversized layer to the artboard width and moves it inside the horizontal edges. It creates only the needed x/width overrides on that device; desktop, other devices, explicit height settings, text styling and appearance remain unchanged. Enabled auto-layout containers recalculate their children using the fitted width; Hug containers may consequently grow taller. The operation is one undo step and is saved normally; already-fitting layers create no history entry.
 
 Rotated layers, locked layers, nested selections, unsupported drawing types and freehand containers with children remain manual-review results. Fit width does not reflow the page vertically or resize typography. Review the result in preview, especially wrapped text and image crops.
+
+### Wrap and fit plain text height
+
+Select a plain text layer and choose **Style → Typography → Wrap and fit height**. The action enables wrapping at its current resolved width and measures the required height with the canvas text engine plus a browser wrapping check, including font metrics, line spacing and padding. Width, font size, position and other devices remain unchanged. On tablet/mobile, wrapping and height are device overrides; the ordinary Text wrap control is now device-specific too.
+
+This is a one-time fit with one undo step, rather than a permanent automatic-height mode. Run it again after changing text, typography or width. Locked/nested selections, rich text spans and invalid widths are protected. Font loading is awaited; switching selection, page or device cancels a pending fit. Other page layers are not moved vertically.

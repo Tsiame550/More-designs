@@ -74,6 +74,7 @@
     "test:manual-components": "WEBWORKS_COMPONENTS_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-nesting": "WEBWORKS_NESTING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-layout": "node scripts/test-manual-layout.js && WEBWORKS_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:webworks-text-fit": "WEBWORKS_TEXTFIT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-fit": "WEBWORKS_FIT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-visibility": "WEBWORKS_VISIBILITY_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-device-layout": "WEBWORKS_DEVICE_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
