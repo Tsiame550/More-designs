@@ -819,7 +819,7 @@ router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, async (req, r
 // PATCH /auth/me
 // Body: { name?, avatar_url?, username?, bio?, website?, location?, password? }
 router.patch('/me', requireAuth, async (req, res) => {
-  const { name, avatar_url, password, username, bio, website, location } = req.body || {};
+  const { name, avatar_url, password, current_password, username, bio, website, location } = req.body || {};
   if (!name && !avatar_url && !password && username === undefined && bio === undefined && website === undefined && location === undefined) {
     return res.status(400).json({ error: 'Nothing to update' });
   }
@@ -828,15 +828,20 @@ router.patch('/me', requireAuth, async (req, res) => {
     return res.status(413).json({ error: 'Avatar image too large. Please use an image under 1 MB.' });
   }
 
-  if (password) {
-    if (password.length < 8) {
+  if (password !== undefined) {
+    if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
-    const hash = await bcrypt.hash(password, 12);
-    await db.run(
-      `UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
-      [hash, now(), req.user.id]
-    );
+    if (typeof current_password !== 'string' || !current_password) {
+      return res.status(400).json({ error: 'Current password is required' });
+    }
+    const account = await db.get('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+    if (!account || !account.password_hash || !(await bcrypt.compare(current_password, account.password_hash))) {
+      return res.status(403).json({ error: 'Current password is incorrect' });
+    }
+    if (await bcrypt.compare(password, account.password_hash)) {
+      return res.status(400).json({ error: 'New password must be different from current password' });
+    }
   }
 
   let nextUsername = username !== undefined ? (username || null) : null;
@@ -856,6 +861,15 @@ router.patch('/me', requireAuth, async (req, res) => {
       return res.status(409).json({ error: 'Username is taken', code: 'USERNAME_TAKEN' });
     }
     nextUsername = slug;
+  }
+
+  // Update password only after all profile validation has passed.
+  if (password !== undefined) {
+    const hash = await bcrypt.hash(password, 12);
+    await db.run(
+      `UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
+      [hash, now(), req.user.id]
+    );
   }
 
   // Update all profile fields that were provided
