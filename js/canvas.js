@@ -101,6 +101,9 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   let isRotating    = false;
   let rotateId      = null;
   let rotateOrigDeg = 0;
+  let rotateStartAngle = 0;
+  let rotateStart = {};
+  let rotateChanged = false;
   let rotateCenterX = 0;
   let rotateCenterY = 0;
 
@@ -2710,19 +2713,18 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     e.stopPropagation();
 
     const id = elementId;
-    let el = State.getElement(id);
-    if (!el) return;
-    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
-      el = CanvasFeatures.resolveElement(el);
-    }
-
+    const raw=State.getElement(id);if(!raw||raw.locked)return;
+    const el=_layoutEl(raw);
+    rotateChanged=false;rotateStart={x:e.clientX,y:e.clientY};
     isRotating    = true;
     rotateId      = id;
-    rotateOrigDeg = el.rotation || 0;
+    rotateOrigDeg = Number(el.rotation) || 0;
 
     // Element center in surface (canvas-space) coords — same origin overlay uses.
     rotateCenterX = el.x + el.width  / 2;
     rotateCenterY = el.y + el.height / 2;
+    const start=clientToSurface(e.clientX,e.clientY);
+    rotateStartAngle=Math.atan2(start.y-rotateCenterY,start.x-rotateCenterX)*180/Math.PI;
 
     selectElement(id);
     const rotStartDom = _elDomMap.get(id)  // O(1) cache;
@@ -4552,32 +4554,24 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       });
     }
 
-    // Rotate
-    if (isRotating && rotateId) {
-      // Convert mouse position to surface space
-      const pos  = clientToSurface(e.clientX, e.clientY);
-      // Angle from element center to mouse, in degrees
-      const angleRad = Math.atan2(pos.y - rotateCenterY, pos.x - rotateCenterX);
-      let   deg      = angleRad * (180 / Math.PI) + 90; // +90 so handle starts at top
-
-      // Shift = snap to 15° increments
-      if (_shiftHeld) deg = Math.round(deg / 15) * 15;
-
-      // Normalise to [0, 360)
-      deg = ((deg % 360) + 360) % 360;
-
-      State.updateElementSilent(rotateId, { rotation: Math.round(deg) });
-
-      const rotEl = State.getElement(rotateId);
-      const rotDom = _elDomMap.get(rotateId);
-      if (rotDom && rotEl) {
-        rotDom.style.transform = _elBoxTransform(rotEl.x, rotEl.y, rotEl);
+    // Rotate around the current device's center, retaining the initial pointer offset.
+    if(isRotating&&rotateId){
+      const raw=State.getElement(rotateId),current=_layoutEl(raw);
+      if(!raw||raw.locked)return;
+      if(!rotateChanged&&Math.abs(e.clientX-rotateStart.x)+Math.abs(e.clientY-rotateStart.y)<.001)return;
+      const pos=clientToSurface(e.clientX,e.clientY),angle=Math.atan2(pos.y-rotateCenterY,pos.x-rotateCenterX)*180/Math.PI;
+      let deg=rotateOrigDeg+angle-rotateStartAngle;
+      if(_shiftHeld)deg=Math.round(deg/15)*15;
+      deg=((Math.round(deg)%360)+360)%360;
+      if(deg!==(Number(current.rotation)||0)){
+        if(!rotateChanged){State.pushHistory();rotateChanged=true;}
+        if(raw._groupChild)State.updateGroupChildSilent(rotateId,{rotation:deg});else State.updateElementSilent(rotateId,{rotation:deg});
+        if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
       }
-
-      if (statusCoords) statusCoords.textContent = `Rotation: ${Math.round(deg)}°`;
-
-      _paintDirty([rotateId]);
-      _positionSelChrome();
+      const resolved=_layoutEl(State.getElement(rotateId)),dom=_elDomMap.get(rotateId);
+      if(dom&&resolved)dom.style.transform=_elBoxTransform(resolved.x,resolved.y,resolved);
+      if(statusCoords)statusCoords.textContent='Rotation: '+deg+'°';
+      _paintDirty([rotateId]);_positionSelChrome();
     }
 
     // Drawing ghost
@@ -4624,17 +4618,11 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       isResizing=false;resizeId=null;resizeChanged=false;
     }
 
-    if (isRotating && rotateId) {
-      const el = State.getElement(rotateId);
-      if (el) {
-        State.updateElement(rotateId, { rotation: el.rotation }); // commits to history
-      }
-      const rotEndDom = rotateId && _elDomMap.get(rotateId);
-      if (rotEndDom) rotEndDom.style.willChange = 'auto';
-      isRotating = false; rotateId = null;
-      document.body.classList.remove('is-rotating');
-      if (surface) surface.style.cursor = '';
-      _positionSelChrome();
+    if(isRotating&&rotateId){
+      if(rotateChanged){State.notifyElements();State.markDirty();renderAll();State.set('selectedElementId',State.get('selectedElementId'));}
+      const dom=_elDomMap.get(rotateId);if(dom)dom.style.willChange='auto';
+      isRotating=false;rotateId=null;rotateChanged=false;document.body.classList.remove('is-rotating');
+      if(surface)surface.style.cursor='';_positionSelChrome();
     }
 
     if (isDrawing) finishDraw(e);

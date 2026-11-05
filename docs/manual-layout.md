@@ -82,3 +82,9 @@ Escape closes an open Webworks tools dropdown without clearing the layer selecti
 Resize handles use the layer's effective device dimensions throughout the drag and on release. Holding **Shift** on a corner keeps the current device's aspect ratio, rather than the desktop ratio. Only changed position/dimension fields become device overrides. Desktop and other devices stay intact, and enabled stack children reflow to the new width.
 
 Each resize gesture is one undoable edit. Clicking a handle without changing geometry adds no history entry or dirty state. Locked layers are protected. Device-specific resizing does not run shared Hug updates on unrelated desktop containers.
+
+### Rotate on the current device
+
+For top-level layers, rotation handles and the rotation field now create tablet/mobile overrides rather than modifying the desktop base. Nested group-editing retains shared child rotation. The handle uses the effective device center and preserves the pointer's starting offset. Hold **Shift** for 15-degree increments. Each changed gesture is one undo step; clicking without rotating does not create an edit, and locked layers are protected.
+
+Rotation appears in **Device changes** and works with reset/copy controls. Export restates device angles so tablet rotation does not leak into a mobile layer that inherits its base angle. Desktop and other device angles remain independent.

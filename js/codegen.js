@@ -1737,6 +1737,8 @@ ${linkJS}` : base;
         if (ov.x != null && !fullBleed) lines.push(`left: ${px(ov.x)};`);
         if (ov.y != null) lines.push(`top: ${px(ov.y)};`);
         if (ov.fontSize != null) lines.push(`font-size: ${px(ov.fontSize)};`);
+        if(Object.values(el.responsive||{}).some(/** Restate per-device rotation so a tablet angle cannot cascade into mobile inheritance. */ override=>override.rotation!=null))lines.push('transform: rotate('+(Number(ov.rotation??el.rotation)||0)+'deg);');
+
         if (el.type==='text' && ov.textWrap != null) lines.push(ov.textWrap ? 'white-space: pre-wrap;' : 'white-space: pre;',ov.textWrap ? 'overflow-wrap: anywhere;' : 'overflow-wrap: normal;');
         if (ov.fill != null) lines.push(`background: ${ov.fill};`);
         if (ov.textColor != null) lines.push(`color: ${ov.textColor};`);

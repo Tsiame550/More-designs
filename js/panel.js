@@ -73,7 +73,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if(!banner){banner=document.createElement('section');banner.id='prop-bp-edit-banner';host.prepend(banner);}
     banner.dataset.signature=signature;banner.replaceChildren();
     const heading=document.createElement('strong');heading.textContent=(bp?.name||bpId)+' · '+(bpId==='desktop'?'Base layout':Object.keys(manual).length?'Custom values':'Inherited layout');banner.appendChild(heading);
-    const note=document.createElement('p');note.textContent=bpId==='desktop'?'Base values are used on other devices unless overridden.':'Position, size and supported appearance edits apply to this device. Other settings remain shared.';banner.appendChild(note);
+    const note=document.createElement('p');note.textContent=bpId==='desktop'?'Base values are used on other devices unless overridden.':'Position, size, rotation and supported appearance edits apply to this device. Other settings remain shared.';banner.appendChild(note);
     const visibility=document.createElement('details');visibility.id='ww-device-visibility';visibility.open=visibilityExpanded;
     const visibilitySummary=document.createElement('summary');visibilitySummary.textContent='Device visibility';visibility.appendChild(visibilitySummary);
     ['tablet','mobile'].forEach(/** Offer independent visibility changes and a return to base inheritance. */ device=>{
@@ -88,7 +88,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){if(visibilityFocus)visibilitySummary.focus();else{heading.tabIndex=-1;heading.focus();}}return;}
     const details=document.createElement('details');details.dataset.deviceChanges='';details.open=expanded;
     const summary=document.createElement('summary');summary.textContent='Device changes ('+Object.keys(manual).length+')';details.appendChild(summary);
-    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout',textWrap:'Text wrap'};
+    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout',textWrap:'Text wrap',rotation:'Rotation'};
     Object.entries(manual).forEach(/** Render safe text values and a property-specific reset action. */ ([key,value])=>{
       const row=document.createElement('div');row.className='ww-responsive-change';
       const label=document.createElement('span');label.textContent=(names[key]||key)+': '+(key==='autoLayout'?Object.entries(value||{}).map(/** Describe overridden layout settings without displaying raw object text. */ ([setting,chosen])=>setting+': '+(typeof chosen==='object'?'custom':chosen)).join(', '):String(value));label.title=label.textContent;

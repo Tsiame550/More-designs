@@ -65,7 +65,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     const layout = {};
     const rest = {};
     Object.entries(props).forEach(/** Update layout.k, rest.k from Object.entries. */ ([k, v]) => {
-      if (['x', 'y', 'width', 'height', 'fontSize', 'fill', 'textColor', 'visible', 'opacity', 'text', 'fontWeight', 'textWrap'].includes(k)) {
+      if (['x', 'y', 'width', 'height', 'fontSize', 'fill', 'textColor', 'visible', 'opacity', 'text', 'fontWeight', 'textWrap', 'rotation'].includes(k)) {
         layout[k] = v;
       } else {
         rest[k] = v;
