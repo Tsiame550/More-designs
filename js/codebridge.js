@@ -819,7 +819,7 @@
   const TEMPLATES = window.CodebridgeTemplates || [];
 
   /**
-   * Populate the starter gallery and wire each template to the confirmed replacement workflow.
+   * Populate the vertical starter list and wire each template to the confirmed replacement workflow.
    */
   function renderTemplates() {
     el.templateGrid.innerHTML = TEMPLATES.map(/** Complete TEMPLATES.map; run escapeHtml. */ function (t, i) {
@@ -830,6 +830,7 @@
     }).join('');
     el.templateGrid.querySelectorAll('.template-card').forEach(/** Apply card.addEventListener to this entry. */ function (card) {
       card.addEventListener('click', /** Handle click for card; run applyTemplate and parseInt. */ function () {
+        setTemplatePicker(false,true);
         applyTemplate(TEMPLATES[parseInt(card.dataset.i, 10)]);
       });
     });
@@ -852,7 +853,7 @@
     doc.settings.cssReset = (tpl.settings && tpl.settings.cssReset) || 'none';
     FILES.forEach(/** Apply editors.setValue to this entry. */ function (f) { editors[f.lang].setValue(doc[f.lang], true); });
     renderLibs();
-    el.templateModal.hidden = true;
+    setTemplatePicker(false);
     setActive('html');
     lintAll();
     run();
@@ -1366,6 +1367,7 @@
   });
   toolsMenu.addEventListener('toggle', /** Handle toggle for toolsMenu; run toolsMenu.style.setProperty and document.querySelector.getBoundingClientRect. */ () => {
     if (toolsMenu.open) {
+      setTemplatePicker(false);
       el.exportMenu.hidden = true;
       toolsMenu.style.setProperty('--cb-tools-top', (document.querySelector('.topbar').getBoundingClientRect().bottom + 4) + 'px');
     }
@@ -1428,19 +1430,25 @@
     });
   }
 
-  document.getElementById('btn-template').addEventListener('click', /** Handle click for document.getElementById; update el.templateModal.hidden. */ function () {
-    el.templateModal.hidden = false;
-  });
-  document.getElementById('template-close').addEventListener('click', /** Handle click for document.getElementById; update el.templateModal.hidden. */ function () {
-    el.templateModal.hidden = true;
-  });
-  el.templateModal.addEventListener('click', /** Handle click for el.templateModal; update el.templateModal.hidden. */ function (e) {
-    if (e.target === el.templateModal) el.templateModal.hidden = true;
+  /** Toggle the starter dropdown, keep its accessible state current, and return focus when dismissed. */
+  function setTemplatePicker(open,returnFocus=false){
+    el.templateModal.hidden=!open;
+    const trigger=document.getElementById('btn-template');trigger.setAttribute('aria-expanded',String(open));
+    if(open){
+      toolsMenu.open=false;el.exportMenu.hidden=true;
+      document.getElementById('template-picker').style.setProperty('--cb-template-top',(document.querySelector('.topbar').getBoundingClientRect().bottom+4)+'px');
+    }else if(returnFocus)trigger.focus();
+  }
+  document.getElementById('btn-template').addEventListener('click',/** Toggle the nonmodal template list without hiding the canvas. */ ()=>setTemplatePicker(el.templateModal.hidden));
+  document.getElementById('template-close').addEventListener('click',/** Dismiss the template list and restore keyboard focus. */ ()=>setTemplatePicker(false,true));
+  document.addEventListener('click',/** Dismiss templates when working elsewhere in the editor. */ event=>{
+    if(!el.templateModal.hidden&&!document.getElementById('template-picker').contains(event.target))setTemplatePicker(false);
   });
 
   document.getElementById('btn-export').addEventListener('click', /** Handle click for document.getElementById; run e.stopPropagation. */ function (e) {
     e.stopPropagation();
     toolsMenu.open = false;
+    setTemplatePicker(false);
     el.exportMenu.hidden = !el.exportMenu.hidden;
   });
   el.exportMenu.querySelectorAll('[data-export]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
@@ -1571,7 +1579,7 @@
     if (mod && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); openFind(); }
     if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); clearTimeout(saveTimer); save(); }
     if (mod && e.key === 'Enter') { e.preventDefault(); run(); }
-    if (e.key === 'Escape' && !el.templateModal.hidden) el.templateModal.hidden = true;
+    if (e.key === 'Escape' && !el.templateModal.hidden) setTemplatePicker(false,true);
     if (mod && e.altKey && /^[1-4]$/.test(e.key)) {
       e.preventDefault();
       setActive(FILES[parseInt(e.key, 10) - 1].lang);

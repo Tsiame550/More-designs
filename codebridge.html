@@ -22,7 +22,14 @@
 
   <div class="top-actions">
     <button type="button" class="btn" id="btn-files" aria-expanded="false" aria-controls="project-explorer">Files</button>
-    <button type="button" class="btn" id="btn-template" title="Start from a working template">Templates</button>
+    <div class="menu-wrap template-picker" id="template-picker">
+      <button type="button" class="btn" id="btn-template" aria-expanded="false" aria-controls="template-modal" title="Start from a working template">Templates ▾</button>
+      <section class="menu template-menu" id="template-modal" aria-label="Starter templates" hidden>
+        <div class="template-heading"><span>Choose a starter</span><button type="button" class="icon-btn" id="template-close" aria-label="Close templates">Close</button></div>
+        <p class="template-help">Applies to the entry page. Additional files stay intact.</p>
+        <div id="template-grid" class="template-list"></div>
+      </section>
+    </div>
     <button type="button" class="btn" id="btn-return-split" hidden>Back to split</button>
     <details class="menu-wrap tools-menu" id="tools-menu">
       <summary class="btn">Tools ▾</summary>
@@ -208,16 +215,6 @@
   </div>
 </main>
 
-<div class="modal" id="template-modal" hidden>
-  <div class="modal-card">
-    <div class="modal-head">
-      <h2>Start from a template</h2>
-      <button type="button" class="icon-btn" id="template-close" title="Close">✕</button>
-    </div>
-    <p class="modal-sub">Every template is complete, working code — edit it, ship it, own it.</p>
-    <div class="template-grid" id="template-grid"></div>
-  </div>
-</div>
 
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>

@@ -305,28 +305,19 @@ body{
 }
 .preview-stage.is-constrained #preview-frame{height:100%;max-width:100%}
 
-/* ── Template modal ─────────────────────────────────────────────────────── */
-.modal{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.45)}
-.modal[hidden]{display:none}
-.modal-card{
-  width:min(760px,94vw);max-height:min(84vh,720px);overflow:auto;padding:20px 22px 24px;
-  background:var(--cb-surface);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.28);
-}
-.modal-head{display:flex;align-items:center;justify-content:space-between}
-.modal-head h2{margin:0;font-size:16px;font-weight:600}
-.modal-sub{margin:4px 0 16px;font-size:12px;color:var(--cb-text-2)}
-.template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.template-card{
-  display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid var(--cb-border-md);border-radius:9px;
-  background:var(--cb-surface);text-align:left;font:inherit;cursor:pointer;
-}
-.template-card:hover{border-color:var(--cb-accent);background:var(--cb-accent-dim)}
-.template-name{font-size:12.5px;font-weight:600;color:var(--cb-text)}
-.template-desc{font-size:11px;line-height:1.45;color:var(--cb-text-2)}
-.template-tag{
-  align-self:flex-start;margin-top:2px;padding:1px 7px;border-radius:999px;background:var(--cb-surface-2);
-  border:1px solid var(--cb-border);font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--cb-text-3);
-}
+/* Templates use a plain vertical dropdown rather than a card gallery. */
+.template-menu{width:320px;max-width:calc(100vw - 24px);max-height:min(560px,calc(100dvh - 100px));overflow:auto;padding:12px}
+.template-heading{display:flex;align-items:center;justify-content:space-between;color:var(--cb-text);font-weight:600}
+.template-heading .icon-btn{width:auto;font-weight:400}
+.template-help{margin:6px 0 16px;color:var(--cb-text-3);font-size:11px;line-height:1.5}
+.template-list{display:flex;flex-direction:column;gap:4px}
+.template-menu .template-card{display:flex;flex-direction:column;gap:4px;padding:9px 0;border:0;border-radius:0;box-shadow:none;background:transparent}
+.template-name{font-size:12px;font-weight:600;color:var(--cb-text)}
+.template-desc{font-size:11px;line-height:1.5;color:var(--cb-text-3)}
+.template-tag{font-size:10px;color:var(--cb-text-3)}
+.template-menu .template-card:hover{text-decoration:none}
+.template-menu .template-card:hover .template-name,.template-menu .template-card:focus-visible .template-name{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:700px){.template-menu{position:fixed;top:var(--cb-template-top,100px);left:12px;right:12px;width:auto;max-height:calc(100dvh - var(--cb-template-top,100px) - 12px)}}
 
 /* ── Narrow windows: keep every top-bar action reachable ────────────────── */
 @media (max-width:1080px){

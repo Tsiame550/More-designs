@@ -81,3 +81,5 @@ A full execution terminal remains a separate backend capability. It needs authen
 ## Workspace presentation
 
 Toolbar actions, preview devices, file actions and menus use borderless text controls. Advanced tools stay in dropdowns, active devices use an underline, and keyboard focus remains visible through underlining. The preview has no rounded card or shadow. Keep new UI consistent with this plain text direction rather than adding outlined button boxes.
+
+**Templates** opens a nonmodal dropdown with one column of borderless starter names and descriptions. Escape returns focus to the trigger; clicking outside closes it. Choosing a starter still asks before replacing substantial entry-page code and leaves additional files intact.
