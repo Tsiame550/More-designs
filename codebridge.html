@@ -31,6 +31,7 @@
         <button type="button" id="btn-tidy" title="Re-indent the current file">Format current file</button>
         <button type="button" id="btn-library">Insert from library</button>
         <button type="button" id="btn-brand-tools" aria-expanded="false" aria-controls="spine-cb-bar">Colors & fonts</button>
+        <button type="button" id="btn-check-project">Check local links</button>
         <button type="button" id="btn-project-terminal">Project terminal</button>
         <button type="button" id="btn-runtime-settings">Libraries & settings</button>
         <hr>
@@ -69,6 +70,7 @@
       <div class="project-actions"><button type="button" class="btn tiny" id="project-undo" disabled>Undo file action</button><button type="button" class="btn tiny" id="project-redo" disabled>Redo file action</button></div>
       <p id="project-file-status" role="status"></p>
       <div id="project-tree" class="project-tree"></div>
+      <details id="project-links" class="project-search" hidden><summary>Local link checks</summary><p id="project-links-status" role="status"></p><div id="project-links-results"></div></details>
       <details class="project-search"><summary>Search code</summary>
         <form id="project-search-form"><input type="search" id="project-search-query" class="project-path" aria-label="Search code in project" placeholder="Text to find…" required><button type="submit" class="btn tiny">Search</button></form>
         <p id="project-search-status" role="status"></p><div id="project-search-results"></div>

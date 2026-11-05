@@ -345,6 +345,37 @@
     doc.files=staged.files;doc.folders=staged.folders;
     return destination;
   }
+  /** Check supported static local references without fetching URLs or evaluating user code. Results are bounded. */
+  function checkReferences(doc,limit=100){
+    const files=entries(doc),sources={...files,'<head>':doc.head||''},results=[];
+    /** Resolve each literal target using its source directory; directory URLs may target an index page. */
+    function inspect(name,text,pattern,group){
+      let match;
+      while((match=pattern.exec(text))){
+        const value=group?match[group]:(match[2]||match[4]);if(!value||/[{}<>$]/.test(value))continue;
+        const source=name==='<head>'?'index.html':name,ref=resolve(source,value);
+        if(!ref||Object.hasOwn(files,ref.name)||Object.hasOwn(files,ref.name.replace(/\/$/,'')+'/index.html')||(!ref.name&&Object.hasOwn(files,'index.html')))continue;
+        if(results.length>=limit)return false;
+        const before=text.slice(0,match.index),line=before.split('\n').length,col=match.index-before.lastIndexOf('\n');
+        results.push({name,line,col,target:value});
+      }
+      return true;
+    }
+    for(const name of Object.keys(sources).sort()){
+      let text=sources[name];
+      if(name==='<head>'||/\.html?$/i.test(name)){
+        text=text.replace(/<!--[\s\S]*?-->|(<script\b[^>]*>)[\s\S]*?(<\/script\s*>)/gi,/** Keep source coordinates while ignoring comments and inline script bodies. */ (all,open,close)=>open?open+all.slice(open.length,all.length-close.length).replace(/[^\n]/g,' ')+close:all.replace(/[^\n]/g,' '));
+        if(!inspect(name,text,/(?:^|\s)(?:href|src|poster)\s*=\s*(["'])([^"']*)\1/gi,2))return {results,truncated:true};
+      }else if(/\.css$/i.test(name)){
+        text=text.replace(/\/\*[\s\S]*?\*\//g,/** Blank CSS comments without shifting line numbers. */ all=>all.replace(/[^\n]/g,' '));
+        if(!inspect(name,text,/url\(\s*(["']?)([^)'"\s]+)\1\s*\)|@import\s+(["'])([^"']+)\3/gi,0))return {results,truncated:true};
+      }else if(/\.m?js$/i.test(name)){
+        text=text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,/** Ignore commented module references while preserving source coordinates. */ all=>all.replace(/[^\n]/g,' '));
+        if(!inspect(name,text,/\b(?:from\s*|import\s*\(?\s*)(["'])(\.{1,2}\/[^"']+|\/[^"']+)\1/g,2))return {results,truncated:true};
+      }
+    }
+    return {results,truncated:false};
+  }
   /** Search literal text, case insensitively, returning one result per matching line up to a bounded limit. */
   function search(doc,query,limit=100){
     query=String(query||'').trim().toLowerCase();
@@ -362,5 +393,5 @@
     }
     return {results,truncated:false};
   }
-  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory,search,importFiles};
+  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,duplicate,relative,resolve,starter,language,command,compile,createHistory,search,importFiles,checkReferences};
 });

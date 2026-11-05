@@ -655,6 +655,20 @@
     finally{buttons.forEach(/** Reenable import controls after either validation or success. */ button=>button.disabled=false);input.value='';}
   });
   });
+  document.getElementById('btn-check-project').addEventListener('click',/** Check supported local references on demand without mutating source or making network requests. */ ()=>{
+    toggleExplorer(true);document.getElementById('tools-menu').open=false;
+    const panel=document.getElementById('project-links');panel.hidden=false;panel.open=true;
+    const {results,truncated}=CodebridgeProject.checkReferences(doc),host=document.getElementById('project-links-results');host.replaceChildren();
+    document.getElementById('project-links-status').textContent=truncated?'First 100 unresolved references.':results.length?results.length+' unresolved local reference'+(results.length===1?'':'s')+'.':'No missing files found in supported static references.';
+    results.forEach(/** Present each unresolved source location as an accessible navigation button. */ result=>{
+      const button=document.createElement('button');button.type='button';button.className='project-file';button.textContent=result.name+':'+result.line+' → '+result.target;button.title=button.textContent;
+      button.addEventListener('click',/** Revalidate old results before navigating to a source that may have changed. */ ()=>{
+        const current=CodebridgeProject.checkReferences(doc).results.find(/** Match the original location and target in the latest check. */ item=>item.name===result.name&&item.line===result.line&&item.target===result.target);
+        if(!current){document.getElementById('project-links-status').textContent='This result changed. Run Check local links again.';return;}
+        const key=current.name==='<head>'?'head':fileKey(current.name);setActive(key);editors[key].revealLine(current.line,current.col);
+      });host.appendChild(button);
+    });
+  });
   document.getElementById('project-search-form').addEventListener('submit',/** Search current in-memory code only when requested, without changing source or saving. */ event=>{
     event.preventDefault();
     const {results,truncated}=CodebridgeProject.search(doc,document.getElementById('project-search-query').value);

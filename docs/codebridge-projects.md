@@ -24,6 +24,12 @@ In **Files**, enter a new destination folder such as `imported-site`, choose **I
 
 Imported filenames are retained inside the new folder, so relative links between selected sibling files continue working. **Import folder** selects a text-only website directory and keeps nested paths inside your destination (the selected root folder name is replaced by the destination). Browser folder picking does not retain empty directories. ZIP archives, binary assets and replacement of existing files are not supported here. A folder containing unsupported files is rejected as a whole; select a clean text-only source folder. Include all referenced text files in your selection or adjust their paths afterward. Imported `index.html` is an additional complete page, preserving the existing managed entry page.
 
+## Check local links
+
+Choose **Tools → Check local links** to review unresolved local references. The Files panel shows up to 100 results; click one to open its source line. Checks read the current unsaved project, including the Head pane, without changing files or contacting external websites. Run the check again after fixes.
+
+This is a lightweight static check for quoted HTML href/src/poster attributes, CSS URLs/imports and relative JavaScript module imports. Directory links can resolve to `index.html`. External URLs, standalone anchors and package imports are ignored. Runtime-generated URLs, anchor existence, backend routes, inline styles, full JavaScript parsing and remote availability are outside its scope. Results are references to review, not a guarantee that a site is error-free.
+
 ## Search project code
 
 In **Files**, expand **Search code**, enter text and click **Search**. Searches include all text files and the entry page’s Head pane, ignore case and treat the query literally. Results show matching lines and open the matching file at its line and column. Search reads unsaved editor content without changing it. Up to 100 matching lines are shown; narrow the query for more precise results. Run the search again after editing or moving files to refresh results.

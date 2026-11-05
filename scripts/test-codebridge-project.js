@@ -87,3 +87,13 @@ assert.throws(/** Prevent parent traversal even in directory mode. */ ()=>P.impo
 assert.throws(/** A file cannot simultaneously become a parent folder. */ ()=>P.importFiles(folderDoc,'invalid',[{name:'a.txt',text:'x'},{name:'a.txt/b.txt',text:'y'}],true));assert.equal(JSON.stringify(folderDoc),beforeFolderFailure);
 folderHistory.apply(folderDoc);assert.equal(Object.keys(folderDoc.files).length,0);folderHistory.apply(folderDoc,true);assert.ok(Object.hasOwn(folderDoc.files,'nested-site/assets/theme.css'));
 console.log('Codebridge folder imports: preserved nested paths, same-named pages, traversal/parent conflicts and undo/redo passed');
+
+const linkDoc=project();linkDoc.html='<a href="pages/about.html?x=1#bio">About</a>\n<img src="missing.svg">\n<a href="https://example.com/x">External</a><!-- <img src="ignored.png"> --><script>const sample="<img src=\'ignored.png\'>";</script>';
+linkDoc.head='<link href="missing.css" rel="stylesheet">';linkDoc.files['pages/about.html']='<a href="../index.html">Home</a><a href="../docs/">Docs</a>';linkDoc.files['docs/index.html']='<h1>Docs</h1>';
+linkDoc.files['assets/theme.css']='/* url(ignored.png) */\n@import "missing.css";\nbody{background:url("missing.svg")}';linkDoc.files['assets/main.js']='import x from "./missing.js";\nimport y from "package-name";';
+const linksBefore=JSON.stringify(linkDoc),linkResults=P.checkReferences(linkDoc).results;
+assert.deepEqual(linkResults.map(/** Compare unresolved literal targets in stable source order. */ item=>item.target),['missing.css','./missing.js','missing.css','missing.svg','missing.svg']);
+assert.equal(linkResults.find(/** Find the missing HTML image location. */ item=>item.name==='index.html').line,2);
+assert.equal(P.checkReferences(linkDoc,2).truncated,true);assert.equal(JSON.stringify(linkDoc),linksBefore);
+linkDoc.files['missing.svg']='<svg/>';assert.equal(P.checkReferences(linkDoc).results.some(/** Confirm a newly created target resolves the HTML reference. */ item=>item.name==='index.html'),false);
+console.log('Codebridge local checks: HTML/head, CSS URLs/imports, JS modules, source lines, directories, comments, external links and limits passed');

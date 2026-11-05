@@ -401,5 +401,5 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
 .project-search{margin-top:12px;border-top:1px solid var(--cb-border);padding-top:8px}
 .project-search summary{cursor:pointer;padding:4px}
 #project-search-form{display:flex;gap:4px;margin-top:6px}
-#project-search-results .project-file{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+#project-search-results .project-file,#project-links-results .project-file{white-space:normal;overflow-wrap:anywhere;font-size:11px}
 #project-search-status{color:var(--cb-text-3)}
