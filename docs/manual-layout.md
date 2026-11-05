@@ -46,3 +46,9 @@ For an existing enabled Auto layout container, direction, gap, alignment, distri
 A desktop grid can keep three columns while tablet uses two and mobile uses one column or a vertical stack. Changing device width recalculates child geometry without overwriting desktop children. The canvas and HTML export use the resulting numeric positions, with one undoable change per committed setting. Reset **Stack layout** in Device changes to restore inherited flow while preserving independent width/appearance overrides. Copying device changes can also transfer the stack override.
 
 `npm run test:webworks-device-layout` checks independent columns/gap/direction, inherited fields, unchanged base children, undo/redo, device reset and exported child geometry at desktop/tablet/mobile sizes.
+
+### Device visibility
+
+In the properties inspector, expand **Device visibility** to **Show/Hide** the selected top-level layer on tablet or mobile without leaving the current device. **Use base** removes only that device's visibility override, retaining sizing, stack and appearance changes. The current visible/hidden state and base inheritance are shown as plain text. Locked layers and nested group-editing selections are protected; each actual change is one undo step and is saved normally.
+
+HTML export retains base-hidden layers explicitly shown on a smaller device, and restates visibility per device so tablet hiding does not inadvertently hide mobile content. `npm run test:webworks-visibility` checks these export cases alongside independent state, inheritance, undo/redo and no-op/lock behavior.

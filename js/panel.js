@@ -67,15 +67,26 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     const features=typeof CanvasFeatures!=='undefined'?CanvasFeatures:null,bpId=features?.getActiveBreakpointId()||'desktop';
     const bp=features?.getBreakpoints().find(/** Find the current device's display name. */ item=>item.id===bpId);
     const manual=bpId==='desktop'?{}:el.responsive?.[bpId]||{};
-    const signature=JSON.stringify([el.id,bpId,manual,el.locked,el._groupChild,features?.isAutoFitEnabled()]);
+    const signature=JSON.stringify([el.id,bpId,el.responsive,el.visible,el.locked,el._groupChild,features?.isAutoFitEnabled()]);
     if(banner?.dataset.signature===signature)return;
-    const expanded=banner?.querySelector('details')?.open||false,hadFocus=banner?.contains(document.activeElement);
+    const expanded=banner?.querySelector('[data-device-changes]')?.open||false,visibilityExpanded=banner?.querySelector('#ww-device-visibility')?.open||false,visibilityFocus=banner?.querySelector('#ww-device-visibility')?.contains(document.activeElement),hadFocus=banner?.contains(document.activeElement);
     if(!banner){banner=document.createElement('section');banner.id='prop-bp-edit-banner';host.prepend(banner);}
     banner.dataset.signature=signature;banner.replaceChildren();
     const heading=document.createElement('strong');heading.textContent=(bp?.name||bpId)+' · '+(bpId==='desktop'?'Base layout':Object.keys(manual).length?'Custom values':'Inherited layout');banner.appendChild(heading);
     const note=document.createElement('p');note.textContent=bpId==='desktop'?'Base values are used on other devices unless overridden.':'Position, size and supported appearance edits apply to this device. Other settings remain shared.';banner.appendChild(note);
-    if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){heading.tabIndex=-1;heading.focus();}return;}
-    const details=document.createElement('details');details.open=expanded;
+    const visibility=document.createElement('details');visibility.id='ww-device-visibility';visibility.open=visibilityExpanded;
+    const visibilitySummary=document.createElement('summary');visibilitySummary.textContent='Device visibility';visibility.appendChild(visibilitySummary);
+    ['tablet','mobile'].forEach(/** Offer independent visibility changes and a return to base inheritance. */ device=>{
+      const deviceName=device==='mobile'?'Mobile':'Tablet',override=el.responsive?.[device]?.visible,shown=override===undefined?el.visible!==false:override!==false;
+      const row=document.createElement('div');row.className='ww-responsive-change';
+      const label=document.createElement('span');label.textContent=deviceName+' · '+(shown?'Visible':'Hidden')+(override===undefined?' (base)':'');
+      const toggle=document.createElement('button');toggle.type='button';toggle.textContent=shown?'Hide':'Show';toggle.dataset.visibilityDevice=device;toggle.setAttribute('aria-label',(shown?'Hide':'Show')+' on '+deviceName);toggle.disabled=!!(el.locked||el._groupChild);
+      toggle.addEventListener('click',/** Apply only this layer's target-device visibility. */ ()=>features.setDeviceVisibility(el.id,device,!shown));row.append(label,toggle);
+      if(override!==undefined){const inherit=document.createElement('button');inherit.type='button';inherit.textContent='Use base';inherit.setAttribute('aria-label','Use base visibility on '+deviceName);inherit.disabled=toggle.disabled;inherit.addEventListener('click',/** Remove just the visibility override while retaining other target edits. */ ()=>features.setDeviceVisibility(el.id,device,null));row.appendChild(inherit);}
+      visibility.appendChild(row);
+    });banner.appendChild(visibility);
+    if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){if(visibilityFocus)visibilitySummary.focus();else{heading.tabIndex=-1;heading.focus();}}return;}
+    const details=document.createElement('details');details.dataset.deviceChanges='';details.open=expanded;
     const summary=document.createElement('summary');summary.textContent='Device changes ('+Object.keys(manual).length+')';details.appendChild(summary);
     const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout'};
     Object.entries(manual).forEach(/** Render safe text values and a property-specific reset action. */ ([key,value])=>{
@@ -93,7 +104,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       if(typeof UI!=='undefined')UI.showToast?.(count?'Changes copied to '+targetName:'No editable changes to copy');
     });details.appendChild(copy);
     const hint=document.createElement('p');hint.className='ww-responsive-copy-hint';hint.textContent='Copy replaces matching values on the other device. Other changes stay.';details.appendChild(hint);banner.appendChild(details);
-    if(hadFocus)summary.focus();
+    if(hadFocus)(visibilityFocus?visibilitySummary:summary).focus();
   }
 
   // Icons expose fill, text color, border, and font size. Those write the

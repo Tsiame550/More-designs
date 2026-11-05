@@ -287,6 +287,19 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     return !manual || !Object.keys(manual).length;
   }
 
+  /** Set or inherit one layer's tablet/mobile visibility without switching the editor device. */
+  function setDeviceVisibility(id,bpId,value){
+    if(!['tablet','mobile'].includes(bpId)||![true,false,null].includes(value))return false;
+    const el=State.getElement(id);if(!el||el.locked||el._groupChild)return false;
+    const manual=el.responsive?.[bpId]||{};
+    if(value===null?!Object.hasOwn(manual,'visible'):manual.visible===value)return false;
+    const responsive=JSON.parse(JSON.stringify(el.responsive||{}));responsive[bpId]={...responsive[bpId]};
+    if(value===null){delete responsive[bpId].visible;if(!Object.keys(responsive[bpId]).length)delete responsive[bpId];}
+    else responsive[bpId].visible=value;
+    State.pushHistory?.();State.updateElementSilent(id,{responsive});State.notifyElements?.();State.markDirty?.();
+    if(typeof Canvas!=='undefined')Canvas.renderAll?.();_refreshBreakpointBar();return true;
+  }
+
   /** Reset only requested properties on the active device, preserving other overrides and base geometry.
    * Locked or nested selections and no-op requests do not mutate history or dirty state.
    */
@@ -2258,7 +2271,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     init, resolveElement, getResolvedLayout, routeElementUpdate, getActiveBreakpointId, getBreakpoints, setActiveBreakpoint, updateCanvasBreakpointBadge,
     restoreDesignCanvasIfNeeded: _restoreDesignCanvasIfNeeded,
     getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
-    resetToAuto, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, invalidateAutoLayout,
+    resetToAuto, setDeviceVisibility, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
     cycleBreakpoint, openImportMenu, runDomChecks, aiGenerateLayout,
     showVersionDiff, diffSnapshots, importHtmlFile, importHtmlContent, importFigmaFile, importTokens, importTokensFile,

@@ -577,6 +577,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       }
     }
 
+    if(el.visible===false)lines.push('display: none;');
     return lines;
   }
 
@@ -1739,7 +1740,11 @@ ${linkJS}` : base;
         if (el.type==='text' && ov.textWrap != null) lines.push(ov.textWrap ? 'white-space: pre-wrap;' : 'white-space: pre;',ov.textWrap ? 'overflow-wrap: anywhere;' : 'overflow-wrap: normal;');
         if (ov.fill != null) lines.push(`background: ${ov.fill};`);
         if (ov.textColor != null) lines.push(`color: ${ov.textColor};`);
-        if (ov.visible === false) lines.push(`display: none;`);
+        if(Object.values(el.responsive||{}).some(/** Visibility must be restated at each device to avoid cascading tablet hiding onto mobile. */ override=>typeof override.visible==='boolean')){
+          const shown=(ov.visible??el.visible)!==false;
+          const display=_buildCSSProps({...el,visible:true,autoLayout:{...el.autoLayout,...manual?.autoLayout}}).filter(/** Recover the element's natural display mode when showing it again. */ line=>line.startsWith('display:')).at(-1)||'display: block;';
+          lines.push(shown?display:'display: none;');
+        }else if(ov.visible===false)lines.push('display: none;');
         if (ov.padding != null) lines.push(`padding: ${px(ov.padding)};`);
         if (ov.borderRadius != null) lines.push(`border-radius: ${px(ov.borderRadius)};`);
         if (lines.length) rules.push(`  .${name} {\n    ${lines.join('\n    ')}\n  }`);
@@ -1841,7 +1846,7 @@ ${linkJS}` : base;
     // Skip internal group children
     const ids = layerOrder.filter(/** Reuse el and exclude el.visible against false and exclude el. group child. */ id => {
       const el = elements[id];
-      return el && el.visible !== false && !el._groupChild;
+      return el && (el.visible !== false || Object.values(el.responsive||{}).some(/** Keep hidden base layers that are explicitly shown on a smaller device. */ override=>override.visible===true)) && !el._groupChild;
     });
     if (!ids.length) return '';
 
