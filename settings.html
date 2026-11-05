@@ -297,13 +297,14 @@
             <div class="settings-row"><label class="settings-label">New password</label><input class="settings-input" id="s-new-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
             <div class="settings-row"><label class="settings-label">Confirm password</label><input class="settings-input" id="s-confirm-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
             <button class="btn-primary" id="btn-change-password" style="margin-top:8px;">Update password</button>
+            <p class="settings-hint" style="margin-top:10px;">Use Google or email links to sign in? <a href="forgot-password.html">Set or reset your password by email</a>.</p>
             <div id="password-msg" style="margin-top:6px;font-size:12px;display:none;"></div>
           </div>
           <div class="settings-group">
             <div class="settings-group-label">Two-factor authentication</div>
             <div class="settings-toggle-row">
-              <div><div class="settings-toggle-label">Enable 2FA</div><div class="settings-toggle-hint">Adds an extra layer of security to your account</div></div>
-              <label class="settings-toggle"><input type="checkbox" id="s-2fa" /><span class="settings-toggle-track"></span></label>
+              <div><div class="settings-toggle-label">Two-factor authentication</div><div class="settings-toggle-hint">Setup for regular accounts is not available yet. This control does not enable 2FA.</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-2fa" disabled /><span class="settings-toggle-track"></span></label>
             </div>
           </div>
           <div class="settings-group">
@@ -422,7 +423,7 @@
           <h2 class="settings-panel-title">Auto-save</h2>
           <div class="settings-group">
             <div class="settings-toggle-row">
-              <div><div class="settings-toggle-label">Enable auto-save</div><div class="settings-toggle-hint">Automatically save your work to the browser</div></div>
+              <div><div class="settings-toggle-label">Enable auto-save</div><div class="settings-toggle-hint">Save Webworks work to this browser after the selected delay when idle. Recovery copies are still kept when closing the page.</div></div>
               <label class="settings-toggle"><input type="checkbox" id="s-autosave" /><span class="settings-toggle-track"></span></label>
             </div>
             <div class="settings-row">
@@ -936,9 +937,9 @@ more.notify('Created: ' + rect.id);"></textarea>
           <div class="settings-group">
             <div class="settings-session-item">
               <div><div class="settings-toggle-label">more Design</div><div class="settings-toggle-hint">Version 1.0.0</div></div>
-              <span class="settings-badge green">Up to date</span>
+              <span class="settings-badge">Web app</span>
             </div>
-            <button class="btn-secondary" style="margin-top:10px;" id="btn-check-updates">Check for updates</button>
+            <button class="btn-secondary" style="margin-top:10px;" id="btn-check-updates">Update information</button>
           </div>
         </div>
 
@@ -951,7 +952,7 @@ more.notify('Created: ' + rect.id);"></textarea>
               <div class="settings-storage-label" id="s-storage-label">Calculating…</div>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <button class="btn-secondary" id="btn-clear-cache">Clear canvas cache</button>
+              <button class="btn-secondary" id="btn-clear-cache">Clear downloaded asset cache</button>
               <button class="btn-secondary" style="color:var(--danger);" id="btn-clear-all">Clear all local data…</button>
             </div>
           </div>

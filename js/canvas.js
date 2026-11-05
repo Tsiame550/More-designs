@@ -535,11 +535,17 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   }
 
   /** Compute zoom in. */
-  function zoomIn()    { const o = _zoomOrigin(); setZoom(currentZoom + ZOOM_STEP, o[0], o[1]); }
+  function zoomIn()    { const o = _zoomOrigin(); setZoom(currentZoom + _configuredZoomStep(), o[0], o[1]); }
   /** Compute zoom out. */
-  function zoomOut()   { const o = _zoomOrigin(); setZoom(currentZoom - ZOOM_STEP, o[0], o[1]); }
+  function zoomOut()   { const o = _zoomOrigin(); setZoom(currentZoom - _configuredZoomStep(), o[0], o[1]); }
   /** Compute zoom reset. */
-  function zoomReset() { const o = _zoomOrigin(); setZoom(100, o[0], o[1]); }
+  function zoomReset() { const o = _zoomOrigin(); setZoom(typeof Settings !== 'undefined' ? Number(Settings.get('defaultZoom')) || 100 : 100, o[0], o[1]); }
+
+  /** Use the saved zoom increment, bounded to the supported range. */
+  function _configuredZoomStep() {
+    const step = typeof Settings !== 'undefined' ? Number(Settings.get('zoomStep')) : ZOOM_STEP;
+    return Number.isFinite(step) && step >= 1 && step <= 100 ? step : ZOOM_STEP;
+  }
 
   /** Compute zoom to fit. */
   function zoomToFit() {
@@ -4891,9 +4897,9 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = viewport.getBoundingClientRect();
-      const ox   = e.clientX - rect.left;
-      const oy   = e.clientY - rect.top;
-      setZoom(currentZoom + (e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP), ox, oy);
+      const towardCursor = typeof Settings === 'undefined' || Settings.get('zoomTowardCursor') !== false;
+      const origin = towardCursor ? [e.clientX - rect.left, e.clientY - rect.top] : _zoomOrigin();
+      setZoom(currentZoom + (e.deltaY > 0 ? -_configuredZoomStep() : _configuredZoomStep()), origin[0], origin[1]);
     }, { passive: false });
 
     // Canvas toolbar

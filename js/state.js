@@ -332,7 +332,9 @@ const State = (/** Initialize the state module in its private scope. */ function
    * Discard oldest history entries when the entry or memory budget is exceeded.
    */
   function _trimHistoryStack(stack) {
-    while (stack.length > HISTORY_MAX_ENTRIES) stack.shift();
+    const configured = typeof Settings !== 'undefined' ? Number(Settings.get('maxUndo')) : HISTORY_MAX_ENTRIES;
+    const limit = Number.isFinite(configured) && configured >= 10 && configured <= 500 ? configured : HISTORY_MAX_ENTRIES;
+    while (stack.length > limit) stack.shift();
     let total = 0;
     for (let i = 0; i < stack.length; i++) total += stack[i]._bytes || 0;
     while (stack.length > 1 && total > HISTORY_MAX_BYTES) {

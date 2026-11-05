@@ -277,11 +277,13 @@ const Comments = (/** Initialize the comments module in its private scope. */ ()
 
   /** Read show pins setting. */
   function _getShowPinsSetting() {
+    if (typeof Settings !== 'undefined') return Settings.get('showCommentPins') !== false;
     try { return JSON.parse(localStorage.getItem('more_prefs') || '{}').commentPins !== false; } catch(e) { return true; }
   }
 
   /** Read show resolved setting. Returns the value selected by the condition. */
   function _getShowResolvedSetting() {
+    if (typeof Settings !== 'undefined') return Settings.get('showResolved') === true;
     const el = document.getElementById('s-show-resolved');
     return el ? el.checked : false;
   }

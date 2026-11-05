@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "test:settings-reliability": "node scripts/test-settings-reliability.js",
     "test:author": "node scripts/test-writer-author.js",
     "test:imports": "node scripts/test-writer-import.js",
     "test:publishing": "node scripts/test-writer-publishing.js",

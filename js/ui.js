@@ -110,7 +110,7 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
   // No external libraries needed — pure Canvas 2D API.
   /** Export png. */
   function exportPNG(scale) {
-    scale = scale || 2; // 2× for retina
+    scale = scale || (typeof Settings !== 'undefined' ? Number(Settings.get('exportScale')) : 2) || 2;
     const elements   = State.peekElements();
     const layerOrder = State.getLayerOrder();
     const ids        = layerOrder.filter(/** Select elements.id and exclude elements.id.visible against false. */ id => elements[id] && elements[id].visible !== false);
@@ -1792,9 +1792,11 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
     /** Schedule save. */
     function _scheduleSave() {
       if (!_restoreSettled) return;
+      if (typeof Settings !== 'undefined' && Settings.get('autosave') === false) return;
       clearTimeout(_dirtySaveTimer);
       const attempt = /** Compute attempt. */ function () {
         _dirtySaveTimer = null;
+        if (typeof Settings !== 'undefined' && Settings.get('autosave') === false) return;
         // Never serialize the document while the user is mid-interaction.
         if (Date.now() - _lastInputAt < 1800) {
           _dirtySaveTimer = setTimeout(attempt, 900);
@@ -1810,7 +1812,8 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
           setTimeout(run, 50);
         }
       };
-      _dirtySaveTimer = setTimeout(attempt, 2500);
+      const delay = typeof Settings !== 'undefined' ? Number(Settings.get('autosaveInterval')) : 2500;
+      _dirtySaveTimer = setTimeout(attempt, Number.isFinite(delay) ? Math.max(2500, Math.min(600000, delay)) : 2500);
     }
 
     State.on('isDirty', /** Handle isDirty for State; run setSyncState and setTimeout. */ dirty => {
@@ -1833,16 +1836,17 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
           VersionHistory.snapshot('Auto-save', true);
         }
       }
-      if (State.get('isDirty') && !_dirtySaveTimer) {
-        _checkImageSizes();
-        _autoSave();
-      }
+      if (State.get('isDirty') && !_dirtySaveTimer) _scheduleSave();
     }, AUTOSAVE_INTERVAL);
 
     // Flush in the same turn as unload. Awaiting IndexedDB here does not finish
     // on a hard refresh, so the localStorage mirror is written first.
     window.addEventListener('beforeunload', _flushAutosaveSync);
     window.addEventListener('pagehide', _flushAutosaveSync);
+    document.addEventListener('visibilitychange', function saveWhenLeavingTab() {
+      if (document.visibilityState === 'hidden' &&
+          (typeof Settings === 'undefined' || Settings.get('saveOnSwitch') !== false)) _flushAutosaveSync();
+    });
 
     // Ctrl+S keyboard shortcut
     document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and _saveFile. */ e => {

@@ -1880,9 +1880,7 @@ ${linkJS}` : base;
     const fw     = deskFrame.width;
     const fh     = deskFrame.height;
     const firstEl = elements[ids[0]];
-    const opts    = (firstEl && firstEl.codeOptions) || {
-      responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true
-    };
+    const opts = { ..._defaultCodeOptions(), ...(firstEl?.codeOptions || {}) };
 
     switch (lang) {
 
@@ -2308,10 +2306,22 @@ ${fitBoot}
   }
 
   /** Read raw. */
+  /** Resolve global export defaults; explicit layer options still take priority. */
+  function _defaultCodeOptions() {
+    if (typeof Settings === 'undefined') return { responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true };
+    return {
+      responsive: Settings.get('responsive') !== false,
+      semantic: Settings.get('semanticHTML') !== false,
+      darkMode: Settings.get('darkMode') === true,
+      cssTokens: Settings.get('cssTokens') !== false,
+      a11y: Settings.get('ariaAttrs') !== false,
+    };
+  }
+
   function _getRaw(lang, elementId) {
     const el = State.getElement(elementId) || State.getSelectedElement();
     if (!el) return '';
-    const opts = el.codeOptions || { responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true };
+    const opts = { ..._defaultCodeOptions(), ...(el.codeOptions || {}) };
     switch (lang) {
       case 'html':     return generateHTML(el, opts);
       case 'css':      return generateCSS(el, opts);

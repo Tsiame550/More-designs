@@ -632,6 +632,10 @@ const Sync = (/** Initialize the sync module in its private scope. */ function (
   /** Update cursor. */
   function _updateCursor(peerId, data) {
     if (!data) return;
+    if (typeof Settings !== 'undefined' && Settings.get('showCollabCursors') === false) {
+      if (_cursorEls[peerId]) _cursorEls[peerId].style.display = 'none';
+      return;
+    }
     _cursors[peerId] = { ...data, lastSeen: Date.now() };
 
     // Render into canvas-surface so coordinates are zoom-agnostic
@@ -675,6 +679,7 @@ const Sync = (/** Initialize the sync module in its private scope. */ function (
     el.style.left    = data.x + 'px';
     el.style.top     = data.y + 'px';
     el.style.display = 'flex';
+    if (el.lastElementChild) el.lastElementChild.hidden = typeof Settings !== 'undefined' && Settings.get('showCursorLabel') === false;
     clearTimeout(el._hideTimer);
     el._hideTimer = setTimeout(/** Defer update cursor work until this scheduled callback. */ () => { if (el) el.style.display = 'none'; }, CURSOR_TTL);
   }

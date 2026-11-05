@@ -552,6 +552,17 @@ router.delete('/me', requireAuth, /** Handle DELETE /me requests. Accesses datab
 // ── Logout ────────────────────────────────────────────────────────────────────
 
 // POST /auth/logout
+// Revoke other sessions while retaining the authenticated browser session.
+router.post('/logout-others', requireAuth, async function revokeOtherSessions(req, res) {
+  try {
+    if (req.authBypass || req.isImpersonating) return res.status(403).json({ error: 'A normal signed-in session is required' });
+    await db.run('DELETE FROM sessions WHERE user_id = ? AND jwt_jti <> ?', [req.user.id, req.jwtJti]);
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not sign out other sessions' });
+  }
+});
+
 router.post('/logout', requireAuth, /** Handle POST /logout requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (req.jwtJti && req.jwtJti !== 'auth-bypass') {
     await db.run(`DELETE FROM sessions WHERE jwt_jti = ?`, [req.jwtJti]);
@@ -840,14 +851,21 @@ router.patch('/me', requireAuth, /** Handle PATCH /me requests. Accesses databas
   }
 
   if (password) {
-    if (password.length < 8) {
+    if (req.isImpersonating || req.authBypass) return res.status(403).json({ error: 'A normal signed-in session is required' });
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128 || password.trim() !== password) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    const currentPassword = req.body.currentPassword;
+    if (!req.user.password_hash || typeof currentPassword !== 'string' || currentPassword.length > 128 ||
+        !await bcrypt.compare(currentPassword, req.user.password_hash)) {
+      return res.status(403).json({ error: 'Current password is incorrect. If you sign in with Google or email links, use password reset to set a password.' });
     }
     const hash = await bcrypt.hash(password, 12);
     await db.run(
       `UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
       [hash, now(), req.user.id]
     );
+    await db.run('DELETE FROM sessions WHERE user_id = ? AND jwt_jti <> ?', [req.user.id, req.jwtJti]);
   }
 
   let nextUsername = username !== undefined ? (username || null) : null;

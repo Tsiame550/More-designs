@@ -97,26 +97,58 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
   };
 
   let _prefs = { ...DEFAULTS };
+  let _loadedKey = null;
   let modal, nav, content;
+
+  /** Keep browser preferences separate for each signed-in account. */
+  function _storageKey() {
+    const userId = localStorage.getItem('more_user_id');
+    return userId ? STORE_KEY + ':' + userId : STORE_KEY + ':anonymous';
+  }
 
   // ── Persistence ────────────────────────────────────────────────────────────
   /** Load the supplied value. */
   function _load() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      _loadedKey = _storageKey();
+      let raw = localStorage.getItem(_loadedKey);
+      if (!raw) {
+        // Migrate editor preferences only; shared legacy profile/security data has no trusted owner.
+        const legacy = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+        const safe = { ...legacy };
+        ['displayName','username','email','bio','website','location','avatarLetter','avatarColor','googleLinked','passwordHash','hasPassword','awards'].forEach(function omitPersonalField(key) { delete safe[key]; });
+        raw = JSON.stringify(safe);
+      }
       if (raw) _prefs = { ...DEFAULTS, ...JSON.parse(raw) };
+      delete _prefs.passwordHash;
+      delete _prefs.hasPassword;
     } catch(e) { _prefs = { ...DEFAULTS }; }
   }
 
   /** Save the supplied value. Updates browser storage. */
   function _save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(_prefs)); } catch(e) {}
+    try { localStorage.setItem(_storageKey(), JSON.stringify(_prefs)); }
+    catch(e) { if (typeof UI !== 'undefined') UI.showToast('Settings could not be saved on this browser.', true); }
   }
 
   /** Read key. Returns key from _prefs. */
-  function get(key)        { return _prefs[key]; }
+  function get(key)        { if (_loadedKey !== _storageKey()) _load(); return _prefs[key]; }
   /** Set key and value. */
-  function set(key, value) { _prefs[key] = value; _save(); _apply(key, value); }
+  function set(key, value) { if (_loadedKey !== _storageKey()) _load(); _prefs[key] = value; _save(); _apply(key, value); }
+
+  /** Require a successful authenticated response before reporting account changes. */
+  async function _accountRequest(path, method, body) {
+    const token = localStorage.getItem('more_api_token');
+    if (!token) throw new Error('Please sign in to update your account.');
+    const response = await fetch((window._more_API_BASE || 'http://localhost:3001') + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(function ignoreNonJson() { return {}; });
+    if (!response.ok) throw new Error(data.error || 'Account update failed. Please try again.');
+    return data;
+  }
 
   // ── Apply a setting to the live UI ─────────────────────────────────────────
   // Helper: repaint canvas overlay after a setting changes visual state
@@ -329,7 +361,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     fetch(apiBase + '/auth/me', {
       headers: { Authorization: 'Bearer ' + token }
     })
-    .then(/** Choose the value for the matching condition. */ r => r.ok ? r.json() : null)
+    .then(async function requireProfileSuccess(r) { if (!r.ok) throw new Error('Profile update rejected (' + r.status + ')'); return r.json(); })
     .then(/** Continue the fetch and populate profile workflow after completion. */ data => {
       if (!data || !data.user) return;
       const u = data.user;
@@ -436,6 +468,13 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     _populateSnap();
     _populateTooltips();
     _populateNotifications();
+    _chk('s-cursor-label', _prefs.showCursorLabel);
+    _chk('s-cursor-label-2', _prefs.showCursorLabel);
+    _chk('s-collab-cursors', _prefs.showCollabCursors);
+    _chk('s-collab-cursors-2', _prefs.showCollabCursors);
+    _chk('s-comment-pins', _prefs.showCommentPins);
+    _chk('s-show-resolved', _prefs.showResolved === true);
+    _set('s-max-undo', _prefs.maxUndo || 100);
   }
 
   /** Compute v. Returns the result of document.getElementById. */
@@ -751,7 +790,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
             },
             body: JSON.stringify({ name, username, bio, website, location })
           })
-          .then(/** Choose the value for the matching condition. */ r => r.ok ? r.json() : null)
+          .then(async function requireProfileSuccess(r) { if (!r.ok) throw new Error('Profile update rejected (' + r.status + ')'); return r.json(); })
           .then(/** Continue the bind controls workflow after completion. */ async data => {
             if (data && data.user) {
               // Sync any server-side normalisation back into prefs
@@ -761,6 +800,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
               if (u.bio      !== undefined) _prefs.bio      = u.bio;
               if (u.website  !== undefined) _prefs.website  = u.website;
               if (u.location !== undefined) _prefs.location = u.location;
+              _save();
             }
             _populateProfile();
             if (typeof UI !== 'undefined') UI.showToast('Profile saved ✓');
@@ -769,7 +809,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
           .catch(/** Handle a rejected bind controls operation; run _populateProfile and UI.showToast. */ () => {
             // Offline — saved locally only
             _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Saved locally (offline)');
+            if (typeof UI !== 'undefined') UI.showToast('Saved on this browser only. Cloud profile was not updated.', true);
           });
         } else {
           _populateProfile();
@@ -972,13 +1012,17 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     });
 
     // ── Storage ──
-    _v('btn-clear-cache')?.addEventListener('click', /** Handle click for _v; run _populateStorage and UI.showToast. */ () => {
+    _v('btn-clear-cache')?.addEventListener('click', async function clearDisposableCache() {
       try {
-        const keys = Object.keys(localStorage).filter(/** Compute starts with. */ k => k.startsWith('more_'));
-        keys.forEach(/** Apply localStorage.removeItem to this entry. Updates browser storage. */ k => { if (k !== STORE_KEY) localStorage.removeItem(k); });
+        // Cache Storage contains downloaded resources, never account tokens or drafts.
+        const names = window.caches ? await caches.keys() : [];
+        const disposable = names.filter(function isMoreAssetCache(name) { return /^more-(static|assets)-/.test(name); });
+        await Promise.all(disposable.map(function deleteAssetCache(name) { return caches.delete(name); }));
         _populateStorage();
-        if (typeof UI !== 'undefined') UI.showToast('Cache cleared');
-      } catch(e) {}
+        if (typeof UI !== 'undefined') UI.showToast(disposable.length ? 'Downloaded asset cache cleared. Drafts and login kept.' : 'No temporary asset cache to clear. Drafts and login kept.');
+      } catch (error) {
+        if (typeof UI !== 'undefined') UI.showToast('Could not clear temporary cache.', true);
+      }
     });
 
     _v('btn-clear-all')?.addEventListener('click', /** Handle click for _v; run MoreDialog.confirm and localStorage.clear. Updates browser storage. */ async () => {
@@ -1010,36 +1054,25 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
       if (nw.length < 8)         { _showMsg('Password must be at least 8 characters.', false); return; }
       if (/^\s|\s$/.test(nw))    { _showMsg('Password cannot start or end with a space.', false); return; }
 
-      // Hash a string with SHA-256 → hex string
-      /** Compute sha256. Returns the result of Array.from.map.join. */
-      async function _sha256(str) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-        return Array.from(new Uint8Array(buf)).map(/** Compute pad start. */ b => b.toString(16).padStart(2, '0')).join('');
-      }
-
       try {
-        const curHash = await _sha256(cur);
-
-        // If a password hash is already stored, verify the current password first
-        if (_prefs.passwordHash && _prefs.passwordHash !== curHash) {
-          _showMsg('Current password is incorrect.', false);
-          return;
-        }
-
-        const newHash = await _sha256(nw);
-        _prefs.passwordHash = newHash;
-        _prefs.hasPassword  = true;
+        await _accountRequest('/auth/me', 'PATCH', { password: nw, currentPassword: cur });
+        delete _prefs.passwordHash;
+        delete _prefs.hasPassword;
         _save();
-
         _showMsg('Password updated.', true);
-        [_v('s-cur-password'), _v('s-new-password'), _v('s-confirm-password')].forEach(/** Update el.value from the current entry. */ async el => { if (el) el.value = ''; });
-      } catch (e) {
-        _showMsg('Could not hash password: ' + e.message, false);
+        ['s-cur-password', 's-new-password', 's-confirm-password'].forEach(function clearPassword(id) { _v(id).value = ''; });
+      } catch (error) {
+        _showMsg(error.message, false);
       }
     });
 
-    _v('btn-signout-all')?.addEventListener('click', /** Handle click for _v; run UI.showToast. */ () => {
-      if (typeof UI !== 'undefined') UI.showToast('All other sessions signed out');
+    _v('btn-signout-all')?.addEventListener('click', async function signOutOtherSessions() {
+      try {
+        await _accountRequest('/auth/logout-others', 'POST');
+        if (typeof UI !== 'undefined') UI.showToast('Other sessions signed out');
+      } catch (error) {
+        if (typeof UI !== 'undefined') UI.showToast(error.message, true);
+      }
     });
 
     // ── Sign out (same path as the account shell) ──
@@ -1157,7 +1190,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
 
     // ── Updates ──
     _v('btn-check-updates')?.addEventListener('click', /** Handle click for _v; run UI.showToast. */ () => {
-      if (typeof UI !== 'undefined') UI.showToast('more 1.0.0 — you are up to date');
+      if (typeof UI !== 'undefined') UI.showToast('Automatic update checking is not available. Reload to load the latest deployed app.');
     });
 
     // ── Google Auth ──
@@ -1196,6 +1229,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     // On the standalone settings page (settings.html has .sp-layout),
     // open() is never called so we fetch profile data here directly.
     if (document.querySelector('.sp-layout')) {
+      _populateAll();
       _fetchAndPopulateProfile();
     }
 
