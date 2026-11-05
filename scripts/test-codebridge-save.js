@@ -47,6 +47,30 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     const errors=[];page.on('pageerror',/** Handle pageerror for page. */ e=>errors.push(e.message));
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
+    if(process.env.CODEBRIDGE_HISTORY_ONLY){
+      hold=false;fail=false;await page.locator('#btn-files').click();
+      assert.equal(await page.locator('#project-undo').isDisabled(),true);
+      await page.locator('#project-path').fill('pages/about.html');await page.locator('#project-new-page').click();await page.locator('.ce.is-active .ce-input').fill('<h1>Original page</h1><a href="../index.html">Home</a>');
+      await page.getByRole('button',{name:'Open index.html',exact:true}).click();await page.locator('.ce.is-active .ce-input').fill('<h1>Home</h1><a href="pages/about.html">About</a>');
+      await page.getByRole('button',{name:'Open pages/about.html',exact:true}).click();await page.locator('#project-path').fill('about.html');await page.locator('#project-rename').click();
+      await page.locator('.ce.is-active .ce-input').fill('<h1>Edited after rename</h1><a href="index.html">Home</a>');
+      await page.locator('#project-undo').click();assert.equal(await page.locator('#extra-file-tab').textContent(),'pages/about.html');assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/Edited after rename/);assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/\.\.\/index.html/);
+      await page.getByRole('button',{name:'Open index.html',exact:true}).click();assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/pages\/about.html/);
+      await page.locator('#project-redo').click();assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/href="about.html"/);
+      await page.getByRole('button',{name:'Open about.html',exact:true}).click();await page.locator('#project-delete').click();await page.getByRole('alertdialog').locator('.more-dialog-btn-primary').click();assert.equal(await page.getByRole('button',{name:'Open about.html',exact:true}).count(),0);
+      await page.locator('#project-undo').click();assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/Edited after rename/);
+      await page.locator('.ce.is-active .ce-input').fill('<h1>Latest restored edits</h1>');await page.locator('#project-redo').click();assert.equal(await page.getByRole('button',{name:'Open about.html',exact:true}).count(),0);await page.locator('#project-undo').click();assert.match(await page.locator('.ce.is-active .ce-input').inputValue(),/Latest restored edits/);
+      await page.locator('#tools-menu summary').click();await page.locator('#btn-project-terminal').click();
+      /** Submit one project command and wait for its synchronous history/DOM update. */
+      async function command(value){await page.locator('#terminal-input').fill(value);await page.locator('#terminal-input').press('Enter');}
+      await command('rm about.html');assert.equal(await page.getByRole('button',{name:'Open about.html',exact:true}).count(),0);await command('undo');assert.equal(await page.getByRole('button',{name:'Open about.html',exact:true}).count(),1);assert.equal(await page.locator('#terminal-input').evaluate(/** Check that command output does not steal typing focus. */ n=>document.activeElement===n),true);
+      await command('redo');assert.equal(await page.getByRole('button',{name:'Open about.html',exact:true}).count(),0);await command('undo');
+      await command('touch branch.txt');assert.equal(await page.locator('#project-redo').isDisabled(),true);await command('undo');assert.equal(await page.getByRole('button',{name:'Open branch.txt',exact:true}).count(),0);await command('redo');assert.equal(await page.getByRole('button',{name:'Open branch.txt',exact:true}).count(),1);
+      const beforeError=await page.locator('#project-undo').getAttribute('aria-label');await command('rm index.html');assert.equal(await page.locator('#project-undo').getAttribute('aria-label'),beforeError);
+      await page.keyboard.press('Control+s');await page.waitForFunction(/** Wait for the restored project snapshot to be acknowledged by the mock API. */ ()=>document.getElementById('save-status').textContent==='Saved');assert.match(stored.data.files['about.html'],/Latest restored edits/);assert.ok(Object.hasOwn(stored.data.files,'branch.txt'));
+      await page.reload();await page.getByRole('button',{name:'Open about.html',exact:true}).waitFor();assert.equal(await page.locator('#project-undo').isDisabled(),true);assert.equal(await page.locator('#project-redo').isDisabled(),true);
+      assert.deepEqual(errors,[]);console.log('Codebridge file history: explorer undo/redo, rename edits and references, deletion restoration, terminal history/focus, failure protection and saved reopen passed');return;
+    }
     if(process.env.CODEBRIDGE_PROJECT_ONLY){
       hold=false;fail=false;await page.locator('#btn-files').click();
       /** Create kind and name and text. */

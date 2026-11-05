@@ -150,10 +150,11 @@
    * @param {Object} doc Project record; supported write commands mutate it.
    * @param {string} input User entered project command.
    * @param {string} cwd Relative working directory, or empty for the project root.
+   * @param {Function|null} beforeChange Optional capture hook called before a mutating command.
    * @returns {{output:string,cwd:string,changed:boolean,clear?:boolean}} Command result and UI flags.
    * @throws {Error} If a command or its arguments are unsupported.
    */
-  function command(doc,input,cwd=''){
+  function command(doc,input,cwd='',beforeChange=null){
     const tokens=String(input).match(/"[^"]*"|'[^']*'|\S+/g)||[];const args=tokens.map(/** Replace the supplied value. */ value=>value.replace(/^(["'])(.*)\1$/,'$2')),cmd=args.shift();
     const at=/** Compute at. Returns the value selected by the condition. */ value=>{const url=new URL(value||'.','https://project.invalid/'+(cwd?cwd+'/':''));const name=decodeURIComponent(url.pathname.slice(1)).replace(/\/$/,'');return name?path(name):'';};
     let output='',changed=false;
@@ -164,9 +165,9 @@
     else if(cmd==='ls'){const prefix=at(args[0]);if(prefix&&!directories(doc).has(prefix))throw new Error('Folder not found.');output=[...new Set([...Object.keys(entries(doc)),...directories(doc)].filter(/** Exclude prefix or compute starts with. */ name=>!prefix||name.startsWith(prefix+'/')).map(/** Select split. */ name=>(prefix?name.slice(prefix.length+1):name).split('/')[0]))].sort().join('\n')||'(empty folder)';}
     else if(cmd==='cd'){const next=at(args[0]||'/');if(next&&!directories(doc).has(next))throw new Error('Folder not found.');cwd=next;}
     else if(cmd==='cat'){if(args.length!==1)throw new Error('Usage: cat path');output=read(doc,at(args[0]));}
-    else if(cmd==='touch'||cmd==='mkdir'){if(args.length!==1)throw new Error('Usage: '+cmd+' path');const name=at(args[0]);if(cmd==='touch'&&Object.hasOwn(entries(doc),name))return {output:'File already exists.',cwd,changed};create(doc,name,cmd==='mkdir');changed=true;}
-    else if(cmd==='mv'){if(args.length!==2)throw new Error('Usage: mv old new');move(doc,at(args[0]),at(args[1]));changed=true;}
-    else if(cmd==='rm'){if(args.length!==1)throw new Error('Usage: rm path');remove(doc,at(args[0]));changed=true;}
+    else if(cmd==='touch'||cmd==='mkdir'){if(args.length!==1)throw new Error('Usage: '+cmd+' path');const name=at(args[0]);if(cmd==='touch'&&Object.hasOwn(entries(doc),name))return {output:'File already exists.',cwd,changed};if(beforeChange)beforeChange({kind:'create',path:name});create(doc,name,cmd==='mkdir');changed=true;}
+    else if(cmd==='mv'){if(args.length!==2)throw new Error('Usage: mv old new');const from=at(args[0]),to=at(args[1]);if(beforeChange)beforeChange({kind:'move',from,to});move(doc,from,to);changed=true;}
+    else if(cmd==='rm'){if(args.length!==1)throw new Error('Usage: rm path');const name=at(args[0]);if(beforeChange)beforeChange({kind:'delete',path:name});remove(doc,name);changed=true;}
     else throw new Error('Unsupported command: '+cmd+'. Type help. Node/npm and OS commands need a separate runtime.');
     return {output,cwd,changed};
   }
@@ -235,5 +236,80 @@
     }
     return '<!DOCTYPE html>\n'+dom.documentElement.outerHTML;
   }
-  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,relative,resolve,starter,language,command,compile};
+  /**
+   * Create bounded, session-only filesystem history. Entries retain inverse operations
+   * and removed content rather than snapshots that could overwrite unrelated edits.
+   */
+  function createHistory(limit=40,byteLimit=8*1024*1024){
+    const past=[],future=[];
+
+    /** Capture only files and explicit folders within the requested subtree. */
+    function capture(doc,name){
+      const files=Object.create(null);
+      Object.entries(entries(doc)).forEach(/** Retain the current contents of removed descendants. */ ([key,text])=>{if(key===name||key.startsWith(name+'/'))files[key]=text;});
+      return {files,folders:doc.folders.filter(/** Retain explicit folder records in the same subtree. */ key=>key===name||key.startsWith(name+'/'))};
+    }
+
+    /** Validate every destination before restoring any removed data; never replace a newer file. */
+    function restore(doc,payload){
+      const current=entries(doc);
+      [...Object.keys(payload.files),...payload.folders].forEach(/** Reject file collisions and file-valued parent paths before mutation. */ name=>{
+        if(Object.hasOwn(current,name))throw new Error('Cannot restore '+name+' because that path now contains a file.');
+        const parts=name.split('/');parts.pop();
+        while(parts.length){if(Object.hasOwn(current,parts.join('/')))throw new Error('Cannot restore files inside '+parts.join('/')+'.');parts.pop();}
+        if(Object.hasOwn(payload.files,name)&&directories(doc).has(name))throw new Error('Cannot restore '+name+' over an existing folder.');
+      });
+      Object.entries(payload.files).forEach(/** Restore each validated file without touching other project paths. */ ([name,text])=>write(doc,name,text));
+      payload.folders.forEach(/** Reinstate explicit empty folders once. */ name=>{if(!doc.folders.includes(name))doc.folders.push(name);});
+    }
+
+    /** Estimate retained text bytes and discard the oldest distant history while keeping the latest action. */
+    function trim(){
+      const size=/** Count payload text rather than allocating another serialized copy. */ ()=>[...past,...future].reduce(/** Sum the approximate UTF16 storage retained by each entry. */ (sum,item)=>sum+(item.payload?Object.entries(item.payload.files).reduce(/** Count each retained path and its text. */ (n,[name,text])=>n+2*(name.length+text.length),0):0),0);
+      while(past.length+future.length>1&&(past.length+future.length>limit||size()>byteLimit)){
+        if(past.length)past.shift();else future.shift();
+      }
+    }
+
+    /** Prepare an inverse before mutation; callers commit only after the operation succeeds. */
+    function prepare(doc,operation){
+      if(!operation||!['create','move','delete'].includes(operation.kind))throw new Error('Unsupported file history operation.');
+      const item={...operation};
+      if(item.kind==='delete')item.payload=capture(doc,item.path);
+      return item;
+    }
+
+    /** Record a successful action and invalidate the old redo branch. */
+    function commit(item){past.push(item);future.length=0;trim();}
+
+    /** Execute one UI mutation as a history transaction; failed mutations add no entry. */
+    function perform(doc,operation,mutation){const item=prepare(doc,operation),result=mutation();commit(item);return result;}
+
+    /** Apply the current inverse or forward operation while preserving subsequent text edits. */
+    function apply(doc,redo=false){
+      const source=redo?future:past,target=redo?past:future,item=source.at(-1);
+      if(!item)return null;
+      let mapping=new Map(),selected=item.path;
+      if(item.kind==='move'){
+        const from=redo?item.from:item.to,to=redo?item.to:item.from;
+        mapping=move(doc,from,to);selected=to;
+      }else if((item.kind==='create'&&!redo)||(item.kind==='delete'&&redo)){
+        const payload=capture(doc,item.path);
+        remove(doc,item.path);item.payload=payload;
+      }else restore(doc,item.payload);
+      source.pop();target.push(item);trim();
+      return {mapping,path:selected,kind:item.kind};
+    }
+
+    /** Return UI labels without exposing the mutable history stacks. */
+    function state(){
+      const label=/** Describe the next operation in its original direction. */ item=>item?item.kind+' '+(item.path||item.from):'';
+      return {undo:label(past.at(-1)),redo:label(future.at(-1))};
+    }
+
+    /** Clear old document actions when loading or restoring a different project state. */
+    function clear(){past.length=0;future.length=0;}
+    return {prepare,commit,perform,apply,state,clear};
+  }
+  return {CORE,path,normalize,entries,read,write,directories,create,remove,move,relative,resolve,starter,language,command,compile,createHistory};
 });

@@ -16,6 +16,14 @@ Select a file or folder, enter its destination in the path field and choose **Re
 
 The managed entry files `index.html`, `style.css` and `script.js` keep their names and cannot be removed. Their contents remain editable. This preserves compatibility with existing snippets and the shared head/runtime settings.
 
+## Undo file actions
+
+The explorer offers **Undo file action** and **Redo file action** for creation, rename/move and deletion. The project terminal accepts `undo` and `redo` for the same history. Ctrl/Cmd+Z in the code textarea keeps its normal text-editing behavior.
+
+Undoing a rename performs the inverse move and rebases supported references against current content, preserving edits made after the rename. Deleting and restoring a file retains its latest captured text. Unrelated files are not replaced by a whole-project snapshot. A conflicting newer file prevents restoration instead of being overwritten.
+
+New successful file actions clear the redo branch. Failed actions add no history entry. History is session-only and bounded to 40 actions with an approximate retained-text budget; loading a project or restoring a draft resets it. Saved and recovered project contents remain persistent, but the undo stack does not survive refresh. File actions restored through undo/redo queue normal cloud saves and local backups.
+
 ## Preview and export
 
 Opening an HTML file previews that page. The preview page selector can change pages independently of the code pane. Links between existing HTML files stay inside the preview, and its back button returns to the previous preview page.
@@ -44,7 +52,7 @@ rm readme.txt
 clear
 ```
 
-This is a real project-file command interface, **not a server or operating-system shell**. It cannot run Node, npm, Python, Git, package installation or arbitrary processes. Unsupported commands say so explicitly. There is no host filesystem access. GUI deletion asks for confirmation; an explicit `rm` command deletes immediately. File operations are saved and backed up but do not provide editor-wide filesystem undo.
+This is a real project-file command interface, **not a server or operating-system shell**. It cannot run Node, npm, Python, Git, package installation or arbitrary processes. Unsupported commands say so explicitly. There is no host filesystem access. GUI deletion asks for confirmation; an explicit `rm` command deletes immediately. File operations are saved and backed up. **Undo file action / Redo file action** in the explorer, and `undo` / `redo` in this terminal, reverse session filesystem changes separately from native text undo.
 
 A full execution terminal remains a separate backend capability. It needs authenticated per-project isolated runners, resource limits, lifecycle cleanup, network/package policies and an output/input transport. No app-server process execution or fake package-install output has been added.
 

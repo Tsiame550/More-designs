@@ -67,6 +67,7 @@
   let runtimeProblems = [];
   let logs = [];
   let jsLineOffset = 0;
+  const fileHistory = CodebridgeProject.createHistory();
   let previewPath = 'index.html', previewHash = '', previewHistory = [], selectedPath = 'index.html', terminalCwd = '';
 
   const editors = {};
@@ -542,7 +543,7 @@
     });
     FILES.forEach(/** Apply editors.setValue to this entry. */ file => { if(editors[file.lang]) editors[file.lang].setValue(doc[file.lang],true); });
     if (prior && !Object.hasOwn(doc.files,prior)) setActive(mapping && mapping.has(prior) ? 'file:' + mapping.get(prior) : 'html');
-    renderProjectTree(); renderPreviewPages();
+    renderProjectTree(); renderPreviewPages(); syncFileHistory();
   }
 
   /**
@@ -577,30 +578,56 @@
   }
 
   document.getElementById('btn-files').addEventListener('click',/** Handle click for document.getElementById; run toggleExplorer and document.getElementById. */ ()=>toggleExplorer(document.getElementById('project-explorer').hidden));
+  /** Refresh file history controls while leaving native text undo within each editor. */
+  function syncFileHistory() {
+    const state=fileHistory.state();
+    [['project-undo',state.undo,'Undo'],['project-redo',state.redo,'Redo']].forEach(/** Expose the next file action through the button's label and tooltip. */ ([id,label,verb])=>{
+      const button=document.getElementById(id);button.disabled=!label;
+      button.title=label?verb+' '+label:verb+' file action';
+      button.setAttribute('aria-label',button.title);
+    });
+  }
+
+  /** Reverse or reapply a filesystem action, retaining independent file edits and saving the result. */
+  function applyFileHistory(redo=false) {
+    const result=fileHistory.apply(doc,redo);if(!result)return false;
+    if(result.mapping.has(previewPath))previewPath=result.mapping.get(previewPath);
+    if(result.mapping.has(selectedPath))selectedPath=result.mapping.get(selectedPath);
+    projectChanged(result.mapping);
+    if(result.path&&Object.hasOwn(doc.files,result.path)&&result.kind!=='move')setActive(fileKey(result.path));
+    document.getElementById('project-file-status').textContent=redo?'File action redone.':'File action undone.';
+    return true;
+  }
+
   /**
    * Run a filesystem UI action and report any validation error inline rather than losing the current editor
    * state.
    */
   function projectAction(action) {
-    try { action();document.getElementById('project-file-status').textContent=''; }
+    document.getElementById('project-file-status').textContent='';
+    try { action(); }
     catch(error){document.getElementById('project-file-status').textContent=error.message;}
   }
   ['page','file','folder'].forEach(/** Apply document.getElementById.addEventListener and document.getElementById to this entry. */ kind=>document.getElementById('project-new-'+kind).addEventListener('click',/** Handle click for document.getElementById; run projectAction. */ ()=>projectAction(/** Complete projectAction; run document.getElementById and Error. */ ()=>{
     let name=document.getElementById('project-path').value.trim();if(!name)throw new Error('Enter a file or folder path first.');if(kind==='page'&&!/\.html?$/i.test(name))name+='.html';
-    name=CodebridgeProject.create(doc,name,kind==='folder');
-    if(kind==='page')CodebridgeProject.write(doc,name,CodebridgeProject.starter(name));
+    fileHistory.perform(doc,{kind:'create',path:CodebridgeProject.path(name)},/** Create the file/folder and initialize a page as a single file action. */ ()=>{
+      name=CodebridgeProject.create(doc,name,kind==='folder');
+      if(kind==='page')CodebridgeProject.write(doc,name,CodebridgeProject.starter(name));
+    });
     selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
   })));
   document.getElementById('project-rename').addEventListener('click',/** Handle click for document.getElementById; run projectAction. */ ()=>projectAction(/** Complete projectAction; run document.getElementById and CodebridgeProject.move. */ ()=>{
-    const destination=document.getElementById('project-path').value.trim(),mapping=CodebridgeProject.move(doc,selectedPath,destination);
+    const destination=CodebridgeProject.path(document.getElementById('project-path').value.trim()),mapping=fileHistory.perform(doc,{kind:'move',from:selectedPath,to:destination},/** Move the selected subtree and rebase recognized references before recording history. */ ()=>CodebridgeProject.move(doc,selectedPath,destination));
     selectedPath=destination;if(mapping.has(previewPath))previewPath=mapping.get(previewPath);projectChanged(mapping);
   }));
   document.getElementById('project-delete').addEventListener('click',/** Handle click for document.getElementById; run document.getElementById and MoreDialog.confirm. */ async()=>{
     const name=selectedPath;
     if(CodebridgeProject.CORE.includes(name)){document.getElementById('project-file-status').textContent='Keep the entry files; create another page or clear their contents.';return;}
     if(!await MoreDialog.confirm('Delete '+name+' and any files inside it?'))return;
-    projectAction(/** Complete projectAction; run CodebridgeProject.remove and projectChanged. */ ()=>{CodebridgeProject.remove(doc,name);selectedPath='index.html';projectChanged();});
+    projectAction(/** Complete projectAction; run CodebridgeProject.remove and projectChanged. */ ()=>{fileHistory.perform(doc,{kind:'delete',path:name},/** Delete only after its recoverable contents have been captured. */ ()=>CodebridgeProject.remove(doc,name));selectedPath='index.html';projectChanged();});
   });
+  document.getElementById('project-undo').addEventListener('click',/** Keep filesystem undo errors inline without altering source text undo. */ ()=>projectAction(/** Undo the next file action without using native text undo. */ ()=>applyFileHistory(false)));
+  document.getElementById('project-redo').addEventListener('click',/** Reapply the next filesystem action when available. */ ()=>projectAction(/** Reapply the next file action without changing native text undo. */ ()=>applyFileHistory(true)));
   document.getElementById('preview-page').addEventListener('change',/** Handle change for document.getElementById; run navigatePreview. */ event=>navigatePreview(event.target.value));
   document.getElementById('preview-page-back').addEventListener('click',/** Handle click for document.getElementById; run previewHistory.pop and CodebridgeProject.entries. */ ()=>{
     let item;do{item=previewHistory.pop();}while(item&&!Object.hasOwn(CodebridgeProject.entries(doc),item.path));
@@ -614,9 +641,19 @@
   document.getElementById('terminal-form').addEventListener('submit',/** Handle submit for document.getElementById; run event.preventDefault and document.getElementById. */ event=>{
     event.preventDefault();const input=document.getElementById('terminal-input'),command=input.value.trim(),output=document.getElementById('terminal-output');if(!command)return;
     output.textContent+='\n/project'+(terminalCwd?'/'+terminalCwd:'')+' ❯ '+command+'\n';input.value='';
-    try{const result=CodebridgeProject.command(doc,command,terminalCwd);terminalCwd=result.cwd;if(result.clear)output.textContent='';else output.textContent+=result.output+'\n';if(result.changed){toggleExplorer(true);projectChanged();}}
+    try{
+      if(command==='undo'||command==='redo'){
+        output.textContent+=(applyFileHistory(command==='redo')?'File action '+(command==='redo'?'redone.':'undone.'):'No file action available.')+'\n';
+      }else{
+        let prepared;
+        const result=CodebridgeProject.command(doc,command,terminalCwd,/** Capture deletion content before a terminal mutation, but commit only on success. */ operation=>{prepared=fileHistory.prepare(doc,operation);});
+        terminalCwd=result.cwd;if(result.clear)output.textContent='';else output.textContent+=result.output+'\n';
+        if(result.changed){fileHistory.commit(prepared);toggleExplorer(true);projectChanged();}
+        if(command==='help')output.textContent+='Use undo or redo for session file history.\n';
+      }
+    }
     catch(error){output.textContent+=error.message+'\n';}
-    if(output.textContent.length>40000)output.textContent=output.textContent.slice(-40000);output.scrollTop=output.scrollHeight;
+    if(output.textContent.length>40000)output.textContent=output.textContent.slice(-40000);output.scrollTop=output.scrollHeight;input.focus();
   });
 
   /**
@@ -1011,7 +1048,7 @@
     if (editVersion !== savedVersion && !await MoreDialog.confirm('Replace your current unsaved edits with the recovered draft?')) return;
     if (editVersion !== savedVersion) { persistDraft(); draftKey = draftPrefix + crypto.randomUUID(); }
     restoredDraft = recovery;
-    doc = normalize(recovery.content.data); syncProjectEditors(); fileName = recovery.content.name; el.title.value = fileName;
+    doc = normalize(recovery.content.data); fileHistory.clear(); syncProjectEditors(); fileName = recovery.content.name; el.title.value = fileName;
     FILES.forEach(/** Apply editors.setValue to this entry. */ function (file) { editors[file.lang].setValue(doc[file.lang], true); });
     renderLibs(); el.autorun.checked = doc.settings.autoRun; lintAll(); run();
     recovery = null; document.getElementById('draft-recovery').hidden = true;
@@ -1486,7 +1523,7 @@
     fileId = id;
     fileName = payload.file.name;
     if (window.moreSpine && moreSpine.rememberProject) moreSpine.rememberProject(fileId, 'codebridge');
-    doc = normalize(payload.file.data);
+    doc = normalize(payload.file.data); fileHistory.clear(); syncFileHistory();
     el.title.value = fileName;
   }
 
