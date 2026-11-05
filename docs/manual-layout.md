@@ -88,3 +88,9 @@ Each resize gesture is one undoable edit. Clicking a handle without changing geo
 For top-level layers, rotation handles and the rotation field now create tablet/mobile overrides rather than modifying the desktop base. Nested group-editing retains shared child rotation. The handle uses the effective device center and preserves the pointer's starting offset. Hold **Shift** for 15-degree increments. Each changed gesture is one undo step; clicking without rotating does not create an edit, and locked layers are protected.
 
 Rotation appears in **Device changes** and works with reset/copy controls. Export restates device angles so tablet rotation does not leak into a mobile layer that inherits its base angle. Desktop and other device angles remain independent.
+
+### Device copy and appearance in HTML export
+
+HTML page exports now preserve device-specific opacity, font weight and text content alongside size, color and fill. Device values are restated so a tablet-only edit does not leak into mobile inheritance. Explicit zero opacity and empty text remain valid values.
+
+Text layers and leaf labels use CSS-switched content variants for different device copy; inactive variants are hidden, and switching viewport widths does not require JavaScript. Copy is escaped as text, including angle brackets. Leaf-label typography uses the effective device values instead of being stuck at desktop inline styles. Standalone responsive HTML element exports include these rules too. This applies to the supported desktop/tablet/mobile HTML workflows; framework exporters remain separate paths.

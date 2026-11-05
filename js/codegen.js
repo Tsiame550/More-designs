@@ -452,7 +452,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       } else {
         lines.push(`display: inline-block;`);
       }
-    } else if (el.text && el.text.trim()) {
+    } else if ((el.text && el.text.trim()) || _hasDeviceCopy(el)) {
       // Non-autoLayout elements with text (e.g. buttons, rect/frame with label):
       // use flex to replicate the canvas's visual alignment.
       lines.push(`display: flex;`);
@@ -625,6 +625,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
 
     if (opts.responsive) {
       css += _responsiveWidthBlock(name, el);
+      css += _generateBreakpointResponsiveCSS({[el.id]:el},/** Scope standalone element overrides to its exported class. */ ()=>name);
     }
     if (opts.darkMode) {
       css += `\n\n@media (prefers-color-scheme: dark) {\n  .${name} {\n    background: #1e293b;\n    color: #f1f5f9;\n  }\n}`;
@@ -633,7 +634,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     // Build HTML
     const ariaAttr = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
     const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
-    const content  = _htmlInner(el, name, opts);
+    const content  = _htmlInner(el, name, {...opts,_deviceCopy:!!opts.responsive});
     const linkComment = _linkCommentHTML(_getLink(el));
 
     let html = `<!-- ${el.label} -->\n`;
@@ -653,7 +654,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   // Build HTML for rich inline text spans
   /** Compute rich text html. Returns the result of segments.map.join. */
   function _richTextHTML(el) {
-    const text = el.text || 'Text content';
+    const text = el.text ?? 'Text content';
     if (!window.TextStyles || !el.textSpans || !el.textSpans.length) return _escHtml(text);
     const segments = TextStyles.buildSegments(el);
     return segments.map(/** Build the formatted text. */ ({ text: t, props: p }) => {
@@ -746,7 +747,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     styles.push(`color:${el.textColor || '#111827'}`);
     styles.push(`text-align:${elementTextAlign(el)}`);
     styles.push(`font-feature-settings:"kern" 0,"liga" 0,"calt" 0`);
-    styles.push(`white-space:pre`);
+    styles.push(el.textWrap===true?'white-space:pre-wrap':'white-space:pre');
     if (el.italic)        styles.push(`font-style:italic`);
     if (el.underline && !el.strikethrough) styles.push(`text-decoration:underline`);
     if (el.strikethrough && !el.underline) styles.push(`text-decoration:line-through`);
@@ -792,11 +793,28 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   // Text renders with white-space: pre / pre-wrap, so its body must not be pretty-printed.
   /** Compute body of. Returns the value selected by the condition. */
   function _bodyOf(el, content) {
-    return el.type === 'text' ? content : `\n${indent(content)}\n`;
+    return el.type==='text'||el.text||_hasDeviceCopy(el)?content:`\n${indent(content)}\n`;
+  }
+
+  /** Identify plain text or leaf labels whose device-specific copy/typography needs distinct markup. */
+  function _hasDeviceCopy(el){
+    if(!['text','rect','ellipse','frame','group','component'].includes(el.type)||el.children?.length)return false;
+    const keys=el.type==='text'?['text']:['text','fontSize','fontWeight','textColor','textWrap'];
+    return ['tablet','mobile'].some(/** Only the supported export devices contribute variants. */ bp=>keys.some(/** Explicit empty copy is a real override. */ key=>Object.hasOwn(el.responsive?.[bp]||{},key)));
+  }
+
+  /** Generate CSS-switched text variants; inactive copy stays hidden without requiring JavaScript. */
+  function _deviceCopyHTML(el,name,opts){
+    return ['base','tablet','mobile'].map(/** Render each device with inherited base values and its explicit changes. */ bp=>{
+      const auto=bp==='base'?null:typeof CanvasFeatures!=='undefined'?CanvasFeatures.getAutoLayoutMap(bp)?.[el.id]:null;
+      const resolved=bp==='base'?el:{...el,...auto,...el.responsive?.[bp]};
+      return '<span data-more-device-copy="'+bp+'">'+_htmlInner(resolved,name,{...opts,_skipDeviceCopy:true})+'</span>';
+    }).join('');
   }
 
   /** Compute html inner. Returns the value selected by the condition. */
   function _htmlInner(el, name, opts) {
+    if(opts?._deviceCopy&&!opts._skipDeviceCopy&&_hasDeviceCopy(el))return _deviceCopyHTML(el,name,opts);
     switch (el.type) {
       case 'text':
         return _richTextHTML(el);
@@ -903,7 +921,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         if (_isNestingContainer(el)) {
           return _renderGroupChildrenHTML(el.children, name, _childAutoLayout(el), opts);
         }
-        if (el.text) return _textSpanHTML(el);
+        if (el.text || _hasDeviceCopy(el)) return _textSpanHTML(el);
         return el.type === 'group' ? '<!-- no children -->' : '<!-- content -->';
       }
       case 'svg':
@@ -913,7 +931,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         // CSS already paints plain boxes; a fixed-viewBox path would distort at other breakpoints.
         const geoShape = el.clipMask ? _geometryExportSvg(el) : null;
         if (geoShape && !el.text) return geoShape;
-        return el.text ? _textSpanHTML(el) : '<!-- content -->';
+        return el.text || _hasDeviceCopy(el) ? _textSpanHTML(el) : '<!-- content -->';
       }
       case 'form-container':
       case 'form-input':
@@ -928,7 +946,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
           ? Forms.exportInnerHTML(el, name)
           : '<!-- form -->';
       default:
-        return el.text ? _textSpanHTML(el) : '<!-- content -->';
+        return el.text || _hasDeviceCopy(el) ? _textSpanHTML(el) : '<!-- content -->';
     }
   }
 
@@ -1711,6 +1729,7 @@ ${linkJS}` : base;
 
     const clsFn = elClsFn || cls;
     let css = '\n    /* more breakpoint overrides */\n';
+    css+='\n    [data-more-device-copy] { display: none; }\n    [data-more-device-copy="base"] { display: contents; }\n';
     targets.forEach(/** Update css from targets. */ bp => {
       const rules = [];
       // Auto-fit produces the same geometry the canvas shows; manual overrides win.
@@ -1721,6 +1740,8 @@ ${linkJS}` : base;
         const manual = el.responsive && el.responsive[bp.id];
         const ov = Object.assign({}, derived, manual);
         const lines = [];
+        const hasOverride=/** Restate base values on devices without an override, avoiding media-query leakage. */ key=>Object.values(el.responsive||{}).some(/** Check for an explicitly stored property. */ value=>Object.hasOwn(value||{},key));
+        if(_hasDeviceCopy(el))rules.push('  .'+name+' > [data-more-device-copy] { display: none; }\n  .'+name+' > [data-more-device-copy="'+bp.id+'"] { display: contents; }');
         if(manual?.autoLayout){
           const al={...el.autoLayout,...manual.autoLayout,padding:{...el.autoLayout?.padding,...manual.autoLayout.padding}};
           if(al.direction==='grid')lines.push(..._gridCSS(al));
@@ -1736,12 +1757,14 @@ ${linkJS}` : base;
         if (ov.height != null && ov.height !== 'auto') lines.push(`height: ${px(ov.height)};`);
         if (ov.x != null && !fullBleed) lines.push(`left: ${px(ov.x)};`);
         if (ov.y != null) lines.push(`top: ${px(ov.y)};`);
-        if (ov.fontSize != null) lines.push(`font-size: ${px(ov.fontSize)};`);
+        if(ov.fontSize!=null||hasOverride('fontSize'))lines.push('font-size: '+px(ov.fontSize??el.fontSize??14)+';');
+        if(hasOverride('fontWeight'))lines.push('font-weight: '+(ov.fontWeight??el.fontWeight??400)+';');
+        if(hasOverride('opacity')){const value=Number(ov.opacity??el.opacity??100);lines.push('opacity: '+(Number.isFinite(value)?Math.max(0,Math.min(100,value))/100:1)+';');}
         if(Object.values(el.responsive||{}).some(/** Restate per-device rotation so a tablet angle cannot cascade into mobile inheritance. */ override=>override.rotation!=null))lines.push('transform: rotate('+(Number(ov.rotation??el.rotation)||0)+'deg);');
 
-        if (el.type==='text' && ov.textWrap != null) lines.push(ov.textWrap ? 'white-space: pre-wrap;' : 'white-space: pre;',ov.textWrap ? 'overflow-wrap: anywhere;' : 'overflow-wrap: normal;');
-        if (ov.fill != null) lines.push(`background: ${ov.fill};`);
-        if (ov.textColor != null) lines.push(`color: ${ov.textColor};`);
+        if(el.type==='text'&&(ov.textWrap!=null||hasOverride('textWrap'))){const wrap=ov.textWrap??el.textWrap;lines.push(wrap?'white-space: pre-wrap;':'white-space: pre;',wrap?'overflow-wrap: anywhere;':'overflow-wrap: normal;');}
+        if(ov.fill!=null||hasOverride('fill'))lines.push('background: '+((ov.fill??(el.type==='text'?'transparent':el.fill))||'transparent')+';');
+        if(ov.textColor!=null||hasOverride('textColor'))lines.push('color: '+(ov.textColor??el.textColor??'#111827')+';');
         if(Object.values(el.responsive||{}).some(/** Visibility must be restated at each device to avoid cascading tablet hiding onto mobile. */ override=>typeof override.visible==='boolean')){
           const shown=(ov.visible??el.visible)!==false;
           const display=_buildCSSProps({...el,visible:true,autoLayout:{...el.autoLayout,...manual?.autoLayout}}).filter(/** Recover the element's natural display mode when showing it again. */ line=>line.startsWith('display:')).at(-1)||'display: block;';
@@ -1975,7 +1998,7 @@ ${linkJS}` : base;
           const aria    = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
           const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
           const formAttr = el.type === 'form-container' && typeof Forms !== 'undefined' ? Forms.formAttributes(el) : '';
-          const content = _htmlInner(el, name, opts);
+          const content = _htmlInner(el, name, {...opts,_deviceCopy:true});
           return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
         });
 
