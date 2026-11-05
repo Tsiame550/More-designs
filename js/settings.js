@@ -674,55 +674,48 @@ const Settings = (function () {
     // ── Profile ──
     const saveProfileBtn = _v('btn-save-profile');
     if (saveProfileBtn) {
-      saveProfileBtn.addEventListener('click', () => {
-        const name     = _v('s-display-name')?.value.trim() || '';
-        const username = _v('s-username')?.value.trim()     || '';
-        const bio      = _v('s-bio')?.value.trim()          || '';
-        const website  = _v('s-website')?.value.trim()      || '';
-        const location = _v('s-location')?.value.trim()     || '';
-        // Note: email field is read-only (comes from auth) — never overwrite
-        // with whatever happens to be in the input, to avoid the email-in-location bug.
-        set('displayName', name);
-        set('username',    username);
-        set('bio',         bio);
-        set('website',     website);
-        set('location',    location);
-
-        // Persist to backend so data survives across devices/browsers
+      saveProfileBtn.addEventListener('click', async () => {
+        const name = _v('s-display-name')?.value.trim() || '';
+        const username = _v('s-username')?.value.trim() || '';
+        const bio = _v('s-bio')?.value.trim() || '';
+        const website = _v('s-website')?.value.trim() || '';
+        const location = _v('s-location')?.value.trim() || '';
         const token = localStorage.getItem('more_api_token');
-        if (token) {
+        const notify = async (message, error = false) => {
+          if (typeof UI !== 'undefined' && typeof UI.showToast === 'function') UI.showToast(message, error);
+          else if (typeof MoreDialog !== 'undefined') await MoreDialog.alert(message);
+        };
+        if (!token) {
+          await notify('Sign in to save your profile.', true);
+          return;
+        }
+        saveProfileBtn.disabled = true;
+        try {
           const apiBase = window._more_API_BASE || 'http://localhost:3001';
-          fetch(apiBase + '/auth/me', {
+          const response = await fetch(apiBase + '/auth/me', {
             method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + token
-            },
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
             body: JSON.stringify({ name, username, bio, website, location })
-          })
-          .then(r => r.ok ? r.json() : null)
-          .then(async data => {
-            if (data && data.user) {
-              // Sync any server-side normalisation back into prefs
-              const u = data.user;
-              if (u.name)     _prefs.displayName = u.name;
-              if (u.username !== undefined) _prefs.username = u.username;
-              if (u.bio      !== undefined) _prefs.bio      = u.bio;
-              if (u.website  !== undefined) _prefs.website  = u.website;
-              if (u.location !== undefined) _prefs.location = u.location;
-            }
-            _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Profile saved ✓');
-            else await MoreDialog.alert('Profile saved');
-          })
-          .catch(() => {
-            // Offline — saved locally only
-            _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Saved locally (offline)');
           });
-        } else {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.user) {
+            throw new Error(data.error || 'Profile could not be saved. Please try again.');
+          }
+          const u = data.user;
+          _prefs.displayName = u.name ?? '';
+          _prefs.username = u.username ?? '';
+          _prefs.bio = u.bio ?? '';
+          _prefs.website = u.website ?? '';
+          _prefs.location = u.location ?? '';
+          if (u.email !== undefined) _prefs.email = u.email;
+          _save();
           _populateProfile();
-          if (typeof UI !== 'undefined') UI.showToast('Profile saved');
+          await notify('Profile saved successfully.');
+        } catch (error) {
+          // Preserve edits in the form so the user can retry. Do not claim they were saved.
+          await notify(error.message || 'Profile could not be saved.', true);
+        } finally {
+          saveProfileBtn.disabled = false;
         }
       });
     }
