@@ -126,14 +126,14 @@ async function testRecoveryWrites() {
 
 /** Parse generated TSX for ordinary text, quoted image labels and group children. */
 function testReactExports() {
-  const source = fs.readFileSync('js/codegen.js', 'utf8');
-  const code = source.slice(source.indexOf('  function generateReact('), source.indexOf('  // ── Tailwind generator'));
-  const box = {
-    _resolveExport: value => value, pascal: () => 'Example', cls: () => 'example',
-    _buildCSSProps: () => ['font-family: "User\\Font";', 'color: red;'],
-    _geometryExportJsx: () => null, _generateReactLinkProps: () => ({}), fillCSS: () => '#fff',
-  };
-  vm.createContext(box); vm.runInContext(code + ';this.generate = generateReact;', box);
+  const generate = require('../js/codegen-react').create({
+    resolveElement: value => value,
+    componentName: () => 'Example',
+    cssProperties: () => ['font-family: "User\\Font";', 'color: red;'],
+    geometryJsx: () => null,
+    linkProps: () => ({}),
+    fillCss: () => '#fff',
+  });
   const layers = [
     { type: 'text', label: "User's heading", text: 'First line\nSecond \\ line <>{value}' },
     { type: 'rect', label: 'Rectangle' },
@@ -141,7 +141,7 @@ function testReactExports() {
     { type: 'group', label: 'Group', children: [{ type: 'text', text: '<>{value}', x: 0, y: 0, width: 100, height: 40 }, { type: 'image', src: 'photo.png', label: '"quoted"', x: 0, y: 40, width: 100, height: 40 }] },
   ];
   for (const layer of layers) {
-    const result = box.generate(layer, { a11y: true });
+    const result = generate(layer, { a11y: true });
     parse(result, { sourceType: 'module', plugins: ['typescript', 'jsx'] });
     if (layer.type !== 'image') assert.equal(result.includes('aria-label={alt'), false);
   }

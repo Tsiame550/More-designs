@@ -38,6 +38,7 @@ module.exports = [
   'js/motion-timeline.js',
   'js/motion-compile.js',
   'js/motion-presets.js',
+  'js/codegen-react.js',
   'js/codegen.js',
   'js/ship-power.js',
   'js/export-zip.js',

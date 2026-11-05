@@ -22,6 +22,8 @@ The preview bridge accepts messages only from the current preview iframe. Sandbo
 
 `js/canvas-recovery.js` owns the serialized browser write queue, revision checks and storage fallback. It receives small adapters rather than reading editor globals. `js/ui.js` supplies capture/storage callbacks and translates completion or failure into editor feedback. The canonical editor boot list loads recovery before the UI; the module can also be required directly by isolated tests.
 
+`js/codegen-react.js` owns React/TSX component rendering. `js/codegen.js` retains shared element resolution, styles, links and format dispatch, and supplies those helpers to the renderer. The canonical boot list loads the renderer first. Renderer tests import its factory directly rather than extracting function text from the larger module. This extraction preserves existing output; it does not expand framework-export support.
+
 ## Verification
 
 `npm run test:webworks-reliability` covers controlled storage races and failures, account/file changes, page duplication and deletion, TSX parsing, preview message trust, and browser confirmation/undo/export workflows. Existing clipboard, component, history, cloud-save recovery, image-autosave and responsive appearance checks cover nearby behavior.
