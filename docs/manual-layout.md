@@ -64,3 +64,9 @@ Rotated layers, locked layers, nested selections, unsupported drawing types and 
 Select a plain text layer and choose **Style → Typography → Wrap and fit height**. The action enables wrapping at its current resolved width and measures the required height with the canvas text engine plus a browser wrapping check, including font metrics, line spacing and padding. Width, font size, position and other devices remain unchanged. On tablet/mobile, wrapping and height are device overrides; the ordinary Text wrap control is now device-specific too.
 
 This is a one-time fit with one undo step, rather than a permanent automatic-height mode. Run it again after changing text, typography or width. Locked/nested selections, rich text spans and invalid widths are protected. Font loading is awaited; switching selection, page or device cancels a pending fit. Other page layers are not moved vertically.
+
+### Alignment and distribution on the current device
+
+Open **Project tools → Align layers** for a vertical text list of alignment and distribution actions. **Automatic** aligns one layer to the artboard and multiple layers to the selection bounds. Choose **Artboard** to align a multi-selection against page edges/centers, or **Selection** to align within the selected bounds. Distribution needs three editable layers and equalizes visual gaps.
+
+Commands use the current device's resolved positions, sizes and rotated bounds. They change only the chosen x/y axis on that device, preserve locked/nested selections, and create one undo step only when a move occurs. Desktop base geometry and other device overrides remain intact when editing tablet/mobile.

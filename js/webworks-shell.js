@@ -90,6 +90,22 @@
       });
     });
     const project = disclosure('Project tools', 'ww-project-options'); bar.appendChild(project);
+    const alignMenu=make('details','ww-align-menu');alignMenu.id='ww-alignment';
+    alignMenu.innerHTML='<summary>Align layers</summary><div class="ww-align-actions"><label for="ww-align-reference">Relative to</label><select id="ww-align-reference" aria-label="Alignment reference"><option value="auto">Automatic</option><option value="selection">Selection</option><option value="artboard">Artboard</option></select></div>';
+    project.lastElementChild.appendChild(alignMenu);const alignActions=alignMenu.lastElementChild;
+    [['left','Align left'],['center-h','Center horizontally'],['right','Align right'],['top','Align top'],['center-v','Center vertically'],['bottom','Align bottom']].forEach(/** Add readable alignment commands as a vertical list. */ ([direction,label])=>{
+      const button=make('button','',label);button.type='button';button.dataset.wwAlign=direction;button.addEventListener('click',/** Align against the explicitly chosen reference on the active device. */ ()=>Canvas.align(direction,$('ww-align-reference').value));alignActions.appendChild(button);
+    });
+    [['h','Distribute horizontally'],['v','Distribute vertically']].forEach(/** Keep gap distribution near alignment without adding outlined buttons. */ ([axis,label])=>{
+      const button=make('button','',label);button.type='button';button.dataset.wwDistribute=axis;button.addEventListener('click',/** Distribute only the editable selected layers. */ ()=>Canvas.distribute(axis));alignActions.appendChild(button);
+    });
+    /** Keep precision commands available only for selections they can safely edit. */
+    function syncAlignmentActions(){
+      const count=State.getSelectedIds().filter(/** Exclude locked layers and nested edit proxies. */ id=>{const el=State.getElement(id);return el&&!el.locked&&!el._groupChild;}).length;
+      alignActions.querySelectorAll('[data-ww-align]').forEach(/** Selection-relative alignment needs at least two editable layers. */ button=>button.disabled=count<($('ww-align-reference').value==='selection'?2:1));
+      alignActions.querySelectorAll('[data-ww-distribute]').forEach(/** Distribution requires three editable layers. */ button=>button.disabled=count<3);
+    }
+    $('ww-align-reference').addEventListener('change',syncAlignmentActions);State.on('selectedElementId',syncAlignmentActions);State.on('elements',syncAlignmentActions);syncAlignmentActions();
     ['btn-share','btn-add-library','btn-browse-library','view-proto','view-split','btn-grid','btn-rulers','btn-snap','btn-group','btn-ungroup','stb-frame-preset'].forEach(/** Apply move to this entry. */ id => move(id, project.lastElementChild));
     const focus = make('button', 'ww-icon', icon('focus')); focus.id = 'ww-focus'; focus.title = 'Focus mode'; focus.setAttribute('aria-label', 'Enter focus mode'); focus.setAttribute('aria-pressed', 'false');
     focus.onclick = /** Compute focus.onclick. */ () => { const active = document.body.classList.toggle('ww-focus'); focus.setAttribute('aria-pressed', String(active)); focus.setAttribute('aria-label', active ? 'Exit focus mode' : 'Enter focus mode'); window.dispatchEvent(new Event('resize')); };

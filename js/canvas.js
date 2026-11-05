@@ -4099,7 +4099,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   }
   /** Read bounds. Returns an object containing x1, y1, x2, y2, w, h. */
   function _getBounds(ids) {
-    const boxes=ids.map(/** Read element. */ id=>State.getElement(id)).filter(Boolean).map(_visualBounds);
+    const boxes=ids.map(/** Read current-device geometry for selected layers. */ id=>_layoutEl(State.getElement(id))).filter(Boolean).map(_visualBounds);
     if(!boxes.length)return null;
     const x1=Math.min(...boxes.map(/** Select b.x1. */ b=>b.x1)),y1=Math.min(...boxes.map(/** Select b.y1. */ b=>b.y1));
     const x2=Math.max(...boxes.map(/** Select b.x2. */ b=>b.x2)),y2=Math.max(...boxes.map(/** Select b.y2. */ b=>b.y2));
@@ -4174,74 +4174,51 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     return true;
   }
 
-  /** Align direction. Records undo history. */
-  function align(direction) {
-    if(!['left','center-h','right','top','center-v','bottom'].includes(direction))return;
-    const ids = State.getSelectedIds().filter(/** Reuse el and exclude el.locked. */ id => {
-      const el = State.getElement(id);
-      return el && !el.locked;
-    });
-    if (!ids.length) return;
-
-    const fw = State.get('frameWidth')  || 1440;
-    const fh = State.get('frameHeight') || 900;
-
-    // Container = frame when 1 element; bounding box of group when multiple
-    const useFrame = ids.length === 1;
-    const box      = useFrame ? { x1: 0, y1: 0, x2: fw, y2: fh, w: fw, h: fh } : _getBounds(ids);
-    if (!box) return;
-
-    State.pushHistory();
-
-    ids.forEach(/** Update cx, cy from ids. */ id => {
-      const el = State.getElement(id);
-      if (!el) return;
-      const { aw, ah } = _rotatedAabbSize(el.width, el.height, el.rotation);
-      let cx = el.x + el.width / 2;
-      let cy = el.y + el.height / 2;
-
-      switch (direction) {
-        case 'left':          cx = box.x1 + aw / 2;           break;
-        case 'center-h':      cx = box.x1 + box.w / 2;        break;
-        case 'right':         cx = box.x2 - aw / 2;           break;
-        case 'top':           cy = box.y1 + ah / 2;           break;
-        case 'center-v':      cy = box.y1 + box.h / 2;        break;
-        case 'bottom':        cy = box.y2 - ah / 2;           break;
+  /** Align current-device visible bounds against the selection or artboard as one undoable edit. */
+  function align(direction,reference='auto') {
+    if(!['left','center-h','right','top','center-v','bottom'].includes(direction)||!['auto','selection','artboard'].includes(reference))return false;
+    const ids=State.getSelectedIds().filter(/** Protect locked layers and promoted nested children. */ id=>{const el=State.getElement(id);return el&&!el.locked&&!el._groupChild;});
+    if(!ids.length)return false;
+    const fw=State.get('frameWidth')||1440,fh=State.get('frameHeight')||900;
+    const useFrame=reference==='artboard'||(reference==='auto'&&ids.length===1);
+    const box=useFrame?{x1:0,y1:0,x2:fw,y2:fh,w:fw,h:fh}:_getBounds(ids);if(!box)return false;
+    const horizontal=['left','center-h','right'].includes(direction),axis=horizontal?'x':'y',updates=[];
+    ids.forEach(/** Compute only the changed axis from effective device size and rotation. */ id=>{
+      const el=_layoutEl(State.getElement(id)),{aw,ah}=_rotatedAabbSize(el.width,el.height,el.rotation);
+      let center=horizontal?el.x+el.width/2:el.y+el.height/2;
+      switch(direction){
+        case 'left':center=box.x1+aw/2;break;
+        case 'center-h':center=box.x1+box.w/2;break;
+        case 'right':center=box.x2-aw/2;break;
+        case 'top':center=box.y1+ah/2;break;
+        case 'center-v':center=box.y1+box.h/2;break;
+        case 'bottom':center=box.y2-ah/2;break;
       }
-
-      State.updateElementSilent(id, {
-        x: Math.round(cx - el.width / 2),
-        y: Math.round(cy - el.height / 2),
-      });
+      const value=Math.round(center-(horizontal?el.width:el.height)/2);
+      if(Number.isFinite(value)&&Math.abs(value-el[axis])>.001)updates.push({id,value});
     });
-
-    // Commit: force a full re-render. State.set() would be a no-op here because
-    // selectedElementId hasn't changed, so we call renderAll() directly.
-    _commitPrecisionEdit();
-    UI.showToast('Aligned');
+    if(!updates.length)return false;
+    State.pushHistory();updates.forEach(/** Commit only the chosen position axis, preserving independent device overrides. */ ({id,value})=>State.updateElementSilent(id,{[axis]:value}));
+    _commitPrecisionEdit();UI.showToast('Aligned');return true;
   }
 
-  /** Distribute axis. Records undo history. */
+  /** Distribute current-device rotated visual gaps while preserving locked layers and unrelated axes. */
   function distribute(axis) {
-    const ids = State.getSelectedIds().filter(/** Reuse el and exclude el.locked. */ id => {
-      const el = State.getElement(id);
-      return el && !el.locked;
+    if(!['h','v'].includes(axis))return false;
+    const ids=State.getSelectedIds().filter(/** Keep precision commands restricted to editable top-level layers. */ id=>{const el=State.getElement(id);return el&&!el.locked&&!el._groupChild;});
+    if(ids.length<3){UI.showToast('Select 3+ elements to distribute');return false;}
+    const horizontal=axis==='h',begin=horizontal?'x1':'y1',end=horizontal?'x2':'y2',size=horizontal?'w':'h',positionKey=horizontal?'x':'y';
+    const items=ids.map(/** Read effective device geometry before sorting visual edges. */ id=>{const el=_layoutEl(State.getElement(id));return {id,el,box:_visualBounds(el)};}).sort(/** Order layers along the distribution axis. */ (a,b)=>a.box[begin]-b.box[begin]);
+    const first=Math.min(...items.map(/** Find the leading visual edge. */ item=>item.box[begin])),last=Math.max(...items.map(/** Find the trailing visual edge. */ item=>item.box[end]));
+    const gap=(last-first-items.reduce(/** Sum visual layer sizes rather than desktop box widths. */ (sum,item)=>sum+item.box[size],0))/(items.length-1);
+    let cursor=first;const updates=[];
+    items.forEach(/** Keep endpoint extent and equalize intermediate gaps using current-device sizes. */ item=>{
+      const value=Math.round(cursor+item.box[size]/2-(horizontal?item.el.width:item.el.height)/2);cursor+=item.box[size]+gap;
+      if(Number.isFinite(value)&&Math.abs(value-item.el[positionKey])>.001)updates.push({id:item.id,value});
     });
-    if (ids.length < 3) { UI.showToast('Select 3+ elements to distribute'); return; }
-
-    if(!['h','v'].includes(axis))return;
-    const horizontal=axis==='h',begin=horizontal?'x1':'y1',end=horizontal?'x2':'y2',size=horizontal?'w':'h';
-    const items=ids.map(/** Build a result with id, el, box. */ id=>({id,el:State.getElement(id),box:_visualBounds(State.getElement(id))})).sort(/** Compare a.box.begin with b.box.begin. */ (a,b)=>a.box[begin]-b.box[begin]);
-    const first=Math.min(...items.map(/** Select item.box.begin. */ item=>item.box[begin])),last=Math.max(...items.map(/** Select item.box.end. */ item=>item.box[end]));
-    const gap=(last-first-items.reduce(/** Combine sum and item.box.size. */ (sum,item)=>sum+item.box[size],0))/(items.length-1);
-    State.pushHistory();let cursor=first;
-    items.forEach(/** Update cursor from items. */ item=>{
-      const position=cursor+item.box[size]/2-(horizontal?item.el.width:item.el.height)/2;
-      State.updateElementSilent(item.id,{[horizontal?'x':'y']:Math.round(position)});
-      cursor+=item.box[size]+gap;
-    });
-    _commitPrecisionEdit();
-    UI.showToast('Distributed');
+    if(!updates.length)return false;
+    State.pushHistory();updates.forEach(/** Apply only actual moves as one history entry. */ ({id,value})=>State.updateElementSilent(id,{[positionKey]:value}));
+    _commitPrecisionEdit();UI.showToast('Distributed');return true;
   }
 
   // ── Grid ──────────────────────────────────────
