@@ -984,8 +984,33 @@ const Settings = (function () {
       }
     });
 
-    _v('btn-signout-all')?.addEventListener('click', () => {
-      if (typeof UI !== 'undefined') UI.showToast('All other sessions signed out');
+    _v('btn-signout-all')?.addEventListener('click', async () => {
+      const btn = _v('btn-signout-all');
+      const token = localStorage.getItem('more_api_token');
+      const notify = async (message, error = false) => {
+        if (typeof UI !== 'undefined' && typeof UI.showToast === 'function') UI.showToast(message, error);
+        else if (typeof MoreDialog !== 'undefined') await MoreDialog.alert(message);
+      };
+      if (!token) { await notify('Sign in to manage your sessions.', true); return; }
+      if (typeof MoreDialog !== 'undefined' &&
+          !await MoreDialog.confirm('Sign out all other devices? This device will stay signed in.')) return;
+      btn.disabled = true;
+      try {
+        const apiBase = window._more_API_BASE || 'http://localhost:3001';
+        const response = await fetch(apiBase + '/auth/logout-others', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.ok !== true) {
+          throw new Error(data.error || 'Could not sign out other sessions.');
+        }
+        await notify('All other sessions signed out. This device is still signed in.');
+      } catch (error) {
+        await notify(error.message || 'Could not sign out other sessions.', true);
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     // ── Sign out (same path as the account shell) ──
