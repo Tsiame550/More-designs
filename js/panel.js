@@ -59,34 +59,34 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     return _resolvedEl(State.get('selectedElementId'));
   }
 
-  /** Update breakpoint edit banner. */
+  /** Show the active device and expose individual override resets without adding boxed controls. */
   function _updateBreakpointEditBanner(el) {
-    let banner = document.getElementById('prop-bp-edit-banner');
-    const host = document.getElementById('panel-properties');
-    if (!host) return;
-    const bpId = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getActiveBreakpointId)
-      ? CanvasFeatures.getActiveBreakpointId() : 'desktop';
-    if (bpId === 'desktop' || !el) {
-      if (banner) banner.remove();
-      return;
-    }
-    const bps = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getBreakpoints)
-      ? CanvasFeatures.getBreakpoints() : [];
-    const bp = bps.find(/** Match b.id to bp id. */ b => b.id === bpId);
-    const hasOverride = !!(el.responsive && el.responsive[bpId] && Object.keys(el.responsive[bpId]).length);
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'prop-bp-edit-banner';
-      banner.style.cssText = 'margin:0 0 10px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.4;background:var(--accent-subtle,#eef2ff);color:var(--text-secondary,#374151);border:1px solid var(--border-subtle,#e5e7eb);';
-      host.insertBefore(banner, host.firstChild);
-    }
-    const autoFit = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.isAutoFitted)
-      ? CanvasFeatures.isAutoFitted(el.id) : false;
-    banner.textContent = hasOverride
-      ? `Editing ${bp?.name || bpId} overrides (${bp?.width || '?'}px artboard) — desktop base unchanged`
-      : autoFit
-        ? `Auto-fitted from desktop for ${bp?.name || bpId} (${bp?.width || '?'}px) — editing pins an override`
-        : `Editing on ${bp?.name || bpId} (${bp?.width || '?'}px artboard) — changes become overrides`;
+    let banner=document.getElementById('prop-bp-edit-banner');
+    const host=document.getElementById('panel-properties');if(!host)return;
+    if(!el){banner?.remove();return;}
+    const features=typeof CanvasFeatures!=='undefined'?CanvasFeatures:null,bpId=features?.getActiveBreakpointId()||'desktop';
+    const bp=features?.getBreakpoints().find(/** Find the current device's display name. */ item=>item.id===bpId);
+    const manual=bpId==='desktop'?{}:el.responsive?.[bpId]||{};
+    const signature=JSON.stringify([el.id,bpId,manual,el.locked,el._groupChild,features?.isAutoFitEnabled()]);
+    if(banner?.dataset.signature===signature)return;
+    const expanded=banner?.querySelector('details')?.open||false,hadFocus=banner?.contains(document.activeElement);
+    if(!banner){banner=document.createElement('section');banner.id='prop-bp-edit-banner';host.prepend(banner);}
+    banner.dataset.signature=signature;banner.replaceChildren();
+    const heading=document.createElement('strong');heading.textContent=(bp?.name||bpId)+' · '+(bpId==='desktop'?'Base layout':Object.keys(manual).length?'Custom values':'Inherited layout');banner.appendChild(heading);
+    const note=document.createElement('p');note.textContent=bpId==='desktop'?'Base values are used on other devices unless overridden.':'Position, size and supported appearance edits apply to this device. Other settings remain shared.';banner.appendChild(note);
+    if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){heading.tabIndex=-1;heading.focus();}return;}
+    const details=document.createElement('details');details.open=expanded;
+    const summary=document.createElement('summary');summary.textContent='Device changes ('+Object.keys(manual).length+')';details.appendChild(summary);
+    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight'};
+    Object.entries(manual).forEach(/** Render safe text values and a property-specific reset action. */ ([key,value])=>{
+      const row=document.createElement('div');row.className='ww-responsive-change';
+      const label=document.createElement('span');label.textContent=(names[key]||key)+': '+String(value);label.title=label.textContent;
+      const button=document.createElement('button');button.type='button';button.textContent='Reset';button.dataset.responsiveReset=key;button.setAttribute('aria-label','Reset '+(names[key]||key)+' on '+(bp?.name||bpId));button.disabled=!!(el.locked||el._groupChild);
+      button.addEventListener('click',/** Reset this property only and refresh both resolved fields and canvas. */ ()=>features.resetResponsiveProperties([el.id],[key]));row.append(label,button);details.appendChild(row);
+    });
+    const reset=document.createElement('button');reset.type='button';reset.textContent='Reset all device changes';reset.id='ww-reset-device-changes';reset.disabled=!!(el.locked||el._groupChild);
+    reset.addEventListener('click',/** Restore inherited values only for this selected layer and device. */ ()=>features.resetResponsiveProperties([el.id]));details.appendChild(reset);banner.appendChild(details);
+    if(hadFocus)summary.focus();
   }
 
   // Icons expose fill, text color, border, and font size. Those write the
@@ -5306,6 +5306,8 @@ REWRITE RULES:
 
       // Don't overwrite code editor while user is typing in it
       if (_codeEditing) return;
+
+      _updateBreakpointEditBanner(State.getElement(State.get('selectedElementId')));
 
       const skipProps = _skipPropPopulate;
       _skipPropPopulate = false;

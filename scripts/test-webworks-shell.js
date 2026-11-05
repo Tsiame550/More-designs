@@ -38,6 +38,38 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_RESPONSIVE_ONLY){
+      const baseline=await page.evaluate(/** Set up independent tablet and mobile edits against an unchanged desktop base. */ id=>{
+        CanvasFeatures.setAutoFit(false);CanvasFeatures.setActiveBreakpoint('tablet');State.updateElement(id,{width:420,fontSize:48});
+        CanvasFeatures.setActiveBreakpoint('mobile');State.updateElement(id,{width:250,fontSize:30,x:20,fill:'#14532d'});Canvas.selectElement(id);
+        return {base:State.getElement(id).width,tablet:structuredClone(State.getElement(id).responsive.tablet),history:State.get('history').past.length};
+      },id);
+      await page.locator('#prop-bp-edit-banner details summary').click();assert.match(await page.locator('#prop-bp-edit-banner strong').textContent(),/Mobile.*Custom values/);
+      if(process.env.WEBWORKS_RESPONSIVE_SCREENSHOT)await page.screenshot({path:process.env.WEBWORKS_RESPONSIVE_SCREENSHOT});
+      assert.equal(await page.locator('[data-responsive-reset="width"]').evaluate(/** New responsive actions remain borderless. */ node=>getComputedStyle(node).borderTopWidth),'0px');
+      await page.locator('[data-responsive-reset="width"]').click();
+      const afterWidth=await page.evaluate(/** A single reset must preserve other mobile edits and every other breakpoint. */ id=>({raw:structuredClone(State.getElement(id)),resolved:CanvasFeatures.resolveElement(State.getElement(id)),history:State.get('history').past.length,dirty:State.get('isDirty')}),id);
+      assert.equal(afterWidth.raw.width,baseline.base);assert.equal(afterWidth.resolved.width,baseline.base);assert.equal(afterWidth.raw.responsive.mobile.width,undefined);assert.equal(afterWidth.raw.responsive.mobile.fontSize,30);assert.equal(afterWidth.raw.responsive.mobile.fill,'#14532d');assert.deepEqual(afterWidth.raw.responsive.tablet,baseline.tablet);assert.equal(afterWidth.history,baseline.history+1);assert.equal(afterWidth.dirty,true);
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(/** Undo restores only the removed override. */ id=>State.getElement(id).responsive.mobile.width,id),250);
+      await page.keyboard.press('Control+Shift+Z');assert.equal(await page.evaluate(/** Redo reapplies the property reset. */ id=>State.getElement(id).responsive.mobile.width,id),undefined);
+      const noOp=await page.evaluate(/** No-op and locked resets should not add history or mark the document dirty. */ id=>{
+        State.markSaved();const history=State.get('history').past.length;const missing=CanvasFeatures.resetResponsiveProperties([id],['width']);
+        State.updateElementSilent(id,{locked:true});const locked=CanvasFeatures.resetResponsiveProperties([id],['fontSize']);State.updateElementSilent(id,{locked:false});
+        return {missing,locked,history,after:State.get('history').past.length,dirty:State.get('isDirty')};
+      },id);assert.equal(noOp.missing,0);assert.equal(noOp.locked,0);assert.equal(noOp.after,noOp.history);assert.equal(noOp.dirty,false);
+      await page.locator('#ww-reset-device-changes').click();
+      const reset=await page.evaluate(/** All-device reset affects only this layer on mobile. */ id=>({responsive:structuredClone(State.getElement(id).responsive),resolved:CanvasFeatures.resolveElement(State.getElement(id))}),id);assert.equal(reset.responsive.mobile,undefined);assert.deepEqual(reset.responsive.tablet,baseline.tablet);assert.equal(reset.resolved.fontSize,72);assert.match(await page.locator('#prop-bp-edit-banner strong').textContent(),/Inherited layout/);
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(/** The all-property reset is also a single undo step. */ id=>State.getElement(id).responsive.mobile.fontSize,id),30);
+      const html=await page.evaluate(/** Export uses the same responsive values as the canvas resolver. */ ()=>CodeGen.generatePage('html'));
+      const exported=await context.newPage();await exported.setViewportSize({width:390,height:844});await exported.setContent(html);
+      assert.equal(await exported.locator('[data-more-id="'+id+'"]').evaluate(/** Verify the retained mobile font override survives export. */ node=>parseFloat(getComputedStyle(node).fontSize)),30);await exported.close();
+      const autoReset=await page.evaluate(/** Reset a pinned position back to its computed responsive position, retaining other edits. */ id=>{
+        CanvasFeatures.setAutoFit(true);const expected=CanvasFeatures.getAutoLayoutMap('mobile')[id].x;const count=CanvasFeatures.resetResponsiveProperties([id],['x']);return {count,expected,actual:CanvasFeatures.resolveElement(State.getElement(id)).x,font:State.getElement(id).responsive.mobile.fontSize};
+      },id);assert.equal(autoReset.count,1);assert.equal(autoReset.actual,autoReset.expected);assert.equal(autoReset.font,30);
+      await page.evaluate(/** Return to the desktop source without introducing overrides. */ ()=>CanvasFeatures.setActiveBreakpoint('desktop'));assert.match(await page.locator('#prop-bp-edit-banner strong').textContent(),/Desktop.*Base layout/);
+      const desktopNoOp=await page.evaluate(/** Desktop reset is a no-op. */ id=>{const before=State.get('history').past.length;return {count:CanvasFeatures.resetResponsiveProperties([id]),before,after:State.get('history').past.length};},id);assert.equal(desktopNoOp.count,0);assert.equal(desktopNoOp.after,desktopNoOp.before);
+      assert.deepEqual(errors,[]);console.log('Webworks responsive inspector: per-property and all-device resets, base/other-device preservation, undo/redo, no-op/lock protection and exported font values passed');return;
+    }
     if(process.env.WEBWORKS_COPY_ONLY){
       const setup=await page.evaluate(/** Complete page.evaluate; build a result with ids, original, count, history. */ ()=>{
         let clipboard='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:/** Write text. */ async text=>{clipboard=text;},read:/** Read the supplied value. Returns an array. */ async()=>[{types:['text/plain'],getType:/** Read type. Returns a new Blob value. */ async()=>new Blob([clipboard],{type:'text/plain'})}]}});

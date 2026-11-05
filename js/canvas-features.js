@@ -270,27 +270,37 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     return !manual || !Object.keys(manual).length;
   }
 
-  /** Drop manual overrides so the element follows auto-fit again. */
-  function resetToAuto(ids) {
-    const bpId = getActiveBreakpointId();
-    if (bpId === 'desktop') { _toast('Switch to tablet or mobile first'); return 0; }
-    const list = (ids && ids.length ? ids : State.getSelectedIds()).filter(Boolean);
-    if (!list.length) { _toast('Select an element first'); return 0; }
+  /** Reset only requested properties on the active device, preserving other overrides and base geometry.
+   * Locked or nested selections and no-op requests do not mutate history or dirty state.
+   */
+  function resetResponsiveProperties(ids,properties=null) {
+    const bpId=getActiveBreakpointId();if(bpId==='desktop')return 0;
+    const list=[...new Set(Array.isArray(ids)?ids:State.getSelectedIds())],updates=[];
+    for(const id of list){
+      const el=State.getElement(id),manual=el?.responsive?.[bpId];
+      if(!el||el.locked||el._groupChild||!manual)continue;
+      const keys=properties===null?Object.keys(manual):Array.isArray(properties)?properties.filter(/** Only remove properties explicitly present on this device. */ key=>Object.hasOwn(manual,key)):[];
+      if(!keys.length)continue;
+      const responsive=JSON.parse(JSON.stringify(el.responsive));
+      keys.forEach(/** Remove a selected override while retaining every independent edit. */ key=>delete responsive[bpId][key]);
+      if(!Object.keys(responsive[bpId]).length)delete responsive[bpId];
+      updates.push({id,responsive});
+    }
+    if(!updates.length)return 0;
     State.pushHistory?.();
-    let n = 0;
-    list.forEach(/** Apply State.getElement and call to this entry. */ id => {
-      const el = State.getElement(id);
-      if (!el || !el.responsive || !el.responsive[bpId]) return;
-      const responsive = JSON.parse(JSON.stringify(el.responsive));
-      delete responsive[bpId];
-      (State.updateElementSilent || State.updateElement).call(State, id, { responsive });
-      n++;
-    });
-    State.notifyElements?.();
-    if (typeof Canvas !== 'undefined' && Canvas.renderAll) Canvas.renderAll();
-    _refreshBreakpointBar();
-    _toast(n ? `${n} element(s) back on auto-fit` : 'No overrides to reset');
-    return n;
+    updates.forEach(/** Apply the precomputed batch as one undoable operation. */ ({id,responsive})=>State.updateElementSilent(id,{responsive}));
+    State.notifyElements?.();State.markDirty?.();
+    if(typeof Canvas!=='undefined')Canvas.renderAll?.();
+    _refreshBreakpointBar();return updates.length;
+  }
+
+  /** Drop selected layers' active-device overrides so inherited or auto-fit values apply again. */
+  function resetToAuto(ids) {
+    if(getActiveBreakpointId()==='desktop'){_toast('Switch to tablet or mobile first');return 0;}
+    const list=ids?.length?ids:State.getSelectedIds();
+    if(!list.length){_toast('Select an element first');return 0;}
+    const count=resetResponsiveProperties(list);
+    _toast(count?`${count} element(s) back on auto-fit`:'No editable overrides to reset');return count;
   }
 
   // ── Responsive breakpoints ────────────────────────────────────────
@@ -1236,7 +1246,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
 
   /** Compute count overrides. Returns length from Object.values.filter. */
   function countOverrides(bpId) {
-    return Object.values(State.peekElements()).filter(/** Select el.responsive and select el.responsive.bp id. */ el => el.responsive && el.responsive[bpId]).length;
+    return Object.values(State.peekElements()).filter(/** Select el.responsive and select el.responsive.bp id. */ el => el.responsive && Object.keys(el.responsive[bpId]||{}).length).length;
   }
 
   /** Copy breakpoint overrides. */
@@ -2185,7 +2195,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     init, resolveElement, getResolvedLayout, routeElementUpdate, getActiveBreakpointId, getBreakpoints, setActiveBreakpoint, updateCanvasBreakpointBadge,
     restoreDesignCanvasIfNeeded: _restoreDesignCanvasIfNeeded,
     getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
-    resetToAuto, invalidateAutoLayout,
+    resetToAuto, resetResponsiveProperties, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
     cycleBreakpoint, openImportMenu, runDomChecks, aiGenerateLayout,
     showVersionDiff, diffSnapshots, importHtmlFile, importHtmlContent, importFigmaFile, importTokens, importTokensFile,
