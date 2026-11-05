@@ -177,3 +177,5 @@ body.webworks-shell .ww-header-actions .view-mode-group .tb-btn.active { backgro
 .al-device-scope{font-size:11px;line-height:1.5;color:var(--color-text-secondary);margin:4px 0 12px}
 body.webworks-shell #prop-section-autolayout button,body.webworks-shell #prop-section-autolayout input,body.webworks-shell #prop-section-autolayout select{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
 body.webworks-shell #prop-section-autolayout button:focus-visible,body.webworks-shell #prop-section-autolayout input:focus-visible,body.webworks-shell #prop-section-autolayout select:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+
+#ww-responsive-options .ww-overflow-fit{padding-top:0;padding-left:18px;color:var(--color-text-secondary)}

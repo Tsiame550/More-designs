@@ -52,3 +52,9 @@ A desktop grid can keep three columns while tablet uses two and mobile uses one 
 In the properties inspector, expand **Device visibility** to **Show/Hide** the selected top-level layer on tablet or mobile without leaving the current device. **Use base** removes only that device's visibility override, retaining sizing, stack and appearance changes. The current visible/hidden state and base inheritance are shown as plain text. Locked layers and nested group-editing selections are protected; each actual change is one undo step and is saved normally.
 
 HTML export retains base-hidden layers explicitly shown on a smaller device, and restates visibility per device so tablet hiding does not inadvertently hide mobile content. `npm run test:webworks-visibility` checks these export cases alongside independent state, inheritance, undo/redo and no-op/lock behavior.
+
+### Fit a layer's width
+
+Overflow results offer **Fit width on Tablet/Mobile** when an unlocked, unrotated top-level layer can be adjusted directly. The action narrows an oversized layer to the artboard width and moves it inside the horizontal edges. It creates only the needed x/width overrides on that device; desktop, other devices, explicit height settings, text styling and appearance remain unchanged. Enabled auto-layout containers recalculate their children using the fitted width; Hug containers may consequently grow taller. The operation is one undo step and is saved normally; already-fitting layers create no history entry.
+
+Rotated layers, locked layers, nested selections, unsupported drawing types and freehand containers with children remain manual-review results. Fit width does not reflow the page vertically or resize typography. Review the result in preview, especially wrapped text and image crops.

@@ -369,6 +369,31 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     return {results,truncated:false,unsupported:false};
   }
 
+  /** Plan a horizontal-only fit for an unlocked, unrotated top-level layer on a smaller device. */
+  function getResponsiveWidthFit(id,bpId){
+    if(_isLiveHtmlPage()||!['tablet','mobile'].includes(bpId))return null;
+    const raw=State.getElement(id),bp=getBreakpoints().find(/** Resolve the target artboard without switching the editor. */ item=>item.id===bpId);
+    if(!raw||raw.locked||raw._groupChild||!bp)return null;
+    const source=typeof Components!=='undefined'&&raw.mainId?Components.resolve(raw):raw,auto=getAutoLayoutMap(bpId)?.[id],manual=raw.responsive?.[bpId];
+    const el={...source,...auto,...manual},layout={...source.autoLayout,...auto?.autoLayout,...manual?.autoLayout};
+    if(el.visible===false||Math.abs((+el.rotation||0)%360)>.001||!['text','rect','image','ellipse','frame','component','group'].includes(el.type))return null;
+    if(el.children?.length&&!layout.enabled)return null;
+    const x=Number(el.x||0),width=Number(el.width);if(!Number.isFinite(x)||!Number.isFinite(width)||width<=0)return null;
+    if(x>=-.5&&x+width<=bp.width+.5)return null;
+    const nextWidth=Math.min(width,bp.width),nextX=Math.max(0,Math.min(x,bp.width-nextWidth)),patch={};
+    if(Math.abs(nextWidth-width)>.001)patch.width=nextWidth;
+    if(Math.abs(nextX-x)>.001)patch.x=nextX;
+    return Object.keys(patch).length?patch:null;
+  }
+
+  /** Fit one layer's horizontal bounds on the target device, preserving all other layout and appearance values. */
+  function fitResponsiveWidth(id,bpId){
+    const patch=getResponsiveWidthFit(id,bpId);if(!patch)return false;
+    const el=State.getElement(id),responsive=JSON.parse(JSON.stringify(el.responsive||{}));responsive[bpId]={...responsive[bpId],...patch};
+    State.pushHistory?.();State.updateElementSilent(id,{responsive});State.notifyElements?.();State.markDirty?.();
+    if(typeof Canvas!=='undefined')Canvas.renderAll?.();_refreshBreakpointBar();return true;
+  }
+
   /** Drop selected layers' active-device overrides so inherited or auto-fit values apply again. */
   function resetToAuto(ids) {
     if(getActiveBreakpointId()==='desktop'){_toast('Switch to tablet or mobile first');return 0;}
@@ -2271,7 +2296,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     init, resolveElement, getResolvedLayout, routeElementUpdate, getActiveBreakpointId, getBreakpoints, setActiveBreakpoint, updateCanvasBreakpointBadge,
     restoreDesignCanvasIfNeeded: _restoreDesignCanvasIfNeeded,
     getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
-    resetToAuto, setDeviceVisibility, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, invalidateAutoLayout,
+    resetToAuto, setDeviceVisibility, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, getResponsiveWidthFit, fitResponsiveWidth, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
     cycleBreakpoint, openImportMenu, runDomChecks, aiGenerateLayout,
     showVersionDiff, diffSnapshots, importHtmlFile, importHtmlContent, importFigmaFile, importTokens, importTokensFile,

@@ -80,6 +80,13 @@
           if(!current){overflowStatus.textContent='This result changed. Run the check again.';return;}
           CanvasFeatures.setActiveBreakpoint(issue.breakpoint);Canvas.selectElement(issue.id);responsive.open=false;
         });overflowResults.appendChild(button);
+        if(CanvasFeatures.getResponsiveWidthFit(issue.id,issue.breakpoint)){
+          const fit=make('button','ww-text-action ww-overflow-fit','Fit width on '+issue.device);fit.type='button';fit.dataset.overflowFit=issue.id;fit.dataset.fitBreakpoint=issue.breakpoint;fit.title='Adjust horizontal position and width only on this device. Stack children may reflow.';
+          fit.addEventListener('click',/** Apply a current fit plan as one undoable device edit, then refresh review results. */ ()=>{
+            const changed=CanvasFeatures.fitResponsiveWidth(issue.id,issue.breakpoint);checkOverflow.click();checkOverflow.focus();
+            if(changed&&typeof UI!=='undefined')UI.showToast?.('Width fitted on '+issue.device);
+          });overflowResults.appendChild(fit);
+        }
       });
     });
     const project = disclosure('Project tools', 'ww-project-options'); bar.appendChild(project);
