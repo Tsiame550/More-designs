@@ -274,6 +274,13 @@ const State = (/** Initialize the state module in its private scope. */ function
    * sessions from cloning every page on each action.
    */
   function _snapshotCanvas(opts = {}) {
+    const trackedPage = opts.pagePresence;
+    const pageIndex = trackedPage ? _state.pages.findIndex(page => page.id === trackedPage.page.id) : -1;
+    const pagePresence = trackedPage ? {
+      page: _cloneForHistory(pageIndex >= 0 ? _state.pages[pageIndex] : trackedPage.page),
+      index: pageIndex >= 0 ? pageIndex : trackedPage.index,
+      present: pageIndex >= 0,
+    } : null;
     const elements = _cloneForHistory(_state.elements) || {};
     const layerOrder = _state.layerOrder.slice();
     const htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
@@ -283,9 +290,10 @@ const State = (/** Initialize the state module in its private scope. */ function
     const selection={ids,primary:ids.includes(_state.selectedElementId)?_state.selectedElementId:ids.at(-1)||null};
     const protoLinks=opts.includeProtoLinks?_cloneForHistory(_state.protoLinks):undefined;
     const textStyles=opts.includeTextStyles?_cloneForHistory(_state.textStyles):undefined;
-    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0)+JSON.stringify(selection).length;
+    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0)+JSON.stringify(selection).length+(pagePresence?JSON.stringify(pagePresence).length:0);
     return {
       kind: 'canvas',
+      ...(pagePresence ? { pagePresence } : {}),
       selection,
       ...(opts.includeTextStyles ? {textStyles} : {}),
       ...(opts.includeProtoLinks ? {protoLinks} : {}),
@@ -351,6 +359,13 @@ const State = (/** Initialize the state module in its private scope. */ function
    */
   function _applySnapshotFields(snap) {
     if (!snap) return;
+    if (snap.pagePresence) {
+      const { page, index, present } = snap.pagePresence;
+      const existing = _state.pages.findIndex(candidate => candidate.id === page.id);
+      if (present && existing < 0) _state.pages.splice(index, 0, _cloneForHistory(page));
+      if (!present && existing >= 0) _state.pages.splice(existing, 1);
+      _notify('pages');
+    }
     if(Array.isArray(snap.protoLinks)){_state.protoLinks=_cloneForHistory(snap.protoLinks);_notify('protoLinks');}
     if(Array.isArray(snap.textStyles)){_state.textStyles=_cloneForHistory(snap.textStyles);_state.textStylesTs++;_notify('textStylesTs');}
     // Clone so live edits never mutate a history entry (drag was wiping AI layouts).
@@ -383,6 +398,52 @@ const State = (/** Initialize the state module in its private scope. */ function
     if (snap.frameWidth)  _state.frameWidth  = snap.frameWidth;
     if (snap.frameHeight) _state.frameHeight = snap.frameHeight;
     if (snap.framePreset) _state.framePreset = snap.framePreset;
+  }
+
+  /** Clone layer trees and remap identities once for clipboard and page duplication. */
+  function _cloneLayerBatch(items, options = {}) {
+    const sources = (items || []).filter(el => el && typeof el === 'object' && el.type && !el._groupChild);
+    if (!sources.length) return { copies: [], links: [] };
+    const offset = Number.isFinite(options.offset) ? options.offset : 20;
+    const copies = _cloneJson(sources), ids = new Map(), names = new Map();
+    const usedNames = new Set(Object.values(_state.elements).filter(el => el.type === 'form-container').map(el => el.formName || 'form-' + el.id));
+    /** Allocate every nested identity before resolving references between copied layers. */
+    function allocate(el) {
+      const old = el.id, next = _genId();
+      if (old && !ids.has(old)) ids.set(old, next);
+      el.id = next;
+      delete el._editing;
+      if (!Array.isArray(el.children)) el.children = [];
+      if (!Array.isArray(el.variants)) delete el.variants;
+      if (el.type === 'form-container') {
+        const oldName = el.formName || 'form-' + old;
+        let name = oldName + '-copy', n = 2;
+        while (usedNames.has(name)) name = oldName + '-copy-' + n++;
+        usedNames.add(name); names.set(oldName, name); el.formName = name;
+      }
+      (el.children || []).forEach(allocate);
+    }
+    copies.filter(el => !el.mainId).forEach(allocate);
+    copies.filter(el => el.mainId).forEach(allocate);
+    /** Point forms, components, variants and slots at their copied counterparts. */
+    function remap(el) {
+      if (names.has(el.formRef)) el.formRef = names.get(el.formRef);
+      if (ids.has(el.mainId)) el.mainId = ids.get(el.mainId);
+      if (ids.has(el.parentId)) el.parentId = ids.get(el.parentId);
+      if (el.slots) el.slots = Object.fromEntries(Object.entries(el.slots).map(([key,value]) => [ids.get(key) || key, value]));
+      (el.variants || []).forEach(variant => {
+        if (variant.childOverrides) variant.childOverrides = Object.fromEntries(Object.entries(variant.childOverrides).map(([key,value]) => [ids.get(key) || key, value]));
+      });
+      (el.children || []).forEach(remap);
+    }
+    copies.forEach(el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy'; });
+    const candidateLinks = options.links === undefined ? _state.protoLinks : options.links;
+    const links = _cloneJson(Array.isArray(candidateLinks) ? candidateLinks : []).filter(link => link && typeof link === 'object' && ids.has(link.sourceId)).map(link => {
+      link.id = 'link-' + _genId();
+      ['sourceId','targetFrameId','scrollTargetId'].forEach(key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
+      return link;
+    });
+    return { copies, links };
   }
 
   /** Generate id. */
@@ -868,47 +929,8 @@ const State = (/** Initialize the state module in its private scope. */ function
      * @param {Object} options Offset, rename preference and optional copied interaction list.
      * @returns {Array<Object>} Inserted root elements with remapped identities.
      */ insertCopies(items, options = {}) {
-      const sources = (items || []).filter(/** Complete filter. */ el => el && typeof el === 'object' && el.type && !el._groupChild);
-      if (!sources.length) return [];
-      const offset = Number.isFinite(options.offset) ? options.offset : 20;
-      const copies = _cloneJson(sources), ids = new Map(), names = new Map();
-      const usedNames = new Set(Object.values(_state.elements).filter(/** Check el.type against form-container. */ el => el.type === 'form-container').map(/** Complete Object.values.filter.map. */ el => el.formName || 'form-' + el.id));
-      /** Allocate el. */
-      function allocate(el) {
-        const old = el.id, next = _genId();
-        if (old && !ids.has(old)) ids.set(old, next);
-        el.id = next;
-        delete el._editing;
-        if (!Array.isArray(el.children)) el.children = [];
-        if (!Array.isArray(el.variants)) delete el.variants;
-        if (el.type === 'form-container') {
-          const oldName = el.formName || 'form-' + old;
-          let name = oldName + '-copy', n = 2;
-          while (usedNames.has(name)) name = oldName + '-copy-' + n++;
-          usedNames.add(name); names.set(oldName, name); el.formName = name;
-        }
-        (el.children || []).forEach(allocate);
-      }
-      copies.filter(/** Exclude el.main id. */ el => !el.mainId).forEach(allocate);
-      copies.filter(/** Select el.main id. */ el => el.mainId).forEach(allocate);
-      /** Compute remap. */
-      function remap(el) {
-        if (names.has(el.formRef)) el.formRef = names.get(el.formRef);
-        if (ids.has(el.mainId)) el.mainId = ids.get(el.mainId);
-        if (ids.has(el.parentId)) el.parentId = ids.get(el.parentId);
-        if (el.slots) el.slots = Object.fromEntries(Object.entries(el.slots).map(/** Build a result tuple. */ ([key,value]) => [ids.get(key) || key, value]));
-        (el.variants || []).forEach(/** Update variant.childOverrides from the current entry. */ variant => {
-          if (variant.childOverrides) variant.childOverrides = Object.fromEntries(Object.entries(variant.childOverrides).map(/** Build a result tuple. */ ([key,value]) => [ids.get(key) || key, value]));
-        });
-        (el.children || []).forEach(remap);
-      }
-      copies.forEach(/** Update el.x, el.y, el.label from copies. */ el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy'; });
-      const candidateLinks = options.links === undefined ? _state.protoLinks : options.links;
-      const links = _cloneJson(Array.isArray(candidateLinks) ? candidateLinks : []).filter(/** Complete _cloneJson.filter. */ link => link && typeof link === 'object' && ids.has(link.sourceId)).map(/** Reuse link. */ link => {
-        link.id = 'link-' + _genId();
-        ['sourceId','targetFrameId','scrollTargetId'].forEach(/** Update link.key from the current entry. */ key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
-        return link;
-      });
+      const { copies, links } = _cloneLayerBatch(items, options);
+      if (!copies.length) return [];
       this.pushHistory({ includeProtoLinks: links.length > 0 });
       copies.forEach(/** Update _state.elements from copies. */ el => { _state.elements[el.id] = el; _state.layerOrder.push(el.id); });
       if (links.length) { _state.protoLinks.push(...links); _notify('protoLinks'); }
@@ -1232,7 +1254,7 @@ const State = (/** Initialize the state module in its private scope. */ function
         if (_state.elements[_state._activeGroupId]) delete _state.elements[_state._activeGroupId]._editing;
         _state._activeGroupId = null;
       }
-      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1),includeProtoLinks:'protoLinks' in _state.history.past.at(-1)});
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1),includeProtoLinks:'protoLinks' in _state.history.past.at(-1),pagePresence:_state.history.past.at(-1).pagePresence});
       _state.history.future.push(current);
       _trimHistoryStack(_state.history.future);
       const snap = _state.history.past.pop();
@@ -1277,7 +1299,7 @@ const State = (/** Initialize the state module in its private scope. */ function
 
     /** Reapply a future snapshot after undo, preserving the current state as a past snapshot and refreshing the editor views. */ redo() {
       if (_state.history.future.length === 0) return false;
-      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1)});
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1),pagePresence:_state.history.future.at(-1).pagePresence});
       _state.history.past.push(current);
       _trimHistoryStack(_state.history.past);
       const snap = _state.history.future.pop();
@@ -1724,12 +1746,15 @@ const State = (/** Initialize the state module in its private scope. */ function
       if (_state.pages.length <= 1) return false; // keep at least one page
       const idx = _state.pages.findIndex(/** Match p.id to id. */ p => p.id === id);
       if (idx === -1) return false;
-      _state.pages.splice(idx, 1);
-      // If we deleted the active page, switch to a neighbour
+      // Keep deletion undo in the surviving page's history so Undo remains available.
+      const removed = _state.pages[idx];
+      this._flushActivePage();
       if (_state.activePageId === id) {
-        const next = _state.pages[Math.min(idx, _state.pages.length - 1)];
-        if (next) this.switchPage(next.id);
+        const next = _state.pages[idx + 1] || _state.pages[idx - 1];
+        this.switchPage(next.id);
       }
+      this.pushHistory({ pagePresence: { page: removed, index: idx } });
+      _state.pages.splice(idx, 1);
       _notify('pages');
       this.markDirty();
       return true;
@@ -1741,21 +1766,19 @@ const State = (/** Initialize the state module in its private scope. */ function
       // Flush live canvas first in case src is active
       this._flushActivePage();
       const newId = 'pg-' + Date.now().toString(36) + '-' + (_state._nextId++);
-      const copy = JSON.parse(JSON.stringify(src));
+      const copy = _cloneForHistory({ ...src, _history: undefined });
       copy.id   = newId;
       copy.name = src.name + ' Copy';
-      // Re-key all element IDs to avoid collisions
-      const idMap = {};
-      const newEls = {};
-      const newOrder = [];
-      copy.layerOrder.forEach(/** Update _state._nextId, idMap.oldId, newEls.newElId from copy.layerOrder. */ oldId => {
-        const newElId = 'el-' + Date.now().toString(36) + '-' + (_state._nextId++);
-        idMap[oldId] = newElId;
-        newOrder.push(newElId);
-        newEls[newElId] = { ...copy.elements[oldId], id: newElId };
+      // A page copy starts its own history; source snapshots contain source IDs.
+      delete copy._history;
+      const { copies, links } = _cloneLayerBatch(copy.layerOrder.map(id => copy.elements[id]), { offset: 0 });
+      copy.elements = Object.fromEntries(copies.map(layer => [layer.id, layer]));
+      copy.layerOrder = copies.map(layer => layer.id);
+      links.forEach(function remapSelfNavigation(link) {
+        if (link.targetPageId === id) link.targetPageId = newId;
       });
-      copy.elements   = newEls;
-      copy.layerOrder = newOrder;
+      _state.protoLinks.push(...links);
+      if (links.length) _notify('protoLinks');
       const insertIdx = _state.pages.findIndex(/** Match p.id to id. */ p => p.id === id) + 1;
       _state.pages.splice(insertIdx, 0, copy);
       _notify('pages');

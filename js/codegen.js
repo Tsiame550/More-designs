@@ -1158,10 +1158,10 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       const m = line.match(/^\s*([\w-]+):\s*(.+?);\s*$/);
       if (!m) return null;
       const jsKey = m[1].replace(/-([a-z])/g, /** Complete m.replace; convert to upper case. */ (_, c) => c.toUpperCase());
-      const jsVal = m[2].replace(/'/g, '"');
+      const jsVal = m[2];
       // Numbers that don't need units stay as numbers
       const numericOnly = /^\d+$/.test(jsVal);
-      return `    ${jsKey}: ${numericOnly ? jsVal : `'${jsVal}'`},`;
+      return `    ${jsKey}: ${numericOnly ? jsVal : JSON.stringify(jsVal)},`;
     }).filter(Boolean);
 
     // Props interface
@@ -1170,10 +1170,10 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     if (el.type === 'image') {
       propLines.push(`  src?: string;`);
       propLines.push(`  alt?: string;`);
-      argLines.push(`src = '${el.src || ''}'`, `alt = '${el.label}'`);
+      argLines.push(`src = ${JSON.stringify(el.src || '')}`, `alt = ${JSON.stringify(el.label || '')}`);
     } else if (el.text || el.type === 'text') {
       propLines.push(`  children?: React.ReactNode;`);
-      argLines.push(`children = '${(el.text || '').replace(/'/g, "\\'")}'`);
+      argLines.push(`children = ${JSON.stringify(el.text || '')}`);
     } else {
       propLines.push(`  children?: React.ReactNode;`);
       argLines.push(`children`);
@@ -1195,12 +1195,12 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         if (groupAL) {
           const sizing = child.alSizing || 'fixed';
           const flexProp = sizing === 'fill' ? `flex: '1', minWidth: 0` : '';
-          cStyle = `{{ width: ${sizing === 'fill' ? "'100%'" : child.width}, height: ${child.height}, background: '${fillCSS(child)}', boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''}${flexProp ? `, ${flexProp}` : ''} }}`;
+          cStyle = `{{ width: ${sizing === 'fill' ? "'100%'" : child.width}, height: ${child.height}, background: ${JSON.stringify(fillCSS(child))}, boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''}${flexProp ? `, ${flexProp}` : ''} }}`;
         } else {
-          cStyle = `{{ position: 'absolute', left: ${child.x}, top: ${child.y}, width: ${child.width}, height: ${child.height}, background: '${fillCSS(child)}', boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''} }}`;
+          cStyle = `{{ position: 'absolute', left: ${child.x}, top: ${child.y}, width: ${child.width}, height: ${child.height}, background: ${JSON.stringify(fillCSS(child))}, boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''} }}`;
         }
-        if (ctag === 'img') return `      <img style={${cStyle}} src="${child.src || ''}" alt="${child.label || ''}" />`;
-        return `      <${ctag} style={${cStyle}}>${child.text || ''}</${ctag}>`;
+        if (ctag === 'img') return `      <img style=${cStyle} src={${JSON.stringify(child.src || '')}} alt={${JSON.stringify(child.label || '')}} />`;
+        return `      <${ctag} style=${cStyle}>{${JSON.stringify(child.text || '')}}</${ctag}>`;
       }).join('\n');
       jsxContent = childLines;
     } else {
@@ -1282,7 +1282,8 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     const imgStyleBlock = el.type === 'image'
       ? `\n    img: {\n      width: '100%',\n      height: '100%',\n      objectFit: 'cover',\n      display: 'block',\n    },` : '';
 
-    const ariaAttr = opts.a11y ? `\n      aria-label={alt || '${el.label}'}` : '';
+    const ariaAttr = opts.a11y
+      ? `\n      aria-label={${el.type === 'image' ? 'alt || ' : ''}${JSON.stringify(el.label || '')}}` : '';
 
     // ── Interaction / link codegen ──
     const _lp = _generateReactLinkProps(el);

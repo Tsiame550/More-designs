@@ -365,11 +365,17 @@ const Pages = (/** Initialize the pages module in its private scope. */ function
   }
 
   /** Delete page. */
-  function _deletePage(id) {
+  async function _deletePage(id) {
     if (State.getPages().length <= 1) {
       if (window.UI) UI.showToast('Cannot delete the only page');
       return;
     }
+    const page = State.getPages().find(candidate => candidate.id === id);
+    if (!page) return;
+    const message = 'Delete page "' + page.name + '"? You can undo this from the remaining page.';
+    const confirmed = typeof MoreDialog !== 'undefined'
+      ? await MoreDialog.confirm(message) : window.confirm(message);
+    if (!confirmed) return;
     const deleted = State.deletePage(id);
     if (!deleted) return;
     _syncFrameDimensions();

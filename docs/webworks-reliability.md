@@ -1,0 +1,25 @@
+# Webworks reliability repairs
+
+## Recovery saves and status
+
+Local recovery writes now run through a serialized queue. A write acknowledges only the edit generation it captured. Edits arriving during a write trigger another pass; an old-file or old-account completion cannot mark the newly opened work saved. IndexedDB or the localStorage fallback must accept the document before it is acknowledged. Failure of both leaves work dirty and displays a recovery warning.
+
+The UI no longer changes to Synced on a fixed 600 ms timer. The cloud client owns cloud status, including pending, offline and conflicts. Completing a browser backup cannot replace those statuses. Local-only saves display Local after successful storage.
+
+## Page operations
+
+Clipboard insertion and page duplication share one layer-tree cloning function. It allocates nested IDs and remaps forms, component references, slots, variants, and interactions before insertion. A copied page starts with fresh history. Self-navigation links on the copy point at the copied page; links to other pages retain their destinations.
+
+Page deletion asks for confirmation. After deletion, Undo on the surviving page restores the removed page at its original position; Redo removes it again. Restoring a page preserves its layer data and existing page history. This is session undo, not a permanent trash archive. Deleting the only page remains blocked.
+
+## React exports and preview messages
+
+React exports serialize copy, image defaults and labels as JavaScript string literals. Multiline text, quotes, backslashes and JSX-looking copy remain text. Non-image components no longer reference an undeclared alt variable. Group children use valid JSX styles and escaped content.
+
+The preview bridge accepts messages only from the current preview iframe. Sandboxed srcdoc has an opaque origin, so the source WindowProxy is checked rather than expecting the editor's origin. Requests to open a URL also pass through the existing link-protocol validator.
+
+## Verification
+
+`npm run test:webworks-reliability` covers controlled storage races and failures, account/file changes, page duplication and deletion, TSX parsing, preview message trust, and browser confirmation/undo/export workflows. Existing clipboard, component, history, cloud-save recovery, image-autosave and responsive appearance checks cover nearby behavior.
+
+These are focused repairs and shared-logic cleanup. They do not claim parity between HTML and framework exports or a repository-wide module rewrite.

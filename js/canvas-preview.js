@@ -862,10 +862,16 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
   /** Initialize bridge listener. */
   function _initBridgeListener() {
     window.addEventListener('message', /** Handle message for window; run _updateBpBadge and window.open. */ function(e) {
+      // Sandboxed srcdoc has an opaque origin; trust its WindowProxy, not an origin string.
+      if (!_iframe || e.source !== _iframe.contentWindow) return;
       if (!e.data || typeof e.data !== 'object') return;
       var d = e.data;
       if (d.type === 'lcr:resize')     { _updateBpBadge(d.width); return; }
-      if (d.type === 'lcr:open-url')   { window.open(d.url, '_blank', 'noopener'); return; }
+      if (d.type === 'lcr:open-url') {
+        const url = typeof CodeGen !== 'undefined' && CodeGen.safeLinkHref ? CodeGen.safeLinkHref(d.url) : null;
+        if (url) window.open(url, '_blank', 'noopener');
+        return;
+      }
       if (d.type === 'lcr:navigate-slug' && d.slug) {
         if (typeof TemplateNav !== 'undefined' && TemplateNav.navigateToSlug) {
           TemplateNav.navigateToSlug(d.slug);

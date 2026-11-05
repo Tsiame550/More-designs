@@ -38,6 +38,44 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_RELIABILITY_ONLY) {
+      const fixture = await page.evaluate(function createPageFixture() {
+        const original = State.getActivePageId();
+        const target = State.addElement({type:'rect',label:'Target',x:200,y:100,width:100,height:100});
+        State.addProtoLink({sourceId:State.getLayerOrder()[0],action:'scroll',scrollTargetId:target.id});
+        const copy = State.duplicatePage(original);
+        State.switchPage(copy.id); Canvas.renderAll();
+        return {original,copy:copy.id,first:copy.layerOrder[0],target:copy.layerOrder[1]};
+      });
+      assert.equal(await page.evaluate(() => State.undo()), false);
+      assert.equal(await page.evaluate(id => State.getProtoLinksFrom(id)[0].scrollTargetId, fixture.first), fixture.target);
+      await page.evaluate(id => { window.deletion = Pages.deletePage(id); }, fixture.original);
+      const dialog = page.getByRole('alertdialog');
+      await dialog.waitFor();
+      await dialog.getByRole('button', {name:'Cancel',exact:true}).click();
+      assert.equal(await page.evaluate(id => State.getPages().some(p=>p.id===id),fixture.original),true);
+      await page.evaluate(id => { window.deletion = Pages.deletePage(id); }, fixture.original);
+      await dialog.waitFor();
+      await dialog.locator('.more-dialog-btn-primary').click();
+      await page.evaluate(() => window.deletion);
+      assert.equal(await page.evaluate(id => State.getPages().some(p=>p.id===id),fixture.original),false);
+      assert.equal(await page.evaluate(() => State.undo()),true);
+      assert.equal(await page.evaluate(id => State.getPages().some(p=>p.id===id),fixture.original),true);
+      assert.equal(await page.evaluate(() => State.redo()),true);
+      await page.evaluate(id => window.postMessage({type:'lcr:navigate-page',pageId:id},'*'),fixture.original);
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => State.getActivePageId()),fixture.copy);
+      const output = await page.evaluate(function exportQuotedCopy() {
+        State.clearCanvasSilent();
+        State.addElement({type:'text',label:'Quoted heading',text:'First line\nSecond "quoted" line <>{value}',x:0,y:0,width:300,height:100});
+        return CodeGen.generatePage('react');
+      });
+      require('@babel/parser').parse(output,{sourceType:'module',plugins:['typescript','jsx']});
+      assert.equal(output.includes('aria-label={alt'),false);
+      assert.deepEqual(errors,[]);
+      console.log('Browser reliability: page-copy links/fresh history, deletion confirmation/cancellation/undo/redo, foreign preview messages and real TSX exports passed');
+      return;
+    }
     if(process.env.WEBWORKS_APPEARANCE_ONLY){
       const setup=await page.evaluate(/** Give a headline and leaf label tablet-only copy and appearance overrides. */ id=>{CanvasFeatures.setAutoFit(false);State.updateElementSilent(id,{text:'Base & clear',fontFamily:'Arial',fontSize:20,fontWeight:400,textColor:'#111827',opacity:100,textWrap:false,width:300,height:140,responsive:{tablet:{text:'Tablet <script>window.bad=1</script>',fontWeight:700,fontSize:24,textColor:'#123456',opacity:35,textWrap:true}}});const label=State.addElement({type:'rect',label:'Offer label',text:'Buy & save',x:80,y:360,width:240,height:80,fontSize:18,fontWeight:600,textColor:'#222222',fill:'#eeeeee'});State.updateElementSilent(label.id,{responsive:{tablet:{text:'Tablet offer',fontSize:15,fontWeight:400,textColor:'#225566',opacity:55,fill:'#ffcc00'}}});Canvas.renderAll();return {label:label.id,html:CodeGen.generatePage('html'),single:CodeGen.getRaw('html',id)};},id);
       const staticContext=await browser.newContext({javaScriptEnabled:false}),preview=await staticContext.newPage();await preview.setContent(setup.html);

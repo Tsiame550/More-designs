@@ -1159,38 +1159,57 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
     _mirrorAutosaveToLocalStorage(key, doc);
   }
 
-  /** Compute auto save. */
-  async function _autoSave() {
-    if (!_restoreSettled) return;
-    // Yield so pointer/keyboard handlers run before capture/clone work.
-    await new Promise(/** Connect completion and rejection for the auto save promise. */ function (resolve) { setTimeout(resolve, 0); });
+  let _localSavePromise = null;
+  let _localSaveRequested = false;
+
+  /** Serialize recovery writes so a slower old write cannot replace a newer document. */
+  function _autoSave() {
+    if (!_restoreSettled) return Promise.resolve();
+    _localSaveRequested = true;
+    if (_localSavePromise) return _localSavePromise;
+    _localSavePromise = (async function drainRecoveryWrites() {
+      while (_localSaveRequested) {
+        _localSaveRequested = false;
+        await _persistRecovery();
+      }
+    })().finally(function releaseRecoveryQueue() { _localSavePromise = null; });
+    return _localSavePromise;
+  }
+
+  /** Persist one captured revision and only acknowledge that revision after durable storage. */
+  async function _persistRecovery() {
+    await new Promise(function yieldBeforeCapture(resolve) { setTimeout(resolve, 0); });
     try {
+      const key = _autosaveKey();
+      const generation = State.getEditGeneration?.();
       const doc = _buildAutosaveDoc();
       if (!doc) return;
-      const key = _autosaveKey();
-
-      // Store the object in IndexedDB — skips main-thread JSON.stringify of base64 images.
+      let indexed = false;
       if (typeof LocalStore !== 'undefined' && LocalStore.set) {
-        await LocalStore.set(key, doc);
-      }
-
-      // localStorage mirror only for small docs (stringify is expensive).
-      _mirrorAutosaveToLocalStorage(key, doc);
-
-      _autosaveRecord = doc;
-      State.markSaved();
-    } catch (e) {
-      console.warn('[more] Auto-save failed:', e);
-      try {
-        const doc = _buildAutosaveDoc();
-        if (doc && _mirrorAutosaveToLocalStorage(_autosaveKey(), doc)) {
-          _autosaveRecord = doc;
-          State.markSaved();
-          return;
+        try {
+          await LocalStore.set(key, doc);
+          indexed = true;
+        } catch (error) {
+          console.warn('[more] IndexedDB recovery failed; trying browser mirror:', error);
         }
-      } catch (_) {}
-      showToast('Autosave failed — export your work to avoid losing it', 6000);
-      setSyncState('error');
+      }
+      const mirrored = _mirrorAutosaveToLocalStorage(key, doc);
+      if (!indexed && !mirrored) throw new Error('No recovery storage accepted this document');
+
+      // Navigation or account changes invalidate acknowledgement, not the captured backup.
+      if (key !== _autosaveKey() || doc.cloudFileId !== _currentCloudFileId()) return;
+      _autosaveRecord = doc;
+      if (generation != null && generation !== State.getEditGeneration()) {
+        _localSaveRequested = true;
+        return;
+      }
+      State.markSaved();
+      // The cloud client owns cloud/conflict/offline status; a local backup cannot override it.
+      if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('local');
+    } catch (error) {
+      console.warn('[more] Recovery save failed:', error);
+      showToast('Autosave failed. Export your work to avoid losing it.', 6000);
+      if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('error');
     }
   }
 
@@ -1818,8 +1837,7 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
 
     State.on('isDirty', /** Handle isDirty for State; run setSyncState and setTimeout. */ dirty => {
       if (dirty) {
-        setSyncState('syncing');
-        setTimeout(/** Defer setSyncState until this scheduled callback. */ () => setSyncState('synced'), 600);
+        if (typeof API === 'undefined' || !API.cloudSave?._enabled) setSyncState('pending');
         _scheduleSave();
       }
     });
