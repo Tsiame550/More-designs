@@ -175,20 +175,27 @@
         <button class="icon-action-btn" id="btn-close-settings" style="display:none"><i data-lucide="x"></i></button>
       </div>
 
-      <div class="settings-nav-section">ACCOUNT</div>
+      <label class="settings-search-label" for="settings-search">Find a setting</label>
+      <input id="settings-search" type="search" placeholder="Search settings" autocomplete="off" />
+      <details class="settings-category" open>
+        <summary>Account</summary>
       <button class="settings-nav-item active" data-panel="profile"><i data-lucide="user"></i>Profile</button>
       <button class="settings-nav-item" type="button" onclick="window.location.href='billing.html'"><i data-lucide="credit-card"></i>Billing</button>
       <button class="settings-nav-item" data-panel="login"><i data-lucide="log-in"></i>Login &amp; Security</button>
       <button class="settings-nav-item" data-panel="awards"><i data-lucide="trophy"></i>Awards</button>
 
-      <div class="settings-nav-section">WORKSPACE</div>
+      </details>
+      <details class="settings-category">
+        <summary>Workspace</summary>
       <button class="settings-nav-item" data-panel="backgrounds"><i data-lucide="image"></i>Backgrounds</button>
       <button class="settings-nav-item" data-panel="library"><i data-lucide="book-open"></i>Library</button>
       <button class="settings-nav-item" data-panel="snapgrid"><i data-lucide="grid-3x3"></i>Snap &amp; Grid</button>
       <button class="settings-nav-item" data-panel="autosave"><i data-lucide="save"></i>Auto-save</button>
       <button class="settings-nav-item" data-panel="units"><i data-lucide="ruler"></i>Units &amp; Scale</button>
 
-      <div class="settings-nav-section">EDITOR</div>
+      </details>
+      <details class="settings-category">
+        <summary>Editor</summary>
       <button class="settings-nav-item" data-panel="appearance"><i data-lucide="sun"></i>Appearance</button>
       <button class="settings-nav-item" data-panel="fonts"><i data-lucide="type"></i>Fonts</button>
       <button class="settings-nav-item" data-panel="cursors"><i data-lucide="mouse-pointer-2"></i>Cursors</button>
@@ -199,19 +206,25 @@
       <button class="settings-nav-item" data-panel="panels"><i data-lucide="panel-left"></i>Panels</button>
       <button class="settings-nav-item" data-panel="tooltips"><i data-lucide="info"></i>Tooltips</button>
 
-      <div class="settings-nav-section">CODE</div>
+      </details>
+      <details class="settings-category">
+        <summary>Code and export</summary>
       <button class="settings-nav-item" data-panel="codegen"><i data-lucide="code-2"></i>Code Generation</button>
       <button class="settings-nav-item" data-panel="codeformat"><i data-lucide="file-code"></i>Code Formatting</button>
       <button class="settings-nav-item" data-panel="export"><i data-lucide="download"></i>Export Defaults</button>
       <button class="settings-nav-item" data-panel="plugins"><i data-lucide="plug"></i>Plugins</button>
 
-      <div class="settings-nav-section">COLLABORATION</div>
+      </details>
+      <details class="settings-category">
+        <summary>Collaboration</summary>
       <button class="settings-nav-item" data-panel="sharing"><i data-lucide="share-2"></i>Sharing</button>
       <button class="settings-nav-item" data-panel="notifications"><i data-lucide="bell"></i>Notifications</button>
       <button class="settings-nav-item" data-panel="presence"><i data-lucide="users"></i>Presence</button>
       <button class="settings-nav-item" data-panel="comments"><i data-lucide="message-circle"></i>Comments</button>
 
-      <div class="settings-nav-section">SYSTEM</div>
+      </details>
+      <details class="settings-category">
+        <summary>System</summary>
       <button class="settings-nav-item" data-panel="performance"><i data-lucide="cpu"></i>Performance</button>
       <button class="settings-nav-item" data-panel="accessibility"><i data-lucide="accessibility"></i>Accessibility</button>
       <button class="settings-nav-item" data-panel="language"><i data-lucide="globe"></i>Language</button>
@@ -220,7 +233,9 @@
       <button class="settings-nav-item" data-panel="privacy"><i data-lucide="shield"></i>Privacy</button>
       <button class="settings-nav-item" data-panel="about"><i data-lucide="info"></i>About</button>
 
-      <div class="settings-nav-section">DEPLOY</div>
+      </details>
+      <details class="settings-category">
+        <summary>Deployment</summary>
       <button class="settings-nav-item" data-panel="deploy-overview"><i data-lucide="rocket"></i>Overview</button>
       <button class="settings-nav-item" data-panel="deploy-vercel"><i data-lucide="triangle"></i>Vercel</button>
       <button class="settings-nav-item" data-panel="deploy-netlify"><i data-lucide="cloud"></i>Netlify</button>
@@ -228,6 +243,7 @@
       <button class="settings-nav-item" data-panel="deploy-cloudflare"><i data-lucide="shield-check"></i>Cloudflare</button>
       <button class="settings-nav-item" data-panel="deploy-custom"><i data-lucide="server"></i>Custom / FTP</button>
       <button class="settings-nav-item" data-panel="deploy-history"><i data-lucide="history"></i>Deploy History</button>
+      </details>
       <div class="settings-nav-section" id="admin-nav-section" style="display:none">ADMIN</div>
       <button class="settings-nav-item" data-panel="announcements" id="admin-nav-announcements" style="display:none"><i data-lucide="megaphone"></i>Announcements</button>
 
@@ -1419,6 +1435,7 @@ more.notify('Created: ' + rect.id);"></textarea>
 <script src="/js/account-pages.js"></script>
 <script src="/js/i18n.js"></script>
 <script src="/js/settings.js"></script>
+<script src="/js/settings-navigation.js"></script>
 <script src="/js/deploy.js"></script>
 
 <!-- Plugin system: needs State as a minimal stub, then the real plugins.js -->

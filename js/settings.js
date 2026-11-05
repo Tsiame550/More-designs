@@ -407,6 +407,10 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     const panel  = document.getElementById(`panel-${id}`);
     if (navBtn) navBtn.classList.add('active');
     if (panel)  panel.classList.add('active');
+    // Reveal deep-linked settings inside the compact standalone navigation.
+    const category = navBtn?.closest('.settings-category');
+    if (category) category.open = true;
+    if (content) content.scrollTop = 0;
   }
 
   // ── Populate all fields from _prefs ────────────────────────────────────────
