@@ -2,7 +2,7 @@
 
 ## Create and edit a website
 
-Open **Files**. Enter a relative path, then choose **New page**, **New file**, or **Folder**. Examples:
+Open **Files**. Use **Filter files** to find paths by name; matching files keep their parent folders visible. Click a folder to collapse or expand it. Filtering temporarily reveals matches without changing the collapsed state or file contents. Enter a relative path, then choose **New page**, **New file**, or **Folder**. Examples:
 
 - `about.html` — another page
 - `pages/contact.html` — a page in a folder

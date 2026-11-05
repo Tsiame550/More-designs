@@ -497,6 +497,8 @@
     document.getElementById('btn-files').setAttribute('aria-expanded', String(open));
   }
 
+  const collapsedProjectFolders = new Set();
+
   /**
    * Rebuild the explorer from explicit and implied folders plus project files. Bind each entry to selecting a
    * folder or opening its editor.
@@ -505,16 +507,24 @@
     const tree = document.getElementById('project-tree'); if (!tree) return;
     tree.replaceChildren();
     const entries = CodebridgeProject.entries(doc), folders = CodebridgeProject.directories(doc);
-    [...new Set([...folders,...Object.keys(entries)])].sort().forEach(/** Update button.type, button.dataset.path, button.className from sort. */ name => {
+    const query=document.getElementById('project-filter').value.trim().toLowerCase();
+    const paths=[...new Set([...folders,...Object.keys(entries)])].sort();
+    const matches=paths.filter(/** Match literal path text without interpreting a search expression. */ name=>name.toLowerCase().includes(query));
+    const visible=paths.filter(/** Show matching paths and parents, or hide descendants of collapsed folders. */ name=>query
+      ? matches.some(/** Retain the ancestors that explain a matching file's location. */ match=>match===name||match.startsWith(name+'/'))
+      : ![...collapsedProjectFolders].some(/** Hide only descendants, leaving the folder itself accessible. */ folder=>name.startsWith(folder+'/')));
+    if(!visible.length){const empty=document.createElement('p');empty.textContent='No matching files.';tree.appendChild(empty);}
+    visible.forEach(/** Update button.type, button.dataset.path, button.className from sort. */ name => {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.path = name;
       button.className = 'project-file' + (selectedPath === name ? ' is-active' : '');
       button.style.paddingLeft = (8 + name.split('/').length * 9) + 'px';
-      button.textContent = (folders.has(name) ? '▸ ' : '') + name.split('/').pop(); button.title = name;
+      button.textContent = (folders.has(name) ? (!query&&collapsedProjectFolders.has(name)?'▸ ':'▾ ') : '') + name.split('/').pop(); button.title = name;
       button.setAttribute('aria-label', (folders.has(name) ? 'Folder ' : 'Open ') + name);
+      if(folders.has(name))button.setAttribute('aria-expanded',String(!!query||!collapsedProjectFolders.has(name)));
       button.addEventListener('click', /** Handle click for button; run document.getElementById and setActive. */ () => {
         selectedPath = name; document.getElementById('project-path').value = name;
         if (!folders.has(name)) setActive(fileKey(name));
-        else renderProjectTree();
+        else {if(collapsedProjectFolders.has(name))collapsedProjectFolders.delete(name);else collapsedProjectFolders.add(name);renderProjectTree();}
       }); tree.appendChild(button);
     });
   }
@@ -616,6 +626,7 @@
     });
     selectedPath=name;projectChanged();if(kind!=='folder')setActive('file:'+name);
   })));
+  document.getElementById('project-filter').addEventListener('input',/** Filter the explorer without changing editors or project contents. */ ()=>renderProjectTree());
   document.getElementById('project-duplicate').addEventListener('click',/** Duplicate the selected subtree as one reversible file action. */ ()=>projectAction(/** Validate the requested destination before copying or refreshing editors. */ ()=>{
     const destination=CodebridgeProject.path(document.getElementById('project-path').value.trim());
     fileHistory.perform(doc,{kind:'create',path:destination},/** Capture creation history only after the copy succeeds. */ ()=>CodebridgeProject.duplicate(doc,selectedPath,destination));
