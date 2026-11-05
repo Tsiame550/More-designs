@@ -70,3 +70,9 @@ This is a one-time fit with one undo step, rather than a permanent automatic-hei
 Open **Project tools → Align layers** for a vertical text list of alignment and distribution actions. **Automatic** aligns one layer to the artboard and multiple layers to the selection bounds. Choose **Artboard** to align a multi-selection against page edges/centers, or **Selection** to align within the selected bounds. Distribution needs three editable layers and equalizes visual gaps.
 
 Commands use the current device's resolved positions, sizes and rotated bounds. They change only the chosen x/y axis on that device, preserve locked/nested selections, and create one undo step only when a move occurs. Desktop base geometry and other device overrides remain intact when editing tablet/mobile.
+
+### Keep working after undo and redo
+
+Canvas history now restores the relevant top-level selection, including multi-selection and the primary layer. Undoing grouping or deletion can reselect the restored layers; redo restores the resulting selection. Selection IDs that are absent or temporary group-editing proxies are discarded. Older snapshots retain the current valid selection. This metadata belongs to editor history and does not appear in exported HTML.
+
+Escape closes an open Webworks tools dropdown without clearing the layer selection. With no menu open, Escape keeps its normal canvas deselection behavior. Dialog keyboard handling remains independent.

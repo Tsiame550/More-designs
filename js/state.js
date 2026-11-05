@@ -278,11 +278,15 @@ const State = (/** Initialize the state module in its private scope. */ function
     const layerOrder = _state.layerOrder.slice();
     const htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
     const rawPageHtml = _state.rawPageHtml ?? null;
+    const ids=[...new Set(_state.selectedElementIds||[])].filter(/** Do not restore temporary promoted children after exiting group editing. */ id=>_state.elements[id]&&!_state.elements[id]._groupChild);
+    if(!ids.length&&_state._activeGroupId&&_state.elements[_state._activeGroupId])ids.push(_state._activeGroupId);
+    const selection={ids,primary:ids.includes(_state.selectedElementId)?_state.selectedElementId:ids.at(-1)||null};
     const protoLinks=opts.includeProtoLinks?_cloneForHistory(_state.protoLinks):undefined;
     const textStyles=opts.includeTextStyles?_cloneForHistory(_state.textStyles):undefined;
-    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0);
+    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0)+JSON.stringify(selection).length;
     return {
       kind: 'canvas',
+      selection,
       ...(opts.includeTextStyles ? {textStyles} : {}),
       ...(opts.includeProtoLinks ? {protoLinks} : {}),
       elements,
@@ -296,6 +300,16 @@ const State = (/** Initialize the state module in its private scope. */ function
       framePreset: _state.framePreset,
       _bytes: bytes,
     };
+  }
+
+  /** Restore history selection after document fields and synchronous listeners have been applied.
+   * Legacy snapshots retain the current valid selection; missing and promoted IDs are discarded.
+   */
+  function _restoreHistorySelection(snap){
+    const saved=snap.selection,ids=Array.isArray(saved?.ids)?saved.ids:Array.isArray(snap.selectedElementIds)?snap.selectedElementIds:_state.selectedElementIds||[];
+    _state.selectedElementIds=[...new Set(ids)].filter(/** Keep selection attached only to real restored top-level layers. */ id=>_state.elements[id]&&!_state.elements[id]._groupChild);
+    const primary=saved? saved.primary:('selectedElementId' in snap?snap.selectedElementId:_state.selectedElementId);
+    _state.selectedElementId=_state.selectedElementIds.includes(primary)?primary:_state.selectedElementIds.at(-1)||null;
   }
 
   let _dirtyTimer = null;
@@ -1242,10 +1256,7 @@ const State = (/** Initialize the state module in its private scope. */ function
       }
 
       _applySnapshotFields(snap);
-      _state.selectedElementIds = (_state.selectedElementIds || []).filter(/** Exclude. */ id => !!_state.elements[id]);
-      if (!_state.elements[_state.selectedElementId]) {
-        _state.selectedElementId = _state.selectedElementIds[0] || null;
-      }
+      _restoreHistorySelection(snap);
       _notify('elements');
       _notify('layerOrder');
       _notify('selectedElementId');
@@ -1287,10 +1298,7 @@ const State = (/** Initialize the state module in its private scope. */ function
       }
 
       _applySnapshotFields(snap);
-      _state.selectedElementIds = (_state.selectedElementIds || []).filter(/** Exclude. */ id => !!_state.elements[id]);
-      if (!_state.elements[_state.selectedElementId]) {
-        _state.selectedElementId = _state.selectedElementIds[0] || null;
-      }
+      _restoreHistorySelection(snap);
       _notify('elements');
       _notify('layerOrder');
       _notify('selectedElementId');

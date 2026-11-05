@@ -240,10 +240,11 @@
     document.addEventListener('click', /** Handle click for document; run document.querySelectorAll. */ event => {
       document.querySelectorAll('.ww-disclosure[open]').forEach(/** Update menu.open from document.querySelectorAll. */ menu => { if (!menu.contains(event.target)) menu.open = false; });
     });
-    document.addEventListener('keydown', /** Handle keydown for document; run document.querySelector and menu.querySelector.focus. */ event => {
-      if (event.key !== 'Escape') return;
-      const menu = document.querySelector('.ww-disclosure[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
-    });
+    document.addEventListener('keydown', /** Consume menu dismissal before canvas shortcuts can clear the user's selection. */ event => {
+      if(event.key!=='Escape'||event.target.closest?.('[role="dialog"],[role="alertdialog"],dialog'))return;
+      const menu=document.querySelector('.ww-disclosure[open]');if(!menu)return;
+      event.preventDefault();event.stopImmediatePropagation();menu.open=false;menu.querySelector('summary').focus();
+    },true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

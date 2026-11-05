@@ -93,6 +93,7 @@
     "test:codebridge": "node scripts/test-codebridge.js",
     "test:writer": "node scripts/test-writer-document.js && node scripts/test-writer-engine.js",
     "test:brand-kits": "node scripts/test-brand-kits-ui.js",
+    "test:history-selection": "node scripts/test-history-selection.js && WEBWORKS_HISTORY_ONLY=1 node scripts/test-webworks-shell.js",
     "test:history-perf": "node scripts/test-history-perf.js",
     "test:sel-chrome": "node scripts/test-sel-chrome.js",
     "test:cloud-save": "node scripts/test-cloud-save-recovery.js",
