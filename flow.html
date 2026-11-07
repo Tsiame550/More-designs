@@ -63,11 +63,28 @@ svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:no
 input[type=file]{display:none}
 @media(max-width:1080px){.layout{grid-template-columns:190px minmax(320px,1fr) 280px}.header-actions .optional{display:none}}
 @media(max-width:760px){.layout{grid-template-columns:60px minmax(300px,1fr)}aside.right{position:absolute;right:0;top:60px;bottom:0;width:280px;z-index:5;box-shadow:-8px 0 26px #0001}.left-head,.palette strong,.palette small,.helper,h2{display:none}.palette-wrap{padding:12px 6px}.palette{justify-content:center;padding:8px}.product{margin-right:8px}header .name{min-width:60px}.header-actions{gap:0}}
+
+.brand{display:inline-flex;align-items:center;justify-content:center;height:34px;min-width:38px;max-width:90px;padding:0 18px 0 0}
+.brand-logo{width:37px;height:32px;display:block;object-fit:contain}
+.account-wrap{position:relative;margin-left:14px;padding-left:14px;border-left:1px solid var(--line)}
+.account-button{display:flex;align-items:center;gap:8px;padding:4px;border:0;border-radius:7px;background:transparent;color:#7c848c}
+.account-button:hover,.account-button[aria-expanded="true"]{background:#f3f4f5}
+.avatar{width:30px;height:30px;border-radius:50%;background:#272b30;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:650;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.account-caret{width:13px;height:13px}
+.account-menu{position:absolute;right:0;top:calc(100% + 10px);width:224px;background:#fff;border:1px solid #e8eaed;box-shadow:0 12px 35px #1e28321b;border-radius:9px;z-index:50;padding:6px}
+.account-menu[hidden]{display:none}
+.account-head{padding:12px 11px 13px;border-bottom:1px solid var(--line);margin-bottom:6px;display:flex;flex-direction:column;gap:4px}
+.account-name{font-size:12px;color:#252a30;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-email{font-size:10.5px;color:#8b939b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu a{display:block;color:#505862;text-decoration:none;padding:10px 11px;font-size:11.5px;font-weight:550;border-radius:6px}
+.account-menu a:hover{background:#f3f4f5}
+@media(max-width:900px){.account-wrap{margin-left:8px;padding-left:8px}.account-caret{display:none}}
 </style>
 </head>
 <body>
 <header>
-<a class="brand" href="/dashboard.html" title="Back to MORE">more</a>
+<a class="brand" href="/dashboard.html" title="Back to MORE dashboard"><img class="brand-logo" src="/img/more-logo.svg?v=cube-1" alt="MORE"></a>
 <span class="product"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3" width="6" height="6" rx="1.3"/><rect x="15.5" y="15" width="6" height="6" rx="1.3"/><path d="M8.5 6h5a5 5 0 0 1 5 5v4"/></svg> Flow</span>
 <input class="name" id="flowName" aria-label="Workflow name" value="Untitled workflow">
 <div class="header-actions">
@@ -78,6 +95,13 @@ input[type=file]{display:none}
 <button class="btn" id="saveFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3zM7 3v7h10V3M7 21v-8h10v8"/></svg> Save</button>
 <span class="header-divider"></span>
 <button class="btn primary" id="runFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Run workflow</button>
+</div>
+<div class="account-wrap">
+  <button class="account-button" id="accountButton" type="button" aria-label="Account menu" aria-expanded="false" aria-controls="accountMenu"><span class="avatar" id="profileAvatar">?</span><svg class="ico account-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+  <div class="account-menu" id="accountMenu" hidden>
+    <div class="account-head"><span class="account-name" id="profileName">Account</span><span class="account-email" id="profileEmail"></span></div>
+    <a href="/dashboard.html">Dashboard</a><a href="/settings.html?panel=profile">Profile settings</a><a href="/settings.html">Settings</a>
+  </div>
 </div>
 <input type="file" id="filePicker" accept=".json,application/json">
 </header>
@@ -103,6 +127,7 @@ input[type=file]{display:none}
 </aside>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<script src="/js/more-api-base.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script>
 (function(){
@@ -166,6 +191,43 @@ $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;
 $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
 $('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
+})();
+</script>
+<script>
+(function(){
+  'use strict';
+  const button=document.getElementById('accountButton');
+  const menu=document.getElementById('accountMenu');
+  const avatar=document.getElementById('profileAvatar');
+  function close(){menu.hidden=true;button.setAttribute('aria-expanded','false')}
+  button.addEventListener('click',function(e){e.stopPropagation();const open=menu.hidden;menu.hidden=!open;button.setAttribute('aria-expanded',String(open))});
+  document.addEventListener('click',function(e){if(!e.target.closest('.account-wrap'))close()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  async function loadProfile(){
+    let token;try{token=localStorage.getItem('more_api_token')}catch(_){}
+    if(!token){document.getElementById('profileName').textContent='Not signed in';document.getElementById('profileEmail').textContent='Sign in to MORE to view account details';return}
+    try {
+      const base=window.MORE_API_BASE||location.origin;
+      const response=await fetch(new URL('/auth/me',base).href,{headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)throw new Error('Session unavailable');
+      const payload=await response.json();
+      const user=payload.user;
+      if(!user||typeof user!=='object')throw new Error('Missing account');
+      const name=String(user.name||user.email||'Account');
+      document.getElementById('profileName').textContent=name;
+      document.getElementById('profileEmail').textContent=String(user.email||'');
+      avatar.textContent=name[0].toUpperCase();
+      if(typeof user.avatar_url==='string'&&user.avatar_url){
+        const img=document.createElement('img');
+        img.alt='';
+        img.referrerPolicy='no-referrer';
+        img.addEventListener('error',()=>img.remove());
+        img.src=user.avatar_url;
+        avatar.appendChild(img);
+      }
+    }catch(_){document.getElementById('profileName').textContent='Account unavailable';document.getElementById('profileEmail').textContent='Open the dashboard to check your session'}
+  }
+  loadProfile();
 })();
 </script>
 </body>
