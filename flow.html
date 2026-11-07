@@ -350,6 +350,14 @@ input[type=file]{display:none}
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script src="/js/more-api-base.js"></script>
+<dialog id="integrationCatalog" class="integration-dialog" aria-labelledby="integrationTitle">
+<div class="integration-shell">
+  <div class="integration-header"><div><div class="integration-kicker">MORE FLOW / CONNECTIONS</div><h2 id="integrationTitle">Integrations</h2><p>Connect services or configure an approved API endpoint.</p></div><button id="closeIntegrationCatalog" type="button" class="btn">Close</button></div>
+  <div class="integration-controls"><input id="integrationSearch" type="search" autocomplete="off" placeholder="Search integrations" aria-label="Search integrations"><select id="integrationFilter" aria-label="Filter integrations"><option value="all">All services</option><option value="native">Native integration</option><option value="api">API setup</option></select></div>
+  <div class="integration-body"><div id="integrationResults" class="integration-results" aria-live="polite"></div><section id="integrationDetails" class="integration-details" aria-label="Integration instructions"><p>Select a service to see the available actions and setup requirements.</p></section></div>
+  <div class="integration-footer">An API setup is not a native integration. It requires a permitted destination hostname and a credential issued by the provider.</div>
+</div>
+</dialog>
 <script src="/js/flow-engine.js"></script>
 <script>
 (function(){
@@ -751,14 +759,7 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
   loadProfile();
 })();
 </script>
-<dialog id="integrationCatalog" class="integration-dialog" aria-labelledby="integrationTitle">
-<div class="integration-shell">
-  <div class="integration-header"><div><div class="integration-kicker">MORE FLOW / CONNECTIONS</div><h2 id="integrationTitle">Integrations</h2><p>Connect services or configure an approved API endpoint.</p></div><button id="closeIntegrationCatalog" type="button" class="btn">Close</button></div>
-  <div class="integration-controls"><input id="integrationSearch" type="search" autocomplete="off" placeholder="Search integrations" aria-label="Search integrations"><select id="integrationFilter" aria-label="Filter integrations"><option value="all">All services</option><option value="native">Native integration</option><option value="api">API setup</option></select></div>
-  <div class="integration-body"><div id="integrationResults" class="integration-results" aria-live="polite"></div><section id="integrationDetails" class="integration-details" aria-label="Integration instructions"><p>Select a service to see the available actions and setup requirements.</p></section></div>
-  <div class="integration-footer">An API setup is not a native integration. It requires a permitted destination hostname and a credential issued by the provider.</div>
-</div>
-</dialog>
+
 <dialog id="runHistoryDialog" class="run-history-dialog" aria-labelledby="runHistoryTitle">
 <div class="run-history-shell">
   <div class="run-history-header">
