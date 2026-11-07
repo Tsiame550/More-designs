@@ -14,6 +14,7 @@ require('dotenv').config();
 const db = require('./lib/db');
 const jobs = require('./lib/jobs');
 const { runHandler } = require('./jobs/handlers');
+const flowAutomations = require('./lib/flowAutomations');
 
 const POLL_MS = parseInt(process.env.JOBS_POLL_MS || '1500', 10);
 const CONCURRENCY = Math.max(1, parseInt(process.env.JOBS_CONCURRENCY || '1', 10));
@@ -53,7 +54,13 @@ async function main() {
     process.exit(1);
   }
   await db.init();
+  await flowAutomations.init();
   console.log(`[worker] ready id=${WORKER_ID} concurrency=${CONCURRENCY} poll=${POLL_MS}ms`);
+
+  const scheduler = setInterval(() => {
+    flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
+  }, 15000);
+  flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
 
   const loop = setInterval(/** Defer tick.catch and tick until this scheduled callback. */ () => {
     tick().catch(/** Handle a rejected main operation. */ (err) => console.error('[worker] tick error:', err.message));
@@ -65,6 +72,7 @@ async function main() {
     if (_stopping) return;
     _stopping = true;
     clearInterval(loop);
+    clearInterval(scheduler);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
     while (_active > 0 && Date.now() < waitUntil) {
