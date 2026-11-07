@@ -15,6 +15,7 @@ const db = require('./lib/db');
 const jobs = require('./lib/jobs');
 const { runHandler } = require('./jobs/handlers');
 const flowAutomations = require('./lib/flowAutomations');
+const workerHealth = require('./lib/flowWorkerHealth');
 
 const POLL_MS = parseInt(process.env.JOBS_POLL_MS || '1500', 10);
 const CONCURRENCY = Math.max(1, parseInt(process.env.JOBS_CONCURRENCY || '1', 10));
@@ -55,7 +56,15 @@ async function main() {
   }
   await db.init();
   await flowAutomations.init();
+  await workerHealth.init();
+  await workerHealth.heartbeat(WORKER_ID,CONCURRENCY);
   console.log(`[worker] ready id=${WORKER_ID} concurrency=${CONCURRENCY} poll=${POLL_MS}ms`);
+
+  // Persist liveness independently from the job polling loop.
+  const healthTimer = setInterval(() => {
+    workerHealth.heartbeat(WORKER_ID,CONCURRENCY)
+      .catch(err => console.error('[worker heartbeat]',err.message));
+  }, 10000);
 
   const scheduler = setInterval(() => {
     flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
@@ -73,11 +82,14 @@ async function main() {
     _stopping = true;
     clearInterval(loop);
     clearInterval(scheduler);
+    clearInterval(healthTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
     while (_active > 0 && Date.now() < waitUntil) {
       await new Promise(/** Connect completion and rejection for the main promise. */ (r) => setTimeout(r, 200));
     }
+    try { await workerHealth.markStopped(WORKER_ID); }
+    catch(err) { console.error('[worker shutdown heartbeat]',err.message); }
     await db.flushNow();
     process.exit(0);
   };
