@@ -1,0 +1,192 @@
+/* MORE Flow cloud automation controls — editor integration. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const editor = window.moreFlowEditor;
+  if (!editor) return;
+  let current = null, webhookUrl = '', busy = false, refreshTimer = null;
+  const origin = typeof window.moreApiBase === 'function' ? window.moreApiBase() : location.origin;
+  const url = path => new URL(path, origin).href;
+  function token() { try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; } }
+  function status(message, kind = '') {
+    $('cloudStatus').textContent = message;
+    $('cloudStatus').className = 'status ' + kind;
+  }
+  async function api(path, options = {}) {
+    const jwt = token();
+    if (!jwt) throw Error('Sign in to MORE to manage cloud automations.');
+    const response = await fetch(url(path), {
+      ...options, headers: { 'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + jwt, ...(options.headers || {}) }
+    });
+    let data;
+    try { data = await response.json(); } catch (_) { data = {}; }
+    if (!response.ok) throw Error(data.error || 'Request failed (' + response.status + ')');
+    return data;
+  }
+  function settings() {
+    const kind = $('triggerMode').value;
+    return { trigger_kind:kind,
+      schedule_minutes:kind === 'schedule' ? Number($('scheduleMinutes').value) : null };
+  }
+  function render() {
+    const kind = $('triggerMode').value;
+    $('scheduleOptions').hidden = kind !== 'schedule';
+    $('webhookOptions').hidden = kind !== 'webhook';
+    $('cloudToggle').disabled = !current || busy;
+    $('cloudRun').disabled = !current || busy;
+    $('cloudToggle').textContent = current && current.enabled ? 'Pause automation' : 'Enable automation';
+    $('cloudSave').disabled = busy;
+    $('cloudRefresh').disabled = busy;
+    $('copyWebhook').disabled = !webhookUrl;
+    $('webhookUrl').value = webhookUrl;
+  }
+  function reset() {
+    current = null; webhookUrl = '';
+    $('cloudFlows').value = '';
+    $('triggerMode').value = 'manual';
+    $('scheduleMinutes').value = '60';
+    $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
+    status('Local draft. Save to cloud to create an automation.');
+    render();
+  }
+  window.addEventListener('more-flow-new', reset);
+  window.addEventListener('more-flow-changed', () => {
+    if (current) status('Unsaved edits. Saving to cloud will pause the automation until you enable it again.');
+  });
+  $('triggerMode').addEventListener('change', () => {
+    webhookUrl = '';
+    render();
+    if (current) status('Trigger settings changed. Save to cloud, then re-enable.');
+  });
+  async function withBusy(fn) {
+    if (busy) return;
+    busy = true; render();
+    try { await fn(); } catch (error) { status(error.message, 'error'); }
+    finally { busy = false; render(); }
+  }
+  function recordChoice(selectedId, rows) {
+    const list = $('cloudFlows');
+    list.replaceChildren(new Option('Local draft · not published',''));
+    for (const item of rows) list.add(new Option(item.name + (item.enabled ? ' · Active' : ' · Paused'),item.id));
+    list.value = selectedId || '';
+    if (list.value !== (selectedId || '')) list.value = '';
+  }
+  async function refresh(selectId = current?.id || '') {
+    const response = await api('/flow');
+    recordChoice(selectId, response.automations);
+    const found = response.automations.find(a => a.id === selectId);
+    if (found) {
+      current = found;
+      $('triggerMode').value = found.trigger_kind;
+      $('scheduleMinutes').value = String(found.schedule_minutes || 60);
+      render();
+    } else if (current && current.id === selectId) reset();
+    return response.automations;
+  }
+  async function load(item) {
+    if (editor.isDirty() && !confirm('Discard unsaved editor changes to load this cloud workflow?')) return;
+    current = item;
+    webhookUrl = '';
+    $('triggerMode').value = item.trigger_kind;
+    $('scheduleMinutes').value = String(item.schedule_minutes || 60);
+    editor.loadDefinition(item.definition);
+    $('cloudFlows').value = item.id;
+    status(item.enabled ? 'Automation active. Changes will pause it until re-enabled.' : 'Automation paused.',item.enabled?'good':'');
+    await showRuns();
+    render();
+  }
+  $('cloudFlows').addEventListener('change', () => withBusy(async () => {
+    const id = $('cloudFlows').value;
+    if (!id) { reset(); return; }
+    const rows = await api('/flow');
+    const item = rows.automations.find(a => a.id === id);
+    if (!item) { status('Workflow not found', 'error'); return; }
+    const oldId = current?.id || '';
+    if (editor.isDirty() && !confirm('Discard unsaved editor changes to load this cloud workflow?')) {
+      $('cloudFlows').value = oldId; return;
+    }
+    await load(item);
+  }));
+  $('cloudRefresh').addEventListener('click', () => withBusy(async () => {
+    await refresh();
+    if (current) await showRuns();
+    status('Cloud automations refreshed.');
+  }));
+  $('cloudSave').addEventListener('click', () => withBusy(async () => {
+    const definition = editor.getDefinition();
+    window.MoreFlowEngine.validate(definition);
+    const config = settings();
+    if (config.trigger_kind === 'schedule' &&
+      (!Number.isInteger(config.schedule_minutes) || config.schedule_minutes < 1 || config.schedule_minutes > 43200))
+      throw Error('Schedule interval must be between 1 and 43200 minutes.');
+    if (current && current.trigger_kind === 'webhook' && config.trigger_kind !== 'webhook') webhookUrl = '';
+    // Changing a non-webhook trigger to webhook requires a new automation so the
+    // server can generate a fresh secret. Never fabricate one in the browser.
+    if (current && current.trigger_kind !== 'webhook' && config.trigger_kind === 'webhook')
+      throw Error('Create a new cloud automation to get a webhook secret. Choose Local draft first.');
+    const endpoint = current ? '/flow/' + encodeURIComponent(current.id) : '/flow';
+    const data = await api(endpoint, { method: current ? 'PUT' : 'POST',
+      body:JSON.stringify({name:definition.name,definition,...config}) });
+    current = data.automation;
+    if (data.webhook_secret) {
+      webhookUrl = url('/flow/hooks/' + encodeURIComponent(current.id) + '/' + data.webhook_secret);
+    }
+    // Save local as well, so navigation does not silently lose the current draft.
+    $('saveFlow').click();
+    await refresh(current.id);
+    status('Saved to cloud. Automation is paused until you enable it.', 'good');
+    await showRuns();
+  }));
+  $('cloudToggle').addEventListener('click', () => withBusy(async () => {
+    if (!current) throw Error('Save a workflow to cloud first.');
+    if (editor.isDirty()) throw Error('Save your editor changes to cloud before enabling.');
+    if ($('triggerMode').value !== current.trigger_kind ||
+      (current.trigger_kind === 'schedule' && Number($('scheduleMinutes').value) !== current.schedule_minutes))
+      throw Error('Save trigger settings to cloud before enabling.');
+    const enabled = !current.enabled;
+    const data = await api('/flow/' + encodeURIComponent(current.id) + '/enabled',
+      {method:'PATCH',body:JSON.stringify({enabled})});
+    current = data.automation;
+    await refresh(current.id);
+    status(enabled ? 'Automation enabled. Worker must be running for execution.' : 'Automation paused.',
+      enabled ? 'good' : '');
+  }));
+  $('cloudRun').addEventListener('click', () => withBusy(async () => {
+    if (!current) throw Error('Save a workflow to cloud first.');
+    if (editor.isDirty()) throw Error('Save changes to cloud before starting a cloud run.');
+    const input = JSON.parse(window.flowInput || '{}');
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Trigger input must be a JSON object.');
+    const result = await api('/flow/' + encodeURIComponent(current.id) + '/run',
+      {method:'POST',body:JSON.stringify(input)});
+    status('Cloud run queued: ' + result.job_id + '. Refresh to check completion.', 'good');
+    await showRuns();
+  }));
+  $('copyWebhook').addEventListener('click', async () => {
+    if (!webhookUrl) return;
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      status('Webhook URL copied. Treat it like a password. It is shown only on creation.', 'good');
+    } catch (_) {
+      $('webhookUrl').type = 'text';
+      $('webhookUrl').select();
+      status('Copy the selected URL and keep it secret. It will not be shown again.');
+    }
+  });
+  async function showRuns() {
+    if (!current) return;
+    const data = await api('/flow/' + encodeURIComponent(current.id) + '/runs');
+    const list = $('cloudRuns');
+    list.replaceChildren();
+    if (!data.runs.length) {list.textContent = 'No cloud runs yet.'; return;}
+    for (const run of data.runs) {
+      const div = document.createElement('div');
+      const date = new Date(run.created_at).toLocaleString();
+      div.textContent = date + ' · ' + run.status + (run.error ? ' · ' + run.error : '');
+      div.title = run.id;
+      list.appendChild(div);
+    }
+  }
+  refresh().then(() => status('Cloud connected. Choose a workflow or save this draft.'))
+    .catch(error => status(error.message, 'error'));
+})();
