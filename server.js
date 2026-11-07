@@ -39,6 +39,8 @@ const { publicRouter: studioTemplatesPublicRouter, adminRouter: studioTemplatesA
 const { publicRouter: billingPublicRouter, authedRouter: billingAuthedRouter, handleStripeWebhook } = require('./src/routes/billing');
 const deployRoutes = require('./src/routes/deploy');
 const jobsRoutes = require('./src/routes/jobs');
+const flowRoutes = require('./src/routes/flow');
+const flowAutomations = require('./src/lib/flowAutomations');
 const { trackRouter } = require('./src/routes/analytics');
 const { getAdminAnalytics } = require('./src/lib/analytics');
 const adminUsersRoutes = require('./src/routes/adminUsers');
@@ -78,6 +80,7 @@ const CORS_ORIGINS = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://
 async function start() {
   // ── Database ──────────────────────────────────────────────────────────────
   await db.init();
+  await flowAutomations.init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
   try {
     require('./src/lib/communityStorage').ensureDirs();
@@ -483,6 +486,7 @@ async function start() {
   app.use('/billing', billingAuthedRouter);
   app.use('/deploy', deployRoutes);
   app.use('/jobs', jobsRoutes);
+  app.use('/flow', flowRoutes);
   app.use('/ai', aiRoutes);
   app.use('/research', researchRoutes);
   app.use('/writer', writerRoutes);
