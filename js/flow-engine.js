@@ -5,7 +5,7 @@
   root.MoreFlowEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TYPES = ['trigger', 'set', 'condition', 'log'];
+  const TYPES = ['trigger', 'set', 'condition', 'log', 'http'];
   const MAX_NODES = 150;
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
@@ -98,6 +98,12 @@
           data[key] = interpolate(node.config?.value || '', data);
         } else if (node.type === 'log') {
           logs.push(interpolate(node.config?.message || '', data));
+        } else if (node.type === 'http') {
+          assert(typeof options.httpAction === 'function', 'HTTP actions require cloud execution');
+          const output = await options.httpAction(node, data, interpolate);
+          const key = String(node.config?.output || 'http_result').trim();
+          assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key), 'Invalid HTTP output field');
+          data[key] = output;
         }
         const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
         const done = { ...event, status: 'success', branch, snapshot: JSON.parse(JSON.stringify(data)) };
