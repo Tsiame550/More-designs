@@ -1076,6 +1076,14 @@ async function init() {
 
   await bootstrap();
 
+  // Identity provider state is database-owned, never inferred from an avatar or browser setting.
+  // Existing databases receive this column without dropping accounts or sessions.
+  await exec(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub
+      ON users (google_sub) WHERE google_sub IS NOT NULL;
+  `);
+
   // Graceful shutdown — release all pool connections cleanly.
   const shutdown = /** Compute shutdown. */ async () => { await _pool.end(); process.exit(0); };
   process.on('SIGINT',  shutdown);
