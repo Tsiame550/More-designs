@@ -27,6 +27,12 @@ async function init() {
     );
     CREATE INDEX IF NOT EXISTS idx_flow_due ON flow_automations(next_run_at)
       WHERE enabled = TRUE AND trigger_kind = 'schedule';
+    -- A failed job may be replayed at most once directly. Retried jobs
+    -- receive distinct IDs, keeping the original failure immutable.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_single_retry
+      ON jobs ((payload::jsonb->>'retryOf'))
+      WHERE type='flow.run' AND payload::jsonb ? 'retryOf';
+
   `);
 }
 function validConfig(kind, minutes) {
@@ -89,6 +95,37 @@ async function enqueueRun(row,input,tx=null) {
     [id,'flow.run',row.user_id,JSON.stringify(data),Date.now(),now,now]);
   return {id};
 }
+// Replay one failed run with its original input. Only the owner may request it.
+// The unique index prevents duplicate enqueue from double-clicks or racing clients.
+// This starts the currently saved workflow definition, not a historical snapshot.
+async function retryFailed(automationId, userId, runId) {
+  const row = await db.get(
+    'SELECT id FROM flow_automations WHERE id=? AND user_id=?',
+    [automationId,userId]
+  );
+  if (!row) return {status:404,error:'Automation not found'};
+  const original = await db.get(
+    "SELECT id,status,payload FROM jobs WHERE id=? AND user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?",
+    [runId,userId,automationId]
+  );
+  if (!original) return {status:404,error:'Execution not found'};
+  if (original.status !== 'failed') return {status:409,error:'Only failed executions can be retried'};
+  const payload = typeof original.payload === 'string' ? JSON.parse(original.payload) : original.payload;
+  if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
+    return {status:422,error:'Original run input is not available'};
+  }
+  try {
+    const job = await jobs.enqueue({
+      type:'flow.run',userId,
+      payload:{automationId,input:payload.input,retryOf:runId},
+      maxAttempts:1
+    });
+    return {status:202,job_id:job.id};
+  } catch (err) {
+    if (err.code === '23505') return {status:409,error:'This failed run has already been retried'};
+    throw err;
+  }
+}
 async function dispatchDue(limit=30) {
   let count=0;
   // Each due row is locked, advanced and enqueued atomically.
@@ -125,4 +162,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,update,setEnabled,enqueueRun,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,update,setEnabled,enqueueRun,retryFailed,dispatchDue,execute,safe,webhookMatches};
