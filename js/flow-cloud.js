@@ -37,14 +37,15 @@
     $('cloudRun').disabled = !current || busy;
     $('cloudToggle').textContent = current && current.enabled ? 'Pause automation' : 'Enable automation';
     $('cloudSave').disabled = busy;
+    $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
     $('copyWebhook').disabled = !webhookUrl;
     $('webhookUrl').value = webhookUrl;
   }
-  function reset() {
+  function reset(keepTrigger = false) {
     current = null; webhookUrl = '';
     $('cloudFlows').value = '';
-    $('triggerMode').value = 'manual';
+    if (!keepTrigger) $('triggerMode').value = 'manual';
     $('scheduleMinutes').value = '60';
     $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
     status('Local draft. Save to cloud to create an automation.');
@@ -57,7 +58,9 @@
   $('triggerMode').addEventListener('change', () => {
     webhookUrl = '';
     render();
-    if (current) status('Trigger settings changed. Save to cloud, then re-enable.');
+    if (current && current.trigger_kind !== 'webhook' && $('triggerMode').value === 'webhook')
+      status('Save to cloud will create a separate webhook automation and keep your existing workflow.');
+    else if (current) status('Trigger settings changed. Save to cloud, then re-enable.');
   });
   async function withBusy(fn) {
     if (busy) return;
@@ -97,7 +100,7 @@
   }
   $('cloudFlows').addEventListener('change', () => withBusy(async () => {
     const id = $('cloudFlows').value;
-    if (!id) { reset(); return; }
+    if (!id) { reset(true); return; }
     const rows = await api('/flow');
     const item = rows.automations.find(a => a.id === id);
     if (!item) { status('Workflow not found', 'error'); return; }
@@ -120,21 +123,23 @@
       (!Number.isInteger(config.schedule_minutes) || config.schedule_minutes < 1 || config.schedule_minutes > 43200))
       throw Error('Schedule interval must be between 1 and 43200 minutes.');
     if (current && current.trigger_kind === 'webhook' && config.trigger_kind !== 'webhook') webhookUrl = '';
-    // Changing a non-webhook trigger to webhook requires a new automation so the
-    // server can generate a fresh secret. Never fabricate one in the browser.
-    if (current && current.trigger_kind !== 'webhook' && config.trigger_kind === 'webhook')
-      throw Error('Create a new cloud automation to get a webhook secret. Choose Local draft first.');
-    const endpoint = current ? '/flow/' + encodeURIComponent(current.id) : '/flow';
-    const data = await api(endpoint, { method: current ? 'PUT' : 'POST',
+    // Webhook secrets are minted only by POST. Create a separate automation
+    // when converting an existing non-webhook flow; keep the original untouched.
+    const createWebhook = !!current && current.trigger_kind !== 'webhook' && config.trigger_kind === 'webhook';
+    const updating = !!current && !createWebhook;
+    const endpoint = updating ? '/flow/' + encodeURIComponent(current.id) : '/flow';
+    const data = await api(endpoint, { method: updating ? 'PUT' : 'POST',
       body:JSON.stringify({name:definition.name,definition,...config}) });
     current = data.automation;
     if (data.webhook_secret) {
       webhookUrl = url('/flow/hooks/' + encodeURIComponent(current.id) + '/' + data.webhook_secret);
     }
     // Save local as well, so navigation does not silently lose the current draft.
-    $('saveFlow').click();
+    editor.saveLocal(true);
     await refresh(current.id);
-    status('Saved to cloud. Automation is paused until you enable it.', 'good');
+    status(config.trigger_kind === 'webhook'
+      ? 'Webhook automation created. Copy the URL now; it is shown only once. Enable when ready.'
+      : 'Saved to cloud. Automation is paused until you enable it.', 'good');
     await showRuns();
   }));
   $('cloudToggle').addEventListener('click', () => withBusy(async () => {
