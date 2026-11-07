@@ -7,6 +7,7 @@ const engine = require('../../js/flow-engine');
 const jobs = require('./jobs');
 const { httpAction } = require('./flowHttpAction');
 const flowSlack = require('./flowSlack');
+const apiCredentials = require('./flowApiCredentials');
 const MAX_MINUTES = 60 * 24 * 30;
 
 async function init() {
@@ -149,7 +150,9 @@ async function execute(job) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[automationId,job.user_id]);
   if(!row) throw Error('Automation not found');
   const result=await engine.run(row.definition,input||{}, {
-    httpAction,
+    httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{
+      authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname)
+    }),
     slackMessage: (node, data, interpolate) =>
       flowSlack.sendMessage(row.user_id, node, data, interpolate)
   });
