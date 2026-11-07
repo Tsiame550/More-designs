@@ -105,6 +105,25 @@ async function main() {
   await assert.rejects(() => slack.sendMessage('user-one', {
     config: { channel: 'https://localhost', message: 'hello' }
   }, {}, x => x), /channel/);
+  // Verify execution engine passes Slack action results into later steps.
+  const engine = require('../js/flow-engine');
+  const workflow = {
+    nodes: [
+      { id: 'start', type: 'trigger', config: {} },
+      { id: 'send', type: 'slack_message', config: { output: 'slack_result' } },
+      { id: 'log', type: 'log', config: { message: '{{slack_result.ok}}' } }
+    ],
+    edges: [{ from: 'start', to: 'send' }, { from: 'send', to: 'log' }]
+  };
+  const execution = await engine.run(workflow, {}, {
+    slackMessage: async () => ({ ok: true, ts: '123.45' })
+  });
+  assert.equal(execution.status, 'success');
+  assert.deepEqual(execution.logs, ['true']);
+  const localExecution = await engine.run(workflow, {});
+  assert.equal(localExecution.status, 'failed');
+  assert.match(localExecution.error, /cloud execution/);
+
   await slack.disconnect('user-one');
   assert.equal((await slack.status('user-one')).connected, false);
   console.log('MORE Flow Slack connector tests passed.');
