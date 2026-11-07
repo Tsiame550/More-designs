@@ -29,7 +29,8 @@ async function main(){
   const c=example();c.edges.push({from:'yes',to:'set'});
   assert.throws(()=>engine.validate(c),/cycle|incoming/);
   const d=example();d.edges.pop();
-  assert.doesNotThrow(()=>engine.validate(d));
+  assert.throws(()=>engine.validate(d),/disconnected/);
+  assert.doesNotThrow(()=>engine.validate(d,{allowDisconnected:true}));
   const e=example();e.edges=d.edges.slice(0,2);
   assert.throws(()=>engine.validate(e),/disconnected/);
   assert.doesNotThrow(()=>engine.validate(e,{allowDisconnected:true}));
