@@ -5,7 +5,7 @@
   root.MoreFlowEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TYPES = ['trigger', 'set', 'condition', 'log', 'http'];
+  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message'];
   const MAX_NODES = 150;
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
@@ -103,6 +103,15 @@
           const output = await options.httpAction(node, data, interpolate);
           const key = String(node.config?.output || 'http_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key), 'Invalid HTTP output field');
+          data[key] = output;
+        }
+        else if (node.type === 'slack_message') {
+          // Slack credentials exist only in the worker, never the browser preview.
+          assert(typeof options.slackMessage === 'function', 'Slack actions require cloud execution');
+          const output = await options.slackMessage(node, data, interpolate);
+          const key = String(node.config?.output || 'slack_result').trim();
+          assert(/^[a-zA-Z_]\\w*$/.test(key) &&
+            !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid Slack output field');
           data[key] = output;
         }
         const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
