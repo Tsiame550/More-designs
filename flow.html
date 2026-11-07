@@ -115,6 +115,14 @@ input[type=file]{display:none}
 .canvas.pan-ready{cursor:grab}
 .canvas .stage{transform-origin:top left}
 @media(max-width:760px){.canvas-nav{right:8px;bottom:12px}.canvas-bottom{display:none}}
+
+.template-panel{padding:15px 17px;border-bottom:1px solid var(--line)}
+.template-panel label{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;color:#87909b;margin-bottom:9px}
+.template-panel select{width:100%;background:#fff;border:1px solid #e0e4e7;border-radius:5px;padding:8px;color:#303840;font-size:11px}
+.template-panel p{margin:8px 0 10px;color:#929ba4;font-size:10px;line-height:1.6}
+.template-panel .btn{width:100%;background:#f1f3f4;color:#353c44;padding:8px}
+.template-panel .btn:not(:disabled):hover{background:#e5e9ed}
+@media(max-width:760px){.template-panel{padding:10px 6px}.template-panel label,.template-panel p{display:none}.template-panel select{font-size:9px;padding:4px}.template-panel .btn{font-size:9px;white-space:normal}}
 </style>
 </head>
 <body>
@@ -143,6 +151,16 @@ input[type=file]{display:none}
 <div class="layout">
 <aside class="left">
 <div class="left-head"><strong>Node library</strong><small>Add steps to your workflow</small></div>
+<section class="template-panel" aria-label="Workflow templates">
+<label for="templatePicker">START FROM A TEMPLATE</label>
+<select id="templatePicker"><option value="">Choose a workflow...</option>
+<option value="welcome">Customer follow-up</option>
+<option value="lead">Lead qualification</option>
+<option value="order">Order confirmation</option>
+<option value="report">Scheduled report outline</option></select>
+<p id="templateDescription">Ready-made workflows you can edit before publishing.</p>
+<button id="useTemplate" class="btn" type="button" disabled>Use template</button>
+</section>
 <div class="palette-wrap"><h2>CORE</h2>
 <button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
 <button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
@@ -216,6 +234,60 @@ const sample=()=>({name:'Customer follow-up',nodes:[
 {id:'yes',type:'log',x:1000,y:140,config:{message:'Welcome, {{customer}}!'}},
 {id:'no',type:'log',x:1000,y:330,config:{message:'Missing customer name.'}}
 ],edges:[{from:'start',to:'customer'},{from:'customer',to:'check'},{from:'check',to:'yes',branch:'true'},{from:'check',to:'no',branch:'false'}]});
+
+const templates={
+  welcome:{
+    description:'Greet a customer when a name is provided. Otherwise log that the name is missing.',
+    input:{name:'Alex'},
+    build:sample
+  },
+  lead:{
+    description:'Qualify an incoming lead by interest, then prepare a follow-up message.',
+    input:{name:'Jordan',interest:'yes'},
+    build:()=>({name:'Lead qualification',nodes:[
+      {id:'start',type:'trigger',x:80,y:225,config:{}},
+      {id:'check',type:'condition',x:360,y:225,config:{field:'interest',operator:'equals',value:'yes'}},
+      {id:'qualified',type:'log',x:720,y:125,config:{message:'Qualified lead: {{name}}. Prepare a personal follow-up.'}},
+      {id:'pending',type:'log',x:720,y:330,config:{message:'Lead {{name}} needs more information before follow-up.'}}
+    ],edges:[{from:'start',to:'check'},{from:'check',to:'qualified',branch:'true'},{from:'check',to:'pending',branch:'false'}]})
+  },
+  order:{
+    description:'Check whether an order includes an ID and prepare a confirmation message.',
+    input:{customer:'Alex',order_id:'ORD-1001'},
+    build:()=>({name:'Order confirmation',nodes:[
+      {id:'start',type:'trigger',x:80,y:220,config:{}},
+      {id:'check',type:'condition',x:370,y:220,config:{field:'order_id',operator:'exists',value:''}},
+      {id:'confirmed',type:'log',x:735,y:120,config:{message:'Order {{order_id}} received for {{customer}}.'}},
+      {id:'missing',type:'log',x:735,y:320,config:{message:'Missing order ID. Confirmation not prepared.'}}
+    ],edges:[{from:'start',to:'check'},{from:'check',to:'confirmed',branch:'true'},{from:'check',to:'missing',branch:'false'}]})
+  },
+  report:{
+    description:'Prepare a report note from supplied project and summary values. Schedule after publishing.',
+    input:{project:'MORE',summary:'Weekly review ready'},
+    build:()=>({name:'Scheduled report outline',nodes:[
+      {id:'start',type:'trigger',x:90,y:220,config:{}},
+      {id:'heading',type:'set',x:370,y:220,config:{key:'report_title',value:'Report: {{project}}'}},
+      {id:'log',type:'log',x:700,y:220,config:{message:'{{report_title}} — {{summary}}'}}
+    ],edges:[{from:'start',to:'heading'},{from:'heading',to:'log'}]})
+  }
+};
+$('templatePicker').addEventListener('change',()=>{
+  const choice=templates[$('templatePicker').value];
+  $('templateDescription').textContent=choice?choice.description:'Ready-made workflows you can edit before publishing.';
+  $('useTemplate').disabled=!choice;
+});
+$('useTemplate').addEventListener('click',()=>{
+  const key=$('templatePicker').value,choice=templates[key];if(!choice)return;
+  if(dirty&&!confirm('Replace unsaved workflow changes with this template?'))return;
+  const value=choice.build();
+  MoreFlowEngine.validate(value);
+  window.dispatchEvent(new Event('more-flow-new'));
+  flow=value;selected=null;window.flowInput=JSON.stringify(choice.input,null,2);
+  $('flowName').value=flow.name;mark();draw();fitCanvas();
+  $('templatePicker').value='';$('useTemplate').disabled=true;
+  $('templateDescription').textContent='Ready-made workflows you can edit before publishing.';
+  notify('Template loaded as a local draft. Review it before saving to cloud.');
+});
 let flow;try{flow=JSON.parse(localStorage.getItem(store)||'null')||sample()}catch{flow=sample()}
 let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
 let lastTrace=new Map();
