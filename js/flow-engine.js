@@ -5,7 +5,7 @@
   root.MoreFlowEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue', 'airtable_create'];
+  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue', 'airtable_create', 'notion_page'];
   const MAX_NODES = 150;
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
@@ -121,6 +121,15 @@
             !['__proto__','prototype','constructor'].includes(key), 'Invalid Airtable output field');
           // Validate the output key before invoking a provider write.
           const output=await options.airtableCreate(node,data,interpolate);
+          data[key]=output;
+        }
+        else if (node.type === 'notion_page') {
+          assert(typeof options.notionPage === 'function', 'Notion actions require cloud execution');
+          const key=String(node.config?.output||'notion_page').trim();
+          assert(/^[a-zA-Z_]\w*$/.test(key) &&
+            !['__proto__','prototype','constructor'].includes(key), 'Invalid Notion output field');
+          // Check before provider execution to avoid unintended page creation.
+          const output=await options.notionPage(node,data,interpolate);
           data[key]=output;
         }
         else if (node.type === 'slack_message') {
