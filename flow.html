@@ -166,6 +166,18 @@ input[type=file]{display:none}
 .history-detail .error-text{color:#a33d3d}
 .history-footnote{margin:0;padding:10px 24px;border-top:1px solid #eff1f2;color:#9099a3;font-size:10px}
 @media(max-width:760px){.run-history-dialog{inset:1vh 1vw;width:98vw;height:98vh;max-height:98vh}.run-history-body{grid-template-columns:1fr;grid-template-rows:42% 58%}.history-runs{border-right:0;border-bottom:1px solid #e9ebee}.run-metrics>div{padding:10px}.run-metrics strong{font-size:14px}.run-history-header{padding:12px}.run-history-header h2{font-size:15px}.history-detail{padding:12px}}
+
+.worker-health-header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.worker-health-header h3{margin:0}
+.worker-health-header .btn{padding:4px 7px;font-size:10px}
+.worker-health-status{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px;font-size:10px}
+.worker-health-status strong{font-size:10px;color:#434e59}
+.worker-health-status>span:last-child{font-size:9px;color:#949da5}
+.worker-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#b6bec6}
+.worker-dot.online{background:#35885d}.worker-dot.offline{background:#c47741}
+.worker-queue-stats{display:flex;justify-content:space-between;gap:7px;margin:11px 0;font-size:9.5px;color:#87929d}
+.worker-queue-stats b{font-weight:700;color:#343d46;margin-left:3px}
+.worker-health-help{font-size:9.5px;line-height:1.5;color:#8b959f;margin:5px 0 0}
 </style>
 </head>
 <body>
@@ -225,6 +237,13 @@ input[type=file]{display:none}
 <div class="actions"><button class="btn" id="copyWebhook" disabled>Copy webhook URL</button></div>
 </div>
 <div class="status" id="cloudStatus" role="status">Save a workflow to use cloud triggers. The worker must be running.</div>
+<div class="sep"></div>
+<section class="worker-health-panel" aria-label="Background worker health">
+<div class="worker-health-header"><h3>Worker health</h3><button class="btn" type="button" id="workerHealthRefresh">Check</button></div>
+<div class="worker-health-status"><span class="worker-dot" id="workerDot"></span><strong id="workerState">Not checked</strong><span id="workerSeen">Select a saved automation</span></div>
+<div class="worker-queue-stats"><span>Queued <b id="workerQueued">—</b></span><span>Running <b id="workerRunning">—</b></span><span>Stalled <b id="workerStalled">—</b></span></div>
+<p class="worker-health-help" id="workerHelp">Monitoring is read-only. Stalled jobs are not restarted automatically.</p>
+</section>
 <div class="sep"></div><div class="run-section-heading"><h3>Recent runs</h3><button class="btn" id="openRunHistory" type="button" disabled>View all</button></div>
 <div class="run-list" id="cloudRuns">No cloud runs loaded.</div>
 </section>
