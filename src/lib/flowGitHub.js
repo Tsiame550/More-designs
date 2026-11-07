@@ -53,9 +53,15 @@ async function createIssue(userId,node,data,interpolate,deps={}){
     throw Error('GitHub issue response exceeds the size limit');
   let result;
   try{result=JSON.parse(raw);}catch{throw Error('Invalid GitHub response');}
+  // Validate the exact origin and expected repository path, not a string prefix.
+  // A malicious lookalike such as github.com.evil.example must never be accepted.
+  let issueUrl;
+  try{issueUrl=new URL(result.html_url);}catch{throw Error('GitHub returned an unexpected issue record');}
+  const expectedPath='/'+owner+'/'+repository+'/issues/'+result.number;
   if(!Number.isSafeInteger(result.number)||result.number<1||
-     typeof result.html_url!=='string'||!result.html_url.startsWith('https://github.com/'))
+     issueUrl.origin!=='https://github.com'||issueUrl.pathname!==expectedPath||
+     issueUrl.search||issueUrl.hash)
     throw Error('GitHub returned an unexpected issue record');
-  return {number:result.number,url:result.html_url};
+  return {number:result.number,url:issueUrl.href};
 }
 module.exports={createIssue};
