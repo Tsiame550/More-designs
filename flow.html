@@ -143,8 +143,15 @@ input[type=file]{display:none}
 <div class="run-list" id="cloudRuns">No cloud runs loaded.</div>
 </section>
 <div class="palette-wrap"><h2>INTEGRATIONS</h2>
-<button class="palette" data-add="http"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg></span><span><strong>HTTP request</strong><small>POST JSON to an approved API</small></span></button></div>
-<p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Third-party integrations are not yet available.</p>
+<button class="palette" data-add="http"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg></span><span><strong>HTTP request</strong><small>POST JSON to an approved API</small></span></button>
+<button class="palette" data-add="slack_message"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg></span><span><strong>Slack message</strong><small>Send to a workspace channel</small></span></button>
+</div>
+<section class="automation-panel" aria-label="Slack integration">
+<h3>Slack connection</h3>
+<div class="status" id="slackStatus" role="status">Checking workspace connection…</div>
+<div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
+</section>
+<p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
 </aside>
 <main>
 <div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
@@ -166,7 +173,8 @@ input[type=file]{display:none}
 const $=id=>document.getElementById(id);
 const icons={"trigger":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m13 2-9 12h7l-1 8 10-12h-7l1-8\"/></svg>","set":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5h9M12 12h9M12 19h9\"/><path d=\"M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4\"/></svg>","condition":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 3v12\"/><circle cx=\"6\" cy=\"3\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/><circle cx=\"6\" cy=\"20\" r=\"2\"/><path d=\"M6 8c0 5 12 3 12 8M6 15v3\"/></svg>","log":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 4h16v16H4zM8 9h8M8 13h8M8 17h5\"/></svg>"};
 icons.http='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg>';
-const labels={http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
+icons.slack_message='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg>';
+const labels={slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
 const store='more.flow.v1';
 const sample=()=>({name:'Customer follow-up',nodes:[
 {id:'start',type:'trigger',x:100,y:225,config:{}},
@@ -184,7 +192,7 @@ function persist(){flow.name=$('flowName').value.trim()||'Untitled workflow';try
 function node(id){return flow.nodes.find(n=>n.id===id)}
 function drawWires(){const out=[];for(const e of flow.edges){const a=node(e.from),b=node(e.to);if(!a||!b)continue;let sx=a.x+216,sy=a.y+48,ex=b.x,ey=b.y+48;const dx=Math.max(55,Math.abs(ex-sx)*.52);out.push('<path class="wire '+(e.branch||'')+'" d="M '+sx+' '+sy+' C '+(sx+dx)+' '+sy+', '+(ex-dx)+' '+ey+', '+ex+' '+ey+'"/>');if(e.branch)out.push('<text x="'+(sx+ex)/2+'" y="'+((sy+ey)/2-8)+'" text-anchor="middle" fill="#888" font-size="11">'+e.branch+'</text>')}$('wires').innerHTML=out.join('')}
 function draw(){const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.style.left=n.x+'px';el.style.top=n.y+'px';
-const summary=n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
+const summary=n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
 el.innerHTML='<i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
 el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(1260,ox+e.clientX-x));n.y=Math.max(75,Math.min(850,oy+e.clientY-y));el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
 wrap.appendChild(el)}drawWires();inspector()}
@@ -201,6 +209,11 @@ if(n.type==='http')html+=field('Approved HTTPS URL','url',n.config.url||'')+
   field('JSON request body','body',n.config.body||'{}','textarea')+
   field('Response output field','output',n.config.output||'http_result')+
   '<p class="muted">Runs only on the server. The deployment admin must approve the destination host using MORE_FLOW_HTTP_ALLOWED_HOSTS. Redirects are blocked.</p>';
+if(n.type==='slack_message')html+=
+  field('Slack channel ID','channel',n.config.channel||'')+
+  field('Message (supports {{field}})','message',n.config.message||'','textarea')+
+  field('Result output field','output',n.config.output||'slack_result')+
+  '<p class="muted">Connect your Slack workspace on the left. Invite your Slack app bot to the destination channel before sending. Requires cloud execution.</p>';
 if(n.type==='trigger')html+='<p class="muted">A manual trigger starts when the Run workflow button is clicked. Configure the input in Workflow settings.</p>';
 html+='<div class="sep"></div><p class="muted">Connect this node to another step. Condition nodes have True and False paths.</p>';
 const available=flow.nodes.filter(x=>x.id!==n.id&&x.type!=='trigger');
@@ -211,12 +224,12 @@ const edges=flow.edges.filter(e=>e.from===n.id);
 if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connections</p>'+edges.map((e,i)=>'<div class="actions"><span>'+escapeHTML(e.branch||'Next')+' → '+escapeHTML(node(e.to)?.label||node(e.to)?.type||e.to)+'</span><button class="btn" data-remove="'+i+'">Remove</button></div>').join('');
 }
 $('inspector').innerHTML=html;
-$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):'Starts when Run is clicked'}}));
+$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):'Starts when Run is clicked'}}));
 $('connect')?.addEventListener('click',()=>{const target=$('target').value;if(!target)return notify('Choose a destination');const e={from:n.id,to:target};if(n.type==='condition')e.branch=$('branch').value;const before=flow.edges.slice();if(n.type==='condition')flow.edges=flow.edges.filter(x=>x.from!==n.id||x.branch!==e.branch);else flow.edges=flow.edges.filter(x=>x.from!==n.id);flow.edges.push(e);try{MoreFlowEngine.validate(flow,{allowDisconnected:true});mark();draw()}catch(err){flow.edges=before;notify(err.message);draw()}});
 $('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
 $('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{const list=flow.edges.filter(x=>x.from===n.id);flow.edges=flow.edges.filter(e=>e!==list[Number(btn.dataset.remove)]);mark();draw()}));
 }
-document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{url:'https://api.example.com/hook',body:'{"value":"{{result}}"}',output:'http_result'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
+document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{url:'https://api.example.com/hook',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
 $('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
 $('saveFlow').onclick=persist;
 $('newFlow').onclick=()=>{if(dirty&&!confirm('Discard unsaved changes?'))return;window.dispatchEvent(new Event('more-flow-new'));flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
@@ -235,6 +248,7 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
 })();
 </script>
 <script src="/js/flow-cloud.js"></script>
+<script src="/js/flow-slack-ui.js"></script>
 <script>
 (function(){
   'use strict';
