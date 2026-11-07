@@ -1,0 +1,116 @@
+/* MORE Flow execution core — dependency-free, browser and Node compatible. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.MoreFlowEngine = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const TYPES = ['trigger', 'set', 'condition', 'log'];
+  const MAX_NODES = 150;
+  const MAX_STEPS = 300;
+  function assert(v, m) { if (!v) throw new Error(m); }
+  function own(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function validate(flow) {
+    assert(flow && typeof flow === 'object', 'Workflow must be an object');
+    assert(Array.isArray(flow.nodes) && Array.isArray(flow.edges), 'Workflow needs nodes and edges');
+    assert(flow.nodes.length > 0 && flow.nodes.length <= MAX_NODES, 'Workflow must contain 1–150 nodes');
+    const ids = new Set();
+    for (const n of flow.nodes) {
+      assert(n && typeof n.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(n.id), 'Invalid node id');
+      assert(!ids.has(n.id), 'Duplicate node id: ' + n.id);
+      assert(TYPES.includes(n.type), 'Unknown node type: ' + n.type);
+      ids.add(n.id);
+    }
+    const starts = flow.nodes.filter(n => n.type === 'trigger');
+    assert(starts.length === 1, 'Workflow must contain exactly one trigger');
+    const adjacency = new Map(flow.nodes.map(n => [n.id, []]));
+    const incoming = new Map(flow.nodes.map(n => [n.id, 0]));
+    for (const e of flow.edges) {
+      assert(e && ids.has(e.from) && ids.has(e.to), 'Connection references a missing node');
+      assert(e.from !== e.to, 'A node cannot connect to itself');
+      const from = flow.nodes.find(n => n.id === e.from);
+      assert(e.branch === undefined || e.branch === 'true' || e.branch === 'false', 'Unknown connection branch');
+      assert(from.type === 'condition' || e.branch === undefined, 'Only conditions have branch connections');
+      assert(!adjacency.get(e.from).some(p => p.to === e.to && p.branch === e.branch), 'Duplicate connection');
+      adjacency.get(e.from).push({ to: e.to, branch: e.branch });
+      incoming.set(e.to, incoming.get(e.to) + 1);
+    }
+    assert(incoming.get(starts[0].id) === 0, 'Trigger cannot have an incoming connection');
+    for (const n of flow.nodes) {
+      const out = adjacency.get(n.id);
+      if (n.type !== 'condition') assert(out.length <= 1, 'Non-condition node has multiple outputs: ' + n.id);
+      else {
+        assert(out.every(e => e.branch === 'true' || e.branch === 'false'), 'Condition outputs require true/false branches');
+        assert(new Set(out.map(e => e.branch)).size === out.length, 'Condition cannot repeat a branch');
+      }
+      if (n.type !== 'trigger') assert(incoming.get(n.id) <= 1, 'Node cannot have multiple incoming connections');
+    }
+    const seen = new Set(), stack = new Set();
+    function walk(id) {
+      assert(!stack.has(id), 'Workflow contains a cycle');
+      if (seen.has(id)) return;
+      stack.add(id);
+      for (const e of adjacency.get(id)) walk(e.to);
+      stack.delete(id); seen.add(id);
+    }
+    walk(starts[0].id);
+    assert(seen.size === flow.nodes.length, 'Workflow has disconnected nodes');
+    return { start: starts[0], adjacency };
+  }
+  function lookup(data, path) {
+    if (!/^[a-zA-Z_][\w]*(\.[a-zA-Z_]\w*)*$/.test(String(path))) return undefined;
+    return String(path).split('.').reduce((v, key) =>
+      v !== null && typeof v === 'object' && own(v, key) ? v[key] : undefined, data);
+  }
+  function interpolate(str, data) {
+    return String(str == null ? '' : str).replace(/\{\{\s*([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*)\s*\}\}/g,
+      (_, path) => { const v = lookup(data, path); return v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); });
+  }
+  function evaluate(node, data) {
+    const left = lookup(data, node.config?.field || '');
+    const op = node.config?.operator || 'equals';
+    const right = interpolate(node.config?.value || '', data);
+    if (op === 'exists') return left !== undefined && left !== null && left !== '';
+    if (op === 'not_exists') return left === undefined || left === null || left === '';
+    if (op === 'contains') return String(left ?? '').includes(right);
+    if (op === 'greater') return Number(left) > Number(right) && String(left ?? '').trim() !== '' && right.trim() !== '';
+    if (op === 'less') return Number(left) < Number(right) && String(left ?? '').trim() !== '' && right.trim() !== '';
+    if (op === 'not_equals') return String(left ?? '') !== right;
+    if (op === 'equals') return String(left ?? '') === right;
+    throw new Error('Unsupported condition operator: ' + op);
+  }
+  async function run(flow, input = {}, options = {}) {
+    const { start, adjacency } = validate(flow);
+    assert(input && typeof input === 'object' && !Array.isArray(input), 'Trigger input must be a JSON object');
+    const data = JSON.parse(JSON.stringify(input));
+    const events = [], logs = [];
+    const onEvent = typeof options.onEvent === 'function' ? options.onEvent : () => {};
+    let current = start.id;
+    for (let steps = 0; current != null; steps++) {
+      if (steps >= MAX_STEPS) throw new Error('Workflow exceeded execution step limit');
+      const node = flow.nodes.find(n => n.id === current);
+      const event = { nodeId: node.id, type: node.type, status: 'running', at: new Date().toISOString() };
+      onEvent(event);
+      try {
+        if (node.type === 'set') {
+          const key = String(node.config?.key || '').trim();
+          assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key), 'Set action needs a safe field name');
+          data[key] = interpolate(node.config?.value || '', data);
+        } else if (node.type === 'log') {
+          logs.push(interpolate(node.config?.message || '', data));
+        }
+        const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
+        const done = { ...event, status: 'success', branch, snapshot: JSON.parse(JSON.stringify(data)) };
+        events.push(done); onEvent(done);
+        const next = adjacency.get(current).find(e => branch === undefined || e.branch === branch);
+        current = next?.to ?? null;
+      } catch (err) {
+        const failed = { ...event, status: 'error', error: err.message };
+        events.push(failed); onEvent(failed);
+        return { status: 'failed', events, logs, data, error: err.message };
+      }
+    }
+    return { status: 'success', events, logs, data };
+  }
+  return { validate, interpolate, evaluate, run, TYPES };
+});
