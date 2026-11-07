@@ -9,6 +9,7 @@ const { httpAction } = require('./flowHttpAction');
 const flowSlack = require('./flowSlack');
 const flowGitHub = require('./flowGitHub');
 const flowAirtable = require('./flowAirtable');
+const flowNotion = require('./flowNotion');
 const apiCredentials = require('./flowApiCredentials');
 const MAX_MINUTES = 60 * 24 * 30;
 
@@ -160,7 +161,9 @@ async function execute(job) {
     githubIssue: (node, data, interpolate) =>
       flowGitHub.createIssue(row.user_id, node, data, interpolate),
     airtableCreate: (node, data, interpolate) =>
-      flowAirtable.createRecord(row.user_id,node,data,interpolate)
+      flowAirtable.createRecord(row.user_id,node,data,interpolate),
+    notionPage: (node, data, interpolate) =>
+      flowNotion.createPage(row.user_id,node,data,interpolate)
   });
   if(result.status!=='success') throw Error(result.error||'Flow execution failed');
   return result;
