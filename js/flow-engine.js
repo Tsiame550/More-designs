@@ -110,7 +110,7 @@
           assert(typeof options.githubIssue === 'function', 'GitHub actions require cloud execution');
           const output = await options.githubIssue(node, data, interpolate);
           const key = String(node.config?.output || 'github_issue').trim();
-          assert(/^[a-zA-Z_]\\w*$/.test(key) &&
+          assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid GitHub output field');
           data[key] = output;
         }
