@@ -3,6 +3,7 @@ const express=require('express');
 const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
 const workerHealth=require('../lib/flowWorkerHealth');
+const apiCredentials=require('../lib/flowApiCredentials');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
 router.post('/hooks/:id/:secret',async(req,res)=>{
@@ -15,6 +16,26 @@ router.post('/hooks/:id/:secret',async(req,res)=>{
   } catch(err){ return res.status(500).json({error:'Webhook could not be queued'}); }
 });
 router.use(requireAuth);
+// Manage named encrypted API connections. Never return the credential value.
+router.get('/credentials',async(req,res)=>{
+  try{return res.json({credentials:await apiCredentials.list(req.user.id)});}
+  catch{return res.status(500).json({error:'Unable to list API connections'});}
+});
+router.post('/credentials',async(req,res)=>{
+  try{
+    const item=await apiCredentials.create(req.user.id,req.body||{});
+    return res.status(201).json({credential:item});
+  }catch(err){
+    const clientError=/hostname|credential|token|name|HTTPS|allowlisted|invalid/i.test(err.message);
+    return res.status(clientError?400:500).json({error:clientError?err.message:'Unable to save API connection'});
+  }
+});
+router.delete('/credentials/:credentialId',async(req,res)=>{
+  try{
+    const removed=await apiCredentials.remove(req.user.id,req.params.credentialId);
+    return removed?res.json({deleted:true}):res.status(404).json({error:'Connection not found'});
+  }catch{return res.status(500).json({error:'Unable to delete API connection'});}
+});
 router.get('/',async(req,res)=>{
   try { const rows=await db.all('SELECT * FROM flow_automations WHERE user_id=? ORDER BY created_at DESC',[req.user.id]);res.json({automations:rows.map(flow.safe)}); }
   catch {res.status(500).json({error:'Unable to load automations'});}
