@@ -1,0 +1,50 @@
+'use strict';
+/* Phase 2 smoke tests: no database required. Run: node scripts/test-flow-cloud.js */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const engine = require('../js/flow-engine');
+const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+const editor = read('flow.html');
+const client = read('js/flow-cloud.js');
+const api = read('src/routes/flow.js');
+const scheduler = read('src/lib/flowAutomations.js');
+const worker = read('src/worker.js');
+const handlers = read('src/jobs/handlers.js');
+const server = read('server.js');
+
+for (const id of ['cloudFlows','triggerMode','scheduleMinutes','cloudSave','cloudRefresh',
+  'cloudToggle','cloudRun','webhookUrl','copyWebhook','cloudRuns']) {
+  assert.match(editor, new RegExp('id="' + id + '"'), 'Missing editor control: ' + id);
+}
+assert.match(editor, /<script src="\/js\/flow-cloud\.js"><\/script>/);
+assert.match(editor, /window\.moreFlowEditor\s*=/);
+assert.match(client, /\/flow\/.*\/runs/);
+assert.match(client, /'PATCH'/);
+assert.match(client, /'PUT'/);
+assert.match(client, /'POST'/);
+assert.match(client, /more_api_token/);
+assert.match(api, /router\.post\('\/hooks\/:id\/:secret'/);
+assert.match(api, /router\.get\('\/:id\/runs'/);
+assert.match(api, /router\.put\('\/:id'/);
+assert.match(scheduler, /FOR UPDATE SKIP LOCKED/);
+assert.match(scheduler, /crypto\.timingSafeEqual/);
+assert.match(scheduler, /enabled=FALSE,next_run_at=NULL/);
+assert.match(worker, /flowAutomations\.dispatchDue/);
+assert.match(worker, /clearInterval\(scheduler\)/);
+assert.match(handlers, /'flow\.run': executeFlow/);
+assert.match(server, /app\.use\('\/flow', flowRoutes\)/);
+assert.match(server, /await flowAutomations\.init\(\)/);
+
+const example = {name:'Smoke', nodes:[
+  {id:'t',type:'trigger',config:{}},
+  {id:'s',type:'set',config:{key:'message',value:'Hello {{name}}'}},
+  {id:'l',type:'log',config:{message:'{{message}}'}}
+],edges:[{from:'t',to:'s'},{from:'s',to:'l'}]};
+(async () => {
+  assert.equal(engine.validate(example).start.id, 't');
+  const result = await engine.run(example,{name:'More'});
+  assert.equal(result.status,'success');
+  assert.deepEqual(result.logs,['Hello More']);
+  console.log('MORE Flow Phase 2 smoke tests passed (static wiring + engine).');
+})().catch(e => { console.error(e);process.exitCode=1; });
