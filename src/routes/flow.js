@@ -35,9 +35,9 @@ router.get('/:id/runs',async(req,res)=>{
     if(!owned)return res.status(404).json({error:'Automation not found'});
     const rows=await db.all(`SELECT id,status,error,result,created_at,finished_at FROM jobs
       WHERE user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?
-      ORDER BY created_at DESC LIMIT 20`,[req.user.id,req.params.id]);
+      ORDER BY created_at DESC LIMIT 100`,[req.user.id,req.params.id]);
     res.json({runs:rows.map(r=>({id:r.id,status:r.status,error:r.error,
-      result:r.result?JSON.parse(r.result):null,created_at:r.created_at,finished_at:r.finished_at}))});
+      result:r.result?(typeof r.result==='string'?JSON.parse(r.result):r.result):null,created_at:r.created_at,finished_at:r.finished_at}))});
   }catch(err){res.status(500).json({error:'Unable to load execution history'});}
 });
 router.patch('/:id/enabled',async(req,res)=>{
