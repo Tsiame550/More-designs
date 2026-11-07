@@ -90,6 +90,19 @@ input[type=file]{display:none}
 .account-menu a{display:block;color:#505862;text-decoration:none;padding:10px 11px;font-size:11.5px;font-weight:550;border-radius:6px}
 .account-menu a:hover{background:#f3f4f5}
 @media(max-width:900px){.account-wrap{margin-left:8px;padding-left:8px}.account-caret{display:none}}
+
+/* Execution debugging: unobtrusive, per-node status with selectable output. */
+.node.run-active{border-color:#65869d;box-shadow:0 0 0 2px #65869d22,0 5px 18px #0000000a}
+.node.run-success{border-color:#71a689}
+.node.run-error{border-color:#cd7474;box-shadow:0 0 0 2px #cd747420}
+.node.run-success .node-icon{color:#31764d;background:#ebf7ef}
+.node.run-error .node-icon{color:#a43c3c;background:#fff0f0}
+.node-run-status{position:absolute;top:-10px;right:10px;border-radius:4px;background:#fff;box-shadow:0 1px 5px #2222;padding:3px 7px;font-size:9px;color:#557064;font-weight:700;display:none}
+.node.run-active .node-run-status,.node.run-success .node-run-status,.node.run-error .node-run-status{display:block}
+.node.run-error .node-run-status{color:#a43c3c}
+.trace-heading{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#858d96;margin:0 0 9px}
+.trace-output{font:10px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow:auto;max-height:210px;padding:10px;background:#f7f8f9;border-radius:6px;color:#525e67;overflow-wrap:anywhere}
+.trace-note{font-size:10px;color:#929aa3;line-height:1.6;margin-top:8px}
 </style>
 </head>
 <body>
@@ -185,17 +198,38 @@ const sample=()=>({name:'Customer follow-up',nodes:[
 ],edges:[{from:'start',to:'customer'},{from:'customer',to:'check'},{from:'check',to:'yes',branch:'true'},{from:'check',to:'no',branch:'false'}]});
 let flow;try{flow=JSON.parse(localStorage.getItem(store)||'null')||sample()}catch{flow=sample()}
 let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
+let lastTrace=new Map();
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
-function mark(){dirty=true;$('statusLabel').textContent='Unsaved changes';window.dispatchEvent(new Event('more-flow-changed'))}
+function mark(){clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';window.dispatchEvent(new Event('more-flow-changed'))}
 function persist(silent=false){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
 function node(id){return flow.nodes.find(n=>n.id===id)}
+function clearTrace(){
+  lastTrace=new Map();
+  document.querySelectorAll('#nodes .node').forEach(el=>{
+    el.classList.remove('run-active','run-success','run-error');
+    const badge=el.querySelector('.node-run-status');if(badge)badge.textContent='';
+  });
+}
+function applyTrace(event){
+  const el=[...document.querySelectorAll('#nodes .node')].find(x=>x.dataset.nodeId===event.nodeId);
+  if(!el)return;
+  el.classList.remove('run-active','run-success','run-error');
+  el.classList.add('run-'+(event.status==='running'?'active':event.status));
+  const badge=el.querySelector('.node-run-status');
+  if(badge)badge.textContent=event.status==='running'?'Running':event.status==='success'?'Succeeded':'Failed';
+  if(event.status!=='running'){
+    lastTrace.set(event.nodeId,event);
+    if(selected===event.nodeId)inspector();
+  }
+}
+
 function drawWires(){const out=[];for(const e of flow.edges){const a=node(e.from),b=node(e.to);if(!a||!b)continue;let sx=a.x+216,sy=a.y+48,ex=b.x,ey=b.y+48;const dx=Math.max(55,Math.abs(ex-sx)*.52);out.push('<path class="wire '+(e.branch||'')+'" d="M '+sx+' '+sy+' C '+(sx+dx)+' '+sy+', '+(ex-dx)+' '+ey+', '+ex+' '+ey+'"/>');if(e.branch)out.push('<text x="'+(sx+ex)/2+'" y="'+((sy+ey)/2-8)+'" text-anchor="middle" fill="#888" font-size="11">'+e.branch+'</text>')}$('wires').innerHTML=out.join('')}
 function draw(){const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
 const summary=n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
-el.innerHTML='<i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
+el.innerHTML='<span class="node-run-status"></span><i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
 el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(1260,ox+e.clientX-x));n.y=Math.max(75,Math.min(850,oy+e.clientY-y));el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
-wrap.appendChild(el)}drawWires();inspector()}
+wrap.appendChild(el)}drawWires();for(const event of lastTrace.values())applyTrace(event);inspector()}
 // Update selection in place: replacing a node during pointerdown breaks dragging.
 function select(id){
   selected=id;
@@ -208,6 +242,14 @@ function field(label,key,value,type='text',choices){const v=escapeHTML(value??''
 function inspector(){const n=node(selected);$('inspectorTitle').textContent=n?'Node settings · '+labels[n.type]:'Workflow settings';let html='';
 if(!n){html='<p class="muted">Select a node to configure its behavior, or use the palette to add a new step.</p>'+field('Manual trigger input (JSON)','input',window.flowInput||'{"name":"Alex"}','textarea')+'<p class="muted">Values provided here become available as {{field}} in actions. Only JSON objects are accepted.</p>'; }
 else {
+const trace=lastTrace.get(n.id);
+if(trace){
+  const summary=trace.status==='error'?'Failed':trace.branch?'Succeeded · '+trace.branch+' branch':'Succeeded';
+  html+='<section class="trace-section"><div class="trace-heading">Last local execution · '+escapeHTML(summary)+'</div>';
+  if(trace.error)html+='<div class="trace-output">'+escapeHTML(trace.error)+'</div>';
+  if(trace.snapshot)html+='<div class="trace-output">'+escapeHTML(JSON.stringify(trace.snapshot,null,2))+'</div>';
+  html+='<p class="trace-note">Snapshot of workflow data after this step. Only the last local run is shown.</p></section><div class="sep"></div>';
+}
 html=field('Node name','label',n.label||labels[n.type]);
 if(n.type==='set')html+=field('Output field name','key',n.config.key||'')+field('Value (supports {{field}})','value',n.config.value||'','textarea');
 if(n.type==='condition')html+=field('Input field','field',n.config.field||'')+field('Operator','operator',n.config.operator||'equals','select',['equals','not_equals','contains','exists','not_exists','greater','less'])+field('Compare with','value',n.config.value||'');
@@ -245,7 +287,7 @@ $('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([
 $('importFlow').onclick=()=>$('filePicker').click();
 $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(1250,n.x));n.y=Math.max(0,Math.min(850,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
 $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
-$('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
+$('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
   getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
   loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
