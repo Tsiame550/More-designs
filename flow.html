@@ -123,6 +123,49 @@ input[type=file]{display:none}
 .template-panel .btn{width:100%;background:#f1f3f4;color:#353c44;padding:8px}
 .template-panel .btn:not(:disabled):hover{background:#e5e9ed}
 @media(max-width:760px){.template-panel{padding:10px 6px}.template-panel label,.template-panel p{display:none}.template-panel select{font-size:9px;padding:4px}.template-panel .btn{font-size:9px;white-space:normal}}
+
+.run-section-heading{display:flex;align-items:center;justify-content:space-between}
+.run-section-heading h3{margin:0}
+.run-section-heading .btn{padding:5px 7px;font-size:10px}
+.run-history-dialog{position:fixed;inset:4vh 4vw;margin:auto;width:min(1120px,92vw);height:min(760px,92vh);max-height:92vh;padding:0;border:1px solid #dde2e6;border-radius:10px;color:#29313a;background:#fff;box-shadow:0 25px 75px #11192233}
+.run-history-dialog::backdrop{background:#141b25a6}
+.run-history-shell{display:flex;flex-direction:column;height:100%;min-height:0}
+.run-history-header{padding:21px 25px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #e8ebee}
+.run-history-eyebrow{font-size:9px;color:#87919c;letter-spacing:.11em;font-weight:750}
+.run-history-header h2{font-size:19px;letter-spacing:-.045em;color:#232a31;margin:5px 0}
+.run-history-header p{margin:0;font-size:11px;color:#9199a3}
+.run-history-header-actions{display:flex;gap:5px}
+.run-metrics{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #e9ebee}
+.run-metrics>div{padding:17px 25px;border-right:1px solid #e9ebee;display:flex;flex-direction:column;gap:7px}
+.run-metrics>div:last-child{border-right:0}
+.run-metrics span{color:#8e97a0;font-size:10px}
+.run-metrics strong{color:#2a323b;font-size:19px;font-weight:700;letter-spacing:-.03em}
+.run-history-body{display:grid;grid-template-columns:minmax(280px,41%) minmax(0,1fr);flex:1;min-height:0}
+.history-runs{display:flex;flex-direction:column;min-height:0;border-right:1px solid #e9ebee}
+.history-toolbar{display:flex;gap:9px;align-items:center;padding:13px 17px;border-bottom:1px solid #edf0f2}
+.history-toolbar label,.history-toolbar span{color:#9099a3;font-size:10px}
+.history-toolbar select{border:1px solid #e2e6e9;border-radius:5px;padding:6px;background:#fff;font-size:10px;color:#434c55}
+.history-toolbar span{margin-left:auto}
+.history-run-rows{overflow:auto;flex:1}
+.history-run-row{width:100%;border:0;border-bottom:1px solid #eff1f3;background:#fff;text-align:left;padding:13px 17px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.history-run-row:hover,.history-run-row[aria-selected="true"]{background:#f4f6f7}
+.history-run-row[aria-selected="true"]{box-shadow:inset 3px 0 #4b5868}
+.history-run-row .run-date{font-size:11px;color:#333c45;font-weight:650}
+.history-run-row .run-id{font:9px ui-monospace,Consolas,monospace;color:#9ca4ad;margin-top:5px}
+.history-run-row .run-time{color:#89919a;font-size:10px;margin-top:4px}
+.run-status-pill{font-size:9px;font-weight:700;text-transform:capitalize;padding:5px 7px;border-radius:4px;background:#edf0f2;color:#66707b;white-space:nowrap}
+.run-status-pill.succeeded{background:#e8f4ec;color:#36754e}
+.run-status-pill.failed{background:#fbecec;color:#aa4242}
+.run-status-pill.running{background:#edf2f9;color:#496b90}
+.history-detail{padding:19px 21px;overflow:auto;min-width:0}
+.history-detail h3{font-size:14px;margin:0 0 15px;color:#313942}
+.history-detail dl{display:grid;grid-template-columns:120px minmax(0,1fr);margin:0 0 18px;gap:9px;font-size:11px}
+.history-detail dt{color:#8c96a0}.history-detail dd{margin:0;color:#3e4750;overflow-wrap:anywhere}
+.history-detail h4{font-size:11px;margin:18px 0 9px}
+.history-detail pre{background:#f7f8fa;border:1px solid #edf0f2;border-radius:5px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.65 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;color:#4a5561}
+.history-detail .error-text{color:#a33d3d}
+.history-footnote{margin:0;padding:10px 24px;border-top:1px solid #eff1f2;color:#9099a3;font-size:10px}
+@media(max-width:760px){.run-history-dialog{inset:1vh 1vw;width:98vw;height:98vh;max-height:98vh}.run-history-body{grid-template-columns:1fr;grid-template-rows:42% 58%}.history-runs{border-right:0;border-bottom:1px solid #e9ebee}.run-metrics>div{padding:10px}.run-metrics strong{font-size:14px}.run-history-header{padding:12px}.run-history-header h2{font-size:15px}.history-detail{padding:12px}}
 </style>
 </head>
 <body>
@@ -182,7 +225,7 @@ input[type=file]{display:none}
 <div class="actions"><button class="btn" id="copyWebhook" disabled>Copy webhook URL</button></div>
 </div>
 <div class="status" id="cloudStatus" role="status">Save a workflow to use cloud triggers. The worker must be running.</div>
-<div class="sep"></div><h3>Recent runs</h3>
+<div class="sep"></div><div class="run-section-heading"><h3>Recent runs</h3><button class="btn" id="openRunHistory" type="button" disabled>View all</button></div>
 <div class="run-list" id="cloudRuns">No cloud runs loaded.</div>
 </section>
 <div class="palette-wrap"><h2>INTEGRATIONS</h2>
@@ -510,5 +553,24 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
   loadProfile();
 })();
 </script>
+<dialog id="runHistoryDialog" class="run-history-dialog" aria-labelledby="runHistoryTitle">
+<div class="run-history-shell">
+  <div class="run-history-header">
+    <div><div class="run-history-eyebrow">MORE FLOW / MONITORING</div><h2 id="runHistoryTitle">Execution history</h2><p id="historyWorkflowName">Select a saved automation</p></div>
+    <div class="run-history-header-actions"><button type="button" class="btn" id="historyRefresh">Refresh</button><button type="button" class="btn" id="historyClose" aria-label="Close execution history">Close</button></div>
+  </div>
+  <div class="run-metrics"><div><span>Total runs</span><strong id="historyTotal">0</strong></div><div><span>Succeeded</span><strong id="historySuccess">0</strong></div><div><span>Failed</span><strong id="historyFailed">0</strong></div><div><span>Avg. finished time</span><strong id="historyDuration">—</strong></div></div>
+  <div class="run-history-body">
+    <section class="history-runs">
+      <div class="history-toolbar"><label for="historyStatusFilter">Status</label><select id="historyStatusFilter"><option value="all">All runs</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option><option value="queued">Queued</option><option value="cancelled">Cancelled</option></select><span id="historyCount"></span></div>
+      <div id="historyRunRows" class="history-run-rows" aria-label="Execution runs"></div>
+    </section>
+    <section class="history-detail" aria-label="Selected execution details">
+      <div id="historyDetail"><p class="muted">Select a run to inspect its result.</p></div>
+    </section>
+  </div>
+  <p class="history-footnote">Showing the latest 100 runs for the selected automation. Execution data may contain workflow inputs or outputs; do not share it publicly.</p>
+</div>
+</dialog>
 </body>
 </html>
