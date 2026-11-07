@@ -98,6 +98,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
 
   let _prefs = { ...DEFAULTS };
   let _loadedKey = null;
+  let _googleStatusKnown = false;
   let modal, nav, content;
 
   /** Keep browser preferences separate for each signed-in account. */
@@ -122,6 +123,9 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
       if (raw) _prefs = { ...DEFAULTS, ...JSON.parse(raw) };
       delete _prefs.passwordHash;
       delete _prefs.hasPassword;
+      // Connection state must be fetched from /auth/me, not restored from a local preference.
+      _prefs.googleLinked = false;
+      _googleStatusKnown = false;
     } catch(e) { _prefs = { ...DEFAULTS }; }
   }
 
@@ -371,6 +375,8 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
         const u = data.user;
         _prefs.displayName = u.name ?? '';
         _prefs.email = u.email ?? '';
+        _prefs.googleLinked = u.google_connected === true;
+        _googleStatusKnown = true;
         _prefs.username = u.username ?? '';
         _prefs.bio = u.bio ?? '';
         _prefs.website = u.website ?? '';
@@ -383,7 +389,13 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
         _populateProfile();
         Object.entries(changed).forEach(([id, value]) => { _v(id).value = value; });
       })
-      .catch(() => {}); // Keep the form unchanged if the server is unavailable.
+      .catch(() => {
+        // Never label an unknown connection as disconnected when verification failed.
+        if (requestId === _profileFetchId) {
+          _googleStatusKnown = false;
+          _showGoogleButtons();
+        }
+      });
   }
 
   /** Close the supplied value. May navigate the current page. */
@@ -481,14 +493,8 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
       av.textContent = letter;
       av.style.background = _prefs.avatarColor || '#1A56DB';
     }
-    // Google badge
-    const badge = _v('s-google-badge');
-    if (badge) {
-      badge.textContent = _prefs.googleLinked
-        ? `✓ Connected as ${_prefs.email || 'Google Account'}`
-        : 'Not connected';
-      badge.className = 'settings-badge ' + (_prefs.googleLinked ? 'green' : '');
-    }
+    // Google identity comes from the authenticated server response.
+    _showGoogleButtons();
   }
 
   /** Compute populate appearance. */
@@ -683,15 +689,7 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
       window.location.href = apiBase + '/auth/google';
     });
 
-    const disconnectBtn = _v('btn-google-disconnect');
-    if (disconnectBtn) {
-      disconnectBtn.addEventListener('click', /** Handle click for disconnectBtn; run _save and _populateProfile. */ () => {
-        _prefs.googleLinked = false;
-        _save();
-        _populateProfile();
-        _showGoogleButtons();
-      });
-    }
+
   }
 
   /** Show config notice. */
@@ -701,35 +699,25 @@ const Settings = (/** Initialize the settings module in its private scope. */ fu
     if (notice) notice.style.display = 'none';
   }
 
-  /** Fetch google profile. Performs a network request. */
-  function _fetchGoogleProfile(token) {
-    fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-      headers: { Authorization: 'Bearer ' + token }
-    })
-    .then(/** Decode the response JSON. */ r => r.json())
-    .then(/** Continue the fetch google profile workflow after completion. */ data => {
-      _prefs.googleLinked = true;
-      _prefs.email        = data.email || _prefs.email;
-      _prefs.displayName  = _prefs.displayName || data.name || '';
-      _prefs.avatarColor  = '#10B981';
-      _save();
-      _populateProfile();
-      _showGoogleButtons();
-      if (typeof UI !== 'undefined') UI.showToast('Google account connected ✓');
-    })
-    .catch(/** Handle a rejected fetch google profile operation; run UI.showToast. */ () => {
-      if (typeof UI !== 'undefined') UI.showToast('Google sign-in failed');
-    });
-  }
-
-  /** Show google buttons. */
+  /**
+   * Display the verified Google sign-in state from /auth/me.
+   * A failed or pending lookup must never appear as a disconnected account.
+   * Unlinking is deliberately not offered without a real backend operation.
+   */
   function _showGoogleButtons() {
-    const signIn     = _v('btn-google-signin');
+    const signIn = _v('btn-google-signin');
     const disconnect = _v('btn-google-disconnect');
-    const badge      = _v('s-google-badge');
-    if (signIn)     signIn.style.display     = _prefs.googleLinked ? 'none'         : '';
-    if (disconnect) disconnect.style.display = _prefs.googleLinked ? 'inline-flex'  : 'none';
-    if (badge)      badge.style.display      = _prefs.googleLinked ? 'inline-flex'  : 'none';
+    const badge = _v('s-google-badge');
+    if (disconnect) disconnect.style.display = 'none';
+    if (signIn) signIn.style.display = _googleStatusKnown && !_prefs.googleLinked ? 'inline-flex' : 'none';
+    if (badge) {
+      badge.style.display = 'inline-flex';
+      badge.textContent = !_googleStatusKnown
+        ? 'Checking Google connection…'
+        : _prefs.googleLinked ? `Connected as ${_prefs.email || 'Google Account'}` : 'Not connected';
+      badge.className = 'settings-badge ' +
+        (_googleStatusKnown && _prefs.googleLinked ? 'green' : '');
+    }
   }
 
   // ── Wire all interactive controls ─────────────────────────────────────────
