@@ -4,68 +4,97 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MORE Flow · Workflow Studio</title>
 <style>
-:root{font-family:Inter,Geist,Arial,sans-serif;color:#242424;background:#f8f8f7;font-size:13px}
-*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}
-header{height:54px;border-bottom:1px solid #e3e3e1;background:#fff;display:flex;align-items:center;gap:16px;padding:0 20px}
-.brand{font-weight:750;font-size:16px;color:#161616;text-decoration:none}.tag{font-size:11px;border:1px solid #ddd;border-radius:5px;padding:3px 7px;color:#656565}
-header .name{border:none;font-size:14px;font-weight:600;min-width:130px;max-width:300px;outline:none;flex:1}
-.layout{display:grid;grid-template-columns:220px minmax(380px,1fr) 310px;height:calc(100vh - 54px)}
-aside{background:white;overflow:auto}aside.left{border-right:1px solid #e4e4e3;padding:18px 12px}aside.right{border-left:1px solid #e4e4e3;display:flex;flex-direction:column}
-h2{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#858585;margin:8px 10px 14px}
-.palette{width:100%;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid transparent;background:white;text-align:left;border-radius:7px;margin-bottom:5px}
-.palette:hover{border-color:#ddd;background:#fafafa}.glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#f1f1ef;font-size:16px}
-.palette strong{display:block;font-size:12px}.palette small{display:block;color:#999;margin-top:3px}
-.helper{font-size:12px;line-height:1.7;color:#858585;margin:20px 10px;border-top:1px solid #eee;padding-top:16px}
-.btn{border:1px solid #dcdcdc;border-radius:7px;background:white;padding:9px 12px;white-space:nowrap}
-.btn:hover{background:#f4f4f4}.btn.primary{background:#222;color:white;border-color:#222}.btn.primary:hover{background:#444}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-main{position:relative;overflow:hidden;background-color:#fafaf9;background-image:radial-gradient(#dadad7 0.9px,transparent 0.9px);background-size:20px 20px}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&display=swap');
+:root{font-family:'DM Sans',Inter,Arial,sans-serif;color:#222529;background:#fff;font-size:12px;--line:#e9ebee;--sub:#858b94;--muted:#f5f6f7;--primary:#25282c}
+*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #6f88a1;outline-offset:2px}
+header{height:60px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;gap:0;padding:0 19px}
+.brand{font-weight:750;font-size:15px;letter-spacing:-.7px;color:#14171a;text-decoration:none;padding-right:15px;border-right:1px solid var(--line);line-height:25px}
+.product{font-weight:650;font-size:12px;margin-left:15px;margin-right:22px;color:#363a3e}
+.product .ico{margin-right:6px;color:#68717a;vertical-align:middle}
+header .name{border:0;font-size:12px;font-weight:600;min-width:90px;max-width:360px;outline:0;flex:1;background:transparent;color:#262a30;text-overflow:ellipsis;padding:8px 10px}
+.header-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.header-divider{height:20px;border-left:1px solid var(--line);margin:0 8px}
+.layout{display:grid;grid-template-columns:236px minmax(400px,1fr) 318px;height:calc(100vh - 60px)}
+aside{background:#fff;overflow:auto}aside.left{border-right:1px solid var(--line);padding:0;display:flex;flex-direction:column}aside.right{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.left-head{padding:22px 19px 12px;border-bottom:1px solid var(--line)}
+.left-head strong{display:block;font-size:12px;letter-spacing:-.1px}.left-head small{display:block;color:#989fa7;font-size:11px;margin-top:5px}
+.palette-wrap{padding:16px 11px 8px}
+h2{font-size:10px;text-transform:uppercase;letter-spacing:.095em;color:#999fa7;margin:6px 10px 12px;font-weight:700}
+.palette{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border:0;background:transparent;text-align:left;border-radius:6px;margin-bottom:3px;color:#34383f;transition:background .13s}
+.palette:hover{background:#f3f5f6}
+.glyph{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;background:#f2f4f5;flex-shrink:0;color:#444c54}
+.glyph .ico{width:16px;height:16px}.palette strong{display:block;font-size:11.5px;font-weight:650}.palette small{display:block;color:#a0a5ac;margin-top:4px;font-size:10px}
+.helper{font-size:10.5px;line-height:1.8;color:#999fa7;margin:auto 17px 15px;border-top:1px solid var(--line);padding-top:15px}
+.btn{border:0;border-radius:6px;background:transparent;color:#626a72;padding:9px 10px;white-space:nowrap;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;justify-content:center}
+.btn:hover{background:#f2f3f4;color:#23272b}
+.btn.primary{background:#25282c;color:#fff;padding:9px 15px;margin-left:6px}
+.btn.primary:hover{background:#41464c}.btn:disabled{opacity:.4;cursor:not-allowed}
+.ico{display:inline-block;vertical-align:middle;width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+main{position:relative;overflow:hidden;background-color:#fbfbfa;background-image:radial-gradient(#d6d9db .75px,transparent .75px);background-size:19px 19px}
 .canvas{position:absolute;inset:0;overflow:auto}.stage{position:relative;min-width:1500px;min-height:1000px}
 svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:none}
-.wire{fill:none;stroke:#b8b8b6;stroke-width:2.5}.wire.true{stroke:#2d9064}.wire.false{stroke:#d68e4b}
-.node{position:absolute;width:216px;min-height:104px;background:#fff;border:1px solid #d8d8d6;border-radius:10px;box-shadow:0 6px 22px #00000009;cursor:grab;user-select:none}
-.node.selected{border-color:#333;box-shadow:0 0 0 2px #3331,0 6px 20px #00000013}.node.dragging{cursor:grabbing}
-.node-title{display:flex;align-items:center;gap:10px;padding:13px;border-bottom:1px solid #f0f0ef}.node-title b{font-size:12px}
-.node-icon{background:#f4f4f3;padding:7px;border-radius:7px}
-.node-detail{font-size:11px;color:#888;padding:12px 13px;line-height:1.6;overflow-wrap:anywhere}
-.port{position:absolute;top:48px;height:11px;width:11px;border:2px solid #fff;background:#8b8b89;border-radius:50%;box-shadow:0 0 0 1px #bbb}
+.wire{fill:none;stroke:#acb2b8;stroke-width:2}.wire.true{stroke:#529878}.wire.false{stroke:#c79667}
+.node{position:absolute;width:216px;min-height:104px;background:#fff;border:1px solid #e1e4e8;border-radius:9px;box-shadow:0 6px 18px #29313e0a,0 1px 2px #29313e08;cursor:grab;user-select:none}
+.node.selected{border-color:#525c67;box-shadow:0 0 0 2px #4c566418,0 8px 23px #29313e13}.node.dragging{cursor:grabbing}
+.node-title{display:flex;align-items:center;gap:9px;padding:13px 13px 12px;border-bottom:1px solid #f2f3f4}.node-title b{font-size:11.5px;letter-spacing:-.1px}
+.node-icon{display:grid;place-items:center;background:#f1f4f5;padding:7px;border-radius:6px;color:#47505a}
+.node-icon .ico{width:15px;height:15px}
+.node-detail{font-size:10.5px;color:#9299a2;padding:12px 13px;line-height:1.6;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.port{position:absolute;top:44px;height:11px;width:11px;border:2px solid #fff;background:#8c97a1;border-radius:50%;box-shadow:0 0 0 1px #aeb6be}
 .port.in{left:-6px}.port.out{right:-6px}.node[data-type=trigger] .port.in{display:none}
-.canvas-top{position:absolute;top:17px;left:20px;display:flex;gap:8px;z-index:2}.canvas-bottom{position:absolute;bottom:16px;left:20px;color:#999;font-size:11px;background:#ffffffde;padding:8px 11px;border-radius:7px}
-.panel-header{padding:18px;border-bottom:1px solid #e8e8e6;font-weight:650}.panel-body{padding:18px;overflow:auto;flex:1}
-.field{margin:14px 0}.field label{display:block;font-size:11px;font-weight:650;margin:0 0 7px;color:#555}
-.field input,.field select,.field textarea{display:block;width:100%;border:1px solid #dcdcdc;border-radius:6px;background:white;padding:9px 10px;outline:none}
-.field textarea{min-height:72px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#555}
-.muted{font-size:11px;line-height:1.6;color:#898989}.actions{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
-.sep{height:1px;background:#eee;margin:20px 0}
-.console{height:210px;border-top:1px solid #e7e7e5;display:flex;flex-direction:column}
-.console .panel-header{padding:13px 17px}.console pre{padding:10px 16px;margin:0;overflow:auto;font:11px/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;flex:1;color:#555}
-.toast{position:absolute;bottom:20px;right:330px;background:#242424;color:white;border-radius:7px;padding:12px 18px;display:none;z-index:20}
+.canvas-top{position:absolute;top:18px;left:20px;display:flex;align-items:center;gap:5px;z-index:2;background:#fff;border:1px solid #edf0f1;box-shadow:0 2px 8px #25303b08;border-radius:7px;padding:4px}
+.canvas-top .btn{padding:7px 10px}
+.tag{font-size:10px;color:#89909a;padding:6px 10px;border-right:1px solid var(--line);font-weight:600}
+.canvas-bottom{position:absolute;bottom:18px;left:20px;color:#9aa1a8;font-size:10.5px;background:#ffffffeb;padding:9px 12px;border-radius:6px;border:1px solid #f0f1f1}
+.panel-header{padding:20px 18px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;letter-spacing:-.1px}
+.panel-body{padding:16px 18px;overflow:auto;flex:1}
+.field{margin:14px 0 18px}.field label{display:block;font-size:10.5px;font-weight:650;margin:0 0 8px;color:#656d75}
+.field input,.field select,.field textarea{display:block;width:100%;border:1px solid #e5e8eb;border-radius:6px;background:#fafafa;padding:10px 11px;outline:0;font-size:11px;color:#333b44}
+.field textarea{min-height:82px;resize:vertical;font-family:ui-monospace,Consolas,monospace;line-height:1.6}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#87939f;background:#fff}
+.muted{font-size:11px;line-height:1.7;color:#939ba3}
+.actions{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.actions .btn{background:#f3f4f5;color:#4a535d}.actions .btn:hover{background:#e9ebed}
+.actions .btn.primary{background:#292c31;color:white}
+.sep{height:1px;background:var(--line);margin:21px 0}
+.console{height:215px;border-top:1px solid var(--line);display:flex;flex-direction:column;background:#fcfcfc}
+.console .panel-header{padding:14px 18px;font-size:11px}
+.console pre{padding:14px 18px;margin:0;overflow:auto;font:10.5px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;flex:1;color:#66707b}
+.toast{position:absolute;bottom:24px;right:334px;background:#262b31;color:white;border-radius:6px;padding:11px 16px;display:none;z-index:20;box-shadow:0 8px 30px #0002;font-size:11px}
 input[type=file]{display:none}
-@media(max-width:900px){.layout{grid-template-columns:64px minmax(300px,1fr) 275px}.left h2,.palette span:not(.glyph),.helper{display:none}.left .palette{padding:4px;justify-content:center}}
+@media(max-width:1080px){.layout{grid-template-columns:190px minmax(320px,1fr) 280px}.header-actions .optional{display:none}}
+@media(max-width:760px){.layout{grid-template-columns:60px minmax(300px,1fr)}aside.right{position:absolute;right:0;top:60px;bottom:0;width:280px;z-index:5;box-shadow:-8px 0 26px #0001}.left-head,.palette strong,.palette small,.helper,h2{display:none}.palette-wrap{padding:12px 6px}.palette{justify-content:center;padding:8px}.product{margin-right:8px}header .name{min-width:60px}.header-actions{gap:0}}
 </style>
 </head>
 <body>
 <header>
-<a class="brand" href="/dashboard.html">MORE</a><span class="tag">FLOW</span>
+<a class="brand" href="/dashboard.html" title="Back to MORE">more</a>
+<span class="product"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3" width="6" height="6" rx="1.3"/><rect x="15.5" y="15" width="6" height="6" rx="1.3"/><path d="M8.5 6h5a5 5 0 0 1 5 5v4"/></svg> Flow</span>
 <input class="name" id="flowName" aria-label="Workflow name" value="Untitled workflow">
-<button class="btn" id="newFlow">New</button><button class="btn" id="importFlow">Import JSON</button>
-<button class="btn" id="exportFlow">Export JSON</button><button class="btn" id="saveFlow">Save</button>
-<button class="btn primary" id="runFlow">▶ Run workflow</button>
+<div class="header-actions">
+<button class="btn optional" id="newFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New</button>
+<span class="header-divider"></span>
+<button class="btn optional" id="importFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9m-5 5 5-5 5 5M4 6V3h16v3"/></svg> Import</button>
+<button class="btn optional" id="exportFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></svg> Export</button>
+<button class="btn" id="saveFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3zM7 3v7h10V3M7 21v-8h10v8"/></svg> Save</button>
+<span class="header-divider"></span>
+<button class="btn primary" id="runFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Run workflow</button>
+</div>
 <input type="file" id="filePicker" accept=".json,application/json">
 </header>
 <div class="layout">
 <aside class="left">
-<h2>Workflow nodes</h2>
-<button class="palette" data-add="trigger"><span class="glyph">⚡</span><span><strong>Manual trigger</strong><small>Start a workflow</small></span></button>
-<button class="palette" data-add="set"><span class="glyph">✎</span><span><strong>Set value</strong><small>Transform data</small></span></button>
-<button class="palette" data-add="condition"><span class="glyph">◇</span><span><strong>Condition</strong><small>Branch by rule</small></span></button>
-<button class="palette" data-add="log"><span class="glyph">☷</span><span><strong>Log message</strong><small>Record an output</small></span></button>
-<p class="helper">Select a node to configure it. To connect steps, select a source node, then choose <b>Connect to…</b> in the inspector. Drag nodes to arrange the canvas.<br><br>This first release executes locally in your browser. It does not yet run background jobs or connect external accounts.</p>
+<div class="left-head"><strong>Node library</strong><small>Add steps to your workflow</small></div>
+<div class="palette-wrap"><h2>CORE</h2>
+<button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
+<button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
+<button class="palette" data-add="condition"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 8c0 5 12 3 12 8M6 15v3"/></svg></span><span><strong>Condition</strong><small>True / false routing</small></span></button>
+<button class="palette" data-add="log"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span><strong>Log message</strong><small>Write an execution event</small></span></button></div>
+<p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>Local execution only. External integrations and scheduling are not yet enabled.</p>
 </aside>
 <main>
-<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample">Load example</button><button class="btn" id="clearLog">Clear history</button></div>
+<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
 <div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
-<div class="canvas-bottom">Drag nodes to move · Changes stay in this browser until you export them · No external requests</div>
+<div class="canvas-bottom">Local workflow editor <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
 </main>
 <aside class="right">
 <div class="panel-header" id="inspectorTitle">Workflow settings</div>
@@ -79,7 +108,7 @@ input[type=file]{display:none}
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const icons={trigger:'⚡',set:'✎',condition:'◇',log:'☷'};
+const icons={"trigger":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m13 2-9 12h7l-1 8 10-12h-7l1-8\"/></svg>","set":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5h9M12 12h9M12 19h9\"/><path d=\"M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4\"/></svg>","condition":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 3v12\"/><circle cx=\"6\" cy=\"3\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/><circle cx=\"6\" cy=\"20\" r=\"2\"/><path d=\"M6 8c0 5 12 3 12 8M6 15v3\"/></svg>","log":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 4h16v16H4zM8 9h8M8 13h8M8 17h5\"/></svg>"};
 const labels={trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
 const store='more.flow.v1';
 const sample=()=>({name:'Customer follow-up',nodes:[
