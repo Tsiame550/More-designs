@@ -1,0 +1,56 @@
+'use strict';
+// Phase 3 HTTP action. HTTPS POST only, explicitly allowlisted destinations.
+// Never allow arbitrary URL fetches from user-generated workflows (SSRF risk).
+const dns = require('node:dns').promises;
+const net = require('node:net');
+
+function isPrivate(address) {
+  const value = String(address).toLowerCase();
+  if (net.isIP(value) === 4) {
+    const n = value.split('.').map(Number);
+    return n[0] === 0 || n[0] === 10 || n[0] === 127 ||
+      (n[0] === 169 && n[1] === 254) || (n[0] === 172 && n[1] >= 16 && n[1] <= 31) ||
+      (n[0] === 192 && n[1] === 168) || (n[0] === 100 && n[1] >= 64 && n[1] <= 127) ||
+      n[0] >= 224 || (n[0] === 192 && n[1] === 0) || (n[0] === 198 && n[1] >= 18 && n[1] <= 19);
+  }
+  if (net.isIP(value) === 6) {
+    return value === '::' || value === '::1' || value.startsWith('fc') ||
+      value.startsWith('fd') || value.startsWith('fe8') || value.startsWith('fe9') ||
+      value.startsWith('fea') || value.startsWith('feb') || value.startsWith('::ffff:');
+  }
+  return true;
+}
+function allowedUrl(input, allowlist = process.env.MORE_FLOW_HTTP_ALLOWED_HOSTS || '') {
+  let url;
+  try { url = new URL(input); } catch { throw Error('Invalid HTTPS endpoint URL'); }
+  const hosts = allowlist.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash ||
+    !hosts.includes(url.hostname.toLowerCase()) || net.isIP(url.hostname))
+    throw Error('HTTP endpoint must be an allowlisted HTTPS hostname without credentials or custom port');
+  return url;
+}
+async function httpAction(node, data, interpolate, deps = {}) {
+  const cfg = node.config || {};
+  const endpoint = allowedUrl(interpolate(cfg.url || '', data), deps.allowlist);
+  // This check is defense in depth; deployments must also enforce egress controls
+  // because DNS could change between validation and the network connection.
+  const lookup = deps.lookup || dns.lookup;
+  const addresses = await lookup(endpoint.hostname, { all: true, verbatim: true });
+  if (!Array.isArray(addresses) || !addresses.length || addresses.some(a => isPrivate(a.address)))
+    throw Error('HTTP destination resolved to a blocked address');
+  const bodyText = interpolate(cfg.body || '{}', data);
+  if (Buffer.byteLength(bodyText, 'utf8') > 16384) throw Error('HTTP request body exceeds 16 KB');
+  let payload;
+  try { payload = JSON.parse(bodyText); } catch { throw Error('HTTP body must contain valid JSON'); }
+  const request = deps.fetch || fetch;
+  const response = await request(endpoint.href, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload), redirect: 'error', signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw Error('HTTP action returned status ' + response.status);
+  if (Number(response.headers.get('content-length')) > 16384) throw Error('HTTP response exceeds 16 KB');
+  const text = await response.text();
+  if (Buffer.byteLength(text, 'utf8') > 16384) throw Error('HTTP response exceeds 16 KB');
+  try { return JSON.parse(text); } catch { return { status: response.status, text }; }
+}
+module.exports = { httpAction, allowedUrl, isPrivate };
