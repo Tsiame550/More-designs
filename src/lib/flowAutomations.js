@@ -1,0 +1,105 @@
+'use strict';
+// MORE Flow background scheduling and persistence (Phase 2).
+const crypto = require('crypto');
+const { v4: uuid } = require('uuid');
+const db = require('./db');
+const engine = require('../../js/flow-engine');
+const jobs = require('./jobs');
+const MAX_MINUTES = 60 * 24 * 30;
+
+async function init() {
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS flow_automations (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      definition JSONB NOT NULL,
+      trigger_kind TEXT NOT NULL CHECK(trigger_kind IN ('manual','schedule','webhook')),
+      schedule_minutes INTEGER,
+      webhook_secret_hash TEXT,
+      enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      next_run_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CHECK (trigger_kind <> 'schedule' OR schedule_minutes BETWEEN 1 AND 43200)
+    );
+    CREATE INDEX IF NOT EXISTS idx_flow_due ON flow_automations(next_run_at)
+      WHERE enabled = TRUE AND trigger_kind = 'schedule';
+  `);
+}
+function validConfig(kind, minutes) {
+  if (!['manual','schedule','webhook'].includes(kind)) throw Error('Invalid trigger');
+  if (kind === 'schedule' && (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES))
+    throw Error('Schedule interval must be 1–43200 minutes');
+}
+function safe(row) {
+  if (!row) return null;
+  const { webhook_secret_hash, ...rest } = row;
+  return rest;
+}
+async function create(userId, input) {
+  const kind = input.trigger_kind || 'manual', minutes = input.schedule_minutes;
+  validConfig(kind, minutes);
+  engine.validate(input.definition);
+  const id = uuid();
+  const secret = kind === 'webhook' ? crypto.randomBytes(32).toString('hex') : null;
+  await db.run(`INSERT INTO flow_automations
+    (id,user_id,name,definition,trigger_kind,schedule_minutes,webhook_secret_hash,enabled,next_run_at)
+    VALUES (?,?,?,?,?,?,?,?,?)`,
+    [id,userId,String(input.name||'Untitled workflow').slice(0,120),JSON.stringify(input.definition),kind,
+      kind==='schedule'?minutes:null,secret?crypto.createHash('sha256').update(secret).digest('hex'):null,
+      false,null]);
+  return { automation: safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId])), webhook_secret:secret };
+}
+async function setEnabled(id,userId,enabled) {
+  const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
+  if (!row) return null;
+  const next=enabled && row.trigger_kind==='schedule'
+    ? new Date(Date.now()+row.schedule_minutes*60000).toISOString() : null;
+  await db.run('UPDATE flow_automations SET enabled=?,next_run_at=?,updated_at=NOW() WHERE id=? AND user_id=?',
+    [Boolean(enabled),next,id,userId]);
+  return safe(await db.get('SELECT * FROM flow_automations WHERE id=?',[id]));
+}
+async function enqueueRun(row,input,tx=null) {
+  const data={automationId:row.id,input};
+  if (!tx) return jobs.enqueue({type:'flow.run',userId:row.user_id,payload:data,maxAttempts:1});
+  const id=uuid(), now=new Date().toISOString();
+  await tx.run(`INSERT INTO jobs
+    (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
+    VALUES (?,?,'queued',?,NULL,?,0,1,?,?,?)`,
+    [id,'flow.run',row.user_id,JSON.stringify(data),Date.now(),now,now]);
+  return {id};
+}
+async function dispatchDue(limit=30) {
+  let count=0;
+  // Each due row is locked, advanced and enqueued atomically.
+  await db.transaction(async tx=>{
+    const rows=await tx.all(`SELECT * FROM flow_automations WHERE enabled=TRUE
+      AND trigger_kind='schedule' AND next_run_at <= NOW()
+      ORDER BY next_run_at LIMIT ? FOR UPDATE SKIP LOCKED`,[limit]);
+    for(const row of rows){
+      const minutes=row.schedule_minutes;
+      await enqueueRun(row,{},tx);
+      await tx.run(`UPDATE flow_automations SET next_run_at=
+        GREATEST(next_run_at + (? * INTERVAL '1 minute'), NOW() + (? * INTERVAL '1 minute')),
+        updated_at=NOW() WHERE id=?`,[minutes,minutes,row.id]);
+      count++;
+    }
+  });
+  return count;
+}
+async function execute(job) {
+  const {automationId,input}=job.payload||{};
+  const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[automationId,job.user_id]);
+  if(!row) throw Error('Automation not found');
+  const result=await engine.run(row.definition,input||{});
+  if(result.status!=='success') throw Error(result.error||'Flow execution failed');
+  return result;
+}
+function webhookMatches(row,secret) {
+  if(!row?.webhook_secret_hash || !/^[a-f0-9]{64}$/.test(secret||'')) return false;
+  const a=Buffer.from(row.webhook_secret_hash,'hex');
+  const b=crypto.createHash('sha256').update(secret).digest();
+  return a.length===b.length && crypto.timingSafeEqual(a,b);
+}
+module.exports={init,create,setEnabled,enqueueRun,dispatchDue,execute,safe,webhookMatches};
