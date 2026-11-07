@@ -51,6 +51,23 @@ async function create(userId, input) {
       false,null]);
   return { automation: safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId])), webhook_secret:secret };
 }
+async function update(id,userId,input) {
+  const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
+  if(!row) return null;
+  const kind=input.trigger_kind || 'manual', minutes=input.schedule_minutes;
+  validConfig(kind,minutes);
+  engine.validate(input.definition);
+  // Editing pauses an automation to prevent running an unexpected new definition.
+  // Webhook secrets survive an edit only when the trigger remains a webhook.
+  await db.run(`UPDATE flow_automations SET name=?,definition=?,
+    trigger_kind=?,schedule_minutes=?,webhook_secret_hash=?,
+    enabled=FALSE,next_run_at=NULL,updated_at=NOW()
+    WHERE id=? AND user_id=?`,
+    [String(input.name||'Untitled workflow').slice(0,120),
+     JSON.stringify(input.definition),kind,kind==='schedule'?minutes:null,
+     kind==='webhook' ? row.webhook_secret_hash : null,id,userId]);
+  return safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]));
+}
 async function setEnabled(id,userId,enabled) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
   if (!row) return null;
@@ -102,4 +119,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,setEnabled,enqueueRun,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,update,setEnabled,enqueueRun,dispatchDue,execute,safe,webhookMatches};
