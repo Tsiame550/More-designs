@@ -10,7 +10,7 @@
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
   function own(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
-  function validate(flow) {
+  function validate(flow, options = {}) {
     assert(flow && typeof flow === 'object', 'Workflow must be an object');
     assert(Array.isArray(flow.nodes) && Array.isArray(flow.edges), 'Workflow needs nodes and edges');
     assert(flow.nodes.length > 0 && flow.nodes.length <= MAX_NODES, 'Workflow must contain 1–150 nodes');
@@ -54,7 +54,7 @@
       stack.delete(id); seen.add(id);
     }
     walk(starts[0].id);
-    assert(seen.size === flow.nodes.length, 'Workflow has disconnected nodes');
+    if (!options.allowDisconnected) assert(seen.size === flow.nodes.length, 'Workflow has disconnected nodes');
     return { start: starts[0], adjacency };
   }
   function lookup(data, path) {
