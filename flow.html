@@ -321,6 +321,7 @@ input[type=file]{display:none}
 <div class="palette-wrap"><h2>INTEGRATIONS</h2>
 <button class="palette" data-add="http"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg></span><span><strong>HTTP request</strong><small>POST JSON to an approved API</small></span></button>
 <button class="palette" data-add="github_issue"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg></span><span><strong>GitHub issue</strong><small>Create a repository issue</small></span></button>
+<button class="palette" data-add="airtable_create"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></span><span><strong>Airtable record</strong><small>Create a table record</small></span></button>
 <button class="palette" data-add="slack_message"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg></span><span><strong>Slack message</strong><small>Send to a workspace channel</small></span></button>
 </div>
 <section class="automation-panel" aria-label="Slack integration">
@@ -366,9 +367,10 @@ input[type=file]{display:none}
 const $=id=>document.getElementById(id);
 const icons={"trigger":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m13 2-9 12h7l-1 8 10-12h-7l1-8\"/></svg>","set":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5h9M12 12h9M12 19h9\"/><path d=\"M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4\"/></svg>","condition":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 3v12\"/><circle cx=\"6\" cy=\"3\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/><circle cx=\"6\" cy=\"20\" r=\"2\"/><path d=\"M6 8c0 5 12 3 12 8M6 15v3\"/></svg>","log":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 4h16v16H4zM8 9h8M8 13h8M8 17h5\"/></svg>"};
 icons.http='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg>';
+icons.airtable_create='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg>';
 icons.github_issue='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg>';
 icons.slack_message='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg>';
-const labels={github_issue:'GitHub issue',slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
+const labels={airtable_create:'Airtable record',github_issue:'GitHub issue',slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
 const store='more.flow.v1';
 const sample=()=>({name:'Customer follow-up',nodes:[
 {id:'start',type:'trigger',x:100,y:225,config:{}},
@@ -552,7 +554,7 @@ function sizeStageToNodes(){
   wires.setAttribute('viewBox','0 0 '+width+' '+height);
 }
 function draw(){sizeStageToNodes();const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
-const summary=n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
+const summary=n.type==='airtable_create'?'Create record in '+(n.config.table_id||'table'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
 el.innerHTML='<span class="node-run-status"></span><i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
 el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(12000,ox+(e.clientX-x)/zoom));n.y=Math.max(75,Math.min(12000,oy+(e.clientY-y)/zoom));sizeStageToNodes();el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
 wrap.appendChild(el)}drawWires();for(const event of lastTrace.values())applyTrace(event);inspector()}
@@ -565,7 +567,13 @@ function select(id){
   inspector();
 }
 function field(label,key,value,type='text',choices){const v=escapeHTML(value??'');let inp;
-if(type==='github_credentials'){
+if(type==='airtable_credentials'){
+  const credentials=(window.moreFlowCredentials||[]).filter(c=>c.hostname==='api.airtable.com');
+  inp='<select data-prop="'+key+'"><option value="">Choose Airtable connection</option>'+
+    credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+escapeHTML(c.name)+'</option>').join('')+
+    (value&&!credentials.some(c=>c.id===value)?'<option value="'+v+'" selected>Unavailable connection</option>':'')+
+    '</select>';
+}else if(type==='github_credentials'){
   const credentials=(window.moreFlowCredentials||[]).filter(c=>c.hostname==='api.github.com');
   inp='<select data-prop="'+key+'"><option value="">Choose GitHub connection</option>'+
     credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+
@@ -611,6 +619,13 @@ if(n.type==='github_issue')html+=
   field('Issue description','body',n.config.body||'','textarea')+
   field('Result output field','output',n.config.output||'github_issue')+
   '<p class="muted">Cloud-only. Requires an api.github.com credential with permission to create issues. This action creates a new issue each time it executes, including retries.</p>';
+if(n.type==='airtable_create')html+=
+  field('Airtable API connection','credential_id',n.config.credential_id||'','airtable_credentials')+
+  field('Base ID (app...)','base_id',n.config.base_id||'')+
+  field('Table ID (tbl...)','table_id',n.config.table_id||'')+
+  field('Record fields (JSON)','fields',n.config.fields||'{"Name":"{{name}}"}','textarea')+
+  field('Result output field','output',n.config.output||'airtable_record')+
+  '<p class="muted">Cloud-only. Requires an api.airtable.com token with data.records:write and access to this base. Each run creates a new record, including manual retries.</p>';
 if(n.type==='slack_message')html+=
   field('Slack channel ID','channel',n.config.channel||'')+
   field('Message (supports {{field}})','message',n.config.message||'','textarea')+
@@ -626,7 +641,7 @@ const edges=flow.edges.filter(e=>e.from===n.id);
 if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connections</p>'+edges.map((e,i)=>'<div class="actions"><span>'+escapeHTML(e.branch||'Next')+' → '+escapeHTML(node(e.to)?.label||node(e.to)?.type||e.to)+'</span><button class="btn" data-remove="'+i+'">Remove</button></div>').join('');
 }
 $('inspector').innerHTML=html;
-$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):'Starts when Run is clicked'}}));
+$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':'Starts when Run is clicked'}}));
 $('connect')?.addEventListener('click',()=>{const target=$('target').value;if(!target)return notify('Choose a destination');const e={from:n.id,to:target};if(n.type==='condition')e.branch=$('branch').value;const before=flow.edges.slice();if(n.type==='condition')flow.edges=flow.edges.filter(x=>x.from!==n.id||x.branch!==e.branch);else flow.edges=flow.edges.filter(x=>x.from!==n.id);flow.edges.push(e);try{MoreFlowEngine.validate(flow,{allowDisconnected:true});mark();draw()}catch(err){flow.edges=before;notify(err.message);draw()}});
 $('duplicateNode')?.addEventListener('click',duplicateSelectedNode);
 $('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
@@ -713,7 +728,7 @@ function autoArrange(){
   notify('Workflow arranged.');
 }
 $('autoLayout').addEventListener('click',autoArrange);
-document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{method:'POST',url:'https://api.example.com/hook',headers:'{}',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:type==='github_issue'?{credential_id:'',owner:'',repository:'',title:'New task: {{name}}',body:'Created by MORE Flow',output:'github_issue'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
+document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{method:'POST',url:'https://api.example.com/hook',headers:'{}',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:type==='github_issue'?{credential_id:'',owner:'',repository:'',title:'New task: {{name}}',body:'Created by MORE Flow',output:'github_issue'}:type==='airtable_create'?{credential_id:'',base_id:'',table_id:'',fields:'{"Name":"{{name}}"}',output:'airtable_record'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
 $('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
 $('saveFlow').onclick=persist;
 $('newFlow').onclick=()=>{if(dirty&&!confirm('Discard unsaved changes?'))return;window.dispatchEvent(new Event('more-flow-new'));flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
@@ -730,7 +745,7 @@ window.moreFlowEditor={
   isDirty(){return dirty}
 };
 window.addEventListener('more-flow-credentials-changed',()=>{
-  if(['http','github_issue'].includes(node(selected)?.type))inspector();
+  if(['http','github_issue','airtable_create'].includes(node(selected)?.type))inspector();
 });
 window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
 })();
