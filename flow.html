@@ -296,7 +296,37 @@ function applyTrace(event){
   }
 }
 
-function drawWires(){const out=[];for(const e of flow.edges){const a=node(e.from),b=node(e.to);if(!a||!b)continue;let sx=a.x+216,sy=a.y+48,ex=b.x,ey=b.y+48;const dx=Math.max(55,Math.abs(ex-sx)*.52);out.push('<path class="wire '+(e.branch||'')+'" d="M '+sx+' '+sy+' C '+(sx+dx)+' '+sy+', '+(ex-dx)+' '+ey+', '+ex+' '+ey+'"/>');if(e.branch)out.push('<text x="'+(sx+ex)/2+'" y="'+((sy+ey)/2-8)+'" text-anchor="middle" fill="#888" font-size="11">'+e.branch+'</text>')}$('wires').innerHTML=out.join('')}
+// Route forward edges directly; send backward edges below the nodes to avoid overlaps.
+function drawWires(){
+  const out=[];
+  const maxBottom=Math.max(0,...flow.nodes.map(n=>n.y+104));
+  for(const e of flow.edges){
+    const a=node(e.from),b=node(e.to);if(!a||!b)continue;
+    const sx=a.x+216,sy=a.y+44,ex=b.x,ey=b.y+44;
+    let d,labelX,labelY;
+    if(ex>=sx+45){
+      const bend=Math.max(35,(ex-sx)*0.45);
+      d='M '+sx+' '+sy+' C '+(sx+bend)+' '+sy+', '+(ex-bend)+' '+ey+', '+ex+' '+ey;
+      labelX=(sx+ex)/2;labelY=(sy+ey)/2-9;
+    }else{
+      // A dedicated lower lane makes reverse connections visually unambiguous.
+      const lane=Math.min(940,Math.max(maxBottom+44,sy+65,ey+65));
+      const ax=sx+32,bx=Math.max(14,ex-32),r=11;
+      d='M '+sx+' '+sy+' L '+(ax-r)+' '+sy+
+        ' Q '+ax+' '+sy+' '+ax+' '+(sy+r)+
+        ' L '+ax+' '+(lane-r)+
+        ' Q '+ax+' '+lane+' '+(ax-r)+' '+lane+
+        ' L '+(bx+r)+' '+lane+
+        ' Q '+bx+' '+lane+' '+bx+' '+(lane-r)+
+        ' L '+bx+' '+(ey+r)+
+        ' Q '+bx+' '+ey+' '+(bx+r)+' '+ey+' L '+ex+' '+ey;
+      labelX=(ax+bx)/2;labelY=lane-8;
+    }
+    out.push('<path class="wire '+(e.branch||'')+'" d="'+d+'"/>');
+    if(e.branch)out.push('<text x="'+labelX+'" y="'+labelY+'" text-anchor="middle" fill="#858d94" font-size="11">'+e.branch+'</text>');
+  }
+  $('wires').innerHTML=out.join('');
+}
 function draw(){const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
 const summary=n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
 el.innerHTML='<span class="node-run-status"></span><i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
