@@ -22,6 +22,24 @@ router.post('/',async(req,res)=>{
   try{const result=await flow.create(req.user.id,req.body||{});res.status(201).json(result);}
   catch(err){res.status(400).json({error:err.message});}
 });
+router.put('/:id',async(req,res)=>{
+  try{
+    const automation=await flow.update(req.params.id,req.user.id,req.body||{});
+    if(!automation)return res.status(404).json({error:'Automation not found'});
+    res.json({automation});
+  }catch(err){res.status(400).json({error:err.message});}
+});
+router.get('/:id/runs',async(req,res)=>{
+  try {
+    const owned=await db.get('SELECT id FROM flow_automations WHERE id=? AND user_id=?',[req.params.id,req.user.id]);
+    if(!owned)return res.status(404).json({error:'Automation not found'});
+    const rows=await db.all(`SELECT id,status,error,result,created_at,finished_at FROM jobs
+      WHERE user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?
+      ORDER BY created_at DESC LIMIT 20`,[req.user.id,req.params.id]);
+    res.json({runs:rows.map(r=>({id:r.id,status:r.status,error:r.error,
+      result:r.result?JSON.parse(r.result):null,created_at:r.created_at,finished_at:r.finished_at}))});
+  }catch(err){res.status(500).json({error:'Unable to load execution history'});}
+});
 router.patch('/:id/enabled',async(req,res)=>{
   try{
     if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'enabled must be boolean'});
