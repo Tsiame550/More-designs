@@ -5,6 +5,7 @@
   const editor = window.moreFlowEditor;
   if (!editor) return;
   let current = null, webhookUrl = '', busy = false, refreshTimer = null;
+  let cachedRuns = [], selectedRunId = '';
   const origin = typeof window.moreApiBase === 'function' ? window.moreApiBase() : location.origin;
   const url = path => new URL(path, origin).href;
   function token() { try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; } }
@@ -39,6 +40,7 @@
     $('cloudSave').disabled = busy;
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
+    $('openRunHistory').disabled = !current || busy;
     $('copyWebhook').disabled = !webhookUrl;
     $('webhookUrl').value = webhookUrl;
   }
@@ -48,6 +50,8 @@
     if (!keepTrigger) $('triggerMode').value = 'manual';
     $('scheduleMinutes').value = '60';
     $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
+    cachedRuns = []; selectedRunId = '';
+    if ($('runHistoryDialog').open) $('runHistoryDialog').close();
     status('Local draft. Save to cloud to create an automation.');
     render();
   }
@@ -177,19 +181,131 @@
       status('Copy the selected URL and keep it secret. It will not be shown again.');
     }
   });
+  function displayDate(value) {
+    if (!value) return '—';
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : String(value);
+  }
+  function durationMs(run) {
+    if (!run.finished_at || !run.created_at) return null;
+    const ms = Date.parse(run.finished_at) - Date.parse(run.created_at);
+    return Number.isFinite(ms) && ms >= 0 ? ms : null;
+  }
+  function formatDuration(ms) {
+    if (ms == null) return '—';
+    return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + ' s';
+  }
+  function node(tag, className, content) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (content != null) el.textContent = String(content);
+    return el;
+  }
+  function showDetails(run) {
+    selectedRunId = run.id;
+    const target = $('historyDetail');
+    target.replaceChildren();
+    target.appendChild(node('h3', '', 'Execution details'));
+    const details = document.createElement('dl');
+    for (const [label, value] of [
+      ['Status', run.status], ['Run ID', run.id],
+      ['Started / queued', displayDate(run.created_at)],
+      ['Finished', displayDate(run.finished_at)],
+      ['Elapsed', formatDuration(durationMs(run))]
+    ]) {
+      details.appendChild(node('dt', '', label));
+      details.appendChild(node('dd', '', value));
+    }
+    target.appendChild(details);
+    if (run.error) {
+      target.appendChild(node('h4', 'error-text', 'Execution error'));
+      target.appendChild(node('pre', 'error-text', run.error));
+    }
+    if (run.result && typeof run.result === 'object') {
+      const result = run.result;
+      if (Array.isArray(result.events) && result.events.length) {
+        target.appendChild(node('h4', '', 'Step-by-step execution'));
+        const steps = result.events.map((event, i) =>
+          (i+1)+'. '+event.nodeId+' · '+event.status+
+          (event.branch ? ' ('+event.branch+')' : '')+
+          (event.error ? ' · '+event.error : '')
+        ).join('\n');
+        target.appendChild(node('pre', '', steps));
+      }
+      if (Array.isArray(result.logs) && result.logs.length) {
+        target.appendChild(node('h4', '', 'Workflow logs'));
+        target.appendChild(node('pre', '', result.logs.join('\n')));
+      }
+      if (result.data != null) {
+        target.appendChild(node('h4', '', 'Final workflow output'));
+        target.appendChild(node('pre', '', JSON.stringify(result.data, null, 2)));
+      }
+    } else if (!run.error) {
+      target.appendChild(node('p', 'muted', 'No execution output available for this run yet.'));
+    }
+  }
+  function renderHistory() {
+    $('historyWorkflowName').textContent = current ? current.name : 'Select a saved automation';
+    $('historyTotal').textContent = String(cachedRuns.length);
+    $('historySuccess').textContent = String(cachedRuns.filter(r => r.status === 'succeeded').length);
+    $('historyFailed').textContent = String(cachedRuns.filter(r => r.status === 'failed').length);
+    const times = cachedRuns.map(durationMs).filter(ms => ms !== null);
+    $('historyDuration').textContent = times.length ?
+      formatDuration(Math.round(times.reduce((a,b) => a+b,0) / times.length)) : '—';
+    const filter = $('historyStatusFilter').value;
+    const rows = cachedRuns.filter(r => filter === 'all' || r.status === filter);
+    $('historyCount').textContent = rows.length + ' shown';
+    const container = $('historyRunRows');
+    container.replaceChildren();
+    if (!rows.length) container.appendChild(node('p','muted','No runs match the selected status.'));
+    for (const run of rows) {
+      const button = node('button','history-run-row');
+      button.type='button';
+      button.setAttribute('aria-selected', String(run.id === selectedRunId));
+      const details=node('div');
+      details.appendChild(node('div','run-date',displayDate(run.created_at)));
+      details.appendChild(node('div','run-id',run.id.slice(0,12)));
+      details.appendChild(node('div','run-time',formatDuration(durationMs(run))));
+      button.appendChild(details);
+      const badge=node('span','run-status-pill '+run.status,run.status);
+      button.appendChild(badge);
+      button.addEventListener('click',()=>{showDetails(run);renderHistory();});
+      container.appendChild(button);
+    }
+    const selected = rows.find(r => r.id === selectedRunId);
+    if (!selected && rows.length) showDetails(rows[0]);
+    if (!rows.length) $('historyDetail').replaceChildren(node('p','muted','No execution selected.'));
+  }
+  $('historyStatusFilter').addEventListener('change',renderHistory);
+  $('openRunHistory').addEventListener('click',async()=>{
+    if (!current) return;
+    $('runHistoryDialog').showModal();
+    renderHistory();
+    try { await showRuns(); } catch(error) { status(error.message,'error'); }
+  });
+  $('historyClose').addEventListener('click',()=> $('runHistoryDialog').close());
+  $('historyRefresh').addEventListener('click',async()=>{
+    if (!current) return;
+    $('historyRefresh').disabled=true;
+    try { await showRuns(); } catch(error) { status(error.message,'error'); }
+    finally { $('historyRefresh').disabled=false; }
+  });
   async function showRuns() {
     if (!current) return;
-    const data = await api('/flow/' + encodeURIComponent(current.id) + '/runs');
+    const activeId = current.id;
+    const data = await api('/flow/' + encodeURIComponent(activeId) + '/runs');
+    if (!current || current.id !== activeId) return;
+    cachedRuns = Array.isArray(data.runs) ? data.runs : [];
     const list = $('cloudRuns');
     list.replaceChildren();
-    if (!data.runs.length) {list.textContent = 'No cloud runs yet.'; return;}
-    for (const run of data.runs) {
-      const div = document.createElement('div');
-      const date = new Date(run.created_at).toLocaleString();
-      div.textContent = date + ' · ' + run.status + (run.error ? ' · ' + run.error : '');
-      div.title = run.id;
-      list.appendChild(div);
+    if (!cachedRuns.length) list.textContent = 'No cloud runs yet.';
+    else for (const run of cachedRuns.slice(0,5)) {
+      const item = document.createElement('div');
+      item.textContent = displayDate(run.created_at) + ' · ' + run.status;
+      item.title = 'Click View all for execution details';
+      list.appendChild(item);
     }
+    if ($('runHistoryDialog').open) renderHistory();
   }
   refresh().then(() => status('Cloud connected. Choose a workflow or save this draft.'))
     .catch(error => status(error.message, 'error'));
