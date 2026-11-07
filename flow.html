@@ -188,7 +188,7 @@ let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function mark(){dirty=true;$('statusLabel').textContent='Unsaved changes';window.dispatchEvent(new Event('more-flow-changed'))}
-function persist(){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';notify('Workflow saved locally')}catch(e){notify('Could not save: '+e.message)}}
+function persist(silent=false){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
 function node(id){return flow.nodes.find(n=>n.id===id)}
 function drawWires(){const out=[];for(const e of flow.edges){const a=node(e.from),b=node(e.to);if(!a||!b)continue;let sx=a.x+216,sy=a.y+48,ex=b.x,ey=b.y+48;const dx=Math.max(55,Math.abs(ex-sx)*.52);out.push('<path class="wire '+(e.branch||'')+'" d="M '+sx+' '+sy+' C '+(sx+dx)+' '+sy+', '+(ex-dx)+' '+ey+', '+ex+' '+ey+'"/>');if(e.branch)out.push('<text x="'+(sx+ex)/2+'" y="'+((sy+ey)/2-8)+'" text-anchor="middle" fill="#888" font-size="11">'+e.branch+'</text>')}$('wires').innerHTML=out.join('')}
 function draw(){const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
@@ -249,6 +249,7 @@ $('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;try{cons
 window.moreFlowEditor={
   getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
   loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
+  saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty}
 };
 window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
