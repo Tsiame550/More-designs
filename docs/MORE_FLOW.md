@@ -56,3 +56,46 @@ save a Flow containing a trigger → HTTP request → log node, and use **Run in
 cloud**. Then inspect Recent runs. Run a scheduled workflow with the browser
 closed to verify continuous worker operation. Automated tests cover core
 behavior but do not replace a live deployment/database test.
+
+## Slack integration (first dedicated app connector)
+
+MORE Flow now supports a **Slack message** node through Slack OAuth v2. The
+user connects one Slack workspace per MORE account. The app requests only
+the bot `chat:write` permission. A workflow sends a message to a
+Slack channel/conversation ID using the server-side encrypted bot token.
+
+1. Create a Slack app in Slack's developer dashboard and enable OAuth.
+2. Add the bot OAuth scope `chat:write`.
+3. Register exactly `https://YOUR_MORE_HOST/flow/slack/callback` as a
+   redirect URL. Use the HTTPS origin that hosts MORE's API.
+4. Configure the API server and the background worker with the same
+   `JWT_SECRET` and `DATABASE_URL`. Add these to the API server:
+
+```env
+MORE_SLACK_CLIENT_ID=YOUR_SLACK_CLIENT_ID
+MORE_SLACK_CLIENT_SECRET=YOUR_SLACK_CLIENT_SECRET
+MORE_SLACK_REDIRECT_URI=https://YOUR_MORE_HOST/flow/slack/callback
+```
+
+5. Open `/flow.html`, select **Connect Slack**, approve the requested scope
+   in Slack, then choose a workflow with a **Slack message** node.
+6. Configure its destination channel ID (e.g. `C12345678`) and message.
+   Invite the Slack bot into the channel. Save to cloud, then select
+   **Run in cloud** or enable a schedule.
+
+Slack tokens are encrypted using MORE's existing credential encryption
+module, not stored in localStorage or in workflow definitions. OAuth state
+expires after ten minutes and is single-use. Disconnect removes the token
+from MORE. You can also revoke the app in Slack workspace settings.
+
+**Limitations:** This initial connector supports one workspace per MORE
+account and sending text messages only. It does not browse channels,
+support token rotation, or automatically reauthorize revoked tokens.
+It has not been live-tested against a deployed Slack workspace here.
+Do not claim working production OAuth until end-to-end tests pass.
+
+```bash
+npm run test:flow
+```
+
+See `docs/CODE_COMMENTS.md` for code commenting conventions.
