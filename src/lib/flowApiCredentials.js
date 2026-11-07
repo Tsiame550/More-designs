@@ -24,6 +24,8 @@ async function init(){
 function validate(hostname,token,name){
   if(typeof hostname!=='string'||hostname.length>253)throw Error('Invalid credential hostname');
   // The host must be explicitly allowed at deployment, even before saving a token.
+  if(!/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(hostname)||hostname.includes('..'))
+    throw Error('Enter a hostname, not a URL or path');
   const host=allowedUrl('https://'+hostname).hostname.toLowerCase();
   if(!name||typeof name!=='string'||name.trim().length>80)throw Error('Credential name must be 1–80 characters');
   if(typeof token!=='string'||token.length<6||token.length>4096||/[\r\n]/.test(token))
