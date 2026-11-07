@@ -14,15 +14,36 @@ async function createRecord(userId,node,data,interpolate,deps={}){
   // Use immutable Airtable IDs instead of user-supplied paths or table names.
   if(!/^app[A-Za-z0-9]{14}$/.test(baseId))throw Error('Invalid Airtable base ID');
   if(!/^tbl[A-Za-z0-9]{14}$/.test(tableId))throw Error('Invalid Airtable table ID');
-  const fieldsText=interpolate(cfg.fields||'{}',data);
-  if(Buffer.byteLength(fieldsText,'utf8')>12000)throw Error('Airtable fields exceed 12 KB');
+  // Parse the JSON template *before* substituting workflow values. Injecting raw
+  // text into JSON can break quoting (e.g. a customer name containing a quote).
+  const fieldsTemplate=String(cfg.fields||'{}');
+  if(Buffer.byteLength(fieldsTemplate,'utf8')>12000)throw Error('Airtable fields exceed 12 KB');
   let fields;
-  try{fields=JSON.parse(fieldsText);}catch{throw Error('Airtable fields must be valid JSON');}
+  try{fields=JSON.parse(fieldsTemplate);}catch{throw Error('Airtable fields must be valid JSON');}
   if(!fields||typeof fields!=='object'||Array.isArray(fields)||
     !Object.keys(fields).length||Object.keys(fields).length>60)
     throw Error('Airtable fields must be a non-empty JSON object with at most 60 fields');
   if(Object.keys(fields).some(k=>!k||k.length>150||['__proto__','prototype','constructor'].includes(k)))
     throw Error('Airtable field name is invalid');
+  // Preserve JSON types, substitute only string leaves, and limit nesting.
+  function render(value,depth=0){
+    if(depth>12)throw Error('Airtable field nesting exceeds the limit');
+    if(typeof value==='string')return interpolate(value,data);
+    if(Array.isArray(value))return value.map(v=>render(v,depth+1));
+    if(value&&typeof value==='object'){
+      const output=Object.create(null);
+      for(const [key,item] of Object.entries(value)){
+        if(['__proto__','prototype','constructor'].includes(key))
+          throw Error('Unsafe nested Airtable field name');
+        output[key]=render(item,depth+1);
+      }
+      return output;
+    }
+    return value;
+  }
+  fields=render(fields);
+  if(Buffer.byteLength(JSON.stringify({fields}),'utf8')>12000)
+    throw Error('Airtable rendered fields exceed 12 KB');
   const endpoint=allowedUrl('https://api.airtable.com/v0/'+baseId+'/'+tableId,deps.allowlist);
   const lookup=deps.lookup||dns.lookup;
   const addresses=await lookup(endpoint.hostname,{all:true,verbatim:true});
