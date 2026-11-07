@@ -489,8 +489,9 @@ async function start() {
   app.use('/billing', billingAuthedRouter);
   app.use('/deploy', deployRoutes);
   app.use('/jobs', jobsRoutes);
-  app.use('/flow', flowRoutes);
+  // OAuth callbacks cannot require MORE bearer authorization. Mount first.
   app.use('/flow/slack', flowSlackRoutes);
+  app.use('/flow', flowRoutes);
   app.use('/ai', aiRoutes);
   app.use('/research', researchRoutes);
   app.use('/writer', writerRoutes);
