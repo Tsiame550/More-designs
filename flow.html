@@ -207,7 +207,7 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
     let token;try{token=localStorage.getItem('more_api_token')}catch(_){}
     if(!token){document.getElementById('profileName').textContent='Not signed in';document.getElementById('profileEmail').textContent='Sign in to MORE to view account details';return}
     try {
-      const base=window.MORE_API_BASE||location.origin;
+      const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
       const response=await fetch(new URL('/auth/me',base).href,{headers:{Authorization:'Bearer '+token}});
       if(!response.ok)throw new Error('Session unavailable');
       const payload=await response.json();
