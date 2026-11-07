@@ -41,6 +41,7 @@
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
     $('openRunHistory').disabled = !current || busy;
+    $('workerHealthRefresh').disabled = !current || busy;
     $('copyWebhook').disabled = !webhookUrl;
     $('webhookUrl').value = webhookUrl;
   }
@@ -51,6 +52,7 @@
     $('scheduleMinutes').value = '60';
     $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
     cachedRuns = []; selectedRunId = '';
+    showHealth(null);
     if ($('runHistoryDialog').open) $('runHistoryDialog').close();
     status('Local draft. Save to cloud to create an automation.');
     render();
@@ -66,6 +68,48 @@
       status('Save to cloud will create a separate webhook automation and keep your existing workflow.');
     else if (current) status('Trigger settings changed. Save to cloud, then re-enable.');
   });
+  // Render only sanitized aggregate status, never worker identifiers or other users' jobs.
+  function showHealth(data) {
+    const dot=$('workerDot');
+    dot.className='worker-dot';
+    if (!data) {
+      $('workerState').textContent='Not checked';
+      $('workerSeen').textContent='Select a saved automation';
+      $('workerQueued').textContent='—';
+      $('workerRunning').textContent='—';
+      $('workerStalled').textContent='—';
+      $('workerHelp').textContent='Monitoring is read-only. Stalled jobs are not restarted automatically.';
+      return;
+    }
+    const online=data.worker?.status==='online';
+    dot.classList.add(online?'online':'offline');
+    $('workerState').textContent=online?'Worker online':'Worker offline';
+    $('workerSeen').textContent=data.worker?.last_seen
+      ? 'Last heartbeat '+new Date(data.worker.last_seen).toLocaleString()
+      : 'No heartbeat recorded';
+    $('workerQueued').textContent=String(data.queue?.queued??0);
+    $('workerRunning').textContent=String(data.queue?.running??0);
+    $('workerStalled').textContent=String(data.queue?.stalled??0);
+    $('workerHelp').textContent=Number(data.queue?.stalled||0)>0
+      ? 'Running jobs are older than five minutes. Investigate before retrying; previous actions may have completed.'
+      : online?'Worker heartbeat is healthy. Counts apply to this automation only.'
+      :'Start the background worker (npm run worker) to process cloud automations.';
+  }
+  async function refreshHealth() {
+    if (!current) {showHealth(null);return;}
+    const id=current.id;
+    try {
+      const data=await api('/flow/'+encodeURIComponent(id)+'/health');
+      if (current?.id===id) showHealth(data);
+    } catch(error) {
+      if (current?.id===id) {
+        showHealth(null);
+        $('workerState').textContent='Health unavailable';
+        $('workerHelp').textContent=error.message;
+      }
+    }
+  }
+  $('workerHealthRefresh').addEventListener('click',refreshHealth);
   async function withBusy(fn) {
     if (busy) return;
     busy = true; render();
@@ -100,6 +144,7 @@
     $('cloudFlows').value = item.id;
     status(item.enabled ? 'Automation active. Changes will pause it until re-enabled.' : 'Automation paused.',item.enabled?'good':'');
     await showRuns();
+    await refreshHealth();
     render();
   }
   $('cloudFlows').addEventListener('change', () => withBusy(async () => {
@@ -116,7 +161,7 @@
   }));
   $('cloudRefresh').addEventListener('click', () => withBusy(async () => {
     await refresh();
-    if (current) await showRuns();
+    if (current) { await showRuns(); await refreshHealth(); }
     status('Cloud automations refreshed.');
   }));
   $('cloudSave').addEventListener('click', () => withBusy(async () => {
@@ -145,6 +190,7 @@
       ? 'Webhook automation created. Copy the URL now; it is shown only once. Enable when ready.'
       : 'Saved to cloud. Automation is paused until you enable it.', 'good');
     await showRuns();
+    await refreshHealth();
   }));
   $('cloudToggle').addEventListener('click', () => withBusy(async () => {
     if (!current) throw Error('Save a workflow to cloud first.');
@@ -169,6 +215,7 @@
       {method:'POST',body:JSON.stringify(input)});
     status('Cloud run queued: ' + result.job_id + '. Refresh to check completion.', 'good');
     await showRuns();
+    await refreshHealth();
   }));
   $('copyWebhook').addEventListener('click', async () => {
     if (!webhookUrl) return;
@@ -331,6 +378,9 @@
     }
     if ($('runHistoryDialog').open) renderHistory();
   }
-  refresh().then(() => status('Cloud connected. Choose a workflow or save this draft.'))
+  refresh().then(async () => {
+    if (current) await refreshHealth();
+    status('Cloud connected. Choose a workflow or save this draft.');
+  })
     .catch(error => status(error.message, 'error'));
 })();
