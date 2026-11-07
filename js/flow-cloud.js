@@ -217,6 +217,30 @@
       details.appendChild(node('dd', '', value));
     }
     target.appendChild(details);
+    if (run.status === 'failed') {
+      const actions = node('div', 'history-retry-actions');
+      const retry = node('button', 'btn primary', 'Retry failed run');
+      retry.type = 'button';
+      retry.addEventListener('click', async () => {
+        if (!current || retry.disabled) return;
+        const selectedAutomation = current.id;
+        if (!confirm('Retry this failed run using its original input and the CURRENT saved workflow? External actions may repeat. Continue?')) return;
+        retry.disabled = true;
+        try {
+          const response = await api('/flow/' + encodeURIComponent(selectedAutomation) +
+            '/runs/' + encodeURIComponent(run.id) + '/retry', {method:'POST'});
+          status('Retry queued: ' + response.job_id + '. Refresh history for its outcome.', 'good');
+          if (current && current.id === selectedAutomation) await showRuns();
+        } catch (error) {
+          status('Retry failed: ' + error.message, 'error');
+          retry.disabled = false;
+        }
+      });
+      actions.appendChild(retry);
+      actions.appendChild(node('p', 'trace-note',
+        'Retries use the original input and the latest saved workflow definition. External side effects may happen again.'));
+      target.appendChild(actions);
+    }
     if (run.error) {
       target.appendChild(node('h4', 'error-text', 'Execution error'));
       target.appendChild(node('pre', 'error-text', run.error));
