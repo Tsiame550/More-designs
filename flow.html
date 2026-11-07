@@ -178,6 +178,14 @@ input[type=file]{display:none}
 .worker-queue-stats{display:flex;justify-content:space-between;gap:7px;margin:11px 0;font-size:9.5px;color:#87929d}
 .worker-queue-stats b{font-weight:700;color:#343d46;margin-left:3px}
 .worker-health-help{font-size:9.5px;line-height:1.5;color:#8b959f;margin:5px 0 0}
+
+.palette-search{padding:14px 17px 9px;border-bottom:1px solid #eff1f2}
+.palette-search label{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;color:#87909b;margin-bottom:8px}
+.palette-search input{width:100%;border:1px solid #e0e4e7;background:#fff;border-radius:5px;font-size:11px;color:#303840;padding:9px}
+.palette-search input:focus{outline:2px solid #73899c33;border-color:#879cad}
+.palette-search #nodeSearchEmpty{font-size:10px;color:#8a929c;padding:9px 0}
+.palette-wrap .palette[hidden]{display:none}
+@media(max-width:760px){.palette-search{padding:8px 5px}.palette-search label{display:none}.palette-search input{font-size:9px;padding:5px}}
 </style>
 </head>
 <body>
@@ -216,6 +224,7 @@ input[type=file]{display:none}
 <p id="templateDescription">Ready-made workflows you can edit before publishing.</p>
 <button id="useTemplate" class="btn" type="button" disabled>Use template</button>
 </section>
+<div class="palette-search"><label for="nodeSearch">FIND A STEP</label><input id="nodeSearch" type="search" autocomplete="off" placeholder="Search nodes ( / )" aria-label="Search available workflow nodes"><div id="nodeSearchEmpty" hidden>No matching steps</div></div>
 <div class="palette-wrap"><h2>CORE</h2>
 <button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
 <button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
@@ -259,7 +268,7 @@ input[type=file]{display:none}
 <p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
 </aside>
 <main>
-<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
+<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
 <div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
 <div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
 <div class="canvas-nav" aria-label="Canvas navigation">
@@ -504,16 +513,104 @@ html+='<div class="sep"></div><p class="muted">Connect this node to another step
 const available=flow.nodes.filter(x=>x.id!==n.id&&x.type!=='trigger');
 html+='<div class="field"><label>Connect to…</label><select id="target"><option value="">Choose a node</option>'+available.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.label||labels[x.type])+' · '+escapeHTML(x.id)+'</option>').join('')+'</select></div>';
 if(n.type==='condition')html+='<div class="field"><label>Path</label><select id="branch"><option value="true">True</option><option value="false">False</option></select></div>';
-html+='<div class="actions"><button class="btn primary" id="connect">Add connection</button><button class="btn" id="deleteNode" '+(n.type==='trigger'?'disabled':'')+'>Delete node</button></div>';
+html+='<div class="actions"><button class="btn primary" id="connect">Add connection</button><button class="btn" id="deleteNode" '+(n.type==='trigger'?'disabled':'')+'>Delete node</button><button class="btn" id="duplicateNode" '+(n.type==='trigger'?'disabled':'')+'>Duplicate</button></div>';
 const edges=flow.edges.filter(e=>e.from===n.id);
 if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connections</p>'+edges.map((e,i)=>'<div class="actions"><span>'+escapeHTML(e.branch||'Next')+' → '+escapeHTML(node(e.to)?.label||node(e.to)?.type||e.to)+'</span><button class="btn" data-remove="'+i+'">Remove</button></div>').join('');
 }
 $('inspector').innerHTML=html;
 $('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):'Starts when Run is clicked'}}));
 $('connect')?.addEventListener('click',()=>{const target=$('target').value;if(!target)return notify('Choose a destination');const e={from:n.id,to:target};if(n.type==='condition')e.branch=$('branch').value;const before=flow.edges.slice();if(n.type==='condition')flow.edges=flow.edges.filter(x=>x.from!==n.id||x.branch!==e.branch);else flow.edges=flow.edges.filter(x=>x.from!==n.id);flow.edges.push(e);try{MoreFlowEngine.validate(flow,{allowDisconnected:true});mark();draw()}catch(err){flow.edges=before;notify(err.message);draw()}});
+$('duplicateNode')?.addEventListener('click',duplicateSelectedNode);
 $('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
 $('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{const list=flow.edges.filter(x=>x.from===n.id);flow.edges=flow.edges.filter(e=>e!==list[Number(btn.dataset.remove)]);mark();draw()}));
 }
+
+function searchNodes(value) {
+  const query=String(value||'').trim().toLowerCase();
+  let count=0;
+  document.querySelectorAll('.palette[data-add]').forEach(button=>{
+    const content=(button.textContent+' '+button.dataset.add).toLowerCase();
+    const matches=!query||content.includes(query);
+    button.hidden=!matches;
+    if(matches)count++;
+  });
+  $('nodeSearchEmpty').hidden=count!==0;
+}
+$('nodeSearch').addEventListener('input',e=>searchNodes(e.target.value));
+document.addEventListener('keydown',e=>{
+  const editable=e.target.closest?.('input,textarea,select,[contenteditable="true"]');
+  if(e.key==='/'&&!editable&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    e.preventDefault();$('nodeSearch').focus();$('nodeSearch').select();return;
+  }
+  if(e.key==='Escape'&&document.activeElement===$('nodeSearch')){
+    $('nodeSearch').value='';searchNodes('');$('nodeSearch').blur();return;
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'&&!editable){
+    if(node(selected)?.type==='trigger'||!selected)return;
+    e.preventDefault();duplicateSelectedNode();
+  }
+});
+function duplicateSelectedNode(){
+  const original=node(selected);
+  if(!original||original.type==='trigger')return;
+  if(flow.nodes.length>=150)return notify('Workflow limit is 150 nodes.');
+  let id;do{id='step_'+(++seq)}while(node(id));
+  const copy=JSON.parse(JSON.stringify(original));
+  copy.id=id;
+  copy.label=(original.label||labels[original.type])+' copy';
+  copy.x=Math.min(1260,original.x+50);
+  copy.y=Math.min(850,original.y+130);
+  // A duplicate has no copied connections; users explicitly connect it.
+  flow.nodes.push(copy);selected=id;mark();draw();
+  notify('Node duplicated without connections.');
+}
+function autoArrange(){
+  const byId=new Map(flow.nodes.map(n=>[n.id,n]));
+  const children=new Map(flow.nodes.map(n=>[n.id,[]]));
+  const indegree=new Map(flow.nodes.map(n=>[n.id,0]));
+  for(const edge of flow.edges){
+    if(!children.has(edge.from)||!indegree.has(edge.to))continue;
+    children.get(edge.from).push(edge.to);
+    indegree.set(edge.to,indegree.get(edge.to)+1);
+  }
+  // Use topological order so disconnected draft nodes also get positions.
+  const level=new Map(),queue=[];
+  for(const n of flow.nodes)if(indegree.get(n.id)===0){queue.push(n.id);level.set(n.id,0)}
+  let cursor=0;
+  while(cursor<queue.length){
+    const id=queue[cursor++];
+    for(const child of children.get(id)){
+      level.set(child,Math.max(level.get(child)||0,(level.get(id)||0)+1));
+      indegree.set(child,indegree.get(child)-1);
+      if(indegree.get(child)===0)queue.push(child);
+    }
+  }
+  if(queue.length!==flow.nodes.length)return notify('Cannot arrange a workflow with a cycle.');
+  const columns=new Map();
+  for(const id of queue){
+    const rank=level.get(id)||0;
+    if(!columns.has(rank))columns.set(rank,[]);
+    columns.get(rank).push(byId.get(id));
+  }
+  const maxRows=Math.max(1,...[...columns.values()].map(nodes=>nodes.length));
+  const spacingY=150,spacingX=270,top=95,left=70;
+  for(const [rank,nodes] of columns){
+    const offset=(maxRows-nodes.length)*spacingY/2;
+    nodes.forEach((n,index)=>{
+      n.x=left+rank*spacingX;
+      n.y=top+offset+index*spacingY;
+    });
+  }
+  const neededWidth=Math.max(1500,...flow.nodes.map(n=>n.x+300));
+  const neededHeight=Math.max(1000,...flow.nodes.map(n=>n.y+180));
+  const stage=$('stage'),wires=$('wires');
+  stage.style.minWidth=neededWidth+'px';stage.style.minHeight=neededHeight+'px';
+  wires.style.width=neededWidth+'px';wires.style.height=neededHeight+'px';
+  wires.setAttribute('viewBox','0 0 '+neededWidth+' '+neededHeight);
+  mark();draw();fitCanvas();
+  notify('Workflow arranged.');
+}
+$('autoLayout').addEventListener('click',autoArrange);
 document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{url:'https://api.example.com/hook',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
 $('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
 $('saveFlow').onclick=persist;
