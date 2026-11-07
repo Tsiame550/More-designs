@@ -59,6 +59,13 @@ async function httpAction(node, data, interpolate, deps = {}) {
       throw Error('Unsupported HTTP header: '+key);
     headers[normalized]=value;
   }
+  // Credentials are resolved only by the worker and bound to the approved host.
+  // Their contents never enter workflow state, history, or node configuration.
+  if(cfg.credential_id){
+    if(typeof deps.authorizationFor!=='function')
+      throw Error('Authenticated API requests require cloud execution');
+    headers.authorization=await deps.authorizationFor(cfg.credential_id,endpoint.hostname);
+  }
   let body;
   if(method!=='GET'){
     const bodyText=interpolate(cfg.body || '{}',data);
