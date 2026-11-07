@@ -103,6 +103,18 @@ input[type=file]{display:none}
 .trace-heading{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#858d96;margin:0 0 9px}
 .trace-output{font:10px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow:auto;max-height:210px;padding:10px;background:#f7f8f9;border-radius:6px;color:#525e67;overflow-wrap:anywhere}
 .trace-note{font-size:10px;color:#929aa3;line-height:1.6;margin-top:8px}
+
+/* Canvas navigation controls */
+.canvas-nav{position:absolute;right:20px;bottom:18px;z-index:4;display:flex;align-items:center;gap:2px;padding:5px;background:#fff;border:1px solid #e8eaee;border-radius:8px;box-shadow:0 3px 16px #1c29320f}
+.canvas-nav button{border:0;background:none;color:#616973;padding:7px 9px;border-radius:5px;cursor:pointer;font:600 11px 'DM Sans',Arial,sans-serif}
+.canvas-nav button:hover{background:#f2f4f6;color:#21262c}
+.canvas-nav button:focus-visible{outline:2px solid #667e9e;outline-offset:1px}
+.canvas-nav .zoom-value{min-width:45px;text-align:center;font-variant-numeric:tabular-nums;color:#4d5660;font-size:11px}
+.canvas-nav .nav-divider{height:18px;width:1px;background:#e9ecef;margin:0 4px}
+.canvas.panning{cursor:grabbing;user-select:none}
+.canvas.pan-ready{cursor:grab}
+.canvas .stage{transform-origin:top left}
+@media(max-width:760px){.canvas-nav{right:8px;bottom:12px}.canvas-bottom{display:none}}
 </style>
 </head>
 <body>
@@ -170,6 +182,14 @@ input[type=file]{display:none}
 <div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
 <div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
 <div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
+<div class="canvas-nav" aria-label="Canvas navigation">
+<button id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+<span class="zoom-value" id="zoomLabel" aria-live="polite">100%</span>
+<button id="zoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+<span class="nav-divider"></span>
+<button id="fitCanvas" type="button" title="Fit all nodes in view">Fit</button>
+<button id="resetZoom" type="button" title="Reset zoom to 100%">1:1</button>
+</div>
 </main>
 <aside class="right">
 <div class="panel-header" id="inspectorTitle">Workflow settings</div>
@@ -199,6 +219,58 @@ const sample=()=>({name:'Customer follow-up',nodes:[
 let flow;try{flow=JSON.parse(localStorage.getItem(store)||'null')||sample()}catch{flow=sample()}
 let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
 let lastTrace=new Map();
+let zoom=1;
+const MIN_ZOOM=0.45,MAX_ZOOM=1.75;
+function setZoom(value,point){
+  const canvas=$('canvas'),stage=$('stage');
+  const next=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,Math.round(value*100)/100));
+  if(next===zoom)return;
+  const rect=canvas.getBoundingClientRect();
+  const px=point?point.x-rect.left:rect.width/2,py=point?point.y-rect.top:rect.height/2;
+  const contentX=(canvas.scrollLeft+px)/zoom,contentY=(canvas.scrollTop+py)/zoom;
+  zoom=next;stage.style.zoom=String(zoom);
+  canvas.scrollLeft=contentX*zoom-px;canvas.scrollTop=contentY*zoom-py;
+  $('zoomLabel').textContent=Math.round(zoom*100)+'%';
+}
+function fitCanvas(){
+  if(!flow.nodes.length)return;
+  const canvas=$('canvas');
+  const xs=flow.nodes.map(n=>n.x),ys=flow.nodes.map(n=>n.y);
+  const left=Math.max(0,Math.min(...xs)-70),top=Math.max(0,Math.min(...ys)-90);
+  const right=Math.max(...xs)+216+70,bottom=Math.max(...ys)+104+90;
+  const width=right-left,height=bottom-top;
+  const next=Math.max(MIN_ZOOM,Math.min(1.25,Math.min(canvas.clientWidth/width,canvas.clientHeight/height)));
+  setZoom(next);
+  canvas.scrollLeft=(left+width/2)*zoom-canvas.clientWidth/2;
+  canvas.scrollTop=(top+height/2)*zoom-canvas.clientHeight/2;
+}
+$('zoomIn').addEventListener('click',()=>setZoom(zoom+0.1));
+$('zoomOut').addEventListener('click',()=>setZoom(zoom-0.1));
+$('resetZoom').addEventListener('click',()=>setZoom(1));
+$('fitCanvas').addEventListener('click',fitCanvas);
+$('canvas').addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();
+  setZoom(zoom*(e.deltaY>0?0.9:1.1),{x:e.clientX,y:e.clientY});
+},{passive:false});
+let spaceDown=false;
+document.addEventListener('keydown',e=>{
+  const editable=e.target.closest?.('input,textarea,select,[contenteditable="true"]');
+  if(!editable&&e.code==='Space'){spaceDown=true;$('canvas').classList.add('pan-ready');e.preventDefault()}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;$('canvas').classList.remove('pan-ready')}});
+window.addEventListener('blur',()=>{spaceDown=false;$('canvas').classList.remove('pan-ready')});
+$('canvas').addEventListener('pointerdown',e=>{
+  if(e.button!==1&&!(spaceDown&&e.button===0))return;
+  e.preventDefault();
+  e.stopPropagation();
+  const canvas=$('canvas'),startX=e.clientX,startY=e.clientY,startLeft=canvas.scrollLeft,startTop=canvas.scrollTop;
+  canvas.classList.add('panning');
+  function move(p){canvas.scrollLeft=startLeft-(p.clientX-startX);canvas.scrollTop=startTop-(p.clientY-startY)}
+  function stop(){canvas.classList.remove('panning');window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop)}
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);
+},true);
+
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
 function mark(){clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';window.dispatchEvent(new Event('more-flow-changed'))}
@@ -228,7 +300,7 @@ function drawWires(){const out=[];for(const e of flow.edges){const a=node(e.from
 function draw(){const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
 const summary=n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?'POST '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
 el.innerHTML='<span class="node-run-status"></span><i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
-el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(1260,ox+e.clientX-x));n.y=Math.max(75,Math.min(850,oy+e.clientY-y));el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
+el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(1260,ox+(e.clientX-x)/zoom));n.y=Math.max(75,Math.min(850,oy+(e.clientY-y)/zoom));el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
 wrap.appendChild(el)}drawWires();for(const event of lastTrace.values())applyTrace(event);inspector()}
 // Update selection in place: replacing a node during pointerdown breaks dragging.
 function select(id){
