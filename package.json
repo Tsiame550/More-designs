@@ -118,7 +118,8 @@
     "test:flow-cloud": "node scripts/test-flow-cloud.js",
     "test:flow-http": "node scripts/test-flow-http.js",
     "test:flow": "npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack",
-    "test:flow-slack": "node scripts/test-flow-slack.js"
+    "test:flow-slack": "node scripts/test-flow-slack.js",
+    "test:google-settings": "node scripts/test-google-settings.js"
   },
   "keywords": [],
   "author": "",
