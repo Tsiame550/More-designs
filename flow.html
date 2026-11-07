@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MORE Flow · Workflow Studio</title>
+<style>
+:root{font-family:Inter,Geist,Arial,sans-serif;color:#242424;background:#f8f8f7;font-size:13px}
+*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}
+header{height:54px;border-bottom:1px solid #e3e3e1;background:#fff;display:flex;align-items:center;gap:16px;padding:0 20px}
+.brand{font-weight:750;font-size:16px;color:#161616;text-decoration:none}.tag{font-size:11px;border:1px solid #ddd;border-radius:5px;padding:3px 7px;color:#656565}
+header .name{border:none;font-size:14px;font-weight:600;min-width:130px;max-width:300px;outline:none;flex:1}
+.layout{display:grid;grid-template-columns:220px minmax(380px,1fr) 310px;height:calc(100vh - 54px)}
+aside{background:white;overflow:auto}aside.left{border-right:1px solid #e4e4e3;padding:18px 12px}aside.right{border-left:1px solid #e4e4e3;display:flex;flex-direction:column}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#858585;margin:8px 10px 14px}
+.palette{width:100%;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid transparent;background:white;text-align:left;border-radius:7px;margin-bottom:5px}
+.palette:hover{border-color:#ddd;background:#fafafa}.glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#f1f1ef;font-size:16px}
+.palette strong{display:block;font-size:12px}.palette small{display:block;color:#999;margin-top:3px}
+.helper{font-size:12px;line-height:1.7;color:#858585;margin:20px 10px;border-top:1px solid #eee;padding-top:16px}
+.btn{border:1px solid #dcdcdc;border-radius:7px;background:white;padding:9px 12px;white-space:nowrap}
+.btn:hover{background:#f4f4f4}.btn.primary{background:#222;color:white;border-color:#222}.btn.primary:hover{background:#444}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+main{position:relative;overflow:hidden;background-color:#fafaf9;background-image:radial-gradient(#dadad7 0.9px,transparent 0.9px);background-size:20px 20px}
+.canvas{position:absolute;inset:0;overflow:auto}.stage{position:relative;min-width:1500px;min-height:1000px}
+svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:none}
+.wire{fill:none;stroke:#b8b8b6;stroke-width:2.5}.wire.true{stroke:#2d9064}.wire.false{stroke:#d68e4b}
+.node{position:absolute;width:216px;min-height:104px;background:#fff;border:1px solid #d8d8d6;border-radius:10px;box-shadow:0 6px 22px #00000009;cursor:grab;user-select:none}
+.node.selected{border-color:#333;box-shadow:0 0 0 2px #3331,0 6px 20px #00000013}.node.dragging{cursor:grabbing}
+.node-title{display:flex;align-items:center;gap:10px;padding:13px;border-bottom:1px solid #f0f0ef}.node-title b{font-size:12px}
+.node-icon{background:#f4f4f3;padding:7px;border-radius:7px}
+.node-detail{font-size:11px;color:#888;padding:12px 13px;line-height:1.6;overflow-wrap:anywhere}
+.port{position:absolute;top:48px;height:11px;width:11px;border:2px solid #fff;background:#8b8b89;border-radius:50%;box-shadow:0 0 0 1px #bbb}
+.port.in{left:-6px}.port.out{right:-6px}.node[data-type=trigger] .port.in{display:none}
+.canvas-top{position:absolute;top:17px;left:20px;display:flex;gap:8px;z-index:2}.canvas-bottom{position:absolute;bottom:16px;left:20px;color:#999;font-size:11px;background:#ffffffde;padding:8px 11px;border-radius:7px}
+.panel-header{padding:18px;border-bottom:1px solid #e8e8e6;font-weight:650}.panel-body{padding:18px;overflow:auto;flex:1}
+.field{margin:14px 0}.field label{display:block;font-size:11px;font-weight:650;margin:0 0 7px;color:#555}
+.field input,.field select,.field textarea{display:block;width:100%;border:1px solid #dcdcdc;border-radius:6px;background:white;padding:9px 10px;outline:none}
+.field textarea{min-height:72px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#555}
+.muted{font-size:11px;line-height:1.6;color:#898989}.actions{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
+.sep{height:1px;background:#eee;margin:20px 0}
+.console{height:210px;border-top:1px solid #e7e7e5;display:flex;flex-direction:column}
+.console .panel-header{padding:13px 17px}.console pre{padding:10px 16px;margin:0;overflow:auto;font:11px/1.65 ui-monospace,Consolas,monospace;white-space:pre-wrap;flex:1;color:#555}
+.toast{position:absolute;bottom:20px;right:330px;background:#242424;color:white;border-radius:7px;padding:12px 18px;display:none;z-index:20}
+input[type=file]{display:none}
+@media(max-width:900px){.layout{grid-template-columns:64px minmax(300px,1fr) 275px}.left h2,.palette span:not(.glyph),.helper{display:none}.left .palette{padding:4px;justify-content:center}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="/dashboard.html">MORE</a><span class="tag">FLOW</span>
+<input class="name" id="flowName" aria-label="Workflow name" value="Untitled workflow">
+<button class="btn" id="newFlow">New</button><button class="btn" id="importFlow">Import JSON</button>
+<button class="btn" id="exportFlow">Export JSON</button><button class="btn" id="saveFlow">Save</button>
+<button class="btn primary" id="runFlow">▶ Run workflow</button>
+<input type="file" id="filePicker" accept=".json,application/json">
+</header>
+<div class="layout">
+<aside class="left">
+<h2>Workflow nodes</h2>
+<button class="palette" data-add="trigger"><span class="glyph">⚡</span><span><strong>Manual trigger</strong><small>Start a workflow</small></span></button>
+<button class="palette" data-add="set"><span class="glyph">✎</span><span><strong>Set value</strong><small>Transform data</small></span></button>
+<button class="palette" data-add="condition"><span class="glyph">◇</span><span><strong>Condition</strong><small>Branch by rule</small></span></button>
+<button class="palette" data-add="log"><span class="glyph">☷</span><span><strong>Log message</strong><small>Record an output</small></span></button>
+<p class="helper">Select a node to configure it. To connect steps, select a source node, then choose <b>Connect to…</b> in the inspector. Drag nodes to arrange the canvas.<br><br>This first release executes locally in your browser. It does not yet run background jobs or connect external accounts.</p>
+</aside>
+<main>
+<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample">Load example</button><button class="btn" id="clearLog">Clear history</button></div>
+<div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
+<div class="canvas-bottom">Drag nodes to move · Changes stay in this browser until you export them · No external requests</div>
+</main>
+<aside class="right">
+<div class="panel-header" id="inspectorTitle">Workflow settings</div>
+<div class="panel-body" id="inspector"></div>
+<div class="console"><div class="panel-header">Execution log</div><pre id="console" aria-live="polite">No executions yet.</pre></div>
+</aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/flow-engine.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={trigger:'⚡',set:'✎',condition:'◇',log:'☷'};
+const labels={trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
+const store='more.flow.v1';
+const sample=()=>({name:'Customer follow-up',nodes:[
+{id:'start',type:'trigger',x:100,y:225,config:{}},
+{id:'customer',type:'set',x:390,y:225,config:{key:'customer',value:'{{name}}'}},
+{id:'check',type:'condition',x:680,y:225,config:{field:'customer',operator:'exists',value:''}},
+{id:'yes',type:'log',x:1000,y:140,config:{message:'Welcome, {{customer}}!'}},
+{id:'no',type:'log',x:1000,y:330,config:{message:'Missing customer name.'}}
+],edges:[{from:'start',to:'customer'},{from:'customer',to:'check'},{from:'check',to:'yes',branch:'true'},{from:'check',to:'no',branch:'false'}]});
+let flow;try{flow=JSON.parse(localStorage.getItem(store)||'null')||sample()}catch{flow=sample()}
+let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
+function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function notify(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
+function mark(){dirty=true;$('statusLabel').textContent='Unsaved changes'}
+function persist(){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';notify('Workflow saved locally')}catch(e){notify('Could not save: '+e.message)}}
+function node(id){return flow.nodes.find(n=>n.id===id)}
+function drawWires(){const out=[];for(const e of flow.edges){const a=node(e.from),b=node(e.to);if(!a||!b)continue;let sx=a.x+216,sy=a.y+48,ex=b.x,ey=b.y+48;const dx=Math.max(55,Math.abs(ex-sx)*.52);out.push('<path class="wire '+(e.branch||'')+'" d="M '+sx+' '+sy+' C '+(sx+dx)+' '+sy+', '+(ex-dx)+' '+ey+', '+ex+' '+ey+'"/>');if(e.branch)out.push('<text x="'+(sx+ex)/2+'" y="'+((sy+ey)/2-8)+'" text-anchor="middle" fill="#888" font-size="11">'+e.branch+'</text>')}$('wires').innerHTML=out.join('')}
+function draw(){const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.style.left=n.x+'px';el.style.top=n.y+'px';
+const summary=n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
+el.innerHTML='<i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
+el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(1260,ox+e.clientX-x));n.y=Math.max(75,Math.min(850,oy+e.clientY-y));el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
+wrap.appendChild(el)}drawWires();inspector()}
+function select(id){selected=id;draw()}
+function field(label,key,value,type='text',choices){const v=escapeHTML(value??'');let inp;if(type==='select')inp='<select data-prop="'+key+'">'+choices.map(c=>'<option value="'+escapeHTML(c)+'"'+(c===value?' selected':'')+'>'+escapeHTML(c.replaceAll('_',' '))+'</option>').join('')+'</select>';else if(type==='textarea')inp='<textarea data-prop="'+key+'">'+v+'</textarea>';else inp='<input data-prop="'+key+'" value="'+v+'">';return '<div class="field"><label>'+escapeHTML(label)+'</label>'+inp+'</div>'}
+function inspector(){const n=node(selected);$('inspectorTitle').textContent=n?'Node settings · '+labels[n.type]:'Workflow settings';let html='';
+if(!n){html='<p class="muted">Select a node to configure its behavior, or use the palette to add a new step.</p>'+field('Manual trigger input (JSON)','input',window.flowInput||'{"name":"Alex"}','textarea')+'<p class="muted">Values provided here become available as {{field}} in actions. Only JSON objects are accepted.</p>'; }
+else {
+html=field('Node name','label',n.label||labels[n.type]);
+if(n.type==='set')html+=field('Output field name','key',n.config.key||'')+field('Value (supports {{field}})','value',n.config.value||'','textarea');
+if(n.type==='condition')html+=field('Input field','field',n.config.field||'')+field('Operator','operator',n.config.operator||'equals','select',['equals','not_equals','contains','exists','not_exists','greater','less'])+field('Compare with','value',n.config.value||'');
+if(n.type==='log')html+=field('Message','message',n.config.message||'','textarea');
+if(n.type==='trigger')html+='<p class="muted">A manual trigger starts when the Run workflow button is clicked. Configure the input in Workflow settings.</p>';
+html+='<div class="sep"></div><p class="muted">Connect this node to another step. Condition nodes have True and False paths.</p>';
+const available=flow.nodes.filter(x=>x.id!==n.id&&x.type!=='trigger');
+html+='<div class="field"><label>Connect to…</label><select id="target"><option value="">Choose a node</option>'+available.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.label||labels[x.type])+' · '+escapeHTML(x.id)+'</option>').join('')+'</select></div>';
+if(n.type==='condition')html+='<div class="field"><label>Path</label><select id="branch"><option value="true">True</option><option value="false">False</option></select></div>';
+html+='<div class="actions"><button class="btn primary" id="connect">Add connection</button><button class="btn" id="deleteNode" '+(n.type==='trigger'?'disabled':'')+'>Delete node</button></div>';
+const edges=flow.edges.filter(e=>e.from===n.id);
+if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connections</p>'+edges.map((e,i)=>'<div class="actions"><span>'+escapeHTML(e.branch||'Next')+' → '+escapeHTML(node(e.to)?.label||node(e.to)?.type||e.to)+'</span><button class="btn" data-remove="'+i+'">Remove</button></div>').join('');
+}
+$('inspector').innerHTML=html;
+$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:'Starts when Run is clicked'}}));
+$('connect')?.addEventListener('click',()=>{const target=$('target').value;if(!target)return notify('Choose a destination');const e={from:n.id,to:target};if(n.type==='condition')e.branch=$('branch').value;const before=flow.edges.slice();if(n.type==='condition')flow.edges=flow.edges.filter(x=>x.from!==n.id||x.branch!==e.branch);else flow.edges=flow.edges.filter(x=>x.from!==n.id);flow.edges.push(e);try{MoreFlowEngine.validate(flow);mark();draw()}catch(err){flow.edges=before;notify(err.message);draw()}});
+$('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
+$('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{const list=flow.edges.filter(x=>x.from===n.id);flow.edges=flow.edges.filter(e=>e!==list[Number(btn.dataset.remove)]);mark();draw()}));
+}
+document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
+$('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
+$('saveFlow').onclick=persist;
+$('newFlow').onclick=()=>{if(dirty&&!confirm('Discard unsaved changes?'))return;flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
+$('loadSample').onclick=()=>{if(dirty&&!confirm('Replace unsaved workflow with example?'))return;flow=sample();selected=null;$('flowName').value=flow.name;mark();draw()};
+$('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([JSON.stringify(flow,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='more-flow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('importFlow').onclick=()=>$('filePicker').click();
+$('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value);for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(1250,n.x));n.y=Math.max(0,Math.min(850,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
+$('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
+$('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
+window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
+})();
+</script>
+</body>
+</html>
