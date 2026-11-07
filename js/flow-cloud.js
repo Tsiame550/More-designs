@@ -85,7 +85,6 @@
     return response.automations;
   }
   async function load(item) {
-    if (editor.isDirty() && !confirm('Discard unsaved editor changes to load this cloud workflow?')) return;
     current = item;
     webhookUrl = '';
     $('triggerMode').value = item.trigger_kind;
