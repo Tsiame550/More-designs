@@ -2,6 +2,7 @@
 const express=require('express');
 const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
+const workerHealth=require('../lib/flowWorkerHealth');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
 router.post('/hooks/:id/:secret',async(req,res)=>{
@@ -42,6 +43,14 @@ router.get('/:id/runs',async(req,res)=>{
 });
 // Explicit retry of a previously failed run. The server reuses the original input
 // and validates ownership, rather than trusting a browser-provided payload.
+// Worker status and job counts are scoped to this user's saved automation.
+router.get('/:id/health',async(req,res)=>{
+  try {
+    const result=await workerHealth.health(req.user.id,req.params.id);
+    if(!result)return res.status(404).json({error:'Automation not found'});
+    return res.json(result);
+  }catch(err){return res.status(500).json({error:'Unable to load worker health'});}
+});
 router.post('/:id/runs/:runId/retry',async(req,res)=>{
   try {
     const response=await flow.retryFailed(req.params.id,req.user.id,req.params.runId);
