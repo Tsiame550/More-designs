@@ -114,7 +114,8 @@
     "setup:studio-renderer": "playwright install chromium",
     "check:studio-renderer": "node scripts/check-studio-renderer.js",
     "test:studio-publishing": "node scripts/test-studio-publishing.js",
-    "test:studio-outside-export": "node scripts/test-studio-outside-export.js"
+    "test:studio-outside-export": "node scripts/test-studio-outside-export.js",
+    "test:flow-cloud": "node scripts/test-flow-cloud.js"
   },
   "keywords": [],
   "author": "",
