@@ -47,6 +47,17 @@ async function main(){
   await assert.rejects(createIssue('owner-1',node,{},engine.interpolate,{
     ...deps,allowlist:'another.example.com'
   }),/allowlisted/);
+  // A lookalike origin or mismatched repository must not enter workflow data.
+  for(const url of [
+    'https://github.com.evil.example/example/project/issues/17',
+    'https://github.com/different/project/issues/17',
+    'https://github.com/example/project/issues/18'
+  ]){
+    await assert.rejects(createIssue('owner-1',node,{},engine.interpolate,{
+      ...deps,fetch:async()=>({ok:true,status:201,headers:{get:()=>null},
+        text:async()=>JSON.stringify({number:17,html_url:url})})
+    }),/unexpected issue record/);
+  }
   const workflow={nodes:[{id:'start',type:'trigger',config:{}},node,
     {id:'log',type:'log',config:{message:'Issue #{{created_issue.number}}'}}],
     edges:[{from:'start',to:'issue'},{from:'issue',to:'log'}]};
