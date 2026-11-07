@@ -186,6 +186,20 @@ input[type=file]{display:none}
 .palette-search #nodeSearchEmpty{font-size:10px;color:#8a929c;padding:9px 0}
 .palette-wrap .palette[hidden]{display:none}
 @media(max-width:760px){.palette-search{padding:8px 5px}.palette-search label{display:none}.palette-search input{font-size:9px;padding:5px}}
+
+.api-credential-panel{padding:12px 16px;border-top:1px solid var(--line)}
+.api-credential-panel summary{cursor:pointer;font-size:11px;font-weight:700;color:#343d46;list-style-position:outside}
+.api-credential-panel summary span{color:#87919a;font-size:10px;padding-left:6px}
+.api-credential-panel details>p{font-size:10px;color:#929aa3;line-height:1.6}
+.api-credential-panel label{display:block;font-size:10px;color:#7b8691;margin:10px 0 5px}
+.api-credential-panel input{width:100%;padding:8px;border:1px solid #e3e7ea;border-radius:5px;font-size:11px}
+.api-credential-panel .btn{background:#f2f4f5;margin-top:9px;width:100%;font-size:10px}
+.api-credential-panel .status{font-size:10px;margin-top:8px;color:#717b85;line-height:1.5}
+.api-connection-list{margin:10px 0;font-size:10px;color:#87909a}
+.api-connection-row{padding:8px 0;border-bottom:1px solid #eff1f3;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.api-connection-row strong{color:#424b54;font-size:10px;display:block}
+.api-connection-row small{color:#929ca5;display:block;font-size:9px;margin-top:3px;overflow-wrap:anywhere}
+.api-connection-row button{border:0;background:none;color:#a24646;cursor:pointer;font-size:10px}
 </style>
 </head>
 <body>
@@ -230,6 +244,19 @@ input[type=file]{display:none}
 <button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
 <button class="palette" data-add="condition"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 8c0 5 12 3 12 8M6 15v3"/></svg></span><span><strong>Condition</strong><small>True / false routing</small></span></button>
 <button class="palette" data-add="log"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span><strong>Log message</strong><small>Write an execution event</small></span></button></div>
+<section class="api-credential-panel" aria-label="API connections">
+<details id="apiConnectionDetails"><summary>API connections <span id="apiConnectionCount">0</span></summary>
+<p>Stored securely on the server. Only approved HTTPS hosts can be connected.</p>
+<div class="api-connection-list" id="apiConnectionList">Sign in to load connections.</div>
+<form id="apiConnectionForm" autocomplete="off">
+<label for="apiConnectionName">Connection name</label><input id="apiConnectionName" required maxlength="80" placeholder="My service">
+<label for="apiConnectionHost">Approved hostname</label><input id="apiConnectionHost" required placeholder="api.example.com" autocapitalize="none" spellcheck="false">
+<label for="apiConnectionToken">API bearer token</label><input id="apiConnectionToken" type="password" required autocomplete="new-password" placeholder="Token (never shown again)">
+<button class="btn" type="submit" id="apiConnectionCreate">Save connection</button>
+</form>
+<div class="status" id="apiConnectionStatus" role="status"></div>
+</details>
+</section>
 <section class="automation-panel" aria-label="Cloud automation">
 <h3>Automation</h3>
 <label for="cloudFlows">Saved workflows</label>
@@ -492,7 +519,15 @@ function select(id){
   });
   inspector();
 }
-function field(label,key,value,type='text',choices){const v=escapeHTML(value??'');let inp;if(type==='select')inp='<select data-prop="'+key+'">'+choices.map(c=>'<option value="'+escapeHTML(c)+'"'+(c===value?' selected':'')+'>'+escapeHTML(c.replaceAll('_',' '))+'</option>').join('')+'</select>';else if(type==='textarea')inp='<textarea data-prop="'+key+'">'+v+'</textarea>';else inp='<input data-prop="'+key+'" value="'+v+'">';return '<div class="field"><label>'+escapeHTML(label)+'</label>'+inp+'</div>'}
+function field(label,key,value,type='text',choices){const v=escapeHTML(value??'');let inp;
+if(type==='credentials'){
+  const credentials=window.moreFlowCredentials||[];
+  inp='<select data-prop="'+key+'"><option value="">No authentication</option>'+
+    credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+
+      escapeHTML(c.name+' ('+c.hostname+')')+'</option>').join('')+
+    (value&&!credentials.some(c=>c.id===value)?'<option value="'+v+'" selected>Unavailable connection</option>':'')+
+    '</select>';
+}else if(type==='select')inp='<select data-prop="'+key+'">'+choices.map(c=>'<option value="'+escapeHTML(c)+'"'+(c===value?' selected':'')+'>'+escapeHTML(c.replaceAll('_',' '))+'</option>').join('')+'</select>';else if(type==='textarea')inp='<textarea data-prop="'+key+'">'+v+'</textarea>';else inp='<input data-prop="'+key+'" value="'+v+'">';return '<div class="field"><label>'+escapeHTML(label)+'</label>'+inp+'</div>'}
 function inspector(){const n=node(selected);$('inspectorTitle').textContent=n?'Node settings · '+labels[n.type]:'Workflow settings';let html='';
 if(!n){html='<p class="muted">Select a node to configure its behavior, or use the palette to add a new step.</p>'+field('Manual trigger input (JSON)','input',window.flowInput||'{"name":"Alex"}','textarea')+'<p class="muted">Values provided here become available as {{field}} in actions. Only JSON objects are accepted.</p>'; }
 else {
@@ -510,6 +545,7 @@ if(n.type==='condition')html+=field('Input field','field',n.config.field||'')+fi
 if(n.type==='log')html+=field('Message','message',n.config.message||'','textarea');
 if(n.type==='http')html+=
   field('HTTP method','method',n.config.method||'POST','select',['GET','POST','PUT','PATCH'])+
+  field('API connection','credential_id',n.config.credential_id||'','credentials')+
   field('Approved HTTPS URL','url',n.config.url||'')+
   field('Safe headers (JSON, optional)','headers',n.config.headers||'{}','textarea')+
   field('JSON request body (POST, PUT, PATCH)','body',n.config.body||'{}','textarea')+
@@ -633,10 +669,14 @@ window.moreFlowEditor={
   saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty}
 };
+window.addEventListener('more-flow-credentials-changed',()=>{
+  if(node(selected)?.type==='http')inspector();
+});
 window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
 })();
 </script>
 <script src="/js/flow-cloud.js"></script>
+<script src="/js/flow-api-credentials.js"></script>
 <script src="/js/flow-slack-ui.js"></script>
 <script>
 (function(){
