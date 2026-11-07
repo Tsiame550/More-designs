@@ -5,7 +5,7 @@
   root.MoreFlowEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message'];
+  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue'];
   const MAX_NODES = 150;
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
@@ -103,6 +103,15 @@
           const output = await options.httpAction(node, data, interpolate);
           const key = String(node.config?.output || 'http_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key), 'Invalid HTTP output field');
+          data[key] = output;
+        }
+        else if (node.type === 'github_issue') {
+          // A provider action runs only through the authenticated worker.
+          assert(typeof options.githubIssue === 'function', 'GitHub actions require cloud execution');
+          const output = await options.githubIssue(node, data, interpolate);
+          const key = String(node.config?.output || 'github_issue').trim();
+          assert(/^[a-zA-Z_]\\w*$/.test(key) &&
+            !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid GitHub output field');
           data[key] = output;
         }
         else if (node.type === 'slack_message') {
