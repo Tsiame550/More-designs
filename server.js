@@ -40,6 +40,8 @@ const { publicRouter: billingPublicRouter, authedRouter: billingAuthedRouter, ha
 const deployRoutes = require('./src/routes/deploy');
 const jobsRoutes = require('./src/routes/jobs');
 const flowRoutes = require('./src/routes/flow');
+const flowSlackRoutes = require('./src/routes/flowSlack');
+const flowSlack = require('./src/lib/flowSlack');
 const flowAutomations = require('./src/lib/flowAutomations');
 const { trackRouter } = require('./src/routes/analytics');
 const { getAdminAnalytics } = require('./src/lib/analytics');
@@ -81,6 +83,7 @@ async function start() {
   // ── Database ──────────────────────────────────────────────────────────────
   await db.init();
   await flowAutomations.init();
+  await flowSlack.init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
   try {
     require('./src/lib/communityStorage').ensureDirs();
@@ -487,6 +490,7 @@ async function start() {
   app.use('/deploy', deployRoutes);
   app.use('/jobs', jobsRoutes);
   app.use('/flow', flowRoutes);
+  app.use('/flow/slack', flowSlackRoutes);
   app.use('/ai', aiRoutes);
   app.use('/research', researchRoutes);
   app.use('/writer', writerRoutes);
