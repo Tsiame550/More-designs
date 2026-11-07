@@ -39,6 +39,30 @@ async function main(){
     lookup:async()=>[{address:'127.0.0.1'}],
     fetch:async()=>{throw Error('Must not call network');}
   }),/blocked address/);
+  // Additional connector methods and headers share the same SSRF protections.
+  for(const method of ['GET','POST','PUT','PATCH']){
+    let request;
+    const config={method,url:'https://example.com/hook',
+      headers:'{"Accept":"application/json"}',body:'{"name":"{{name}}"}'};
+    const value=await httpAction({config},{name:'More'},engine.interpolate,{
+      allowlist:'example.com',lookup:async()=>[{address:'8.8.8.8'}],
+      fetch:async(url,opts)=>{
+        request=opts;
+        return {ok:true,status:200,headers:{get:()=>null},text:async()=>'{ "ok":true }'};
+      }
+    });
+    assert.equal(value.ok,true);
+    assert.equal(request.method,method);
+    assert.equal(request.headers.accept,'application/json');
+    if(method==='GET')assert.equal(request.body,undefined);
+    else assert.deepEqual(JSON.parse(request.body),{name:'More'});
+  }
+  await assert.rejects(()=>httpAction({config:{
+    method:'GET',url:'https://example.com',headers:'{"Authorization":"Bearer test"}'
+  }},{},engine.interpolate,{
+    allowlist:'example.com',lookup:async()=>[{address:'8.8.8.8'}],
+    fetch:async()=>{throw Error('Network must not be called');}
+  }),/Unsupported HTTP header/);
   console.log('MORE Flow HTTP integration unit tests passed.');
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});
