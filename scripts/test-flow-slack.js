@@ -1,0 +1,112 @@
+'use strict';
+
+/**
+ * MORE Flow Slack connector regression tests.
+ *
+ * No Slack account or PostgreSQL is required: database and network operations
+ * are replaced with deterministic fakes. Run with npm run test:flow-slack.
+ */
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+
+
+process.env.JWT_SECRET ||= 'more-flow-local-test-key-with-more-than-32-chars';
+process.env.MORE_SLACK_CLIENT_ID = 'client-test';
+process.env.MORE_SLACK_CLIENT_SECRET = 'secret-test';
+process.env.MORE_SLACK_REDIRECT_URI = 'https://more.example.test/flow/slack/callback';
+
+const values = new Map();
+const db = {
+  async run(sql, params) {
+    if (sql.includes('INSERT INTO flow_slack_oauth_states')) {
+      values.set('state', { hash: params[0], userId: params[1] });
+    } else if (sql.includes('INSERT INTO flow_slack_connections')) {
+      values.set('connection', {
+        userId: params[0], teamId: params[1], teamName: params[2], token: params[3]
+      });
+    } else if (sql.includes('DELETE FROM flow_slack_connections')) {
+      values.delete('connection');
+    }
+  },
+  async get(sql, params) {
+    if (sql.includes('DELETE FROM flow_slack_oauth_states')) {
+      const state = values.get('state');
+      if (!state || state.hash !== params[0]) return null;
+      values.delete('state');
+      return { user_id: state.userId };
+    }
+    if (sql.includes('SELECT token_ciphertext')) {
+      const connection = values.get('connection');
+      return connection && connection.userId === params[0]
+        ? { token_ciphertext: connection.token } : null;
+    }
+    if (sql.includes('SELECT team_id')) {
+      const connection = values.get('connection');
+      return connection && connection.userId === params[0]
+        ? { team_id: connection.teamId, team_name: connection.teamName } : null;
+    }
+    return null;
+  }
+};
+
+// Replace only the database dependency of the connector under test.
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+  if (parent?.filename?.endsWith('/src/lib/flowSlack.js') && request === './db') {
+    return db;
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+let slack;
+try { slack = require('../src/lib/flowSlack'); }
+finally { Module._load = originalLoad; }
+
+async function main() {
+  const url = new URL(await slack.begin('user-one'));
+  assert.equal(url.origin, 'https://slack.com');
+  assert.equal(url.searchParams.get('scope'), 'chat:write');
+  assert.equal(url.searchParams.get('redirect_uri'), process.env.MORE_SLACK_REDIRECT_URI);
+  const state = url.searchParams.get('state');
+  assert.equal(state.length, 64);
+
+  await slack.finish({ code: 'temporary-code', state }, {
+    fetch: async (endpoint, options) => {
+      assert.equal(endpoint, 'https://slack.com/api/oauth.v2.access');
+      assert.equal(options.method, 'POST');
+      assert.equal(String(options.body.get('client_secret')), 'secret-test');
+      return { ok: true, json: async () => ({
+        ok: true, scope: 'chat:write', access_token: 'xoxb-testing-bot-token',
+        team: { id: 'TTEST123', name: 'MORE demo' }
+      }) };
+    }
+  });
+  assert.equal((await slack.status('user-one')).connected, true);
+  await assert.rejects(() => slack.finish({ code: 'second', state }),
+    /expired or already used/);
+
+  assert.ok(values.get('connection').token !== 'xoxb-testing-bot-token',
+    'Slack token must be encrypted at rest');
+
+  const response = await slack.sendMessage('user-one', {
+    config: { channel: 'C12345678', message: 'Hello {{name}}' }
+  }, { name: 'MORE' }, (text, data) => text.replace('{{name}}', data.name), {
+    fetch: async (endpoint, options) => {
+      assert.equal(endpoint, 'https://slack.com/api/chat.postMessage');
+      assert.equal(options.headers.authorization, 'Bearer xoxb-testing-bot-token');
+      assert.deepEqual(JSON.parse(options.body), {
+        channel: 'C12345678', text: 'Hello MORE', unfurl_links: false, unfurl_media: false
+      });
+      return { ok: true, json: async () => ({ ok: true, channel: 'C12345678', ts: '123.45' }) };
+    }
+  });
+  assert.equal(response.ok, true);
+  assert.equal(response.ts, '123.45');
+
+  await assert.rejects(() => slack.sendMessage('user-one', {
+    config: { channel: 'https://localhost', message: 'hello' }
+  }, {}, x => x), /channel/);
+  await slack.disconnect('user-one');
+  assert.equal((await slack.status('user-one')).connected, false);
+  console.log('MORE Flow Slack connector tests passed.');
+}
+main().catch(err => { console.error(err); process.exitCode = 1; });
