@@ -5,7 +5,7 @@
   root.MoreFlowEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue'];
+  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue', 'airtable_create'];
   const MAX_NODES = 150;
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
@@ -113,6 +113,15 @@
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid GitHub output field');
           const output = await options.githubIssue(node, data, interpolate);
           data[key] = output;
+        }
+        else if (node.type === 'airtable_create') {
+          assert(typeof options.airtableCreate === 'function', 'Airtable actions require cloud execution');
+          const key=String(node.config?.output||'airtable_record').trim();
+          assert(/^[a-zA-Z_]\w*$/.test(key) &&
+            !['__proto__','prototype','constructor'].includes(key), 'Invalid Airtable output field');
+          // Validate the output key before invoking a provider write.
+          const output=await options.airtableCreate(node,data,interpolate);
+          data[key]=output;
         }
         else if (node.type === 'slack_message') {
           // Slack credentials exist only in the worker, never the browser preview.
