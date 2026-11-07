@@ -138,7 +138,10 @@ async function handleDeploymore(job) {
   }
 }
 
+const { execute: executeFlow } = require('../lib/flowAutomations');
+
 const HANDLERS = {
+  'flow.run': executeFlow,
   'studio.pdf': handleStudioPdf,
   'deploy.provider': handleDeployProvider,
   'deploy.more': handleDeploymore,
