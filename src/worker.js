@@ -15,6 +15,7 @@ const db = require('./lib/db');
 const jobs = require('./lib/jobs');
 const { runHandler } = require('./jobs/handlers');
 const flowAutomations = require('./lib/flowAutomations');
+const apiCredentials = require('./lib/flowApiCredentials');
 const workerHealth = require('./lib/flowWorkerHealth');
 
 const POLL_MS = parseInt(process.env.JOBS_POLL_MS || '1500', 10);
@@ -56,6 +57,7 @@ async function main() {
   }
   await db.init();
   await flowAutomations.init();
+  await apiCredentials.init();
   await workerHealth.init();
   await workerHealth.heartbeat(WORKER_ID,CONCURRENCY);
   console.log(`[worker] ready id=${WORKER_ID} concurrency=${CONCURRENCY} poll=${POLL_MS}ms`);
