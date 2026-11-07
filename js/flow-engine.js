@@ -110,7 +110,7 @@
           assert(typeof options.slackMessage === 'function', 'Slack actions require cloud execution');
           const output = await options.slackMessage(node, data, interpolate);
           const key = String(node.config?.output || 'slack_result').trim();
-          assert(/^[a-zA-Z_]\\w*$/.test(key) &&
+          assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid Slack output field');
           data[key] = output;
         }
