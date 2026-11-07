@@ -42,6 +42,7 @@ const jobsRoutes = require('./src/routes/jobs');
 const flowRoutes = require('./src/routes/flow');
 const flowSlackRoutes = require('./src/routes/flowSlack');
 const flowSlack = require('./src/lib/flowSlack');
+const flowApiCredentials = require('./src/lib/flowApiCredentials');
 const flowAutomations = require('./src/lib/flowAutomations');
 const { trackRouter } = require('./src/routes/analytics');
 const { getAdminAnalytics } = require('./src/lib/analytics');
@@ -84,6 +85,7 @@ async function start() {
   await db.init();
   await flowAutomations.init();
   await flowSlack.init();
+  await flowApiCredentials.init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
   try {
     require('./src/lib/communityStorage').ensureDirs();
