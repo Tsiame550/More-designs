@@ -40,6 +40,22 @@ async function main(){
   assert.equal(last.options.redirect,'error');
   assert.equal(last.options.headers.authorization,'Bearer test-value');
   assert.deepEqual(JSON.parse(last.options.body),{fields:{Name:'Ada',Score:42}});
+  // Quotes/newlines in input values must stay valid JSON, not alter its structure.
+  const quoted='Ada "The Analyst"\\nNext line';
+  const quotedResult=await engine.run(workflow,{name:quoted},{
+    airtableCreate:(n,data,interpolate)=>createRecord('user-1',n,data,interpolate,deps)
+  });
+  assert.equal(quotedResult.status,'success');
+  assert.deepEqual(JSON.parse(last.options.body).fields,{
+    Name:quoted,Score:42
+  });
+  // Nested field values are interpolated without changing their JSON type.
+  await createRecord('user-1',{config:{...node.config,
+    fields:'{"Name":"{{name}}","Meta":{"Note":"{{name}}","Valid":true}}'
+  }},{name:quoted},engine.interpolate,deps);
+  assert.deepEqual(JSON.parse(last.options.body).fields,{
+    Name:quoted,Meta:{Note:quoted,Valid:true}
+  });
   const offline=await engine.run(workflow,{name:'Ada'});
   assert.equal(offline.status,'failed');
   assert.match(offline.error,/cloud execution/);
