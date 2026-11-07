@@ -40,6 +40,16 @@ router.get('/:id/runs',async(req,res)=>{
       result:r.result?(typeof r.result==='string'?JSON.parse(r.result):r.result):null,created_at:r.created_at,finished_at:r.finished_at}))});
   }catch(err){res.status(500).json({error:'Unable to load execution history'});}
 });
+// Explicit retry of a previously failed run. The server reuses the original input
+// and validates ownership, rather than trusting a browser-provided payload.
+router.post('/:id/runs/:runId/retry',async(req,res)=>{
+  try {
+    const response=await flow.retryFailed(req.params.id,req.user.id,req.params.runId);
+    return res.status(response.status).json(
+      response.job_id ? {job_id:response.job_id} : {error:response.error}
+    );
+  }catch(err){return res.status(500).json({error:'Unable to retry execution'});}
+});
 router.patch('/:id/enabled',async(req,res)=>{
   try{
     if(typeof req.body?.enabled!=='boolean')return res.status(400).json({error:'enabled must be boolean'});
