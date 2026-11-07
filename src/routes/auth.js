@@ -101,6 +101,7 @@ function safeUser(user) {
     created_at: user.created_at,
     role:       user.role || 'member',
     plan:       user.plan || 'free',
+    google_connected: Boolean(user.google_sub),
   };
 }
 
@@ -719,6 +720,11 @@ router.get('/google/callback', /** Handle GET /google/callback requests. Perform
     const profile = await userRes.json();
     const email = (profile.email || '').toLowerCase().trim();
 
+    // Only accept verified Google identities; email alone must not link accounts.
+    if (!profile.sub || profile.email_verified !== true || !email) {
+      return res.status(403).json({ error: 'A verified Google account is required' });
+    }
+
     const existingUser = await db.get(`SELECT id FROM users WHERE email = ?`, [email]);
     if (!existingUser) {
       const domainCheck = await validateSignupEmail(email);
@@ -743,6 +749,13 @@ router.get('/google/callback', /** Handle GET /google/callback requests. Perform
       const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
       return res.redirect(`${base}/error.html?code=403&message=Account+suspended`);
     }
+    // Keep the provider's immutable subject, not access tokens or a browser flag.
+    // Reject a conflicting identity rather than silently moving it to another account.
+    const linkedAccount = await db.get('SELECT id FROM users WHERE google_sub = ?', [profile.sub]);
+    if (linkedAccount && linkedAccount.id !== user.id) {
+      return res.status(409).json({ error: 'Google account already linked to another user' });
+    }
+    await db.run('UPDATE users SET google_sub = ? WHERE id = ?', [profile.sub, user.id]);
     const token = await createSession(user.id);
 
     const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
