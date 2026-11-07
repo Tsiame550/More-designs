@@ -1,5 +1,5 @@
 'use strict';
-// Phase 3 HTTP action. HTTPS POST only, explicitly allowlisted destinations.
+// MORE Flow HTTP connector. Only allowlisted HTTPS destinations and safe methods.
 // Never allow arbitrary URL fetches from user-generated workflows (SSRF risk).
 const dns = require('node:dns').promises;
 const net = require('node:net');
@@ -38,14 +38,40 @@ async function httpAction(node, data, interpolate, deps = {}) {
   const addresses = await lookup(endpoint.hostname, { all: true, verbatim: true });
   if (!Array.isArray(addresses) || !addresses.length || addresses.some(a => isPrivate(a.address)))
     throw Error('HTTP destination resolved to a blocked address');
-  const bodyText = interpolate(cfg.body || '{}', data);
-  if (Buffer.byteLength(bodyText, 'utf8') > 16384) throw Error('HTTP request body exceeds 16 KB');
-  let payload;
-  try { payload = JSON.parse(bodyText); } catch { throw Error('HTTP body must contain valid JSON'); }
+  // Default to POST for workflows saved before method selection existed.
+  const method=String(cfg.method || 'POST').toUpperCase();
+  if (!['GET','POST','PUT','PATCH'].includes(method))
+    throw Error('Unsupported HTTP method');
+  const customHeaders=cfg.headers == null || cfg.headers==='' ? '{}' : interpolate(cfg.headers,data);
+  if(Buffer.byteLength(customHeaders,'utf8')>4096)throw Error('HTTP request headers exceed 4 KB');
+  let parsedHeaders;
+  try { parsedHeaders=JSON.parse(customHeaders); }
+  catch { throw Error('HTTP headers must contain valid JSON'); }
+  if(!parsedHeaders||typeof parsedHeaders!=='object'||Array.isArray(parsedHeaders))
+    throw Error('HTTP headers must be a JSON object');
+  // Strict header allowlist: do not place secrets in workflow definitions.
+  // Never allow Host, Authorization, Cookie or proxy/request-routing headers.
+  const permittedHeaders=new Set(['accept','x-request-id','x-correlation-id']);
+  const headers={};
+  for(const [key,value] of Object.entries(parsedHeaders)){
+    const normalized=key.toLowerCase();
+    if(!permittedHeaders.has(normalized)||typeof value!=='string'||value.length>256||/[\r\n]/.test(value))
+      throw Error('Unsupported HTTP header: '+key);
+    headers[normalized]=value;
+  }
+  let body;
+  if(method!=='GET'){
+    const bodyText=interpolate(cfg.body || '{}',data);
+    if(Buffer.byteLength(bodyText,'utf8')>16384)throw Error('HTTP request body exceeds 16 KB');
+    let payload;
+    try { payload=JSON.parse(bodyText); }catch { throw Error('HTTP body must contain valid JSON'); }
+    body=JSON.stringify(payload);
+    headers['content-type']='application/json';
+  }
   const request = deps.fetch || fetch;
   const response = await request(endpoint.href, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload), redirect: 'error', signal: AbortSignal.timeout(8000)
+    method, headers,
+    ...(body===undefined?{}:{body}), redirect: 'error', signal: AbortSignal.timeout(8000)
   });
   if (!response.ok) throw Error('HTTP action returned status ' + response.status);
   if (Number(response.headers.get('content-length')) > 16384) throw Error('HTTP response exceeds 16 KB');
