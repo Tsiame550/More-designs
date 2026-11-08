@@ -254,3 +254,40 @@ The alert response does not include run payloads, credentials or raw errors.
 Run `npm run test:flow-alerts` for the focused checks and
 `npm run test:flow` for the broader suite. Verify worker heartbeat behavior
 and the alert display against a live database before production release.
+
+## Persistent incident history and optional email alerts
+
+MORE Flow now stores alert incidents in `flow_alert_history` for each saved
+automation. An active incident is unique by automation and condition, so
+polling does not generate repeated records or messages. A recovered condition
+is marked **Resolved**; a later recurrence creates a new incident.
+
+The API server checks conditions every minute independently from the Flow
+worker. This permits worker-offline alerts while the worker itself is down,
+provided the API server and database are running.
+
+**Operations → Email operational alerts** is off by default. The user must
+explicitly opt in for each automation, and an SMTP server must be configured
+using the application's existing `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, `SMTP_PASS` and `EMAIL_FROM` settings. Without SMTP the
+option is unavailable. Opting out cancels pending unsent messages. Old
+incidents are never emailed just because the user opted in later.
+
+Alerts are sent to the email address already associated with the account;
+users cannot supply arbitrary recipients. Messages include only predefined
+alert categories and explanatory text, not workflow input, output, secrets or
+raw provider errors. An email is claimed once by the database; if the mailer
+fails or a process crashes mid-send, manual inspection may be needed. This
+at-most-once approach avoids deliberate automatic repeats that could spam
+users, but cannot guarantee delivery. No push notifications are implemented.
+
+Authenticated endpoints:
+- `GET /flow/:id/alert-history` returns the latest 50 incidents.
+- `GET /flow/:id/alert-preferences` returns the opt-in setting and SMTP
+  availability.
+- `PUT /flow/:id/alert-preferences` accepts a JSON boolean
+  `email_enabled`, and only the automation owner can update it.
+
+Run `npm run test:flow-alert-notifications` for focused tests and
+`npm run test:flow` for the Flow suite. A live PostgreSQL and SMTP test
+remains necessary before production release.
