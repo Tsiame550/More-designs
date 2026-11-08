@@ -117,7 +117,7 @@
     "test:studio-outside-export": "node scripts/test-studio-outside-export.js",
     "test:flow-cloud": "node scripts/test-flow-cloud.js",
     "test:flow-http": "node scripts/test-flow-http.js",
-    "test:flow": "npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger && npm run test:flow-protection && npm run test:flow-metrics && npm run test:flow-alerts && npm run test:flow-alert-notifications && npm run test:flow-beta-preflight && npm run test:flow-db-unit && npm run test:flow-connections && npm run test:flow-edit-history && npm run test:flow-diagnostics && npm run test:flow-variables && npm run test:flow-variable-checks && npm run test:flow-debug-privacy && npm run test:flow-safe-errors",
+    "test:flow": "npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger && npm run test:flow-protection && npm run test:flow-metrics && npm run test:flow-alerts && npm run test:flow-alert-notifications && npm run test:flow-beta-preflight && npm run test:flow-db-unit && npm run test:flow-connections && npm run test:flow-edit-history && npm run test:flow-diagnostics && npm run test:flow-variables && npm run test:flow-variable-checks && npm run test:flow-debug-privacy && npm run test:flow-safe-errors && npm run test:flow-input-retention",
     "test:flow-slack": "node scripts/test-flow-slack.js",
     "test:google-settings": "node scripts/test-google-settings.js",
     "test:flow-engine": "node scripts/test-flow-engine.js",
@@ -142,7 +142,9 @@
     "test:flow-variables": "node scripts/test-flow-variables.js",
     "test:flow-variable-checks": "node scripts/test-flow-variable-checks.js",
     "test:flow-debug-privacy": "node scripts/test-flow-debug-privacy.js",
-    "test:flow-safe-errors": "node scripts/test-flow-safe-errors.js"
+    "test:flow-safe-errors": "node scripts/test-flow-safe-errors.js",
+    "test:flow-input-retention": "node scripts/test-flow-input-retention.js",
+    "check:flow-retention": "node scripts/check-flow-retention.js"
   },
   "keywords": [],
   "author": "",
