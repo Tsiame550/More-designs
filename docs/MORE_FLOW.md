@@ -405,3 +405,22 @@ report.
 
 Focused regression test: `npm run test:flow-diagnostics`. The full suite
 is `npm run test:flow`. Browser interaction testing remains pending.
+
+## Advanced manual editor: upstream variables
+
+The node inspector now offers an **Insert variable** picker alongside text
+fields that accept templates. It suggests top-level keys from manual trigger
+JSON plus outputs from ancestor steps connected upstream of the selected
+node. A selected variable is inserted at the caret as `{{field_name}}`;
+the user can also type template expressions manually. Variables from future
+(downstream) steps are not suggested.
+
+This picker is intentionally advisory: a field produced on only one branch
+might not exist on another execution path. It does not retrieve credentials,
+query external services, execute workflows, or prove that a variable will be
+present in every run. Nested paths can still be entered manually when the
+underlying data supports them.
+
+Run `npm run test:flow-variables` for focused regression checks and
+`npm run test:flow` for the full Flow suite. Browser behavior remains to
+be tested on the user's local instance.
