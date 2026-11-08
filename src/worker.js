@@ -34,7 +34,9 @@ async function processOne(job) {
     console.log(`[worker] ok ${job.type} ${job.id}`);
   } catch (err) {
     console.error(`[worker] fail ${job.type} ${job.id}:`, err.message);
-    await jobs.fail(job.id, err.message, { retry: true });
+    // Preserve the executed step sequence if this is a Flow failure; never
+    // replay provider writes automatically after an ambiguous failure.
+    await jobs.fail(job.id, err.message, { retry: true, trace: err.flowTrace || null });
   }
 }
 
