@@ -68,6 +68,14 @@ async function main() {
       .catch(err => console.error('[worker heartbeat]',err.message));
   }, 10000);
 
+  // Recover only jobs whose worker heartbeat has disappeared. Never replay a
+  // partially executed Flow automatically: downstream actions may have succeeded.
+  const recoverOrphans = () => jobs.failOrphanedFlowJobs()
+    .then(count => { if (count) console.warn('[flow] recovered orphaned jobs:', count); })
+    .catch(err => console.error('[flow recovery]', err.message));
+  const recoveryTimer = setInterval(recoverOrphans, 60000);
+  recoverOrphans();
+
   const scheduler = setInterval(() => {
     flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
   }, 15000);
@@ -85,6 +93,7 @@ async function main() {
     clearInterval(loop);
     clearInterval(scheduler);
     clearInterval(healthTimer);
+    clearInterval(recoveryTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
     while (_active > 0 && Date.now() < waitUntil) {
