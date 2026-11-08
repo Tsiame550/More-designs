@@ -93,7 +93,7 @@
     const startedAt = Date.now();
     function checkDeadline() {
       if (Date.now() - startedAt > maxDurationMs)
-        throw new Error('Workflow execution exceeded 120-second maximum duration');
+        throw new Error('Workflow execution exceeded maximum duration of ' + maxDurationMs + ' ms');
     }
     let current = start.id;
     for (let steps = 0; current != null; steps++) {
