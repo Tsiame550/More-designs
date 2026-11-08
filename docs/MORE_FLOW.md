@@ -314,3 +314,29 @@ Focused preflight test: `npm run test:flow-beta-preflight`.
 The broader suite is `npm run test:flow`.
 These mocked and source-level checks do not replace a genuine PostgreSQL
 multi-worker test, live SMTP delivery test or a browser walkthrough.
+
+## Rollback-only PostgreSQL smoke test
+
+Run the new `npm run test:flow-db` only after explicitly setting
+`MORE_FLOW_BETA_SMOKE=1`. It requires `DATABASE_URL` and a database
+account with insert/update permissions on users, automations, jobs, and
+alert history.
+
+The script creates a synthetic account, automation, jobs and incidents inside
+a single transaction. It checks webhook idempotency, the single-running-job
+index, job completion and re-claiming, and active alert uniqueness with
+resolution. **All synthetic records are rolled back**, including when an
+assertion fails. It does not invoke the worker, HTTP actions or SMTP, and
+does not edit existing user records. This is a database integration test,
+not a substitute for multi-worker or live email testing.
+
+For a non-mutating check use `npm run check:flow-beta` instead. For unit
+simulation run `npm run test:flow-db-unit`. The database smoke test is
+intentionally NOT included in the normal `npm run test:flow` suite because
+it requires explicit authorization to use a real PostgreSQL database.
+
+An alert now records `email_started_at` when claimed for SMTP delivery.
+The preflight uses that timestamp to flag potentially stranded sending
+messages. Pending email notifications for resolved conditions are cancelled,
+and only active incidents can be claimed for email. Messages already being
+sent cannot be reliably cancelled.
