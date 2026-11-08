@@ -67,7 +67,7 @@ async function run({connect=process.env.DATABASE_URL,PoolClass=Pool,log=console.
     }
     if(present.has('flow_alert_history')){
       const incidents=await client.query(`SELECT COUNT(*) FILTER (
-        WHERE email_status='sending' AND created_at<NOW()-INTERVAL '10 minutes'
+        WHERE email_status='sending' AND COALESCE(email_started_at,created_at::timestamptz)<NOW()-INTERVAL '10 minutes'
       )::int AS maybe_stuck FROM flow_alert_history`);
       add('no potentially stranded email sends',Number(incidents.rows[0].maybe_stuck)===0,
         'inspect sending status count: '+incidents.rows[0].maybe_stuck);
