@@ -89,26 +89,41 @@ async function claimNext(workerId, { types = null } = {}) {
     params.push(...types);
   }
 
-  // Nested SELECT … FOR UPDATE SKIP LOCKED is the multi-worker safe claim.
-  const row = await db.get(
-    `UPDATE jobs SET
-       status = 'running',
-       locked_by = ?,
-       locked_at_ms = ?,
-       attempts = attempts + 1,
-       updated_at = ?
-     WHERE id = (
-       SELECT id FROM jobs
-       WHERE status = 'queued' AND available_at_ms <= ?
-       ${typeFilter}
-       ORDER BY created_at ASC
-       FOR UPDATE SKIP LOCKED
-       LIMIT 1
-     )
-     RETURNING *`,
-    params
-  );
-  return formatJob(row);
+  // Do not claim a second Flow run while another run of the same automation
+  // is active. A partial unique index is the final guard for competing workers:
+  // both can initially see no active job, but only one UPDATE may succeed.
+  try {
+    const row = await db.get(
+      `UPDATE jobs SET
+         status = 'running',
+         locked_by = ?,
+         locked_at_ms = ?,
+         attempts = attempts + 1,
+         updated_at = ?
+       WHERE id = (
+         SELECT candidate.id FROM jobs AS candidate
+         WHERE candidate.status = 'queued' AND candidate.available_at_ms <= ?
+         ${typeFilter}
+         AND (candidate.type <> 'flow.run' OR NOT EXISTS (
+           SELECT 1 FROM jobs AS active
+           WHERE active.type = 'flow.run' AND active.status = 'running'
+             AND active.payload::jsonb->>'automationId' =
+                 candidate.payload::jsonb->>'automationId'
+         ))
+         ORDER BY candidate.created_at ASC
+         FOR UPDATE OF candidate SKIP LOCKED
+         LIMIT 1
+       )
+       RETURNING *`,
+      params
+    );
+    return formatJob(row);
+  } catch (error) {
+    // Another worker claimed that automation first. Leave the queued job
+    // untouched to be claimed by the next normal poll.
+    if (error.code === '23505' && error.constraint === 'idx_flow_one_running') return null;
+    throw error;
+  }
 }
 
 /** Complete job id and result. Returns the result of getJob. Accesses database state. */
