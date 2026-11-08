@@ -44,6 +44,7 @@ const flowSlackRoutes = require('./src/routes/flowSlack');
 const flowSlack = require('./src/lib/flowSlack');
 const flowApiCredentials = require('./src/lib/flowApiCredentials');
 const flowAutomations = require('./src/lib/flowAutomations');
+const flowAlertNotifications = require('./src/lib/flowAlertNotifications');
 const { trackRouter } = require('./src/routes/analytics');
 const { getAdminAnalytics } = require('./src/lib/analytics');
 const adminUsersRoutes = require('./src/routes/adminUsers');
@@ -84,6 +85,7 @@ async function start() {
   // ── Database ──────────────────────────────────────────────────────────────
   await db.init();
   await flowAutomations.init();
+  await flowAlertNotifications.init();
   await flowSlack.init();
   await flowApiCredentials.init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
@@ -687,6 +689,19 @@ async function start() {
 
   server.listen(PORT, /** Complete server.listen; run startTrashPurgeScheduler and require. */ () => {
     startTrashPurgeScheduler();
+    // The API checks alert state even when the background worker is offline.
+    // A second process may also run this check safely: active alert records
+    // and email claims are coordinated in PostgreSQL.
+    let flowAlertBusy = false;
+    const checkFlowAlerts = async () => {
+      if (flowAlertBusy) return;
+      flowAlertBusy = true;
+      try { await flowAlertNotifications.checkAndDeliver(); }
+      catch (error) { console.error('[flow alerts]',error.message); }
+      finally { flowAlertBusy = false; }
+    };
+    setInterval(checkFlowAlerts, 60 * 1000).unref();
+    checkFlowAlerts();
     if (process.env.SEED_TEMPLATES === '1') {
       const { spawn } = require('child_process');
       const seed = spawn(process.execPath, ['src/scripts/seed-production-templates.js'], {
