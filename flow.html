@@ -435,6 +435,7 @@ input[type=file]{display:none}
 <script src="/js/flow-history.js"></script>
 <script src="/js/flow-diagnostics.js"></script>
 <script src="/js/flow-variables.js"></script>
+<script src="/js/flow-variable-checks.js"></script>
 <script>
 (function(){
 'use strict';
@@ -576,7 +577,17 @@ function clearValidation(){
  document.querySelectorAll('#nodes .node.validation-error').forEach(el=>el.classList.remove('validation-error'));
 }
 function validateCurrent({focus=false}={}){
- const report=MoreFlowDiagnostics.inspect(flow,MoreFlowEngine);
+ // The sample input is an example, not a promise about webhook payloads.
+ // Report uncertain variable references as warnings rather than hard errors.
+ let sampleInput={};
+ try{
+   const candidate=JSON.parse(window.flowInput||'{}');
+   if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate))
+     sampleInput=candidate;
+ }catch(_){}
+ const report=MoreFlowDiagnostics.inspect(flow,MoreFlowEngine,{
+   input:sampleInput,variableChecks:MoreFlowVariableChecks
+ });
  const panel=$('flowValidation');
  panel.replaceChildren();
  panel.hidden=false;
