@@ -499,3 +499,28 @@ must still be protected.
 Run `npm run test:flow-safe-errors` for focused regression tests, or
 `npm run test:flow` for the full suite. Live DB and browser checks are
 pending.
+
+## Successful Flow job input minimization and retention audit
+
+Successful `flow.run` jobs now clear their original trigger input in the
+**same PostgreSQL UPDATE** that marks the job succeeded. The job retains
+only `payload.automationId` for history, ownership queries and metrics.
+Other job types are not changed. Flow job results remain the safe
+field-name/type summary from the advanced debugger.
+
+**Failed Flow executions are different:** the current explicit failed-run
+retry feature depends on the original input. Failed, queued and running
+jobs retain their input for now; a separate retention limit and retry-expiry
+policy is still required before launch. Existing successful records are
+**not** backfilled by this change, nor are historical records deleted.
+
+Run `npm run check:flow-retention` on an authorized development database
+to obtain aggregate counts of terminal jobs retaining input, counts older
+than seven days and possible legacy raw result records. The command is
+**strictly read-only** and intentionally prints no customer values.
+Database backups and retention requirements must be reviewed before
+implementing historical cleanup. This audit is not a production-ready
+retention policy.
+
+Use `npm run test:flow-input-retention` for the targeted mocked SQL
+regression. Live PostgreSQL verification remains pending.
