@@ -6,6 +6,7 @@
   if (!editor) return;
   let current = null, webhookUrl = '', busy = false, refreshTimer = null;
   let cachedRuns = [], selectedRunId = '';
+  let metricsRequestId = 0;
   const origin = typeof window.moreApiBase === 'function' ? window.moreApiBase() : location.origin;
   const url = path => new URL(path, origin).href;
   function token() { try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; } }
@@ -52,6 +53,8 @@
     $('scheduleMinutes').value = '60';
     $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
     cachedRuns = []; selectedRunId = '';
+    metricsRequestId++;
+    clearOperations();
     showHealth(null);
     if ($('runHistoryDialog').open) $('runHistoryDialog').close();
     status('Local draft. Save to cloud to create an automation.');
@@ -155,6 +158,7 @@
     status(item.enabled ? 'Automation active. Changes will pause it until re-enabled.' : 'Automation paused.',item.enabled?'good':'');
     await showRuns();
     await refreshHealth();
+    if ($('runHistoryDialog').open) await refreshOperations();
     render();
   }
   $('cloudFlows').addEventListener('change', () => withBusy(async () => {
@@ -258,6 +262,83 @@
     if (content != null) el.textContent = String(content);
     return el;
   }
+  /** Display server aggregates; execution histories remain independently paged. */
+  function clearOperations(message = 'Select an automation') {
+    for (const id of ['operationsTotal','operationsSuccess','operationsElapsed','operationsPressure']) {
+      $(id).textContent = '—';
+    }
+    $('operationsTrend').replaceChildren();
+    $('operationsTrend').setAttribute('aria-label','No execution trend loaded');
+    $('operationsFailures').textContent = 'No execution data yet.';
+    $('operationsStatus').textContent = message;
+  }
+
+  function renderOperations(data) {
+    $('operationsTotal').textContent = String(data.total);
+    $('operationsSuccess').textContent = data.success_rate == null
+      ? '—' : data.success_rate.toFixed(1) + '%';
+    $('operationsElapsed').textContent = formatDuration(data.avg_elapsed_ms);
+    $('operationsPressure').textContent = data.queued + ' / ' + data.running;
+
+    const chart = $('operationsTrend');
+    chart.replaceChildren();
+    const byDay = new Map((data.daily || []).map(item => [item.day,item]));
+    const today = new Date();
+    const utcToday = Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate());
+    const days = [];
+    for (let i = data.period_days - 1; i >= 0; i--) {
+      const day = new Date(utcToday - i*86400000).toISOString().slice(0,10);
+      days.push(byDay.get(day) || {day,total:0,succeeded:0,failed:0});
+    }
+    const peak = Math.max(1,...days.map(d=>d.total));
+    for (const d of days) {
+      const bar = node('div','operations-day');
+      bar.tabIndex = 0;
+      const other=Math.max(0,d.total-d.succeeded-d.failed);
+      const details = d.day + ': ' + d.total + ' total, ' +
+        d.succeeded + ' succeeded, ' + d.failed + ' failed, ' + other + ' other';
+      bar.title=details;
+      bar.setAttribute('aria-label',details);
+      for (const [name,count] of [['other',other],['failed',d.failed],['success',d.succeeded]]) {
+        if (!count) continue;
+        const segment=node('span',name);
+        segment.style.height = (100 * count / peak) + '%';
+        bar.appendChild(segment);
+      }
+      chart.appendChild(bar);
+    }
+    chart.setAttribute('aria-label','Daily execution trend across '+data.period_days+' days');
+    const failureList = $('operationsFailures');
+    failureList.replaceChildren();
+    if (!(data.failure_categories || []).length) {
+      failureList.textContent='No failures in this period.';
+    } else {
+      for (const item of data.failure_categories) {
+        const row=node('div','operations-failure');
+        row.appendChild(node('span','',item.category));
+        row.appendChild(node('strong','',item.count));
+        failureList.appendChild(row);
+      }
+    }
+    $('operationsStatus').textContent = 'Updated '+new Date().toLocaleTimeString();
+  }
+
+  async function refreshOperations() {
+    if (!current) { clearOperations(); return; }
+    const id=current.id;
+    const requestId=++metricsRequestId;
+    $('operationsStatus').textContent='Loading metrics…';
+    try {
+      const days=Number($('operationsPeriod').value);
+      const data=await api('/flow/'+encodeURIComponent(id)+'/metrics?days='+days);
+      if (requestId !== metricsRequestId || current?.id !== id) return;
+      renderOperations(data);
+    } catch (error) {
+      if (requestId !== metricsRequestId || current?.id !== id) return;
+      clearOperations('Metrics unavailable: '+error.message);
+    }
+  }
+  $('operationsPeriod').addEventListener('change',refreshOperations);
   function showDetails(run) {
     selectedRunId = run.id;
     const target = $('historyDetail');
@@ -379,14 +460,21 @@
     if (!current) return;
     $('runHistoryDialog').showModal();
     renderHistory();
-    try { await showRuns(); } catch(error) { status(error.message,'error'); }
+    await Promise.all([
+      showRuns().catch(error => status(error.message,'error')),
+      refreshOperations()
+    ]);
   });
   $('historyClose').addEventListener('click',()=> $('runHistoryDialog').close());
   $('historyRefresh').addEventListener('click',async()=>{
     if (!current) return;
     $('historyRefresh').disabled=true;
-    try { await showRuns(); } catch(error) { status(error.message,'error'); }
-    finally { $('historyRefresh').disabled=false; }
+    try {
+      await Promise.all([
+        showRuns().catch(error => status(error.message,'error')),
+        refreshOperations()
+      ]);
+    } finally { $('historyRefresh').disabled=false; }
   });
   async function showRuns() {
     if (!current) return;
