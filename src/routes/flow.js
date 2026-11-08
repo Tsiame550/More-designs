@@ -77,7 +77,10 @@ router.put('/:id/alert-preferences',async(req,res)=>{
     const result=await flowAlertNotifications.setPreferences(
       req.user.id,req.params.id,req.body.email_enabled);
     return result?res.json(result):res.status(404).json({error:'Automation not found'});
-  }catch(_){return res.status(500).json({error:'Unable to update alert preferences'});}
+  }catch(err){
+    if(err.status===400)return res.status(400).json({error:err.message});
+    return res.status(500).json({error:'Unable to update alert preferences'});
+  }
 });
 router.get('/:id/alert-history',async(req,res)=>{
   try {
