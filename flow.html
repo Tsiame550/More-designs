@@ -43,7 +43,7 @@ h2{font-size:10px;text-transform:uppercase;letter-spacing:.095em;color:#999fa7;m
 main{position:relative;overflow:hidden;background-color:#fbfbfa;background-image:radial-gradient(#d6d9db .75px,transparent .75px);background-size:19px 19px}
 .canvas{position:absolute;inset:0;overflow:auto}.stage{position:relative;min-width:1500px;min-height:1000px}
 svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:none}
-.wire{fill:none;stroke:#acb2b8;stroke-width:2}.wire.true{stroke:#529878}.wire.false{stroke:#c79667}
+.wire{fill:none;stroke:#acb2b8;stroke-width:2}.wire{pointer-events:stroke;cursor:pointer}.wire:hover,.wire:focus-visible{stroke-width:4;outline:none}.wire.true{stroke:#529878}.wire.false{stroke:#c79667}
 .node{position:absolute;width:216px;min-height:104px;background:#fff;border:1px solid #e1e4e8;border-radius:9px;box-shadow:0 6px 18px #29313e0a,0 1px 2px #29313e08;cursor:grab;user-select:none}
 .node.selected{border-color:#525c67;box-shadow:0 0 0 2px #4c566418,0 8px 23px #29313e13}.node.dragging{cursor:grabbing}
 .node-title{display:flex;align-items:center;gap:9px;padding:13px 13px 12px;border-bottom:1px solid #f2f3f4}.node-title b{font-size:11.5px;letter-spacing:-.1px}
@@ -629,10 +629,29 @@ function drawWires(){
         ' Q '+bx+' '+ey+' '+(bx+r)+' '+ey+' L '+ex+' '+ey;
       labelX=(ax+bx)/2;labelY=lane-8;
     }
-    out.push('<path class="wire '+(e.branch||'')+'" d="'+d+'"/>');
+    out.push('<path class="wire '+(e.branch||'')+'" d="'+d+'" data-from="'+escapeHTML(e.from)+'" data-to="'+escapeHTML(e.to)+'" data-branch="'+escapeHTML(e.branch||'')+'" tabindex="0" role="button" aria-label="Select connection for removal"/>');
     if(e.branch)out.push('<text x="'+labelX+'" y="'+labelY+'" text-anchor="middle" fill="#858d94" font-size="11">'+e.branch+'</text>');
   }
   $('wires').innerHTML=out.join('');
+  // Selecting a wire brings its exact removal action into view.
+  const chooseWire=path=>{
+    const source=path.dataset.from,target=path.dataset.to,branch=path.dataset.branch||undefined;
+    select(source);
+    const index=flow.edges.filter(e=>e.from===source).findIndex(
+      e=>e.to===target&&e.branch===branch);
+    const button=$('inspector').querySelector('[data-remove="'+index+'"]');
+    if(button){
+      button.focus();
+      button.scrollIntoView({block:'nearest',behavior:'smooth'});
+      notify('Connection selected. Use Remove in the inspector.');
+    }
+  };
+  $('wires').querySelectorAll('path.wire').forEach(path=>{
+    path.addEventListener('click',()=>chooseWire(path));
+    path.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseWire(path);}
+    });
+  });
 }
 // Recalculate workspace size from node positions so imported and saved layouts remain intact.
 function sizeStageToNodes(){
