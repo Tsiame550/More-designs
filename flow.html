@@ -100,6 +100,10 @@ input[type=file]{display:none}
 .node-run-status{position:absolute;top:-10px;right:10px;border-radius:4px;background:#fff;box-shadow:0 1px 5px #2222;padding:3px 7px;font-size:9px;color:#557064;font-weight:700;display:none}
 .node.run-active .node-run-status,.node.run-success .node-run-status,.node.run-error .node-run-status{display:block}
 .node.run-error .node-run-status{color:#a43c3c}
+.debugger-steps{display:flex;flex-direction:column;gap:5px;margin:8px 0 15px}
+.debugger-step{border:1px solid #e5e9ec;border-radius:5px;background:#fff;text-align:left;padding:9px 10px;font:10px/1.6 ui-monospace,Consolas,monospace;color:#4b5662;overflow-wrap:anywhere;cursor:pointer}
+.debugger-step:hover,.debugger-step[aria-selected="true"]{background:#f2f5f7;border-color:#a6b5c2}
+.debugger-step:focus-visible{outline:2px solid #5e7d9b;outline-offset:2px}
 .trace-heading{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#858d96;margin:0 0 9px}
 .trace-output{font:10px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow:auto;max-height:210px;padding:10px;background:#f7f8f9;border-radius:6px;color:#525e67;overflow-wrap:anywhere}
 .trace-note{font-size:10px;color:#929aa3;line-height:1.6;margin-top:8px}
