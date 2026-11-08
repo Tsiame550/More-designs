@@ -206,3 +206,29 @@ that is needed for create/queue operations to return the generated job ID.
 Focused checks: `npm run test:flow-protection`. Run the full Flow suite
 with `npm run test:flow`. Before deploying, test the new admission table,
 concurrent webhook delivery and schedule saturation against real PostgreSQL.
+
+## Operations dashboard
+
+Open a saved automation in **MORE Flow → Recent runs → View all** to see
+its Operations overview above the run list. The period dropdown switches
+between the last 7 and 30 days. The dashboard includes:
+
+- Total executions, success rate (succeeded / completed), average elapsed
+  milliseconds (from job enqueue to finish), queued/running pressure.
+- Daily UTC execution bars grouped by success, failure and unfinished/other.
+- Aggregated failure categories such as worker interruptions and time limits,
+  without exposing raw error messages or workflow data.
+
+The metrics endpoint is `GET /flow/:id/metrics?days=7` (also accepts
+`days=30`). It is authenticated and requires that the workflow belongs to
+the signed-in user. All database aggregates are scoped to the user and
+workflow; data from other users and raw execution payloads are not returned.
+
+The trend displays calendar-day bars while headline aggregates use a rolling
+7/30-day window, so counts on the first boundary day can differ. This is a
+read-only dashboard, not a billing or SLA accounting source. A success rate is
+shown as unavailable when there are no completed jobs.
+
+Run `npm run test:flow-metrics` for the focused mock tests, or
+`npm run test:flow` for the full Flow suite. Verify against PostgreSQL and
+the live editor before deployment.
