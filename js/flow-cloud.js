@@ -90,10 +90,20 @@
     $('workerQueued').textContent=String(data.queue?.queued??0);
     $('workerRunning').textContent=String(data.queue?.running??0);
     $('workerStalled').textContent=String(data.queue?.stalled??0);
-    $('workerHelp').textContent=Number(data.queue?.stalled||0)>0
+    const limits=data.limits;
+    const saturation=limits?.saturated
+      ? ' Queue capacity reached ('+limits.pending+'/'+limits.queue_max+'). New runs are temporarily refused.'
+      : limits && limits.pending >= limits.queue_max * 0.8
+      ? ' Queue nearing capacity ('+limits.pending+'/'+limits.queue_max+').'
+      : '';
+    const webhookLoad=limits
+      ? ' Webhooks this minute: '+limits.webhook_current_minute+'/'+limits.webhook_max_per_minute+'.'
+      : '';
+    $('workerHelp').textContent=(Number(data.queue?.stalled||0)>0
       ? 'Running jobs are older than five minutes. Investigate before retrying; previous actions may have completed.'
       : online?'Worker heartbeat is healthy. Counts apply to this automation only.'
-      :'Start the background worker (npm run worker) to process cloud automations.';
+      :'Start the background worker (npm run worker) to process cloud automations.')+
+      saturation+webhookLoad;
   }
   async function refreshHealth() {
     if (!current) {showHealth(null);return;}
