@@ -48,7 +48,7 @@ finally{Module._load=original;}
   assert.ok(calls.includes('ROLLBACK TO SAVEPOINT duplicate_claim'));
   assert.equal(calls.at(-1),'ROLLBACK');
   assert.ok(released&&ended);
-  assert.ok(source.includes('No synthetic records committed.'));
+  assert.ok(source.includes('no synthetic records committed.'));
   const notifications=fs.readFileSync(path.join(__dirname,'../src/lib/flowAlertNotifications.js'),'utf8');
   const preflight=fs.readFileSync(path.join(__dirname,'check-flow-beta.js'),'utf8');
   assert.match(notifications,/email_started_at=NOW\(\)/);
