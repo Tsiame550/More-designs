@@ -15,7 +15,12 @@ router.post('/hooks/:id/:secret',async(req,res)=>{
       row,req.body,req.get('Idempotency-Key') || null
     );
     return res.status(202).json(delivery);
-  } catch(err){ return res.status(err.status===400?400:500).json({error:err.status===400?err.message:'Webhook could not be queued'}); }
+  } catch(err){
+    if (err.status === 429) res.set('Retry-After', String(err.retryAfter || 60));
+    const clientError = err.status === 400 || err.status === 429;
+    return res.status(clientError ? err.status : 500)
+      .json({error:clientError ? err.message : 'Webhook could not be queued'});
+  }
 });
 router.use(requireAuth);
 // Manage named encrypted API connections. Never return the credential value.
@@ -80,7 +85,13 @@ router.post('/:id/runs/:runId/retry',async(req,res)=>{
     return res.status(response.status).json(
       response.job_id ? {job_id:response.job_id} : {error:response.error}
     );
-  }catch(err){return res.status(500).json({error:'Unable to retry execution'});}
+  }catch(err){
+    if (err.status === 429) {
+      res.set('Retry-After', String(err.retryAfter || 60));
+      return res.status(429).json({error:err.message});
+    }
+    return res.status(500).json({error:'Unable to retry execution'});
+  }
 });
 router.patch('/:id/enabled',async(req,res)=>{
   try{
@@ -96,6 +107,12 @@ router.post('/:id/run',async(req,res)=>{
     if(!row)return res.status(404).json({error:'Automation not found'});
     if(!req.body || typeof req.body!=='object' || Array.isArray(req.body))return res.status(400).json({error:'JSON object required'});
     const job=await flow.enqueueRun(row,req.body);res.status(202).json({job_id:job.id});
-  }catch{res.status(500).json({error:'Unable to queue automation'});}
+  }catch(err){
+    if (err.status === 429) {
+      res.set('Retry-After', String(err.retryAfter || 60));
+      return res.status(429).json({error:err.message});
+    }
+    res.status(500).json({error:'Unable to queue automation'});
+  }
 });
 module.exports=router;
