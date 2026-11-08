@@ -168,6 +168,29 @@ input[type=file]{display:none}
 .history-detail h4{font-size:11px;margin:18px 0 9px}
 .history-detail pre{background:#f7f8fa;border:1px solid #edf0f2;border-radius:5px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.65 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;color:#4a5561}
 .history-detail .error-text{color:#a33d3d}
+.operations{border-bottom:1px solid #e9ebee;background:#fff}
+.operations-toolbar{display:flex;gap:11px;align-items:center;padding:10px 24px;border-bottom:1px solid #f0f1f3;font-size:10px;color:#7d8993}
+.operations-toolbar strong{font-size:10px;letter-spacing:.08em;color:#4b5660;margin-right:auto}
+.operations-toolbar select{padding:5px 7px;border:1px solid #e3e6e9;background:#fff;border-radius:5px;color:#39434d;font-size:10px}
+.operations-toolbar #operationsStatus{min-width:120px;text-align:right}
+.operations-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.operations-kpis>div{padding:11px 24px;display:flex;flex-direction:column;gap:5px;border-right:1px solid #eff1f3}
+.operations-kpis>div:last-child{border-right:0}
+.operations-kpis span{color:#85909a;font-size:10px}
+.operations-kpis strong{font-size:18px;color:#303a44;font-variant-numeric:tabular-nums}
+.operations-detail{display:grid;grid-template-columns:2fr 1fr;border-top:1px solid #eff1f3}
+.operations-detail>div{padding:10px 24px;min-width:0}
+.operations-detail>div+div{border-left:1px solid #eff1f3}
+.operations-detail h3{font-size:10px;margin:0 0 9px;color:#424e59;font-weight:700}
+.operations-legend{font-size:9px;font-weight:400;color:#8b949e;margin-left:5px}
+.operations-trend{display:flex;align-items:flex-end;gap:3px;height:64px;overflow:hidden}
+.operations-day{flex:1;min-width:3px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:0;position:relative}
+.operations-day span{display:block;min-height:0}
+.operations-day .success{background:#7d9d8a}.operations-day .failed{background:#c58b83}.operations-day .other{background:#bfc7cf}
+.operations-day:focus-visible{outline:2px solid #667e9e}
+.operations-failures{font-size:10px;color:#707d89;max-height:70px;overflow:auto}
+.operations-failure{display:flex;justify-content:space-between;gap:6px;margin-bottom:5px}
+@media(max-width:760px){.operations-toolbar{padding:8px 12px;flex-wrap:wrap}.operations-kpis>div{padding:9px}.operations-kpis strong{font-size:13px}.operations-detail{grid-template-columns:1fr 1fr}.operations-detail>div{padding:8px}}
 .history-footnote{margin:0;padding:10px 24px;border-top:1px solid #eff1f2;color:#9099a3;font-size:10px}
 @media(max-width:760px){.run-history-dialog{inset:1vh 1vw;width:98vw;height:98vh;max-height:98vh}.run-history-body{grid-template-columns:1fr;grid-template-rows:42% 58%}.history-runs{border-right:0;border-bottom:1px solid #e9ebee}.run-metrics>div{padding:10px}.run-metrics strong{font-size:14px}.run-history-header{padding:12px}.run-history-header h2{font-size:15px}.history-detail{padding:12px}}
 
@@ -831,7 +854,31 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
     <div><div class="run-history-eyebrow">MORE FLOW / MONITORING</div><h2 id="runHistoryTitle">Execution history</h2><p id="historyWorkflowName">Select a saved automation</p></div>
     <div class="run-history-header-actions"><button type="button" class="btn" id="historyRefresh">Refresh</button><button type="button" class="btn" id="historyClose" aria-label="Close execution history">Close</button></div>
   </div>
-  <div class="run-metrics"><div><span>Total runs</span><strong id="historyTotal">0</strong></div><div><span>Succeeded</span><strong id="historySuccess">0</strong></div><div><span>Failed</span><strong id="historyFailed">0</strong></div><div><span>Avg. finished time</span><strong id="historyDuration">—</strong></div></div>
+  <section class="operations" aria-label="Automation operations overview">
+    <div class="operations-toolbar">
+      <strong>PERFORMANCE OVERVIEW</strong>
+      <label for="operationsPeriod">Period</label>
+      <select id="operationsPeriod"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+      <span id="operationsStatus" role="status">Select an automation</span>
+    </div>
+    <div class="operations-kpis">
+      <div><span>Executions</span><strong id="operationsTotal">—</strong></div>
+      <div><span>Success rate</span><strong id="operationsSuccess">—</strong></div>
+      <div><span>Avg. elapsed</span><strong id="operationsElapsed">—</strong></div>
+      <div><span>Pending / running</span><strong id="operationsPressure">—</strong></div>
+    </div>
+    <div class="operations-detail">
+      <div>
+        <h3>Daily executions <span class="operations-legend">Succeeded / Failed / Other</span></h3>
+        <div id="operationsTrend" class="operations-trend" role="img" aria-label="Daily execution status chart"></div>
+      </div>
+      <div>
+        <h3>Failure categories</h3>
+        <div id="operationsFailures" class="operations-failures">No execution data yet.</div>
+      </div>
+    </div>
+  </section>
+  <div class="run-metrics"><div><span>Recent runs listed</span><strong id="historyTotal">0</strong></div><div><span>Succeeded</span><strong id="historySuccess">0</strong></div><div><span>Failed</span><strong id="historyFailed">0</strong></div><div><span>Avg. finished time</span><strong id="historyDuration">—</strong></div></div>
   <div class="run-history-body">
     <section class="history-runs">
       <div class="history-toolbar"><label for="historyStatusFilter">Status</label><select id="historyStatusFilter"><option value="all">All runs</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option><option value="queued">Queued</option><option value="cancelled">Cancelled</option></select><span id="historyCount"></span></div>
