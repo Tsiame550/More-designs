@@ -389,7 +389,7 @@ input[type=file]{display:none}
 <main>
 <div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
 <div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
-<div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
+<div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange · Connect outputs to inputs <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
 <div class="canvas-nav" aria-label="Canvas navigation">
 <button id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
 <span class="zoom-value" id="zoomLabel" aria-live="polite">100%</span>
@@ -576,7 +576,9 @@ function drawWires(){
   const maxBottom=Math.max(0,...flow.nodes.map(n=>n.y+104));
   for(const e of flow.edges){
     const a=node(e.from),b=node(e.to);if(!a||!b)continue;
-    const sx=a.x+216,sy=a.y+44,ex=b.x,ey=b.y+44;
+    const sx=a.x+216,
+      sy=a.y+(e.branch==='true'?34:e.branch==='false'?72:49),
+      ex=b.x,ey=b.y+49;
     let d,labelX,labelY;
     if(ex>=sx+45){
       const bend=Math.max(35,(ex-sx)*0.45);
@@ -633,14 +635,18 @@ function finishCanvasConnection(targetId){
     }else notify('Connection already exists');
   }catch(error){notify(error.message)}
 }
-function beginCanvasConnection(from,branch,port,event){
+function armCanvasConnection(from,branch,port){
   if(connectFrom?.from===from&&connectFrom?.branch===branch){
-    cancelCanvasConnection();return;
+    cancelCanvasConnection();return false;
   }
   cancelCanvasConnection();
   connectFrom={from,branch};
   port.classList.add('armed');
   notify('Choose a destination input. Esc cancels.');
+  return true;
+}
+function beginCanvasConnection(from,branch,port,event){
+  if(!armCanvasConnection(from,branch,port))return;
   const startX=node(from).x+216,startY=node(from).y+(branch==='true'?34:branch==='false'?72:49);
   const preview=document.createElementNS('http://www.w3.org/2000/svg','path');
   preview.classList.add('connection-preview');
@@ -693,6 +699,12 @@ el.querySelectorAll('.port.out').forEach(port=>port.addEventListener('pointerdow
   if(ev.button!==0)return;
   ev.preventDefault();ev.stopPropagation();
   beginCanvasConnection(n.id,port.dataset.branch,port,ev);
+}));
+el.querySelectorAll('.port.out').forEach(port=>port.addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'||ev.key===' '){
+    ev.preventDefault();ev.stopPropagation();
+    armCanvasConnection(n.id,port.dataset.branch,port);
+  }
 }));
 el.querySelector('.port.in')?.addEventListener('click',ev=>{
   ev.preventDefault();ev.stopPropagation();
