@@ -52,7 +52,7 @@ const db = {
 // Replace only the database dependency of the connector under test.
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
-  if (parent?.filename?.replaceAll('\\\\', '/')?.endsWith('/src/lib/flowSlack.js') && request === './db') {
+  if (parent?.filename?.replace(/\\/g, '/')?.endsWith('/src/lib/flowSlack.js') && request === './db') {
     return db;
   }
   return originalLoad.call(this, request, parent, isMain);
