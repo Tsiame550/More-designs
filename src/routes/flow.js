@@ -5,6 +5,7 @@ const flow=require('../lib/flowAutomations');
 const workerHealth=require('../lib/flowWorkerHealth');
 const flowMetrics=require('../lib/flowMetrics');
 const flowAlerts=require('../lib/flowAlerts');
+const flowAlertNotifications=require('../lib/flowAlertNotifications');
 const apiCredentials=require('../lib/flowApiCredentials');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
@@ -62,6 +63,28 @@ router.put('/:id',async(req,res)=>{
 });
 // Aggregated metrics exclude raw job inputs, outputs and error strings.
 // Operational alerts are read-only and always scoped to the signed-in owner.
+// Alert preferences and history are owner-scoped; email is opt-in.
+router.get('/:id/alert-preferences',async(req,res)=>{
+  try {
+    const result=await flowAlertNotifications.preferences(req.user.id,req.params.id);
+    return result?res.json(result):res.status(404).json({error:'Automation not found'});
+  }catch(_){return res.status(500).json({error:'Unable to load alert preferences'});}
+});
+router.put('/:id/alert-preferences',async(req,res)=>{
+  if(typeof req.body?.email_enabled!=='boolean')
+    return res.status(400).json({error:'email_enabled must be boolean'});
+  try {
+    const result=await flowAlertNotifications.setPreferences(
+      req.user.id,req.params.id,req.body.email_enabled);
+    return result?res.json(result):res.status(404).json({error:'Automation not found'});
+  }catch(_){return res.status(500).json({error:'Unable to update alert preferences'});}
+});
+router.get('/:id/alert-history',async(req,res)=>{
+  try {
+    const result=await flowAlertNotifications.history(req.user.id,req.params.id);
+    return result?res.json(result):res.status(404).json({error:'Automation not found'});
+  }catch(_){return res.status(500).json({error:'Unable to load alert history'});}
+});
 router.get('/:id/alerts',async(req,res)=>{
   try {
     const data=await flowAlerts.alerts(req.user.id,req.params.id);
