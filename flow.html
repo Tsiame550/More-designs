@@ -387,7 +387,7 @@ input[type=file]{display:none}
 <p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
 </aside>
 <main>
-<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
+<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="flowUndo" type="button" disabled title="Undo workflow edit (Ctrl+Z)">Undo</button><button class="btn" id="flowRedo" type="button" disabled title="Redo workflow edit (Ctrl+Shift+Z)">Redo</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
 <div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
 <div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange · Connect outputs to inputs <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
 <div class="canvas-nav" aria-label="Canvas navigation">
@@ -417,6 +417,7 @@ input[type=file]{display:none}
 </dialog>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-connections.js"></script>
+<script src="/js/flow-history.js"></script>
 <script>
 (function(){
 'use strict';
@@ -492,6 +493,7 @@ $('useTemplate').addEventListener('click',()=>{
 });
 let flow;try{flow=JSON.parse(localStorage.getItem(store)||'null')||sample()}catch{flow=sample()}
 let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
+const editHistory=MoreFlowHistory.create(flow);
 let lastTrace=new Map();
 let zoom=1;
 const MIN_ZOOM=0.45,MAX_ZOOM=1.75;
@@ -547,7 +549,36 @@ $('canvas').addEventListener('pointerdown',e=>{
 
 function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function notify(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
-function mark(){clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';window.dispatchEvent(new Event('more-flow-changed'))}
+function updateHistoryControls(){
+ $('flowUndo').disabled=!editHistory.canUndo;
+ $('flowRedo').disabled=!editHistory.canRedo;
+}
+function mark(){
+ editHistory.record(flow);
+ updateHistoryControls();
+ clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
+ window.dispatchEvent(new Event('more-flow-changed'));
+}
+function restoreEdit(snapshot){
+ if(!snapshot)return;
+ cancelCanvasConnection();
+ flow=snapshot;
+ selected=node(selected)?.id||null;
+ $('flowName').value=flow.name||'Untitled workflow';
+ updateHistoryControls();
+ clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
+ draw();
+ window.dispatchEvent(new Event('more-flow-changed'));
+}
+$('flowUndo').addEventListener('click',()=>restoreEdit(editHistory.undo()));
+$('flowRedo').addEventListener('click',()=>restoreEdit(editHistory.redo()));
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='z')return;
+ // Respect native undo for text fields. Undo/redo here is for the canvas.
+ if(e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+ e.preventDefault();
+ restoreEdit(e.shiftKey?editHistory.redo():editHistory.undo());
+});
 function persist(silent=false){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
 function node(id){return flow.nodes.find(n=>n.id===id)}
 function clearTrace(){
@@ -919,7 +950,7 @@ $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history
 $('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
   getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
-  loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
+  loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
   saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty},
   // Run-history trace is metadata-only. The current canvas may not match the
