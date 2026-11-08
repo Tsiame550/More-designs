@@ -42,6 +42,7 @@
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
     $('openRunHistory').disabled = !current || busy;
+    $('openOperations').disabled = !current || busy;
     $('workerHealthRefresh').disabled = !current || busy;
     $('copyWebhook').disabled = !webhookUrl;
     $('webhookUrl').value = webhookUrl;
@@ -262,6 +263,34 @@
     if (content != null) el.textContent = String(content);
     return el;
   }
+  /**
+   * Render only server-authored alert categories. Never insert untrusted error
+   * messages as HTML or show raw workflow payloads in monitoring.
+   */
+  function renderAlerts(data) {
+    const container=$('operationsAlerts');
+    container.replaceChildren();
+    if (!data?.alerts?.length) {
+      container.appendChild(node('p','operations-alert-empty','No active operational alerts.'));
+      return;
+    }
+    for (const alert of data.alerts) {
+      const item=node('div','operations-alert '+(alert.severity==='critical'?'critical':'warning'));
+      item.appendChild(node('strong','',alert.title));
+      item.appendChild(node('span','',alert.detail));
+      container.appendChild(item);
+    }
+  }
+  async function refreshAlerts(id, requestId) {
+    try {
+      const data=await api('/flow/'+encodeURIComponent(id)+'/alerts');
+      if (requestId===metricsRequestId && current?.id===id) renderAlerts(data);
+    } catch (_) {
+      if (requestId===metricsRequestId && current?.id===id)
+        $('operationsAlerts').replaceChildren(
+          node('p','operations-alert-empty','Alerts unavailable. Check the backend and refresh.'));
+    }
+  }
   /** Display server aggregates; execution histories remain independently paged. */
   function clearOperations(message = 'Select an automation') {
     for (const id of ['operationsTotal','operationsSuccess','operationsElapsed','operationsPressure']) {
@@ -270,6 +299,7 @@
     $('operationsTrend').replaceChildren();
     $('operationsTrend').setAttribute('aria-label','No execution trend loaded');
     $('operationsFailures').textContent = 'No execution data yet.';
+    $('operationsAlerts').replaceChildren(node('p','operations-alert-empty',message));
     $('operationsStatus').textContent = message;
   }
 
@@ -330,7 +360,11 @@
     $('operationsStatus').textContent='Loading metrics…';
     try {
       const days=Number($('operationsPeriod').value);
-      const data=await api('/flow/'+encodeURIComponent(id)+'/metrics?days='+days);
+      // Refresh alerts independently: a metrics error must not hide warnings.
+      const [data]=await Promise.all([
+        api('/flow/'+encodeURIComponent(id)+'/metrics?days='+days),
+        refreshAlerts(id,requestId)
+      ]);
       if (requestId !== metricsRequestId || current?.id !== id) return;
       renderOperations(data);
     } catch (error) {
@@ -456,15 +490,17 @@
     if (!rows.length) $('historyDetail').replaceChildren(node('p','muted','No execution selected.'));
   }
   $('historyStatusFilter').addEventListener('change',renderHistory);
-  $('openRunHistory').addEventListener('click',async()=>{
+  async function openOperationsDashboard() {
     if (!current) return;
-    $('runHistoryDialog').showModal();
+    if (!$('runHistoryDialog').open) $('runHistoryDialog').showModal();
     renderHistory();
     await Promise.all([
       showRuns().catch(error => status(error.message,'error')),
       refreshOperations()
     ]);
-  });
+  }
+  $('openRunHistory').addEventListener('click',openOperationsDashboard);
+  $('openOperations').addEventListener('click',openOperationsDashboard);
   $('historyClose').addEventListener('click',()=> $('runHistoryDialog').close());
   $('historyRefresh').addEventListener('click',async()=>{
     if (!current) return;
