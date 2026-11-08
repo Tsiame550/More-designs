@@ -12,8 +12,6 @@ class FakePool {
   async connect(){return {
     async query(sql){
       calls.push(sql);
-      if(sql.includes('UPDATE jobs SET status=\'running\' WHERE id=$1')&&
-         !sql.includes('RETURNING')) return {rowCount:1};
       if(sql.includes("UPDATE jobs SET status='running' WHERE id=$1")&&
          calls.includes('SAVEPOINT duplicate_claim')&&!calls.includes('ROLLBACK TO SAVEPOINT duplicate_claim')){
         const e=Error('Expected constraint');e.code='23505';throw e;
