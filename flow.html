@@ -168,6 +168,13 @@ input[type=file]{display:none}
 .history-detail h4{font-size:11px;margin:18px 0 9px}
 .history-detail pre{background:#f7f8fa;border:1px solid #edf0f2;border-radius:5px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.65 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;color:#4a5561}
 .history-detail .error-text{color:#a33d3d}
+.operations-alerts{padding:9px 24px;border-bottom:1px solid #f0f1f3;display:flex;flex-direction:column;gap:5px}
+.operations-alert-empty{margin:0;font-size:10px;color:#77818b}
+.operations-alert{display:flex;align-items:baseline;gap:8px;font-size:10px;padding:7px 9px;background:#f5f6f7;border-left:2px solid #9ca9b4}
+.operations-alert.warning{border-left-color:#bd9555}
+.operations-alert.critical{border-left-color:#bd6964}
+.operations-alert strong{font-weight:700;color:#36424b;min-width:180px}
+.operations-alert span{color:#63717b}
 .operations{border-bottom:1px solid #e9ebee;background:#fff}
 .operations-toolbar{display:flex;gap:11px;align-items:center;padding:10px 24px;border-bottom:1px solid #f0f1f3;font-size:10px;color:#7d8993}
 .operations-toolbar strong{font-size:10px;letter-spacing:.08em;color:#4b5660;margin-right:auto}
@@ -861,7 +868,10 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
       <select id="operationsPeriod"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
       <span id="operationsStatus" role="status">Select an automation</span>
     </div>
-    <div class="operations-kpis">
+    <div id="operationsAlerts" class="operations-alerts" aria-live="polite">
+    <p class="operations-alert-empty">Checking workflow health…</p>
+  </div>
+  <div class="operations-kpis">
       <div><span>Executions</span><strong id="operationsTotal">—</strong></div>
       <div><span>Success rate</span><strong id="operationsSuccess">—</strong></div>
       <div><span>Avg. elapsed</span><strong id="operationsElapsed">—</strong></div>
