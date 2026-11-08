@@ -291,6 +291,65 @@
           node('p','operations-alert-empty','Alerts unavailable. Check the backend and refresh.'));
     }
   }
+  /**
+   * Notifications are optional and disabled until the user explicitly enables
+   * them. Keep incident history separate from transient alert evaluations.
+   */
+  async function refreshAlertHistory(id,requestId) {
+    try {
+      const [prefs,history]=await Promise.all([
+        api('/flow/'+encodeURIComponent(id)+'/alert-preferences'),
+        api('/flow/'+encodeURIComponent(id)+'/alert-history')
+      ]);
+      if(requestId!==metricsRequestId || current?.id!==id)return;
+      const checkbox=$('operationsEmailEnabled');
+      checkbox.disabled=!prefs.email_available;
+      checkbox.checked=prefs.email_enabled===true;
+      $('operationsEmailStatus').textContent=prefs.email_available
+        ? 'Optional email delivery via configured SMTP.'
+        : 'Email unavailable until SMTP is configured.';
+      const container=$('operationsAlertHistory');
+      container.replaceChildren();
+      if(!history.events?.length){
+        container.textContent='No incidents recorded yet.';
+        return;
+      }
+      for(const alert of history.events){
+        const row=node('div','operations-history-item');
+        row.appendChild(node('time','',displayDate(alert.created_at)));
+        row.appendChild(node('strong','',alert.title));
+        row.appendChild(node('small','',alert.active?'Active':'Resolved'));
+        container.appendChild(row);
+      }
+    }catch(error){
+      if(requestId!==metricsRequestId || current?.id!==id)return;
+      $('operationsEmailEnabled').disabled=true;
+      $('operationsEmailStatus').textContent='Preferences unavailable.';
+      $('operationsAlertHistory').textContent='Alert history unavailable: '+error.message;
+    }
+  }
+  $('operationsEmailEnabled').addEventListener('change', async () => {
+    if(!current)return;
+    const checkbox=$('operationsEmailEnabled'),id=current.id;
+    const desired=checkbox.checked;
+    checkbox.disabled=true;
+    try{
+      const result=await api('/flow/'+encodeURIComponent(id)+'/alert-preferences',{
+        method:'PUT',body:JSON.stringify({email_enabled:desired})
+      });
+      if(current?.id!==id)return;
+      checkbox.checked=result.email_enabled===true;
+      checkbox.disabled=!result.email_available;
+      $('operationsEmailStatus').textContent=checkbox.checked
+        ? 'Email alerts enabled for new incidents.'
+        : 'Email alerts disabled.';
+    }catch(error){
+      if(current?.id!==id)return;
+      checkbox.checked=!desired;
+      checkbox.disabled=false;
+      $('operationsEmailStatus').textContent='Could not save: '+error.message;
+    }
+  });
   /** Display server aggregates; execution histories remain independently paged. */
   function clearOperations(message = 'Select an automation') {
     for (const id of ['operationsTotal','operationsSuccess','operationsElapsed','operationsPressure']) {
@@ -300,6 +359,10 @@
     $('operationsTrend').setAttribute('aria-label','No execution trend loaded');
     $('operationsFailures').textContent = 'No execution data yet.';
     $('operationsAlerts').replaceChildren(node('p','operations-alert-empty',message));
+    $('operationsEmailEnabled').checked=false;
+    $('operationsEmailEnabled').disabled=true;
+    $('operationsEmailStatus').textContent='Email alerts are off by default.';
+    $('operationsAlertHistory').textContent='Select an automation to see history.';
     $('operationsStatus').textContent = message;
   }
 
@@ -363,7 +426,8 @@
       // Refresh alerts independently: a metrics error must not hide warnings.
       const [data]=await Promise.all([
         api('/flow/'+encodeURIComponent(id)+'/metrics?days='+days),
-        refreshAlerts(id,requestId)
+        refreshAlerts(id,requestId),
+        refreshAlertHistory(id,requestId)
       ]);
       if (requestId !== metricsRequestId || current?.id !== id) return;
       renderOperations(data);
