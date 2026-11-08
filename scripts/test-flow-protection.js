@@ -71,7 +71,7 @@ async function databaseProtection() {
   // service which shares the same fake transactional database.
   const original=Module._load;
   Module._load=function(request,parent,isMain) {
-    const from=(parent?.filename||'').replaceAll('\\\\','/');
+    const from=(parent?.filename||'').replaceAll('\\','/');
     if (from.endsWith('/src/lib/flowAutomations.js')) {
       if(request==='./db')return database;
       if(request==='uuid')return {v4:()=> 'run-new'};
