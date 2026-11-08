@@ -122,3 +122,24 @@ show whether the worker is reporting heartbeats.
 Run `npm run test:flow-recovery` for the targeted unit checks or
 `npm run test:flow` for the full Flow suite. Test against a live PostgreSQL
 worker before relying on crash recovery in production.
+
+## Execution debugger
+
+Open **View all** in the saved workflow's Recent runs panel. Select any
+execution to see its status, error, timeline and step-by-step execution. Click
+a step to highlight the corresponding node on the current canvas. A workflow
+can be edited after a historical run, so the canvas is only a visual guide;
+step IDs from an old definition might no longer match current nodes.
+
+New failed runs retain a diagnostic sequence of completed/failed steps, stored
+in the job's result. These failure traces intentionally exclude raw inputs,
+output data, logs, and node snapshots. Old failed executions cannot be
+reconstructed retroactively and may show only their original error message.
+
+**Retry failed run** still requires explicit confirmation. It uses original
+input with the latest saved definition; previous actions could already have
+succeeded before a failure, so retry can duplicate external effects.
+
+Run `npm run test:flow-debugger` for the focused tests or
+`npm run test:flow` for the full suite. A live PostgreSQL worker test is
+still required before calling the debugger production-verified.
