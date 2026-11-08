@@ -34,7 +34,10 @@ async function processOne(job) {
     await jobs.complete(job.id, result);
     console.log(`[worker] ok ${job.type} ${job.id}`);
   } catch (err) {
-    console.error(`[worker] fail ${job.type} ${job.id}:`, err.message);
+    // Provider error strings can contain private data. Do not emit them to
+    // server logs for Flow runs, even if a handler fails before execution.
+    console.error(`[worker] fail ${job.type} ${job.id}:`,
+      job.type === 'flow.run' ? 'Flow execution failed; inspect safe run history' : err.message);
     // Preserve the executed step sequence if this is a Flow failure; never
     // replay provider writes automatically after an ambiguous failure.
     await jobs.fail(job.id, err.message, { retry: true, trace: err.flowTrace || null });
