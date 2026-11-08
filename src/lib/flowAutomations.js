@@ -165,7 +165,19 @@ async function execute(job) {
     notionPage: (node, data, interpolate) =>
       flowNotion.createPage(row.user_id,node,data,interpolate)
   });
-  if(result.status!=='success') throw Error(result.error||'Flow execution failed');
+  if (result.status !== 'success') {
+    const error = new Error(result.error || 'Flow execution failed');
+    // Persist only step metadata on failure. Snapshots and workflow inputs can
+    // contain tokens or private values and must not appear in error diagnostics.
+    error.flowTrace = {
+      status: 'failed',
+      events: result.events.map(({nodeId,type,status,at,branch,error:message}) => ({
+        nodeId, type, status, at, ...(branch ? {branch} : {}),
+        ...(message ? {error: String(message).slice(0,500)} : {})
+      })).slice(0,300)
+    };
+    throw error;
+  }
   return result;
 }
 function webhookMatches(row,secret) {
