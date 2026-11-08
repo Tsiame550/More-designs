@@ -291,3 +291,26 @@ Authenticated endpoints:
 Run `npm run test:flow-alert-notifications` for focused tests and
 `npm run test:flow` for the Flow suite. A live PostgreSQL and SMTP test
 remains necessary before production release.
+
+## Controlled beta preflight
+
+Run `npm run check:flow-beta` on the machine hosting MORE after updating
+`work` and starting the API and worker with your usual configuration.
+This is **read-only**: it starts a PostgreSQL read-only transaction and
+rolls it back. It checks the Flow tables/indexes, duplicated running jobs,
+worker heartbeats, current queue totals, and possibly stranded email claims.
+It never runs workflows, sends mail, fixes records or performs migrations.
+
+The command exits with code 1 when required checks fail. Missing worker
+heartbeats will therefore fail the check even if the API itself is healthy.
+A potentially stranded email marked `sending` may need manual investigation
+rather than an automatic resend.
+
+The alert reconciler now locks its automation row **before** evaluating the
+current alert conditions. This avoids older concurrent observations being
+applied after newer state has already been recorded.
+
+Focused preflight test: `npm run test:flow-beta-preflight`.
+The broader suite is `npm run test:flow`.
+These mocked and source-level checks do not replace a genuine PostgreSQL
+multi-worker test, live SMTP delivery test or a browser walkthrough.
