@@ -2,6 +2,7 @@
 const express=require('express');
 const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
+const flowSafeErrors=require('../lib/flowSafeErrors');
 const workerHealth=require('../lib/flowWorkerHealth');
 const flowMetrics=require('../lib/flowMetrics');
 const flowAlerts=require('../lib/flowAlerts');
@@ -113,8 +114,16 @@ router.get('/:id/runs',async(req,res)=>{
     const rows=await db.all(`SELECT id,status,error,result,created_at,finished_at FROM jobs
       WHERE user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?
       ORDER BY created_at DESC LIMIT 100`,[req.user.id,req.params.id]);
-    res.json({runs:rows.map(r=>({id:r.id,status:r.status,error:r.error,
-      result:r.result?(typeof r.result==='string'?JSON.parse(r.result):r.result):null,created_at:r.created_at,finished_at:r.finished_at}))});
+    // Project legacy records through an allowlist. Older successful runs
+    // may contain raw payloads; none of those values should reach clients.
+    res.json({runs:rows.map(r=>{
+      let raw=null;
+      try{raw=r.result?(typeof r.result==='string'?JSON.parse(r.result):r.result):null;}catch(_){}
+      return {id:r.id,status:r.status,
+        error:r.error?flowSafeErrors.genericError(r.error):null,
+        result:flowSafeErrors.safeRunResult(raw),
+        created_at:r.created_at,finished_at:r.finished_at};
+    })});
   }catch(err){res.status(500).json({error:'Unable to load execution history'});}
 });
 // Explicit retry of a previously failed run. The server reuses the original input
