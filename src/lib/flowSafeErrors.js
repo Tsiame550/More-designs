@@ -31,7 +31,7 @@ function safeTrace(trace){
 }
 function safeFields(value){
  return (Array.isArray(value)?value:[]).filter(v=>v&&typeof v.field==='string'&&
-  /^[A-Za-z_]\\w{0,79}$/.test(v.field)&&
+  /^[A-Za-z_]\w{0,79}$/.test(v.field)&&
   !/token|secret|password|credential|auth|cookie|key|jwt|session/i.test(v.field))
   .slice(0,60).map(v=>({field:v.field,
    type:['string','number','boolean','object','array','null','other'].includes(v.type)?v.type:'other'}));
