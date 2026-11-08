@@ -21,10 +21,16 @@ const raw=Module._load;
 let run={id:'run1',status:'failed',finished_at:finish,
  payload:JSON.stringify({automationId:'flow1',input:{customer:'PRIVATE_INPUT'}})};
 let queueCount=0;
+let payloadReads=0;
 const db={
  async get(query){
   if(query.includes('FROM flow_automations'))return {id:'flow1'};
-  if(query.includes('FROM jobs'))return run;
+  if(query.includes('SELECT payload FROM jobs')){
+   payloadReads++;
+   return {payload:run.payload};
+  }
+  if(query.includes('FROM jobs'))
+   return {id:run.id,status:run.status,finished_at:run.finished_at};
   return null;
  }
 };
@@ -54,16 +60,20 @@ finally{Module._load=raw;}
  let expired=await flow.retryFailed('flow1','user1','run1');
  assert.equal(expired.status,410);
  assert.equal(queueCount,0);
+ assert.equal(payloadReads,0,'Expired runs must not fetch raw customer inputs');
  run.finished_at=null;
  const missing=await flow.retryFailed('flow1','user1','run1');
  assert.equal(missing.status,410);
  assert.equal(queueCount,0);
+ assert.equal(payloadReads,0);
  run.finished_at=iso(1);
  const allowed=await flow.retryFailed('flow1','user1','run1');
  assert.equal(allowed.status,202);
  assert.equal(queueCount,1);
+ assert.equal(payloadReads,1);
  run.status='succeeded';
  assert.equal((await flow.retryFailed('flow1','user1','run1')).status,409);
  assert.equal(queueCount,1);
+ assert.equal(payloadReads,1);
  console.log('MORE Flow failed-run retry expiry checks passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
