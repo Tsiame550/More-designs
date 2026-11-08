@@ -117,7 +117,7 @@
     "test:studio-outside-export": "node scripts/test-studio-outside-export.js",
     "test:flow-cloud": "node scripts/test-flow-cloud.js",
     "test:flow-http": "node scripts/test-flow-http.js",
-    "test:flow": "npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery",
+    "test:flow": "npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger",
     "test:flow-slack": "node scripts/test-flow-slack.js",
     "test:google-settings": "node scripts/test-google-settings.js",
     "test:flow-engine": "node scripts/test-flow-engine.js",
@@ -126,7 +126,8 @@
     "test:flow-airtable": "node scripts/test-flow-airtable.js",
     "test:flow-notion": "node scripts/test-flow-notion.js",
     "test:flow-integrations": "node scripts/test-flow-integrations.js",
-    "test:flow-recovery": "node scripts/test-flow-recovery.js"
+    "test:flow-recovery": "node scripts/test-flow-recovery.js",
+    "test:flow-debugger": "node scripts/test-flow-debugger.js"
   },
   "keywords": [],
   "author": "",
