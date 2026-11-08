@@ -180,6 +180,8 @@
     status('Cloud automations refreshed.');
   }));
   $('cloudSave').addEventListener('click', () => withBusy(async () => {
+    const inspection=editor.validateDefinition();
+    if(!inspection.ready)throw Error('Fix workflow validation errors before saving to cloud.');
     const definition = editor.getDefinition();
     window.MoreFlowEngine.validate(definition);
     const config = settings();
