@@ -337,7 +337,7 @@ input[type=file]{display:none}
 <div class="status" id="cloudStatus" role="status">Save a workflow to use cloud triggers. The worker must be running.</div>
 <div class="sep"></div>
 <section class="worker-health-panel" aria-label="Background worker health">
-<div class="worker-health-header"><h3>Worker health</h3><button class="btn" type="button" id="workerHealthRefresh">Check</button></div>
+<div class="worker-health-header"><h3>Worker health</h3><div class="actions"><button class="btn" type="button" id="openOperations" disabled title="Select a saved cloud automation first">Operations</button><button class="btn" type="button" id="workerHealthRefresh">Check</button></div></div>
 <div class="worker-health-status"><span class="worker-dot" id="workerDot"></span><strong id="workerState">Not checked</strong><span id="workerSeen">Select a saved automation</span></div>
 <div class="worker-queue-stats"><span>Queued <b id="workerQueued">—</b></span><span>Running <b id="workerRunning">—</b></span><span>Stalled <b id="workerStalled">—</b></span></div>
 <p class="worker-health-help" id="workerHelp">Monitoring is read-only. Stalled jobs are not restarted automatically.</p>
