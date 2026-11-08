@@ -175,6 +175,17 @@ input[type=file]{display:none}
 .operations-alert.critical{border-left-color:#bd6964}
 .operations-alert strong{font-weight:700;color:#36424b;min-width:180px}
 .operations-alert span{color:#63717b}
+.operations-notification-settings{padding:10px 24px;border-bottom:1px solid #eff1f3}
+.operations-email-toggle{display:inline-flex;align-items:center;gap:7px;color:#35414b;font-size:11px;font-weight:600}
+.operations-email-toggle input{accent-color:#566e7b}
+#operationsEmailStatus{margin-left:12px;color:#85909a;font-size:10px}
+.operations-history-head{display:flex;justify-content:space-between;margin:12px 0 7px;color:#67737e;font-size:9px;letter-spacing:.04em}
+.operations-history-head span{font-weight:400;color:#9aa2ab;letter-spacing:0}
+.operations-alert-history{max-height:95px;overflow:auto;font-size:10px;color:#63717b}
+.operations-history-item{display:flex;gap:9px;padding:6px 0;border-top:1px solid #f0f1f3;align-items:baseline}
+.operations-history-item strong{color:#394652;font-weight:650;flex:1}
+.operations-history-item time{white-space:nowrap;color:#959da5}
+.operations-history-item small{font-size:9px;min-width:48px;text-align:right}
 .operations{border-bottom:1px solid #e9ebee;background:#fff}
 .operations-toolbar{display:flex;gap:11px;align-items:center;padding:10px 24px;border-bottom:1px solid #f0f1f3;font-size:10px;color:#7d8993}
 .operations-toolbar strong{font-size:10px;letter-spacing:.08em;color:#4b5660;margin-right:auto}
@@ -871,6 +882,12 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
     <div id="operationsAlerts" class="operations-alerts" aria-live="polite">
     <p class="operations-alert-empty">Checking workflow health…</p>
   </div>
+  <section class="operations-notification-settings" aria-label="Operational notifications">
+    <label class="operations-email-toggle"><input id="operationsEmailEnabled" type="checkbox" disabled> Email operational alerts</label>
+    <span id="operationsEmailStatus">Email alerts are off by default.</span>
+    <div class="operations-history-head"><strong>ALERT HISTORY</strong><span>Latest 50 incidents</span></div>
+    <div id="operationsAlertHistory" class="operations-alert-history">Select a saved automation to see history.</div>
+  </section>
   <div class="operations-kpis">
       <div><span>Executions</span><strong id="operationsTotal">—</strong></div>
       <div><span>Success rate</span><strong id="operationsSuccess">—</strong></div>
