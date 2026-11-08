@@ -6,6 +6,7 @@ const db = require('./db');
 const engine = require('../../js/flow-engine');
 const debugView = require('../../js/flow-debug-view');
 const safeErrors = require('./flowSafeErrors');
+const retryPolicy = require('./flowRetryPolicy');
 const jobs = require('./jobs');
 const { httpAction } = require('./flowHttpAction');
 const flowSlack = require('./flowSlack');
@@ -155,11 +156,19 @@ async function retryFailed(automationId, userId, runId) {
   );
   if (!row) return {status:404,error:'Automation not found'};
   const original = await db.get(
-    "SELECT id,status,payload FROM jobs WHERE id=? AND user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?",
+    "SELECT id,status,payload,finished_at FROM jobs WHERE id=? AND user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?",
     [runId,userId,automationId]
   );
   if (!original) return {status:404,error:'Execution not found'};
   if (original.status !== 'failed') return {status:409,error:'Only failed executions can be retried'};
+  // Retry permissions expire independently from payload cleanup. Do not
+  // replay old provider side effects even if legacy input is still stored.
+  const retryWindow = retryPolicy.evaluate(original.finished_at);
+  if (!retryWindow.allowed) return {
+    status:410,error:retryWindow.reason==='expired'
+      ? 'The failed-run retry window has expired.'
+      : 'This failed run has no verifiable completion time and cannot be retried.'
+  };
   const payload = typeof original.payload === 'string' ? JSON.parse(original.payload) : original.payload;
   if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
     return {status:422,error:'Original run input is not available'};
