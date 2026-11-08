@@ -363,3 +363,21 @@ workflow schema change is required; existing saved flows continue working.
 Run `npm run test:flow-connections` for the targeted regression checks and
 `npm run test:flow` for the wider suite. Interactive pointer/keyboard
 behaviors still need a browser acceptance test on the local MORE instance.
+
+## Advanced manual editing: undo/redo and wire selection
+
+The canvas now has **Undo** and **Redo** buttons and keyboard shortcuts:
+Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo, when focus is outside editable
+form controls. Native text-field undo is preserved while typing. The editor
+keeps up to 80 snapshots in memory for the current editing session. New edits
+discard redo history. Loading a saved cloud automation resets the history
+boundary so undo cannot unexpectedly switch to a different workflow.
+
+Clicking a wire (or focusing it and pressing Enter/Space) selects its source
+node and focuses the corresponding **Remove** action in the inspector. Removing
+the connection is explicit, not automatic. Subsequent edits can be undone.
+
+This history is intentionally client-side and session-scoped; it does not
+change cloud automation versions or restore deleted server-side jobs.
+Run `npm run test:flow-edit-history` for focused regression checks.
+Browser interaction testing is still required for mouse, touch and keyboard.
