@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { v4: uuid } = require('uuid');
 const db = require('./db');
 const engine = require('../../js/flow-engine');
+const debugView = require('../../js/flow-debug-view');
 const jobs = require('./jobs');
 const { httpAction } = require('./flowHttpAction');
 const flowSlack = require('./flowSlack');
@@ -227,7 +228,9 @@ async function execute(job) {
     };
     throw error;
   }
-  return result;
+  // Persist shape-only diagnostics. Runtime data is needed during execution
+  // but should never be retained as a job result.
+  return debugView.summarize(result);
 }
 function webhookMatches(row,secret) {
   if(!row?.webhook_secret_hash || !/^[a-f0-9]{64}$/.test(secret||'')) return false;
