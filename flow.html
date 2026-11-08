@@ -573,11 +573,14 @@ function restoreEdit(snapshot){
 $('flowUndo').addEventListener('click',()=>restoreEdit(editHistory.undo()));
 $('flowRedo').addEventListener('click',()=>restoreEdit(editHistory.redo()));
 document.addEventListener('keydown',e=>{
- if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='z')return;
- // Respect native undo for text fields. Undo/redo here is for the canvas.
+ if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+ const key=e.key.toLowerCase();
+ const redo=(key==='z'&&e.shiftKey)||(key==='y'&&!e.shiftKey);
+ if(key!=='z'&&key!=='y')return;
+ // Respect native undo/redo for text fields. Canvas shortcuts work elsewhere.
  if(e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
  e.preventDefault();
- restoreEdit(e.shiftKey?editHistory.redo():editHistory.undo());
+ restoreEdit(redo?editHistory.redo():editHistory.undo());
 });
 function persist(silent=false){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
 function node(id){return flow.nodes.find(n=>n.id===id)}
