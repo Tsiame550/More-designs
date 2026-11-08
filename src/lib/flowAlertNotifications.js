@@ -33,8 +33,10 @@ async function init(){
       resolved_at TIMESTAMPTZ,
       email_status TEXT NOT NULL DEFAULT 'disabled'
         CHECK (email_status IN ('disabled','pending','sending','sent','failed')),
-      email_sent_at TIMESTAMPTZ
+      email_sent_at TIMESTAMPTZ,
+      email_started_at TIMESTAMPTZ
     );
+    ALTER TABLE flow_alert_history ADD COLUMN IF NOT EXISTS email_started_at TIMESTAMPTZ;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_one_active_alert
       ON flow_alert_history(automation_id,code) WHERE active=TRUE;
     CREATE INDEX IF NOT EXISTS idx_flow_alert_history_owner
@@ -100,7 +102,10 @@ async function reconcile(automation){
       WHERE automation_id=? AND active=TRUE`,[automation.id]);
     for(const prior of existing){
       if(active.has(prior.code))continue;
-      await tx.run(`UPDATE flow_alert_history SET active=FALSE,resolved_at=NOW()
+      // Never send a pending notification for a problem that has recovered.
+      await tx.run(`UPDATE flow_alert_history
+        SET active=FALSE,resolved_at=NOW(),
+            email_status=CASE WHEN email_status='pending' THEN 'disabled' ELSE email_status END
         WHERE automation_id=? AND code=? AND active=TRUE`,[automation.id,prior.code]);
     }
     const enabled=await tx.get(`SELECT email_enabled FROM flow_alert_preferences
@@ -141,10 +146,10 @@ async function sendPending(limit=20){
   if(!process.env.SMTP_HOST)return 0;
   let sent=0;
   for(let i=0;i<limit;i++){
-    const row=await db.get(`UPDATE flow_alert_history SET email_status='sending'
+    const row=await db.get(`UPDATE flow_alert_history SET email_status='sending', email_started_at=NOW()
       WHERE id=(SELECT h.id FROM flow_alert_history h
         JOIN flow_alert_preferences p ON p.automation_id=h.automation_id
-        WHERE h.email_status='pending' AND p.email_enabled=TRUE
+        WHERE h.email_status='pending' AND h.active=TRUE AND p.email_enabled=TRUE
         ORDER BY h.created_at ASC FOR UPDATE OF h SKIP LOCKED LIMIT 1)
       RETURNING id,user_id,automation_id,title,detail,severity`);
     if(!row)break;
