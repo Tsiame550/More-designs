@@ -173,3 +173,36 @@ production use.
 jobs are already marked running for the same Flow automation. Inspect and
 reconcile legacy duplicates before upgrading a database with existing runs;
 never silently replay previously executed external actions.
+
+## Admission control and queue monitoring
+
+MORE Flow now applies database-backed capacity checks to new manual,
+scheduled, retried and webhook executions:
+
+- **100 pending or running jobs per automation**. New external/manual
+  requests receive HTTP `429` and `Retry-After: 60` when the workflow queue
+  is full. Scheduled intervals are skipped while saturated rather than
+  creating an unbounded backlog. All decisions use transactions that lock
+  the automation row, including in multi-process deployments.
+- **60 new webhook deliveries per minute per automation**. A durable
+  PostgreSQL minute bucket enforces the limit across API instances. Repeat
+  deliveries with a previously accepted `Idempotency-Key` return the same
+  job ID without consuming another rate slot.
+- **Scoped worker diagnostics** now report queue capacity, current-minute
+  webhook usage, worker heartbeat and stalled job counts for the user's
+  selected automation. The editor warns when the pending queue approaches or
+  reaches capacity. Expired rate buckets are pruned periodically by workers.
+
+**Operational considerations:** The limit is per automation, not a per-IP
+edge firewall. Protect public webhook endpoints with your gateway's request
+rate and body-size limits as well. This quota does not automatically refund
+an accepted webhook when a downstream action fails. Clients should honor
+`Retry-After` and use stable idempotency keys when repeating deliveries.
+Avoid using an identical key for different logical events.
+
+The `db.transaction()` helper now returns its callback's committed result;
+that is needed for create/queue operations to return the generated job ID.
+
+Focused checks: `npm run test:flow-protection`. Run the full Flow suite
+with `npm run test:flow`. Before deploying, test the new admission table,
+concurrent webhook delivery and schedule saturation against real PostgreSQL.
