@@ -524,3 +524,25 @@ retention policy.
 
 Use `npm run test:flow-input-retention` for the targeted mocked SQL
 regression. Live PostgreSQL verification remains pending.
+
+## Failed-run retry expiry (advanced beta)
+
+A failed Flow execution can now be retried only within a bounded time after
+its recorded `finished_at` timestamp. The default window is **7 days**.
+Operators may set `MORE_FLOW_RETRY_DAYS` to a whole number from **1–30**;
+invalid settings are rejected rather than silently extending the window.
+
+The owner-scoped retry endpoint checks the deadline **before reading the old
+input or queuing another job**. Expired runs return HTTP 410 with a short
+message. Missing or malformed completion timestamps cannot be used to bypass
+expiry. The existing retry warning about possible repeated external writes
+still applies to valid retries.
+
+**Important:** expiry currently prevents replay but does **not** erase old
+job input or earlier database backups. Failed-run payload cleanup must be
+designed and reviewed separately, because it is destructive and affects the
+existing retry behavior. The read-only retention audit still reports retained
+historical inputs. Nothing in this change automatically deletes old data.
+
+Test with `npm run test:flow-retry-expiry` or `npm run test:flow`.
+Browser and live PostgreSQL acceptance tests remain outstanding.
