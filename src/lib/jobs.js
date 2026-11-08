@@ -132,6 +132,13 @@ async function complete(jobId, result) {
   const ts = nowIso();
   await db.run(
     `UPDATE jobs SET status = 'succeeded', result = ?, error = NULL,
+       -- Flow run payloads can contain complete customer requests. Clear
+       -- successful inputs atomically with completion, while retaining the
+       -- automation ID needed for run history, analytics and ownership.
+       -- Other job types keep their existing payload contract.
+       payload = CASE WHEN type = 'flow.run'
+         THEN jsonb_build_object('automationId', payload::jsonb->>'automationId')::text
+         ELSE payload END,
        locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?
      WHERE id = ? AND status = 'running'`,
     [JSON.stringify(result == null ? {} : result), ts, ts, jobId]
