@@ -17,6 +17,7 @@ const { runHandler } = require('./jobs/handlers');
 const flowAutomations = require('./lib/flowAutomations');
 const apiCredentials = require('./lib/flowApiCredentials');
 const workerHealth = require('./lib/flowWorkerHealth');
+const admission = require('./lib/flowAdmission');
 
 const POLL_MS = parseInt(process.env.JOBS_POLL_MS || '1500', 10);
 const CONCURRENCY = Math.max(1, parseInt(process.env.JOBS_CONCURRENCY || '1', 10));
@@ -78,6 +79,13 @@ async function main() {
   const recoveryTimer = setInterval(recoverOrphans, 60000);
   recoverOrphans();
 
+  // Only rate buckets from older windows are removed. Current and previous
+  // minute records remain available for diagnostics and deduplication rules.
+  const pruneRateBuckets = () => admission.cleanup()
+    .catch(err => console.error('[flow rate cleanup]',err.message));
+  const rateCleanupTimer = setInterval(pruneRateBuckets, 10 * 60 * 1000);
+  pruneRateBuckets();
+
   const scheduler = setInterval(() => {
     flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
   }, 15000);
@@ -96,6 +104,7 @@ async function main() {
     clearInterval(scheduler);
     clearInterval(healthTimer);
     clearInterval(recoveryTimer);
+    clearInterval(rateCleanupTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
     while (_active > 0 && Date.now() < waitUntil) {
