@@ -11,6 +11,7 @@ const flowGitHub = require('./flowGitHub');
 const flowAirtable = require('./flowAirtable');
 const flowNotion = require('./flowNotion');
 const apiCredentials = require('./flowApiCredentials');
+const admission = require('./flowAdmission');
 const MAX_MINUTES = 60 * 24 * 30;
 
 async function init() {
@@ -46,6 +47,7 @@ async function init() {
       WHERE type='flow.run' AND payload::jsonb ? 'retryOf';
 
   `);
+  await admission.init();
 }
 function validConfig(kind, minutes) {
   if (!['manual','schedule','webhook'].includes(kind)) throw Error('Invalid trigger');
@@ -97,50 +99,48 @@ async function setEnabled(id,userId,enabled) {
     [Boolean(enabled),next,id,userId]);
   return safe(await db.get('SELECT * FROM flow_automations WHERE id=?',[id]));
 }
-async function enqueueRun(row,input,tx=null) {
-  const data={automationId:row.id,input};
-  if (!tx) return jobs.enqueue({type:'flow.run',userId:row.user_id,payload:data,maxAttempts:1});
+/**
+ * Enqueue a Flow job under the same admission lock used by webhooks and
+ * scheduling. Scheduled producers already hold the automation FOR UPDATE
+ * lock and pass the active transaction instead of nesting another one.
+ */
+async function enqueueRun(row,input,tx=null,extra={}) {
+  const payload={automationId:row.id,input,...extra};
+  return admission.admit({
+    automationId:row.id,kind:'manual',tx,
+    operation:connection=>insertJob(connection,row,payload)
+  });
+}
+
+/** Insert only after admission has accepted the job. */
+async function insertJob(tx,row,payload) {
   const id=uuid(), now=new Date().toISOString();
   await tx.run(`INSERT INTO jobs
     (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
-    VALUES (?,?,'queued',?,NULL,?,0,1,?,?,?)`,
-    [id,'flow.run',row.user_id,JSON.stringify(data),Date.now(),now,now]);
+    VALUES (?,'flow.run','queued',?,NULL,?,0,1,?,?,?)`,
+    [id,row.user_id,JSON.stringify(payload),Date.now(),now,now]);
   return {id};
 }
+
 /**
- * Enqueue an incoming webhook at most once per caller-supplied delivery key.
- *
- * The unique database index is the concurrency boundary, including when
- * requests arrive at different API servers. The key is scoped to the workflow
- * and does not become part of user workflow input.
- *
- * A repeated key returns the original job ID, even when the payload differs.
- * Senders must generate a distinct key for every logically new event.
+ * Webhook delivery deduplication is checked before the queue/rate budget
+ * inside a single locked transaction, so repeated events remain idempotent
+ * even during periods of high load.
  */
 async function enqueueWebhook(row,input,idempotencyKey) {
-  if (idempotencyKey == null) {
-    const job = await enqueueRun(row,input);
-    return {job_id:job.id,duplicate:false};
-  }
-  if (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(idempotencyKey)) {
+  if (idempotencyKey != null &&
+      (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(idempotencyKey))) {
     const error = new Error('Idempotency-Key must be 1-128 ASCII letters, numbers, _, ., : or -');
     error.status = 400;
     throw error;
   }
-  const payload = {automationId:row.id,input,idempotencyKey};
-  const id = uuid(), now = new Date().toISOString();
-  // ON CONFLICT handles concurrent requests atomically; no read-before-write race.
-  const inserted = await db.get(`INSERT INTO jobs
-    (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
-    VALUES (?,'flow.run','queued',?,NULL,?,0,1,?,?,?)
-    ON CONFLICT DO NOTHING RETURNING id`,
-    [id,row.user_id,JSON.stringify(payload),Date.now(),now,now]);
-  if (inserted) return {job_id:inserted.id,duplicate:false};
-  const original = await db.get(`SELECT id FROM jobs
-    WHERE type='flow.run' AND payload::jsonb->>'automationId'=?
-    AND payload::jsonb->>'idempotencyKey'=?`,[row.id,idempotencyKey]);
-  if (!original) throw Error('Unable to resolve duplicate webhook delivery');
-  return {job_id:original.id,duplicate:true};
+  const payload={automationId:row.id,input};
+  if(idempotencyKey != null)payload.idempotencyKey=idempotencyKey;
+  const result=await admission.admit({
+    automationId:row.id,kind:'webhook',duplicateKey:idempotencyKey,
+    operation:connection=>insertJob(connection,row,payload)
+  });
+  return {job_id:result.id,duplicate:result.duplicate===true};
 }
 
 // Replay one failed run with its original input. Only the owner may request it.
@@ -163,11 +163,9 @@ async function retryFailed(automationId, userId, runId) {
     return {status:422,error:'Original run input is not available'};
   }
   try {
-    const job = await jobs.enqueue({
-      type:'flow.run',userId,
-      payload:{automationId,input:payload.input,retryOf:runId},
-      maxAttempts:1
-    });
+    const job = await enqueueRun(
+      {id:automationId,user_id:userId},payload.input,null,{retryOf:runId}
+    );
     return {status:202,job_id:job.id};
   } catch (err) {
     if (err.code === '23505') return {status:409,error:'This failed run has already been retried'};
@@ -183,7 +181,14 @@ async function dispatchDue(limit=30) {
       ORDER BY next_run_at LIMIT ? FOR UPDATE SKIP LOCKED`,[limit]);
     for(const row of rows){
       const minutes=row.schedule_minutes;
-      await enqueueRun(row,{},tx);
+      // If the queue is full, skip this interval rather than growing without
+      // bound. Advance next_run_at so a saturated schedule cannot block others.
+      try {
+        await enqueueRun(row,{},tx);
+      } catch (error) {
+        if (!(error instanceof admission.AdmissionError) || error.status !== 429) throw error;
+        console.warn('[flow scheduler] skipped saturated automation', row.id);
+      }
       await tx.run(`UPDATE flow_automations SET next_run_at=
         GREATEST(next_run_at + (? * INTERVAL '1 minute'), NOW() + (? * INTERVAL '1 minute')),
         updated_at=NOW() WHERE id=?`,[minutes,minutes,row.id]);
