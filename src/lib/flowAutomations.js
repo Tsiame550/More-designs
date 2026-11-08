@@ -31,6 +31,14 @@ async function init() {
     );
     CREATE INDEX IF NOT EXISTS idx_flow_due ON flow_automations(next_run_at)
       WHERE enabled = TRUE AND trigger_kind = 'schedule';
+    -- Keep at most one running job for each automation across all workers.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_one_running
+      ON jobs ((payload::jsonb->>'automationId'))
+      WHERE type='flow.run' AND status='running';
+    -- A caller-supplied delivery key is unique per automation, not globally.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_webhook_dedupe
+      ON jobs ((payload::jsonb->>'automationId'),(payload::jsonb->>'idempotencyKey'))
+      WHERE type='flow.run' AND payload::jsonb ? 'idempotencyKey';
     -- A failed job may be replayed at most once directly. Retried jobs
     -- receive distinct IDs, keeping the original failure immutable.
     CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_single_retry
@@ -99,6 +107,42 @@ async function enqueueRun(row,input,tx=null) {
     [id,'flow.run',row.user_id,JSON.stringify(data),Date.now(),now,now]);
   return {id};
 }
+/**
+ * Enqueue an incoming webhook at most once per caller-supplied delivery key.
+ *
+ * The unique database index is the concurrency boundary, including when
+ * requests arrive at different API servers. The key is scoped to the workflow
+ * and does not become part of user workflow input.
+ *
+ * A repeated key returns the original job ID, even when the payload differs.
+ * Senders must generate a distinct key for every logically new event.
+ */
+async function enqueueWebhook(row,input,idempotencyKey) {
+  if (idempotencyKey == null) {
+    const job = await enqueueRun(row,input);
+    return {job_id:job.id,duplicate:false};
+  }
+  if (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_.:-]{1,128}$/.test(idempotencyKey)) {
+    const error = new Error('Idempotency-Key must be 1-128 ASCII letters, numbers, _, ., : or -');
+    error.status = 400;
+    throw error;
+  }
+  const payload = {automationId:row.id,input,idempotencyKey};
+  const id = uuid(), now = new Date().toISOString();
+  // ON CONFLICT handles concurrent requests atomically; no read-before-write race.
+  const inserted = await db.get(`INSERT INTO jobs
+    (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
+    VALUES (?,'flow.run','queued',?,NULL,?,0,1,?,?,?)
+    ON CONFLICT DO NOTHING RETURNING id`,
+    [id,row.user_id,JSON.stringify(payload),Date.now(),now,now]);
+  if (inserted) return {job_id:inserted.id,duplicate:false};
+  const original = await db.get(`SELECT id FROM jobs
+    WHERE type='flow.run' AND payload::jsonb->>'automationId'=?
+    AND payload::jsonb->>'idempotencyKey'=?`,[row.id,idempotencyKey]);
+  if (!original) throw Error('Unable to resolve duplicate webhook delivery');
+  return {job_id:original.id,duplicate:true};
+}
+
 // Replay one failed run with its original input. Only the owner may request it.
 // The unique index prevents duplicate enqueue from double-clicks or racing clients.
 // This starts the currently saved workflow definition, not a historical snapshot.
@@ -186,4 +230,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,update,setEnabled,enqueueRun,retryFailed,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,update,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};
