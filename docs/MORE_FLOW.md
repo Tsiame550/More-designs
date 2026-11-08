@@ -424,3 +424,23 @@ underlying data supports them.
 Run `npm run test:flow-variables` for focused regression checks and
 `npm run test:flow` for the full Flow suite. Browser behavior remains to
 be tested on the user's local instance.
+
+## Advanced manual editor: variable reference validation
+
+The **Validate** panel now checks `{{variable}}` references in supported
+step configuration fields and direct condition field references. The check
+uses example trigger input (when supplied) and the output names of steps
+connected upstream of each node.
+
+It distinguishes references that are produced only later in a workflow,
+references absent from the example input, and nested example fields that do
+not exist. Each diagnostic links to the affected node. Unverified data is
+reported as a **warning**, not a blocking error, because webhooks and other
+real triggers can provide different payloads from the sample. Connector
+output objects may contain nested properties whose schemas are unknown, so
+the preflight does not incorrectly reject those references.
+
+This is static analysis only. It doesn't fetch secrets, make provider calls
+or guarantee every runtime variable exists. Test with
+`npm run test:flow-variable-checks`, or include the check in
+`npm run test:flow`. Browser walkthrough remains pending.
