@@ -117,7 +117,7 @@
     "test:studio-outside-export": "node scripts/test-studio-outside-export.js",
     "test:flow-cloud": "node scripts/test-flow-cloud.js",
     "test:flow-http": "node scripts/test-flow-http.js",
-    "test:flow": "npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger && npm run test:flow-protection && npm run test:flow-metrics && npm run test:flow-alerts",
+    "test:flow": "npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger && npm run test:flow-protection && npm run test:flow-metrics && npm run test:flow-alerts && npm run test:flow-alert-notifications",
     "test:flow-slack": "node scripts/test-flow-slack.js",
     "test:google-settings": "node scripts/test-google-settings.js",
     "test:flow-engine": "node scripts/test-flow-engine.js",
@@ -130,7 +130,8 @@
     "test:flow-debugger": "node scripts/test-flow-debugger.js",
     "test:flow-protection": "node scripts/test-flow-protection.js",
     "test:flow-metrics": "node scripts/test-flow-metrics.js",
-    "test:flow-alerts": "node scripts/test-flow-alerts.js"
+    "test:flow-alerts": "node scripts/test-flow-alerts.js",
+    "test:flow-alert-notifications": "node scripts/test-flow-alert-notifications.js"
   },
   "keywords": [],
   "author": "",
