@@ -29,22 +29,26 @@ function safeTrace(trace){
   }))
  };
 }
+function safeFields(value){
+ return (Array.isArray(value)?value:[]).filter(v=>v&&typeof v.field==='string'&&
+  /^[A-Za-z_]\\w{0,79}$/.test(v.field)&&
+  !/token|secret|password|credential|auth|cookie|key|jwt|session/i.test(v.field))
+  .slice(0,60).map(v=>({field:v.field,
+   type:['string','number','boolean','object','array','null','other'].includes(v.type)?v.type:'other'}));
+}
 function safeRunResult(result){
  if(!result||typeof result!=='object')return null;
- // Old success records may include raw snapshots, data, logs, response bodies.
- const fields=Array.isArray(result.fields)?result.fields.filter(v=>
-  v&&typeof v.field==='string'&&/^[A-Za-z_]\w{0,79}$/.test(v.field)
-  &&!/token|secret|password|credential|auth|cookie|key|jwt|session/i.test(v.field))
-  .slice(0,60).map(v=>({field:v.field,
-   type:['string','number','boolean','object','array','null','other'].includes(v.type)?v.type:'other'})):[];
  if(result.status==='failed')return safeTrace(result);
- const events=Array.isArray(result.events)?result.events.slice(0,300).map(ev=>({
-   nodeId:typeof ev?.nodeId==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(ev.nodeId)?ev.nodeId:'unknown',
-   type:typeof ev?.type==='string'&&/^[a-z_]{1,40}$/.test(ev.type)?ev.type:'unknown',
-   status:ev?.status==='success'?'success':ev?.status==='error'?'error':'running',
-   ...(ev?.branch==='true'||ev?.branch==='false'?{branch:ev.branch}:{}),
-   ...(ev?.status==='error'?{error:genericError(ev.error)}:{})
- })):[];
- return {status:'success',events,fields};
+ // Historical records may contain raw snapshots, logs and response data.
+ // Rebuild the object from allowlisted metadata rather than deleting keys.
+ const events=(Array.isArray(result.events)?result.events:[]).slice(0,300).map(ev=>({
+  nodeId:typeof ev?.nodeId==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(ev.nodeId)?ev.nodeId:'unknown',
+  type:typeof ev?.type==='string'&&/^[a-z_]{1,40}$/.test(ev.type)?ev.type:'unknown',
+  status:ev?.status==='success'?'success':ev?.status==='error'?'error':'running',
+  ...(ev?.branch==='true'||ev?.branch==='false'?{branch:ev.branch}:{}),
+  ...(ev?.status==='error'?{error:genericError(ev.error)}:{}),
+  fields:safeFields(ev?.fields)
+ }));
+ return {status:'success',events,fields:safeFields(result.fields)};
 }
 module.exports={genericError,safeTrace,safeRunResult};
