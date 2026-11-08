@@ -124,7 +124,7 @@ async function complete(jobId, result) {
 }
 
 /** Compute fail. Returns the result of getJob. Accesses database state. */
-async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000 } = {}) {
+async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, trace = null } = {}) {
   const job = await db.get(`SELECT * FROM jobs WHERE id = ?`, [jobId]);
   if (!job) return null;
 
@@ -140,11 +140,16 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000 } =
       [msg, Date.now() + Math.max(0, retryDelayMs), ts, jobId]
     );
   } else {
+    // Store a bounded, payload-free diagnostic trace on terminal failures.
+    // Do not persist snapshots or raw workflow input from error objects.
+    const safeTrace = trace && typeof trace === 'object'
+      ? JSON.stringify({status:'failed',events:Array.isArray(trace.events)
+          ? trace.events.slice(0,300) : []}) : null;
     await db.run(
-      `UPDATE jobs SET status = 'failed', error = ?, locked_by = NULL, locked_at_ms = NULL,
-         finished_at = ?, updated_at = ?
+      `UPDATE jobs SET status = 'failed', error = ?, result = ?,
+         locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?
        WHERE id = ? AND status = 'running'`,
-      [msg, ts, ts, jobId]
+      [msg, safeTrace, ts, ts, jobId]
     );
   }
   return getJob(jobId);
