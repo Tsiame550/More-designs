@@ -369,7 +369,11 @@
       renderOperations(data);
     } catch (error) {
       if (requestId !== metricsRequestId || current?.id !== id) return;
-      clearOperations('Metrics unavailable: '+error.message);
+      for (const id of ['operationsTotal','operationsSuccess','operationsElapsed','operationsPressure'])
+        $(id).textContent='—';
+      $('operationsTrend').replaceChildren();
+      $('operationsFailures').textContent='Metrics unavailable.';
+      $('operationsStatus').textContent='Metrics unavailable: '+error.message;
     }
   }
   $('operationsPeriod').addEventListener('change',refreshOperations);
