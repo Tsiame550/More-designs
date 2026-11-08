@@ -54,10 +54,15 @@ async function main(){
   assert.equal(result.daily[0].day,'2026-11-08');
   assert.deepEqual(result.failure_categories,[{category:'Execution error',count:2}]);
   for (const request of requests) {
-    assert.ok(request.sql.includes('user_id=?') ||
-      request.sql.includes('user_id=?'), 'Every metrics query must be user-scoped');
-    assert.equal(request.params[0], 'user-one');
-    assert.equal(request.params[1], 'flow-one');
+    assert.match(request.sql,/user_id=\?/,'Every metrics query must be user-scoped');
+    // Ownership lookup uses (automationId,userId); aggregate jobs queries
+    // use (userId,automationId,days), matching their SQL placeholder order.
+    if (request.sql.includes('SELECT id FROM flow_automations')) {
+      assert.deepEqual(request.params,['flow-one','user-one']);
+    } else {
+      assert.equal(request.params[0], 'user-one');
+      assert.equal(request.params[1], 'flow-one');
+    }
     if (request.sql.includes('FROM jobs')) {
       assert.match(request.sql,/payload::jsonb->>'automationId'/);
       assert.match(request.sql,/created_at >=/);
