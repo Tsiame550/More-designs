@@ -340,3 +340,26 @@ The preflight uses that timestamp to flag potentially stranded sending
 messages. Pending email notifications for resolved conditions are cancelled,
 and only active incidents can be claimed for email. Messages already being
 sent cannot be reliably cancelled.
+
+## Advanced manual node connections
+
+MORE Flow's advanced canvas now supports direct node wiring. Drag from an
+output handle on the right of a node to the input handle on the left of another
+node. Or select an output handle and then click the destination input. With
+a keyboard, focus an output handle and press Enter/Space, then focus the
+destination input and press Enter/Space. Press Escape to cancel.
+
+Condition nodes have distinct **True** (green, upper) and **False** (rust,
+lower) outputs. Reconnecting one branch replaces only that branch. Ordinary
+nodes have one outgoing path. Targets may have only one incoming connection,
+triggers cannot be destinations, and cyclic connections are rejected
+(including cycles in disconnected draft sections). Invalid changes leave the
+existing wiring intact.
+
+The right-side inspector **Add connection** action remains supported and
+uses the same shared connection planner as direct canvas wiring. No
+workflow schema change is required; existing saved flows continue working.
+
+Run `npm run test:flow-connections` for the targeted regression checks and
+`npm run test:flow` for the wider suite. Interactive pointer/keyboard
+behaviors still need a browser acceptance test on the local MORE instance.
