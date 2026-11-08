@@ -472,3 +472,30 @@ The dedicated test is `npm run test:flow-debug-privacy`. It uses fake
 provider responses containing secret sentinel values to verify that new
 success results omit them. Browser walkthrough and live PostgreSQL
 verification remain pending.
+
+## Failed-run error privacy and legacy history API
+
+Failed Flow runs now store **generic classified error messages** rather than
+raw provider exception strings. Examples include connection authorization,
+rate limiting, network failure, timeout and unavailable service. Failed-step
+traces are rebuilt from allowlisted node IDs, type, status and branch fields,
+with generic error labels only. This protects new failures even when a handler
+throws before its normal workflow execution stage. Worker console messages
+also avoid printing raw Flow provider exceptions.
+
+The owner-scoped `GET /flow/:id/runs` endpoint now projects **both new and
+legacy** job results through an allowlist before responding. Previously stored
+raw snapshots, provider results, final data and log values are not returned,
+while safe field names/types from newly summarized successful runs remain
+available for debugging. This does **not** physically erase existing values.
+
+**Retention remains an open beta requirement:** earlier job records and queued
+input payloads may still contain customer data in PostgreSQL, and retrying a
+failed job currently requires its original input. A destructive cleanup or
+retention policy must be designed and reviewed before launch; this change
+intentionally makes no irreversible deletions. Database access and backups
+must still be protected.
+
+Run `npm run test:flow-safe-errors` for focused regression tests, or
+`npm run test:flow` for the full suite. Live DB and browser checks are
+pending.
