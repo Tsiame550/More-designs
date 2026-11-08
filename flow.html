@@ -436,6 +436,7 @@ input[type=file]{display:none}
 <script src="/js/flow-diagnostics.js"></script>
 <script src="/js/flow-variables.js"></script>
 <script src="/js/flow-variable-checks.js"></script>
+<script src="/js/flow-debug-view.js"></script>
 <script>
 (function(){
 'use strict';
@@ -887,9 +888,11 @@ const trace=lastTrace.get(n.id);
 if(trace){
   const summary=trace.status==='error'?'Failed':trace.branch?'Succeeded · '+trace.branch+' branch':'Succeeded';
   html+='<section class="trace-section"><div class="trace-heading">Last local execution · '+escapeHTML(summary)+'</div>';
-  if(trace.error)html+='<div class="trace-output">'+escapeHTML(trace.error)+'</div>';
-  if(trace.snapshot)html+='<div class="trace-output">'+escapeHTML(JSON.stringify(trace.snapshot,null,2))+'</div>';
-  html+='<p class="trace-note">Snapshot of workflow data after this step. Only the last local run is shown.</p></section><div class="sep"></div>';
+  if(trace.status==='error')html+='<div class="trace-output">Step failed. Review the node configuration.</div>';
+  const shape=trace.fields||MoreFlowDebugView.dataShape(trace.snapshot);
+  if(shape.length)html+='<div class="trace-output">'+shape.map(item=>
+    escapeHTML(item.field)+' : '+escapeHTML(item.type)).join(' | ')+'</div>';
+  html+='<p class="trace-note">Field names and types only. Workflow values are hidden.</p></section><div class="sep"></div>';
 }
 html=field('Node name','label',n.label||labels[n.type]);
 if(n.type==='set')html+=field('Output field name','key',n.config.key||'')+field('Value (supports {{field}})','value',n.config.value||'','textarea');
@@ -1089,7 +1092,9 @@ $('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([
 $('importFlow').onclick=()=>$('filePicker').click();
 $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(12000,n.x));n.y=Math.max(0,Math.min(12000,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
 $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
-$('runFlow').onclick=async()=>{const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
+$('runFlow').onclick=async()=>{const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
+lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
+lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
   validateDefinition(){return validateCurrent({focus:true});},
   getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
