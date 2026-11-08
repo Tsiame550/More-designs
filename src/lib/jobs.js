@@ -150,6 +150,54 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000 } =
   return getJob(jobId);
 }
 
+/**
+ * Mark abandoned Flow executions failed without retrying external side effects.
+ *
+ * The worker heartbeat is authoritative: a job is only abandoned after its
+ * lock has aged beyond the grace period AND its owning worker has stopped or
+ * stopped reporting heartbeats. A live worker is never interrupted by this
+ * cleanup, even if a legitimate workflow takes longer than expected.
+ *
+ * This is deliberately Flow-only. Other job types have different recovery
+ * contracts, and replaying a partially completed automation can send duplicate
+ * messages or create duplicate records in third-party services.
+ *
+ * @returns {Promise<number>} Number of executions moved to failed.
+ */
+async function failOrphanedFlowJobs({
+  nowMs = Date.now(),
+  graceMs = 5 * 60 * 1000,
+  heartbeatMs = 45 * 1000,
+} = {}) {
+  const age = Math.max(60 * 1000, Number(graceMs) || 5 * 60 * 1000);
+  const heartbeatAge = Math.max(10 * 1000, Number(heartbeatMs) || 45 * 1000);
+  const staleBefore = new Date(nowMs - heartbeatAge).toISOString();
+  const ts = nowIso();
+
+  // Row locks and the final status predicate prevent a concurrent worker from
+  // completing the same job after recovery already moved it out of "running".
+  const rows = await db.all(`
+    UPDATE jobs AS j
+       SET status = 'failed',
+           error = 'Worker disconnected before completion. Review effects before retrying.',
+           finished_at = ?, updated_at = ?,
+           locked_at_ms = NULL, locked_by = NULL
+     WHERE j.type = 'flow.run'
+       AND j.status = 'running'
+       AND j.locked_at_ms IS NOT NULL
+       AND j.locked_at_ms < ?
+       AND NOT EXISTS (
+         SELECT 1 FROM flow_worker_heartbeats AS h
+         WHERE h.worker_id = j.locked_by
+           AND h.stopped = FALSE
+           AND h.updated_at > ?::timestamptz
+       )
+     RETURNING j.id`,
+    [ts, ts, nowMs - age, staleBefore]
+  );
+  return rows.length;
+}
+
 /** Compute summary. Returns out. Accesses database state. */
 async function summary() {
   const rows = await db.all(
@@ -175,6 +223,7 @@ module.exports = {
   complete,
   fail,
   summary,
+  failOrphanedFlowJobs,
   formatJob,
   inlineEnabled,
 };
