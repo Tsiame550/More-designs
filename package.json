@@ -131,7 +131,8 @@
     "test:flow-protection": "node scripts/test-flow-protection.js",
     "test:flow-metrics": "node scripts/test-flow-metrics.js",
     "test:flow-alerts": "node scripts/test-flow-alerts.js",
-    "test:flow-alert-notifications": "node scripts/test-flow-alert-notifications.js"
+    "test:flow-alert-notifications": "node scripts/test-flow-alert-notifications.js",
+    "check:flow-beta": "node scripts/check-flow-beta.js"
   },
   "keywords": [],
   "author": "",
