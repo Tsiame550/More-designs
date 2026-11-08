@@ -381,3 +381,27 @@ This history is intentionally client-side and session-scoped; it does not
 change cloud automation versions or restore deleted server-side jobs.
 Run `npm run test:flow-edit-history` for focused regression checks.
 Browser interaction testing is still required for mouse, touch and keyboard.
+
+## Advanced manual preflight validation
+
+The advanced workflow editor now includes a **Validate** action near the
+canvas controls. It opens a compact inspector report with clickable issues,
+highlighting the affected nodes. A report is cleared when the workflow
+changes, so stale diagnostics are not presented as current.
+
+Preflight checks graph structure (including unreachable nodes and invalid
+connections), missing condition paths, invalid Set/Output field names,
+HTTPS request endpoint and JSON syntax, and essential settings for GitHub,
+Airtable, Notion and Slack actions. A missing True/False path is a warning,
+not necessarily a blocking error, because terminating that path can be
+intentional. Other actionable errors block local **Run workflow** and
+**Save to cloud** until corrected.
+
+The in-browser preflight does **not** verify that third-party credentials
+are still valid, that URLs are reachable, or that provider actions will
+succeed. The server continues to validate the workflow graph independently
+when saving. Credentials are never read or displayed by the diagnostic
+report.
+
+Focused regression test: `npm run test:flow-diagnostics`. The full suite
+is `npm run test:flow`. Browser interaction testing remains pending.
