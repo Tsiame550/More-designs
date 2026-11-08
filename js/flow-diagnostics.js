@@ -1,0 +1,89 @@
+/* MORE Flow preflight diagnostics, shared by Node tests and browser editor.
+ * This is guidance, not an execution engine. Cloud-specific secrets are not
+ * inspected here; connector authentication is checked by server actions.
+ */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  root.MoreFlowDiagnostics=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const outputKey=/^[A-Za-z_]\w*$/;
+  const reserved=new Set(['__proto__','prototype','constructor']);
+  const safeKey=value=>outputKey.test(String(value||'').trim())&&!reserved.has(String(value||'').trim());
+  function inspect(flow,engine){
+    const issues=[];
+    const add=(level,code,message,nodeId)=>issues.push({level,code,message,nodeId:nodeId||null});
+    if(!flow||!Array.isArray(flow.nodes)||!Array.isArray(flow.edges)){
+      add('error','invalid_document','Workflow requires nodes and connections.');
+      return {ready:false,issues};
+    }
+    // Validate the shared graph rules first, without rejecting ordinary drafts
+    // simply because they have not yet been connected to the trigger.
+    try{engine.validate(flow,{allowDisconnected:true});}
+    catch(error){
+      add('error','invalid_graph',error.message);
+      return {ready:false,issues};
+    }
+    const byId=new Map(flow.nodes.map(node=>[node.id,node]));
+    const adjacency=new Map(flow.nodes.map(node=>[node.id,[]]));
+    for(const edge of flow.edges)adjacency.get(edge.from).push(edge);
+    const visited=new Set();
+    const start=flow.nodes.find(node=>node.type==='trigger');
+    function visit(id){
+      if(visited.has(id))return;
+      visited.add(id);
+      for(const edge of adjacency.get(id))visit(edge.to);
+    }
+    visit(start.id);
+    for(const node of flow.nodes){
+      const config=node.config||{};
+      if(!visited.has(node.id))add('error','disconnected','Connect this step to the trigger.',node.id);
+      if(node.type==='condition'){
+        const out=adjacency.get(node.id);
+        for(const branch of ['true','false'])
+          if(!out.some(edge=>edge.branch===branch))
+            add('warning','missing_branch','Condition has no '+branch.toUpperCase()+' path.',node.id);
+        if(!String(config.field||'').trim())
+          add('error','condition_field','Choose the field to evaluate.',node.id);
+      }
+      if(node.type==='set'&&!safeKey(config.key))
+        add('error','set_field','Set value needs a valid field name.',node.id);
+      if(node.type==='http'){
+        if(!/^https:\/\/[^\s/]+/i.test(String(config.url||'').trim()))
+          add('error','http_url','Enter an HTTPS endpoint URL.',node.id);
+        if(config.headers){
+          try{
+            const headers=JSON.parse(config.headers);
+            if(!headers||typeof headers!=='object'||Array.isArray(headers))
+              add('error','http_headers','Headers must be a JSON object.',node.id);
+          }catch(_){add('error','http_headers','Headers must be valid JSON.',node.id);}
+        }
+        if(config.body){
+          try{JSON.parse(config.body);}
+          catch(_){
+            // Templates often substitute values inside JSON strings. Only
+            // reject malformed syntax, not unresolved variable names.
+            add('error','http_body','Request body must be valid JSON.',node.id);
+          }
+        }
+      }
+      if(node.type==='github_issue'&&(!config.credential_id||!config.owner||!config.repository||!config.title))
+        add('error','github_setup','Select a GitHub connection, repository and issue title.',node.id);
+      if(node.type==='airtable_create'&&(!config.credential_id||!config.base_id||!config.table_id))
+        add('error','airtable_setup','Select an Airtable connection, base and table.',node.id);
+      if(node.type==='notion_page'&&(!config.credential_id||!config.parent_page_id||!config.title))
+        add('error','notion_setup','Select a Notion connection, parent page and title.',node.id);
+      if(node.type==='slack_message'&&(!config.channel||!config.message))
+        add('error','slack_setup','Enter a Slack channel and message.',node.id);
+      if(['http','github_issue','airtable_create','notion_page','slack_message'].includes(node.type)){
+        const fallback={http:'http_result',github_issue:'github_issue',airtable_create:'airtable_record',
+          notion_page:'notion_page',slack_message:'slack_result'}[node.type];
+        if(!safeKey(config.output||fallback))
+          add('error','output_field','Output field must be a valid identifier.',node.id);
+      }
+    }
+    return {ready:!issues.some(issue=>issue.level==='error'),issues};
+  }
+  return {inspect};
+});
