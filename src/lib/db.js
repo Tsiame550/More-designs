@@ -105,8 +105,11 @@ async function transaction(fn) {
       },
     };
 
-    await fn(tx);
+    // Return the committed callback result, including newly created job IDs.
+    // Never return a value if COMMIT fails; the surrounding catch rolls back.
+    const result = await fn(tx);
     await client.query('COMMIT');
+    return result;
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {}
     throw err;
