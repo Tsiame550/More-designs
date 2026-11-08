@@ -757,7 +757,21 @@ window.moreFlowEditor={
   getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
   loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
   saveLocal(silent=false){persist(silent)},
-  isDirty(){return dirty}
+  isDirty(){return dirty},
+  // Run-history trace is metadata-only. The current canvas may not match the
+  // historical definition, so unknown node IDs are silently ignored.
+  showCloudTrace(events, focusId){
+    clearTrace();
+    for (const event of Array.isArray(events) ? events : []) {
+      if (event && node(event.nodeId) && ['success','error'].includes(event.status)) applyTrace(event);
+    }
+    if (focusId && node(focusId)) {
+      select(focusId);
+      for (const event of events || []) {
+        if (event.nodeId === focusId) applyTrace(event);
+      }
+    }
+  }
 };
 window.addEventListener('more-flow-credentials-changed',()=>{
   if(['http','github_issue','airtable_create','notion_page'].includes(node(selected)?.type))inspector();
