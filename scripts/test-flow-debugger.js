@@ -70,7 +70,7 @@ async function main(){
     user_id:'user-one',payload:{automationId:'flow-one',input:{}}
   }); } catch(e){ err=e; }
   assert.ok(err);
-  assert.equal(err.message,'Expected test failure');
+  assert.equal(err.message,'Step failed. Check its configuration and connection.');
   assert.equal(err.flowTrace.status,'failed');
   assert.equal(err.flowTrace.events.length,2);
   assert.equal(err.flowTrace.events[1].nodeId,'send');
