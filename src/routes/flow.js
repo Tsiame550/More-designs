@@ -3,6 +3,7 @@ const express=require('express');
 const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
 const workerHealth=require('../lib/flowWorkerHealth');
+const flowMetrics=require('../lib/flowMetrics');
 const apiCredentials=require('../lib/flowApiCredentials');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
@@ -57,6 +58,17 @@ router.put('/:id',async(req,res)=>{
     if(!automation)return res.status(404).json({error:'Automation not found'});
     res.json({automation});
   }catch(err){res.status(400).json({error:err.message});}
+});
+// Aggregated metrics exclude raw job inputs, outputs and error strings.
+router.get('/:id/metrics',async(req,res)=>{
+  try {
+    const data=await flowMetrics.metrics(req.user.id,req.params.id,req.query.days || 7);
+    if(!data)return res.status(404).json({error:'Automation not found'});
+    return res.json(data);
+  }catch(err){
+    if(err.status===400)return res.status(400).json({error:err.message});
+    return res.status(500).json({error:'Unable to load automation metrics'});
+  }
 });
 router.get('/:id/runs',async(req,res)=>{
   try {
