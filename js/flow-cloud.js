@@ -296,12 +296,29 @@
       const result = run.result;
       if (Array.isArray(result.events) && result.events.length) {
         target.appendChild(node('h4', '', 'Step-by-step execution'));
-        const steps = result.events.map((event, i) =>
-          (i+1)+'. '+event.nodeId+' · '+event.status+
-          (event.branch ? ' ('+event.branch+')' : '')+
-          (event.error ? ' · '+event.error : '')
-        ).join('\n');
-        target.appendChild(node('pre', '', steps));
+        const note = node('p','trace-note',
+          'Select a step to highlight it on the current canvas. The workflow may have changed since this execution.');
+        target.appendChild(note);
+        const list = node('div','debugger-steps');
+        // Never inject log text as HTML. A failed run may include untrusted
+        // provider error strings, which are displayed only as plain text.
+        result.events.forEach((event, index) => {
+          const item = node('button','debugger-step');
+          item.type = 'button';
+          const stepLabel = (index + 1) + '. ' + String(event.nodeId || 'Unknown node') +
+            ' · ' + String(event.status || 'unknown') +
+            (event.branch ? ' (' + event.branch + ')' : '') +
+            (event.error ? ' · ' + event.error : '');
+          item.textContent = stepLabel;
+          item.addEventListener('click', () => {
+            window.moreFlowEditor?.showCloudTrace(result.events, event.nodeId);
+            list.querySelectorAll('.debugger-step').forEach(button =>
+              button.setAttribute('aria-selected', String(button === item)));
+          });
+          list.appendChild(item);
+        });
+        target.appendChild(list);
+        window.moreFlowEditor?.showCloudTrace(result.events);
       }
       if (Array.isArray(result.logs) && result.logs.length) {
         target.appendChild(node('h4', '', 'Workflow logs'));
