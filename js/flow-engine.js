@@ -55,6 +55,9 @@
     }
     walk(starts[0].id);
     if (!options.allowDisconnected) assert(seen.size === flow.nodes.length, 'Workflow has disconnected nodes');
+    // Also validate disconnected draft components. A hidden cycle must not
+    // survive in a draft just because it is not yet linked to the trigger.
+    for (const n of flow.nodes) if (!seen.has(n.id)) walk(n.id);
     return { start: starts[0], adjacency };
   }
   function lookup(data, path) {
