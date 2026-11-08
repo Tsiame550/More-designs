@@ -232,3 +232,25 @@ shown as unavailable when there are no completed jobs.
 Run `npm run test:flow-metrics` for the focused mock tests, or
 `npm run test:flow` for the full Flow suite. Verify against PostgreSQL and
 the live editor before deployment.
+
+## Dashboard operational alerts
+
+Open a saved automation in **MORE Flow → Worker health → Operations**
+(or **Recent runs → View all**) to inspect current operational warnings above
+the performance charts.
+
+The authenticated endpoint `GET /flow/:id/alerts` returns only read-only
+categories and descriptions scoped to the automation owner. It currently
+detects: three consecutive completed executions ending in failure; an enabled
+workflow with an offline worker and queued jobs; queue saturation; and stalled
+running jobs. An idle or paused workflow does not raise a worker-offline alert.
+
+Warnings refresh when the Operations dialog opens or when **Refresh** is
+pressed. They are **in-app observations only**: this version does not yet
+send email, mobile push notifications, or continuously monitor outages while
+the browser is closed. No external actions are automatically retried.
+The alert response does not include run payloads, credentials or raw errors.
+
+Run `npm run test:flow-alerts` for the focused checks and
+`npm run test:flow` for the broader suite. Verify worker heartbeat behavior
+and the alert display against a live database before production release.
