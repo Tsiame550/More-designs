@@ -99,3 +99,26 @@ npm run test:flow
 ```
 
 See `docs/CODE_COMMENTS.md` for code commenting conventions.
+
+## Worker crash recovery
+
+MORE Flow now checks for **orphaned executions** once per minute while a
+worker is running. A job is considered orphaned only when it has been marked
+running for at least five minutes and its owning worker has no recent healthy
+heartbeat. It is marked **failed** with an explicit error, rather than silently
+remaining running indefinitely.
+
+**Recovery never automatically retries a Flow execution.** A worker can crash
+after an external service already accepted a request but before MORE saved the
+success result. Automatic replay could therefore send the same Slack message
+or create the same external record twice. Review any side effects before using
+the existing manual retry action.
+
+The recovery query changes only `flow.run` jobs and does not interfere with
+other background job types. Completing or failing an already recovered job
+cannot overwrite its terminal status. Worker health diagnostics continue to
+show whether the worker is reporting heartbeats.
+
+Run `npm run test:flow-recovery` for the targeted unit checks or
+`npm run test:flow` for the full Flow suite. Test against a live PostgreSQL
+worker before relying on crash recovery in production.
