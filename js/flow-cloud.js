@@ -480,7 +480,7 @@
       });
       actions.appendChild(retry);
       actions.appendChild(node('p', 'trace-note',
-        'Retries use the original input and the latest saved workflow definition. External side effects may happen again.'));
+        'Retries are available for a limited period (normally 7 days after failure). The server checks expiry before queuing. Retries use the original input and the latest saved workflow definition. External side effects may happen again.'));
       target.appendChild(actions);
     }
     if (run.error) {
