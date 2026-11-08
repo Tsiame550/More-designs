@@ -88,11 +88,14 @@ async function history(userId,automationId){
  * Resolution allows a later *new* incident of the same category to be recorded.
  */
 async function reconcile(automation){
-  const observation=await detector.alerts(automation.user_id,automation.id);
-  if(!observation)return 0;
-  const active=new Set(observation.alerts.map(a=>a.code));
   return db.transaction(async tx=>{
-    await tx.get('SELECT id FROM flow_automations WHERE id=? FOR UPDATE',[automation.id]);
+    // Take the lock before observing. Otherwise a slow concurrent checker
+    // could apply a stale observation after a newer checker already resolved it.
+    const locked=await tx.get('SELECT id FROM flow_automations WHERE id=? FOR UPDATE',[automation.id]);
+    if(!locked)return 0;
+    const observation=await detector.alerts(automation.user_id,automation.id);
+    if(!observation)return 0;
+    const active=new Set(observation.alerts.map(a=>a.code));
     const existing=await tx.all(`SELECT code FROM flow_alert_history
       WHERE automation_id=? AND active=TRUE`,[automation.id]);
     for(const prior of existing){
