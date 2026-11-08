@@ -143,3 +143,33 @@ succeeded before a failure, so retry can duplicate external effects.
 Run `npm run test:flow-debugger` for the focused tests or
 `npm run test:flow` for the full suite. A live PostgreSQL worker test is
 still required before calling the debugger production-verified.
+
+## Execution safeguards: concurrency, webhook deduplication and deadlines
+
+- **One active job per automation:** PostgreSQL prevents simultaneous
+  `flow.run` jobs for the same automation, even when several workers are
+  processing the queue. Jobs for other automations can run concurrently.
+  Extra runs remain queued until the active run finishes. The partial unique
+  index is the final concurrency guard across workers.
+- **Optional webhook idempotency:** Send an `Idempotency-Key` header
+  (1–128 ASCII letters, numbers, underscore, dot, colon or hyphen) when
+  POSTing an event to a Flow webhook. Repeating the key for the same automation
+  returns HTTP 202 with the same `job_id` and `duplicate: true`. Calls
+  without this header continue to create separate jobs. Keys persist with the
+  job record; send a fresh key for each new logical event. Reusing a key with
+  different content still returns the original execution.
+- **Execution duration:** The engine checks a maximum 120-second
+  *cooperative* deadline at action boundaries. Connector network timeouts
+  remain independent. This is not a hard kill switch and cannot forcibly
+  interrupt a hung promise; avoid claims of guaranteed hard cancellation.
+  Actions may already have completed externally when a deadline is reached.
+
+Run `npm run test:flow-protection` for focused checks, or
+`npm run test:flow` for the complete suite. Live PostgreSQL multi-worker
+contention, scheduling, and webhook delivery tests remain necessary before
+production use.
+
+**Migration caution:** Creating `idx_flow_one_running` requires that no two
+jobs are already marked running for the same Flow automation. Inspect and
+reconcile legacy duplicates before upgrading a database with existing runs;
+never silently replay previously executed external actions.
