@@ -52,6 +52,15 @@ svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:no
 .node-detail{font-size:10.5px;color:#9299a2;padding:12px 13px;line-height:1.6;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .port{position:absolute;top:44px;height:11px;width:11px;border:2px solid #fff;background:#8c97a1;border-radius:50%;box-shadow:0 0 0 1px #aeb6be}
 .port.in{left:-6px}.port.out{right:-6px}.node[data-type=trigger] .port.in{display:none}
+/* Connection handles are keyboard accessible and distinct for branch paths. */
+.port{cursor:crosshair;padding:0;z-index:2;touch-action:none}
+.port:focus-visible{outline:2px solid #344c65;outline-offset:3px}
+.port.out[data-branch=true]{top:29px;background:#628d74}
+.port.out[data-branch=false]{top:67px;background:#b27a65}
+.port.armed{box-shadow:0 0 0 5px #506d9633}
+.node.connect-target .port.in{background:#497f9b;box-shadow:0 0 0 4px #497f9b33}
+.wires .connection-preview{fill:none;stroke:#70879c;stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
+
 .canvas-top{position:absolute;top:18px;left:20px;display:flex;align-items:center;gap:5px;z-index:2;background:#fff;border:1px solid #edf0f1;box-shadow:0 2px 8px #25303b08;border-radius:7px;padding:4px}
 .canvas-top .btn{padding:7px 10px}
 .tag{font-size:10px;color:#89909a;padding:6px 10px;border-right:1px solid var(--line);font-weight:600}
@@ -407,6 +416,7 @@ input[type=file]{display:none}
 </div>
 </dialog>
 <script src="/js/flow-engine.js"></script>
+<script src="/js/flow-connections.js"></script>
 <script>
 (function(){
 'use strict';
@@ -600,9 +610,97 @@ function sizeStageToNodes(){
   wires.style.width=width+'px';wires.style.height=height+'px';
   wires.setAttribute('viewBox','0 0 '+width+' '+height);
 }
+/**
+ * Draw a temporary wire while dragging from an output port, or allow users to
+ * click an output and then click an input. Both use the same graph planner as
+ * the inspector so connection rules cannot diverge.
+ */
+function cancelCanvasConnection(){
+  connectFrom=null;
+  $('wires').querySelector('.connection-preview')?.remove();
+  document.querySelectorAll('#nodes .node.connect-target').forEach(el=>el.classList.remove('connect-target'));
+  document.querySelectorAll('#nodes .port.armed').forEach(el=>el.classList.remove('armed'));
+}
+function finishCanvasConnection(targetId){
+  if(!connectFrom)return;
+  const {from,branch}=connectFrom;
+  cancelCanvasConnection();
+  try{
+    const edges=MoreFlowConnections.connect(flow,from,targetId,branch,MoreFlowEngine);
+    if(JSON.stringify(edges)!==JSON.stringify(flow.edges)){
+      flow.edges=edges;mark();draw();
+      notify('Connection updated');
+    }else notify('Connection already exists');
+  }catch(error){notify(error.message)}
+}
+function beginCanvasConnection(from,branch,port,event){
+  if(connectFrom?.from===from&&connectFrom?.branch===branch){
+    cancelCanvasConnection();return;
+  }
+  cancelCanvasConnection();
+  connectFrom={from,branch};
+  port.classList.add('armed');
+  notify('Choose a destination input. Esc cancels.');
+  const startX=node(from).x+216,startY=node(from).y+(branch==='true'?34:branch==='false'?72:49);
+  const preview=document.createElementNS('http://www.w3.org/2000/svg','path');
+  preview.classList.add('connection-preview');
+  $('wires').appendChild(preview);
+  const position=e=>{
+    const rect=$('stage').getBoundingClientRect();
+    return {x:(e.clientX-rect.left)/zoom,y:(e.clientY-rect.top)/zoom};
+  };
+  let moved=false;
+  const move=e=>{
+    if(Math.abs(e.clientX-event.clientX)+Math.abs(e.clientY-event.clientY)>5)moved=true;
+    const end=position(e);
+    preview.setAttribute('d','M '+startX+' '+startY+' C '+(startX+65)+' '+startY+', '+(end.x-65)+' '+end.y+', '+end.x+' '+end.y);
+    const hover=document.elementFromPoint(e.clientX,e.clientY)?.closest('#nodes .node');
+    document.querySelectorAll('#nodes .node.connect-target').forEach(el=>el.classList.remove('connect-target'));
+    if(hover&&hover.dataset.nodeId!==from&&node(hover.dataset.nodeId)?.type!=='trigger')
+      hover.classList.add('connect-target');
+  };
+  const end=e=>{
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',end);
+    window.removeEventListener('pointercancel',cancel);
+    if(!moved)return;
+    const hover=document.elementFromPoint(e.clientX,e.clientY)?.closest('#nodes .node');
+    if(hover)finishCanvasConnection(hover.dataset.nodeId);
+    else cancelCanvasConnection();
+  };
+  const cancel=()=>{
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',end);
+    window.removeEventListener('pointercancel',cancel);
+    cancelCanvasConnection();
+  };
+  window.addEventListener('pointermove',move);
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',cancel,{once:true});
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&connectFrom)cancelCanvasConnection();
+});
 function draw(){sizeStageToNodes();const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
 const summary=n.type==='notion_page'?'Create child page: '+(n.config.title||'Untitled'):n.type==='airtable_create'?'Create record in '+(n.config.table_id||'table'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
-el.innerHTML='<span class="node-run-status"></span><i class="port in"></i><div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div><i class="port out"></i>';
+const outputPorts=n.type==='condition'
+ ? '<button type="button" class="port out" data-branch="true" aria-label="Connect True output" title="True"></button><button type="button" class="port out" data-branch="false" aria-label="Connect False output" title="False"></button>'
+ : '<button type="button" class="port out" aria-label="Connect next step" title="Connect next step"></button>';
+el.innerHTML='<span class="node-run-status"></span>'+
+ (n.type==='trigger'?'':'<button type="button" class="port in" aria-label="Connect input" title="Connect input"></button>')+
+ '<div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div>'+outputPorts;
+el.querySelectorAll('.port.out').forEach(port=>port.addEventListener('pointerdown',ev=>{
+  if(ev.button!==0)return;
+  ev.preventDefault();ev.stopPropagation();
+  beginCanvasConnection(n.id,port.dataset.branch,port,ev);
+}));
+el.querySelector('.port.in')?.addEventListener('click',ev=>{
+  ev.preventDefault();ev.stopPropagation();
+  if(connectFrom)finishCanvasConnection(n.id);
+});
+el.querySelectorAll('.port').forEach(port=>port.addEventListener('click',ev=>{
+  ev.stopPropagation();
+}));
 el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(12000,ox+(e.clientX-x)/zoom));n.y=Math.max(75,Math.min(12000,oy+(e.clientY-y)/zoom));sizeStageToNodes();el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
 wrap.appendChild(el)}drawWires();for(const event of lastTrace.values())applyTrace(event);inspector()}
 // Update selection in place: replacing a node during pointerdown breaks dragging.
@@ -702,7 +800,16 @@ if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connecti
 }
 $('inspector').innerHTML=html;
 $('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
-$('connect')?.addEventListener('click',()=>{const target=$('target').value;if(!target)return notify('Choose a destination');const e={from:n.id,to:target};if(n.type==='condition')e.branch=$('branch').value;const before=flow.edges.slice();if(n.type==='condition')flow.edges=flow.edges.filter(x=>x.from!==n.id||x.branch!==e.branch);else flow.edges=flow.edges.filter(x=>x.from!==n.id);flow.edges.push(e);try{MoreFlowEngine.validate(flow,{allowDisconnected:true});mark();draw()}catch(err){flow.edges=before;notify(err.message);draw()}});
+$('connect')?.addEventListener('click',()=>{
+ const target=$('target').value;
+ if(!target)return notify('Choose a destination');
+ try{
+   const edges=MoreFlowConnections.connect(flow,n.id,target,
+     n.type==='condition'?$('branch').value:undefined,MoreFlowEngine);
+   if(JSON.stringify(edges)!==JSON.stringify(flow.edges)){flow.edges=edges;mark();draw();}
+   else notify('Connection already exists');
+ }catch(error){notify(error.message)}
+});
 $('duplicateNode')?.addEventListener('click',duplicateSelectedNode);
 $('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
 $('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{const list=flow.edges.filter(x=>x.from===n.id);flow.edges=flow.edges.filter(e=>e!==list[Number(btn.dataset.remove)]);mark();draw()}));
