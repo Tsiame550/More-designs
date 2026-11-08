@@ -444,3 +444,31 @@ This is static analysis only. It doesn't fetch secrets, make provider calls
 or guarantee every runtime variable exists. Test with
 `npm run test:flow-variable-checks`, or include the check in
 `npm run test:flow`. Browser walkthrough remains pending.
+
+## Privacy-first advanced step debugger
+
+New successful cloud executions persist only step status, time, branch, and a
+**field-name/type summary** of each completed step and final output. The
+workflow engine still handles real data in memory while running, but the
+successful job result no longer stores raw result values, provider responses,
+or log message contents for debugging. Fields whose names resemble tokens,
+passwords, credentials, session secrets, or API keys are omitted even from
+these summaries.
+
+The local inspector and execution console now display field names and broad
+types instead of raw snapshots or log values. The cloud run-history view no
+longer displays raw `result.data` or `result.logs`, including for
+historical runs whose records used the previous format.
+
+**Important migration limitation:** this change does not delete raw data
+already persisted by earlier successful runs. Older database records may
+still contain sensitive payloads and should be reviewed and purged using a
+separate, explicitly approved migration before production release. Existing
+job input payloads and raw error messages also require a separate retention
+and redaction audit. This is a privacy improvement, not a claim of complete
+end-to-end data minimization.
+
+The dedicated test is `npm run test:flow-debug-privacy`. It uses fake
+provider responses containing secret sentinel values to verify that new
+success results omit them. Browser walkthrough and live PostgreSQL
+verification remain pending.
