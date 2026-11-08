@@ -250,8 +250,27 @@ async function sendFormSubmissionEmail(to, opts) {
   });
 }
 
+/**
+ * Operational Flow alert message. Only predefined titles/details are passed
+ * from the alert detector; never include workflow data or API credentials.
+ */
+async function sendFlowAlertEmail(to, alert) {
+  const escape = text => String(text || '').replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  await _send({
+    to,
+    subject: 'MORE Flow alert: ' + String(alert.title || 'Automation warning').slice(0,100),
+    html: '<div style="font:14px/1.6 system-ui,sans-serif;color:#29333d">' +
+      '<h2>MORE Flow operational alert</h2><p><strong>' +
+      escape(alert.title) + '</strong></p><p>' + escape(alert.detail) +
+      '</p><p>Open MORE Flow to inspect the affected automation.</p>' +
+      '<p>You can disable email alerts in the automation Operations dashboard.</p></div>'
+  });
+}
+
 module.exports = {
   verifyTransport,
+  sendFlowAlertEmail,
   sendMagicLink,
   sendVerificationEmail,
   sendInviteEmail,
