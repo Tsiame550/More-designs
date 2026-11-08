@@ -117,7 +117,7 @@ async function complete(jobId, result) {
   await db.run(
     `UPDATE jobs SET status = 'succeeded', result = ?, error = NULL,
        locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?
-     WHERE id = ?`,
+     WHERE id = ? AND status = 'running'`,
     [JSON.stringify(result == null ? {} : result), ts, ts, jobId]
   );
   return getJob(jobId);
@@ -136,14 +136,14 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000 } =
     await db.run(
       `UPDATE jobs SET status = 'queued', error = ?, locked_by = NULL, locked_at_ms = NULL,
          available_at_ms = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'running'`,
       [msg, Date.now() + Math.max(0, retryDelayMs), ts, jobId]
     );
   } else {
     await db.run(
       `UPDATE jobs SET status = 'failed', error = ?, locked_by = NULL, locked_at_ms = NULL,
          finished_at = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'running'`,
       [msg, ts, ts, jobId]
     );
   }
