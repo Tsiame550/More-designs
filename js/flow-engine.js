@@ -85,6 +85,16 @@
     const data = JSON.parse(JSON.stringify(input));
     const events = [], logs = [];
     const onEvent = typeof options.onEvent === 'function' ? options.onEvent : () => {};
+    // This is a cooperative deadline checked between actions. Each outbound
+    // connector must also enforce its own network timeout; a promise cannot be
+    // safely cancelled just by abandoning it with Promise.race.
+    const maxDurationMs = Number.isFinite(options.maxDurationMs)
+      ? Math.max(1, Math.min(options.maxDurationMs, 120000)) : 120000;
+    const startedAt = Date.now();
+    function checkDeadline() {
+      if (Date.now() - startedAt > maxDurationMs)
+        throw new Error('Workflow execution exceeded 120-second maximum duration');
+    }
     let current = start.id;
     for (let steps = 0; current != null; steps++) {
       if (steps >= MAX_STEPS) throw new Error('Workflow exceeded execution step limit');
@@ -92,6 +102,7 @@
       const event = { nodeId: node.id, type: node.type, status: 'running', at: new Date().toISOString() };
       onEvent(event);
       try {
+        checkDeadline();
         if (node.type === 'set') {
           const key = String(node.config?.key || '').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key), 'Set action needs a safe field name');
@@ -141,6 +152,7 @@
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid Slack output field');
           data[key] = output;
         }
+        checkDeadline();
         const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
         const done = { ...event, status: 'success', branch, snapshot: JSON.parse(JSON.stringify(data)) };
         events.push(done); onEvent(done);
