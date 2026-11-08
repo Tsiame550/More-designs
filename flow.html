@@ -67,6 +67,14 @@ svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:no
 .canvas-bottom{position:absolute;bottom:18px;left:20px;color:#9aa1a8;font-size:10.5px;background:#ffffffeb;padding:9px 12px;border-radius:6px;border:1px solid #f0f1f1}
 .panel-header{padding:20px 18px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;letter-spacing:-.1px}
 .panel-body{padding:16px 18px;overflow:auto;flex:1}
+.flow-validation{padding:12px 17px;border-bottom:1px solid #e7ebef;background:#f8fafb;max-height:240px;overflow:auto}
+.flow-validation h3{font-size:11px;margin:0 0 6px;color:#394550}
+.flow-validation p{font-size:10px;margin:0 0 8px;color:#677582}
+.flow-validation button{display:block;text-align:left;border:0;border-top:1px solid #e6eaee;background:transparent;width:100%;padding:8px 0;font-size:10px;color:#475766}
+.flow-validation button:hover,.flow-validation button:focus-visible{color:#1d4662;text-decoration:underline}
+.flow-validation [data-level=error]::before{content:"Error · ";font-weight:700;color:#a14949}
+.flow-validation [data-level=warning]::before{content:"Warning · ";font-weight:700;color:#8b692d}
+
 .field{margin:14px 0 18px}.field label{display:block;font-size:10.5px;font-weight:650;margin:0 0 8px;color:#656d75}
 .field input,.field select,.field textarea{display:block;width:100%;border:1px solid #e5e8eb;border-radius:6px;background:#fafafa;padding:10px 11px;outline:0;font-size:11px;color:#333b44}
 .field textarea{min-height:82px;resize:vertical;font-family:ui-monospace,Consolas,monospace;line-height:1.6}
@@ -387,7 +395,7 @@ input[type=file]{display:none}
 <p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
 </aside>
 <main>
-<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="flowUndo" type="button" disabled title="Undo workflow edit (Ctrl+Z)">Undo</button><button class="btn" id="flowRedo" type="button" disabled title="Redo workflow edit (Ctrl+Shift+Z)">Redo</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
+<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="validateFlow" type="button" title="Check workflow for missing connections and settings">Validate</button><button class="btn" id="flowUndo" type="button" disabled title="Undo workflow edit (Ctrl+Z)">Undo</button><button class="btn" id="flowRedo" type="button" disabled title="Redo workflow edit (Ctrl+Shift+Z)">Redo</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
 <div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
 <div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange · Connect outputs to inputs <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
 <div class="canvas-nav" aria-label="Canvas navigation">
@@ -400,6 +408,7 @@ input[type=file]{display:none}
 </div>
 </main>
 <aside class="right">
+<section id="flowValidation" class="flow-validation" hidden aria-live="polite"></section>
 <div class="panel-header" id="inspectorTitle">Workflow settings</div>
 <div class="panel-body" id="inspector"></div>
 <div class="console"><div class="panel-header">Execution log</div><pre id="console" aria-live="polite">No executions yet.</pre></div>
@@ -418,6 +427,7 @@ input[type=file]{display:none}
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-connections.js"></script>
 <script src="/js/flow-history.js"></script>
+<script src="/js/flow-diagnostics.js"></script>
 <script>
 (function(){
 'use strict';
@@ -553,7 +563,54 @@ function updateHistoryControls(){
  $('flowUndo').disabled=!editHistory.canUndo;
  $('flowRedo').disabled=!editHistory.canRedo;
 }
+function clearValidation(){
+ $('flowValidation').hidden=true;
+ $('flowValidation').replaceChildren();
+ document.querySelectorAll('#nodes .node.validation-error').forEach(el=>el.classList.remove('validation-error'));
+}
+function validateCurrent({focus=false}={}){
+ const report=MoreFlowDiagnostics.inspect(flow,MoreFlowEngine);
+ const panel=$('flowValidation');
+ panel.replaceChildren();
+ panel.hidden=false;
+ const heading=document.createElement('h3');
+ heading.textContent=report.ready?'Workflow checks completed':'Workflow needs attention';
+ panel.appendChild(heading);
+ const summary=document.createElement('p');
+ const errors=report.issues.filter(item=>item.level==='error').length;
+ const warnings=report.issues.length-errors;
+ summary.textContent=errors+' errors · '+warnings+' warnings';
+ panel.appendChild(summary);
+ for(const issue of report.issues){
+   const item=document.createElement('button');
+   item.type='button';
+   item.dataset.level=issue.level;
+   item.textContent=issue.message+(issue.nodeId?' ('+(node(issue.nodeId)?.label||issue.nodeId)+')':'');
+   item.addEventListener('click',()=>{
+     if(issue.nodeId){select(issue.nodeId);
+       const el=[...document.querySelectorAll('#nodes .node')].find(x=>x.dataset.nodeId===issue.nodeId);
+       el?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+     }
+   });
+   panel.appendChild(item);
+ }
+ if(!report.issues.length){
+   const good=document.createElement('p');
+   good.textContent='No structural or configuration issues detected.';
+   panel.appendChild(good);
+ }
+ document.querySelectorAll('#nodes .node').forEach(el=>{
+   el.classList.toggle('validation-error',report.issues.some(issue=>issue.level==='error'&&issue.nodeId===el.dataset.nodeId));
+ });
+ if(focus&&errors){
+   const first=report.issues.find(issue=>issue.level==='error'&&issue.nodeId);
+   if(first)select(first.nodeId);
+ }
+ return report;
+}
+$('validateFlow').addEventListener('click',()=>validateCurrent({focus:true}));
 function mark(){
+ clearValidation();
  editHistory.record(flow);
  updateHistoryControls();
  clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
@@ -563,6 +620,7 @@ function restoreEdit(snapshot){
  if(!snapshot)return;
  cancelCanvasConnection();
  flow=snapshot;
+ clearValidation();
  selected=node(selected)?.id||null;
  $('flowName').value=flow.name||'Untitled workflow';
  updateHistoryControls();
@@ -972,7 +1030,7 @@ $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history
 $('runFlow').onclick=async()=>{const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.error?' · '+e.error:''));$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);for(const msg of result.logs)lines.push('LOG: '+msg);lines.push('Output: '+JSON.stringify(result.data,null,2));$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:result.events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
   getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
-  loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
+  loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
   saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty},
   // Run-history trace is metadata-only. The current canvas may not match the
