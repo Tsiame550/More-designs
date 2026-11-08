@@ -54,11 +54,24 @@ async function preferences(userId,automationId){
 }
 async function setPreferences(userId,automationId,emailEnabled){
   if(!await owner(userId,automationId))return null;
-  await db.run(`INSERT INTO flow_alert_preferences(automation_id,user_id,email_enabled)
-    VALUES (?,?,?) ON CONFLICT(automation_id) DO UPDATE
-      SET email_enabled=EXCLUDED.email_enabled,updated_at=NOW()
-      WHERE flow_alert_preferences.user_id=EXCLUDED.user_id`,
-    [automationId,userId,emailEnabled]);
+  if(emailEnabled && !process.env.SMTP_HOST){
+    throw Object.assign(new Error('Email alerts require SMTP configuration'),{status:400});
+  }
+  await db.transaction(async tx=>{
+    await tx.get('SELECT id FROM flow_automations WHERE id=? FOR UPDATE',[automationId]);
+    await tx.run(`INSERT INTO flow_alert_preferences(automation_id,user_id,email_enabled)
+      VALUES (?,?,?) ON CONFLICT(automation_id) DO UPDATE
+        SET email_enabled=EXCLUDED.email_enabled,updated_at=NOW()
+        WHERE flow_alert_preferences.user_id=EXCLUDED.user_id`,
+      [automationId,userId,emailEnabled]);
+    if(!emailEnabled){
+      // Disabling delivery cancels pending, unsent messages. Re-enabling later
+      // should not mail old incidents that arose during the disabled period.
+      await tx.run(`UPDATE flow_alert_history SET email_status='disabled'
+        WHERE automation_id=? AND user_id=? AND email_status='pending'`,
+        [automationId,userId]);
+    }
+  });
   return preferences(userId,automationId);
 }
 async function history(userId,automationId){
