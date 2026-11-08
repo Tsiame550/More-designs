@@ -4,6 +4,7 @@ const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
 const workerHealth=require('../lib/flowWorkerHealth');
 const flowMetrics=require('../lib/flowMetrics');
+const flowAlerts=require('../lib/flowAlerts');
 const apiCredentials=require('../lib/flowApiCredentials');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
@@ -60,6 +61,15 @@ router.put('/:id',async(req,res)=>{
   }catch(err){res.status(400).json({error:err.message});}
 });
 // Aggregated metrics exclude raw job inputs, outputs and error strings.
+// Operational alerts are read-only and always scoped to the signed-in owner.
+router.get('/:id/alerts',async(req,res)=>{
+  try {
+    const data=await flowAlerts.alerts(req.user.id,req.params.id);
+    return data?res.json(data):res.status(404).json({error:'Automation not found'});
+  }catch(err){
+    return res.status(500).json({error:'Unable to load automation alerts'});
+  }
+});
 router.get('/:id/metrics',async(req,res)=>{
   try {
     const data=await flowMetrics.metrics(req.user.id,req.params.id,req.query.days || 7);
