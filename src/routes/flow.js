@@ -11,9 +11,11 @@ router.post('/hooks/:id/:secret',async(req,res)=>{
     const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND trigger_kind=? AND enabled=TRUE',[req.params.id,'webhook']);
     if(!flow.webhookMatches(row,req.params.secret)) return res.status(404).json({error:'Webhook not found'});
     if(!req.body || typeof req.body!=='object' || Array.isArray(req.body)) return res.status(400).json({error:'JSON object required'});
-    const job=await flow.enqueueRun(row,req.body);
-    return res.status(202).json({job_id:job.id});
-  } catch(err){ return res.status(500).json({error:'Webhook could not be queued'}); }
+    const delivery=await flow.enqueueWebhook(
+      row,req.body,req.get('Idempotency-Key') || null
+    );
+    return res.status(202).json(delivery);
+  } catch(err){ return res.status(err.status===400?400:500).json({error:err.status===400?err.message:'Webhook could not be queued'}); }
 });
 router.use(requireAuth);
 // Manage named encrypted API connections. Never return the credential value.
