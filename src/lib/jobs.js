@@ -7,6 +7,7 @@
 
 const { v4: uuidv4 } = require('uuid');
 const db = require('./db');
+const flowSafeErrors = require('./flowSafeErrors');
 
 const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
 
@@ -144,7 +145,9 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, tr
   if (!job) return null;
 
   const ts = nowIso();
-  const msg = String(errorMessage || 'Job failed').slice(0, 2000);
+  // Flow errors may include provider responses; keep raw messages out of jobs.
+  const msg = job.type === 'flow.run' ? flowSafeErrors.genericError(errorMessage)
+    : String(errorMessage || 'Job failed').slice(0, 2000);
   const canRetry = retry && Number(job.attempts) < Number(job.max_attempts);
 
   if (canRetry) {
@@ -158,8 +161,10 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, tr
     // Store a bounded, payload-free diagnostic trace on terminal failures.
     // Do not persist snapshots or raw workflow input from error objects.
     const safeTrace = trace && typeof trace === 'object'
-      ? JSON.stringify({status:'failed',events:Array.isArray(trace.events)
-          ? trace.events.slice(0,300) : []}) : null;
+      ? JSON.stringify(job.type === 'flow.run'
+        ? flowSafeErrors.safeTrace(trace)
+        : {status:'failed',events:Array.isArray(trace.events)?trace.events.slice(0,300):[]})
+      : null;
     await db.run(
       `UPDATE jobs SET status = 'failed', error = ?, result = ?,
          locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?
