@@ -5,6 +5,7 @@ const { v4: uuid } = require('uuid');
 const db = require('./db');
 const engine = require('../../js/flow-engine');
 const debugView = require('../../js/flow-debug-view');
+const safeErrors = require('./flowSafeErrors');
 const jobs = require('./jobs');
 const { httpAction } = require('./flowHttpAction');
 const flowSlack = require('./flowSlack');
@@ -216,16 +217,10 @@ async function execute(job) {
       flowNotion.createPage(row.user_id,node,data,interpolate)
   });
   if (result.status !== 'success') {
-    const error = new Error(result.error || 'Flow execution failed');
+    const error = new Error(safeErrors.genericError(result.error));
     // Persist only step metadata on failure. Snapshots and workflow inputs can
     // contain tokens or private values and must not appear in error diagnostics.
-    error.flowTrace = {
-      status: 'failed',
-      events: result.events.map(({nodeId,type,status,at,branch,error:message}) => ({
-        nodeId, type, status, at, ...(branch ? {branch} : {}),
-        ...(message ? {error: String(message).slice(0,500)} : {})
-      })).slice(0,300)
-    };
+    error.flowTrace = safeErrors.safeTrace(result);
     throw error;
   }
   // Persist shape-only diagnostics. Runtime data is needed during execution
