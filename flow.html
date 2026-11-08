@@ -79,6 +79,12 @@ svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:no
 .field input,.field select,.field textarea{display:block;width:100%;border:1px solid #e5e8eb;border-radius:6px;background:#fafafa;padding:10px 11px;outline:0;font-size:11px;color:#333b44}
 .field textarea{min-height:82px;resize:vertical;font-family:ui-monospace,Consolas,monospace;line-height:1.6}
 .field input:focus,.field textarea:focus,.field select:focus{border-color:#87939f;background:#fff}
+.flow-variable-picker{margin:5px 0 11px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.flow-variable-picker label{font-size:10px;color:#77838d}
+.flow-variable-picker select{max-width:185px;width:auto;padding:5px 6px;font-size:10px;border:1px solid #dde3e7;background:#fff;border-radius:4px}
+.flow-variable-picker button{padding:5px 8px;font-size:10px;background:#f3f5f6;border:1px solid #e2e6e9;border-radius:4px;color:#33444e}
+.flow-variable-picker button:hover{background:#e6ecef}
+
 .muted{font-size:11px;line-height:1.7;color:#939ba3}
 .actions{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.actions .btn{background:#f3f4f5;color:#4a535d}.actions .btn:hover{background:#e9ebed}
 .actions .btn.primary{background:#292c31;color:white}
@@ -428,6 +434,7 @@ input[type=file]{display:none}
 <script src="/js/flow-connections.js"></script>
 <script src="/js/flow-history.js"></script>
 <script src="/js/flow-diagnostics.js"></script>
+<script src="/js/flow-variables.js"></script>
 <script>
 (function(){
 'use strict';
@@ -922,6 +929,50 @@ const edges=flow.edges.filter(e=>e.from===n.id);
 if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connections</p>'+edges.map((e,i)=>'<div class="actions"><span>'+escapeHTML(e.branch||'Next')+' → '+escapeHTML(node(e.to)?.label||node(e.to)?.type||e.to)+'</span><button class="btn" data-remove="'+i+'">Remove</button></div>').join('');
 }
 $('inspector').innerHTML=html;
+// Suggested values come only from trigger fields and upstream action outputs.
+// Insert variables at the caret without overwriting existing text.
+if(n){
+ const templatable=new Set(['value','message','title','body','fields','headers','url']);
+ let input={};
+ try{
+   const parsed=JSON.parse(window.flowInput||'{}');
+   if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))input=parsed;
+ }catch(_){}
+ const variables=MoreFlowVariables.suggestions(flow,n.id,input);
+ if(variables.length){
+   $('inspector').querySelectorAll('[data-prop]').forEach(fieldEl=>{
+     if(!templatable.has(fieldEl.dataset.prop)||fieldEl.tagName==='SELECT')return;
+     const wrap=document.createElement('div');
+     wrap.className='flow-variable-picker';
+     const labelEl=document.createElement('label');
+     labelEl.textContent='Insert variable';
+     const chooser=document.createElement('select');
+     chooser.setAttribute('aria-label','Variable for '+fieldEl.dataset.prop);
+     for(const item of variables){
+       const option=document.createElement('option');
+       option.value=item.path;
+       option.textContent=item.path+' · '+item.source;
+       chooser.appendChild(option);
+     }
+     const insertButton=document.createElement('button');
+     insertButton.type='button';
+     insertButton.textContent='Insert';
+     insertButton.addEventListener('click',()=>{
+       const start=fieldEl.selectionStart??fieldEl.value.length;
+       const end=fieldEl.selectionEnd??start;
+       const variable='{{'+chooser.value+'}}';
+       fieldEl.value=MoreFlowVariables.insert(fieldEl.value,variable,start,end);
+       fieldEl.dispatchEvent(new Event('input',{bubbles:true}));
+       fieldEl.focus();
+       fieldEl.setSelectionRange(start+variable.length,start+variable.length);
+     });
+     wrap.appendChild(labelEl);
+     wrap.appendChild(chooser);
+     wrap.appendChild(insertButton);
+     fieldEl.parentElement?.appendChild(wrap);
+   });
+ }
+}
 $('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(!n){if(el.dataset.prop==='input')window.flowInput=el.value;return}const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
 $('connect')?.addEventListener('click',()=>{
  const target=$('target').value;
