@@ -503,7 +503,7 @@
           const stepLabel = (index + 1) + '. ' + String(event.nodeId || 'Unknown node') +
             ' · ' + String(event.status || 'unknown') +
             (event.branch ? ' (' + event.branch + ')' : '') +
-            (event.error ? ' · ' + event.error : '');
+            (event.status === 'error' ? ' · Step failed' : '');
           item.textContent = stepLabel;
           item.addEventListener('click', () => {
             window.moreFlowEditor?.showCloudTrace(result.events, event.nodeId);
@@ -515,14 +515,16 @@
         target.appendChild(list);
         window.moreFlowEditor?.showCloudTrace(result.events);
       }
-      if (Array.isArray(result.logs) && result.logs.length) {
-        target.appendChild(node('h4', '', 'Workflow logs'));
-        target.appendChild(node('pre', '', result.logs.join('\n')));
+      // Only field shapes from the new server summary are displayed. Earlier
+      // run records may contain legacy raw data/logs; never render those here.
+      if (Array.isArray(result.fields) && result.fields.length) {
+        target.appendChild(node('h4', '', 'Output fields (values hidden)'));
+        const keys = result.fields.filter(item=>item && typeof item.field==='string')
+          .map(item=>item.field+' · '+(item.type||'unknown')).join('\n');
+        target.appendChild(node('pre', '', keys));
       }
-      if (result.data != null) {
-        target.appendChild(node('h4', '', 'Final workflow output'));
-        target.appendChild(node('pre', '', JSON.stringify(result.data, null, 2)));
-      }
+      target.appendChild(node('p','trace-note',
+        'Only field names, types and step status are shown. Private values are hidden.'));
     } else if (!run.error) {
       target.appendChild(node('p', 'muted', 'No execution output available for this run yet.'));
     }
