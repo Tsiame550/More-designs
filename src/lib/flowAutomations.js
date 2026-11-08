@@ -156,7 +156,7 @@ async function retryFailed(automationId, userId, runId) {
   );
   if (!row) return {status:404,error:'Automation not found'};
   const original = await db.get(
-    "SELECT id,status,payload,finished_at FROM jobs WHERE id=? AND user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?",
+    "SELECT id,status,finished_at FROM jobs WHERE id=? AND user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?",
     [runId,userId,automationId]
   );
   if (!original) return {status:404,error:'Execution not found'};
@@ -169,7 +169,19 @@ async function retryFailed(automationId, userId, runId) {
       ? 'The failed-run retry window has expired.'
       : 'This failed run has no verifiable completion time and cannot be retried.'
   };
-  const payload = typeof original.payload === 'string' ? JSON.parse(original.payload) : original.payload;
+  // Only authorized, still-failed runs within their retry window may fetch
+  // the retained original input. Keep the expiry check ahead of this read.
+  const stored = await db.get(
+    "SELECT payload FROM jobs WHERE id=? AND user_id=? AND status='failed' AND type='flow.run' AND payload::jsonb->>'automationId'=?",
+    [runId,userId,automationId]
+  );
+  if (!stored) return {status:409,error:'Execution is no longer retryable'};
+  let payload;
+  try {
+    payload = typeof stored.payload === 'string' ? JSON.parse(stored.payload) : stored.payload;
+  } catch (_) {
+    return {status:422,error:'Original run input is not available'};
+  }
   if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
     return {status:422,error:'Original run input is not available'};
   }
