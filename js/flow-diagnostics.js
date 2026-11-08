@@ -11,7 +11,7 @@
   const outputKey=/^[A-Za-z_]\w*$/;
   const reserved=new Set(['__proto__','prototype','constructor']);
   const safeKey=value=>outputKey.test(String(value||'').trim())&&!reserved.has(String(value||'').trim());
-  function inspect(flow,engine){
+  function inspect(flow,engine,context={}){
     const issues=[];
     const add=(level,code,message,nodeId)=>issues.push({level,code,message,nodeId:nodeId||null});
     if(!flow||!Array.isArray(flow.nodes)||!Array.isArray(flow.edges)){
@@ -81,6 +81,13 @@
           notion_page:'notion_page',slack_message:'slack_result'}[node.type];
         if(!safeKey(config.output||fallback))
           add('error','output_field','Output field must be a valid identifier.',node.id);
+      }
+    }
+    // Variable uncertainty is advisory: real webhook/scheduled inputs can
+    // differ from the editor's illustrative trigger JSON.
+    if(context.variableChecks&&typeof context.variableChecks.inspect==='function'){
+      for(const issue of context.variableChecks.inspect(flow,context.input)){
+        issues.push(issue);
       }
     }
     return {ready:!issues.some(issue=>issue.level==='error'),issues};
