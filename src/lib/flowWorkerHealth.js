@@ -3,6 +3,7 @@
 // A stale running job is never automatically replayed: doing so could duplicate
 // outbound API requests or Slack messages.
 const db = require('./db');
+const admission = require('./flowAdmission');
 const HEARTBEAT_STALE_MS = 45000;
 const JOB_STALE_MS = 5*60*1000;
 
@@ -49,7 +50,19 @@ async function health(userId, automationId) {
     FROM jobs WHERE user_id=? AND type='flow.run'
     AND payload::jsonb->>'automationId'=?`,
     [Date.now()-JOB_STALE_MS,userId,automationId]);
+  // Counters are scoped to the authenticated user's automation. Never expose
+  // global throughput or another user's workload through this endpoint.
+  const rate = await db.get(`SELECT requests FROM flow_webhook_rate
+    WHERE automation_id=? AND minute_bucket=?`,
+    [automationId,Math.floor(Date.now()/60000)]);
+  const pending = Number(stats?.queued || 0) + Number(stats?.running || 0);
   return {
+    limits: {
+      pending,queue_max:admission.QUEUE_LIMIT,
+      webhook_current_minute:Number(rate?.requests || 0),
+      webhook_max_per_minute:admission.WEBHOOKS_PER_MINUTE,
+      saturated:pending >= admission.QUEUE_LIMIT
+    },
     worker:{status:online?'online':'offline',last_seen:heartbeat?.updated_at||null,
       concurrency:online?Number(heartbeat.concurrency):0},
     queue:{queued:Number(stats?.queued||0),running:Number(stats?.running||0),
