@@ -88,7 +88,7 @@ async function run({connectionString=process.env.DATABASE_URL,
       [orphanId,user,JSON.stringify({automationId:orphanAutomation,input:{}}),Date.now(),now,oldLock]);
     // The other synthetic running job has an equally old lock but an
     // up-to-date heartbeat, and therefore must remain running.
-    await client.query('UPDATE jobs SET locked_at_ms=$2 WHERE id=$1',[b,oldLock]);
+    await client.query("UPDATE jobs SET locked_by='flow-smoke',locked_at_ms=$2 WHERE id=$1",[b,oldLock]);
     await client.query(`INSERT INTO flow_worker_heartbeats
       (worker_id,updated_at,stopped,concurrency)
       VALUES ('flow-smoke',NOW(),FALSE,1)`);
