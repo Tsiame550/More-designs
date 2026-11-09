@@ -7,11 +7,19 @@ const Module=require('node:module');
 const source=fs.readFileSync(path.join(__dirname,'test-flow-db-smoke.js'),'utf8');
 const original=Module._load;
 const calls=[];
-let released=false,ended=false,dupJobs=0,retryJobs=0,recovered=0,alertCount=0,alertResolved=false;
+let released=false,ended=false,dupJobs=0,retryJobs=0,recovered=0,ownerQueries=0,alertCount=0,alertResolved=false;
 class FakePool {
   async connect(){return {
     async query(sql){
       calls.push(sql);
+      if(sql.includes('SELECT id FROM flow_automations WHERE id=$1 AND user_id=$2'))
+        return {rowCount:++ownerQueries===1?0:1};
+      if(sql.includes('SELECT id FROM jobs WHERE user_id=$1 AND type='))
+        return {rowCount:0};
+      if(sql.includes('SELECT id FROM jobs WHERE id=$1 AND user_id=$2'))
+        return {rowCount:0};
+      if(sql.includes('SELECT id FROM flow_api_credentials WHERE user_id=$1'))
+        return {rowCount:0};
       if(sql.includes('UPDATE jobs AS j SET status=\'failed\'')){
         recovered++;
         return {rowCount:recovered===1?1:0};
@@ -61,6 +69,7 @@ finally{Module._load=original;}
   assert.ok(calls.includes('ROLLBACK TO SAVEPOINT duplicate_retry'));
   assert.equal(retryJobs,2);
   assert.equal(recovered,2);
+  assert.equal(ownerQueries,2);
   assert.ok(calls.some(sql=>sql.includes('flow_worker_heartbeats')));
   assert.ok(calls.some(sql=>sql.includes('NOT EXISTS (')));
   assert.equal(calls.at(-1),'ROLLBACK');
