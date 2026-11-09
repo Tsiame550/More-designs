@@ -31,6 +31,9 @@ class FakePool {
         const e=Error('Expected constraint');e.code='23505';throw e;
       }
       if(sql.includes('INSERT INTO jobs')){
+        // The cross-account fixture inserts a synthetic failed run. It is
+        // not one of the queued webhook jobs used for deduplication checks.
+        if(sql.includes("VALUES ($1,'flow.run','failed'"))return {rowCount:1};
         if(sql.includes("VALUES ($1,'flow.run','succeeded'")){
           ++retryJobs;
           if(retryJobs===2){const e=Error('Duplicate retry');e.code='23505';throw e;}
@@ -68,6 +71,7 @@ finally{Module._load=original;}
   assert.ok(calls.includes('SAVEPOINT duplicate_retry'));
   assert.ok(calls.includes('ROLLBACK TO SAVEPOINT duplicate_retry'));
   assert.equal(retryJobs,2);
+  assert.equal(dupJobs,3,'Only queued webhook jobs count toward duplicate assertions');
   assert.equal(recovered,2);
   assert.equal(ownerQueries,2);
   assert.ok(calls.some(sql=>sql.includes('flow_worker_heartbeats')));
