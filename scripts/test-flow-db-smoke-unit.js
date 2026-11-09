@@ -75,6 +75,16 @@ finally{Module._load=original;}
   assert.equal(calls.at(-1),'ROLLBACK');
   assert.ok(released&&ended);
   assert.ok(source.includes('no synthetic records committed.'));
+  const route=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');
+  const automations=fs.readFileSync(path.join(__dirname,'../src/lib/flowAutomations.js'),'utf8');
+  const credentials=fs.readFileSync(path.join(__dirname,'../src/lib/flowApiCredentials.js'),'utf8');
+  assert.match(route,/router\.use\(requireAuth\)/);
+  assert.match(route,/SELECT id FROM flow_automations WHERE id=\? AND user_id=\?/);
+  assert.match(route,/WHERE user_id=\? AND type='flow\.run' AND payload::jsonb->>'automationId'=\?/);
+  assert.match(route,/flow\.retryFailed\(req\.params\.id,req\.user\.id,req\.params\.runId\)/);
+  assert.match(automations,/SELECT id,status,finished_at FROM jobs WHERE id=\? AND user_id=\?/);
+  assert.match(credentials,/DELETE FROM flow_api_credentials[\s\S]*WHERE id=\? AND user_id=\?/);
+  assert.match(credentials,/SELECT hostname,token_ciphertext FROM flow_api_credentials[\s\S]*WHERE user_id=\? AND id=\?/);
   const notifications=fs.readFileSync(path.join(__dirname,'../src/lib/flowAlertNotifications.js'),'utf8');
   const preflight=fs.readFileSync(path.join(__dirname,'check-flow-beta.js'),'utf8');
   assert.match(notifications,/email_started_at=NOW\(\)/);
