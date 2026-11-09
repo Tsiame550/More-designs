@@ -245,14 +245,24 @@
       status('Copy the selected URL and keep it secret. It will not be shown again.');
     }
   });
+  function jobTimestamp(value) {
+    if (!value) return NaN;
+    // Legacy jobs use "YYYY-MM-DD HH:mm:ss.sss" for UTC with no suffix.
+    // Parsing these as browser-local time shifts durations by the UTC offset.
+    if (typeof value === 'string' &&
+        /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/.test(value)) {
+      return Date.parse(value.replace(' ', 'T') + 'Z');
+    }
+    return Date.parse(value);
+  }
   function displayDate(value) {
     if (!value) return '—';
-    const timestamp = Date.parse(value);
+    const timestamp = jobTimestamp(value);
     return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : String(value);
   }
   function durationMs(run) {
     if (!run.finished_at || !run.created_at) return null;
-    const ms = Date.parse(run.finished_at) - Date.parse(run.created_at);
+    const ms = jobTimestamp(run.finished_at) - jobTimestamp(run.created_at);
     return Number.isFinite(ms) && ms >= 0 ? ms : null;
   }
   function formatDuration(ms) {
