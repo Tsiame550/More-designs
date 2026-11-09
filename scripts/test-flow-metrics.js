@@ -71,10 +71,22 @@ async function main(){
     }
   }
   const durationSql=requests.find(item=>item.sql.includes('avg_elapsed_ms'))?.sql;
-  assert.match(durationSql,/NULLIF\(finished_at,''\)::timestamptz/);
+  assert.match(durationSql,/NULLIF\(finished_at,''\)::timestamp AT TIME ZONE 'UTC'/);
+  assert.match(durationSql,/created_at::timestamp AT TIME ZONE 'UTC'/);
   assert.match(durationSql,/created_at::timestamptz/);
   const dailySql=requests.find(item=>item.sql.includes('TO_CHAR'))?.sql;
   assert.match(dailySql,/DATE_TRUNC\('day', created_at::timestamptz/);
+  // Browser must interpret timestamp strings without a zone as UTC.
+  const cloudSource=read('js/flow-cloud.js');
+  assert.match(cloudSource,/function jobTimestamp\(value\)/);
+  assert.match(cloudSource,/jobTimestamp\(run.finished_at\) - jobTimestamp\(run.created_at\)/);
+  const helper=cloudSource.slice(cloudSource.indexOf('function jobTimestamp('),
+    cloudSource.indexOf('function displayDate('));
+  const parseJob=new Function(helper+'; return jobTimestamp;')();
+  const start='2026-11-09T18:10:39.000Z';
+  const finish='2026-11-09 18:10:39.069';
+  assert.equal(parseJob(finish)-parseJob(start),69);
+  assert.ok(Number.isNaN(parseJob(null)));
   requests.length=0; owner=false;
   assert.equal(await metrics.metrics('user-two','flow-one',7),null);
   assert.equal(requests.length,1,'Missing ownership must stop all further queries');
