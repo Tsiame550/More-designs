@@ -47,6 +47,9 @@ const external=base();
 external.nodes[1]={id:'set',type:'http',config:{
  url:'https://api.example.com',output:'api_response',body:'{"name":"{{name}}"}'
 }};
+// The original Set step produced "customer"; after replacing it with HTTP,
+ // the condition must inspect an output that still exists.
+external.nodes[2].config.field='api_response';
 external.nodes[3].config.message='{{api_response.items}}';
 assert.deepEqual(checks.inspect(external,{name:'A'}),[],
  'Provider object nested properties are not inferred without a schema');
