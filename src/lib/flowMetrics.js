@@ -27,23 +27,23 @@ async function metrics(userId, automationId, rawDays=7) {
       COUNT(*) FILTER (WHERE status='failed')::int AS failed,
       COUNT(*) FILTER (WHERE status='queued')::int AS queued,
       COUNT(*) FILTER (WHERE status='running')::int AS running,
-      ROUND(AVG(EXTRACT(EPOCH FROM (finished_at-created_at))*1000)
+      ROUND(AVG(EXTRACT(EPOCH FROM (NULLIF(finished_at,'')::timestamptz - created_at::timestamptz))*1000)
         FILTER (WHERE status IN ('succeeded','failed')
           AND finished_at IS NOT NULL))::bigint AS avg_elapsed_ms
     FROM jobs WHERE user_id=? AND type='flow.run'
       AND payload::jsonb->>'automationId'=?
-      AND created_at >= NOW() - (? * INTERVAL '1 day')`,params);
+      AND created_at::timestamptz >= NOW() - (? * INTERVAL '1 day')`,params);
 
   // Group in UTC so day boundaries are stable, regardless of server locale.
   const rows=await db.all(`
-    SELECT TO_CHAR(DATE_TRUNC('day', created_at AT TIME ZONE 'UTC'),'YYYY-MM-DD') AS day,
+    SELECT TO_CHAR(DATE_TRUNC('day', created_at::timestamptz AT TIME ZONE 'UTC'),'YYYY-MM-DD') AS day,
       COUNT(*)::int AS total,
       COUNT(*) FILTER (WHERE status='succeeded')::int AS succeeded,
       COUNT(*) FILTER (WHERE status='failed')::int AS failed
     FROM jobs WHERE user_id=? AND type='flow.run'
       AND payload::jsonb->>'automationId'=?
-      AND created_at >= NOW() - (? * INTERVAL '1 day')
-    GROUP BY DATE_TRUNC('day',created_at AT TIME ZONE 'UTC')
+      AND created_at::timestamptz >= NOW() - (? * INTERVAL '1 day')
+    GROUP BY DATE_TRUNC('day',created_at::timestamptz AT TIME ZONE 'UTC')
     ORDER BY day ASC`,params);
 
   // Summarize errors into broad categories; provider error strings may
@@ -58,7 +58,7 @@ async function metrics(userId, automationId, rawDays=7) {
     END AS category, COUNT(*)::int AS count
     FROM jobs WHERE user_id=? AND type='flow.run'
       AND payload::jsonb->>'automationId'=?
-      AND created_at >= NOW() - (? * INTERVAL '1 day') AND status='failed'
+      AND created_at::timestamptz >= NOW() - (? * INTERVAL '1 day') AND status='failed'
     GROUP BY category ORDER BY count DESC, category ASC`,params);
 
   const succeeded=Number(summary?.succeeded||0), failed=Number(summary?.failed||0);
