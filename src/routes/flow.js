@@ -111,7 +111,8 @@ router.get('/:id/runs',async(req,res)=>{
   try {
     const owned=await db.get('SELECT id FROM flow_automations WHERE id=? AND user_id=?',[req.params.id,req.user.id]);
     if(!owned)return res.status(404).json({error:'Automation not found'});
-    const rows=await db.all(`SELECT id,status,error,result,created_at,finished_at FROM jobs
+    const rows=await db.all(`SELECT id,status,error,result,created_at,finished_at,
+      payload::jsonb->>'retryOf' AS retry_of FROM jobs
       WHERE user_id=? AND type='flow.run' AND payload::jsonb->>'automationId'=?
       ORDER BY created_at DESC LIMIT 100`,[req.user.id,req.params.id]);
     // Project legacy records through an allowlist. Older successful runs
@@ -120,6 +121,11 @@ router.get('/:id/runs',async(req,res)=>{
       let raw=null;
       try{raw=r.result?(typeof r.result==='string'?JSON.parse(r.result):r.result):null;}catch(_){}
       return {id:r.id,status:r.status,
+        // Only the server-created source job identifier is public metadata.
+        // Never return payload or arbitrary retry fields from legacy jobs.
+        retry_of:typeof r.retry_of==='string' &&
+          /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(r.retry_of)
+          ? r.retry_of : null,
         error:r.error?flowSafeErrors.genericError(r.error):null,
         result:flowSafeErrors.safeRunResult(raw),
         created_at:r.created_at,finished_at:r.finished_at};
