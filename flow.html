@@ -643,6 +643,9 @@ function mark(){
  editHistory.record(flow);
  updateHistoryControls();
  clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
+ // Keep a recoverable local draft without publishing to cloud.
+ try { localStorage.setItem(store,JSON.stringify(flow)); }
+ catch (_) { $('statusLabel').textContent='Unsaved changes (browser backup unavailable)'; }
  window.dispatchEvent(new Event('more-flow-changed'));
 }
 function restoreEdit(snapshot){
@@ -654,6 +657,9 @@ function restoreEdit(snapshot){
  $('flowName').value=flow.name||'Untitled workflow';
  updateHistoryControls();
  clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
+ // Keep a recoverable local draft without publishing to cloud.
+ try { localStorage.setItem(store,JSON.stringify(flow)); }
+ catch (_) { $('statusLabel').textContent='Unsaved changes (browser backup unavailable)'; }
  draw();
  window.dispatchEvent(new Event('more-flow-changed'));
 }
