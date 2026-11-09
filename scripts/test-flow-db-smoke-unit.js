@@ -7,11 +7,17 @@ const Module=require('node:module');
 const source=fs.readFileSync(path.join(__dirname,'test-flow-db-smoke.js'),'utf8');
 const original=Module._load;
 const calls=[];
-let released=false,ended=false,dupJobs=0,retryJobs=0,alertCount=0,alertResolved=false;
+let released=false,ended=false,dupJobs=0,retryJobs=0,recovered=0,alertCount=0,alertResolved=false;
 class FakePool {
   async connect(){return {
     async query(sql){
       calls.push(sql);
+      if(sql.includes('UPDATE jobs AS j SET status=\'failed\'')){
+        recovered++;
+        return {rowCount:recovered===1?1:0};
+      }
+      if(sql.includes('SELECT status,locked_by FROM jobs'))return {rows:[{status:'failed',locked_by:null}]};
+      if(sql.includes('SELECT status FROM jobs WHERE id='))return {rows:[{status:'running'}]};
       if(sql.includes("UPDATE jobs SET status='running' WHERE id=$1")&&
          calls.includes('SAVEPOINT duplicate_claim')&&!calls.includes('ROLLBACK TO SAVEPOINT duplicate_claim')){
         const e=Error('Expected constraint');e.code='23505';throw e;
@@ -54,6 +60,9 @@ finally{Module._load=original;}
   assert.ok(calls.includes('SAVEPOINT duplicate_retry'));
   assert.ok(calls.includes('ROLLBACK TO SAVEPOINT duplicate_retry'));
   assert.equal(retryJobs,2);
+  assert.equal(recovered,2);
+  assert.ok(calls.some(sql=>sql.includes('flow_worker_heartbeats')));
+  assert.ok(calls.some(sql=>sql.includes('NOT EXISTS (')));
   assert.equal(calls.at(-1),'ROLLBACK');
   assert.ok(released&&ended);
   assert.ok(source.includes('no synthetic records committed.'));
