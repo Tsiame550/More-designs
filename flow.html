@@ -1122,48 +1122,6 @@ window.addEventListener('more-flow-credentials-changed',()=>{
 window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
 })();
 </script>
-<script src="/js/flow-cloud.js"></script>
-<script src="/js/flow-api-credentials.js"></script>
-<script src="/js/flow-integrations.js"></script>
-<script src="/js/flow-slack-ui.js"></script>
-<script>
-(function(){
-  'use strict';
-  const button=document.getElementById('accountButton');
-  const menu=document.getElementById('accountMenu');
-  const avatar=document.getElementById('profileAvatar');
-  function close(){menu.hidden=true;button.setAttribute('aria-expanded','false')}
-  button.addEventListener('click',function(e){e.stopPropagation();const open=menu.hidden;menu.hidden=!open;button.setAttribute('aria-expanded',String(open))});
-  document.addEventListener('click',function(e){if(!e.target.closest('.account-wrap'))close()});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
-  async function loadProfile(){
-    let token;try{token=localStorage.getItem('more_api_token')}catch(_){}
-    if(!token){document.getElementById('profileName').textContent='Not signed in';document.getElementById('profileEmail').textContent='Sign in to MORE to view account details';return}
-    try {
-      const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
-      const response=await fetch(new URL('/auth/me',base).href,{headers:{Authorization:'Bearer '+token}});
-      if(!response.ok)throw new Error('Session unavailable');
-      const payload=await response.json();
-      const user=payload.user;
-      if(!user||typeof user!=='object')throw new Error('Missing account');
-      const name=String(user.name||user.email||'Account');
-      document.getElementById('profileName').textContent=name;
-      document.getElementById('profileEmail').textContent=String(user.email||'');
-      avatar.textContent=name[0].toUpperCase();
-      if(typeof user.avatar_url==='string'&&user.avatar_url){
-        const img=document.createElement('img');
-        img.alt='';
-        img.referrerPolicy='no-referrer';
-        img.addEventListener('error',()=>img.remove());
-        img.src=user.avatar_url;
-        avatar.appendChild(img);
-      }
-    }catch(_){document.getElementById('profileName').textContent='Account unavailable';document.getElementById('profileEmail').textContent='Open the dashboard to check your session'}
-  }
-  loadProfile();
-})();
-</script>
-
 <dialog id="runHistoryDialog" class="run-history-dialog" aria-labelledby="runHistoryTitle">
 <div class="run-history-shell">
   <div class="run-history-header">
@@ -1213,8 +1171,51 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
       <div id="historyDetail"><p class="muted">Select a run to inspect its result.</p></div>
     </section>
   </div>
-  <p class="history-footnote">Showing the latest 100 runs for the selected automation. Execution data may contain workflow inputs or outputs; do not share it publicly.</p>
+  <p class="history-footnote">Showing the latest 100 runs for the selected automation. Execution details show sanitized step metadata. Protect your account access and avoid sharing private run information.</p>
 </div>
 </dialog>
+<script src="/js/flow-cloud.js"></script>
+<script src="/js/flow-api-credentials.js"></script>
+<script src="/js/flow-integrations.js"></script>
+<script src="/js/flow-slack-ui.js"></script>
+<script>
+(function(){
+  'use strict';
+  const button=document.getElementById('accountButton');
+  const menu=document.getElementById('accountMenu');
+  const avatar=document.getElementById('profileAvatar');
+  function close(){menu.hidden=true;button.setAttribute('aria-expanded','false')}
+  button.addEventListener('click',function(e){e.stopPropagation();const open=menu.hidden;menu.hidden=!open;button.setAttribute('aria-expanded',String(open))});
+  document.addEventListener('click',function(e){if(!e.target.closest('.account-wrap'))close()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  async function loadProfile(){
+    let token;try{token=localStorage.getItem('more_api_token')}catch(_){}
+    if(!token){document.getElementById('profileName').textContent='Not signed in';document.getElementById('profileEmail').textContent='Sign in to MORE to view account details';return}
+    try {
+      const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
+      const response=await fetch(new URL('/auth/me',base).href,{headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)throw new Error('Session unavailable');
+      const payload=await response.json();
+      const user=payload.user;
+      if(!user||typeof user!=='object')throw new Error('Missing account');
+      const name=String(user.name||user.email||'Account');
+      document.getElementById('profileName').textContent=name;
+      document.getElementById('profileEmail').textContent=String(user.email||'');
+      avatar.textContent=name[0].toUpperCase();
+      if(typeof user.avatar_url==='string'&&user.avatar_url){
+        const img=document.createElement('img');
+        img.alt='';
+        img.referrerPolicy='no-referrer';
+        img.addEventListener('error',()=>img.remove());
+        img.src=user.avatar_url;
+        avatar.appendChild(img);
+      }
+    }catch(_){document.getElementById('profileName').textContent='Account unavailable';document.getElementById('profileEmail').textContent='Open the dashboard to check your session'}
+  }
+  loadProfile();
+})();
+</script>
+
+
 </body>
 </html>
