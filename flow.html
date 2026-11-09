@@ -156,6 +156,16 @@ input[type=file]{display:none}
 .run-section-heading .btn{padding:5px 7px;font-size:10px}
 .run-history-dialog{position:fixed;inset:4vh 4vw;margin:auto;width:min(1120px,92vw);height:min(760px,92vh);max-height:92vh;padding:0;border:1px solid #dde2e6;border-radius:10px;color:#29313a;background:#fff;box-shadow:0 25px 75px #11192233}
 .run-history-dialog::backdrop{background:#141b25a6}
+/* Run inspection stays visible without browser zoom. Monitoring is optional. */
+.operations-drawer{flex:0 1 auto;min-height:0;max-height:min(42vh,330px);overflow:auto;border-bottom:1px solid #e9ebee}
+.operations-drawer:not([open]){overflow:visible}
+.operations-drawer>summary{cursor:pointer;list-style:none;padding:11px 24px;color:#4b5660;font-size:11px;font-weight:650;display:flex;align-items:center;justify-content:space-between;background:#fafbfc}
+.operations-drawer>summary::-webkit-details-marker{display:none}
+.operations-drawer>summary span{font-size:10px;color:#87929d;font-weight:500}
+.operations-drawer>summary:focus-visible{outline:2px solid #4b5868;outline-offset:-2px}
+.run-history-body{min-height:180px}
+@media(max-width:760px){.run-history-dialog{inset:2vh 2vw;width:96vw;height:94vh}.run-history-header{padding:13px 16px}.operations-drawer>summary{padding:9px 14px}.run-metrics>div{padding:10px 12px}.run-history-body{grid-template-columns:minmax(130px,40%) minmax(0,1fr)}.history-detail{padding:12px}.history-detail dl{grid-template-columns:1fr;gap:5px}}
+
 .run-history-shell{display:flex;flex-direction:column;height:100%;min-height:0}
 .run-history-header{padding:21px 25px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #e8ebee}
 .run-history-eyebrow{font-size:9px;color:#87919c;letter-spacing:.11em;font-weight:750}
@@ -1128,6 +1138,9 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
     <div><div class="run-history-eyebrow">MORE FLOW / MONITORING</div><h2 id="runHistoryTitle">Execution history</h2><p id="historyWorkflowName">Select a saved automation</p></div>
     <div class="run-history-header-actions"><button type="button" class="btn" id="historyRefresh">Refresh</button><button type="button" class="btn" id="historyClose" aria-label="Close execution history">Close</button></div>
   </div>
+  <div class="run-metrics"><div><span>Recent runs listed</span><strong id="historyTotal">0</strong></div><div><span>Succeeded</span><strong id="historySuccess">0</strong></div><div><span>Failed</span><strong id="historyFailed">0</strong></div><div><span>Avg. finished time</span><strong id="historyDuration">—</strong></div></div>
+  <details id="operationsDrawer" class="operations-drawer">
+    <summary>Performance overview and operational alerts <span>Expand monitoring</span></summary>
   <section class="operations" aria-label="Automation operations overview">
     <div class="operations-toolbar">
       <strong>PERFORMANCE OVERVIEW</strong>
@@ -1161,7 +1174,7 @@ window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
       </div>
     </div>
   </section>
-  <div class="run-metrics"><div><span>Recent runs listed</span><strong id="historyTotal">0</strong></div><div><span>Succeeded</span><strong id="historySuccess">0</strong></div><div><span>Failed</span><strong id="historyFailed">0</strong></div><div><span>Avg. finished time</span><strong id="historyDuration">—</strong></div></div>
+  </details>
   <div class="run-history-body">
     <section class="history-runs">
       <div class="history-toolbar"><label for="historyStatusFilter">Status</label><select id="historyStatusFilter"><option value="all">All runs</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option><option value="queued">Queued</option><option value="cancelled">Cancelled</option></select><span id="historyCount"></span></div>
