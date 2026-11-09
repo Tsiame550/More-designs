@@ -31,7 +31,12 @@ finally{Module._load=original;}
  const {sql,params}=statements[0];
  assert.match(sql,/UPDATE jobs SET status = 'succeeded'/);
  assert.match(sql,/payload = CASE WHEN type = 'flow\.run'/);
- assert.match(sql,/jsonb_build_object\('automationId', payload::jsonb->>'automationId'\)::text/);
+ assert.match(sql,/jsonb_build_object\('automationId', payload::jsonb->>'automationId'\)/);
+ assert.match(sql,/payload::jsonb \? 'retryOf'/);
+ assert.match(sql,/jsonb_build_object\('retryOf', payload::jsonb->>'retryOf'\)/,
+  'Successful retries must keep lineage to preserve the unique retry index');
+ assert.doesNotMatch(sql,/jsonb_build_object\('input'/,
+  'Successful job cleanup must not retain trigger inputs');
  assert.match(sql,/ELSE payload END/);
  assert.match(sql,/WHERE id = \? AND status = 'running'/);
  assert.equal(params[0],JSON.stringify(result));
