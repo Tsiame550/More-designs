@@ -27,7 +27,7 @@ async function metrics(userId, automationId, rawDays=7) {
       COUNT(*) FILTER (WHERE status='failed')::int AS failed,
       COUNT(*) FILTER (WHERE status='queued')::int AS queued,
       COUNT(*) FILTER (WHERE status='running')::int AS running,
-      ROUND(AVG(EXTRACT(EPOCH FROM (NULLIF(finished_at,'')::timestamptz - created_at::timestamptz))*1000)
+      ROUND(AVG(EXTRACT(EPOCH FROM ((NULLIF(finished_at,'')::timestamp AT TIME ZONE 'UTC') - (created_at::timestamp AT TIME ZONE 'UTC')))*1000)
         FILTER (WHERE status IN ('succeeded','failed')
           AND finished_at IS NOT NULL))::bigint AS avg_elapsed_ms
     FROM jobs WHERE user_id=? AND type='flow.run'
