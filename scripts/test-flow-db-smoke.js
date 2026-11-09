@@ -56,10 +56,18 @@ async function run({connectionString=process.env.DATABASE_URL,
     const ownedLookup=await client.query(
       'SELECT id FROM flow_automations WHERE id=$1 AND user_id=$2',[automation,user]);
     if(ownedLookup.rowCount!==1)throw Error('Legitimate owner could not access their workflow');
+    // Check credentials using a synthetic metadata-only encrypted value.
+    // Never create or expose a real API token in a smoke test.
+    const credentialId=randomUUID();
+    await client.query(`INSERT INTO flow_api_credentials
+      (id,user_id,name,hostname,token_ciphertext)
+      VALUES ($1,$2,'Isolation smoke','example.invalid','synthetic-only')`,
+      [credentialId,outsider]);
     const connection=await client.query(
-      'SELECT id FROM flow_api_credentials WHERE user_id=$1',[user]);
-    if(connection.rows.some(row=>row.user_id===outsider))
-      throw Error('Credential scope unexpectedly crossed accounts');
+      'SELECT id FROM flow_api_credentials WHERE user_id=$1 AND id=$2',
+      [user,credentialId]);
+    if(connection.rowCount!==0)
+      throw Error('Cross-account API connection lookup exposed another owner');
     log('PASS: owner-scoped workflow, history and retry SQL isolation');
 
     const insertJob=(id,key)=>client.query(`INSERT INTO jobs
