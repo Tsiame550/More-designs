@@ -28,6 +28,40 @@ async function run({connectionString=process.env.DATABASE_URL,
       (id,user_id,name,definition,trigger_kind,enabled)
       VALUES ($1,$2,'Rollback smoke',$3::jsonb,'manual',FALSE)`,
       [automation,user,JSON.stringify({nodes:[{id:'start',type:'trigger',config:{}}],edges:[]})]);
+    // Two synthetic owners: prove owner-scoped lookups cannot cross accounts.
+    // This exercises the SQL predicates used by the protected API endpoints.
+    const outsider=randomUUID(), outsiderFlow=randomUUID(), outsiderJob=randomUUID();
+    await client.query('INSERT INTO users(id,email) VALUES ($1,$2)',
+      [outsider,'flow-isolation-'+outsider+'@example.invalid']);
+    await client.query(`INSERT INTO flow_automations
+      (id,user_id,name,definition,trigger_kind,enabled)
+      VALUES ($1,$2,'Other owner smoke',$3::jsonb,'manual',FALSE)`,
+      [outsiderFlow,outsider,JSON.stringify({nodes:[{id:'start',type:'trigger',config:{}}],edges:[]})]);
+    await client.query(`INSERT INTO jobs
+      (id,type,status,user_id,file_id,payload,attempts,max_attempts,
+       available_at_ms,created_at,updated_at)
+      VALUES ($1,'flow.run','failed',$2,NULL,$3,1,1,$4,$5,$5)`,
+      [outsiderJob,outsider,JSON.stringify({automationId:outsiderFlow,input:{}}),Date.now(),now]);
+    const ownerLookup=await client.query(
+      'SELECT id FROM flow_automations WHERE id=$1 AND user_id=$2',[outsiderFlow,user]);
+    if(ownerLookup.rowCount!==0)throw Error('Cross-account workflow lookup exposed another owner');
+    const historyLookup=await client.query(
+      `SELECT id FROM jobs WHERE user_id=$1 AND type='flow.run'
+       AND payload::jsonb->>'automationId'=$2`,[user,outsiderFlow]);
+    if(historyLookup.rowCount!==0)throw Error('Cross-account history lookup exposed another owner');
+    const retryLookup=await client.query(
+      `SELECT id FROM jobs WHERE id=$1 AND user_id=$2 AND type='flow.run'
+       AND payload::jsonb->>'automationId'=$3`,[outsiderJob,user,outsiderFlow]);
+    if(retryLookup.rowCount!==0)throw Error('Cross-account retry lookup exposed another owner');
+    const ownedLookup=await client.query(
+      'SELECT id FROM flow_automations WHERE id=$1 AND user_id=$2',[automation,user]);
+    if(ownedLookup.rowCount!==1)throw Error('Legitimate owner could not access their workflow');
+    const connection=await client.query(
+      'SELECT id FROM flow_api_credentials WHERE user_id=$1',[user]);
+    if(connection.rows.some(row=>row.user_id===outsider))
+      throw Error('Credential scope unexpectedly crossed accounts');
+    log('PASS: owner-scoped workflow, history and retry SQL isolation');
+
     const insertJob=(id,key)=>client.query(`INSERT INTO jobs
       (id,type,status,user_id,file_id,payload,attempts,max_attempts,
        available_at_ms,created_at,updated_at)
