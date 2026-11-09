@@ -18,6 +18,22 @@ for (const id of ['cloudFlows','triggerMode','scheduleMinutes','cloudSave','clou
   assert.match(editor, new RegExp('id="' + id + '"'), 'Missing editor control: ' + id);
 }
 assert.match(editor, /<script src="\/js\/flow-cloud\.js"><\/script>/);
+/* The history controls must exist before the synchronous cloud script runs.
+ * Otherwise historyStatusFilter.addEventListener throws during initialization
+ * and the "View all" handler never gets registered.
+ */
+const historyScriptAt=editor.indexOf('<script src="/js/flow-cloud.js"></script>');
+const historyDialogAt=editor.indexOf('<dialog id="runHistoryDialog"');
+assert.ok(historyDialogAt>=0 && historyDialogAt<historyScriptAt,
+  'History dialog must be parsed before the cloud script initializes');
+for(const id of ['historyStatusFilter','historyRefresh','historyClose',
+  'historyRunRows','historyDetail','runHistoryDialog']){
+  const location=editor.indexOf('id="'+id+'"');
+  assert.ok(location>=0 && location<historyScriptAt,
+    'History control missing or initialized too late: '+id);
+}
+assert.match(client,/\$\('openRunHistory'\)\.addEventListener\('click',openOperationsDashboard\)/);
+
 assert.match(editor, /window\.moreFlowEditor\s*=/);
 assert.match(client, /\/flow\/.*\/runs/);
 assert.match(client, /'PATCH'/);
