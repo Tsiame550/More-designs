@@ -35,6 +35,18 @@ for(const id of ['historyStatusFilter','historyRefresh','historyClose',
 assert.match(client,/\$\('openRunHistory'\)\.addEventListener\('click',openOperationsDashboard\)/);
 
 assert.match(editor, /window\.moreFlowEditor\s*=/);
+/* Persisted canvas edits and cloud selection must survive reload. */
+const editorMark=editor.slice(editor.indexOf('function mark(){'),editor.indexOf('function persist('));
+assert.match(editorMark,/localStorage\.setItem\(store,JSON\.stringify\(flow\)\)/);
+assert.match(client,/const selectionKey='more\.flow\.cloud\.selected\.v1'/);
+assert.match(client,/const unsavedKey='more\.flow\.cloud\.unsaved\.v1'/);
+assert.match(client,/remember\(selectionKey,item\.id\)/);
+assert.match(client,/remember\(unsavedKey,'1'\)/);
+assert.match(client,/remember\(unsavedKey,''\)/);
+assert.match(client,/refresh\(selectedOnReload\)\.then/);
+assert.match(client,/if \(unsavedOnReload\)/);
+assert.match(client,/await load\(last\)/);
+
 // Execution history must show runs and step details without forcing users to
 // zoom out. The much taller performance overview is opt-in via a disclosure.
 const historyMarkup=editor.slice(editor.indexOf('<dialog id="runHistoryDialog"'),
