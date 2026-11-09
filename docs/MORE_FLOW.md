@@ -546,3 +546,26 @@ historical inputs. Nothing in this change automatically deletes old data.
 
 Test with `npm run test:flow-retry-expiry` or `npm run test:flow`.
 Browser and live PostgreSQL acceptance tests remain outstanding.
+
+## Cloud retry origin tracking
+
+A queued failed-run retry already carries `payload.retryOf`. Completed
+`flow.run` jobs now preserve this **source job ID** alongside
+`payload.automationId` when deleting customer input on success. Keeping the
+retry ID is necessary for the partial unique `idx_flow_single_retry` index:
+previously, removing `retryOf` on successful completion could permit a
+second retry of the same original failure.
+
+The authenticated execution-history API returns a narrowly validated
+`retry_of` UUID, if present. The monitoring UI displays **Retry of** in
+the run list and **Retried from** in the execution details, and shows
+**Retried as** on an original run when the corresponding retry is in the
+current owner's recent history. No original workflow input is exposed.
+
+**Existing-data caveat:** previously completed retries that had their
+`retryOf` metadata erased cannot automatically be linked back to their
+original runs. This change preserves lineage for new completed retries;
+it does not guess historical relationships or modify old database records.
+
+Test with `npm run test:flow-retry-lineage`, or `npm run test:flow`.
+Live PostgreSQL verification is still required.
