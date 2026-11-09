@@ -250,7 +250,7 @@
     // Legacy jobs use "YYYY-MM-DD HH:mm:ss.sss" for UTC with no suffix.
     // Parsing these as browser-local time shifts durations by the UTC offset.
     if (typeof value === 'string' &&
-        /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/.test(value)) {
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)) {
       return Date.parse(value.replace(' ', 'T') + 'Z');
     }
     return Date.parse(value);
