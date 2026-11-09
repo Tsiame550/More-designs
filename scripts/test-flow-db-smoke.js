@@ -73,6 +73,49 @@ async function run({connectionString=process.env.DATABASE_URL,
     if(!retryCollision)throw Error('Duplicate completed retry was accepted');
     log('PASS: completed retry lineage preserves duplicate protection');
 
+    // Crash recovery: only an aged Flow lock without a live heartbeat is
+    // failed, never queued/replayed. Restrict updates to synthetic job IDs.
+    const orphanAutomation=randomUUID(), orphanId=randomUUID();
+    const oldLock=Date.now()-10*60*1000, staleHeartbeat=new Date(Date.now()-2*60*1000).toISOString();
+    await client.query(`INSERT INTO flow_automations
+      (id,user_id,name,definition,trigger_kind,enabled)
+      VALUES ($1,$2,'Recovery smoke',$3::jsonb,'manual',FALSE)`,
+      [orphanAutomation,user,JSON.stringify({nodes:[{id:'start',type:'trigger',config:{}}],edges:[]})]);
+    await client.query(`INSERT INTO jobs
+      (id,type,status,user_id,file_id,payload,attempts,max_attempts,
+       available_at_ms,created_at,updated_at,locked_by,locked_at_ms)
+      VALUES ($1,'flow.run','running',$2,NULL,$3,1,1,$4,$5,$5,'smoke-disconnected',$6)`,
+      [orphanId,user,JSON.stringify({automationId:orphanAutomation,input:{}}),Date.now(),now,oldLock]);
+    // The other synthetic running job has an equally old lock but an
+    // up-to-date heartbeat, and therefore must remain running.
+    await client.query('UPDATE jobs SET locked_at_ms=$2 WHERE id=$1',[b,oldLock]);
+    await client.query(`INSERT INTO flow_worker_heartbeats
+      (worker_id,updated_at,stopped,concurrency)
+      VALUES ('flow-smoke',NOW(),FALSE,1)`);
+    const recover=id=>client.query(`
+      UPDATE jobs AS j SET status='failed',
+        error='Worker disconnected before completion. Review effects before retrying.',
+        finished_at=$2,updated_at=$2,locked_at_ms=NULL,locked_by=NULL
+      WHERE j.id=$1 AND j.type='flow.run' AND j.status='running'
+        AND j.locked_at_ms IS NOT NULL AND j.locked_at_ms < $3
+        AND NOT EXISTS (
+          SELECT 1 FROM flow_worker_heartbeats h
+          WHERE h.worker_id=j.locked_by AND h.stopped=FALSE
+            AND h.updated_at > $4::timestamptz
+        )
+      RETURNING j.id`,[id,now,Date.now()-5*60*1000,staleHeartbeat]);
+    if((await recover(orphanId)).rowCount!==1)
+      throw Error('Abandoned Flow job was not failed');
+    if((await recover(b)).rowCount!==0)
+      throw Error('Running job with live heartbeat was incorrectly failed');
+    const orphanState=await client.query('SELECT status,locked_by FROM jobs WHERE id=$1',[orphanId]);
+    if(orphanState.rows[0]?.status!=='failed' || orphanState.rows[0].locked_by!==null)
+      throw Error('Recovered job did not release its lock');
+    const healthyState=await client.query('SELECT status FROM jobs WHERE id=$1',[b]);
+    if(healthyState.rows[0]?.status!=='running')
+      throw Error('Healthy worker job was modified');
+    log('PASS: orphaned Flow run failed; healthy worker preserved; no replay');
+
     const insertAlert=id=>client.query(`INSERT INTO flow_alert_history
       (id,automation_id,user_id,code,severity,title,detail)
       VALUES ($1,$2,$3,'worker_offline','warning','Smoke alert','Smoke only')
