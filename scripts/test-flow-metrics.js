@@ -65,9 +65,16 @@ async function main(){
     }
     if (request.sql.includes('FROM jobs')) {
       assert.match(request.sql,/payload::jsonb->>'automationId'/);
-      assert.match(request.sql,/created_at >=/);
+      assert.match(request.sql,/created_at::timestamptz >=/);
+      assert.doesNotMatch(request.sql,/\bcreated_at >= NOW\(\)/,
+        'jobs.created_at is TEXT and must be cast before time filtering');
     }
   }
+  const durationSql=requests.find(item=>item.sql.includes('avg_elapsed_ms'))?.sql;
+  assert.match(durationSql,/NULLIF\(finished_at,''\)::timestamptz/);
+  assert.match(durationSql,/created_at::timestamptz/);
+  const dailySql=requests.find(item=>item.sql.includes('TO_CHAR'))?.sql;
+  assert.match(dailySql,/DATE_TRUNC\('day', created_at::timestamptz/);
   requests.length=0; owner=false;
   assert.equal(await metrics.metrics('user-two','flow-one',7),null);
   assert.equal(requests.length,1,'Missing ownership must stop all further queries');
