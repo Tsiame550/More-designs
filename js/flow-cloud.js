@@ -461,6 +461,7 @@
     const details = document.createElement('dl');
     for (const [label, value] of [
       ['Status', run.status], ['Run ID', run.id],
+      ...(run.retry_of ? [['Retried from', run.retry_of]] : []),
       ['Started / queued', displayDate(run.created_at)],
       ['Finished', displayDate(run.finished_at)],
       ['Elapsed', formatDuration(durationMs(run))]
@@ -469,6 +470,14 @@
       details.appendChild(node('dd', '', value));
     }
     target.appendChild(details);
+    // Show the inverse relationship only when the retry appears in this
+    // owner's current automation history. Never create cross-account links.
+    const followup=cachedRuns.find(item=>item.retry_of===run.id);
+    if (followup) {
+      const lineage=node('p','trace-note',
+        'Retried as '+followup.id+' · '+followup.status);
+      target.appendChild(lineage);
+    }
     if (run.status === 'failed') {
       const actions = node('div', 'history-retry-actions');
       const retry = node('button', 'btn primary', 'Retry failed run');
@@ -561,6 +570,7 @@
       details.appendChild(node('div','run-date',displayDate(run.created_at)));
       details.appendChild(node('div','run-id',run.id.slice(0,12)));
       details.appendChild(node('div','run-time',formatDuration(durationMs(run))));
+      if (run.retry_of) details.appendChild(node('div','run-id','Retry of '+run.retry_of.slice(0,12)));
       button.appendChild(details);
       const badge=node('span','run-status-pill '+run.status,run.status);
       button.appendChild(badge);
