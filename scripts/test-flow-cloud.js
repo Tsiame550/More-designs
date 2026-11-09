@@ -35,6 +35,20 @@ for(const id of ['historyStatusFilter','historyRefresh','historyClose',
 assert.match(client,/\$\('openRunHistory'\)\.addEventListener\('click',openOperationsDashboard\)/);
 
 assert.match(editor, /window\.moreFlowEditor\s*=/);
+// Execution history must show runs and step details without forcing users to
+// zoom out. The much taller performance overview is opt-in via a disclosure.
+const historyMarkup=editor.slice(editor.indexOf('<dialog id="runHistoryDialog"'),
+  editor.indexOf('</dialog>',editor.indexOf('<dialog id="runHistoryDialog"')));
+assert.ok(historyMarkup.indexOf('class="run-metrics"') <
+  historyMarkup.indexOf('id="operationsDrawer"'));
+assert.ok(historyMarkup.indexOf('id="operationsDrawer"') <
+  historyMarkup.indexOf('class="run-history-body"'));
+assert.match(historyMarkup,/<details id="operationsDrawer" class="operations-drawer">/);
+assert.match(historyMarkup,/<summary>Performance overview and operational alerts/);
+assert.ok(!/<details[^>]*\bopen\b/.test(historyMarkup),
+  'Monitoring should remain collapsed until requested');
+assert.match(editor, /\.run-history-body\{min-height:180px\}/);
+
 assert.match(client, /\/flow\/.*\/runs/);
 assert.match(client, /'PATCH'/);
 assert.match(client, /'PUT'/);
