@@ -7,6 +7,13 @@
   let current = null, webhookUrl = '', busy = false, refreshTimer = null;
   let cachedRuns = [], selectedRunId = '';
   let metricsRequestId = 0;
+  // Only workflow IDs and dirty state are remembered; never tokens or inputs.
+  const selectionKey='more.flow.cloud.selected.v1';
+  const unsavedKey='more.flow.cloud.unsaved.v1';
+  const remembered=key=>{try{return sessionStorage.getItem(key)||'';}catch(_){return '';}};
+  const remember=(key,value)=>{try{if(value)sessionStorage.setItem(key,value);
+    else sessionStorage.removeItem(key);}catch(_){}};
+
   const origin = typeof window.moreApiBase === 'function' ? window.moreApiBase() : location.origin;
   const url = path => new URL(path, origin).href;
   function token() { try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; } }
@@ -49,6 +56,7 @@
   }
   function reset(keepTrigger = false) {
     current = null; webhookUrl = '';
+    remember(selectionKey,'');remember(unsavedKey,'');
     $('cloudFlows').value = '';
     if (!keepTrigger) $('triggerMode').value = 'manual';
     $('scheduleMinutes').value = '60';
@@ -63,7 +71,10 @@
   }
   window.addEventListener('more-flow-new', reset);
   window.addEventListener('more-flow-changed', () => {
-    if (current) status('Unsaved edits. Saving to cloud will pause the automation until you enable it again.');
+    if (current) {
+      remember(unsavedKey,'1');
+      status('Unsaved edits backed up in this browser. Save to cloud to publish changes.');
+    }
   });
   $('triggerMode').addEventListener('change', () => {
     webhookUrl = '';
@@ -143,6 +154,7 @@
     const found = response.automations.find(a => a.id === selectId);
     if (found) {
       current = found;
+      remember(selectionKey,found.id);
       $('triggerMode').value = found.trigger_kind;
       $('scheduleMinutes').value = String(found.schedule_minutes || 60);
       render();
@@ -151,6 +163,7 @@
   }
   async function load(item) {
     current = item;
+    remember(selectionKey,item.id);remember(unsavedKey,'');
     webhookUrl = '';
     $('triggerMode').value = item.trigger_kind;
     $('scheduleMinutes').value = String(item.schedule_minutes || 60);
@@ -197,6 +210,7 @@
     const data = await api(endpoint, { method: updating ? 'PUT' : 'POST',
       body:JSON.stringify({name:definition.name,definition,...config}) });
     current = data.automation;
+    remember(selectionKey,current.id);remember(unsavedKey,'');
     if (data.webhook_secret) {
       webhookUrl = url('/flow/hooks/' + encodeURIComponent(current.id) + '/' + data.webhook_secret);
     }
@@ -621,9 +635,24 @@
     }
     if ($('runHistoryDialog').open) renderHistory();
   }
-  refresh().then(async () => {
-    if (current) await refreshHealth();
-    status('Cloud connected. Choose a workflow or save this draft.');
-  })
-    .catch(error => status(error.message, 'error'));
+  // Reopen the last selected cloud automation on reload. If its canvas has
+  // uncommitted local edits, keep the backed-up draft instead of overwriting
+  // it with the older cloud definition.
+  const selectedOnReload=remembered(selectionKey);
+  const unsavedOnReload=remembered(unsavedKey)==='1';
+  refresh(selectedOnReload).then(async automations => {
+    const last=automations.find(item=>item.id===selectedOnReload);
+    if (last) {
+      if (unsavedOnReload) {
+        status('Recovered unsaved local edits for '+last.name+'. Save to cloud when ready.');
+        await showRuns();await refreshHealth();
+      } else {
+        await load(last);
+      }
+    } else {
+      // An inaccessible or deleted automation must not replace the local draft.
+      remember(selectionKey,'');remember(unsavedKey,'');
+      status('Cloud connected. Choose a workflow or save this draft.');
+    }
+  }).catch(error => status(error.message, 'error'));
 })();
