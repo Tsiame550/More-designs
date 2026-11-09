@@ -1,0 +1,152 @@
+'use strict';
+/**
+ * HTTP-level owner isolation test for MORE Flow. Uses a loopback-only,
+ * ephemeral Express app, synthetic users, and mocked DB/provider services.
+ * Real requireAuth is exercised with fake JWT verification and sessions.
+ * Never contacts the production server, database or providers.
+ */
+const assert=require('node:assert/strict');
+const Module=require('node:module');
+const express=require('express');
+
+const A='synthetic-user-a',B='synthetic-user-b';
+const flowA='synthetic-flow-a',flowB='synthetic-flow-b';
+const runB='synthetic-failed-run-b',credentialB='synthetic-credential-b';
+const secret='SECRET_TEST_ONLY_NEVER_EXPOSE';
+const users=new Map([[A,{id:A,suspended:false}],[B,{id:B,suspended:false}]]);
+const definitions={nodes:[{id:'start',type:'trigger',config:{}}],edges:[]};
+const flows=new Map([
+ [flowA,{id:flowA,user_id:A,name:'A',definition:definitions,enabled:false,trigger_kind:'manual'}],
+ [flowB,{id:flowB,user_id:B,name:'B',definition:definitions,enabled:false,trigger_kind:'manual'}]
+]);
+const reads=[];
+const db={
+ async get(sql,params=[]){
+  reads.push({sql,params});
+  if(sql.includes('FROM sessions')) {
+   return ['session-a','session-b'].includes(params[0])?{session_kind:'user'}:null;
+  }
+  if(sql.includes('FROM users WHERE id'))return users.get(params[0])||null;
+  if(sql.includes('FROM flow_automations')) {
+   const row=flows.get(params[0]);
+   return row?.user_id===params[1]?row:null;
+  }
+  if(sql.includes('FROM jobs')&&sql.includes('status,finished_at'))return null;
+  return null;
+ },
+ async all(sql,params=[]){
+  reads.push({sql,params});
+  if(sql.includes('FROM flow_automations'))return [...flows.values()].filter(x=>x.user_id===params[0]);
+  if(sql.includes('FROM jobs')) {
+   return params[0]===B&&params[1]===flowB?
+    [{id:runB,status:'failed',error:'safe error',result:null,created_at:'2026-01-01',finished_at:'2026-01-01',retry_of:null}]:[];
+  }
+  return [];
+ }
+};
+const credentials={
+ list:async userId=>userId===B?[{id:credentialB,name:'B token',hostname:'example.invalid'}]:[],
+ create:async()=>{throw Error('Credential creation deliberately disabled in isolation test');},
+ remove:async(userId,id)=>userId===B&&id===credentialB
+};
+const flow={
+ safe:row=>({...row}),
+ webhookMatches:()=>false,
+ update:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
+ setEnabled:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
+ retryFailed:async(id,userId,runId)=>{
+  return userId===B&&id===flowB&&runId===runB?
+   {status:409,error:'Synthetic run not retryable'}:
+   {status:404,error:'Execution not found'};
+ },
+ enqueueRun:async()=>{throw Error('No jobs may be scheduled by isolation test');}
+};
+const fakeModules={
+ '../lib/db':db,
+ '../lib/flowAutomations':flow,
+ '../lib/flowSafeErrors':{safeRunResult:()=>null,genericError:()=> 'Execution failed'},
+ '../lib/flowWorkerHealth':{health:async()=>null},
+ '../lib/flowMetrics':{metrics:async()=>null},
+ '../lib/flowAlerts':{alerts:async()=>null},
+ '../lib/flowAlertNotifications':{
+  preferences:async()=>null,setPreferences:async()=>null,
+  history:async()=>null
+ },
+ '../lib/flowApiCredentials':credentials,
+ '../lib/jwt':{verify:token=>{
+  if(token==='test-a')return {sub:A,jti:'session-a'};
+  if(token==='test-b')return {sub:B,jti:'session-b'};
+  throw Error('Invalid test token');
+ }},
+ '../lib/authBypass':{
+  isAuthDisabled:()=>false,
+  ensureLocalDevUser:async()=>{throw Error('Test cannot bypass authentication')}
+ }
+};
+const realLoad=Module._load;
+Module._load=function(request,parent,isMain){
+ const origin=(parent?.filename||'').replaceAll('\\','/');
+ if((origin.endsWith('/src/routes/flow.js')||
+     origin.endsWith('/src/middleware/auth.js')) &&
+     Object.prototype.hasOwnProperty.call(fakeModules,request))
+   return fakeModules[request];
+ return realLoad.call(this,request,parent,isMain);
+};
+let router;
+try{
+ // Clear these only in this independent test process to ensure mocks load.
+ for(const file of ['../src/routes/flow','../src/middleware/auth']){
+  const id=require.resolve(file);delete require.cache[id];
+ }
+ router=require('../src/routes/flow');
+} finally {Module._load=realLoad;}
+const app=express();
+app.use(express.json());
+app.use('/flow',router);
+async function main(){
+ const server=app.listen(0,'127.0.0.1');
+ try{
+  await new Promise((resolve,reject)=>{
+   if(server.listening)return resolve();
+   server.once('listening',resolve);server.once('error',reject);
+  });
+  const base='http://127.0.0.1:'+server.address().port;
+  const call=async(path,token,method='GET',body)=>{
+   const result=await fetch(base+path,{method,
+    headers:{...(token?{authorization:'Bearer '+token}:{}),
+     ...(body?{'content-type':'application/json'}:{})},
+    ...(body?{body:JSON.stringify(body)}:{})});
+   const data=await result.json();
+   assert.ok(!JSON.stringify(data).includes(secret),'Response leaked test secret');
+   return {status:result.status,data};
+  };
+  // Exercise the REAL requireAuth flow, including fake live JWT session lookup.
+  for(const path of ['/flow','/flow/'+flowB+'/runs','/flow/credentials']){
+   assert.equal((await call(path)).status,401,'Anonymous access accepted: '+path);
+   assert.equal((await call(path,'invalid')).status,401,'Invalid token accepted: '+path);
+  }
+  const a=await call('/flow','test-a');
+  assert.equal(a.status,200);
+  assert.deepEqual(a.data.automations.map(x=>x.id),[flowA]);
+  const b=await call('/flow','test-b');
+  assert.equal(b.status,200);
+  assert.deepEqual(b.data.automations.map(x=>x.id),[flowB]);
+  assert.equal((await call('/flow/'+flowB+'/runs','test-a')).status,404);
+  assert.equal((await call('/flow/'+flowB+'/runs','test-b')).status,200);
+  assert.equal((await call('/flow/'+flowB+'/run','test-a','POST',{})).status,404);
+  assert.equal((await call('/flow/'+flowB,'test-a','PUT',{
+   name:'intrusion',definition:definitions,trigger_kind:'manual'
+  })).status,404);
+  assert.equal((await call('/flow/'+flowB+'/enabled','test-a','PATCH',{enabled:true})).status,404);
+  assert.equal((await call('/flow/'+flowB+'/runs/'+runB+'/retry','test-a','POST')).status,404);
+  assert.equal((await call('/flow/'+flowB+'/runs/'+runB+'/retry','test-b','POST')).status,409);
+  assert.deepEqual((await call('/flow/credentials','test-a')).data.credentials,[]);
+  assert.deepEqual((await call('/flow/credentials','test-b')).data.credentials.map(x=>x.id),[credentialB]);
+  assert.equal((await call('/flow/credentials/'+credentialB,'test-a','DELETE')).status,404);
+  assert.equal((await call('/flow/credentials/'+credentialB,'test-b','DELETE')).status,200);
+  assert.ok(reads.some(x=>x.sql.includes('FROM sessions')),
+   'Actual auth middleware never checked a session');
+  console.log('MORE Flow authenticated HTTP isolation checks passed.');
+ }finally{await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
