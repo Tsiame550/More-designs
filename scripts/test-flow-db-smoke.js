@@ -54,6 +54,25 @@ async function run({connectionString=process.env.DATABASE_URL,
     if((await client.query("UPDATE jobs SET status='running' WHERE id=$1 RETURNING id",[b])).rowCount!==1)
       throw Error('Second job did not start after completion');
 
+    // A completed retry must retain its source ID and block a second retry.
+    // Use synthetic records only. No workflow engine or provider is invoked.
+    const retrySource=randomUUID(), retryJob=randomUUID();
+    const retryPayload=JSON.stringify({automationId:automation,retryOf:retrySource});
+    const insertRetry=id=>client.query(`INSERT INTO jobs
+      (id,type,status,user_id,file_id,payload,attempts,max_attempts,
+       available_at_ms,created_at,updated_at)
+      VALUES ($1,'flow.run','succeeded',$2,$3,$4,1,1,$5,$6,$6)
+      RETURNING id`,[id,user,null,retryPayload,Date.now(),now]);
+    if((await insertRetry(retryJob)).rowCount!==1)
+      throw Error('Completed retry insert failed');
+    await client.query('SAVEPOINT duplicate_retry');
+    let retryCollision=false;
+    try { await insertRetry(randomUUID()); }
+    catch(error){if(error.code!=='23505')throw error;retryCollision=true;}
+    await client.query('ROLLBACK TO SAVEPOINT duplicate_retry');
+    if(!retryCollision)throw Error('Duplicate completed retry was accepted');
+    log('PASS: completed retry lineage preserves duplicate protection');
+
     const insertAlert=id=>client.query(`INSERT INTO flow_alert_history
       (id,automation_id,user_id,code,severity,title,detail)
       VALUES ($1,$2,$3,'worker_offline','warning','Smoke alert','Smoke only')
