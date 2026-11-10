@@ -950,3 +950,30 @@ new mode production verified.
 Current limitation: monthly calendar schedules support days 1–28 to avoid
 ambiguous shorter months. The editor does not yet support holiday exceptions,
 month-end rules or a cron expression.
+
+## Safe workflow simulation (Test safely)
+
+The editor now has **Test safely** beside **Preview locally**. It uses the
+current canvas definition and the sample JSON input from Workflow settings.
+The workflow engine executes local **Set**, **Condition**, and **Log** steps
+and traces the branch selected by each condition.
+
+All connected-service actions (**HTTP**, **Slack**, **GitHub**, **Airtable**,
+**Notion**) are simulated with clearly marked placeholder objects
+(`{simulated:true,provider:'...',status:'skipped'}`). No connector callback
+is invoked even when one is supplied, and no network request or external
+record is created by the simulation. The engine enforces the guard itself;
+the UI is not the security boundary.
+
+The execution log shows the step statuses, simulated action counts and
+branch decisions. It does **not** show raw inputs, credentials, log values
+or output contents. This is not a real provider test: downstream conditions
+using a simulated output might branch differently with real provider data.
+A successful simulation proves only the local workflow logic and shape, not
+connector authorization or production delivery. Existing **Preview locally**
+retains its previous restrictions on external actions, and **Run in cloud**
+remains the explicit live execution path with a side-effect review.
+
+Run `npm run test:flow-dry-run` to verify the engine skips all connector
+callbacks, preserves condition branches, and rejects unsafe output fields.
+The full unit suite includes it through `npm run test:flow`.
