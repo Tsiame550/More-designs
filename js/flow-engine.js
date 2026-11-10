@@ -90,6 +90,12 @@
     const stateLimit = 1024 * 1024, traceLimit = 2 * 1024 * 1024;
     assert(bytes(input) <= stateLimit, 'Workflow input exceeds 1 MB');
     const data = JSON.parse(JSON.stringify(input));
+    const dryRun=options.dryRun===true;
+    // Simulation is enforced in the execution engine, not by callers:
+    // connector callbacks are never invoked, even when supplied.
+    const simulatedActions=[];
+    const actionNames={http:'HTTP request',slack_message:'Slack message',
+      github_issue:'GitHub issue',airtable_create:'Airtable record',notion_page:'Notion page'};
     let traceBytes = 0, logBytes = 0;
     function validateFields() {
       for (const n of flow.nodes) {
@@ -132,13 +138,13 @@
           logBytes += bytes(message);
           assert(logBytes <= 65536, 'Workflow logs exceed 64 KB');
           logs.push(message);
-        } else if (node.type === 'http') {
+        } else if (node.type === 'http' && !dryRun) {
           assert(typeof options.httpAction === 'function', 'HTTP actions require cloud execution');
           const key = String(node.config?.output || 'http_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key), 'Invalid HTTP output field');
           data[key] = await options.httpAction(node, data, interpolate);
         }
-        else if (node.type === 'github_issue') {
+        else if (node.type === 'github_issue' && !dryRun) {
           // A provider action runs only through the authenticated worker.
           assert(typeof options.githubIssue === 'function', 'GitHub actions require cloud execution');
           const key = String(node.config?.output || 'github_issue').trim();
@@ -147,7 +153,7 @@
           const output = await options.githubIssue(node, data, interpolate);
           data[key] = output;
         }
-        else if (node.type === 'airtable_create') {
+        else if (node.type === 'airtable_create' && !dryRun) {
           assert(typeof options.airtableCreate === 'function', 'Airtable actions require cloud execution');
           const key=String(node.config?.output||'airtable_record').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
@@ -156,7 +162,7 @@
           const output=await options.airtableCreate(node,data,interpolate);
           data[key]=output;
         }
-        else if (node.type === 'notion_page') {
+        else if (node.type === 'notion_page' && !dryRun) {
           assert(typeof options.notionPage === 'function', 'Notion actions require cloud execution');
           const key=String(node.config?.output||'notion_page').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
@@ -165,7 +171,7 @@
           const output=await options.notionPage(node,data,interpolate);
           data[key]=output;
         }
-        else if (node.type === 'slack_message') {
+        else if (node.type === 'slack_message' && !dryRun) {
           // Slack credentials exist only in the worker, never the browser preview.
           assert(typeof options.slackMessage === 'function', 'Slack actions require cloud execution');
           const key = String(node.config?.output || 'slack_result').trim();
@@ -173,11 +179,20 @@
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid Slack output field');
           data[key] = await options.slackMessage(node, data, interpolate);
         }
+        else if (dryRun && actionNames[node.type]) {
+          const defaults={http:'http_result',slack_message:'slack_result',
+            github_issue:'github_issue',airtable_create:'airtable_record',notion_page:'notion_page'};
+          const key=String(node.config?.output||defaults[node.type]).trim();
+          // Field validation happens before any simulated action runs.
+          data[key]={simulated:true,provider:node.type,status:'skipped'};
+          simulatedActions.push({nodeId:node.id,type:node.type,label:actionNames[node.type]});
+        }
         checkDeadline();
         const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
         const size = bytes(data);
         assert(size <= stateLimit, 'Workflow state exceeds 1 MB');
-        const done = { ...event, status: 'success', branch };
+        const done = { ...event, status: 'success', branch,
+          ...(dryRun && actionNames[node.type] ? {simulated:true} : {}) };
         // Cloud execution needs only metadata. Local previews keep a bounded trace.
         if (options.snapshots !== false) {
           if (traceBytes + size <= traceLimit) {
@@ -191,10 +206,12 @@
       } catch (err) {
         const failed = { ...event, status: 'error', error: err.message };
         events.push(failed); onEvent(failed);
-        return { status: 'failed', events, logs, data, error: err.message };
+        return { status: 'failed', events, logs, data, error: err.message,
+          ...(dryRun?{dryRun:true,simulatedActions}: {}) };
       }
     }
-    return { status: 'success', events, logs, data };
+    return { status: 'success', events, logs, data,
+      ...(dryRun?{dryRun:true,simulatedActions}: {}) };
   }
   return { validate, interpolate, evaluate, run, TYPES };
 });
