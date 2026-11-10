@@ -790,3 +790,19 @@ event values. Reopening the form does not regenerate the current canvas. Creatin
 a guided replacement asks before overwriting any existing local draft, including
 one already saved locally. Reviewed choices are a starting point, not a reverse
 conversion of manual edits. Invalid stored metadata is ignored.
+
+
+### Incoming webhook setup guide
+
+Webhook controls now explain sender configuration (POST JSON), cloud publication,
+activation, worker availability, delivery keys, status codes and run-history
+verification. A 202 response is explicitly described as queue acceptance rather
+than successful completion. Localhost reachability and one-time secret visibility
+are called out; the guide never embeds the secret URL in examples.
+
+A bounded synthetic JSON example preserves sample-input shape while replacing
+values, omitting secret-like fields and unsafe prototype keys, and reducing
+arrays to one synthetic item. Users must review these illustrative values for
+their sender; a generated example is not provider validation. Opening or copying
+the guide sends no events. Browser checks verify no run is queued and private
+sample values do not appear in the example.

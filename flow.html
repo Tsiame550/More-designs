@@ -385,6 +385,7 @@ input[type=file]{display:none}
 <label for="webhookUrl">Webhook URL · shown once at creation</label>
 <input id="webhookUrl" readonly type="password" placeholder="Create a webhook automation first">
 <div class="actions"><button class="btn" id="copyWebhook" disabled>Copy webhook URL</button></div>
+<button id="openWebhookGuide" type="button" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">How to connect another app</button>
 </div>
 <div class="status" id="cloudStatus" role="status">Save a workflow to use cloud triggers. The worker must be running.</div>
 <div class="sep"></div>
@@ -1302,6 +1303,21 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 </form>
 </dialog>
 <script src="/js/flow-guided-ui.js"></script>
+<dialog id="webhookGuide" aria-labelledby="webhookGuideTitle" style="border:0;padding:28px;width:min(580px,90vw);color:inherit">
+<h2 id="webhookGuideTitle">Connect an incoming event</h2>
+<p id="webhookGuideState" role="status"></p>
+<ol>
+<li>Choose Webhook, finish setup, and save to cloud. Copy the newly created URL into your app’s webhook destination. The URL is shown only at creation; keep it private.</li>
+<li>Configure your app to send an HTTP POST with <code>Content-Type: application/json</code>. Send an object matching your mapped fields.</li>
+<li>Enable the saved automation and check worker health. Send a test event from your app. This can perform real service actions.</li>
+<li>A <code>202</code> response means the event was queued, not that every action succeeded. Find the returned job ID in run history and inspect the outcome.</li>
+</ol>
+<p>Optional: send an <code>Idempotency-Key</code> header. Use a unique event ID (1–128 letters, numbers, underscores, dots, colons or hyphens), and reuse it only when redelivering that same event. This reduces duplicate jobs while delivery records are retained.</p>
+<details><summary>Synthetic JSON example</summary><p>Generated from the current editor’s sample input. Values are replaced and secret-like fields omitted. Review it for your app; it is not a captured event.</p><pre id="webhookGuideSample" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><button id="copyWebhookSample" type="button" style="border:0;background:none;padding:8px 0">Copy example JSON</button></details>
+<details><summary>If the event is not arriving</summary><p>A 404 can mean the URL is incorrect or the automation is paused. A 400 means the JSON or delivery key was rejected. For 429, wait for the Retry-After period. Queued runs need an available worker. A localhost URL is not reachable by most external apps; use a reachable HTTPS deployment.</p><p>If the URL was lost or exposed, create a new webhook automation and update the sender. Pause the old one. Saving the existing workflow does not reveal its secret again.</p></details>
+<div style="display:flex;justify-content:flex-end;gap:24px;margin-top:20px"><button id="webhookGuideRuns" type="button" style="border:0;background:none;padding:8px">View runs</button><button id="webhookGuideClose" type="button" style="border:0;background:none;padding:8px">Close</button></div>
+</dialog>
+<script src="/js/flow-webhook-guide.js"></script>
 <script src="/js/flow-recovery.js"></script>
 <script src="/js/flow-cloud.js"></script>
 <script src="/js/flow-api-credentials.js"></script>

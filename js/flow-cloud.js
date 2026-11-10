@@ -312,6 +312,23 @@
     await showRuns();
     await refreshHealth();
   }));
+  $('openWebhookGuide').addEventListener('click',()=>{
+    $('webhookGuideState').textContent=!current||current.trigger_kind!=='webhook'
+      ?'Create and save a webhook automation before connecting a sender.'
+      :hasUnpublishedChanges()?'The editor has unpublished changes. Save corrections before testing the webhook.'
+      :current.enabled?'The published webhook automation is enabled. Tests may perform real actions.'
+      :'The saved webhook automation is paused. Enable it when ready to receive events.';
+    $('webhookGuideRuns').disabled=!current;
+    try{$('webhookGuideSample').textContent=window.MoreFlowWebhookGuide.sample(window.flowInput||'{}');$('copyWebhookSample').disabled=false;}
+    catch(error){$('webhookGuideSample').textContent=error.message;$('copyWebhookSample').disabled=true;}
+    $('webhookGuide').showModal();
+  });
+  $('webhookGuideClose').addEventListener('click',()=>$('webhookGuide').close());
+  $('webhookGuideRuns').addEventListener('click',()=>{$('webhookGuide').close();openOperationsDashboard();});
+  $('copyWebhookSample').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText($('webhookGuideSample').textContent);$('webhookGuideState').textContent='Synthetic example copied. No event was sent.';}
+    catch(_){$('webhookGuideState').textContent='Could not copy. Select and copy the example text.';}
+  });
   $('copyWebhook').addEventListener('click', async () => {
     if (!webhookUrl) return;
     try {

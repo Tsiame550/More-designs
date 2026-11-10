@@ -219,6 +219,16 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#guidedRuleField').inputValue(),'enquiry.body');
   await page.locator('#guidedCancel').click();
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
+  const priorInput=await page.evaluate(()=>window.flowInput);
+  await page.evaluate(()=>{window.flowInput=JSON.stringify({customer:{name:'PRIVATE_WEBHOOK_SAMPLE',token:'PRIVATE_TOKEN'},count:42});});
+  await page.locator('#openWebhookGuide').click();
+  assert.match(await page.locator('#webhookGuideState').textContent(),/Create and save/);
+  assert.equal(await page.locator('#webhookGuideRuns').isDisabled(),true);
+  assert(!/PRIVATE_/.test(await page.locator('#webhookGuideSample').textContent()));
+  assert.match(await page.locator('#webhookGuideSample').textContent(),/Example value/);
+  assert.equal(runs,beforeGuidedRuns);
+  await page.locator('#webhookGuideClose').click();
+  await page.evaluate(input=>{window.flowInput=input;},priorInput);
   const ownerADraft=await page.locator('#flowName').inputValue();
 
   await page.evaluate(()=>{
