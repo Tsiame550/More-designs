@@ -1271,9 +1271,18 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <label>Message comes from<input id="guidedMapMessage" value="message" maxlength="160" aria-label="Incoming message field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
 <p>Your draft includes synthetic sample input matching these paths. Real incoming events must use the same structure; arrays are not supported here.</p>
 </details>
+<section id="guidedReview" hidden aria-labelledby="guidedReviewTitle" tabindex="-1">
+<h3 id="guidedReviewTitle">Review your automation</h3>
+<p id="guidedReviewSummary"></p>
+<p>This preview uses synthetic sample data. No service has been contacted and no workflow has been replaced.</p>
+<dl id="guidedReviewContent" style="margin:0;overflow-wrap:anywhere"></dl>
+<p id="guidedReviewReadiness"></p>
+<ul id="guidedReviewIssues"></ul>
+<p>Creating a draft does not save it to cloud or enable it. Review a real cloud test after setup.</p>
+</section>
 <p id="guidedError" role="alert" hidden></p>
 <p id="guidedHelp">This creates a local draft. Nothing is sent or enabled. Sample input is illustrative. For app events, map the incoming fields to the names used by your steps.</p>
-<div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700">Create draft</button></div>
+<div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700" id="guidedSubmit">Review draft</button></div>
 </form>
 </dialog>
 <script src="/js/flow-guided-ui.js"></script>

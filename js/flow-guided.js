@@ -62,5 +62,17 @@
   ],edges:[{from:'start',to:'action'}]},trigger,
    input};
  }
- return {build,goals,destinations,hosts,fields,mappingPaths};
+ /** Preview only generated content with synthetic input; never run a connector. */
+ function preview(draft,engine){
+  const config=draft.definition.nodes[1].config;
+  const items=[];
+  for(const [key,label] of [['title','Title'],['message','Message'],['body','Content']])
+   if(typeof config[key]==='string')items.push({label,value:engine.interpolate(config[key],draft.input)});
+  if(config.fields){
+   for(const [label,value] of Object.entries(JSON.parse(config.fields)))
+    items.push({label,value:engine.interpolate(value,draft.input)});
+  }
+  return items;
+ }
+ return {build,goals,destinations,hosts,fields,mappingPaths,preview};
 });

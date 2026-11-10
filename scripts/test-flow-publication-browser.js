@@ -167,6 +167,17 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#guidedMapEmail').fill('customer.email');
   await page.locator('#guidedMapMessage').fill('enquiry.body');
   await page.locator('#guidedForm button[type="submit"]').click();
+  await page.locator('#guidedReview').waitFor({state:'visible'});
+  assert.match(await page.locator('#guidedReviewContent').textContent(),/Alex/);
+  assert.equal(await page.locator('#flowName').inputValue(),'HTTP test','Review must not replace the current workflow');
+  assert.equal(runs,beforeGuidedRuns);
+  // Editing a choice invalidates the previous review before creating anything.
+  await page.locator('#guidedMapName').fill('customer.name');
+  assert.equal(await page.locator('#guidedReview').isVisible(),false);
+  await page.locator('#guidedSubmit').click();
+  assert.equal(await page.locator('#guidedBuilder').isVisible(),true);
+  assert.equal(await page.locator('#flowName').inputValue(),'HTTP test');
+  await page.locator('#guidedSubmit').click();
   await page.locator('#guidedBuilder').waitFor({state:'hidden'});
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
   assert.equal(await page.locator('#triggerMode').inputValue(),'webhook');
@@ -176,7 +187,7 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.credential_id),'synthetic-notion');
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.parent_page_id),'12345678-1234-1234-1234-123456789012');
   assert(!/Select a Notion connection/.test(await page.locator('#flowValidation').textContent()));
-  assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).customer.full_name),'Alex');
+  assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).customer.name),'Alex');
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.body),'{{enquiry.body}}');
   assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();

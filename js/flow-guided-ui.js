@@ -4,6 +4,32 @@
  const editor=await window.moreFlowEditorReady;
  if(!editor)return;
  const $=id=>document.getElementById(id),dialog=$('guidedBuilder');
+ let reviewed='';
+ function resetReview(){
+  reviewed='';$('guidedReview').hidden=true;$('guidedSubmit').textContent='Review draft';
+ }
+ function review(draft){
+  const content=$('guidedReviewContent'),issues=$('guidedReviewIssues');
+  content.replaceChildren();issues.replaceChildren();
+  $('guidedReviewSummary').textContent=(draft.trigger==='webhook'?'When another app sends an event':'When you start it manually')+
+   ', '+draft.definition.name.toLowerCase()+' using '+names[$('guidedDestination').value]+'.';
+  for(const item of MoreFlowGuided.preview(draft,MoreFlowEngine)){
+   const label=document.createElement('dt'),value=document.createElement('dd');
+   label.textContent=item.label;value.textContent=item.value;
+   value.style.cssText='margin:4px 0 14px;white-space:pre-wrap';
+   content.append(label,value);
+  }
+  const report=MoreFlowDiagnostics.inspect(draft.definition,MoreFlowEngine,{
+   cloud:true,credentials:window.moreFlowCredentials,slackConnected:window.moreFlowSlackConnected
+  });
+  $('guidedReviewReadiness').textContent=report.ready
+   ?'Setup looks complete. Provider access and permissions still need a real test.'
+   :'You can create the draft now, but finish these items before running in cloud:';
+  for(const issue of report.issues){const item=document.createElement('li');item.textContent=issue.message;issues.appendChild(item);}
+  reviewed=JSON.stringify(draft);
+  $('guidedReview').hidden=false;$('guidedSubmit').textContent='Create draft';
+  $('guidedReview').focus();
+ }
  const names={slack:'Slack',airtable:'Airtable',notion:'Notion',github:'GitHub'};
  function connections(){
   const destination=$('guidedDestination').value,host=MoreFlowGuided.hosts[destination];
@@ -46,8 +72,10 @@
  destinations();
  $('guidedGoal').addEventListener('change',destinations);
  $('guidedDestination').addEventListener('change',setupFields);
- window.addEventListener('more-flow-credentials-changed',connections);
- $('openGuided').addEventListener('click',()=>{connections();dialog.showModal();});
+ window.addEventListener('more-flow-credentials-changed',()=>{connections();resetReview();});
+ $('guidedForm').addEventListener('input',resetReview);
+ $('guidedForm').addEventListener('change',resetReview);
+ $('openGuided').addEventListener('click',()=>{connections();resetReview();dialog.showModal();});
  $('guidedManageConnections').addEventListener('click',()=>{
   dialog.close();
   if($('guidedDestination').value==='slack')$('slackConnect').focus();
@@ -63,6 +91,7 @@
   try{draft=MoreFlowGuided.build({mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value});}
   catch(error){$('guidedError').textContent=error.message;$('guidedError').hidden=false;$('guidedMapping').open=true;return;}
   $('guidedError').hidden=true;
+  if(reviewed!==JSON.stringify(draft)){review(draft);return;}
   if(!editor.createGuidedDraft(draft))return;
   $('triggerMode').value=draft.trigger;
   $('triggerMode').dispatchEvent(new Event('change'));

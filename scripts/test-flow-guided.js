@@ -40,3 +40,8 @@ assert.equal({}.polluted,undefined);
 const inherited=guided.build({goal:'notify',destination:'slack',trigger:'manual',mapping:{name:'toString.customer'}});
 assert.equal(inherited.input.toString.customer,'Alex');
 assert.equal(Object.prototype.toString.customer,undefined);
+const content=guided.preview(mapped,engine);
+assert.deepEqual(content,[{label:'Name',value:'Alex'},{label:'Email',value:'alex@example.invalid'},{label:'Message',value:'Please send more information.'}]);
+const configuredPreview=guided.preview(configured,engine);
+assert(!JSON.stringify(configuredPreview).includes('synthetic'));
+assert(configuredPreview.some(item=>item.value==='Follow up with Alex'));

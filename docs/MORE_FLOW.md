@@ -738,3 +738,13 @@ over eight segments or 160 characters are rejected before replacing the draft.
 Sample objects have no inherited properties. The existing defaults remain for
 simple events; real webhook senders must match the chosen object structure.
 Unit and browser checks cover nested mapping and rejected unsafe paths.
+
+### Guided draft review
+
+Guided setup first reviews the starting event, service, rendered action content
+using synthetic input, and outstanding setup diagnostics. The user then chooses
+Create draft. Reviewing never replaces the existing workflow or queues a run.
+Editing a choice or refreshing connection metadata invalidates the review.
+Preview content is inserted as plain text and excludes credential identifiers.
+A complete-looking configuration does not establish provider access; the review
+explicitly directs users to a real cloud test after saving and setup.
