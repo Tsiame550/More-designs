@@ -118,6 +118,29 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#flowName').inputValue(),'Untitled workflow');
   assert.equal(await page.locator('#cloudFlows').inputValue(),'');
   assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  // Real actions require an explicit review; cancellation must never enqueue.
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#cloudFlows').selectOption('flow-a');
+  await page.waitForFunction(()=>document.querySelector('#cloudFlows').value==='flow-a'&&!document.querySelector('#cloudSave').disabled);
+  await page.evaluate(()=>moreFlowEditor.loadDefinition({name:'HTTP test',nodes:[
+   {id:'t',type:'trigger',x:0,y:0,config:{}},
+   {id:'h',type:'http',x:300,y:0,label:'Send test request',config:{url:'https://example.com/test',body:'{}'}}
+  ],edges:[{from:'t',to:'h'}]}));
+  await page.locator('#runFlow').click();
+  assert.match(await page.locator('#console').textContent(),/no external actions were performed/);
+  await page.locator('#cloudSave').click();
+  await page.waitForFunction(()=>!document.querySelector('#cloudRun').disabled);
+  const beforeReview=runs;
+  await page.locator('#cloudRun').click();
+  await page.locator('#cloudTestReview').waitFor({state:'visible'});
+  assert.match(await page.locator('#cloudTestActions').textContent(),/Send test request/);
+  await page.locator('#cloudTestReview button[value="cancel"]').click();
+  await page.waitForFunction(()=>!document.querySelector('#cloudRun').disabled);
+  assert.equal(runs,beforeReview);
+  await page.locator('#cloudRun').click();
+  await page.locator('#cloudTestReview button[value="run"]').click();
+  await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud run queued'));
+  assert.equal(runs,beforeReview+1);
   const ownerADraft=await page.locator('#flowName').inputValue();
 
   await page.evaluate(()=>{

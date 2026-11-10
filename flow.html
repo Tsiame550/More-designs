@@ -326,7 +326,7 @@ input[type=file]{display:none}
 <button class="btn optional" id="exportFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></svg> Export</button>
 <button class="btn" id="saveFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3zM7 3v7h10V3M7 21v-8h10v8"/></svg> Save</button>
 <span class="header-divider"></span>
-<button class="btn primary" id="runFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Run workflow</button>
+<button class="btn primary" id="runFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Preview locally</button>
 </div>
 <div class="account-wrap">
   <button class="account-button" id="accountButton" type="button" aria-label="Account menu" aria-expanded="false" aria-controls="accountMenu"><span class="avatar" id="profileAvatar">?</span><svg class="ico account-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
@@ -443,6 +443,7 @@ input[type=file]{display:none}
 <script src="/js/flow-account.js"></script>
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-engine.js"></script>
+<script src="/js/flow-test-plan.js"></script>
 <script src="/js/flow-connections.js"></script>
 <script src="/js/flow-history.js"></script>
 <script src="/js/flow-diagnostics.js"></script>
@@ -1122,7 +1123,7 @@ $('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([
 $('importFlow').onclick=()=>$('filePicker').click();
 $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(12000,n.x));n.y=Math.max(0,Math.min(12000,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
 $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
-$('runFlow').onclick=async()=>{const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
+$('runFlow').onclick=async()=>{if(MoreFlowTestPlan.inspect(flow).length){notify('This workflow uses connected services. Save to cloud and choose Run in cloud to review a real test.');$('console').textContent='Local preview did not run. Connected service steps require cloud execution; no external actions were performed.';return;}const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
 lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
 lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
@@ -1226,6 +1227,16 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
   </div>
   <p class="history-footnote">Showing the latest 100 runs for the selected automation. Execution details show sanitized step metadata. Protect your account access and avoid sharing private run information.</p>
 </div>
+</dialog>
+<dialog id="cloudTestReview" aria-labelledby="cloudTestTitle" style="border:0;padding:28px;width:min(520px,90vw);color:inherit">
+<h2 id="cloudTestTitle">Review cloud test</h2>
+<p>This runs the published workflow with your sample input. Connected actions can create real messages, records or pages.</p>
+<p>Conditions determine which steps run. This list includes every possible service action. Cancelling here queues nothing; starting a test cannot undo completed actions.</p>
+<ul id="cloudTestActions"></ul>
+<form method="dialog" style="display:flex;justify-content:flex-end;gap:24px;margin-top:24px">
+<button value="cancel" style="border:0;background:none;padding:8px">Cancel</button>
+<button value="run" style="border:0;background:none;padding:8px;font-weight:700">Start real test</button>
+</form>
 </dialog>
 <script src="/js/flow-cloud.js"></script>
 <script src="/js/flow-api-credentials.js"></script>

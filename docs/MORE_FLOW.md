@@ -668,3 +668,17 @@ Connection panels wait for verified account identity and reject responses after
 an account changes. Stored connection metadata does not prove that a provider
 token remains valid or has sufficient permissions. The worker still checks
 credentials at execution; staging provider verification remains outstanding.
+
+
+### Preview and real cloud tests
+
+Preview locally runs workflows containing only local steps. If connected service
+actions exist anywhere in the graph, it stops before execution and directs the
+user to cloud testing. Cloud tests list every possible service action before
+queueing; conditions may skip some listed actions. Cancel queues nothing.
+The review does not execute templates or display message bodies or tokens.
+After review, the client rechecks publication, editor generation and connection
+setup. This is a real run, not a sandbox or rollback; provider writes cannot be
+undone by closing the review. Workflows without service actions queue as before.
+Browser regression tests exercise cancellation and explicit start against a
+synthetic API, with no outbound provider writes.

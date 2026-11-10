@@ -271,6 +271,27 @@
       throw Error('Resolve the workflow checks before running in cloud.');
     const input = JSON.parse(window.flowInput || '{}');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Trigger input must be a JSON object.');
+    const effects = window.MoreFlowTestPlan.inspect(editor.getDefinition());
+    if (effects.length) {
+      const review = $('cloudTestReview'), list = $('cloudTestActions');
+      list.replaceChildren();
+      for (const effect of effects) {
+        const item = document.createElement('li');
+        item.textContent = effect.label + ' · ' + effect.action;
+        list.appendChild(item);
+      }
+      const reviewingId = current.id, generation = editor.getEditGeneration();
+      review.returnValue = 'cancel';
+      const accepted = new Promise(resolve => review.addEventListener('close',
+        () => resolve(review.returnValue === 'run'), {once:true}));
+      review.showModal();
+      if (!await accepted) { status('Cloud test cancelled. Nothing was queued.'); return; }
+      window.moreFlowAccount.assertCurrent();
+      if (!current || current.id !== reviewingId || generation !== editor.getEditGeneration() || hasUnpublishedChanges())
+        throw Error('Workflow changed during review. Save it and review the test again.');
+      if (!editor.validateDefinition({cloud:true}).ready)
+        throw Error('Connection setup changed. Resolve workflow checks before testing.');
+    }
     const result = await api('/flow/' + encodeURIComponent(current.id) + '/run',
       {method:'POST',body:JSON.stringify(input)});
     status('Cloud run queued: ' + result.job_id + '. Refresh to check completion.', 'good');
