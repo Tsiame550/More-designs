@@ -20,7 +20,7 @@ function parts(instant,zone){
 function validate(rule){
   if(!rule||typeof rule!=='object'||Array.isArray(rule))throw Error('Calendar schedule is required');
   const frequency=rule.frequency;
-  if(!['daily','weekly'].includes(frequency))throw Error('Calendar frequency must be daily or weekly');
+  if(!['daily','weekly','monthly'].includes(frequency))throw Error('Calendar frequency must be daily, weekly or monthly');
   if(typeof rule.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time))
     throw Error('Calendar time must be HH:mm');
   if(typeof rule.timezone!=='string'||rule.timezone.length>64)
@@ -35,7 +35,10 @@ function validate(rule){
       throw Error('Choose one or more unique weekdays (0=Sunday through 6=Saturday)');
     days=[...rule.days].sort((a,b)=>a-b);
   }
-  return {frequency,time:rule.time,timezone:rule.timezone,days};
+  const dayOfMonth=frequency==='monthly'?Number(rule.dayOfMonth):null;
+  if(frequency==='monthly'&&(!Number.isInteger(dayOfMonth)||dayOfMonth<1||dayOfMonth>28))
+    throw Error('Monthly day must be between 1 and 28');
+  return {frequency,time:rule.time,timezone:rule.timezone,days,dayOfMonth};
 }
 function offsetAt(instant,zone){
   const p=parts(instant,zone);
@@ -50,11 +53,11 @@ function nextOccurrence(input,afterMs=Date.now(),previousSlot=null){
   const dateBase=Date.UTC(start.year,start.month-1,start.day);
   const [hour,minute]=rule.time.split(':').map(Number);
   const previous=previousSlot!=null?parts(new Date(previousSlot).getTime(),rule.timezone):null;
-  // Seven days cover every possible weekly selection; allow a margin for
-  // DST gaps (which cause that day's nonexistent wall time to be skipped).
-  for(let day=0;day<16;day++){
+  // Allow an extra calendar cycle for nonexistent local times during DST gaps.
+  for(let day=0;day<76;day++){
     const d=new Date(dateBase+day*86400000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,dt=d.getUTCDate();
     if(rule.frequency==='weekly'&&!rule.days.includes(d.getUTCDay()))continue;
+    if(rule.frequency==='monthly'&&dt!==rule.dayOfMonth)continue;
     if(previous&&sameDate(previous,y,m,dt))continue;
     const naive=Date.UTC(y,m-1,dt,hour,minute);
     // Capture time-zone offsets on either side of a DST transition.
