@@ -49,9 +49,18 @@ diagnostics.inspect(base,engine);
 assert.equal(JSON.stringify(base),snapshot,'Preflight must not mutate workflow');
 assert.match(page,/id="validateFlow"/);
 assert.match(page,/id="flowValidation"/);
-assert.match(page,/validateDefinition\(\)/);
+assert.match(page,/validateDefinition\(options=\{\}\)/);
 assert.match(page,/validateCurrent\(\{focus:true\}\)/);
 assert.match(cloud,/editor\.validateDefinition\(\)/);
 for(const script of page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))
  if(script[1].trim())new Function(script[1]);
 console.log('MORE Flow preflight diagnostics checks passed.');
+
+const connected={nodes:[{id:'t',type:'trigger'},{id:'a',type:'github_issue',config:{credential_id:'test',owner:'example',repository:'demo',title:'Test'}}],edges:[{from:'t',to:'a'}]};
+assert.equal(diagnostics.inspect(connected,engine,{cloud:true,credentials:[]}).ready,false);
+assert.equal(diagnostics.inspect(connected,engine,{credentials:[]}).ready,true,'Local guidance must not block drafts');
+assert.equal(diagnostics.inspect(connected,engine,{cloud:true,credentials:[{id:'test',hostname:'api.github.com'}]}).ready,true);
+assert(diagnostics.inspect(connected,engine,{cloud:true,credentials:[{id:'test',hostname:'wrong.example'}]}).issues.some(i=>i.code==='connection_host'));
+connected.nodes[1]={id:'a',type:'slack_message',config:{channel:'C12345678',message:'Hello'}};
+assert.equal(diagnostics.inspect(connected,engine,{cloud:true,slackConnected:false}).ready,false);
+assert.equal(diagnostics.inspect(connected,engine,{cloud:true,slackConnected:true}).ready,true);

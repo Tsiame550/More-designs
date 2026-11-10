@@ -1,16 +1,20 @@
 /* MORE Flow API credentials panel. The token is submitted once, never kept in memory. */
-(function(){
+(async function(){
 'use strict';
+const owner=await window.moreFlowAccountReady.catch(()=>null);
+if(!owner)return;
 const $=id=>document.getElementById(id);
 const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
 function token(){try{return localStorage.getItem('more_api_token')||'';}catch{return '';}}
 async function api(path,options={}){
+  owner.assertCurrent();
   if(!token())throw Error('Sign in to manage API connections.');
   const response=await fetch(new URL(path,base).href,{
     ...options,
     headers:{'content-type':'application/json','authorization':'Bearer '+token(),...(options.headers||{})}
   });
   const body=await response.json().catch(()=>({}));
+  owner.assertCurrent();
   if(!response.ok)throw Error(body.error||'API connection request failed');
   return body;
 }
@@ -40,7 +44,9 @@ function render(rows){
   window.dispatchEvent(new Event('more-flow-credentials-changed'));
 }
 async function refresh(){
-  const result=await api('/flow/credentials');
+  let result;
+  try{result=await api('/flow/credentials');}
+  catch(error){window.moreFlowCredentials=undefined;throw error;}
   render(Array.isArray(result.credentials)?result.credentials:[]);
 }
 $('apiConnectionDetails').addEventListener('toggle',()=>{

@@ -653,3 +653,18 @@ HTTP JSON parser retains its existing request limit.
 fields before effects, metadata-only cloud traces, bounded local snapshots,
 and oversized input/state rejection. Provider responses are simulated and no
 live provider writes are performed by these tests.
+
+
+### Manual setup guidance
+
+Workflow checks now use account-scoped connection metadata to flag missing
+API connections, mismatched credential hosts, and missing or unverified Slack
+connections. Local checks show these as warnings so drafts remain editable;
+cloud execution and activation require them to pass. Pausing remains available.
+Click an issue to inspect its step; API connection issues also open the
+connection settings. Reload the page to recheck Slack after a failed lookup.
+
+Connection panels wait for verified account identity and reject responses after
+an account changes. Stored connection metadata does not prove that a provider
+token remains valid or has sufficient permissions. The worker still checks
+credentials at execution; staging provider verification remains outstanding.

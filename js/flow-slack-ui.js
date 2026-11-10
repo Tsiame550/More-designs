@@ -1,4 +1,4 @@
-(function () {
+(async function () {
   'use strict';
 
   /**
@@ -12,6 +12,8 @@
   const disconnect = document.getElementById('slackDisconnect');
   if (!status || !connect || !disconnect) return;
 
+  const owner = await window.moreFlowAccountReady.catch(() => null);
+  if (!owner) return;
   const base = typeof window.moreApiBase === 'function'
     ? window.moreApiBase() : location.origin;
 
@@ -23,18 +25,22 @@
   }
 
   async function request(path, method = 'GET') {
+    owner.assertCurrent();
     const response = await fetch(new URL(path, base).href, {
       method,
       headers: authHeaders(),
       cache: 'no-store'
     });
     const data = await response.json().catch(() => ({}));
+    owner.assertCurrent();
     if (!response.ok) throw new Error(data.error || 'Slack request failed');
     return data;
   }
 
   async function refresh() {
+    window.moreFlowSlackConnected = undefined;
     const data = await request('/flow/slack/connection');
+    window.moreFlowSlackConnected = data.connected === true;
     status.textContent = data.connected
       ? 'Connected to ' + data.team_name
       : 'No Slack workspace connected.';

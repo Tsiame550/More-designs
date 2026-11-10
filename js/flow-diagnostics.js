@@ -76,6 +76,28 @@
         add('error','notion_setup','Select a Notion connection, parent page and title.',node.id);
       if(node.type==='slack_message'&&(!config.channel||!config.message))
         add('error','slack_setup','Enter a Slack channel and message.',node.id);
+      // Connection metadata is guidance only; the server still authorizes every run.
+      const connectionLevel=context.cloud?'error':'warning';
+      const hosts={github_issue:'api.github.com',airtable_create:'api.airtable.com',notion_page:'api.notion.com'};
+      if(config.credential_id&&(node.type==='http'||hosts[node.type])){
+        if(!Array.isArray(context.credentials))
+          add(connectionLevel,'connection_unknown','Open API connections and reload them before cloud execution.',node.id);
+        else {
+          const credential=context.credentials.find(item=>item.id===config.credential_id);
+          if(!credential)add(connectionLevel,'connection_missing','This API connection is unavailable. Choose a saved connection in this step.',node.id);
+          else {
+            let hostname=hosts[node.type];
+            if(node.type==='http'&&!String(config.url||'').includes('{{')){
+              try{hostname=new URL(config.url).hostname;}catch(_){}
+            }
+            if(hostname&&credential.hostname!==hostname)
+              add(connectionLevel,'connection_host','Choose an API connection for '+hostname+'.',node.id);
+          }
+        }
+      }
+      if(node.type==='slack_message'&&context.slackConnected!==true)
+        add(connectionLevel,'slack_connection',context.slackConnected===false?
+          'Connect a Slack workspace before cloud execution.':'Slack connection is not verified. Reload the page to check it.',node.id);
       if(['http','github_issue','airtable_create','notion_page','slack_message'].includes(node.type)){
         const fallback={http:'http_result',github_issue:'github_issue',airtable_create:'airtable_record',
           notion_page:'notion_page',slack_message:'slack_result'}[node.type];

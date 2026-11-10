@@ -593,7 +593,7 @@ function clearValidation(){
  $('flowValidation').replaceChildren();
  document.querySelectorAll('#nodes .node.validation-error').forEach(el=>el.classList.remove('validation-error'));
 }
-function validateCurrent({focus=false}={}){
+function validateCurrent({focus=false,cloud=false}={}){
  // The sample input is an example, not a promise about webhook payloads.
  // Report uncertain variable references as warnings rather than hard errors.
  let sampleInput={};
@@ -603,7 +603,8 @@ function validateCurrent({focus=false}={}){
      sampleInput=candidate;
  }catch(_){}
  const report=MoreFlowDiagnostics.inspect(flow,MoreFlowEngine,{
-   input:sampleInput,variableChecks:MoreFlowVariableChecks
+   input:sampleInput,variableChecks:MoreFlowVariableChecks,cloud,
+   credentials:window.moreFlowCredentials,slackConnected:window.moreFlowSlackConnected
  });
  const panel=$('flowValidation');
  panel.replaceChildren();
@@ -622,6 +623,11 @@ function validateCurrent({focus=false}={}){
    item.dataset.level=issue.level;
    item.textContent=issue.message+(issue.nodeId?' ('+(node(issue.nodeId)?.label||issue.nodeId)+')':'');
    item.addEventListener('click',()=>{
+     if(issue.code.startsWith('connection_')){
+       $('apiConnectionDetails').open=true;
+       $('apiConnectionDetails').scrollIntoView({block:'nearest'});
+     }
+     if(issue.code==='slack_connection')$('slackConnect').focus();
      if(issue.nodeId){select(issue.nodeId);
        const el=[...document.querySelectorAll('#nodes .node')].find(x=>x.dataset.nodeId===issue.nodeId);
        el?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
@@ -1120,7 +1126,7 @@ $('runFlow').onclick=async()=>{const check=validateCurrent({focus:true});if(!che
 lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
 lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
-  validateDefinition(){return validateCurrent({focus:true});},
+  validateDefinition(options={}){return validateCurrent({focus:true,...options});},
   getDefinition(){const definition=JSON.parse(JSON.stringify(flow));definition.name=$('flowName').value.trim()||'Untitled workflow';return definition;},
   getEditGeneration(){return editGeneration;},
   hasLocalDraft(){return hasLocalDraft;},

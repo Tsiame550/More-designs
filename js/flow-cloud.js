@@ -254,6 +254,8 @@
     if (!current.enabled && ($('triggerMode').value !== current.trigger_kind ||
       (current.trigger_kind === 'schedule' && Number($('scheduleMinutes').value) !== current.schedule_minutes)))
       throw Error('Save trigger settings to cloud before enabling.');
+    if (!current.enabled && !editor.validateDefinition({cloud:true}).ready)
+      throw Error('Resolve the workflow checks before enabling.');
     const enabled = !current.enabled;
     const data = await api('/flow/' + encodeURIComponent(current.id) + '/enabled',
       {method:'PATCH',body:JSON.stringify({enabled})});
@@ -265,6 +267,8 @@
   $('cloudRun').addEventListener('click', () => withBusy(async () => {
     if (!current) throw Error('Save a workflow to cloud first.');
     if (hasUnpublishedChanges()) throw Error('Save changes to cloud before starting a cloud run.');
+    if (!editor.validateDefinition({cloud:true}).ready)
+      throw Error('Resolve the workflow checks before running in cloud.');
     const input = JSON.parse(window.flowInput || '{}');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Trigger input must be a JSON object.');
     const result = await api('/flow/' + encodeURIComponent(current.id) + '/run',
