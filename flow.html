@@ -1360,6 +1360,11 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <div id="guidedDestinationFields" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
 <p id="guidedDestinationNote"></p>
 </details>
+<details id="guidedMoreActions"><summary>Then do something else (optional)</summary>
+<div id="guidedAdditionalActions" style="display:flex;flex-direction:column;gap:24px;margin-top:16px"></div>
+<button id="guidedAddAction" type="button" style="border:0;background:none;padding:10px 0;text-align:left">Add another action</button>
+<p>Up to five actions run in order. If one fails, later actions stop. A retry starts from the beginning and can repeat earlier actions.</p>
+</details>
 <details id="guidedMapping"><summary>Choose incoming fields (optional)</summary>
 <p>Use the field names from your app. A dot means a field inside another object, such as customer.name. Leave these unchanged if your event already uses name, email and message.</p>
 <details><summary>Find fields from a sample event</summary>
@@ -1374,12 +1379,12 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <p>Your draft includes synthetic sample input matching these paths. Real incoming events must use the same structure; arrays are not supported here.</p>
 </details>
 <details id="guidedRule"><summary>Only run when… (optional)</summary>
-<label><input type="checkbox" id="guidedRuleEnabled"> Add a rule before the service action</label>
+<label><input type="checkbox" id="guidedRuleEnabled"> Add a rule before the action sequence</label>
 <label>Incoming field<input id="guidedRuleField" value="message" list="guidedAvailablePaths" maxlength="160" style="display:block;width:100%;border:0;background:none;padding:10px 0"></label>
 <datalist id="guidedAvailablePaths"></datalist>
 <label>Rule<select id="guidedRuleOperator" style="display:block;width:100%;border:0;background:none;padding:10px 0"><option value="exists">Has a value</option><option value="equals">Equals</option><option value="contains">Contains</option></select></label>
 <label id="guidedRuleValueLabel" hidden>Compare with<input id="guidedRuleValue" maxlength="500" style="display:block;width:100%;border:0;background:none;padding:10px 0"></label>
-<p>Text comparisons are case-sensitive. Events that do not match finish without running the service action.</p>
+<p>Text comparisons are case-sensitive. Events that do not match finish without running any service actions.</p>
 </details>
 <section id="guidedReview" hidden aria-labelledby="guidedReviewTitle" tabindex="-1">
 <h3 id="guidedReviewTitle">Review your automation</h3>
@@ -1396,6 +1401,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700" id="guidedSubmit">Review draft</button></div>
 </form>
 </dialog>
+<script src="/js/flow-guided-actions.js"></script>
 <script src="/js/flow-guided-ui.js"></script>
 <dialog id="webhookGuide" aria-labelledby="webhookGuideTitle" style="border:0;padding:28px;width:min(580px,90vw);color:inherit">
 <h2 id="webhookGuideTitle">Connect an incoming event</h2>

@@ -77,3 +77,31 @@ assert.equal(guided.recoverSample(recoveryRecord,{...mapped.definition,name:'Cha
 const invalidRecord={definition:mapped.definition,mapping:{name:'__proto__.unsafe'}};
 assert.throws(()=>guided.recoverSample(invalidRecord,mapped.definition,publication));
 assert(!JSON.stringify(recoveryRecord).includes('Please send more information.'));
+
+// Guided sequences use the existing engine, keep result fields distinct and gate the entire chain.
+(async()=>{
+ const choices={goal:'capture',destination:'airtable',trigger:'webhook',
+  additionalActions:[{goal:'notify',destination:'slack',setup:{channel:'C12345678'}},{goal:'task',destination:'github',setup:{owner:'example',repository:'demo'}}]};
+ const sequence=guided.build(choices);engine.validate(sequence.definition);
+ assert.deepEqual(sequence.steps.map(step=>step.id),['action','action_2','action_3']);
+ assert.deepEqual(sequence.definition.edges,[{from:'start',to:'action'},{from:'action',to:'action_2'},{from:'action_2',to:'action_3'}]);
+ assert.equal(new Set(sequence.steps.map(step=>sequence.definition.nodes.find(node=>node.id===step.id).config.output)).size,3);
+ const calls=[];
+ const options={airtableCreate:async()=>{calls.push('save');return {id:'test'};},slackMessage:async()=>{calls.push('notify');return {ok:true};},githubIssue:async()=>{calls.push('task');return {number:1};}};
+ const result=await engine.run(sequence.definition,sequence.input,options);
+ assert.equal(result.status,'success');assert.deepEqual(calls,['save','notify','task']);
+ calls.length=0;
+ const gated=guided.build({...choices,filter:{field:'message',operator:'contains',value:'nonmatching'}});
+ engine.validate(gated.definition);
+ assert.equal((await engine.run(gated.definition,gated.input,options)).status,'success');assert.deepEqual(calls,[]);
+ const failed=await engine.run(sequence.definition,sequence.input,{...options,slackMessage:async()=>{calls.push('failed');throw Error('Synthetic failure');}});
+ assert.equal(failed.status,'failed');assert.deepEqual(calls,['save','failed']);
+ assert(guided.preview(sequence,engine,'action_3').some(item=>item.value==='Follow up with Alex'));
+ const repeated=guided.build({goal:'notify',destination:'slack',trigger:'manual',mapping:{name:'slack_result.name'},additionalActions:[{goal:'notify',destination:'slack'}]});
+ const outputs=repeated.steps.map(step=>repeated.definition.nodes.find(node=>node.id===step.id).config.output);
+ assert.equal(new Set(outputs).size,2);assert(!outputs.includes('slack_result'));
+ assert.throws(()=>guided.build({...choices,additionalActions:Array(5).fill({goal:'notify',destination:'slack'})}));
+ assert.throws(()=>guided.build({...choices,additionalActions:[{goal:'notify',destination:'github'}]}));
+ assert.equal(guided.recoverSample({definition:sequence.definition,mapping:sequence.sampleMapping},sequence.definition,publication).name,'Alex');
+ console.log('Flow guided action ordering, filtering, result isolation and stop-on-failure passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});

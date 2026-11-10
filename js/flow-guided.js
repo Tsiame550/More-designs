@@ -32,8 +32,9 @@
    throw Error('Choose separate field paths; one mapped field cannot contain another.');
   return paths;
  }
- function build({goal,destination,trigger,setup={},mapping={},filter=null}){
-  if(!goals[goal]||!destinations[goal].includes(destination)||!['manual','webhook'].includes(trigger))
+ function build({goal,destination,trigger,setup={},mapping={},filter=null,additionalActions=[]}){
+  if(!Array.isArray(additionalActions)||additionalActions.length>4)throw Error('Choose at most five actions in total.');
+  if(!Object.hasOwn(goals,goal)||!destinations[goal].includes(destination)||!['manual','webhook'].includes(trigger))
    throw Error('Choose a supported goal, destination and starting event.');
   const actions={
    slack:{type:'slack_message',config:{channel:'',message:'New enquiry from {{name}}: {{message}}',output:'slack_result'}},
@@ -60,7 +61,7 @@
    {id:'start',type:'trigger',x:100,y:200,config:{}},
    {id:'action',x:440,y:200,label:goals[goal],...actions[destination]}
   ],edges:[{from:'start',to:'action'}]},trigger,
-   input,sampleMapping:paths};
+   input,sampleMapping:paths,steps:[{id:'action',goal,destination}]};
   if(filter){
    const field=String(filter.field||'').trim(),operator=filter.operator;
    const parts=field.split('.');
@@ -77,11 +78,30 @@
    );
    draft.definition.edges=[{from:'start',to:'rule'},{from:'rule',to:'action',branch:'true'},{from:'rule',to:'skipped',branch:'false'}];
   }
+  for(const [index,choice] of additionalActions.entries()){
+   if(!choice||typeof choice!=='object')throw Error('Choose a goal and service for each action.');
+   const next=build({goal:choice.goal,destination:choice.destination,setup:choice.setup||{},mapping,trigger});
+   const node=next.definition.nodes.find(item=>item.id==='action');
+   const id='action_'+(index+2),previous=index===0?'action':'action_'+(index+1);
+   node.id=id;node.x=draft.definition.nodes.find(item=>item.id==='action').x+340*(index+1);
+   draft.definition.nodes.push(node);draft.definition.edges.push({from:previous,to:id});
+   draft.steps.push({id,goal:choice.goal,destination:choice.destination});
+  }
+  if(additionalActions.length)draft.definition.name=goals[goal]+' and '+additionalActions.length+' more action'+(additionalActions.length===1?'':'s');
+  // Keep each result separate, including when an incoming mapped root uses a result's usual name.
+  const outputs={slack_message:'slack_result',airtable_create:'airtable_record',notion_page:'notion_page',github_issue:'github_issue'};
+  const used=new Set(Object.keys(input));
+  for(const [index,step] of draft.steps.entries()){
+   const node=draft.definition.nodes.find(item=>item.id===step.id),base=outputs[node.type];
+   let key=base+(index?'_'+(index+1):'');
+   while(used.has(key))key+='_';
+   node.config.output=key;used.add(key);
+  }
   return draft;
  }
  /** Preview only generated content with synthetic input; never run a connector. */
- function preview(draft,engine){
-  const config=draft.definition.nodes.find(node=>node.id==='action').config;
+ function preview(draft,engine,nodeId='action'){
+  const config=draft.definition.nodes.find(node=>node.id===nodeId).config;
   const items=[];
   for(const [key,label] of [['title','Title'],['message','Message'],['body','Content']])
    if(typeof config[key]==='string')items.push({label,value:engine.interpolate(config[key],draft.input)});

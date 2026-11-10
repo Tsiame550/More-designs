@@ -276,6 +276,46 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(runs,beforeGuidedRuns);
   await page.locator('#webhookGuideClose').click();
   await page.evaluate(input=>{window.flowInput=input;},priorInput);
+  // Multiple guided actions remain drafts, preserve order and recover all reviewed choices.
+  await page.locator('#openGuided').click();
+  await page.locator('#guidedSetup').evaluate(element=>{element.open=true;});
+  await page.locator('#guidedConnection').selectOption('test-check-credential');
+  await page.locator('#guidedMoreActions > summary').click();
+  await page.locator('#guidedAddAction').click();
+  await page.getByRole('textbox',{name:'Slack channel ID for action 2',exact:true}).fill('C12345678');
+  await page.locator('#guidedAddAction').click();
+  await page.getByRole('combobox',{name:'Goal for action 3',exact:true}).selectOption('task');
+  await page.getByRole('combobox',{name:'Service for action 3',exact:true}).selectOption('notion');
+  await page.getByRole('combobox',{name:'Connection for action 3',exact:true}).selectOption('test-check-credential');
+  await page.getByRole('textbox',{name:'Notion parent page ID for action 3',exact:true}).fill('12345678-1234-1234-1234-123456789012');
+  await page.getByRole('button',{name:'Move up action 3',exact:true}).click();
+  assert.equal(await page.getByRole('combobox',{name:'Service for action 2',exact:true}).inputValue(),'notion');
+  assert.equal(await page.getByRole('textbox',{name:'Slack channel ID for action 3',exact:true}).inputValue(),'C12345678');
+  await page.locator('#guidedAddAction').click();await page.locator('#guidedAddAction').click();
+  assert.equal(await page.locator('#guidedAddAction').isDisabled(),true);
+  await page.getByRole('button',{name:'Remove action 5',exact:true}).click();
+  await page.getByRole('button',{name:'Remove action 4',exact:true}).click();
+  await page.locator('#guidedSubmit').click();
+  assert.match(await page.locator('#guidedReviewSummary').textContent(),/3 actions in order/);
+  assert.match(await page.locator('#guidedReviewContent').textContent(),/3\. Slack/);
+  assert.equal(runs,beforeGuidedRuns);
+  page.once('dialog',dialog=>dialog.accept());await page.locator('#guidedSubmit').click();
+  await page.locator('#guidedBuilder').waitFor({state:'hidden'});
+  const sequence=await page.evaluate(()=>moreFlowEditor.getDefinition());
+  assert(sequence.edges.some(edge=>edge.from==='action'&&edge.to==='action_2'));
+  assert(sequence.edges.some(edge=>edge.from==='action_2'&&edge.to==='action_3'));
+  assert.deepEqual(['action','action_2','action_3'].map(id=>sequence.nodes.find(step=>step.id===id).type),['notion_page','notion_page','slack_message']);
+  await page.locator('#testFlow').click();
+  await page.waitForFunction(()=>document.querySelector('#console').textContent.includes('External actions skipped: 3'));
+  assert.equal(runs,beforeGuidedRuns);
+  await page.reload();await ready(page);
+  await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud connected'));
+  assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).customer.name),'Alex');
+  await page.locator('#openGuided').click();
+  await page.locator('#guidedMoreActions').evaluate(element=>{element.open=true;});
+  assert.equal(await page.getByRole('combobox',{name:'Service for action 2',exact:true}).inputValue(),'notion');
+  assert.equal(await page.getByRole('textbox',{name:'Slack channel ID for action 3',exact:true}).inputValue(),'C12345678');
+  await page.locator('#guidedCancel').click();
   const ownerADraft=await page.locator('#flowName').inputValue();
 
   await page.evaluate(()=>{

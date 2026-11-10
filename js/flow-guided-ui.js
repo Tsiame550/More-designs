@@ -14,16 +14,16 @@
   const content=$('guidedReviewContent'),issues=$('guidedReviewIssues');
   content.replaceChildren();issues.replaceChildren();
   $('guidedReviewSummary').textContent=(draft.trigger==='webhook'?'When another app sends an event':'When you start it manually')+
-   ', '+draft.definition.name.toLowerCase()+' using '+names[$('guidedDestination').value]+'.';
+   ', '+(draft.steps.length>1?'perform '+draft.steps.length+' actions in order':draft.definition.name.toLowerCase()+' using '+names[$('guidedDestination').value])+'.';
   const rule=draft.definition.nodes.find(step=>step.id==='rule');
   $('guidedReviewRule').hidden=!rule;
   if(rule)$('guidedReviewRule').textContent='Only continue when '+rule.config.field+' '+
    ({exists:'has a value',equals:'equals',contains:'contains'}[rule.config.operator])+
    (rule.config.operator==='exists'?'':' "'+rule.config.value+'"')+'. With synthetic sample data: '+
-   (MoreFlowEngine.evaluate(rule,draft.input)?'the service action would run.':'the service action would be skipped.');
-  for(const item of MoreFlowGuided.preview(draft,MoreFlowEngine)){
+   (MoreFlowEngine.evaluate(rule,draft.input)?'the action sequence would run.':'the action sequence would be skipped.');
+  for(const [index,step] of draft.steps.entries())for(const item of MoreFlowGuided.preview(draft,MoreFlowEngine,step.id)){
    const label=document.createElement('dt'),value=document.createElement('dd');
-   label.textContent=item.label;value.textContent=item.value;
+   label.textContent=(draft.steps.length>1?(index+1)+'. '+names[step.destination]+' · ':'')+item.label;value.textContent=item.value;
    value.style.cssText='margin:4px 0 14px;white-space:pre-wrap';
    content.append(label,value);
   }
@@ -33,12 +33,25 @@
   $('guidedReviewReadiness').textContent=report.ready
    ?'Setup looks complete. Provider access and permissions still need a real test.'
    :'You can create the draft now, but finish these items before running in cloud:';
-  for(const issue of report.issues){const item=document.createElement('li');item.textContent=issue.message;issues.appendChild(item);}
+  for(const issue of report.issues){
+   const item=document.createElement('li'),index=draft.steps.findIndex(step=>step.id===issue.nodeId);
+   item.textContent=(draft.steps.length>1&&index>=0?'Action '+(index+1)+': ':'')+issue.message;issues.appendChild(item);
+  }
   reviewed=JSON.stringify(draft);
   $('guidedReview').hidden=false;$('guidedSubmit').textContent='Create draft';
   $('guidedReview').focus();
  }
  const names={slack:'Slack',airtable:'Airtable',notion:'Notion',github:'GitHub'};
+ function manageConnections(destination){
+  dialog.close();
+  if(destination==='slack')$('slackConnect').focus();
+  else{$('apiConnectionDetails').open=true;$('apiConnectionDetails').scrollIntoView({block:'nearest'});}
+ }
+ const additional=MoreFlowGuidedActions.create($('guidedAdditionalActions'),{
+  onChange:()=>{resetReview();$('guidedAddAction').disabled=additional.get().length>=4;},
+  onManage:manageConnections
+ });
+ $('guidedAddAction').addEventListener('click',()=>additional.add());
  function connections(){
   const destination=$('guidedDestination').value,host=MoreFlowGuided.hosts[destination];
   const select=$('guidedConnection'),selected=select.value||preferredConnection;
@@ -115,6 +128,7 @@
    $('guidedGoal').value=choices.goal;destinations();
    $('guidedDestination').value=choices.destination;setupFields();
    $('guidedTrigger').value=choices.trigger;
+   additional.set(choices.additionalActions||[]);
    preferredConnection=choices.setup?.credential_id||'';connections();
    $('guidedDestinationFields').querySelectorAll('[data-guided-field]').forEach(input=>{input.value=choices.setup?.[input.dataset.guidedField]||'';});
    for(const key of ['Name','Email','Message'])$('guidedMap'+key).value=choices.mapping?.[key.toLowerCase()]||key.toLowerCase();
@@ -127,16 +141,12 @@
  $('guidedGoal').addEventListener('change',destinations);
  $('guidedDestination').addEventListener('change',()=>{preferredConnection='';setupFields();});
  $('guidedConnection').addEventListener('change',()=>{preferredConnection=$('guidedConnection').value;});
- window.addEventListener('more-flow-slack-changed',()=>{connections();resetReview();});
- window.addEventListener('more-flow-credentials-changed',()=>{connections();resetReview();});
+ window.addEventListener('more-flow-slack-changed',()=>{connections();additional.refreshConnections();resetReview();});
+ window.addEventListener('more-flow-credentials-changed',()=>{connections();additional.refreshConnections();resetReview();});
  $('guidedForm').addEventListener('input',resetReview);
  $('guidedForm').addEventListener('change',resetReview);
  $('openGuided').addEventListener('click',()=>{connections();resetReview();dialog.showModal();});
- $('guidedManageConnections').addEventListener('click',()=>{
-  dialog.close();
-  if($('guidedDestination').value==='slack')$('slackConnect').focus();
-  else{$('apiConnectionDetails').open=true;$('apiConnectionDetails').scrollIntoView({block:'nearest'});}
- });
+ $('guidedManageConnections').addEventListener('click',()=>manageConnections($('guidedDestination').value));
  $('guidedRuleOperator').addEventListener('change',()=>{
   $('guidedRuleValueLabel').hidden=$('guidedRuleOperator').value==='exists';
  });
@@ -147,7 +157,7 @@
   $('guidedDestinationFields').querySelectorAll('[data-guided-field]').forEach(input=>{setup[input.dataset.guidedField]=input.value;});
   const mapping={name:$('guidedMapName').value,email:$('guidedMapEmail').value,message:$('guidedMapMessage').value};
   let draft,choices;
-  try{choices={filter:$('guidedRuleEnabled').checked?{field:$('guidedRuleField').value,operator:$('guidedRuleOperator').value,value:$('guidedRuleValue').value}:null,mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value};draft=MoreFlowGuided.build(choices);}
+  try{choices={additionalActions:additional.get(),filter:$('guidedRuleEnabled').checked?{field:$('guidedRuleField').value,operator:$('guidedRuleOperator').value,value:$('guidedRuleValue').value}:null,mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value};draft=MoreFlowGuided.build(choices);}
   catch(error){$('guidedError').textContent=error.message;$('guidedError').hidden=false;$('guidedMapping').open=true;if($('guidedRuleEnabled').checked)$('guidedRule').open=true;return;}
   $('guidedError').hidden=true;
   if(reviewed!==JSON.stringify(draft)){

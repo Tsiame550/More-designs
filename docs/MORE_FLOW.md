@@ -1026,3 +1026,27 @@ Real PostgreSQL regressions cover edited calendar jobs, explicit retry version
 capture and fail-closed legacy jobs. Browser regressions cover legacy guided
 sample recovery, mismatched-draft review, input non-persistence, simulated badges
 and visible inspector traces. Live provider writes are not part of these tests.
+
+### Multiple guided actions
+
+Guided setup can add up to four actions after the initial goal, for five total.
+Each action has its own compatible service, saved connection and destination
+fields. The extra actions can be reordered or removed in the wizard; the initial
+goal stays first. Review lists every action's synthetic content in execution
+order and identifies setup issues by action number. No action is sent while
+building, reviewing or simulating the draft.
+
+The generated graph uses the existing engine's sequential execution. A shared
+optional rule gates the entire chain. A failed action stops later actions, and
+an explicit retry starts the workflow again, potentially repeating earlier
+writes. Result fields are distinct even for repeated services, and do not
+replace the incoming mapped root fields. All guided actions initially use the
+same incoming name/email/message mappings; users can wire provider output into
+later content in the manual editor when needed.
+
+Last-reviewed choices restore the full action sequence and each destination's
+settings. Existing single-action choices remain supported. Synthetic sample
+recovery still checks the originating definition. Unit tests cover generated
+order, shared rules, stop-on-failure, result isolation and the action limit;
+browser tests cover adding, moving, removing, reviewing, safe simulation and
+reload recovery. Real provider permissions and writes were not tested here.
