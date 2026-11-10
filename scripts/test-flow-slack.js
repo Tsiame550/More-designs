@@ -64,7 +64,7 @@ finally { Module._load = originalLoad; }
 async function main() {
   const url = new URL(await slack.begin('user-one'));
   assert.equal(url.origin, 'https://slack.com');
-  assert.equal(url.searchParams.get('scope'), 'chat:write');
+  assert.equal(url.searchParams.get('scope'), 'chat:write,channels:read');
   assert.equal(url.searchParams.get('redirect_uri'), process.env.MORE_SLACK_REDIRECT_URI);
   const state = url.searchParams.get('state');
   assert.equal(state.length, 64);
@@ -144,6 +144,15 @@ async function main() {
   }
   const oversized=await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response('x'.repeat(16385))});
   assert.equal(oversized.status,'check_failed');
+  const listed=await slack.listChannels('user-one',null,{lookup:async()=>[{address:'8.8.8.8'}],fetch:async(endpoint,options)=>{
+    const url=new URL(endpoint);assert.equal(url.origin+url.pathname,'https://slack.com/api/conversations.list');assert.equal(url.searchParams.get('types'),'public_channel');assert.equal(options.method,'GET');assert.equal(options.redirect,'error');
+    return new Response(JSON.stringify({ok:true,channels:[{id:'C12345678',name:'marketing',is_member:true,topic:{value:'PRIVATE_TOPIC'}},{id:'C87654321',name:'not-joined',is_member:false},{id:'C22222222',name:'archived',is_member:true,is_archived:true}],response_metadata:{next_cursor:'next_cursor='}}));
+  }});
+  assert.equal(listed.items.length,1);assert.equal(listed.items[0].channel,'C12345678');assert.equal(listed.nextCursor,'next_cursor=');assert(!JSON.stringify(listed).includes('PRIVATE_TOPIC'));
+  const missingScope=await slack.listChannels('user-one',null,{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response(JSON.stringify({ok:false,error:'missing_scope'}))});
+  assert.match(missingScope.message,/Reconnect Slack/);
+  assert.equal((await slack.listChannels('another-user',null,{fetch:()=>{throw Error('must not send');}})).items.length,0);
+  await assert.rejects(slack.listChannels('user-one','https://bad.invalid'),/cursor/);
   await slack.disconnect('user-one');
   assert.equal((await slack.status('user-one')).connected, false);
   console.log('MORE Flow Slack connector tests passed.');

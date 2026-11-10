@@ -33,6 +33,8 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
   assert.equal((await request('/flow/slack/connection/check',{owner:null,method:'POST'})).status,401);
   await db.run('INSERT INTO flow_slack_connections(user_id,team_id,team_name,token_ciphertext) VALUES(?,?,?,?)',
     ['test-owner-a','TEST_TEAM','Synthetic workspace',require('../src/lib/secretBox').encrypt('xoxb-synthetic-not-used')]);
+  assert.equal((await request('/flow/slack/channels',{owner:null,method:'POST'})).status,401);
+  const otherChannels=await request('/flow/slack/channels',{owner:'test-owner-b',method:'POST'});assert.equal(otherChannels.status,200);assert.deepEqual(otherChannels.data.items,[]);
   const slackOther=await request('/flow/slack/connection/check',{owner:'test-owner-b',method:'POST'});
   assert.equal(slackOther.status,200);assert.equal(slackOther.data.status,'not_connected');
   const slackOwn=await request('/flow/slack/connection');

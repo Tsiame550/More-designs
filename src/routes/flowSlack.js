@@ -33,6 +33,11 @@ router.post('/authorize', async (req, res) => {
   }
 });
 
+router.post('/channels', async (req,res)=>{
+  try { return res.json(await slack.listChannels(req.user.id,req.body?.cursor??null)); }
+  catch(error){return res.status(error.status===400?400:502).json({error:error.status===400?error.message:'Unable to list Slack channels. Check access, reconnect or enter a channel ID manually.'});}
+});
+
 router.post('/connection/check', async (req, res) => {
   try { return res.json(await slack.checkAccess(req.user.id)); }
   catch (_) { return res.status(500).json({error:'Unable to check Slack connection'}); }

@@ -1,7 +1,7 @@
 /* Destination titles/IDs are transient. Selection changes explicit fields; browsing never edits or runs a workflow. */
 (function(root){
  'use strict';
- const kinds={github:'github_issue',notion:'notion_page',airtable:'airtable_create'};
+ const kinds={github:'github_issue',notion:'notion_page',airtable:'airtable_create',slack:'slack_message'};
  function mount(container,{getSelection,onPick}){
   const button=document.createElement('button'),next=document.createElement('button'),select=document.createElement('select'),status=document.createElement('p');
   const style='border:0;background:none;padding:8px 0;color:inherit;text-align:left';
@@ -14,18 +14,18 @@
   function reset(){serial++;items=[];cursor=null;loaded='';select.replaceChildren();select.hidden=next.hidden=true;button.disabled=false;status.textContent='';}
   async function load(page){
    const selection=getSelection(),snapshot=signature(),request=++serial;
-   if(!selection.credentialId){status.textContent='Choose a saved connection first.';return;}
+   if(!selection.credentialId&&selection.kind!=='slack_message'){status.textContent='Choose a saved connection first.';return;}
    button.disabled=next.disabled=true;status.textContent='Loading available destinations…';
    try{
     const owner=root.moreFlowAccount;owner.assertCurrent();
     const base=typeof root.moreApiBase==='function'?root.moreApiBase():location.origin;
-    const response=await fetch(new URL('/flow/credentials/'+encodeURIComponent(selection.credentialId)+'/destinations',base),{
+    const response=await fetch(new URL(selection.kind==='slack_message'?'/flow/slack/channels':'/flow/credentials/'+encodeURIComponent(selection.credentialId)+'/destinations',base),{
      method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+(localStorage.getItem('more_api_token')||'')},body:JSON.stringify({kind:selection.kind,cursor:page,baseId:selection.baseId})});
     const data=await response.json();owner.assertCurrent();
     if(request!==serial||!container.isConnected)return;
     if(snapshot!==signature()){reset();status.textContent='Connection or base changed. Browse again.';return;}
     if(!response.ok)throw Error(data.error||'Destinations could not load. Enter an ID manually.');
-    items=(Array.isArray(data.items)?data.items:[]).filter(item=>item.kind===selection.kind).slice(0,selection.kind==='airtable_create'?100:20);cursor=data.nextCursor||null;loaded=snapshot;
+    items=(Array.isArray(data.items)?data.items:[]).filter(item=>item.kind===selection.kind).slice(0,['airtable_create','slack_message'].includes(selection.kind)?100:20);cursor=data.nextCursor||null;loaded=snapshot;
     select.replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent='Choose a destination';select.appendChild(empty);
     for(const item of items){const option=document.createElement('option');option.value=item.id;option.textContent=item.label;select.appendChild(option);}
     select.hidden=!items.length;next.hidden=!cursor;

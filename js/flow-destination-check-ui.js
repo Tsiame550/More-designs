@@ -13,7 +13,7 @@
      return {credentialId:step?.config?.credential_id||'',kind:step?.type,baseId:step?.type==='airtable_create'?step.config.base_id||'':undefined};
     },
     onPick:item=>{
-     for(const key of ['owner','repository','parent_page_id','base_id','table_id']){
+     for(const key of ['owner','repository','parent_page_id','base_id','table_id','channel']){
       const input=inspector.querySelector('[data-prop="'+key+'"]');
       if(input&&typeof item[key]==='string'&&input.value!==item[key]){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
      }

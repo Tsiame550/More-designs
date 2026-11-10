@@ -1098,3 +1098,25 @@ record-write permissions or that the table has the starter's Name, Email and
 Message columns. Mock provider tests cover paths and metadata projection;
 browser tests cover base/table selection and clearing old table IDs. No live
 Airtable credential or provider write was used for these checks.
+
+
+### Slack public channel picker
+
+Manual Slack steps and guided Slack actions can now browse public channels the
+installed bot has joined. Selecting a name fills the channel ID. Private channel
+IDs remain manually editable; the picker does not request private-channel read
+scope, join channels or send messages.
+
+New Slack authorization requests include channels:read alongside chat:write.
+Existing chat-only installations remain valid for sending and manual IDs;
+listing reports a reconnect hint if the read scope is absent. Channel browsing
+uses owner-scoped stored credentials and fixed GET conversations.list requests,
+with public DNS validation, no redirects, an eight-second timeout and a 256 KB
+response cap. Each page projects at most 100 channel IDs/names; topics, purpose,
+members and workspace identity are not returned. Pagination cursors are bounded
+and encoded, never used as URLs.
+
+Mock-provider tests verify public/member filtering, scope errors and safe
+metadata projection. PostgreSQL tests verify authentication and isolation from
+another user's Slack install; browser tests cover guided/manual selection and
+confirm no run is queued. Live Slack permissions and credentials remain untested.

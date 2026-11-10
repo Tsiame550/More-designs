@@ -65,7 +65,7 @@ async function begin(userId) {
   );
   const url = new URL(AUTH_URL);
   url.searchParams.set('client_id', config.clientId);
-  url.searchParams.set('scope', 'chat:write');
+  url.searchParams.set('scope', 'chat:write,channels:read');
   url.searchParams.set('redirect_uri', config.redirectUri);
   url.searchParams.set('state', state);
   return url.href;
@@ -206,4 +206,29 @@ async function checkAccess(userId, deps = {}) {
     return result(false, 'check_failed', 'Slack check could not finish. Try again or check service availability.');
   }
 }
-module.exports = { init, begin, finish, status, disconnect, sendMessage, checkAccess };
+/** List only public member channels. Older chat-only installations retain manual ID entry. */
+async function listChannels(userId, cursor=null, deps={}) {
+  const row=await db.get('SELECT token_ciphertext FROM flow_slack_connections WHERE user_id=?',[userId]);
+  if(!row)return {items:[],nextCursor:null,message:'Connect Slack first, or enter a channel ID manually.'};
+  const validCursor=value=>typeof value==='string'&&/^[A-Za-z0-9_\/=+-]{1,512}$/.test(value);
+  if(cursor!==null&&!validCursor(cursor)){const error=Error('Invalid Slack channel cursor.');error.status=400;throw error;}
+  const addresses=await (deps.lookup||dns.lookup)('slack.com',{all:true,verbatim:true});
+  if(!addresses.length||addresses.some(item=>isPrivate(item.address)))throw Error('Blocked Slack address');
+  const url=new URL('https://slack.com/api/conversations.list');
+  url.searchParams.set('types','public_channel');url.searchParams.set('exclude_archived','true');url.searchParams.set('limit','100');
+  if(cursor)url.searchParams.set('cursor',cursor);
+  const response=await (deps.fetch||fetch)(url.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{authorization:'Bearer '+decrypt(row.token_ciphertext)}});
+  if(!response.ok){if(response.body)await response.body.cancel().catch(()=>{});throw Error('Slack channel listing unavailable');}
+  const data=JSON.parse(await readText(response,256*1024));
+  if(!data.ok){
+    if(data.error==='missing_scope')return {items:[],nextCursor:null,message:'Reconnect Slack to allow public channel browsing, or enter a channel ID manually.'};
+    throw Error('Slack channel listing rejected');
+  }
+  if(!Array.isArray(data.channels))throw Error('Invalid Slack channel list');
+  const nextCursor=data.response_metadata?.next_cursor||null;
+  if(nextCursor&&!validCursor(nextCursor))throw Error('Invalid Slack pagination');
+  const items=data.channels.slice(0,100).filter(channel=>typeof channel.id==='string'&&/^C[A-Z0-9]{7,20}$/.test(channel.id)&&channel.is_member===true&&!channel.is_archived&&!channel.is_private&&typeof channel.name==='string')
+    .map(channel=>({id:channel.id,kind:'slack_message',label:'#'+channel.name.replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,80),channel:channel.id}));
+  return {items,nextCursor,message:'Choose a public channel the bot has joined. Private channel IDs can be entered manually.'};
+}
+module.exports = { init, begin, finish, status, disconnect, sendMessage, checkAccess, listChannels };

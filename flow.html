@@ -437,6 +437,7 @@ input[type=file]{display:none}
 </div>
 <section class="automation-panel" aria-label="Slack integration">
 <h3>Slack connection</h3>
+<p class="muted">Channel browsing shows public channels the bot has joined. Reconnect to allow browsing; private channel IDs can still be entered manually.</p>
 <div class="status" id="slackStatus" role="status">Checking workspace connection…</div>
 <div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button id="slackCheck" type="button" disabled style="border:0;background:none;padding:8px;color:inherit">Check access</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
 </section>
@@ -1017,7 +1018,7 @@ if(n.type==='notion_page')html+=
   '<p class="muted">Cloud-only. Creates a child under an existing Notion page shared with your integration. Requires permission to insert content. A repeated run can create duplicate pages.</p>';
 if(['github_issue','notion_page'].includes(n.type))html+=
   '<button type="button" data-destination-check="'+escapeHTML(n.id)+'" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">Check destination visibility</button><p data-destination-status role="status" class="muted"></p><div data-destination-picker="'+escapeHTML(n.id)+'"></div>';
-if(n.type==='airtable_create')html+='<div data-destination-picker="'+escapeHTML(n.id)+'"></div>';
+if(['airtable_create','slack_message'].includes(n.type))html+='<div data-destination-picker="'+escapeHTML(n.id)+'"></div>';
 if(n.type==='slack_message')html+=
   field('Slack channel ID','channel',n.config.channel||'')+
   field('Message (supports {{field}})','message',n.config.message||'','textarea')+

@@ -19,6 +19,7 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/auth/me')return json(res,owner?{user:{id:owner,name:owner}}:{error:'Unauthorized'},owner?200:401);
  if(url.pathname==='/flow'||url.pathname.startsWith('/flow/')){
   if(!owner)return json(res,{error:'Unauthorized'},401);
+  if(url.pathname==='/flow/slack/channels'&&req.method==='POST')return json(res,{items:[{id:'C12345678',kind:'slack_message',label:'#marketing',channel:'C12345678'}],nextCursor:null,message:'Choose a joined public channel.'});
   if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{connected:owner==='user-a',team_name:'Synthetic workspace'});
   if(url.pathname==='/flow/slack/connection/check'&&req.method==='POST'){slackChecks++;return json(res,{ok:true,status:'accepted',message:'Slack connection accepted. Channel permissions need a workflow test.'});}
   if(url.pathname==='/flow/credentials/test-airtable/destinations'&&req.method==='POST'){
@@ -315,7 +316,10 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
 
   await page.locator('#guidedMoreActions > summary').click();
   await page.locator('#guidedAddAction').click();
-  await page.getByRole('textbox',{name:'Slack channel ID for action 2',exact:true}).fill('C12345678');
+  const slackPicker=page.locator('[data-extra-action="0"]');
+  await slackPicker.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await slackPicker.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('C12345678');
+  assert.equal(await page.getByRole('textbox',{name:'Slack channel ID for action 2',exact:true}).inputValue(),'C12345678');
   await page.locator('#guidedAddAction').click();
   await page.getByRole('combobox',{name:'Goal for action 3',exact:true}).selectOption('task');
   await page.getByRole('combobox',{name:'Service for action 3',exact:true}).selectOption('notion');
@@ -379,6 +383,12 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await manualAirtable.getByRole('button',{name:'Browse destinations',exact:true}).click();
   await manualAirtable.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('tbl1234567890ABCD');
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='action_4').config.table_id),'tbl1234567890ABCD');
+  assert.equal(runs,beforeGuidedRuns);
+  await page.evaluate(()=>moreFlowEditor.showCloudTrace([], 'action_3'));
+  const manualSlack=page.locator('[data-destination-picker="action_3"]');
+  await manualSlack.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await manualSlack.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('C12345678');
+  assert.equal(await page.locator('#inspector [data-prop="channel"]').inputValue(),'C12345678');
   assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();
 

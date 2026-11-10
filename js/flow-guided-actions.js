@@ -57,7 +57,7 @@
      picker=MoreFlowDestinationPicker.mount(pickerContainer,{
       getSelection:()=>({credentialId:item.setup.credential_id||'',kind:MoreFlowDestinationPicker.kinds[item.destination],baseId:item.destination==='airtable'?item.setup.base_id||'':undefined}),
       onPick:choice=>{
-       for(const key of ['owner','repository','parent_page_id','base_id','table_id']){
+       for(const key of ['owner','repository','parent_page_id','base_id','table_id','channel']){
         const input=row.querySelector('[data-extra-field="'+key+'"]');
         if(input&&typeof choice[key]==='string'){item.setup[key]=choice[key];input.value=choice[key];}
        }

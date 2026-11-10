@@ -55,7 +55,7 @@
  primaryPicker=MoreFlowDestinationPicker.mount($('guidedDestinationPicker'),{
   getSelection:()=>({credentialId:$('guidedConnection').value,kind:MoreFlowDestinationPicker.kinds[$('guidedDestination').value],baseId:$('guidedDestination').value==='airtable'?$('guidedDestinationFields').querySelector('[data-guided-field="base_id"]')?.value||'':undefined}),
   onPick:item=>{
-   for(const key of ['owner','repository','parent_page_id','base_id','table_id']){
+   for(const key of ['owner','repository','parent_page_id','base_id','table_id','channel']){
     const input=$('guidedDestinationFields').querySelector('[data-guided-field="'+key+'"]');
     if(input&&typeof item[key]==='string'&&input.value!==item[key]){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
    }
@@ -90,7 +90,7 @@
   }
   $('guidedDestinationNote').textContent=destination==='airtable'
    ?'The starter expects columns named Name, Email and Message. Adjust them in the editor to match your table.'
-   :'Destination IDs are not discovered automatically. Check that your connection has access to this destination.';
+   :destination==='slack'?'Browse public channels the bot has joined, or enter a private channel ID manually.':'Browse available destinations or enter an ID manually. Check access before a real test.';
   connections();
  }
  function destinations(){
