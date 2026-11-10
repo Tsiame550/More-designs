@@ -14,6 +14,8 @@ const CATEGORIES=[
 ];
 function genericError(raw){
  const text=typeof raw==='string'?raw:'';
+ // History can be sanitized more than once; preserve only exact known labels.
+ if(CATEGORIES.some(([,label])=>label===text))return text;
  for(const [pattern,label] of CATEGORIES)if(pattern.test(text))return label;
  return 'Step failed. Check its configuration and connection.';
 }

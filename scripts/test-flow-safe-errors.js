@@ -70,3 +70,5 @@ finally{Module._load=oldLoad;}
  assert.deepEqual(output,failed);
  console.log('MORE Flow failed-run privacy regression checks passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+for(const label of ['Step timed out','Connection authorization failed','Service rate limit reached','Service rejected the request','Connected service unavailable','Network request failed'])assert.equal(require('../src/lib/flowSafeErrors').genericError(label),label);

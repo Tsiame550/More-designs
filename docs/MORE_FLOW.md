@@ -682,3 +682,18 @@ setup. This is a real run, not a sandbox or rollback; provider writes cannot be
 undone by closing the review. Workflows without service actions queue as before.
 Browser regression tests exercise cancellation and explicit start against a
 synthetic API, with no outbound provider writes.
+
+
+### Failed-run recovery guidance
+
+Run details explain known failure categories and offer a shortcut to inspect the
+failed step on the current canvas. Missing historical steps are reported rather
+than guessed. Advice uses fixed text and sanitized status metadata, never raw
+provider messages. Sanitizing known error categories repeatedly preserves them.
+
+The details count successful service steps and explain that a retry starts at
+the trigger, uses original retained input and the current saved definition, and
+may duplicate previous actions. Even a failed request may have reached a service.
+Retry controls require published corrections and passing connection/setup checks.
+The server continues to enforce ownership and retry expiry; guidance does not
+promise rollback, resume-from-step, or exactly-once provider delivery.

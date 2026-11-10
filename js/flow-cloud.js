@@ -543,11 +543,37 @@
       target.appendChild(lineage);
     }
     if (run.status === 'failed') {
+      const recovery = window.MoreFlowRecovery.inspect(run);
+      target.appendChild(node('h4', '', 'How to recover'));
+      target.appendChild(node('p', '', recovery.advice));
+      target.appendChild(node('p', 'trace-note', recovery.risk));
+      if (recovery.nodeId) {
+        const inspect = node('button', '', 'Inspect failed step');
+        inspect.type = 'button';
+        inspect.style.cssText = 'border:0;background:none;padding:8px 0;text-align:left';
+        inspect.addEventListener('click', () => {
+          if (!editor.getDefinition().nodes.some(step => step.id === recovery.nodeId)) {
+            status('This step is absent from the current workflow. Review the historical trace below.');
+            return;
+          }
+          editor.showCloudTrace(run.result.events, recovery.nodeId);
+          $('runHistoryDialog').close();
+        });
+        target.appendChild(inspect);
+      }
       const actions = node('div', 'history-retry-actions');
       const retry = node('button', 'btn primary', 'Retry failed run');
       retry.type = 'button';
       retry.addEventListener('click', async () => {
         if (!current || retry.disabled) return;
+        if (hasUnpublishedChanges()) {
+          status('Save your corrections to cloud before retrying. The retry uses the saved workflow.', 'error');
+          return;
+        }
+        if (!editor.validateDefinition({cloud:true}).ready) {
+          status('Resolve workflow checks before retrying.', 'error');
+          return;
+        }
         const selectedAutomation = current.id;
         if (!confirm('Retry this failed run using its original input and the CURRENT saved workflow? External actions may repeat. Continue?')) return;
         retry.disabled = true;
