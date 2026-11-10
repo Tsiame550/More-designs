@@ -67,7 +67,7 @@ try {
 async function main(){
   let err;
   try { await automations.execute({
-    user_id:'user-one',payload:{automationId:'flow-one',input:{}}
+    user_id:'user-one',payload:{automationId:'flow-one',input:{},definitionFingerprint:require('../src/lib/flowRevision').fingerprint({nodes:[],edges:[]})}
   }); } catch(e){ err=e; }
   assert.ok(err);
   assert.equal(err.message,'Step failed. Check its configuration and connection.');

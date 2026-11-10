@@ -21,3 +21,5 @@ assert.equal(recovery.inspect({result:{events:[{type:'set',status:'success'}]}})
 console.log('Flow recovery advice and retry-risk checks passed');
 
 assert.match(recovery.inspect({error:'Worker execution interrupted'}).advice,/not resume automatically/);
+
+assert.match(recovery.inspect({error:'Workflow definition changed before execution'}).advice,/stopped before executing actions/);

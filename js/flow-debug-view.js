@@ -24,11 +24,13 @@
   const events=Array.isArray(result?.events)?result.events:[];
   return {
    status:result?.status==='success'?'success':'failed',
+   ...(result?.dryRun===true?{dryRun:true}:{}),
    events:events.slice(0,300).map(event=>({
     nodeId:String(event?.nodeId||'').slice(0,80),
     type:String(event?.type||'').slice(0,40),
     status:event?.status==='success'?'success':event?.status==='error'?'error':'running',
     ...(event?.branch==='true'||event?.branch==='false'?{branch:event.branch}:{}),
+    ...(event?.simulated===true?{simulated:true}:{}),
     at:typeof event?.at==='string'?event.at.slice(0,35):null,
     fields:dataShape(event?.snapshot)
    })),

@@ -60,7 +60,7 @@
    {id:'start',type:'trigger',x:100,y:200,config:{}},
    {id:'action',x:440,y:200,label:goals[goal],...actions[destination]}
   ],edges:[{from:'start',to:'action'}]},trigger,
-   input};
+   input,sampleMapping:paths};
   if(filter){
    const field=String(filter.field||'').trim(),operator=filter.operator;
    const parts=field.split('.');
@@ -115,5 +115,11 @@
   if(!paths.length)throw Error('No supported fields found. Use named text, number or boolean fields; arrays and null values are skipped.');
   return paths.sort();
  }
- return {build,goals,destinations,hosts,fields,mappingPaths,preview,discover};
+ /** Recreate only synthetic values, and only for the exact originating draft. */
+ function recoverSample(record,definition,publication){
+  if(!record?.definition||!record.mapping||!publication.matches(
+   {definition:record.definition,trigger_kind:'manual'},definition,{trigger_kind:'manual'}))return null;
+  return build({goal:'notify',destination:'slack',trigger:'manual',mapping:record.mapping}).input;
+ }
+ return {build,goals,destinations,hosts,fields,mappingPaths,preview,discover,recoverSample};
 });

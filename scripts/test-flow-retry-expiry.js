@@ -24,7 +24,7 @@ let queueCount=0;
 let payloadReads=0;
 const db={
  async get(query){
-  if(query.includes('FROM flow_automations'))return {id:'flow1'};
+  if(query.includes('FROM flow_automations'))return {id:'flow1',definition:{nodes:[{id:'t',type:'trigger'}],edges:[]}};
   if(query.includes('SELECT payload FROM jobs')){
    payloadReads++;
    return {payload:run.payload};

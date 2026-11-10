@@ -16,6 +16,7 @@ const flowNotion = require('./flowNotion');
 const apiCredentials = require('./flowApiCredentials');
 const admission = require('./flowAdmission');
 const calendar = require('./flowCalendar');
+const revision = require('./flowRevision');
 const MAX_MINUTES = 60 * 24 * 30;
 
 async function init() {
@@ -126,6 +127,11 @@ async function enqueueRun(row,input,tx=null,extra={}) {
 
 /** Insert only after admission has accepted the job. */
 async function insertJob(tx,row,payload) {
+  // Admission already holds the automation row lock. Capture the definition
+  // that actually exists at admission, including for an explicit retry.
+  const saved=await tx.get('SELECT definition FROM flow_automations WHERE id=? AND user_id=?',[row.id,row.user_id]);
+  if(!saved)throw Error('Automation not found');
+  payload={...payload,definitionFingerprint:revision.fingerprint(saved.definition)};
   const id=uuid(), now=new Date().toISOString();
   await tx.run(`INSERT INTO jobs
     (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
@@ -239,6 +245,10 @@ async function execute(job) {
   const {automationId,input}=job.payload||{};
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[automationId,job.user_id]);
   if(!row) throw Error('Automation not found');
+  // Legacy jobs without a fingerprint cannot establish their approved version.
+  // Stop before all actions; never silently substitute a newly saved definition.
+  if(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==revision.fingerprint(row.definition))
+    throw Error('Workflow definition changed before execution. Review and explicitly retry.');
   const result=await engine.run(row.definition,input||{}, {
     snapshots: false,
     httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{

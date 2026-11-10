@@ -993,3 +993,36 @@ result says so. Airtable and Slack destinations are not included in this check.
 Provider requests are simulated in tests; PostgreSQL tests verify ownership and
 invalid configuration without outgoing requests. Browser checks exercise the
 inspector action and verify that no content or workflow runs are sent.
+
+
+### Queued definition and simulation audit fixes
+
+Every admitted run now captures a SHA-256 fingerprint of the current definition
+under the existing automation admission lock. Execution checks the owned saved
+definition against that fingerprint before any engine or connector action.
+Editing a pending run's definition therefore stops that run rather than silently
+running replacement actions. Explicit retry captures the current saved version.
+JSONB key order does not change a fingerprint. Pausing alone does not cancel
+already admitted runs with the same definition; active executions keep their
+in-memory definition.
+
+**Rollout:** legacy pending jobs without fingerprints stop safely and require
+explicit retry after review. No fingerprint is guessed or backfilled from a
+potentially changed definition. Definition-change failures have dedicated safe
+recovery guidance. Delivery identity and retry lineage remain unchanged.
+
+Simulation badges and trace summaries now say Simulated for skipped provider
+actions. Safe summaries retain the dry-run and simulated markers, and inspector
+node fields append after the trace section instead of erasing it.
+
+Guided draft creation saves account-scoped recovery metadata containing only
+mapping paths and the source definition, never sample event values. A matching
+draft regenerates fixed synthetic input. Legacy reviewed choices can migrate
+when they regenerate the exact restored definition. A mismatched recovery record
+requires fresh test input before simulation, local preview or a real cloud test.
+Users can enter that input in the trigger inspector; values stay in memory.
+
+Real PostgreSQL regressions cover edited calendar jobs, explicit retry version
+capture and fail-closed legacy jobs. Browser regressions cover legacy guided
+sample recovery, mismatched-draft review, input non-persistence, simulated badges
+and visible inspector traces. Live provider writes are not part of these tests.

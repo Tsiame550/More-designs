@@ -58,7 +58,7 @@ try{automations=require('../src/lib/flowAutomations');}
 finally{Module._load=original;}
 (async()=>{
  const saved=await automations.execute({
-  user_id:'user-one',payload:{automationId:'flow-one',input:{}}
+  user_id:'user-one',payload:{automationId:'flow-one',input:{},definitionFingerprint:require('../src/lib/flowRevision').fingerprint({nodes:[],edges:[]})}
  });
  assert.deepEqual(saved,summary);
  const persisted=JSON.stringify(saved);

@@ -4,6 +4,7 @@
  */
 'use strict';
 const CATEGORIES=[
+  [/workflow definition changed/i,'Workflow definition changed before execution'],
   [/worker disconnected|execution interrupted/i,'Worker execution interrupted'],
   [/timeout|timed out|deadline|abort/i,'Step timed out'],
   [/\b(401|403)\b|unauthori[sz]ed|forbidden|permission|credential|token|authenticat/i,

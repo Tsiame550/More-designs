@@ -6,6 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const advice={
+  'Workflow definition changed before execution':'This run stopped before executing actions because its saved definition changed or its revision could not be verified. Review the current saved workflow and choose Retry explicitly.',
   'Worker execution interrupted':'The worker stopped before confirming completion. Check the connected services for actions already performed before choosing Retry. The run will not resume automatically.',
   'Step timed out':'Check service availability and its records before retrying. The request may have completed after the timeout.',
   'Connection authorization failed':'Reconnect the service or replace its API connection, then check the required permissions.',

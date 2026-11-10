@@ -345,6 +345,7 @@
     if (hasUnpublishedChanges()) throw Error('Save changes to cloud before starting a cloud run.');
     if (!editor.validateDefinition({cloud:true}).ready)
       throw Error('Resolve the workflow checks before running in cloud.');
+    if(!editor.sampleInputReady())throw Error('Select the trigger and enter sample input before a real cloud test.');
     const input = JSON.parse(window.flowInput || '{}');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Trigger input must be a JSON object.');
     const effects = window.MoreFlowTestPlan.inspect(editor.getDefinition());

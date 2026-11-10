@@ -45,8 +45,8 @@ async function databaseProtection() {
     },
     async get(sql,params) {
       queries.push({sql,params});
-      if (sql.includes('FROM flow_automations') && sql.includes('FOR UPDATE'))
-        return {id:params[0]};
+      if (sql.includes('FROM flow_automations'))
+        return {id:params[0],definition:{nodes:[{id:'t',type:'trigger'}],edges:[]}};
       if (sql.includes('COUNT(*)::int AS pending')) return {pending};
       if (sql.includes('INSERT INTO flow_webhook_rate')) {
         if(rateCount >= 60) return null;

@@ -69,3 +69,11 @@ for(const filter of [{field:'__proto__.x',operator:'exists'},{field:'message',op
  assert.equal(skipped.status,'success');assert.equal(writes,1,'Unmatched events must not invoke the provider');
  assert(skipped.events.some(event=>event.nodeId==='skipped'));
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+const publication=require('../js/flow-publication');
+const recoveryRecord={definition:mapped.definition,mapping:mapped.sampleMapping};
+assert.equal(guided.recoverSample(recoveryRecord,mapped.definition,publication).customer.full_name,'Alex');
+assert.equal(guided.recoverSample(recoveryRecord,{...mapped.definition,name:'Changed'},publication),null);
+const invalidRecord={definition:mapped.definition,mapping:{name:'__proto__.unsafe'}};
+assert.throws(()=>guided.recoverSample(invalidRecord,mapped.definition,publication));
+assert(!JSON.stringify(recoveryRecord).includes('Please send more information.'));

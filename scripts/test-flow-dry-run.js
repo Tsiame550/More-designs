@@ -46,6 +46,9 @@ async function main(){
  assert.equal(result.logs.length,1);
  assert.equal(JSON.stringify(definition),before,'Simulation must not mutate workflow definition');
  assert(result.events.every(x=>x.snapshot===undefined));
+ const summary=require('../js/flow-debug-view').summarize(result);
+ assert.equal(summary.dryRun,true);
+ assert.equal(summary.events.filter(event=>event.simulated).length,providers.length);
  // Normal preview continues refusing external effects; only dry-run skips.
  const live=await engine.run(definition,{}, {snapshots:false});
  assert.equal(live.status,'failed');

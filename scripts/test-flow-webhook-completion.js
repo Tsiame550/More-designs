@@ -7,7 +7,7 @@ const db={
  transaction:fn=>fn(db),
  async get(sql,params=[]){
   if(sql.includes('INSERT INTO flow_webhook_rate'))return {requests:1};
-  if(sql.includes('FROM flow_automations'))return {id:params[0]};
+  if(sql.includes('FROM flow_automations'))return {id:params[0],definition:{nodes:[{id:'t',type:'trigger'}],edges:[]}};
   if(sql.includes('COUNT(*)'))return {pending:[...records.values()].filter(row=>['queued','running'].includes(row.status)).length};
   if(sql.includes("payload::jsonb->>'idempotencyKey'=?"))return [...records.values()].find(row=>row.payload.automationId===params[0]&&row.payload.idempotencyKey===params[1])||null;
   if(sql.includes('FROM jobs WHERE id'))return records.get(params[0]);
