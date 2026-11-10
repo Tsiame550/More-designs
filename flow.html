@@ -330,6 +330,7 @@ input[type=file]{display:none}
 <button class="btn optional" id="exportFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></svg> Export</button>
 <button class="btn" id="saveFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3zM7 3v7h10V3M7 21v-8h10v8"/></svg> Save</button>
 <span class="header-divider"></span>
+<button class="btn" id="testFlow" type="button" title="Simulate all steps with no external requests, messages or records">Test safely</button>
 <button class="btn primary" id="runFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Preview locally</button>
 </div>
 <div class="account-wrap">
@@ -1156,6 +1157,38 @@ $('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([
 $('importFlow').onclick=()=>$('filePicker').click();
 $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(12000,n.x));n.y=Math.max(0,Math.min(12000,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
 $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
+$('testFlow').onclick=async()=>{
+  const check=validateCurrent({focus:true});
+  if(!check.ready){notify('Fix workflow errors before testing');return;}
+  const btn=$('testFlow');btn.disabled=true;
+  clearTrace();inspector();
+  try{
+    const input=JSON.parse(window.flowInput||'{}');
+    const lines=['SIMULATION ONLY — no external services contacted',
+      'Started '+new Date().toLocaleTimeString()];
+    const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,onEvent:e=>{
+      applyTrace(e);
+      if(e.status!=='running')
+        lines.push(e.nodeId+' · '+(e.simulated?'simulated (no action sent)':e.status)+
+          (e.branch!==undefined?' · branch '+e.branch:'')+
+          (e.status==='error'?' · Step failed':''));
+      $('console').textContent=lines.join('\n');
+    }});
+    lines.push('Simulation: '+result.status);
+    lines.push('External actions skipped: '+result.simulatedActions.length);
+    const summary=MoreFlowDebugView.summarize(result);
+    lines.push('Output fields: '+summary.fields.map(x=>x.field+' ('+x.type+')').join(', '));
+    lines.push('Mock outputs are placeholders, not real provider responses.');
+    lines.push('Private inputs, output values and logs are hidden.');
+    $('console').textContent=lines.join('\n');
+    history.unshift({at:Date.now(),status:result.status,events:summary.events});
+    history.length=Math.min(20,history.length);
+    notify(result.status==='success'?'Simulation completed without external actions':'Simulation failed');
+  }catch(err){
+    $('console').textContent='Simulation could not start. Check workflow input and configuration.';
+    notify('Simulation could not start. Check workflow input and configuration.');
+  }finally{btn.disabled=false;}
+};
 $('runFlow').onclick=async()=>{if(MoreFlowTestPlan.inspect(flow).length){notify('This workflow uses connected services. Save to cloud and choose Run in cloud to review a real test.');$('console').textContent='Local preview did not run. Connected service steps require cloud execution; no external actions were performed.';return;}const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
 lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
 lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
