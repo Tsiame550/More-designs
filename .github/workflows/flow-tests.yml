@@ -7,6 +7,7 @@ on:
       - 'js/flow-*'
       - 'flow.html'
       - 'src/lib/flow*'
+      - 'src/lib/jobs.js'
       - 'src/routes/flow*'
       - 'scripts/test-flow-*'
       - 'server.js'
@@ -27,3 +28,7 @@ jobs:
       - run: npm ci
       - name: Run MORE Flow tests
         run: npm run test:flow
+      - name: Install browser for publication and account regression checks
+        run: npx playwright install chromium --with-deps
+      - name: Verify Flow account isolation and publication in the browser
+        run: npm run test:flow-browser

@@ -35,6 +35,7 @@ finally{Module._load=original;}
  assert.match(sql,/payload::jsonb \? 'retryOf'/);
  assert.match(sql,/jsonb_build_object\('retryOf', payload::jsonb->>'retryOf'\)/,
   'Successful retries must keep lineage to preserve the unique retry index');
+ assert.match(sql,/jsonb_build_object\('idempotencyKey', payload::jsonb->>'idempotencyKey'\)/);
  assert.doesNotMatch(sql,/jsonb_build_object\('input'/,
   'Successful job cleanup must not retain trigger inputs');
  assert.match(sql,/ELSE payload END/);

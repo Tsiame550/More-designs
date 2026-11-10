@@ -134,13 +134,17 @@ async function complete(jobId, result) {
     `UPDATE jobs SET status = 'succeeded', result = ?, error = NULL,
        -- Flow run payloads can contain complete customer requests. Clear
        -- successful inputs atomically with completion, while retaining the
-       -- automation ID and optional retry lineage needed for history,
-       -- analytics, ownership and the unique retry deduplication index.
+       -- automation ID, delivery identity and retry lineage needed for history
+       -- and both unique deduplication indexes. Delivery keys are metadata,
+       -- not trigger input; removing them would permit successful redelivery.
        -- Other job types keep their existing payload contract.
        payload = CASE WHEN type = 'flow.run'
          THEN (jsonb_build_object('automationId', payload::jsonb->>'automationId')
            || CASE WHEN payload::jsonb ? 'retryOf'
              THEN jsonb_build_object('retryOf', payload::jsonb->>'retryOf')
+             ELSE '{}'::jsonb END
+           || CASE WHEN payload::jsonb ? 'idempotencyKey'
+             THEN jsonb_build_object('idempotencyKey', payload::jsonb->>'idempotencyKey')
              ELSE '{}'::jsonb END)::text
          ELSE payload END,
        locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?

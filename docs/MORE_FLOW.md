@@ -569,3 +569,62 @@ it does not guess historical relationships or modify old database records.
 
 Test with `npm run test:flow-retry-lineage`, or `npm run test:flow`.
 Live PostgreSQL verification is still required.
+
+## High-priority reliability fixes
+
+### Webhook delivery identity survives completion
+
+Successful jobs retain `automationId`, optional `retryOf`, and optional
+`idempotencyKey` as metadata. Trigger input is still removed in the same
+completion statement. The existing unique index and admission lookup therefore
+continue to reject redelivery after success. A key is scoped to its automation;
+the same key remains independent in another automation. Preserve this metadata
+in any future retention or archival operation.
+
+This change prevents further loss of delivery keys. It cannot reconstruct keys
+already removed from historical successful jobs by earlier versions. No existing
+jobs are replayed or rewritten by this fix.
+
+### Verified account-scoped drafts
+
+Flow now resolves `/auth/me` before restoring a browser draft. The verified
+account ID selects both its draft storage and its session selection metadata.
+Cached `more_user_id` values are not trusted to choose the owner. Anonymous work
+uses a separate namespace. An invalid authenticated session does not fall back
+to another account's or anonymous saved data. A changed token invalidates the
+open editor and reloads before it can write or publish under the new session.
+
+The old shared `more.flow.v1` value is kept, but is not automatically imported:
+there is no trustworthy owner recorded on that legacy draft. Previously saved
+cloud workflows remain available through the cloud workflow chooser. Existing
+JSON backups can be imported explicitly by their owner.
+
+### Local backup is separate from publication
+
+Local **Save** confirms only browser durability. Cloud run/enable checks compare
+the actual definition and trigger settings with the current published workflow.
+Definition object-key order is ignored, matching PostgreSQL JSONB semantics.
+Reloading unpublished edits restores the draft while retaining the cloud-run
+block. Pausing an active automation remains available even with unpublished
+editor changes.
+
+When a cloud request is in flight, users can continue editing. Its response
+acknowledges only the submitted content: newer changes stay backed up locally,
+are labelled unpublished, and cannot be run in cloud until published. Trigger
+edits are not overwritten by the follow-up refresh. Starting a new editor
+context while saving prevents the old response from attaching itself to the
+new draft. Rejected saves leave the existing publication comparison intact.
+
+### Regression coverage
+
+`npm run test:flow-publication` checks publication comparisons and actual
+webhook admission/completion modules with simulated storage. It covers pending
+and completed redelivery, retained retry lineage, removed input, and independent
+keys across automations. This is not a live PostgreSQL test.
+
+`npm run test:flow-browser` uses Chromium and a synthetic loopback API to test
+verified account isolation, ignored legacy data, local-save/reload publication
+guards, JSONB key order, rejected saves, edits during saving, reload recovery,
+and pausing an active workflow with unpublished changes. It does not send
+requests to external providers. Flow CI now runs both the normal suite and this
+browser regression.

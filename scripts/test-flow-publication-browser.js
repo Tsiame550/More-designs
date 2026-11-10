@@ -1,0 +1,144 @@
+'use strict';
+/** Browser regression for draft ownership and publication. Only a synthetic loopback API is used. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const http=require('node:http');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+const definition={name:'Cloud original',nodes:[{id:'t',type:'trigger',x:120,y:100,config:{}},{id:'s',type:'set',x:400,y:100,config:{key:'result',value:'Hello'}}],edges:[{from:'t',to:'s'}]};
+let automation={id:'flow-a',name:definition.name,user_id:'user-a',definition,enabled:false,trigger_kind:'manual'};
+let runs=0,toggles=0,saveRequests=0,holdSave=false,releaseSave,saveCaptured,rejectSave=false;
+
+/** Return JSON with a meaningful status rather than reaching a provider or production database. */
+function json(res,data,status=200){res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));}
+const server=http.createServer(async(req,res)=>{
+ const url=new URL(req.url,'http://localhost');
+ const owner=req.headers.authorization==='Bearer token-a'?'user-a':req.headers.authorization==='Bearer token-b'?'user-b':null;
+ if(url.pathname==='/auth/me')return json(res,owner?{user:{id:owner,name:owner}}:{error:'Unauthorized'},owner?200:401);
+ if(url.pathname==='/flow'||url.pathname.startsWith('/flow/')){
+  if(!owner)return json(res,{error:'Unauthorized'},401);
+  if(url.pathname==='/flow'&&req.method==='GET')return json(res,{automations:owner==='user-a'?[automation]:[]});
+  if(url.pathname==='/flow/flow-a'&&req.method==='PUT'){
+   assert.equal(owner,'user-a');let raw='';for await(const chunk of req)raw+=chunk;
+   saveCaptured=JSON.parse(raw);saveRequests++;
+   if(holdSave)await new Promise(resolve=>{releaseSave=resolve;});
+   if(rejectSave)return json(res,{error:'Synthetic save rejected'},500);
+   // JSONB does not promise property order. A different order is not an unpublished edit.
+   automation={...automation,...saveCaptured,definition:{edges:saveCaptured.definition.edges,nodes:saveCaptured.definition.nodes,name:saveCaptured.definition.name},enabled:false};
+   return json(res,{automation});
+  }
+  if(url.pathname.endsWith('/enabled')){toggles++;automation={...automation,enabled:!automation.enabled};return json(res,{automation});}
+  if(url.pathname.endsWith('/run')){runs++;return json(res,{job_id:'synthetic-job'});}
+  return json(res,{runs:[],credentials:[],connections:[],connected:false,queue:{},worker:{status:'online'}});
+ }
+ const filename=path.resolve(root,'.'+url.pathname);
+ if(filename.startsWith(root+path.sep)&&fs.existsSync(filename)&&fs.statSync(filename).isFile()){
+  res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'})[path.extname(filename)]||'application/octet-stream');
+  return res.end(fs.readFileSync(filename));
+ }
+ json(res,{});
+});
+
+/** Let the real asynchronous identity/editor/cloud initialization settle. */
+async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEditorReady);await page.evaluate(()=>window.moreFlowEditorReady);}
+(async()=>{
+ let browser;
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port;
+ try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':chromium.executablePath()),args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});
+  await context.addInitScript(()=>{try{localStorage.setItem('more_api_base',location.origin);}catch(_){}});
+  await context.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const page=await context.newPage();page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/flow.html');await ready(page);
+  await page.evaluate(()=>{
+   localStorage.setItem('more_api_token','token-a');localStorage.setItem('more_user_id','wrong-cached-owner');
+   localStorage.setItem('more.flow.v1',JSON.stringify({name:'Unowned legacy draft',nodes:[{id:'t',type:'trigger',x:0,y:0,config:{}}],edges:[]}));
+   sessionStorage.setItem('more.flow.cloud.selected.v2:user:user-a','flow-a');
+  });
+  await page.reload();await ready(page);await page.waitForFunction(()=>document.querySelector('#flowName').value==='Cloud original');
+  assert.equal(await page.evaluate(()=>moreFlowAccount.id),'user-a','namespace must come from server identity, not cached user_id');
+  assert.equal(await page.evaluate(()=>moreFlowAccount.storageKey),'more.flow.v2:user:user-a');
+
+  await page.locator('#flowName').fill('Local unpublished');await page.locator('#saveFlow').click();
+  assert.equal(await page.evaluate(()=>moreFlowEditor.isDirty()),false,'local save may clear only local durability state');
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  await page.locator('#cloudRun').evaluate(button=>button.dispatchEvent(new Event('click')));
+  await page.locator('#cloudToggle').click();
+  assert.equal(runs,0);assert.equal(toggles,0,'even programmatic cloud actions must reject an unpublished draft');
+
+  await page.reload();await ready(page);await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Recovered'));
+  assert.equal(await page.locator('#flowName').inputValue(),'Local unpublished');
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  await page.locator('#cloudToggle').click();assert.equal(toggles,0);
+
+  rejectSave=true;await page.locator('#cloudSave').click();
+  await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Synthetic save rejected'));
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  rejectSave=false;await page.locator('#cloudSave').click();
+  await page.waitForFunction(()=>!document.querySelector('#cloudSave').disabled&&!document.querySelector('#cloudRun').disabled);
+  await page.locator('#cloudRun').click();await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud run queued'));
+  assert.equal(runs,1);
+
+  await page.locator('#flowName').fill('Version submitted');holdSave=true;releaseSave=null;
+  await page.locator('#cloudSave').click();
+  for(let attempt=0;!releaseSave&&attempt<100;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.ok(releaseSave,'save request must be held before editing');
+  await page.locator('#flowName').fill('Newer edit during save');
+  await page.locator('#triggerMode').selectOption('schedule');
+  await page.locator('#scheduleMinutes').fill('7');
+  releaseSave();holdSave=false;
+  await page.waitForFunction(()=>!document.querySelector('#cloudSave').disabled);
+  assert.equal(saveCaptured.definition.name,'Version submitted');
+  assert.equal(await page.locator('#triggerMode').inputValue(),'schedule');
+  assert.equal(await page.locator('#scheduleMinutes').inputValue(),'7');
+  assert.equal(await page.locator('#flowName').inputValue(),'Newer edit during save');
+  assert.match(await page.locator('#cloudStatus').textContent(),/Newer editor changes remain unpublished/);
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem(moreFlowAccount.sessionKey('unsaved'))),'1');
+  await page.reload();await ready(page);await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Recovered'));
+  assert.equal(await page.locator('#flowName').inputValue(),'Newer edit during save');
+
+  // Pause must remain available even if the canvas no longer matches an active automation.
+  await page.locator('#cloudSave').click();await page.waitForFunction(()=>!document.querySelector('#cloudRun').disabled);
+  await page.locator('#cloudToggle').click();await page.waitForFunction(()=>document.querySelector('#cloudToggle').textContent==='Pause automation');
+  await page.locator('#flowName').fill('Unpublished active edit');await page.locator('#cloudToggle').click();
+  await page.waitForFunction(()=>document.querySelector('#cloudToggle').textContent==='Enable automation');
+  assert.equal(automation.enabled,false);
+
+  // A response for an old editor context must not attach itself to a newly created draft.
+  await page.locator('#flowName').fill('Saving prior context');holdSave=true;releaseSave=null;
+  await page.locator('#cloudSave').click();
+  for(let attempt=0;!releaseSave&&attempt<100;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.ok(releaseSave);
+  page.once('dialog',dialog=>dialog.accept());await page.locator('#newFlow').click();
+  releaseSave();holdSave=false;await page.waitForFunction(()=>!document.querySelector('#cloudSave').disabled);
+  assert.equal(await page.locator('#flowName').inputValue(),'Untitled workflow');
+  assert.equal(await page.locator('#cloudFlows').inputValue(),'');
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  const ownerADraft=await page.locator('#flowName').inputValue();
+
+  await page.evaluate(()=>{
+   localStorage.setItem('more_api_token','token-b');localStorage.setItem('more_user_id','user-a');
+   localStorage.setItem('more.flow.v2:user:user-b',JSON.stringify({name:'User B own draft',nodes:[{id:'t',type:'trigger',x:0,y:0,config:{}}],edges:[]}));
+  });
+  await page.reload();await ready(page);await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud connected'));
+  assert.equal(await page.evaluate(()=>moreFlowAccount.id),'user-b');
+  assert.equal(await page.locator('#flowName').inputValue(),'User B own draft');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('more.flow.v2:user:user-a')).name),ownerADraft);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('more.flow.v1')).name),'Unowned legacy draft');
+
+  await page.evaluate(()=>localStorage.setItem('more_api_token','invalid'));
+  await page.reload();await ready(page);
+  assert.equal(await page.evaluate(()=>!!window.moreFlowAccount),false);
+  assert.notEqual(await page.locator('#flowName').inputValue(),'User B own draft','unverified identity must not restore a draft');
+  assert.match(await page.locator('#cloudStatus').textContent(),/Sign in again/);
+  assert.deepEqual(errors,[]);
+  assert.ok(saveRequests>=4);
+  console.log('Flow browser publication: verified account isolation, local-save/reload guards, JSONB order, rejected saves, in-flight edits, recovery and pausing passed');
+ }finally{
+  if(releaseSave)releaseSave();if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+ }
+})().catch(error=>{console.error(error);process.exitCode=1;});

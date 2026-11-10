@@ -1,15 +1,15 @@
 /* MORE Flow cloud automation controls — editor integration. */
-(function () {
+(async function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const editor = window.moreFlowEditor;
+  const editor = await window.moreFlowEditorReady;
   if (!editor) return;
   let current = null, webhookUrl = '', busy = false, refreshTimer = null;
   let cachedRuns = [], selectedRunId = '';
-  let metricsRequestId = 0;
+  let metricsRequestId = 0, contextVersion = 0;
   // Only workflow IDs and dirty state are remembered; never tokens or inputs.
-  const selectionKey='more.flow.cloud.selected.v1';
-  const unsavedKey='more.flow.cloud.unsaved.v1';
+  const selectionKey=window.moreFlowAccount.sessionKey('selected');
+  const unsavedKey=window.moreFlowAccount.sessionKey('unsaved');
   const remembered=key=>{try{return sessionStorage.getItem(key)||'';}catch(_){return '';}};
   const remember=(key,value)=>{try{if(value)sessionStorage.setItem(key,value);
     else sessionStorage.removeItem(key);}catch(_){}};
@@ -22,14 +22,17 @@
     $('cloudStatus').className = 'status ' + kind;
   }
   async function api(path, options = {}) {
+    window.moreFlowAccount.assertCurrent();
     const jwt = token();
     if (!jwt) throw Error('Sign in to MORE to manage cloud automations.');
     const response = await fetch(url(path), {
       ...options, headers: { 'Content-Type': 'application/json',
         Authorization: 'Bearer ' + jwt, ...(options.headers || {}) }
     });
+    window.moreFlowAccount.assertCurrent();
     let data;
     try { data = await response.json(); } catch (_) { data = {}; }
+    window.moreFlowAccount.assertCurrent();
     if (!response.ok) throw Error(data.error || 'Request failed (' + response.status + ')');
     return data;
   }
@@ -38,12 +41,18 @@
     return { trigger_kind:kind,
       schedule_minutes:kind === 'schedule' ? Number($('scheduleMinutes').value) : null };
   }
+  // Local Save only acknowledges browser durability. Cloud actions compare published content.
+  function hasUnpublishedChanges() {
+    return !window.MoreFlowPublication.matches(current, editor.getDefinition(), settings());
+  }
+  editor.setPublicationGuard(() => !!current && hasUnpublishedChanges());
   function render() {
     const kind = $('triggerMode').value;
     $('scheduleOptions').hidden = kind !== 'schedule';
     $('webhookOptions').hidden = kind !== 'webhook';
     $('cloudToggle').disabled = !current || busy;
-    $('cloudRun').disabled = !current || busy;
+    $('cloudRun').disabled = !current || busy || hasUnpublishedChanges();
+    $('cloudRun').title = current && hasUnpublishedChanges() ? 'Save editor changes to cloud before running.' : '';
     $('cloudToggle').textContent = current && current.enabled ? 'Pause automation' : 'Enable automation';
     $('cloudSave').disabled = busy;
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
@@ -55,6 +64,7 @@
     $('webhookUrl').value = webhookUrl;
   }
   function reset(keepTrigger = false) {
+    contextVersion++;
     current = null; webhookUrl = '';
     remember(selectionKey,'');remember(unsavedKey,'');
     $('cloudFlows').value = '';
@@ -72,8 +82,10 @@
   window.addEventListener('more-flow-new', reset);
   window.addEventListener('more-flow-changed', () => {
     if (current) {
-      remember(unsavedKey,'1');
-      status('Unsaved edits backed up in this browser. Save to cloud to publish changes.');
+      const unpublished = hasUnpublishedChanges();
+      remember(unsavedKey,unpublished?'1':'');
+      status(unpublished ? 'Editor changes are not published. Save to cloud before running.' : 'Editor matches the published automation.');
+      render();
     }
   });
   $('triggerMode').addEventListener('change', () => {
@@ -148,20 +160,25 @@
     list.value = selectedId || '';
     if (list.value !== (selectedId || '')) list.value = '';
   }
-  async function refresh(selectId = current?.id || '') {
+  async function refresh(selectId = current?.id || '', {preserveTriggerSettings = !!current && hasUnpublishedChanges()} = {}) {
+    const refreshingContext=contextVersion;
     const response = await api('/flow');
+    if(contextVersion!==refreshingContext)return response.automations;
     recordChoice(selectId, response.automations);
     const found = response.automations.find(a => a.id === selectId);
     if (found) {
       current = found;
       remember(selectionKey,found.id);
-      $('triggerMode').value = found.trigger_kind;
-      $('scheduleMinutes').value = String(found.schedule_minutes || 60);
+      if (!preserveTriggerSettings) {
+        $('triggerMode').value = found.trigger_kind;
+        $('scheduleMinutes').value = String(found.schedule_minutes || 60);
+      }
       render();
     } else if (current && current.id === selectId) reset();
     return response.automations;
   }
   async function load(item) {
+    contextVersion++;
     current = item;
     remember(selectionKey,item.id);remember(unsavedKey,'');
     webhookUrl = '';
@@ -182,7 +199,7 @@
     const item = rows.automations.find(a => a.id === id);
     if (!item) { status('Workflow not found', 'error'); return; }
     const oldId = current?.id || '';
-    if (editor.isDirty() && !confirm('Discard unsaved editor changes to load this cloud workflow?')) {
+    if ((editor.isDirty() || (current && hasUnpublishedChanges())) && !confirm('Discard unpublished editor changes to load this cloud workflow?')) {
       $('cloudFlows').value = oldId; return;
     }
     await load(item);
@@ -196,6 +213,7 @@
     const inspection=editor.validateDefinition();
     if(!inspection.ready)throw Error('Fix workflow validation errors before saving to cloud.');
     const definition = editor.getDefinition();
+    const savingContext = contextVersion;
     window.MoreFlowEngine.validate(definition);
     const config = settings();
     if (config.trigger_kind === 'schedule' &&
@@ -209,25 +227,32 @@
     const endpoint = updating ? '/flow/' + encodeURIComponent(current.id) : '/flow';
     const data = await api(endpoint, { method: updating ? 'PUT' : 'POST',
       body:JSON.stringify({name:definition.name,definition,...config}) });
+    // New/load actions may replace the editor while this request is in flight.
+    if (contextVersion !== savingContext) return;
     current = data.automation;
-    remember(selectionKey,current.id);remember(unsavedKey,'');
+    remember(selectionKey,current.id);
     if (data.webhook_secret) {
       webhookUrl = url('/flow/hooks/' + encodeURIComponent(current.id) + '/' + data.webhook_secret);
     }
-    // Save local as well, so navigation does not silently lose the current draft.
+    // Back up the newest local draft, but never acknowledge it as the older published request.
     editor.saveLocal(true);
-    await refresh(current.id);
-    status(config.trigger_kind === 'webhook'
-      ? 'Webhook automation created. Copy the URL now; it is shown only once. Enable when ready.'
-      : 'Saved to cloud. Automation is paused until you enable it.', 'good');
+    await refresh(current.id, {preserveTriggerSettings:true});
+    if(contextVersion!==savingContext)return;
+    const unpublished = hasUnpublishedChanges();
+    remember(unsavedKey,unpublished?'1':'');
+    status(unpublished
+      ? 'The submitted version was saved. Newer editor changes remain unpublished.'
+      : config.trigger_kind === 'webhook'
+        ? 'Webhook saved. Copy any newly created URL now. Enable when ready.'
+        : 'Saved to cloud. Automation is paused until you enable it.', unpublished ? '' : 'good');
     await showRuns();
     await refreshHealth();
   }));
   $('cloudToggle').addEventListener('click', () => withBusy(async () => {
     if (!current) throw Error('Save a workflow to cloud first.');
-    if (editor.isDirty()) throw Error('Save your editor changes to cloud before enabling.');
-    if ($('triggerMode').value !== current.trigger_kind ||
-      (current.trigger_kind === 'schedule' && Number($('scheduleMinutes').value) !== current.schedule_minutes))
+    if (!current.enabled && hasUnpublishedChanges()) throw Error('Save your editor changes to cloud before enabling.');
+    if (!current.enabled && ($('triggerMode').value !== current.trigger_kind ||
+      (current.trigger_kind === 'schedule' && Number($('scheduleMinutes').value) !== current.schedule_minutes)))
       throw Error('Save trigger settings to cloud before enabling.');
     const enabled = !current.enabled;
     const data = await api('/flow/' + encodeURIComponent(current.id) + '/enabled',
@@ -239,7 +264,7 @@
   }));
   $('cloudRun').addEventListener('click', () => withBusy(async () => {
     if (!current) throw Error('Save a workflow to cloud first.');
-    if (editor.isDirty()) throw Error('Save changes to cloud before starting a cloud run.');
+    if (hasUnpublishedChanges()) throw Error('Save changes to cloud before starting a cloud run.');
     const input = JSON.parse(window.flowInput || '{}');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Trigger input must be a JSON object.');
     const result = await api('/flow/' + encodeURIComponent(current.id) + '/run',
@@ -639,11 +664,11 @@
   // uncommitted local edits, keep the backed-up draft instead of overwriting
   // it with the older cloud definition.
   const selectedOnReload=remembered(selectionKey);
-  const unsavedOnReload=remembered(unsavedKey)==='1';
   refresh(selectedOnReload).then(async automations => {
     const last=automations.find(item=>item.id===selectedOnReload);
     if (last) {
-      if (unsavedOnReload) {
+      if (editor.hasLocalDraft() && hasUnpublishedChanges()) {
+        remember(unsavedKey,'1');
         status('Recovered unsaved local edits for '+last.name+'. Save to cloud when ready.');
         await showRuns();await refreshHealth();
       } else {
@@ -655,4 +680,7 @@
       status('Cloud connected. Choose a workflow or save this draft.');
     }
   }).catch(error => status(error.message, 'error'));
-})();
+})().catch(error => {
+  const target=document.getElementById('cloudStatus');
+  if(target)target.textContent=error.message;
+});

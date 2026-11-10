@@ -440,6 +440,8 @@ input[type=file]{display:none}
   <div class="integration-footer">An API setup is not a native integration. It requires a permitted destination hostname and a credential issued by the provider.</div>
 </div>
 </dialog>
+<script src="/js/flow-account.js"></script>
+<script src="/js/flow-publication.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-connections.js"></script>
 <script src="/js/flow-history.js"></script>
@@ -458,7 +460,11 @@ icons.notion_page='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path
 icons.github_issue='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg>';
 icons.slack_message='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg>';
 const labels={notion_page:'Notion page',airtable_create:'Airtable record',github_issue:'GitHub issue',slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
-const store='more.flow.v1';
+let store=null, account=null, hasLocalDraft=false, editGeneration=0;
+let publicationGuard=()=>false;
+function mustConfirmReplacement(){return dirty||publicationGuard();}
+document.body.inert=true;
+function requireAccount(){if(!account)throw Error('Your account is not ready. Reload or sign in again.');account.assertCurrent();}
 const sample=()=>({name:'Customer follow-up',nodes:[
 {id:'start',type:'trigger',x:100,y:225,config:{}},
 {id:'customer',type:'set',x:390,y:225,config:{key:'customer',value:'{{name}}'}},
@@ -510,7 +516,7 @@ $('templatePicker').addEventListener('change',()=>{
 });
 $('useTemplate').addEventListener('click',()=>{
   const key=$('templatePicker').value,choice=templates[key];if(!choice)return;
-  if(dirty&&!confirm('Replace unsaved workflow changes with this template?'))return;
+  if(mustConfirmReplacement()&&!confirm('Replace unsaved workflow changes with this template?'))return;
   const value=choice.build();
   MoreFlowEngine.validate(value);
   window.dispatchEvent(new Event('more-flow-new'));
@@ -520,7 +526,7 @@ $('useTemplate').addEventListener('click',()=>{
   $('templateDescription').textContent='Ready-made workflows you can edit before publishing.';
   notify('Template loaded as a local draft. Review it before saving to cloud.');
 });
-let flow;try{flow=JSON.parse(localStorage.getItem(store)||'null')||sample()}catch{flow=sample()}
+let flow=sample();
 let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
 const editHistory=MoreFlowHistory.create(flow);
 let lastTrace=new Map();
@@ -639,6 +645,7 @@ function validateCurrent({focus=false}={}){
 }
 $('validateFlow').addEventListener('click',()=>validateCurrent({focus:true}));
 function mark(){
+ requireAccount();editGeneration++;hasLocalDraft=true;
  clearValidation();
  editHistory.record(flow);
  updateHistoryControls();
@@ -650,6 +657,7 @@ function mark(){
 }
 function restoreEdit(snapshot){
  if(!snapshot)return;
+ requireAccount();editGeneration++;hasLocalDraft=true;
  cancelCanvasConnection();
  flow=snapshot;
  clearValidation();
@@ -675,7 +683,7 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();
  restoreEdit(redo?editHistory.redo():editHistory.undo());
 });
-function persist(silent=false){flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
+function persist(silent=false){requireAccount();hasLocalDraft=true;flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
 function node(id){return flow.nodes.find(n=>n.id===id)}
 function clearTrace(){
   lastTrace=new Map();
@@ -1102,8 +1110,8 @@ $('autoLayout').addEventListener('click',autoArrange);
 document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{method:'POST',url:'https://api.example.com/hook',headers:'{}',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:type==='github_issue'?{credential_id:'',owner:'',repository:'',title:'New task: {{name}}',body:'Created by MORE Flow',output:'github_issue'}:type==='airtable_create'?{credential_id:'',base_id:'',table_id:'',fields:'{"Name":"{{name}}"}',output:'airtable_record'}:type==='notion_page'?{credential_id:'',parent_page_id:'',title:'New page: {{name}}',body:'Created by MORE Flow',output:'notion_page'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
 $('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
 $('saveFlow').onclick=persist;
-$('newFlow').onclick=()=>{if(dirty&&!confirm('Discard unsaved changes?'))return;window.dispatchEvent(new Event('more-flow-new'));flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
-$('loadSample').onclick=()=>{if(dirty&&!confirm('Replace unsaved workflow with example?'))return;window.dispatchEvent(new Event('more-flow-new'));flow=sample();selected=null;$('flowName').value=flow.name;mark();draw()};
+$('newFlow').onclick=()=>{if(mustConfirmReplacement()&&!confirm('Discard unsaved changes?'))return;window.dispatchEvent(new Event('more-flow-new'));flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
+$('loadSample').onclick=()=>{if(mustConfirmReplacement()&&!confirm('Replace unsaved workflow with example?'))return;window.dispatchEvent(new Event('more-flow-new'));flow=sample();selected=null;$('flowName').value=flow.name;mark();draw()};
 $('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([JSON.stringify(flow,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='more-flow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('importFlow').onclick=()=>$('filePicker').click();
 $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(12000,n.x));n.y=Math.max(0,Math.min(12000,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
@@ -1113,10 +1121,13 @@ lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+
 lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
   validateDefinition(){return validateCurrent({focus:true});},
-  getDefinition(){flow.name=$('flowName').value.trim()||'Untitled workflow';return JSON.parse(JSON.stringify(flow));},
-  loadDefinition(value){MoreFlowEngine.validate(value);flow=JSON.parse(JSON.stringify(value));clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
+  getDefinition(){const definition=JSON.parse(JSON.stringify(flow));definition.name=$('flowName').value.trim()||'Untitled workflow';return definition;},
+  getEditGeneration(){return editGeneration;},
+  hasLocalDraft(){return hasLocalDraft;},
+  loadDefinition(value){requireAccount();MoreFlowEngine.validate(value);editGeneration++;hasLocalDraft=true;flow=JSON.parse(JSON.stringify(value));clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
   saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty},
+  setPublicationGuard(guard){publicationGuard=guard;},
   // Run-history trace is metadata-only. The current canvas may not match the
   // historical definition, so unknown node IDs are silently ignored.
   showCloudTrace(events, focusId){
@@ -1136,6 +1147,23 @@ window.addEventListener('more-flow-credentials-changed',()=>{
   if(['http','github_issue','airtable_create','notion_page'].includes(node(selected)?.type))inspector();
 });
 window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
+// A shared legacy draft has no verified owner and must never be restored into another account.
+window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
+  account=owner;store=owner.storageKey;
+  try{
+    const raw=localStorage.getItem(store);
+    if(raw){const saved=JSON.parse(raw);MoreFlowEngine.validate(saved,{allowDisconnected:true});flow=saved;hasLocalDraft=true;}
+  }catch(_){$('statusLabel').textContent='Browser draft could not be restored. Its backup was kept.';}
+  editHistory.reset(flow);$('flowName').value=flow.name||'Untitled workflow';draw();
+  document.body.inert=false;
+  return window.moreFlowEditor;
+}).catch(error=>{
+  document.body.inert=false;
+  $('statusLabel').textContent=error.message;
+  $('cloudStatus').textContent=error.message;
+  ['saveFlow','cloudSave','cloudRun','cloudToggle'].forEach(id=>{if($(id))$(id).disabled=true;});
+  return null;
+});
 })();
 </script>
 <dialog id="runHistoryDialog" class="run-history-dialog" aria-labelledby="runHistoryTitle">
