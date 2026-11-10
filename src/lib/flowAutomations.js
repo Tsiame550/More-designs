@@ -15,6 +15,7 @@ const flowAirtable = require('./flowAirtable');
 const flowNotion = require('./flowNotion');
 const apiCredentials = require('./flowApiCredentials');
 const admission = require('./flowAdmission');
+const calendar = require('./flowCalendar');
 const MAX_MINUTES = 60 * 24 * 30;
 
 async function init() {
@@ -26,6 +27,7 @@ async function init() {
       definition JSONB NOT NULL,
       trigger_kind TEXT NOT NULL CHECK(trigger_kind IN ('manual','schedule','webhook')),
       schedule_minutes INTEGER,
+      schedule_rule JSONB,
       webhook_secret_hash TEXT,
       enabled BOOLEAN NOT NULL DEFAULT FALSE,
       next_run_at TIMESTAMPTZ,
@@ -50,12 +52,16 @@ async function init() {
       WHERE type='flow.run' AND payload::jsonb ? 'retryOf';
 
   `);
+  // Existing databases need the same column, without recreating workflows.
+  await db.exec('ALTER TABLE flow_automations ADD COLUMN IF NOT EXISTS schedule_rule JSONB;');
   await admission.init();
 }
-function validConfig(kind, minutes) {
+function validConfig(kind, minutes, rule) {
   if (!['manual','schedule','webhook'].includes(kind)) throw Error('Invalid trigger');
+  if(kind==='schedule'&&rule!=null)return calendar.validate(rule);
   if (kind === 'schedule' && (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES))
     throw Error('Schedule interval must be 1–43200 minutes');
+  return null;
 }
 function safe(row) {
   if (!row) return null;
@@ -64,40 +70,43 @@ function safe(row) {
 }
 async function create(userId, input) {
   const kind = input.trigger_kind || 'manual', minutes = input.schedule_minutes;
-  validConfig(kind, minutes);
+  const rule=validConfig(kind, minutes, input.schedule_rule);
   engine.validate(input.definition);
   const id = uuid();
   const secret = kind === 'webhook' ? crypto.randomBytes(32).toString('hex') : null;
   await db.run(`INSERT INTO flow_automations
-    (id,user_id,name,definition,trigger_kind,schedule_minutes,webhook_secret_hash,enabled,next_run_at)
-    VALUES (?,?,?,?,?,?,?,?,?)`,
+    (id,user_id,name,definition,trigger_kind,schedule_minutes,schedule_rule,webhook_secret_hash,enabled,next_run_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`,
     [id,userId,String(input.name||'Untitled workflow').slice(0,120),JSON.stringify(input.definition),kind,
-      kind==='schedule'?minutes:null,secret?crypto.createHash('sha256').update(secret).digest('hex'):null,
-      false,null]);
+      kind==='schedule'&&!rule?minutes:null,rule?JSON.stringify(rule):null,
+      secret?crypto.createHash('sha256').update(secret).digest('hex'):null,false,null]);
   return { automation: safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId])), webhook_secret:secret };
 }
 async function update(id,userId,input) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
   if(!row) return null;
   const kind=input.trigger_kind || 'manual', minutes=input.schedule_minutes;
-  validConfig(kind,minutes);
+  const rule=validConfig(kind,minutes,input.schedule_rule);
   engine.validate(input.definition);
   // Editing pauses an automation to prevent running an unexpected new definition.
   // Webhook secrets survive an edit only when the trigger remains a webhook.
   await db.run(`UPDATE flow_automations SET name=?,definition=?,
-    trigger_kind=?,schedule_minutes=?,webhook_secret_hash=?,
+    trigger_kind=?,schedule_minutes=?,schedule_rule=?,webhook_secret_hash=?,
     enabled=FALSE,next_run_at=NULL,updated_at=NOW()
     WHERE id=? AND user_id=?`,
     [String(input.name||'Untitled workflow').slice(0,120),
-     JSON.stringify(input.definition),kind,kind==='schedule'?minutes:null,
-     kind==='webhook' ? row.webhook_secret_hash : null,id,userId]);
+     JSON.stringify(input.definition),kind,kind==='schedule'&&!rule?minutes:null,
+     rule?JSON.stringify(rule):null,kind==='webhook' ? row.webhook_secret_hash : null,id,userId]);
   return safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]));
 }
 async function setEnabled(id,userId,enabled) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
   if (!row) return null;
   const next=enabled && row.trigger_kind==='schedule'
-    ? new Date(Date.now()+row.schedule_minutes*60000).toISOString() : null;
+    ? row.schedule_rule
+      ? calendar.nextOccurrence(row.schedule_rule)
+      : new Date(Date.now()+row.schedule_minutes*60000).toISOString()
+    : null;
   await db.run('UPDATE flow_automations SET enabled=?,next_run_at=?,updated_at=NOW() WHERE id=? AND user_id=?',
     [Boolean(enabled),next,id,userId]);
   return safe(await db.get('SELECT * FROM flow_automations WHERE id=?',[id]));
@@ -212,9 +221,15 @@ async function dispatchDue(limit=30) {
         if (!(error instanceof admission.AdmissionError) || error.status !== 429) throw error;
         console.warn('[flow scheduler] skipped saturated automation', row.id);
       }
-      await tx.run(`UPDATE flow_automations SET next_run_at=
-        GREATEST(next_run_at + (? * INTERVAL '1 minute'), NOW() + (? * INTERVAL '1 minute')),
-        updated_at=NOW() WHERE id=?`,[minutes,minutes,row.id]);
+      if(row.schedule_rule) {
+        const next=calendar.nextOccurrence(row.schedule_rule,Date.now(),row.next_run_at);
+        await tx.run('UPDATE flow_automations SET next_run_at=?,updated_at=NOW() WHERE id=?',
+          [next,row.id]);
+      } else {
+        await tx.run(`UPDATE flow_automations SET next_run_at=
+          GREATEST(next_run_at + (? * INTERVAL '1 minute'), NOW() + (? * INTERVAL '1 minute')),
+          updated_at=NOW() WHERE id=?`,[minutes,minutes,row.id]);
+      }
       count++;
     }
   });
