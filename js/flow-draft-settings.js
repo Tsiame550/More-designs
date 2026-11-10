@@ -11,7 +11,7 @@
   if(value.trigger_kind==='schedule'){
    if(rule){
     if(!['daily','weekly'].includes(rule.frequency)||
-       typeof rule.time!=='string'||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rule.time)||
+       typeof rule.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)||
        typeof rule.timezone!=='string'||rule.timezone.length>64||
        !Array.isArray(rule.days)||
        (rule.frequency==='weekly'&&(!rule.days.length||rule.days.some(d=>!Number.isInteger(d)||d<0||d>6))))
