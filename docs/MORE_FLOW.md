@@ -774,3 +774,19 @@ available as rule-field suggestions. Comparison values are plain text capped
 at 500 characters; template expressions are rejected. Existing unconditional
 starters stay unchanged. Mock connector tests cover matching and skipped events;
 browser tests verify the rule preview and generated configuration.
+
+
+### Resume trigger settings and guided choices
+
+Valid trigger settings now have an account-scoped local backup tied to the
+selected automation ID (or the unlinked draft). Reload preserves unpublished
+trigger changes as well as the canvas, and publication compares both. New-flow
+and explicit load operations reset or replace the trigger backup appropriately.
+Webhook secrets and run input are never part of this metadata.
+
+The guided form separately restores its last reviewed choices, including service
+IDs, mapping paths and an optional rule. It stores no API tokens or pasted sample
+event values. Reopening the form does not regenerate the current canvas. Creating
+a guided replacement asks before overwriting any existing local draft, including
+one already saved locally. Reviewed choices are a starting point, not a reverse
+conversion of manual edits. Invalid stored metadata is ignored.

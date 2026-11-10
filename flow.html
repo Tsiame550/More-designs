@@ -443,6 +443,7 @@ input[type=file]{display:none}
 </dialog>
 <script src="/js/flow-account.js"></script>
 <script src="/js/flow-publication.js"></script>
+<script src="/js/flow-draft-settings.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-test-plan.js"></script>
 <script src="/js/flow-guided.js"></script>
@@ -1133,7 +1134,7 @@ window.moreFlowEditor={
   createGuidedDraft(value){
     requireAccount();
     MoreFlowEngine.validate(value.definition);
-    if(mustConfirmReplacement()&&!confirm('Replace the current draft with this guided workflow?'))return false;
+    if(hasLocalDraft&&!confirm('Replace the current draft with this guided workflow? Manual edits will be replaced.'))return false;
     window.dispatchEvent(new Event('more-flow-new'));
     flow=JSON.parse(JSON.stringify(value.definition));selected='action';
     window.flowInput=JSON.stringify(value.input,null,2);

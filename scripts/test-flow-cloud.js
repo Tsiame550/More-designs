@@ -43,7 +43,7 @@ assert.match(client,/moreFlowAccount\.sessionKey\('unsaved'\)/);
 assert.match(client,/remember\(selectionKey,item\.id\)/);
 assert.match(client,/remember\(unsavedKey,'1'\)/);
 assert.match(client,/remember\(unsavedKey,''\)/);
-assert.match(client,/refresh\(selectedOnReload\)\.then/);
+assert.match(client,/refresh\(selectedOnReload,\{preserveTriggerSettings:/);
 assert.match(client,/editor\.hasLocalDraft\(\) && hasUnpublishedChanges\(\)/);
 assert.match(client,/await load\(last\)/);
 

@@ -4,7 +4,9 @@
  const editor=await window.moreFlowEditorReady;
  if(!editor)return;
  const $=id=>document.getElementById(id),dialog=$('guidedBuilder');
- let reviewed='';
+ const choicesKey=window.moreFlowAccount.storageKey+'.guided';
+ let reviewed='',preferredConnection='';
+
  function resetReview(){
   reviewed='';$('guidedReview').hidden=true;$('guidedSubmit').textContent='Review draft';
  }
@@ -39,7 +41,7 @@
  const names={slack:'Slack',airtable:'Airtable',notion:'Notion',github:'GitHub'};
  function connections(){
   const destination=$('guidedDestination').value,host=MoreFlowGuided.hosts[destination];
-  const select=$('guidedConnection'),selected=select.value;
+  const select=$('guidedConnection'),selected=select.value||preferredConnection;
   select.replaceChildren();
   const blank=document.createElement('option');blank.value='';blank.textContent='Choose later';select.appendChild(blank);
   const rows=(window.moreFlowCredentials||[]).filter(row=>row.hostname===host);
@@ -105,8 +107,26 @@
  }
  dialog.addEventListener('close',()=>{$('guidedSampleEvent').value='';});
  destinations();
+ // Restore the last reviewed form only; the current canvas remains authoritative.
+ try{
+  const raw=localStorage.getItem(choicesKey);
+  if(raw){
+   const choices=JSON.parse(raw);MoreFlowGuided.build(choices);
+   $('guidedGoal').value=choices.goal;destinations();
+   $('guidedDestination').value=choices.destination;setupFields();
+   $('guidedTrigger').value=choices.trigger;
+   preferredConnection=choices.setup?.credential_id||'';connections();
+   $('guidedDestinationFields').querySelectorAll('[data-guided-field]').forEach(input=>{input.value=choices.setup?.[input.dataset.guidedField]||'';});
+   for(const key of ['Name','Email','Message'])$('guidedMap'+key).value=choices.mapping?.[key.toLowerCase()]||key.toLowerCase();
+   $('guidedRuleEnabled').checked=!!choices.filter;
+   if(choices.filter){$('guidedRuleField').value=choices.filter.field;$('guidedRuleOperator').value=choices.filter.operator;$('guidedRuleValue').value=choices.filter.value||'';}
+   $('guidedRuleValueLabel').hidden=$('guidedRuleOperator').value==='exists';
+   $('guidedHelp').textContent='Your last reviewed choices were restored. The current canvas has not changed. Creating a new draft replaces it only after confirmation.';
+  }
+ }catch(_){}
  $('guidedGoal').addEventListener('change',destinations);
- $('guidedDestination').addEventListener('change',setupFields);
+ $('guidedDestination').addEventListener('change',()=>{preferredConnection='';setupFields();});
+ $('guidedConnection').addEventListener('change',()=>{preferredConnection=$('guidedConnection').value;});
  window.addEventListener('more-flow-credentials-changed',()=>{connections();resetReview();});
  $('guidedForm').addEventListener('input',resetReview);
  $('guidedForm').addEventListener('change',resetReview);
@@ -125,11 +145,14 @@
   const setup={credential_id:$('guidedConnection').value};
   $('guidedDestinationFields').querySelectorAll('[data-guided-field]').forEach(input=>{setup[input.dataset.guidedField]=input.value;});
   const mapping={name:$('guidedMapName').value,email:$('guidedMapEmail').value,message:$('guidedMapMessage').value};
-  let draft;
-  try{draft=MoreFlowGuided.build({filter:$('guidedRuleEnabled').checked?{field:$('guidedRuleField').value,operator:$('guidedRuleOperator').value,value:$('guidedRuleValue').value}:null,mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value});}
+  let draft,choices;
+  try{choices={filter:$('guidedRuleEnabled').checked?{field:$('guidedRuleField').value,operator:$('guidedRuleOperator').value,value:$('guidedRuleValue').value}:null,mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value};draft=MoreFlowGuided.build(choices);}
   catch(error){$('guidedError').textContent=error.message;$('guidedError').hidden=false;$('guidedMapping').open=true;if($('guidedRuleEnabled').checked)$('guidedRule').open=true;return;}
   $('guidedError').hidden=true;
-  if(reviewed!==JSON.stringify(draft)){review(draft);return;}
+  if(reviewed!==JSON.stringify(draft)){
+    try{localStorage.setItem(choicesKey,JSON.stringify(choices));}catch(_){}
+    review(draft);return;
+  }
   if(!editor.createGuidedDraft(draft))return;
   $('triggerMode').value=draft.trigger;
   $('triggerMode').dispatchEvent(new Event('change'));

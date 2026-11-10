@@ -9,6 +9,7 @@
   let metricsRequestId = 0, contextVersion = 0;
   // Only workflow IDs and dirty state are remembered; never tokens or inputs.
   const selectionKey=window.moreFlowAccount.sessionKey('selected');
+  const settingsKey=window.moreFlowAccount.storageKey+'.trigger';
   const unsavedKey=window.moreFlowAccount.sessionKey('unsaved');
   const remembered=key=>{try{return sessionStorage.getItem(key)||'';}catch(_){return '';}};
   const remember=(key,value)=>{try{if(value)sessionStorage.setItem(key,value);
@@ -41,6 +42,13 @@
     return { trigger_kind:kind,
       schedule_minutes:kind === 'schedule' ? Number($('scheduleMinutes').value) : null };
   }
+  function backupSettings(){
+    window.moreFlowAccount.assertCurrent();
+    const value={automationId:current?.id||'',...settings()};
+    if(!window.MoreFlowDraftSettings.restore(JSON.stringify(value),value.automationId))return;
+    try{localStorage.setItem(settingsKey,JSON.stringify(value));}
+    catch(_){status('Trigger settings could not be backed up in this browser.');}
+  }
   // Local Save only acknowledges browser durability. Cloud actions compare published content.
   function hasUnpublishedChanges() {
     return !window.MoreFlowPublication.matches(current, editor.getDefinition(), settings());
@@ -70,6 +78,7 @@
     $('cloudFlows').value = '';
     if (!keepTrigger) $('triggerMode').value = 'manual';
     $('scheduleMinutes').value = '60';
+    backupSettings();
     $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
     cachedRuns = []; selectedRunId = '';
     metricsRequestId++;
@@ -79,7 +88,7 @@
     status('Local draft. Save to cloud to create an automation.');
     render();
   }
-  window.addEventListener('more-flow-new', reset);
+  window.addEventListener('more-flow-new', () => reset());
   window.addEventListener('more-flow-changed', () => {
     if (current) {
       const unpublished = hasUnpublishedChanges();
@@ -88,7 +97,9 @@
       render();
     }
   });
+  $('scheduleMinutes').addEventListener('input',backupSettings);
   $('triggerMode').addEventListener('change', () => {
+    backupSettings();
     webhookUrl = '';
     render();
     if (current && current.trigger_kind !== 'webhook' && $('triggerMode').value === 'webhook')
@@ -172,6 +183,7 @@
       if (!preserveTriggerSettings) {
         $('triggerMode').value = found.trigger_kind;
         $('scheduleMinutes').value = String(found.schedule_minutes || 60);
+        backupSettings();
       }
       render();
     } else if (current && current.id === selectId) reset();
@@ -184,6 +196,7 @@
     webhookUrl = '';
     $('triggerMode').value = item.trigger_kind;
     $('scheduleMinutes').value = String(item.schedule_minutes || 60);
+    backupSettings();
     editor.loadDefinition(item.definition);
     $('cloudFlows').value = item.id;
     status(item.enabled ? 'Automation active. Changes will pause it until re-enabled.' : 'Automation paused.',item.enabled?'good':'');
@@ -238,6 +251,7 @@
     editor.saveLocal(true);
     await refresh(current.id, {preserveTriggerSettings:true});
     if(contextVersion!==savingContext)return;
+    backupSettings();
     const unpublished = hasUnpublishedChanges();
     remember(unsavedKey,unpublished?'1':'');
     status(unpublished
@@ -715,7 +729,14 @@
   // uncommitted local edits, keep the backed-up draft instead of overwriting
   // it with the older cloud definition.
   const selectedOnReload=remembered(selectionKey);
-  refresh(selectedOnReload).then(async automations => {
+  let restoredSettings=null;
+  try{restoredSettings=window.MoreFlowDraftSettings.restore(localStorage.getItem(settingsKey),selectedOnReload);}catch(_){}
+  if(restoredSettings&&editor.hasLocalDraft()){
+    $('triggerMode').value=restoredSettings.trigger_kind;
+    $('scheduleMinutes').value=String(restoredSettings.schedule_minutes||60);
+    render();
+  }
+  refresh(selectedOnReload,{preserveTriggerSettings:!!restoredSettings&&editor.hasLocalDraft()}).then(async automations => {
     const last=automations.find(item=>item.id===selectedOnReload);
     if (last) {
       if (editor.hasLocalDraft() && hasUnpublishedChanges()) {

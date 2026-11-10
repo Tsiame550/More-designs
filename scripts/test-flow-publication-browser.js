@@ -100,6 +100,8 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.evaluate(()=>sessionStorage.getItem(moreFlowAccount.sessionKey('unsaved'))),'1');
   await page.reload();await ready(page);await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Recovered'));
   assert.equal(await page.locator('#flowName').inputValue(),'Newer edit during save');
+  assert.equal(await page.locator('#triggerMode').inputValue(),'schedule');
+  assert.equal(await page.locator('#scheduleMinutes').inputValue(),'7');
 
   // Pause must remain available even if the canvas no longer matches an active automation.
   await page.locator('#cloudSave').click();await page.waitForFunction(()=>!document.querySelector('#cloudRun').disabled);
@@ -190,6 +192,7 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#guidedSubmit').click();
   assert.equal(await page.locator('#guidedBuilder').isVisible(),true);
   assert.equal(await page.locator('#flowName').inputValue(),'HTTP test');
+  page.once('dialog',dialog=>dialog.accept());
   await page.locator('#guidedSubmit').click();
   await page.locator('#guidedBuilder').waitFor({state:'hidden'});
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
@@ -204,6 +207,18 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.body),'{{enquiry.body}}');
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(step=>step.id==='rule').config.field),'enquiry.body');
   assert.equal(runs,beforeGuidedRuns);
+  await page.reload();await ready(page);
+  await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud connected'));
+  assert.equal(await page.locator('#triggerMode').inputValue(),'webhook');
+  assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
+  await page.locator('#openGuided').click();
+  assert.equal(await page.locator('#guidedGoal').inputValue(),'capture');
+  assert.equal(await page.locator('#guidedDestination').inputValue(),'notion');
+  assert.equal(await page.locator('#guidedMapName').inputValue(),'customer.name');
+  assert.equal(await page.locator('#guidedRuleEnabled').isChecked(),true);
+  assert.equal(await page.locator('#guidedRuleField').inputValue(),'enquiry.body');
+  await page.locator('#guidedCancel').click();
+  assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
   const ownerADraft=await page.locator('#flowName').inputValue();
 
   await page.evaluate(()=>{
