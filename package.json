@@ -121,7 +121,7 @@
     "test:flow-postgres": "node scripts/test-flow-postgres.js",
     "test:flow-browser": "node scripts/test-flow-publication-browser.js",
     "test:flow-resources": "node scripts/test-flow-resource-limits.js && node scripts/test-flow-test-plan.js && node scripts/test-flow-recovery-guidance.js && node scripts/test-flow-guided.js && node scripts/test-flow-draft-settings.js && node scripts/test-flow-webhook-guide.js && node scripts/test-flow-connection-check.js",
-  "test:flow": "npm run test:flow-resources && npm run test:flow-publication && npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger && npm run test:flow-protection && npm run test:flow-metrics && npm run test:flow-alerts && npm run test:flow-alert-notifications && npm run test:flow-beta-preflight && npm run test:flow-db-unit && npm run test:flow-connections && npm run test:flow-edit-history && npm run test:flow-diagnostics && npm run test:flow-variables && npm run test:flow-variable-checks && npm run test:flow-debug-privacy && npm run test:flow-safe-errors && npm run test:flow-input-retention && npm run test:flow-retry-expiry && npm run test:flow-retry-lineage && npm run test:flow-api-isolation",
+    "test:flow": "npm run test:flow-resources && npm run test:flow-publication && npm run test:flow-calendar && npm run test:flow-engine && npm run test:flow-cloud && npm run test:flow-http && npm run test:flow-slack && npm run test:flow-credentials && npm run test:flow-github && npm run test:flow-airtable && npm run test:flow-notion && npm run test:flow-integrations && npm run test:flow-recovery && npm run test:flow-debugger && npm run test:flow-protection && npm run test:flow-metrics && npm run test:flow-alerts && npm run test:flow-alert-notifications && npm run test:flow-beta-preflight && npm run test:flow-db-unit && npm run test:flow-connections && npm run test:flow-edit-history && npm run test:flow-diagnostics && npm run test:flow-variables && npm run test:flow-variable-checks && npm run test:flow-debug-privacy && npm run test:flow-safe-errors && npm run test:flow-input-retention && npm run test:flow-retry-expiry && npm run test:flow-retry-lineage && npm run test:flow-api-isolation",
     "test:flow-slack": "node scripts/test-flow-slack.js",
     "test:google-settings": "node scripts/test-google-settings.js",
     "test:flow-engine": "node scripts/test-flow-engine.js",
@@ -151,7 +151,8 @@
     "check:flow-retention": "node scripts/check-flow-retention.js",
     "test:flow-retry-expiry": "node scripts/test-flow-retry-expiry.js",
     "test:flow-retry-lineage": "node scripts/test-flow-retry-lineage.js",
-    "test:flow-api-isolation": "node scripts/test-flow-api-isolation.js"
+    "test:flow-api-isolation": "node scripts/test-flow-api-isolation.js",
+    "test:flow-calendar": "node scripts/test-flow-calendar.js"
   },
   "keywords": [],
   "author": "",
