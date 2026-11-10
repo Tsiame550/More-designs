@@ -6,7 +6,7 @@ Start the API with `npm run server` and a separate background worker with
 `npm run worker`. Both require the existing PostgreSQL configuration.
 Workflows and schedules are persisted in `flow_automations` and job history
 in `jobs`. The worker checks due schedules approximately every 15 seconds.
-A schedule is an interval measured from activation; it is not a calendar cron.
+Schedules support either a rolling minute interval or a calendar time in a chosen IANA time zone.
 
 Open `/flow.html` while signed into MORE. Create a workflow, select the
 trigger, **Save to cloud** and **Enable automation**. Edits pause a stored
@@ -915,3 +915,37 @@ A failed or uncertain check updates local setup guidance; no lasting permission
 guarantee is stored. Mock provider tests cover the request and safe failures,
 PostgreSQL HTTP checks cover auth and account isolation without contacting Slack,
 and browser tests cover the button. Live Slack credentials remain untested.
+
+## Advanced scheduling: local-time daily and weekly runs
+
+Choose **Schedule** in the editor, then **At a specific time** to select
+**Every day** or **Selected weekdays**. Set the local time in HH:mm and an
+IANA time zone such as `Africa/Maseru` or `America/New_York`. Save to
+cloud and enable the automation. **Every X minutes** remains available for
+existing interval-based workflows.
+
+The time zone is saved with each calendar rule in the nullable
+`flow_automations.schedule_rule` JSONB column. Existing interval schedules
+keep their `schedule_minutes` and do not change behavior. Starting the API
+runs `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for existing databases.
+
+The worker computes the next calendar occurrence in the selected time zone
+rather than adding a fixed number of UTC hours. This accounts for daylight
+saving changes. A local time that does not exist during a spring-forward
+transition is **skipped**; a repeated local time during a fall-back transition
+runs **only once that local date**. Missed scheduled occurrences are not
+backfilled after downtime, and scheduling is best-effort subject to worker
+availability and queue pressure; the scheduler checks for due work about
+every 15 seconds. No exact-second guarantee is provided.
+
+Editing a saved schedule pauses its automation, requiring the owner to
+save and enable it again. Schedule input is validated on the server, and
+local trigger settings are backed up in account-scoped browser storage.
+
+Run `npm run test:flow-calendar` for deterministic daily/weekly/time-zone/DST
+regressions, or `npm run test:flow` for the broader suite. A real PostgreSQL
+test and browser walkthrough are still required before considering the
+new mode production verified.
+
+Current limitation: calendar mode does not yet support monthly
+day-of-month rules, exceptions/holidays or a cron expression.
