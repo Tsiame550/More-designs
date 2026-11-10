@@ -377,8 +377,28 @@ input[type=file]{display:none}
 <select id="cloudFlows"><option value="">Local draft · not published</option></select>
 <label for="triggerMode">Trigger</label>
 <select id="triggerMode"><option value="manual">Manual</option><option value="schedule">Schedule</option><option value="webhook">Webhook</option></select>
-<div id="scheduleOptions" hidden><label for="scheduleMinutes">Run every (minutes)</label>
+<div id="scheduleOptions" hidden>
+<label for="scheduleStyle">Scheduling type</label>
+<select id="scheduleStyle"><option value="interval">Every X minutes</option><option value="calendar">At a specific time</option></select>
+<div id="scheduleIntervalOptions"><label for="scheduleMinutes">Run every (minutes)</label>
 <input id="scheduleMinutes" type="number" min="1" max="43200" step="1" value="60"></div>
+<div id="scheduleCalendarOptions" hidden>
+<label for="scheduleFrequency">Repeat</label><select id="scheduleFrequency"><option value="daily">Every day</option><option value="weekly">Selected weekdays</option></select>
+<div id="scheduleWeekdays" hidden aria-label="Run on weekdays">
+<label><input type="checkbox" value="1" checked> Mon</label>
+<label><input type="checkbox" value="2" checked> Tue</label>
+<label><input type="checkbox" value="3" checked> Wed</label>
+<label><input type="checkbox" value="4" checked> Thu</label>
+<label><input type="checkbox" value="5" checked> Fri</label>
+<label><input type="checkbox" value="6"> Sat</label>
+<label><input type="checkbox" value="0"> Sun</label>
+</div>
+<label for="scheduleTime">Time of day</label>
+<input id="scheduleTime" type="time" value="08:00" required>
+<label for="scheduleTimezone">Time zone (IANA)</label>
+<input id="scheduleTimezone" type="text" maxlength="64" placeholder="Africa/Maseru" value="Africa/Maseru" spellcheck="false">
+<p class="muted">Runs at the selected local time, even if the server uses another time zone. Missing times during daylight saving are skipped.</p>
+</div></div>
 <div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
 <div id="webhookOptions" hidden>
