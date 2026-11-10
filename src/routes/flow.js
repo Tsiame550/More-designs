@@ -33,6 +33,13 @@ router.get('/credentials',async(req,res)=>{
   try{return res.json({credentials:await apiCredentials.list(req.user.id)});}
   catch{return res.status(500).json({error:'Unable to list API connections'});}
 });
+router.post('/credentials/:credentialId/destination-check',async(req,res)=>{
+  try{
+    const result=await connectionCheck.checkDestination(req.user.id,req.params.credentialId,req.body||{});
+    if(!result)return res.status(404).json({error:'Connection not found'});
+    res.json(result);
+  }catch(_){res.status(500).json({error:'Unable to check destination'});}
+});
 router.post('/credentials/:credentialId/check',async(req,res)=>{
   try{
     const result=await connectionCheck.check(req.user.id,req.params.credentialId);

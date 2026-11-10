@@ -80,6 +80,9 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
   assert.equal((await request('/flow/credentials/'+credentialId+'/check',{owner:'test-owner-b',method:'POST'})).status,404);
   const unsupported=await request('/flow/credentials/'+credentialId+'/check',{method:'POST'});
   assert.equal(unsupported.status,200);assert.equal(unsupported.data.status,'unsupported');
+  assert.equal((await request('/flow/credentials/'+credentialId+'/destination-check',{owner:'test-owner-b',method:'POST',body:{type:'notion_page',parent_page_id:'12345678-1234-1234-1234-123456789012'}})).status,404);
+  const wrongDestination=await request('/flow/credentials/'+credentialId+'/destination-check',{method:'POST',body:{type:'notion_page',parent_page_id:'invalid'}});
+  assert.equal(wrongDestination.status,200);assert.equal(wrongDestination.data.status,'invalid_config');
   const ownCredentials=await request('/flow/credentials');
   assert(ownCredentials.data.credentials.some(item=>item.id===credentialId));
   assert(!JSON.stringify(ownCredentials.data).includes('token_ciphertext'));

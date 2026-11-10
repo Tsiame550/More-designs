@@ -22,3 +22,19 @@ const {probe}=require('../src/lib/flowConnectionCheck');
  assert.equal(oversized.ok,false);
  console.log('Flow read-only connection endpoint, network and response privacy checks passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+(async()=>{
+ const {probeDestination}=require('../src/lib/flowConnectionCheck');
+ let calls=0;
+ const deps={allowlist:'api.github.com,api.notion.com',lookup:async()=>[{address:'8.8.8.8'}],fetch:async(url,options)=>{
+  calls++;assert.equal(options.method,'GET');assert.equal(options.redirect,'error');
+  if(url.includes('github')){assert.equal(url,'https://api.github.com/repos/example/demo');return new Response(JSON.stringify({full_name:'example/demo',private:true}));}
+  assert.equal(url,'https://api.notion.com/v1/pages/12345678-1234-1234-1234-123456789012');
+  return new Response(JSON.stringify({object:'page',id:'12345678-1234-1234-1234-123456789012',private:'PRIVATE_PAGE_BODY'}));
+ }};
+ assert.equal((await probeDestination('api.github.com','Bearer test',{type:'github_issue',owner:'example',repository:'demo'},deps)).ok,true);
+ const notion=await probeDestination('api.notion.com','Bearer test',{type:'notion_page',parent_page_id:'12345678-1234-1234-1234-123456789012'},deps);
+ assert.equal(notion.ok,true);assert(!JSON.stringify(notion).includes('PRIVATE_PAGE_BODY'));
+ for(const input of [{type:'github_issue',owner:'../../bad',repository:'demo'},{type:'github_issue',owner:'example',repository:'{{repo}}'},{type:'notion_page',parent_page_id:'https://evil.invalid'}])
+  assert.equal((await probeDestination('api.github.com','Bearer test',input,deps)).status,'invalid_config');
+ assert.equal(calls,2);
+})().catch(error=>{console.error(error);process.exitCode=1;});

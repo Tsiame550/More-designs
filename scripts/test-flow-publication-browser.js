@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const definition={name:'Cloud original',nodes:[{id:'t',type:'trigger',x:120,y:100,config:{}},{id:'s',type:'set',x:400,y:100,config:{key:'result',value:'Hello'}}],edges:[{from:'t',to:'s'}]};
 let automation={id:'flow-a',name:definition.name,user_id:'user-a',definition,enabled:false,trigger_kind:'manual'};
-let showCheckCredential=false,connectionChecks=0,slackChecks=0;
+let showCheckCredential=false,connectionChecks=0,slackChecks=0,destinationChecks=0;
 let runs=0,toggles=0,saveRequests=0,holdSave=false,releaseSave,saveCaptured,rejectSave=false;
 
 /** Return JSON with a meaningful status rather than reaching a provider or production database. */
@@ -21,6 +21,12 @@ const server=http.createServer(async(req,res)=>{
   if(!owner)return json(res,{error:'Unauthorized'},401);
   if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{connected:owner==='user-a',team_name:'Synthetic workspace'});
   if(url.pathname==='/flow/slack/connection/check'&&req.method==='POST'){slackChecks++;return json(res,{ok:true,status:'accepted',message:'Slack connection accepted. Channel permissions need a workflow test.'});}
+  if(url.pathname==='/flow/credentials/synthetic-notion/destination-check'&&req.method==='POST'){
+   let raw='';for await(const chunk of req)raw+=chunk;
+   const data=JSON.parse(raw);assert.deepEqual(Object.keys(data).sort(),['parent_page_id','type']);
+   assert.equal(data.type,'notion_page');destinationChecks++;
+   return json(res,{ok:true,status:'accepted',message:'Parent page is visible. Creating child pages still requires permission to insert content.'});
+  }
   if(url.pathname==='/flow/credentials'&&req.method==='GET')return json(res,{credentials:showCheckCredential&&owner==='user-a'?[{id:'test-check-credential',name:'Test Notion',hostname:'api.notion.com'}]:[]});
   if(url.pathname==='/flow/credentials/test-check-credential/check'&&req.method==='POST'){connectionChecks++;return json(res,{ok:true,status:'accepted',message:'Connection accepted. Destination permissions still need a workflow test.',checked_at:new Date().toISOString()});}
   if(url.pathname==='/flow'&&req.method==='GET')return json(res,{automations:owner==='user-a'?[automation]:[]});
@@ -224,6 +230,10 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#guidedRuleField').inputValue(),'enquiry.body');
   await page.locator('#guidedCancel').click();
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
+  await page.evaluate(()=>moreFlowEditor.showCloudTrace([], 'action'));
+  await page.locator('[data-destination-check="action"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-destination-status]').textContent.includes('Parent page is visible'));
+  assert.equal(destinationChecks,1);assert.equal(runs,beforeGuidedRuns);
   await page.locator('#slackCheck').click();
   await page.waitForFunction(()=>document.querySelector('#slackStatus').textContent.includes('Slack connection accepted'));
   assert.equal(slackChecks,1);assert.equal(runs,beforeGuidedRuns);

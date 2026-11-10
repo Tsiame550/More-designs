@@ -977,3 +977,19 @@ remains the explicit live execution path with a side-effect review.
 Run `npm run test:flow-dry-run` to verify the engine skips all connector
 callbacks, preserves condition branches, and rejects unsafe output fields.
 The full unit suite includes it through `npm run test:flow`.
+### Read-only destination visibility checks
+
+GitHub issue and Notion page inspectors now offer Check destination visibility.
+The server resolves an owner-scoped connection and uses fixed GET routes for the
+configured repository or parent page. It rejects template expressions, invalid
+IDs, path traversal and mismatched service connections before any request.
+Existing host approval, public DNS, redirect, timeout and response-size controls
+apply. The client sends only the destination fields and action type, never issue
+content, page content or sample event values. Editing settings invalidates the
+visible result; checks do not modify or activate a workflow.
+
+Visibility does not prove permission to create issues or insert content, and the
+result says so. Airtable and Slack destinations are not included in this check.
+Provider requests are simulated in tests; PostgreSQL tests verify ownership and
+invalid configuration without outgoing requests. Browser checks exercise the
+inspector action and verify that no content or workflow runs are sent.

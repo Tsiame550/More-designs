@@ -993,6 +993,8 @@ if(n.type==='notion_page')html+=
   field('First paragraph (optional)','body',n.config.body||'','textarea')+
   field('Result output field','output',n.config.output||'notion_page')+
   '<p class="muted">Cloud-only. Creates a child under an existing Notion page shared with your integration. Requires permission to insert content. A repeated run can create duplicate pages.</p>';
+if(['github_issue','notion_page'].includes(n.type))html+=
+  '<button type="button" data-destination-check="'+escapeHTML(n.id)+'" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">Check destination visibility</button><p data-destination-status role="status" class="muted"></p>';
 if(n.type==='slack_message')html+=
   field('Slack channel ID','channel',n.config.channel||'')+
   field('Message (supports {{field}})','message',n.config.message||'','textarea')+
@@ -1383,6 +1385,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <script src="/js/flow-recovery.js"></script>
 <script src="/js/flow-cloud.js"></script>
 <script src="/js/flow-api-credentials.js"></script>
+<script src="/js/flow-destination-check-ui.js"></script>
 <script src="/js/flow-integrations.js"></script>
 <script src="/js/flow-slack-ui.js"></script>
 <script>
