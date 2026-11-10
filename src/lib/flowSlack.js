@@ -7,6 +7,7 @@
  * account that initiated installation. Tokens are encrypted at rest and never
  * returned by connection endpoints or serialized into workflow definitions.
  */
+const { readText } = require('./flowResponse');
 const crypto = require('node:crypto');
 const { v4: uuid } = require('uuid');
 const db = require('./db');
@@ -97,7 +98,7 @@ async function finish({ code, state }, deps = {}) {
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) throw new Error('Slack authorization service unavailable');
-  const result = await response.json();
+  const result = JSON.parse(await readText(response));
   if (!result.ok || !String(result.access_token || '').startsWith('xoxb-') ||
       !result.scope?.split(',').includes('chat:write') || !result.team?.id) {
     throw new Error('Slack did not grant the required bot permission');
@@ -162,7 +163,7 @@ async function sendMessage(userId, node, data, interpolate, deps = {}) {
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) throw new Error('Slack message API is unavailable');
-  const result = await response.json();
+  const result = JSON.parse(await readText(response));
   if (!result.ok) throw new Error('Slack rejected message: ' +
     String(result.error || 'unknown').slice(0,80));
 

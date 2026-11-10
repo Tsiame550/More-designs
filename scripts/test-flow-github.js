@@ -19,9 +19,9 @@ async function main(){
     },
     fetch:async(url,opts)=>{
       captured={url,opts};
-      return {ok:true,status:201,headers:{get:()=>null},text:async()=>JSON.stringify({
+      return {ok:true,status:201,headers:{get:()=>null},body:new Response(JSON.stringify({
         number:17,html_url:'https://github.com/example/project/issues/17'
-      })};
+      })).body};
     }
   };
   const node={id:'issue',type:'github_issue',config:{
@@ -55,7 +55,7 @@ async function main(){
   ]){
     await assert.rejects(createIssue('owner-1',node,{},engine.interpolate,{
       ...deps,fetch:async()=>({ok:true,status:201,headers:{get:()=>null},
-        text:async()=>JSON.stringify({number:17,html_url:url})})
+        body:new Response(JSON.stringify({number:17,html_url:url})).body})
     }),/unexpected issue record/);
   }
   const workflow={nodes:[{id:'start',type:'trigger',config:{}},node,

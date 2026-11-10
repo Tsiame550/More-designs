@@ -25,7 +25,7 @@ async function main(){
         assert.equal(url,'https://example.com/hook');
         assert.equal(opts.redirect,'error');
         assert.deepEqual(JSON.parse(opts.body),{name:'More'});
-        return {ok:true,status:200,headers:{get:()=>null},text:async()=>'{ "ok":true }'};
+        return {ok:true,status:200,headers:{get:()=>null},body:new Response('{ "ok":true }').body};
       }
     })
   });
@@ -48,7 +48,7 @@ async function main(){
       allowlist:'example.com',lookup:async()=>[{address:'8.8.8.8'}],
       fetch:async(url,opts)=>{
         request=opts;
-        return {ok:true,status:200,headers:{get:()=>null},text:async()=>'{ "ok":true }'};
+        return {ok:true,status:200,headers:{get:()=>null},body:new Response('{ "ok":true }').body};
       }
     });
     assert.equal(value.ok,true);

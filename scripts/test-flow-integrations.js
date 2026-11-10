@@ -11,7 +11,7 @@ const notionParent='12345678-1234-1234-1234-123456789012';
 const pageId='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const baseId='app1234567890ABCD',tableId='tbl1234567890ABCD';
 const response=data=>({
-  ok:true,status:201,headers:{get:()=>null},text:async()=>JSON.stringify(data)
+  ok:true,status:201,headers:{get:()=>null},body:new Response(JSON.stringify(data)).body
 });
 const workflow={
   name:'Customer issue tracking',

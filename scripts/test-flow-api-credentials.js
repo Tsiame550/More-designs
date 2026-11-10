@@ -61,7 +61,7 @@ async function main(){
     authorizationFor:(id,host)=>creds.bearerHeader('userA',id,host),
     fetch:async(url,opts)=>{
       called=true;assert.equal(opts.headers.authorization,'Bearer private-value');
-      return {ok:true,status:200,headers:{get:()=>null},text:async()=>'{ "ok":true }'};
+      return {ok:true,status:200,headers:{get:()=>null},body:new Response('{ "ok":true }').body};
     }
   });
   assert.equal(called,true);assert.deepEqual(result,{ok:true});

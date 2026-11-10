@@ -1,4 +1,5 @@
 'use strict';
+const { readText } = require('./flowResponse');
 // MORE Flow HTTP connector. Only allowlisted HTTPS destinations and safe methods.
 // Never allow arbitrary URL fetches from user-generated workflows (SSRF risk).
 const dns = require('node:dns').promises;
@@ -81,9 +82,7 @@ async function httpAction(node, data, interpolate, deps = {}) {
     ...(body===undefined?{}:{body}), redirect: 'error', signal: AbortSignal.timeout(8000)
   });
   if (!response.ok) throw Error('HTTP action returned status ' + response.status);
-  if (Number(response.headers.get('content-length')) > 16384) throw Error('HTTP response exceeds 16 KB');
-  const text = await response.text();
-  if (Buffer.byteLength(text, 'utf8') > 16384) throw Error('HTTP response exceeds 16 KB');
+  const text = await readText(response, 16384, 'HTTP response exceeds 16 KB');
   try { return JSON.parse(text); } catch { return { status: response.status, text }; }
 }
 module.exports = { httpAction, allowedUrl, isPrivate };

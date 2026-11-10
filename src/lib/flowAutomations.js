@@ -225,6 +225,7 @@ async function execute(job) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[automationId,job.user_id]);
   if(!row) throw Error('Automation not found');
   const result=await engine.run(row.definition,input||{}, {
+    snapshots: false,
     httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{
       authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname)
     }),

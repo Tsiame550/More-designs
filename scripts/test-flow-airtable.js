@@ -19,7 +19,7 @@ async function main(){
     fetch:async(url,options)=>{
       calls++;last={url,options};
       return {ok:true,status:200,headers:{get:()=>null},
-        text:async()=>JSON.stringify({id:'rec1234567890ABCD',fields:{Name:'Ada'}})};
+        body:new Response(JSON.stringify({id:'rec1234567890ABCD',fields:{Name:'Ada'}})).body};
     }
   };
   const node={id:'record',type:'airtable_create',config:{

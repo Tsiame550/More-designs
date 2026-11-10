@@ -1,4 +1,5 @@
 'use strict';
+const { readText } = require('./flowResponse');
 // Notion child-page creation uses a fixed Notion API endpoint, an allowlisted
 // host and a bearer connection resolved server-side. No arbitrary URLs or tokens.
 const dns=require('node:dns').promises;
@@ -43,10 +44,7 @@ async function createPage(userId,node,data,interpolate,deps={}){
     signal:AbortSignal.timeout(10000)
   });
   if(!response.ok)throw Error('Notion page creation failed (HTTP '+response.status+')');
-  if(Number(response.headers.get('content-length'))>16384)
-    throw Error('Notion response exceeds size limit');
-  const raw=await response.text();
-  if(Buffer.byteLength(raw,'utf8')>16384)throw Error('Notion response exceeds size limit');
+  const raw = await readText(response, 16384, 'Notion response exceeds size limit');
   let page;
   try{page=JSON.parse(raw);}catch{throw Error('Invalid Notion response');}
   if(!page||typeof page.id!=='string'||

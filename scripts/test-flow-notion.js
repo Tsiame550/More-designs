@@ -20,7 +20,7 @@ async function main(){
     fetch:async(url,options)=>{
       requests++;request={url,options};
       return {ok:true,status:200,headers:{get:()=>null},
-        text:async()=>JSON.stringify({id:pageId,url:'https://www.notion.so/'+pageId})};
+        body:new Response(JSON.stringify({id:pageId,url:'https://www.notion.so/'+pageId})).body};
     }
   };
   const node={id:'page',type:'notion_page',config:{

@@ -85,7 +85,22 @@
   async function run(flow, input = {}, options = {}) {
     const { start, adjacency } = validate(flow);
     assert(input && typeof input === 'object' && !Array.isArray(input), 'Trigger input must be a JSON object');
+    // Bound retained state independently of the server's shared JSON parser.
+    const bytes = value => new TextEncoder().encode(JSON.stringify(value)).byteLength;
+    const stateLimit = 1024 * 1024, traceLimit = 2 * 1024 * 1024;
+    assert(bytes(input) <= stateLimit, 'Workflow input exceeds 1 MB');
     const data = JSON.parse(JSON.stringify(input));
+    let traceBytes = 0, logBytes = 0;
+    function validateFields() {
+      for (const n of flow.nodes) {
+        const defaults = {http:'http_result', slack_message:'slack_result',
+          github_issue:'github_issue', airtable_create:'airtable_record', notion_page:'notion_page'};
+        if (n.type !== 'set' && !defaults[n.type]) continue;
+        const key = String(n.type === 'set' ? n.config?.key || '' : n.config?.output || defaults[n.type]).trim();
+        assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key),
+          'Invalid ' + n.type + ' output field');
+      }
+    }
     const events = [], logs = [];
     const onEvent = typeof options.onEvent === 'function' ? options.onEvent : () => {};
     // This is a cooperative deadline checked between actions. Each outbound
@@ -106,18 +121,22 @@
       onEvent(event);
       try {
         checkDeadline();
+        // Preflight every static output field before the first external effect.
+        if (steps === 0) validateFields();
         if (node.type === 'set') {
           const key = String(node.config?.key || '').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key), 'Set action needs a safe field name');
           data[key] = interpolate(node.config?.value || '', data);
         } else if (node.type === 'log') {
-          logs.push(interpolate(node.config?.message || '', data));
+          const message = interpolate(node.config?.message || '', data);
+          logBytes += bytes(message);
+          assert(logBytes <= 65536, 'Workflow logs exceed 64 KB');
+          logs.push(message);
         } else if (node.type === 'http') {
           assert(typeof options.httpAction === 'function', 'HTTP actions require cloud execution');
-          const output = await options.httpAction(node, data, interpolate);
           const key = String(node.config?.output || 'http_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key), 'Invalid HTTP output field');
-          data[key] = output;
+          data[key] = await options.httpAction(node, data, interpolate);
         }
         else if (node.type === 'github_issue') {
           // A provider action runs only through the authenticated worker.
@@ -149,15 +168,23 @@
         else if (node.type === 'slack_message') {
           // Slack credentials exist only in the worker, never the browser preview.
           assert(typeof options.slackMessage === 'function', 'Slack actions require cloud execution');
-          const output = await options.slackMessage(node, data, interpolate);
           const key = String(node.config?.output || 'slack_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid Slack output field');
-          data[key] = output;
+          data[key] = await options.slackMessage(node, data, interpolate);
         }
         checkDeadline();
         const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
-        const done = { ...event, status: 'success', branch, snapshot: JSON.parse(JSON.stringify(data)) };
+        const size = bytes(data);
+        assert(size <= stateLimit, 'Workflow state exceeds 1 MB');
+        const done = { ...event, status: 'success', branch };
+        // Cloud execution needs only metadata. Local previews keep a bounded trace.
+        if (options.snapshots !== false) {
+          if (traceBytes + size <= traceLimit) {
+            done.snapshot = JSON.parse(JSON.stringify(data));
+            traceBytes += size;
+          } else done.snapshotOmitted = true;
+        }
         events.push(done); onEvent(done);
         const next = adjacency.get(current).find(e => branch === undefined || e.branch === branch);
         current = next?.to ?? null;

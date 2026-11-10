@@ -1,4 +1,5 @@
 'use strict';
+const { readText } = require('./flowResponse');
 // Dedicated Airtable Create Record action.
 // Auth is resolved by the worker and bound to api.airtable.com.
 // Writes are never automatically replayed because retries may duplicate records.
@@ -57,10 +58,7 @@ async function createRecord(userId,node,data,interpolate,deps={}){
     body:JSON.stringify({fields}),redirect:'error',signal:AbortSignal.timeout(10000)
   });
   if(!response.ok)throw Error('Airtable record creation failed (HTTP '+response.status+')');
-  if(Number(response.headers.get('content-length'))>16384)
-    throw Error('Airtable response exceeds size limit');
-  const raw=await response.text();
-  if(Buffer.byteLength(raw,'utf8')>16384)throw Error('Airtable response exceeds size limit');
+  const raw = await readText(response, 16384, 'Airtable response exceeds size limit');
   let record;
   try{record=JSON.parse(raw);}catch{throw Error('Invalid Airtable response');}
   if(!record||typeof record.id!=='string'||!/^rec[A-Za-z0-9]{14}$/.test(record.id))

@@ -628,3 +628,28 @@ guards, JSONB key order, rejected saves, edits during saving, reload recovery,
 and pausing an active workflow with unpublished changes. It does not send
 requests to external providers. Flow CI now runs both the normal suite and this
 browser regression.
+
+
+### Execution resource and side-effect safeguards
+
+Flow preflights every set/output field before the first action, so an unsafe
+field on a downstream node cannot cause earlier provider writes. Connector
+request fields still undergo their existing validation before their request.
+
+HTTP, GitHub, Airtable, Notion and Slack read response streams with a 16 KB
+byte cap, cancelling at the first oversized chunk. Slack OAuth exchange uses
+the same reader. Existing request timeouts remain in effect. A response error
+after a provider accepted a write does not undo that write; no automatic replay
+has been added.
+
+Execution input and accumulated state are limited to 1 MB of serialized UTF-8
+JSON. Logs are limited to 64 KB. Cloud workers disable raw step snapshots;
+local preview snapshots stop at a total 2 MB and mark later snapshots omitted.
+Cloud per-step field lists are consequently empty, while final field shape
+metadata remains available. These limits apply inside the engine; the shared
+HTTP JSON parser retains its existing request limit.
+
+`npm run test:flow-resources` checks chunk cancellation, unsafe downstream
+fields before effects, metadata-only cloud traces, bounded local snapshots,
+and oversized input/state rejection. Provider responses are simulated and no
+live provider writes are performed by these tests.

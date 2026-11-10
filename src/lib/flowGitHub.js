@@ -1,4 +1,5 @@
 'use strict';
+const { readText } = require('./flowResponse');
 // Dedicated GitHub issue action. Uses a stored host-bound credential, never a
 // token in workflow definitions, and never accepts a user-provided URL.
 // This action creates a new issue; replaying it may create duplicates.
@@ -46,11 +47,7 @@ async function createIssue(userId,node,data,interpolate,deps={}){
   });
   // Do not expose provider response bodies; they can contain sensitive metadata.
   if(!response.ok)throw Error('GitHub issue creation failed (HTTP '+response.status+')');
-  if(Number(response.headers.get('content-length'))>16384)
-    throw Error('GitHub issue response exceeds the size limit');
-  const raw=await response.text();
-  if(Buffer.byteLength(raw,'utf8')>16384)
-    throw Error('GitHub issue response exceeds the size limit');
+  const raw = await readText(response, 16384, 'GitHub issue response exceeds the size limit');
   let result;
   try{result=JSON.parse(raw);}catch{throw Error('Invalid GitHub response');}
   // Validate the exact origin and expected repository path, not a string prefix.

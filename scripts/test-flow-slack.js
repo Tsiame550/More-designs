@@ -74,10 +74,10 @@ async function main() {
       assert.equal(endpoint, 'https://slack.com/api/oauth.v2.access');
       assert.equal(options.method, 'POST');
       assert.equal(String(options.body.get('client_secret')), 'secret-test');
-      return { ok: true, json: async () => ({
+      return new Response(JSON.stringify({
         ok: true, scope: 'chat:write', access_token: 'xoxb-testing-bot-token',
         team: { id: 'TTEST123', name: 'MORE demo' }
-      }) };
+      }));
     }
   });
   assert.equal((await slack.status('user-one')).connected, true);
@@ -96,7 +96,7 @@ async function main() {
       assert.deepEqual(JSON.parse(options.body), {
         channel: 'C12345678', text: 'Hello MORE', unfurl_links: false, unfurl_media: false
       });
-      return { ok: true, json: async () => ({ ok: true, channel: 'C12345678', ts: '123.45' }) };
+      return new Response(JSON.stringify({ ok: true, channel: 'C12345678', ts: '123.45' }));
     }
   });
   assert.equal(response.ok, true);
