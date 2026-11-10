@@ -12,7 +12,19 @@
       el.innerHTML = '<summary>' + title + '</summary>' + html; $('props').appendChild(el); return el;
     }
     const field = /** Compute field. */ (label,key,value,min,max) => '<label class="field">' + label + '<input data-creative="' + key + '" type="number" min="' + min + '" max="' + max + '" value="' + value + '"></label>';
-    /** Compute mask editor. */
+    /** Keep mask controls beside the artwork; only the preview is temporary until Apply. */
+    function inlineMaskControls(title, content) {
+      document.querySelector('.creative-mask-dialog')?.close();
+      const el = document.createElement('section');
+      el.className = 'creative-mask-dialog creative-mask-controls';
+      el.setAttribute('role', 'region'); el.setAttribute('aria-label', title);
+      el.innerHTML = '<header><strong>Edit image on canvas</strong><button data-close>Cancel</button></header>' + content;
+      document.querySelector('.studio-workspace').appendChild(el);
+      el.close = () => { el.dispatchEvent(new Event('close')); el.remove(); };
+      el.querySelector('[data-close]').onclick = el.close;
+      return el;
+    }
+    /** Preview non-destructive mask strokes on the selected canvas layer, then commit once. */
     function maskEditor(b) {
       if(!available(b))return;
       const targetDoc = app.document(), targetPage = app.page();
@@ -21,7 +33,7 @@
       let pending = [], active = null, redo = [], paintFrame = 0;
       if(mask.subject) mask.revision=(mask.revision||0)+1;
       const valid = /** Compute valid. */ () => app.document() === targetDoc && app.page() === targetPage && available(b) && JSON.stringify(b) === signature;
-      const el = helpers.dialog('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Use Polygon to trace a subject; close it with Finish polygon.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo stroke</button><button data-mask-redo>Redo stroke</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
+      const el = inlineMaskControls('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Use Polygon to trace a subject; close it with Finish polygon.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo stroke</button><button data-mask-redo>Redo stroke</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
       el.classList.add('creative-mask-dialog');
       if(mask.subject){
         el.querySelector('.creative-mask-stage').insertAdjacentHTML('beforebegin','<details class="creative-edge-controls"><summary>Refine subject edges</summary><div class="creative-mask-toolbar"><label class="field">Edge radius<input data-edge-radius type="number" min="1" max="16" value="'+(mask.subject.radius||4)+'"></label><label class="field">Shrink / expand<input data-edge-shift type="range" min="-30" max="30" value="'+(mask.subject.shift||0)+'"></label><label class="field">Edge contrast<input data-edge-contrast type="number" min="0" max="100" value="'+(mask.subject.contrast||0)+'"></label><button data-edge-refine>Refine edges</button></div><p class="panel-note">Aligns soft alpha edges to photo detail. Use Hide / Reveal brushes to correct hair and fabric against the checkerboard.</p></details>');
@@ -31,8 +43,31 @@
       el.querySelector('.creative-mask-stage').insertAdjacentHTML('beforebegin','<label class="field">Edge review background<select data-mask-backdrop><option value="">Transparency checkerboard</option><option value="#ffffff">White</option><option value="#111111">Black</option><option value="#d2b8a1">Warm neutral</option></select></label>');el.querySelector('[data-mask-backdrop]').onchange=/** Compute el.query selector.onchange. Returns the result of paint. */ ()=>paint();
       const stage = el.querySelector('.creative-mask-stage'), art = el.querySelector('.creative-mask-art'), overlay = el.querySelector('svg');
       stage.style.aspectRatio = b.width + '/' + b.height;
-      const baseWidth=Math.min(650,480*b.width/b.height),viewport=document.createElement('div');viewport.className='creative-mask-viewport';stage.before(viewport);viewport.appendChild(stage);stage.style.maxWidth='none';stage.style.maxHeight='none';stage.style.width=baseWidth+'px';
-      el.querySelector('[data-mask-zoom]').oninput=/** Compute el.query selector.oninput. */ event=>{const oldWidth=stage.getBoundingClientRect().width,oldHeight=stage.getBoundingClientRect().height,cx=(viewport.scrollLeft+viewport.clientWidth/2)/oldWidth,cy=(viewport.scrollTop+viewport.clientHeight/2)/oldHeight;stage.style.width=baseWidth*Number(event.target.value)+'px';viewport.scrollLeft=cx*stage.getBoundingClientRect().width-viewport.clientWidth/2;viewport.scrollTop=cy*stage.getBoundingClientRect().height-viewport.clientHeight/2;};
+      let layer = [...document.querySelectorAll('#page-stage .block')].find(node => node.dataset.id === b.id);
+      if (!layer) { el.close(); return; }
+      // The overlay inherits the actual layer transform, so zoom, rotation and crop stay aligned.
+      layer.classList.add('creative-mask-editing'); layer.appendChild(stage);
+      stage.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:none;aspect-ratio:auto';
+      el.querySelector('[data-mask-zoom]').closest('label').remove();
+      el.querySelector('[data-mask-backdrop]').closest('label').hidden = true;
+      const stopCanvasGesture = event => event.stopPropagation();
+      ['pointerdown','mousedown','click','dblclick'].forEach(type => stage.addEventListener(type, stopCanvasGesture));
+      const escape = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); el.close(); } };
+      document.addEventListener('keydown', escape, true);
+      const observer = new MutationObserver(() => {
+        if (!valid()) { el.close(); return; }
+        if (!layer.isConnected) {
+          const replacement = [...document.querySelectorAll('#page-stage .block')].find(node => node.dataset.id === b.id);
+          if (!replacement) { el.close(); return; }
+          layer.classList.remove('creative-mask-editing'); layer = replacement;
+          layer.classList.add('creative-mask-editing'); layer.appendChild(stage);
+        }
+      });
+      observer.observe(document.getElementById('page-stage'), { childList:true, subtree:true });
+      el.addEventListener('close', () => {
+        observer.disconnect(); document.removeEventListener('keydown', escape, true);
+        stage.remove(); layer.classList.remove('creative-mask-editing');
+      }, {once:true});
       const imageFields = Object.assign({}, b, { layerMask:null, textMask:null, maskDisabled:true });
       art.innerHTML = StudioImages.renderImageHtml(imageFields);
       /** Paint the supplied value. */
@@ -51,7 +86,7 @@
         el.querySelector('[data-mask-status]').textContent = mask.strokes.length + ' mask edits · '+(mask.inverted?'inverted · ':'')+'original photo preserved';
       }
       /** Compute point. Returns an array. */
-      function point(e) { const r = overlay.getBoundingClientRect(); return [C.num((e.clientX-r.left)/r.width,0,1), C.num((e.clientY-r.top)/r.height,0,1)]; }
+      function point(e) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(overlay.getScreenCTM().inverse()); return [C.num(p.x/1000,0,1), C.num(p.y/1000,0,1)]; }
       /** Compute selection points. Returns an array. */
       function selectionPoints(s){const [x,y]=s.start,[xx,yy]=s.end;if(s.selection==='ellipse')return Array.from({length:64},/** Complete Array.from; build a result tuple. */ (_,i)=>{const a=i/64*Math.PI*2;return [(x+xx)/2+Math.cos(a)*Math.abs(xx-x)/2,(y+yy)/2+Math.sin(a)*Math.abs(yy-y)/2];});return [[x,y],[xx,y],[xx,yy],[x,yy]];}
       const reveal = /** Find the DOM element matching the supplied selector. */ () => (el.querySelector('[data-mask-action]').value === 'reveal') !== !!mask.inverted;
@@ -82,7 +117,7 @@
       el.querySelector('[data-mask-apply]').onclick = /** Compute el.query selector.onclick. */ () => {
         if (pending.length) { el.querySelector('[data-mask-status]').textContent = 'Finish the polygon before applying.'; return; }
         if (!valid()) { el.querySelector('[data-mask-status]').textContent = 'The layer changed. Reopen the mask editor.'; return; }
-        Object.assign(b,{ layerMask:mask, textMask:null, maskDisabled:false }); app.commit(); el.close();
+        Object.assign(b,{ layerMask:mask, textMask:null, maskDisabled:false }); el.close(); app.commit();
       };
       paint();
     }

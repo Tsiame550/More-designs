@@ -44,3 +44,15 @@
 .download-menu{max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain;width:260px;max-width:calc(100vw - 24px)}
 
 .studio-export-full-art{padding:8px 9px;border-block:1px solid var(--border);margin-bottom:4px;font-size:10px}.studio-export-full-art label{display:flex;gap:7px;align-items:flex-start;line-height:1.5}.studio-export-full-art .panel-note{margin:6px 0 0;font-size:9px}
+
+/* Image selection stays on the design canvas; tools remain in a compact side column. */
+.creative-mask-controls{position:fixed;right:12px;top:210px;bottom:100px;width:300px;max-width:calc(100vw - 24px);overflow:auto;z-index:80;background:var(--surface,#fff);padding:16px;font:13px system-ui;box-shadow:0 12px 40px #0002}
+.creative-mask-controls header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.creative-mask-controls button,.creative-mask-controls select,.creative-mask-controls input{border:0;background:transparent;color:inherit}
+.creative-mask-controls .creative-mask-toolbar{display:flex;flex-direction:column;align-items:stretch}
+.creative-mask-controls .field{display:flex;justify-content:space-between;gap:10px}
+.creative-mask-editing>*:not(.creative-mask-stage){visibility:hidden}
+.creative-mask-editing .creative-mask-stage{overflow:visible;z-index:10;background:transparent}
+.creative-mask-editing .creative-mask-overlay{pointer-events:auto}
+.page-stage:has(.creative-mask-editing) .block{pointer-events:none}
+.page-stage .creative-mask-editing .creative-mask-overlay{pointer-events:auto}

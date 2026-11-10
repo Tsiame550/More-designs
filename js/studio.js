@@ -262,7 +262,7 @@
     $('props').innerHTML =
       (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
       (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + '<details class="property-section"><summary>Typography</summary>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) + '</details>' : '') +
-      (block.type === 'image' ? '<button id="prop-img-photolab" class="primary photo-action">' + icons.image + ' Edit in PhotoLab</button><p class="property-status">Select an area, adjust color, or refine your photo.</p>' : '') +
+      (block.type === 'image' ? '<button id="prop-img-selection" class="primary photo-action">' + icons.image + ' Edit image on canvas</button><p class="property-status">Brush or select an area directly on your design.</p><button id="prop-img-photolab" class="photo-action">Open full PhotoLab editor</button>' : '') +
       (isShape ? '<div class="field-row">' + field('Outline width', 'strokeWidth', block.strokeWidth || 0) + field('Outline color', 'stroke', /^#[\da-f]{6}$/i.test(block.stroke) ? block.stroke : '#20211e', 'color') + '</div>' + (block.shapeKind === 'rect' || block.type === 'divider' ? field('Corner radius', 'borderRadius', block.borderRadius || 0) : '') : '') +
       '<details class="property-section"><summary>Appearance</summary>' + rangeField('Opacity', 'opacity', Math.round((block.opacity == null ? 1 : block.opacity) * 100), 0, 100) +
       (block.type !== 'group' ? rangeField('Rotation', 'rotation', Math.round(block.rotation || 0), -180, 180) : '') +
@@ -286,7 +286,8 @@
       if (key === 'opacity') value /= 100;
       patch({ [key]: value });
     }));
-    if ($('prop-img-photolab')) { $('prop-img-photolab').disabled = state.locked; $('prop-img-photolab').onclick = /** Compute $.onclick. Returns the result of editPhoto. */ () => editPhoto(block); }
+    if ($('prop-img-selection')) { $('prop-img-selection').disabled = state.locked; $('prop-img-selection').onclick = () => workbench.editImage(block); }
+    if ($('prop-img-photolab')) { $('prop-img-photolab').disabled = state.locked; $('prop-img-photolab').onclick = () => editPhoto(block); }
     $('prop-duplicate').disabled = $('prop-delete').disabled = state.locked;
     $('prop-duplicate').onclick = duplicate; $('prop-delete').onclick = remove;
     $('prop-lock').disabled = state.locked && !block.locked;

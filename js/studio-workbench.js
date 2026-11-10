@@ -380,7 +380,7 @@
     $('studio-download-backup').onclick = /** Compute $.onclick. */ () => {
       if (!doc()) return; const blob = new Blob([JSON.stringify(doc(), null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'studio-design-backup.json'; link.click(); setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ () => URL.revokeObjectURL(url), 4000);
     };
-    return { render, rememberSections, conflict, exportSettings,reviewExportBounds,textChanged:scheduleChecks, checks: allChecks };
+    return { editImage: b => creative && creative.maskEditor(b), render, rememberSections, conflict, exportSettings,reviewExportBounds,textChanged:scheduleChecks, checks: allChecks };
   }
   global.StudioWorkbench = { mount };
 })(typeof window !== 'undefined' ? window : globalThis);
