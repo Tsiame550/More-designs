@@ -90,6 +90,24 @@
     const kind = $('triggerMode').value;
     showScheduleControls();
     $('webhookOptions').hidden = kind !== 'webhook';
+    const next=$('nextScheduledRun');
+    if(kind!=='schedule')next.textContent='';
+    else if(!current?.enabled || !current.next_run_at)
+      next.textContent='Next run: Enable the saved automation to start its schedule.';
+    else if(hasUnpublishedChanges())
+      next.textContent='Next run: Saved schedule is active; save your changes before changing it.';
+    else {
+      try {
+        const zone=current.schedule_rule?.timezone||
+          Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+        const date=new Date(current.next_run_at);
+        const formatted=new Intl.DateTimeFormat(undefined,{
+          timeZone:zone,month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',
+          timeZoneName:'short'
+        }).format(date);
+        next.textContent='Next scheduled run: '+formatted;
+      }catch(_){next.textContent='Next scheduled run: '+current.next_run_at;}
+    }
     $('cloudToggle').disabled = !current || busy;
     $('cloudRun').disabled = !current || busy || hasUnpublishedChanges();
     $('cloudRun').title = current && hasUnpublishedChanges() ? 'Save editor changes to cloud before running.' : '';
