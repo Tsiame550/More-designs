@@ -5,7 +5,7 @@
  if(!editor)return;
  const $=id=>document.getElementById(id),dialog=$('guidedBuilder');
  const choicesKey=window.moreFlowAccount.storageKey+'.guided';
- let reviewed='',preferredConnection='';
+ let reviewed='',preferredConnection='',primaryPicker=null;
 
  function resetReview(){
   reviewed='';$('guidedReview').hidden=true;$('guidedSubmit').textContent='Review draft';
@@ -52,6 +52,15 @@
   onManage:manageConnections
  });
  $('guidedAddAction').addEventListener('click',()=>additional.add());
+ primaryPicker=MoreFlowDestinationPicker.mount($('guidedDestinationPicker'),{
+  getSelection:()=>({credentialId:$('guidedConnection').value,kind:MoreFlowDestinationPicker.kinds[$('guidedDestination').value]}),
+  onPick:item=>{
+   for(const key of ['owner','repository','parent_page_id']){
+    const input=$('guidedDestinationFields').querySelector('[data-guided-field="'+key+'"]');
+    if(input&&typeof item[key]==='string'){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
+   }
+  }
+ });
  function connections(){
   const destination=$('guidedDestination').value,host=MoreFlowGuided.hosts[destination];
   const select=$('guidedConnection'),selected=select.value||preferredConnection;
@@ -69,6 +78,8 @@
  }
  function setupFields(){
   const destination=$('guidedDestination').value,container=$('guidedDestinationFields');
+  $('guidedDestinationPicker').hidden=!MoreFlowDestinationPicker.kinds[destination];
+  primaryPicker?.reset();
   container.replaceChildren();
   for(const field of MoreFlowGuided.fields[destination]){
    const label=document.createElement('label');label.textContent=field.label;
@@ -140,7 +151,7 @@
  }catch(_){}
  $('guidedGoal').addEventListener('change',destinations);
  $('guidedDestination').addEventListener('change',()=>{preferredConnection='';setupFields();});
- $('guidedConnection').addEventListener('change',()=>{preferredConnection=$('guidedConnection').value;});
+ $('guidedConnection').addEventListener('change',()=>{preferredConnection=$('guidedConnection').value;primaryPicker.reset();});
  window.addEventListener('more-flow-slack-changed',()=>{connections();additional.refreshConnections();resetReview();});
  window.addEventListener('more-flow-credentials-changed',()=>{connections();additional.refreshConnections();resetReview();});
  $('guidedForm').addEventListener('input',resetReview);

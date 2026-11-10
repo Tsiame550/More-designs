@@ -1016,7 +1016,7 @@ if(n.type==='notion_page')html+=
   field('Result output field','output',n.config.output||'notion_page')+
   '<p class="muted">Cloud-only. Creates a child under an existing Notion page shared with your integration. Requires permission to insert content. A repeated run can create duplicate pages.</p>';
 if(['github_issue','notion_page'].includes(n.type))html+=
-  '<button type="button" data-destination-check="'+escapeHTML(n.id)+'" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">Check destination visibility</button><p data-destination-status role="status" class="muted"></p>';
+  '<button type="button" data-destination-check="'+escapeHTML(n.id)+'" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">Check destination visibility</button><p data-destination-status role="status" class="muted"></p><div data-destination-picker="'+escapeHTML(n.id)+'"></div>';
 if(n.type==='slack_message')html+=
   field('Slack channel ID','channel',n.config.channel||'')+
   field('Message (supports {{field}})','message',n.config.message||'','textarea')+
@@ -1356,6 +1356,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <details id="guidedSetup"><summary>Set up the destination (optional)</summary>
 <p id="guidedConnectionStatus" role="status"></p>
 <label id="guidedConnectionLabel">Saved connection<br><select id="guidedConnection" style="border:0;background:none;padding:8px 0;width:100%"></select></label>
+<div id="guidedDestinationPicker" hidden></div>
 <button id="guidedManageConnections" type="button" style="border:0;background:none;padding:8px 0;text-align:left">Manage connections</button>
 <div id="guidedDestinationFields" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
 <p id="guidedDestinationNote"></p>
@@ -1401,6 +1402,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700" id="guidedSubmit">Review draft</button></div>
 </form>
 </dialog>
+<script src="/js/flow-destination-picker.js"></script>
 <script src="/js/flow-guided-actions.js"></script>
 <script src="/js/flow-guided-ui.js"></script>
 <dialog id="webhookGuide" aria-labelledby="webhookGuideTitle" style="border:0;padding:28px;width:min(580px,90vw);color:inherit">

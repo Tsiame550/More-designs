@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const definition={name:'Cloud original',nodes:[{id:'t',type:'trigger',x:120,y:100,config:{}},{id:'s',type:'set',x:400,y:100,config:{key:'result',value:'Hello'}}],edges:[{from:'t',to:'s'}]};
 let automation={id:'flow-a',name:definition.name,user_id:'user-a',definition,enabled:false,trigger_kind:'manual'};
-let showCheckCredential=false,connectionChecks=0,slackChecks=0,destinationChecks=0;
+let showCheckCredential=false,connectionChecks=0,slackChecks=0,destinationChecks=0,destinationLists=0,holdDestinationList=false,releaseDestinationList;
 let runs=0,toggles=0,saveRequests=0,holdSave=false,releaseSave,saveCaptured,rejectSave=false;
 
 /** Return JSON with a meaningful status rather than reaching a provider or production database. */
@@ -21,6 +21,13 @@ const server=http.createServer(async(req,res)=>{
   if(!owner)return json(res,{error:'Unauthorized'},401);
   if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{connected:owner==='user-a',team_name:'Synthetic workspace'});
   if(url.pathname==='/flow/slack/connection/check'&&req.method==='POST'){slackChecks++;return json(res,{ok:true,status:'accepted',message:'Slack connection accepted. Channel permissions need a workflow test.'});}
+  if(['/flow/credentials/test-check-credential/destinations','/flow/credentials/synthetic-notion/destinations'].includes(url.pathname)&&req.method==='POST'){
+   let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);
+   assert.equal(request.kind,'notion_page');destinationLists++;
+   if(holdDestinationList)await new Promise(resolve=>{releaseDestinationList=resolve;});
+   const id=request.cursor?'22222222-2222-4222-8222-222222222222':'11111111-1111-4111-8111-111111111111';
+   return json(res,{supported:true,items:[{id,kind:'notion_page',label:request.cursor?'Second <page>':'Example page',parent_page_id:id}],nextCursor:request.cursor?null:'next_page',message:'Choose a page. Visibility does not prove write permission.'});
+  }
   if(url.pathname==='/flow/credentials/synthetic-notion/destination-check'&&req.method==='POST'){
    let raw='';for await(const chunk of req)raw+=chunk;
    const data=JSON.parse(raw);assert.deepEqual(Object.keys(data).sort(),['parent_page_id','type']);
@@ -258,6 +265,14 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('[data-destination-check="action"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-destination-status]').textContent.includes('Parent page is visible'));
   assert.equal(destinationChecks,1);assert.equal(runs,beforeGuidedRuns);
+  const manualPicker=page.locator('[data-destination-picker="action"]');
+  await manualPicker.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await manualPicker.getByRole('button',{name:'Next destinations',exact:true}).waitFor({state:'visible'});
+  await manualPicker.getByRole('button',{name:'Next destinations',exact:true}).click();
+  await manualPicker.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('22222222-2222-4222-8222-222222222222');
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='action').config.parent_page_id),'22222222-2222-4222-8222-222222222222');
+  assert.equal(await manualPicker.locator('img').count(),0);
+
   await page.locator('#slackCheck').click();
   await page.waitForFunction(()=>document.querySelector('#slackStatus').textContent.includes('Slack connection accepted'));
   assert.equal(slackChecks,1);assert.equal(runs,beforeGuidedRuns);
@@ -265,7 +280,7 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#apiConnectionDetails').evaluate(element=>{element.open=true;});
   await page.getByRole('button',{name:'Check access for Test Notion',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#apiConnectionList').textContent.includes('Connection accepted'));
-  assert.equal(connectionChecks,1);assert.equal(runs,beforeGuidedRuns);
+  assert.equal(connectionChecks,1);assert(destinationLists>=2);assert.equal(runs,beforeGuidedRuns);
   const priorInput=await page.evaluate(()=>window.flowInput);
   await page.evaluate(()=>{window.flowInput=JSON.stringify({customer:{name:'PRIVATE_WEBHOOK_SAMPLE',token:'PRIVATE_TOKEN'},count:42});});
   await page.locator('#openWebhookGuide').click();
@@ -280,6 +295,20 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#openGuided').click();
   await page.locator('#guidedSetup').evaluate(element=>{element.open=true;});
   await page.locator('#guidedConnection').selectOption('test-check-credential');
+  await page.locator('#guidedDestinationPicker').getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await page.locator('#guidedDestinationPicker').getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('11111111-1111-4111-8111-111111111111');
+  assert.equal(await page.locator('[data-guided-field="parent_page_id"]').inputValue(),'11111111-1111-4111-8111-111111111111');
+  holdDestinationList=true;releaseDestinationList=null;
+  const staleResponse=page.waitForResponse(response=>response.url().endsWith('/destinations'));
+  await page.locator('#guidedDestinationPicker').getByRole('button',{name:'Browse destinations',exact:true}).click();
+  for(let attempt=0;!releaseDestinationList&&attempt<100;attempt++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert(releaseDestinationList);
+  await page.locator('#guidedConnection').selectOption('');
+  releaseDestinationList();holdDestinationList=false;await (await staleResponse).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.locator('#guidedDestinationPicker select').isVisible(),false,'Old connection results must be ignored');
+  await page.locator('#guidedConnection').selectOption('test-check-credential');
+
   await page.locator('#guidedMoreActions > summary').click();
   await page.locator('#guidedAddAction').click();
   await page.getByRole('textbox',{name:'Slack channel ID for action 2',exact:true}).fill('C12345678');
@@ -287,7 +316,10 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.getByRole('combobox',{name:'Goal for action 3',exact:true}).selectOption('task');
   await page.getByRole('combobox',{name:'Service for action 3',exact:true}).selectOption('notion');
   await page.getByRole('combobox',{name:'Connection for action 3',exact:true}).selectOption('test-check-credential');
-  await page.getByRole('textbox',{name:'Notion parent page ID for action 3',exact:true}).fill('12345678-1234-1234-1234-123456789012');
+  const extraPicker=page.locator('[data-extra-action="1"]');
+  await extraPicker.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await extraPicker.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('11111111-1111-4111-8111-111111111111');
+  assert.equal(await page.getByRole('textbox',{name:'Notion parent page ID for action 3',exact:true}).inputValue(),'11111111-1111-4111-8111-111111111111');
   await page.getByRole('button',{name:'Move up action 3',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Service for action 2',exact:true}).inputValue(),'notion');
   assert.equal(await page.getByRole('textbox',{name:'Slack channel ID for action 3',exact:true}).inputValue(),'C12345678');
@@ -337,6 +369,6 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.ok(saveRequests>=4);
   console.log('Flow browser publication: verified account isolation, local-save/reload guards, JSONB order, rejected saves, in-flight edits, recovery and pausing passed');
  }finally{
-  if(releaseSave)releaseSave();if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+  if(releaseDestinationList)releaseDestinationList();if(releaseSave)releaseSave();if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
  }
 })().catch(error=>{console.error(error);process.exitCode=1;});

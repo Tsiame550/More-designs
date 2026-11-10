@@ -1050,3 +1050,29 @@ recovery still checks the originating definition. Unit tests cover generated
 order, shared rules, stop-on-failure, result isolation and the action limit;
 browser tests cover adding, moving, removing, reviewing, safe simulation and
 reload recovery. Real provider permissions and writes were not tested here.
+
+
+### Browse GitHub repositories and Notion pages
+
+Manual node settings and guided actions now offer Browse destinations for
+GitHub and Notion connections. Choosing a result fills repository owner/name
+or the Notion parent page ID; manual fields remain editable. This is metadata
+discovery, not a permission-to-write guarantee. Listings are not persisted in
+browser storage or the database, and browsing does not edit or run a workflow.
+
+The server looks up the connection by authenticated owner, enforces the matching
+service type, and uses fixed provider routes. GitHub uses GET /user/repos;
+Notion uses the read-only POST /v1/search filtered to pages. Each request reads
+at most 256 KB with an eight-second timeout and returns at most 20 sanitized
+names/IDs. No provider URLs are followed. GitHub pagination derives page numbers
+(up to 100 pages) rather than following Link URLs; Notion cursors are bounded
+and validated. Responses omit descriptions, page content and credentials.
+Existing deployment host approval and public DNS checks apply.
+
+Pagination is explicit. Stale results are ignored after changing connections,
+accounts or mounted editor controls. Provider access varies with token scopes
+and shared pages; listing errors leave manual ID entry available. Airtable and
+Slack destination listing are not included yet. Mock provider tests verify
+fixed paths, metadata projection, pagination and response limits. PostgreSQL
+checks verify owner isolation, and browser tests cover manual/guided selection,
+pagination and stale responses without contacting live providers.

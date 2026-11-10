@@ -9,6 +9,7 @@ const flowAlerts=require('../lib/flowAlerts');
 const flowAlertNotifications=require('../lib/flowAlertNotifications');
 const apiCredentials=require('../lib/flowApiCredentials');
 const connectionCheck=require('../lib/flowConnectionCheck');
+const destinationList=require('../lib/flowDestinationList');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
 router.post('/hooks/:id/:secret',async(req,res)=>{
@@ -32,6 +33,13 @@ router.use(requireAuth);
 router.get('/credentials',async(req,res)=>{
   try{return res.json({credentials:await apiCredentials.list(req.user.id)});}
   catch{return res.status(500).json({error:'Unable to list API connections'});}
+});
+router.post('/credentials/:credentialId/destinations',async(req,res)=>{
+  try{
+    const result=await destinationList.list(req.user.id,req.params.credentialId,req.body||{});
+    if(!result)return res.status(404).json({error:'Connection not found'});
+    res.json(result);
+  }catch(error){res.status(error.status===400?400:502).json({error:error.status===400?error.message:'Unable to list destinations. Check service access or enter an ID manually.'});}
 });
 router.post('/credentials/:credentialId/destination-check',async(req,res)=>{
   try{

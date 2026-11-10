@@ -3,8 +3,28 @@
  'use strict';
  const editor=await window.moreFlowEditorReady;if(!editor)return;
  const owner=window.moreFlowAccount;
+ const inspector=document.getElementById('inspector');
+ function mountPickers(){
+  inspector.querySelectorAll('[data-destination-picker]:not([data-picker-mounted])').forEach(container=>{
+   container.dataset.pickerMounted='true';
+   container.flowPicker=MoreFlowDestinationPicker.mount(container,{
+    getSelection:()=>{
+     const step=editor.getDefinition().nodes.find(node=>node.id===container.dataset.destinationPicker);
+     return {credentialId:step?.config?.credential_id||'',kind:step?.type};
+    },
+    onPick:item=>{
+     for(const key of ['owner','repository','parent_page_id']){
+      const input=inspector.querySelector('[data-prop="'+key+'"]');
+      if(input&&typeof item[key]==='string'){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
+     }
+    }
+   });
+  });
+ }
+ new MutationObserver(mountPickers).observe(inspector,{childList:true,subtree:true});mountPickers();
  const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
- document.getElementById('inspector').addEventListener('input',()=>{
+ document.getElementById('inspector').addEventListener('input',event=>{
+  if(event.target.dataset.prop==='credential_id')inspector.querySelectorAll('[data-destination-picker]').forEach(container=>container.flowPicker?.reset());
   const status=document.querySelector('[data-destination-status]');
   if(status)status.textContent='Settings changed. Check visibility again.';
  });

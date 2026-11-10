@@ -24,7 +24,7 @@
   function render(){
    container.replaceChildren();
    items.forEach((item,index)=>{
-    const row=document.createElement('div');row.dataset.extraAction=String(index);
+    const row=document.createElement('div');row.dataset.extraAction=String(index);let picker=null;
     const heading=document.createElement('strong');heading.textContent='Action '+(index+2);row.appendChild(heading);
     const goal=field('select','Goal for action '+(index+2));
     for(const [id,name] of Object.entries(MoreFlowGuided.goals))goal.control.appendChild(option(id,name));
@@ -40,15 +40,29 @@
     destination.control.addEventListener('change',()=>{item.destination=destination.control.value;item.setup={};render();onChange();});
     if(MoreFlowGuided.hosts[item.destination]){
      const connection=field('select','Connection for action '+(index+2));connection.control.dataset.extraConnection=String(index);
-     connection.control.addEventListener('change',()=>{item.setup.credential_id=connection.control.value;onChange();});row.appendChild(connection.wrap);
+     connection.control.addEventListener('change',()=>{item.setup.credential_id=connection.control.value;picker?.reset();onChange();});row.appendChild(connection.wrap);
     }else{
      const note=document.createElement('p');note.textContent='Uses your connected Slack workspace.';row.appendChild(note);
     }
     for(const definition of MoreFlowGuided.fields[item.destination]){
      const input=field('input',definition.label+' for action '+(index+2));
+     input.control.dataset.extraField=definition.key;
      input.control.value=item.setup[definition.key]||'';input.control.placeholder=definition.hint;
      input.control.maxLength=150;input.control.pattern=definition.pattern.replace(/-\]/g,'\\-]');
      input.control.addEventListener('input',()=>{item.setup[definition.key]=input.control.value;onChange();});row.appendChild(input.wrap);
+    }
+    if(MoreFlowDestinationPicker.kinds[item.destination]){
+     const pickerContainer=document.createElement('div');row.appendChild(pickerContainer);
+     picker=MoreFlowDestinationPicker.mount(pickerContainer,{
+      getSelection:()=>({credentialId:item.setup.credential_id||'',kind:MoreFlowDestinationPicker.kinds[item.destination]}),
+      onPick:choice=>{
+       for(const key of ['owner','repository','parent_page_id']){
+        const input=row.querySelector('[data-extra-field="'+key+'"]');
+        if(input&&typeof choice[key]==='string'){item.setup[key]=choice[key];input.value=choice[key];}
+       }
+       onChange();
+      }
+     });
     }
     const controls=document.createElement('div');controls.style.cssText='display:flex;gap:18px;flex-wrap:wrap';
     function button(label,handler,disabled=false){
