@@ -55,6 +55,7 @@ async function databaseChecks(){
  const attempts=await Promise.allSettled(Array.from({length:105},()=>flow.enqueueRun(capped.automation,{})));
  assert.equal(attempts.filter(item=>item.status==='fulfilled').length,100);
  assert.equal(attempts.filter(item=>item.status==='rejected'&&item.reason.status===429).length,5);
+ await require('./flow-postgres-http-checks')({db,flow,jobs,cappedId:capped.automation.id});
  console.log('Real PostgreSQL: concurrent webhook deduplication, terminal redelivery, input cleanup, owner isolation, worker claiming, queue capacity, retry uniqueness and scheduler locking passed');
 }
 async function main(){
@@ -77,7 +78,7 @@ async function main(){
   const port=docker(['port',name,'5432/tcp']).split(':').pop();
   assert(/^\d+$/.test(port));
   const child=spawnSync(process.execPath,[path.resolve(__filename),'--database-child'],{stdio:'inherit',timeout:120000,env:{...process.env,
-   DATABASE_URL:'postgresql://postgres:isolated-test-only@127.0.0.1:'+port+'/more_flow_test',DATABASE_SSL:'false',NODE_ENV:'test',MORE_FLOW_TEST_ISOLATED:'1'}});
+   DATABASE_URL:'postgresql://postgres:isolated-test-only@127.0.0.1:'+port+'/more_flow_test',DATABASE_SSL:'false',NODE_ENV:'test',MORE_FLOW_TEST_ISOLATED:'1',more_AUTH_DISABLED:'0',JWT_SECRET:crypto.randomBytes(48).toString('hex'),JWT_EXPIRES_IN:'1h',MORE_FLOW_HTTP_ALLOWED_HOSTS:'example.invalid'}});
   if(child.error)throw child.error;
   assert.equal(child.status,0,'PostgreSQL integration tests failed');
  }finally{if(started)docker(['rm','-f',name]);}

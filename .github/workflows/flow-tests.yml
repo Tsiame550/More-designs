@@ -10,6 +10,7 @@ on:
       - 'src/lib/jobs.js'
       - 'src/routes/flow*'
       - 'scripts/test-flow-*'
+      - 'scripts/flow-postgres-http-checks.js'
       - 'server.js'
       - 'package.json'
       - '.github/workflows/flow-tests.yml'

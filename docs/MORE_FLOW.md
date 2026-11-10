@@ -827,3 +827,22 @@ This verification exposed and fixed completion SQL using the JSON key `?`
 operator through the wrapper's `?` placeholder translator. `jsonb_exists` avoids
 that ambiguity without changing the shared database wrapper.
 Live provider OAuth and staging end-to-end delivery remain unverified.
+
+
+### PostgreSQL HTTP boundary checks
+
+The isolated PostgreSQL command now also mounts the actual Flow router and
+real JWT/session middleware in an ephemeral loopback Express app. Synthetic
+JWT signing keys are generated for the child, auth bypass is disabled, and
+credential allowlisting is restricted to example.invalid. No provider network
+requests are made. Tests cover create/list, webhook activation and acceptance,
+concurrent delivery/redelivery after completion, invalid/paused deliveries,
+owner-only mutation/run/history/retry, queue-full responses with Retry-After,
+credential encryption and metadata isolation, and invalid, revoked, expired
+or suspended sessions.
+
+This harness verifies the Flow router and its database/auth dependencies. It
+does not boot the entire production server or validate deployment middleware,
+TLS, proxy/body-parser configuration, OAuth callbacks or live provider access.
+The synthetic credential is stored only in the disposable database and deleted
+before teardown; the test never consumes caller credentials or production URLs.
