@@ -77,6 +77,7 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
   assert.equal((await request('/flow/credentials/'+credentialId,{owner:'test-owner-b',method:'DELETE'})).status,404);
   assert.equal((await request('/flow/credentials/'+credentialId,{method:'DELETE'})).status,200);
   await require('./flow-postgres-worker-checks')({db,request});
+  await require('./flow-postgres-crash-checks')({db,request});
   await db.run('DELETE FROM sessions WHERE jwt_jti=?',[sessions['test-owner-b'].jti]);
   assert.equal((await request('/flow',{owner:'test-owner-b'})).status,401,'Revoked sessions must be rejected');
   await db.run('UPDATE sessions SET expires_at=? WHERE jwt_jti=?',['2000-01-01 00:00:00',sessions['test-owner-a'].jti]);

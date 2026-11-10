@@ -19,3 +19,5 @@ assert.match(unknown.risk,/may still have reached/);
 assert(!JSON.stringify(unknown).includes('PRIVATE'));
 assert.equal(recovery.inspect({result:{events:[{type:'set',status:'success'}]}}).completedActions,0);
 console.log('Flow recovery advice and retry-risk checks passed');
+
+assert.match(recovery.inspect({error:'Worker execution interrupted'}).advice,/not resume automatically/);

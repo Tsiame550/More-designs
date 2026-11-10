@@ -6,6 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const advice={
+  'Worker execution interrupted':'The worker stopped before confirming completion. Check the connected services for actions already performed before choosing Retry. The run will not resume automatically.',
   'Step timed out':'Check service availability and its records before retrying. The request may have completed after the timeout.',
   'Connection authorization failed':'Reconnect the service or replace its API connection, then check the required permissions.',
   'Service rate limit reached':'Wait for the service rate limit to reset before retrying. Reduce how frequently this workflow runs.',

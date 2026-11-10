@@ -862,4 +862,22 @@ This exposed competing database and worker signal handlers. Workers now opt
 out of the database's default handlers, drain their active work, mark stopped,
 and explicitly close the pool. Other callers retain the default database signal
 behavior. The test invokes only local set/log actions; live provider execution,
-forced-kill recovery and deployment supervisor behavior remain separate checks.
+deployment supervisor behavior remains a separate check.
+
+
+### Abrupt worker failure and orphan recovery
+
+The isolated suite now force-kills a real worker while completion is delayed in
+the disposable database. It terminates that test worker's tagged database
+backends to roll back in-flight completion, then advances persisted timestamps
+instead of waiting the five-minute grace period. A fresh heartbeat must protect
+an old running job; after the heartbeat is aged, a replacement worker must mark
+the orphan failed without enqueueing or executing it again. Redelivery remains
+deduplicated. An explicit API retry creates a separate successful job while the
+original remains failed. History and process output must omit private input.
+
+Interrupted runs now retain the safe category “Worker execution interrupted”
+and explain that previous actions should be checked before retrying. No
+external provider writes are used by the crash test. This tests persisted
+recovery rules and process failure, not a production supervisor restart policy,
+real-time five-minute waiting or exactly-once delivery to outside services.
