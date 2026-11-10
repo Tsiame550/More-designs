@@ -332,6 +332,50 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined);
     await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
     console.log('Mask history: strokes, coalesced feather/density edits, inversion, fades, resets, redo branches, saved masks and cancel passed');
+    await page.locator('#prop-img-selection').click();
+    await maskDialog.locator('[data-mask-action]').selectOption('keep');
+    assert.equal(await maskDialog.locator('[data-mask-tool]').inputValue(),'lasso','Keep selected area offers a closed selection tool automatically');
+    assert.equal(await maskDialog.locator('option[value=brush]').evaluate(node=>node.disabled),true);
+    await maskDialog.locator('[data-mask-action]').selectOption('hide');
+    await maskDialog.locator('[data-mask-tool]').selectOption('rectangle');
+    const cutoutBox=await page.locator('#page-stage .creative-mask-overlay').boundingBox();
+    const cutoutPoint=(x,y)=>({x:cutoutBox.x+cutoutBox.width*x,y:cutoutBox.y+cutoutBox.height*y});
+    const drawCutout = async tool => {
+      await maskDialog.locator('[data-mask-tool]').selectOption(tool);
+      const start=cutoutPoint(.2,.2);await page.mouse.move(start.x,start.y);
+      if(tool==='polygon') {
+        for(const [x,y] of [[.2,.2],[.8,.2],[.8,.8],[.2,.8]]){const p=cutoutPoint(x,y);await page.mouse.click(p.x,p.y);}
+        await page.keyboard.press('Enter');
+      } else {
+        await page.mouse.down();
+        for(const [x,y] of (tool==='lasso'?[[.8,.2],[.8,.8],[.2,.8],[.2,.2]]:[[.8,.8]])){const p=cutoutPoint(x,y);await page.mouse.move(p.x,p.y,{steps:3});}
+        await page.mouse.up();
+      }
+    };
+    await drawCutout('rectangle');
+    await maskDialog.locator('[data-mask-feather]').fill('4');
+    await maskDialog.locator('[data-mask-density]').fill('45');await maskDialog.locator('[data-mask-density]').dispatchEvent('input');
+    await maskDialog.locator('[data-mask-fade]').selectOption('left');await maskDialog.locator('[data-mask-invert]').click();
+    await maskDialog.locator('[data-mask-action]').selectOption('keep');
+    for(const tool of ['rectangle','lasso','polygon','ellipse']) {
+      await drawCutout(tool);
+      assert.equal(await maskDialog.locator('[data-mask-density]').inputValue(),'100');
+      assert.equal(await maskDialog.locator('[data-mask-fade]').inputValue(),'');
+      assert.equal(await maskDialog.locator('[data-mask-invert]').getAttribute('aria-pressed'),'false');
+      await maskDialog.locator('[data-mask-undo]').click();
+      assert.equal(await maskDialog.locator('[data-mask-density]').inputValue(),'45','undo restores settings replaced by the cutout');
+      assert.equal(await maskDialog.locator('[data-mask-fade]').inputValue(),'left');
+      assert.equal(await maskDialog.locator('[data-mask-invert]').getAttribute('aria-pressed'),'true');
+    }
+    await maskDialog.locator('[data-mask-redo]').click();await maskDialog.locator('[data-mask-apply]').click();await waitSaved();
+    const cutoutPhoto=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id);
+    assert.equal(cutoutPhoto.src,creativePhoto.src);assert.equal(cutoutPhoto.layerMask.baseHidden,true);
+    assert.equal(cutoutPhoto.layerMask.strokes.length,1);assert.equal(cutoutPhoto.layerMask.strokes[0].reveal,true);
+    assert.equal(cutoutPhoto.layerMask.strokes[0].points.length,64);assert.equal(cutoutPhoto.layerMask.feather,4);
+    await page.locator('#btn-undo').click();await waitSaved();
+    assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined,'cutout apply is one document undo step');
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    console.log('Cutouts: keep inside rectangle/lasso/polygon/ellipse, automatic tool choice, clean visibility, restored settings, source preservation and undo passed');
     if(process.env.STUDIO_SELECTION_ONLY){assert.deepEqual(errors,[]);return;}
     await page.locator('[data-edit-mask]').click();maskDialog=page.getByRole('region',{name:'Edit layer mask'});
     await maskDialog.locator('[data-mask-hidden]').click();

@@ -46,6 +46,9 @@ const gradient=shapes.renderShapeSvg({id:'gradient',type:'shape',shapeKind:'rect
   },fullPhoto.toString('base64'));
   assert.deepEqual(edges[0],[0,0,255,255],'whole-photo export preserves the top of a portrait');
   assert.deepEqual(edges[1],[255,0,0,255],'whole-photo export preserves the bottom too');
+  const cutoutPixels=await pixels({width:100,height:100,baseHidden:true,strokes:[{polygon:true,reveal:true,points:[[.25,.25],[.75,.25],[.75,.75],[.25,.75]]}]});
+  assert.deepEqual(cutoutPixels[0].slice(0,3),[255,255,255],'pixels outside the kept area are transparent over white');
+  assert.deepEqual(cutoutPixels[2].slice(0,3),[255,0,0],'the cutout retains original image pixels inside');
   console.log('Composite: exported pixels confirm hide/reveal, inversion, density, gradient fades, brush opacity and soft edges; transforms and safe effect values passed');
  }finally{await browser.close();}
 })().catch(/** Handle a rejected test studio composite operation. */ error=>{console.error(error);process.exitCode=1;});
