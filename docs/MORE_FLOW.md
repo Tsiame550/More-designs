@@ -806,3 +806,24 @@ arrays to one synthetic item. Users must review these illustrative values for
 their sender; a generated example is not provider validation. Opening or copying
 the guide sends no events. Browser checks verify no run is queued and private
 sample values do not appear in the example.
+
+
+### Isolated PostgreSQL integration verification
+
+`npm run test:flow-postgres` creates a disposable PostgreSQL 16 Docker container
+bound to a random loopback port. It overrides the child database URL and never
+uses the caller's DATABASE_URL. It requires the postgres:16 image to be present
+(`docker pull postgres:16` when needed), a local Docker daemon and Docker socket
+access. Endpoint/context overrides are cleared so a saved remote Docker context
+cannot redirect it. The container is removed on ordinary success or failure;
+force-killing the parent can require manual removal of its more-flow-test-* container.
+
+The tests call actual persistence, queue and scheduler modules against PostgreSQL:
+concurrent webhook admission, deduplication after success/failure, input removal,
+owner mutation/retry isolation, worker claiming, queue limits, concurrent retry
+uniqueness and scheduler locks. They invoke no provider connector writes. A
+separate CI job runs them alongside the existing simulated and browser suites.
+This verification exposed and fixed completion SQL using the JSON key `?`
+operator through the wrapper's `?` placeholder translator. `jsonb_exists` avoids
+that ambiguity without changing the shared database wrapper.
+Live provider OAuth and staging end-to-end delivery remain unverified.

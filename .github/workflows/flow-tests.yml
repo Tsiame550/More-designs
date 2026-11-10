@@ -32,3 +32,18 @@ jobs:
         run: npx playwright install chromium --with-deps
       - name: Verify Flow account isolation and publication in the browser
         run: npm run test:flow-browser
+
+  flow-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Cache isolated database image
+        run: docker pull postgres:16
+      - name: Verify real PostgreSQL concurrency and isolation
+        run: npm run test:flow-postgres

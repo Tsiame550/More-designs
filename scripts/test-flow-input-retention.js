@@ -32,7 +32,7 @@ finally{Module._load=original;}
  assert.match(sql,/UPDATE jobs SET status = 'succeeded'/);
  assert.match(sql,/payload = CASE WHEN type = 'flow\.run'/);
  assert.match(sql,/jsonb_build_object\('automationId', payload::jsonb->>'automationId'\)/);
- assert.match(sql,/payload::jsonb \? 'retryOf'/);
+ assert.match(sql,/jsonb_exists\(payload::jsonb, 'retryOf'\)/);
  assert.match(sql,/jsonb_build_object\('retryOf', payload::jsonb->>'retryOf'\)/,
   'Successful retries must keep lineage to preserve the unique retry index');
  assert.match(sql,/jsonb_build_object\('idempotencyKey', payload::jsonb->>'idempotencyKey'\)/);

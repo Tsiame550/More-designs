@@ -14,7 +14,7 @@ const source={automationId:'flow-id',input:{private:'SECRET_SENTINEL'},retryOf:o
 const minimized={automationId:source.automationId,...('retryOf'in source?{retryOf:source.retryOf}:{})};
 assert.deepEqual(minimized,{automationId:'flow-id',retryOf:original});
 assert.ok(!JSON.stringify(minimized).includes('SECRET_SENTINEL'));
-assert.match(jobs,/payload::jsonb \? 'retryOf'/);
+assert.match(jobs,/jsonb_exists\(payload::jsonb, 'retryOf'\)/);
 assert.match(jobs,/jsonb_build_object\('retryOf', payload::jsonb->>'retryOf'\)/);
 assert.match(automation,/idx_flow_single_retry/);
 assert.match(automation,/payload::jsonb->>'retryOf'/);
