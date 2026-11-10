@@ -267,7 +267,7 @@
     if(config.trigger_kind==='schedule'){
       if(config.schedule_rule){
         const rule=config.schedule_rule;
-        if(!['daily','weekly'].includes(rule.frequency)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rule.time)||
+        if(!['daily','weekly'].includes(rule.frequency)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)||
           !rule.timezone||!rule.days?.length&&rule.frequency==='weekly')
           throw Error('Choose a valid calendar time, timezone and weekdays.');
       } else if(!Number.isInteger(config.schedule_minutes)||config.schedule_minutes<1||config.schedule_minutes>43200)
