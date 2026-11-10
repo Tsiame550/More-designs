@@ -1055,8 +1055,8 @@ async function bootstrap() {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-/** Initialize the supplied value. Accesses database state. */
-async function init() {
+/** Initialize the pool and schema. Workers disable default signal handling to own their drain lifecycle. */
+async function init({ handleSignals = true } = {}) {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('[DB] DATABASE_URL is not set. Add it to your .env file.');
@@ -1088,15 +1088,25 @@ async function init() {
   `);
 
   // Graceful shutdown — release all pool connections cleanly.
-  const shutdown = /** Compute shutdown. */ async () => { await _pool.end(); process.exit(0); };
-  process.on('SIGINT',  shutdown);
-  process.on('SIGTERM', shutdown);
+  // Workers own their drain/heartbeat lifecycle and opt out of these defaults.
+  if (handleSignals) {
+    const shutdown = async () => { await close(); process.exit(0); };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+  }
 
   console.log('[DB] Ready (PostgreSQL pool) →', connectionString.replace(/:\/\/.*@/, '://***@'));
+}
+
+/** Release the pool after the caller has drained work and persisted shutdown metadata. */
+async function close() {
+  if (!_pool) return;
+  await _pool.end();
+  _pool = null;
 }
 
 // flushNow is a no-op kept for API compatibility (nothing to flush with Postgres).
 /** Flush now. */
 function flushNow() {}
 
-module.exports = { init, run, get, all, exec, transaction, flushNow };
+module.exports = { init, run, get, all, exec, transaction, flushNow, close };

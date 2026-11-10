@@ -71,7 +71,7 @@ async function main(){
   docker(['run','--pull=never','--rm','-d','--name',name,'-e','POSTGRES_PASSWORD=isolated-test-only','-e','POSTGRES_DB=more_flow_test','-p','127.0.0.1::5432','postgres:16']);started=true;
   let ready=false;
   for(let attempt=0;attempt<60;attempt++){
-   try{docker(['exec',name,'pg_isready','-U','postgres','-d','more_flow_test']);ready=true;break;}catch(_){}
+   try{docker(['exec',name,'pg_isready','-h','127.0.0.1','-U','postgres','-d','more_flow_test']);ready=true;break;}catch(_){}
    await new Promise(resolve=>setTimeout(resolve,500));
   }
   assert(ready,'Isolated PostgreSQL did not start');

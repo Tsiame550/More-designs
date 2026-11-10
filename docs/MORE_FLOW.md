@@ -846,3 +846,20 @@ does not boot the entire production server or validate deployment middleware,
 TLS, proxy/body-parser configuration, OAuth callbacks or live provider access.
 The synthetic credential is stored only in the disposable database and deleted
 before teardown; the test never consumes caller credentials or production URLs.
+
+
+### Real worker lifecycle and shutdown verification
+
+The isolated database test now starts the actual worker process in a temporary
+working directory so it cannot load a project .env file. An API webhook is
+claimed and executed through the real handler/engine, then inspected through
+run history. Tests confirm input removal, safe output, unchanged delivery
+identity and deduplicated redelivery. A test-only database trigger delays a
+second completion so SIGTERM occurs with active work; the job must finish and
+the worker must persist its stopped heartbeat before exiting.
+
+This exposed competing database and worker signal handlers. Workers now opt
+out of the database's default handlers, drain their active work, mark stopped,
+and explicitly close the pool. Other callers retain the default database signal
+behavior. The test invokes only local set/log actions; live provider execution,
+forced-kill recovery and deployment supervisor behavior remain separate checks.

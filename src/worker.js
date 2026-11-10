@@ -61,7 +61,7 @@ async function main() {
     console.error('[worker] DATABASE_URL is required');
     process.exit(1);
   }
-  await db.init();
+  await db.init({ handleSignals: false });
   await flowAutomations.init();
   await apiCredentials.init();
   await workerHealth.init();
@@ -116,6 +116,7 @@ async function main() {
     try { await workerHealth.markStopped(WORKER_ID); }
     catch(err) { console.error('[worker shutdown heartbeat]',err.message); }
     await db.flushNow();
+    await db.close();
     process.exit(0);
   };
   process.on('SIGINT', shutdown);
