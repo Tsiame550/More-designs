@@ -45,3 +45,7 @@ assert.deepEqual(content,[{label:'Name',value:'Alex'},{label:'Email',value:'alex
 const configuredPreview=guided.preview(configured,engine);
 assert(!JSON.stringify(configuredPreview).includes('synthetic'));
 assert(configuredPreview.some(item=>item.value==='Follow up with Alex'));
+assert.deepEqual(guided.discover('{"customer":{"full_name":"PRIVATE_VALUE","email":"hidden"},"message":"value","list":[1],"empty":null}'),['customer.email','customer.full_name','message']);
+assert.deepEqual(guided.discover('{"__proto__":{"bad":"x"},"constructor":"x","safe":true}'),['safe']);
+for(const value of ['[]','null','bad','{"items":[1]}','x'.repeat(16385)])assert.throws(()=>guided.discover(value));
+assert.throws(()=>guided.discover(JSON.stringify(Object.fromEntries(Array.from({length:201},(_,i)=>['field'+i,'value'])))));

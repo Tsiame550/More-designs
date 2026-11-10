@@ -74,5 +74,29 @@
   }
   return items;
  }
- return {build,goals,destinations,hosts,fields,mappingPaths,preview};
+ /** Inspect a bounded JSON sample for selectable scalar paths; return no values. */
+ function discover(text){
+  if(typeof text!=='string'||new TextEncoder().encode(text).byteLength>16384)
+   throw Error('Use a sample event no larger than 16 KB.');
+  let value;
+  try{value=JSON.parse(text);}catch(_){throw Error('Paste a valid JSON object from a sample event.');}
+  if(!value||typeof value!=='object'||Array.isArray(value))
+   throw Error('The sample event must be a JSON object.');
+  const paths=[];
+  function walk(object,prefix=[]){
+   if(prefix.length>=8)return;
+   for(const [key,item] of Object.entries(object)){
+    if(!/^[A-Za-z_]\w*$/.test(key)||['__proto__','constructor','prototype'].includes(key))continue;
+    const parts=[...prefix,key],path=parts.join('.');
+    if(path.length>160)continue;
+    if(item!==null&&typeof item==='object'&&!Array.isArray(item))walk(item,parts);
+    else if(item!==null&&!Array.isArray(item))paths.push(path);
+    if(paths.length>200)throw Error('Use a smaller sample event with at most 200 scalar fields.');
+   }
+  }
+  walk(value);
+  if(!paths.length)throw Error('No supported fields found. Use named text, number or boolean fields; arrays and null values are skipped.');
+  return paths.sort();
+ }
+ return {build,goals,destinations,hosts,fields,mappingPaths,preview,discover};
 });

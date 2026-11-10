@@ -69,6 +69,32 @@
   }
   setupFields();
  }
+ // Sample values are transient; only discovered path names enter option elements.
+ $('guidedFindFields').addEventListener('click',()=>{
+  const raw=$('guidedSampleEvent').value;
+  $('guidedSampleEvent').value='';
+  resetReview();
+  try{
+   const paths=MoreFlowGuided.discover(raw);
+   for(const field of ['Name','Email','Message']){
+    const select=$('guidedPick'+field);select.replaceChildren();
+    const blank=document.createElement('option');blank.value='';blank.textContent='Choose a field from the sample';select.appendChild(blank);
+    for(const path of paths){const option=document.createElement('option');option.value=path;option.textContent=path;select.appendChild(option);}
+    select.hidden=false;
+   }
+   $('guidedSampleStatus').textContent=paths.length+' field paths found. Choose the fields below. Sample values were cleared.';
+  }catch(error){
+   for(const field of ['Name','Email','Message']){$('guidedPick'+field).replaceChildren();$('guidedPick'+field).hidden=true;}
+   $('guidedSampleStatus').textContent=error.message+' Sample values were cleared.';
+  }
+ });
+ for(const field of ['Name','Email','Message']){
+  $('guidedPick'+field).addEventListener('change',()=>{
+   if($('guidedPick'+field).value)$('guidedMap'+field).value=$('guidedPick'+field).value;
+   resetReview();
+  });
+ }
+ dialog.addEventListener('close',()=>{$('guidedSampleEvent').value='';});
  destinations();
  $('guidedGoal').addEventListener('change',destinations);
  $('guidedDestination').addEventListener('change',setupFields);

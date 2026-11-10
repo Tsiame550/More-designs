@@ -748,3 +748,15 @@ Editing a choice or refreshing connection metadata invalidates the review.
 Preview content is inserted as plain text and excludes credential identifiers.
 A complete-looking configuration does not establish provider access; the review
 explicitly directs users to a real cloud test after saving and setup.
+
+
+### Discover mapping paths from a sample event
+
+The mapping section accepts a JSON object up to 16 KB and lists at most 200
+supported scalar paths, up to eight levels deep. Users can select those paths
+for name, email and message instead of typing them. Arrays, nulls, invalid keys
+and reserved prototype segments are excluded. Sample values are cleared from
+the textarea on discovery (including errors) and on closing the dialog; no
+sample values are stored, sent to the server, or used by the generated draft.
+Only path names populate the selectors. Draft previews and test input continue
+to use synthetic values. Field selection does not verify real future events.

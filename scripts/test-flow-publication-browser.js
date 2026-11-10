@@ -158,17 +158,24 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#guidedConnection option[value="wrong-host"]').count(),0);
   await page.locator('#guidedConnection').selectOption('synthetic-notion');
   await page.locator('[data-guided-field="parent_page_id"]').fill('12345678-1234-1234-1234-123456789012');
-  await page.locator('#guidedMapping summary').click();
+  await page.locator('#guidedMapping > summary').click();
   await page.locator('#guidedMapName').fill('__proto__.bad');
   await page.locator('#guidedForm button[type="submit"]').click();
   assert.equal(await page.locator('#guidedBuilder').isVisible(),true);
   assert.match(await page.locator('#guidedError').textContent(),/field path/);
-  await page.locator('#guidedMapName').fill('customer.full_name');
-  await page.locator('#guidedMapEmail').fill('customer.email');
-  await page.locator('#guidedMapMessage').fill('enquiry.body');
+  await page.getByText('Find fields from a sample event',{exact:true}).click();
+  await page.locator('#guidedSampleEvent').fill(JSON.stringify({customer:{full_name:'PRIVATE_SAMPLE_NAME',email:'private@example.invalid'},enquiry:{body:'PRIVATE_SAMPLE_BODY'}}));
+  await page.locator('#guidedFindFields').click();
+  assert.equal(await page.locator('#guidedSampleEvent').inputValue(),'');
+  await page.locator('#guidedPickName').selectOption('customer.full_name');
+  await page.locator('#guidedPickEmail').selectOption('customer.email');
+  await page.locator('#guidedPickMessage').selectOption('enquiry.body');
+  assert.equal(await page.locator('#guidedMapName').inputValue(),'customer.full_name');
+  assert(!/PRIVATE_SAMPLE/.test(await page.locator('#guidedBuilder').textContent()));
   await page.locator('#guidedForm button[type="submit"]').click();
   await page.locator('#guidedReview').waitFor({state:'visible'});
   assert.match(await page.locator('#guidedReviewContent').textContent(),/Alex/);
+  assert(!/PRIVATE_SAMPLE/.test(await page.locator('#guidedReviewContent').textContent()));
   assert.equal(await page.locator('#flowName').inputValue(),'HTTP test','Review must not replace the current workflow');
   assert.equal(runs,beforeGuidedRuns);
   // Editing a choice invalidates the previous review before creating anything.
