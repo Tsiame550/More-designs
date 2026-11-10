@@ -49,3 +49,23 @@ assert.deepEqual(guided.discover('{"customer":{"full_name":"PRIVATE_VALUE","emai
 assert.deepEqual(guided.discover('{"__proto__":{"bad":"x"},"constructor":"x","safe":true}'),['safe']);
 for(const value of ['[]','null','bad','{"items":[1]}','x'.repeat(16385)])assert.throws(()=>guided.discover(value));
 assert.throws(()=>guided.discover(JSON.stringify(Object.fromEntries(Array.from({length:201},(_,i)=>['field'+i,'value'])))));
+const filtered=guided.build({goal:'notify',destination:'slack',trigger:'webhook',filter:{field:'message',operator:'contains',value:'quote'}});
+engine.validate(filtered.definition);
+assert.equal(filtered.definition.nodes.length,4);
+assert.equal(engine.evaluate(filtered.definition.nodes.find(node=>node.id==='rule'),{message:'Please send a quote'}),true);
+assert.equal(engine.evaluate(filtered.definition.nodes.find(node=>node.id==='rule'),{message:'Hello'}),false);
+assert.equal(filtered.definition.edges.find(edge=>edge.branch==='false').to,'skipped');
+assert(guided.preview(filtered,engine).some(item=>item.value.includes('Alex')));
+for(const filter of [{field:'__proto__.x',operator:'exists'},{field:'message',operator:'unknown'},
+ {field:'message',operator:'equals',value:''},{field:'message',operator:'contains',value:'{{secret}}'}])
+ assert.throws(()=>guided.build({goal:'notify',destination:'slack',trigger:'manual',filter}));
+
+(async()=>{
+ let writes=0;
+ const options={slackMessage:async()=>{writes++;return {ok:true};}};
+ const matched=await engine.run(filtered.definition,{message:'A quote please'},options);
+ assert.equal(matched.status,'success');assert.equal(writes,1);
+ const skipped=await engine.run(filtered.definition,{message:'Hello'},options);
+ assert.equal(skipped.status,'success');assert.equal(writes,1,'Unmatched events must not invoke the provider');
+ assert(skipped.events.some(event=>event.nodeId==='skipped'));
+})().catch(error=>{console.error(error);process.exitCode=1;});

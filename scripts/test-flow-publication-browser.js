@@ -172,9 +172,15 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#guidedPickMessage').selectOption('enquiry.body');
   assert.equal(await page.locator('#guidedMapName').inputValue(),'customer.full_name');
   assert(!/PRIVATE_SAMPLE/.test(await page.locator('#guidedBuilder').textContent()));
+  await page.locator('#guidedRule > summary').click();
+  await page.locator('#guidedRuleEnabled').check();
+  await page.locator('#guidedRuleField').fill('enquiry.body');
+  await page.locator('#guidedRuleOperator').selectOption('contains');
+  await page.locator('#guidedRuleValue').fill('information');
   await page.locator('#guidedForm button[type="submit"]').click();
   await page.locator('#guidedReview').waitFor({state:'visible'});
   assert.match(await page.locator('#guidedReviewContent').textContent(),/Alex/);
+  assert.match(await page.locator('#guidedReviewRule').textContent(),/would run/);
   assert(!/PRIVATE_SAMPLE/.test(await page.locator('#guidedReviewContent').textContent()));
   assert.equal(await page.locator('#flowName').inputValue(),'HTTP test','Review must not replace the current workflow');
   assert.equal(runs,beforeGuidedRuns);
@@ -196,6 +202,7 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert(!/Select a Notion connection/.test(await page.locator('#flowValidation').textContent()));
   assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).customer.name),'Alex');
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.body),'{{enquiry.body}}');
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(step=>step.id==='rule').config.field),'enquiry.body');
   assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();
 

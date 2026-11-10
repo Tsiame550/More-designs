@@ -760,3 +760,17 @@ the textarea on discovery (including errors) and on closing the dialog; no
 sample values are stored, sent to the server, or used by the generated draft.
 Only path names populate the selectors. Draft previews and test input continue
 to use synthetic values. Field selection does not verify real future events.
+
+
+### Guided conditional rules
+
+Guided workflows can optionally check whether an incoming field has a value,
+equals text, or contains text. Comparisons follow the existing engine's
+case-sensitive semantics. The builder creates explicit true and false paths:
+the true path invokes the chosen action; the false path logs a fixed skip note.
+The review explains the rule and whether synthetic input would match. It does
+not predict whether future real events match. Discovered sample paths are also
+available as rule-field suggestions. Comparison values are plain text capped
+at 500 characters; template expressions are rejected. Existing unconditional
+starters stay unchanged. Mock connector tests cover matching and skipped events;
+browser tests verify the rule preview and generated configuration.

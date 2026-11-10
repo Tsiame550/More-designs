@@ -32,7 +32,7 @@
    throw Error('Choose separate field paths; one mapped field cannot contain another.');
   return paths;
  }
- function build({goal,destination,trigger,setup={},mapping={}}){
+ function build({goal,destination,trigger,setup={},mapping={},filter=null}){
   if(!goals[goal]||!destinations[goal].includes(destination)||!['manual','webhook'].includes(trigger))
    throw Error('Choose a supported goal, destination and starting event.');
   const actions={
@@ -56,15 +56,32 @@
    if(typeof setup[key]==='string')actions[destination].config[key]=setup[key].trim();
   if(hosts[destination]&&typeof setup.credential_id==='string')
    actions[destination].config.credential_id=setup.credential_id;
-  return {definition:{name:goals[goal],nodes:[
+  const draft={definition:{name:goals[goal],nodes:[
    {id:'start',type:'trigger',x:100,y:200,config:{}},
    {id:'action',x:440,y:200,label:goals[goal],...actions[destination]}
   ],edges:[{from:'start',to:'action'}]},trigger,
    input};
+  if(filter){
+   const field=String(filter.field||'').trim(),operator=filter.operator;
+   const parts=field.split('.');
+   if(field.length>160||parts.length>8||!parts.every(part=>/^[A-Za-z_]\w*$/.test(part)&&!['__proto__','prototype','constructor'].includes(part)))
+    throw Error('Choose a valid incoming field for the rule.');
+   if(!['exists','equals','contains'].includes(operator))throw Error('Choose a supported rule.');
+   const value=String(filter.value||'');
+   if(value.length>500||value.includes('{{')||(operator!=='exists'&&!value.trim()))
+    throw Error('Enter a plain comparison value of 1–500 characters.');
+   draft.definition.nodes.find(node=>node.id==='action').x=780;
+   draft.definition.nodes.push(
+    {id:'rule',type:'condition',x:440,y:200,label:'Only continue when',config:{field,operator,value:operator==='exists'?'':value}},
+    {id:'skipped',type:'log',x:780,y:400,label:'Rule not matched',config:{message:'Skipped: incoming event did not match the rule.'}}
+   );
+   draft.definition.edges=[{from:'start',to:'rule'},{from:'rule',to:'action',branch:'true'},{from:'rule',to:'skipped',branch:'false'}];
+  }
+  return draft;
  }
  /** Preview only generated content with synthetic input; never run a connector. */
  function preview(draft,engine){
-  const config=draft.definition.nodes[1].config;
+  const config=draft.definition.nodes.find(node=>node.id==='action').config;
   const items=[];
   for(const [key,label] of [['title','Title'],['message','Message'],['body','Content']])
    if(typeof config[key]==='string')items.push({label,value:engine.interpolate(config[key],draft.input)});

@@ -1277,9 +1277,18 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <label>Message comes from<select id="guidedPickMessage" aria-label="Choose message field from sample" hidden style="width:100%;border:0;background:none;padding:8px 0"></select><input id="guidedMapMessage" value="message" maxlength="160" aria-label="Incoming message field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
 <p>Your draft includes synthetic sample input matching these paths. Real incoming events must use the same structure; arrays are not supported here.</p>
 </details>
+<details id="guidedRule"><summary>Only run when… (optional)</summary>
+<label><input type="checkbox" id="guidedRuleEnabled"> Add a rule before the service action</label>
+<label>Incoming field<input id="guidedRuleField" value="message" list="guidedAvailablePaths" maxlength="160" style="display:block;width:100%;border:0;background:none;padding:10px 0"></label>
+<datalist id="guidedAvailablePaths"></datalist>
+<label>Rule<select id="guidedRuleOperator" style="display:block;width:100%;border:0;background:none;padding:10px 0"><option value="exists">Has a value</option><option value="equals">Equals</option><option value="contains">Contains</option></select></label>
+<label id="guidedRuleValueLabel" hidden>Compare with<input id="guidedRuleValue" maxlength="500" style="display:block;width:100%;border:0;background:none;padding:10px 0"></label>
+<p>Text comparisons are case-sensitive. Events that do not match finish without running the service action.</p>
+</details>
 <section id="guidedReview" hidden aria-labelledby="guidedReviewTitle" tabindex="-1">
 <h3 id="guidedReviewTitle">Review your automation</h3>
 <p id="guidedReviewSummary"></p>
+<p id="guidedReviewRule" hidden></p>
 <p>This preview uses synthetic sample data. No service has been contacted and no workflow has been replaced.</p>
 <dl id="guidedReviewContent" style="margin:0;overflow-wrap:anywhere"></dl>
 <p id="guidedReviewReadiness"></p>

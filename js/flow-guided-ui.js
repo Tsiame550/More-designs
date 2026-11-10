@@ -13,6 +13,12 @@
   content.replaceChildren();issues.replaceChildren();
   $('guidedReviewSummary').textContent=(draft.trigger==='webhook'?'When another app sends an event':'When you start it manually')+
    ', '+draft.definition.name.toLowerCase()+' using '+names[$('guidedDestination').value]+'.';
+  const rule=draft.definition.nodes.find(step=>step.id==='rule');
+  $('guidedReviewRule').hidden=!rule;
+  if(rule)$('guidedReviewRule').textContent='Only continue when '+rule.config.field+' '+
+   ({exists:'has a value',equals:'equals',contains:'contains'}[rule.config.operator])+
+   (rule.config.operator==='exists'?'':' "'+rule.config.value+'"')+'. With synthetic sample data: '+
+   (MoreFlowEngine.evaluate(rule,draft.input)?'the service action would run.':'the service action would be skipped.');
   for(const item of MoreFlowGuided.preview(draft,MoreFlowEngine)){
    const label=document.createElement('dt'),value=document.createElement('dd');
    label.textContent=item.label;value.textContent=item.value;
@@ -76,6 +82,8 @@
   resetReview();
   try{
    const paths=MoreFlowGuided.discover(raw);
+   $('guidedAvailablePaths').replaceChildren();
+   for(const path of paths){const option=document.createElement('option');option.value=path;$('guidedAvailablePaths').appendChild(option);}
    for(const field of ['Name','Email','Message']){
     const select=$('guidedPick'+field);select.replaceChildren();
     const blank=document.createElement('option');blank.value='';blank.textContent='Choose a field from the sample';select.appendChild(blank);
@@ -84,6 +92,7 @@
    }
    $('guidedSampleStatus').textContent=paths.length+' field paths found. Choose the fields below. Sample values were cleared.';
   }catch(error){
+   $('guidedAvailablePaths').replaceChildren();
    for(const field of ['Name','Email','Message']){$('guidedPick'+field).replaceChildren();$('guidedPick'+field).hidden=true;}
    $('guidedSampleStatus').textContent=error.message+' Sample values were cleared.';
   }
@@ -107,6 +116,9 @@
   if($('guidedDestination').value==='slack')$('slackConnect').focus();
   else{$('apiConnectionDetails').open=true;$('apiConnectionDetails').scrollIntoView({block:'nearest'});}
  });
+ $('guidedRuleOperator').addEventListener('change',()=>{
+  $('guidedRuleValueLabel').hidden=$('guidedRuleOperator').value==='exists';
+ });
  $('guidedCancel').addEventListener('click',()=>dialog.close());
  $('guidedForm').addEventListener('submit',event=>{
   event.preventDefault();
@@ -114,8 +126,8 @@
   $('guidedDestinationFields').querySelectorAll('[data-guided-field]').forEach(input=>{setup[input.dataset.guidedField]=input.value;});
   const mapping={name:$('guidedMapName').value,email:$('guidedMapEmail').value,message:$('guidedMapMessage').value};
   let draft;
-  try{draft=MoreFlowGuided.build({mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value});}
-  catch(error){$('guidedError').textContent=error.message;$('guidedError').hidden=false;$('guidedMapping').open=true;return;}
+  try{draft=MoreFlowGuided.build({filter:$('guidedRuleEnabled').checked?{field:$('guidedRuleField').value,operator:$('guidedRuleOperator').value,value:$('guidedRuleValue').value}:null,mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value});}
+  catch(error){$('guidedError').textContent=error.message;$('guidedError').hidden=false;$('guidedMapping').open=true;if($('guidedRuleEnabled').checked)$('guidedRule').open=true;return;}
   $('guidedError').hidden=true;
   if(reviewed!==JSON.stringify(draft)){review(draft);return;}
   if(!editor.createGuidedDraft(draft))return;
