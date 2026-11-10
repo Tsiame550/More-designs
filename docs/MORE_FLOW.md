@@ -919,7 +919,7 @@ and browser tests cover the button. Live Slack credentials remain untested.
 ## Advanced scheduling: local-time daily and weekly runs
 
 Choose **Schedule** in the editor, then **At a specific time** to select
-**Every day** or **Selected weekdays**. Set the local time in HH:mm and an
+**Every day**, **Selected weekdays**, or **Monthly** (days 1–28). Set the local time in HH:mm and an
 IANA time zone such as `Africa/Maseru` or `America/New_York`. Save to
 cloud and enable the automation. **Every X minutes** remains available for
 existing interval-based workflows.
@@ -942,10 +942,11 @@ Editing a saved schedule pauses its automation, requiring the owner to
 save and enable it again. Schedule input is validated on the server, and
 local trigger settings are backed up in account-scoped browser storage.
 
-Run `npm run test:flow-calendar` for deterministic daily/weekly/time-zone/DST
+Run `npm run test:flow-calendar` for deterministic daily/weekly/monthly/time-zone/DST
 regressions, or `npm run test:flow` for the broader suite. A real PostgreSQL
 test and browser walkthrough are still required before considering the
 new mode production verified.
 
-Current limitation: calendar mode does not yet support monthly
-day-of-month rules, exceptions/holidays or a cron expression.
+Current limitation: monthly calendar schedules support days 1–28 to avoid
+ambiguous shorter months. The editor does not yet support holiday exceptions,
+month-end rules or a cron expression.
