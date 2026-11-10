@@ -39,7 +39,20 @@ function render(rows){
         await refresh();message('Connection removed.');
       }catch(err){button.disabled=false;message(err.message);}
     });
-    line.append(text,button);list.appendChild(line);
+    const check=document.createElement('button');check.type='button';check.textContent='Check access';
+    check.style.cssText='border:0;background:none;padding:8px';
+    check.setAttribute('aria-label','Check access for '+c.name);
+    const outcome=document.createElement('small');outcome.setAttribute('role','status');
+    text.appendChild(outcome);
+    check.addEventListener('click',async()=>{
+      check.disabled=true;outcome.textContent='Checking read-only access…';
+      try{
+        const result=await api('/flow/credentials/'+encodeURIComponent(c.id)+'/check',{method:'POST'});
+        outcome.textContent=result.message+' Checked '+new Date(result.checked_at).toLocaleTimeString();
+      }catch(error){outcome.textContent=error.message;}
+      finally{check.disabled=false;}
+    });
+    line.append(text,check,button);list.appendChild(line);
   }
   window.dispatchEvent(new Event('more-flow-credentials-changed'));
 }

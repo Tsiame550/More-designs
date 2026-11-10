@@ -8,6 +8,7 @@ const flowMetrics=require('../lib/flowMetrics');
 const flowAlerts=require('../lib/flowAlerts');
 const flowAlertNotifications=require('../lib/flowAlertNotifications');
 const apiCredentials=require('../lib/flowApiCredentials');
+const connectionCheck=require('../lib/flowConnectionCheck');
 const {requireAuth}=require('../middleware/auth');
 const router=express.Router();
 router.post('/hooks/:id/:secret',async(req,res)=>{
@@ -31,6 +32,13 @@ router.use(requireAuth);
 router.get('/credentials',async(req,res)=>{
   try{return res.json({credentials:await apiCredentials.list(req.user.id)});}
   catch{return res.status(500).json({error:'Unable to list API connections'});}
+});
+router.post('/credentials/:credentialId/check',async(req,res)=>{
+  try{
+    const result=await connectionCheck.check(req.user.id,req.params.credentialId);
+    if(!result)return res.status(404).json({error:'Connection not found'});
+    res.json(result);
+  }catch(_){res.status(500).json({error:'Unable to check connection'});}
 });
 router.post('/credentials',async(req,res)=>{
   try{

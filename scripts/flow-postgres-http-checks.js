@@ -69,6 +69,9 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
   const credentialId=connection.data.credential.id;
   const stored=await db.get('SELECT token_ciphertext FROM flow_api_credentials WHERE id=?',[credentialId]);
   assert(!stored.token_ciphertext.includes('SYNTHETIC_API_TOKEN'));
+  assert.equal((await request('/flow/credentials/'+credentialId+'/check',{owner:'test-owner-b',method:'POST'})).status,404);
+  const unsupported=await request('/flow/credentials/'+credentialId+'/check',{method:'POST'});
+  assert.equal(unsupported.status,200);assert.equal(unsupported.data.status,'unsupported');
   const ownCredentials=await request('/flow/credentials');
   assert(ownCredentials.data.credentials.some(item=>item.id===credentialId));
   assert(!JSON.stringify(ownCredentials.data).includes('token_ciphertext'));

@@ -881,3 +881,20 @@ and explain that previous actions should be checked before retrying. No
 external provider writes are used by the crash test. This tests persisted
 recovery rules and process failure, not a production supervisor restart policy,
 real-time five-minute waiting or exactly-once delivery to outside services.
+
+
+### Read-only API connection checks
+
+Saved API connections offer Check access for GitHub (`GET /user`), Airtable
+(`GET /v0/meta/whoami`) and Notion (`GET /v1/users/me`). Endpoints are fixed in
+server code, host approval and public DNS checks apply, redirects are blocked,
+and responses have an eight-second timeout and 16 KB read cap. Tokens are
+resolved only after an owner-scoped lookup. Results return fixed messages and
+a timestamp, never provider identity or response bodies; they are not persisted
+as a guarantee of future access. Other hosts report unsupported without a request.
+
+These checks do not create messages, records, issues or pages, and do not prove
+access to specific destinations. Slack remains on its separate OAuth connection
+flow. Tests simulate provider responses and verify HTTP owner isolation against
+PostgreSQL; browser tests cover the Check access action. No live provider token
+was used to validate the new checks in this workspace.

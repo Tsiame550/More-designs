@@ -8,6 +8,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const definition={name:'Cloud original',nodes:[{id:'t',type:'trigger',x:120,y:100,config:{}},{id:'s',type:'set',x:400,y:100,config:{key:'result',value:'Hello'}}],edges:[{from:'t',to:'s'}]};
 let automation={id:'flow-a',name:definition.name,user_id:'user-a',definition,enabled:false,trigger_kind:'manual'};
+let showCheckCredential=false,connectionChecks=0;
 let runs=0,toggles=0,saveRequests=0,holdSave=false,releaseSave,saveCaptured,rejectSave=false;
 
 /** Return JSON with a meaningful status rather than reaching a provider or production database. */
@@ -18,6 +19,8 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/auth/me')return json(res,owner?{user:{id:owner,name:owner}}:{error:'Unauthorized'},owner?200:401);
  if(url.pathname==='/flow'||url.pathname.startsWith('/flow/')){
   if(!owner)return json(res,{error:'Unauthorized'},401);
+  if(url.pathname==='/flow/credentials'&&req.method==='GET')return json(res,{credentials:showCheckCredential&&owner==='user-a'?[{id:'test-check-credential',name:'Test Notion',hostname:'api.notion.com'}]:[]});
+  if(url.pathname==='/flow/credentials/test-check-credential/check'&&req.method==='POST'){connectionChecks++;return json(res,{ok:true,status:'accepted',message:'Connection accepted. Destination permissions still need a workflow test.',checked_at:new Date().toISOString()});}
   if(url.pathname==='/flow'&&req.method==='GET')return json(res,{automations:owner==='user-a'?[automation]:[]});
   if(url.pathname==='/flow/flow-a'&&req.method==='PUT'){
    assert.equal(owner,'user-a');let raw='';for await(const chunk of req)raw+=chunk;
@@ -219,6 +222,11 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#guidedRuleField').inputValue(),'enquiry.body');
   await page.locator('#guidedCancel').click();
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
+  showCheckCredential=true;
+  await page.locator('#apiConnectionDetails').evaluate(element=>{element.open=true;});
+  await page.getByRole('button',{name:'Check access for Test Notion',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#apiConnectionList').textContent.includes('Connection accepted'));
+  assert.equal(connectionChecks,1);assert.equal(runs,beforeGuidedRuns);
   const priorInput=await page.evaluate(()=>window.flowInput);
   await page.evaluate(()=>{window.flowInput=JSON.stringify({customer:{name:'PRIVATE_WEBHOOK_SAMPLE',token:'PRIVATE_TOKEN'},count:42});});
   await page.locator('#openWebhookGuide').click();
