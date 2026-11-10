@@ -713,3 +713,16 @@ connect accounts, choose channels/repositories/tables/pages and map real incomin
 fields in the inspector. Nothing is saved to cloud, enabled, or executed by the
 wizard. Scheduling remains available in the manual editor, where users must
 provide data explicitly instead of relying on illustrative customer input.
+
+
+### Guided destination setup
+
+An optional destination dropdown section now offers saved connections filtered
+to the selected service, plus channel, repository, table/base or parent-page
+fields. Values carry into the draft; users can leave them empty and finish later.
+The wizard accepts no API secrets and cannot override action types or output
+field names. Connection management remains in the existing account panels.
+Airtable starters disclose their expected Name, Email and Message columns.
+IDs and provider permissions are still user-supplied, not discovered or tested
+live. Browser checks use synthetic connection metadata and verify host filtering
+and that chosen IDs reach the generated draft without any provider write.

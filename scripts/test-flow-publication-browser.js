@@ -149,6 +149,15 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#guidedGoal').selectOption('capture');
   await page.locator('#guidedDestination').selectOption('notion');
   await page.locator('#guidedTrigger').selectOption('webhook');
+  await page.evaluate(()=>{
+   window.moreFlowCredentials=[{id:'synthetic-notion',name:'My Notion connection',hostname:'api.notion.com'},
+    {id:'wrong-host',name:'Other service',hostname:'api.github.com'}];
+   window.dispatchEvent(new Event('more-flow-credentials-changed'));
+  });
+  await page.locator('#guidedSetup summary').click();
+  assert.equal(await page.locator('#guidedConnection option[value="wrong-host"]').count(),0);
+  await page.locator('#guidedConnection').selectOption('synthetic-notion');
+  await page.locator('[data-guided-field="parent_page_id"]').fill('12345678-1234-1234-1234-123456789012');
   await page.locator('#guidedForm button[type="submit"]').click();
   await page.locator('#guidedBuilder').waitFor({state:'hidden'});
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
@@ -156,7 +165,9 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#cloudFlows').inputValue(),'');
   assert.equal(await page.locator('#cloudRun').isDisabled(),true);
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].type),'notion_page');
-  assert.match(await page.locator('#flowValidation').textContent(),/Select a Notion connection/);
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.credential_id),'synthetic-notion');
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.parent_page_id),'12345678-1234-1234-1234-123456789012');
+  assert(!/Select a Notion connection/.test(await page.locator('#flowValidation').textContent()));
   assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();
 

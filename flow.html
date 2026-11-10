@@ -1257,6 +1257,13 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <label>My goal<br><select id="guidedGoal" style="border:0;background:none;padding:8px 0;width:100%"><option value="notify">Notify my team</option><option value="capture">Save a new enquiry</option><option value="task">Create a follow-up task</option></select></label>
 <label>Use this service<br><select id="guidedDestination" style="border:0;background:none;padding:8px 0;width:100%"></select></label>
 <label>Start when<br><select id="guidedTrigger" style="border:0;background:none;padding:8px 0;width:100%"><option value="manual">I start it myself</option><option value="webhook">Another app sends an event</option></select></label>
+<details id="guidedSetup"><summary>Set up the destination (optional)</summary>
+<p id="guidedConnectionStatus" role="status"></p>
+<label id="guidedConnectionLabel">Saved connection<br><select id="guidedConnection" style="border:0;background:none;padding:8px 0;width:100%"></select></label>
+<button id="guidedManageConnections" type="button" style="border:0;background:none;padding:8px 0;text-align:left">Manage connections</button>
+<div id="guidedDestinationFields" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
+<p id="guidedDestinationNote"></p>
+</details>
 <p id="guidedHelp">This creates a local draft. Nothing is sent or enabled. Sample input is illustrative. For app events, map the incoming fields to the names used by your steps.</p>
 <div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700">Create draft</button></div>
 </form>
