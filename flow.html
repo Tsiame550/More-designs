@@ -387,7 +387,7 @@ input[type=file]{display:none}
 <div id="scheduleIntervalOptions"><label for="scheduleMinutes">Run every (minutes)</label>
 <input id="scheduleMinutes" type="number" min="1" max="43200" step="1" value="60"></div>
 <div id="scheduleCalendarOptions" hidden>
-<label for="scheduleFrequency">Repeat</label><select id="scheduleFrequency"><option value="daily">Every day</option><option value="weekly">Selected weekdays</option></select>
+<label for="scheduleFrequency">Repeat</label><select id="scheduleFrequency"><option value="daily">Every day</option><option value="weekly">Selected weekdays</option><option value="monthly">Monthly</option></select>
 <div id="scheduleWeekdays" hidden aria-label="Run on weekdays">
 <label><input type="checkbox" value="1" checked> Mon</label>
 <label><input type="checkbox" value="2" checked> Tue</label>
@@ -396,6 +396,10 @@ input[type=file]{display:none}
 <label><input type="checkbox" value="5" checked> Fri</label>
 <label><input type="checkbox" value="6"> Sat</label>
 <label><input type="checkbox" value="0"> Sun</label>
+</div>
+<div id="scheduleMonthlyOptions" hidden>
+<label for="scheduleDayOfMonth">Day of month (1–28)</label>
+<input id="scheduleDayOfMonth" type="number" min="1" max="28" step="1" value="1">
 </div>
 <label for="scheduleTime">Time of day</label>
 <input id="scheduleTime" type="time" value="08:00" required>
