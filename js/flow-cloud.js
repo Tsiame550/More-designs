@@ -45,6 +45,7 @@
       schedule_rule:calendarMode?{
         frequency:$('scheduleFrequency').value,time:$('scheduleTime').value,
         timezone:$('scheduleTimezone').value.trim(),
+        dayOfMonth:$('scheduleFrequency').value==='monthly'?Number($('scheduleDayOfMonth').value):null,
         days:$('scheduleFrequency').value==='weekly'?
           [...$('scheduleWeekdays').querySelectorAll('input:checked')].map(input=>Number(input.value)).sort((a,b)=>a-b):[]
       }:null};
@@ -56,6 +57,7 @@
     $('scheduleIntervalOptions').hidden=calendarMode;
     $('scheduleCalendarOptions').hidden=!calendarMode;
     $('scheduleWeekdays').hidden=$('scheduleFrequency').value!=='weekly';
+    $('scheduleMonthlyOptions').hidden=$('scheduleFrequency').value!=='monthly';
   }
   function loadSchedule(value){
     $('scheduleMinutes').value=String(value.schedule_minutes||60);
@@ -63,6 +65,7 @@
     $('scheduleStyle').value=rule?'calendar':'interval';
     $('scheduleFrequency').value=rule?.frequency||'daily';
     $('scheduleTime').value=rule?.time||'08:00';
+    $('scheduleDayOfMonth').value=String(rule?.dayOfMonth||1);
     $('scheduleTimezone').value=rule?.timezone||
       (Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC');
     const days=rule?.days||[1,2,3,4,5];
@@ -127,7 +130,7 @@
     }
   });
   $('scheduleMinutes').addEventListener('input',backupSettings);
-  for(const id of ['scheduleStyle','scheduleFrequency','scheduleTime','scheduleTimezone']){
+  for(const id of ['scheduleStyle','scheduleFrequency','scheduleTime','scheduleTimezone','scheduleDayOfMonth']){
     $(id).addEventListener('change',()=>{showScheduleControls();backupSettings();render();});
     if(id==='scheduleTimezone'||id==='scheduleTime')
       $(id).addEventListener('input',backupSettings);
@@ -267,8 +270,9 @@
     if(config.trigger_kind==='schedule'){
       if(config.schedule_rule){
         const rule=config.schedule_rule;
-        if(!['daily','weekly'].includes(rule.frequency)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)||
-          !rule.timezone||!rule.days?.length&&rule.frequency==='weekly')
+        if(!['daily','weekly','monthly'].includes(rule.frequency)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)||
+          !rule.timezone||!rule.days?.length&&rule.frequency==='weekly'||
+          rule.frequency==='monthly'&&(!Number.isInteger(rule.dayOfMonth)||rule.dayOfMonth<1||rule.dayOfMonth>28))
           throw Error('Choose a valid calendar time, timezone and weekdays.');
       } else if(!Number.isInteger(config.schedule_minutes)||config.schedule_minutes<1||config.schedule_minutes>43200)
         throw Error('Schedule interval must be between 1 and 43200 minutes.');
