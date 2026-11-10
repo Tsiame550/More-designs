@@ -38,9 +38,38 @@
     return data;
   }
   function settings() {
-    const kind = $('triggerMode').value;
-    return { trigger_kind:kind,
-      schedule_minutes:kind === 'schedule' ? Number($('scheduleMinutes').value) : null };
+    const kind=$('triggerMode').value;
+    const calendarMode=kind==='schedule'&&$('scheduleStyle').value==='calendar';
+    return {trigger_kind:kind,
+      schedule_minutes:kind==='schedule'&&!calendarMode?Number($('scheduleMinutes').value):null,
+      schedule_rule:calendarMode?{
+        frequency:$('scheduleFrequency').value,time:$('scheduleTime').value,
+        timezone:$('scheduleTimezone').value.trim(),
+        days:$('scheduleFrequency').value==='weekly'?
+          [...$('scheduleWeekdays').querySelectorAll('input:checked')].map(input=>Number(input.value)).sort((a,b)=>a-b):[]
+      }:null};
+  }
+  function showScheduleControls(){
+    const show=$('triggerMode').value==='schedule';
+    const calendarMode=$('scheduleStyle').value==='calendar';
+    $('scheduleOptions').hidden=!show;
+    $('scheduleIntervalOptions').hidden=calendarMode;
+    $('scheduleCalendarOptions').hidden=!calendarMode;
+    $('scheduleWeekdays').hidden=$('scheduleFrequency').value!=='weekly';
+  }
+  function loadSchedule(value){
+    $('scheduleMinutes').value=String(value.schedule_minutes||60);
+    const rule=value.schedule_rule||null;
+    $('scheduleStyle').value=rule?'calendar':'interval';
+    $('scheduleFrequency').value=rule?.frequency||'daily';
+    $('scheduleTime').value=rule?.time||'08:00';
+    $('scheduleTimezone').value=rule?.timezone||
+      (Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC');
+    const days=rule?.days||[1,2,3,4,5];
+    $('scheduleWeekdays').querySelectorAll('input').forEach(input=>{
+      input.checked=days.includes(Number(input.value));
+    });
+    showScheduleControls();
   }
   function backupSettings(){
     window.moreFlowAccount.assertCurrent();
@@ -56,7 +85,7 @@
   editor.setPublicationGuard(() => !!current && hasUnpublishedChanges());
   function render() {
     const kind = $('triggerMode').value;
-    $('scheduleOptions').hidden = kind !== 'schedule';
+    showScheduleControls();
     $('webhookOptions').hidden = kind !== 'webhook';
     $('cloudToggle').disabled = !current || busy;
     $('cloudRun').disabled = !current || busy || hasUnpublishedChanges();
@@ -77,7 +106,7 @@
     remember(selectionKey,'');remember(unsavedKey,'');
     $('cloudFlows').value = '';
     if (!keepTrigger) $('triggerMode').value = 'manual';
-    $('scheduleMinutes').value = '60';
+    loadSchedule({schedule_minutes:60});
     backupSettings();
     $('cloudRuns').textContent = 'Select a saved automation to see its runs.';
     cachedRuns = []; selectedRunId = '';
@@ -98,6 +127,12 @@
     }
   });
   $('scheduleMinutes').addEventListener('input',backupSettings);
+  for(const id of ['scheduleStyle','scheduleFrequency','scheduleTime','scheduleTimezone']){
+    $(id).addEventListener('change',()=>{showScheduleControls();backupSettings();render();});
+    if(id==='scheduleTimezone'||id==='scheduleTime')
+      $(id).addEventListener('input',backupSettings);
+  }
+  $('scheduleWeekdays').addEventListener('change',()=>{backupSettings();render();});
   $('triggerMode').addEventListener('change', () => {
     backupSettings();
     webhookUrl = '';
@@ -182,7 +217,7 @@
       remember(selectionKey,found.id);
       if (!preserveTriggerSettings) {
         $('triggerMode').value = found.trigger_kind;
-        $('scheduleMinutes').value = String(found.schedule_minutes || 60);
+        loadSchedule(found);
         backupSettings();
       }
       render();
@@ -195,7 +230,7 @@
     remember(selectionKey,item.id);remember(unsavedKey,'');
     webhookUrl = '';
     $('triggerMode').value = item.trigger_kind;
-    $('scheduleMinutes').value = String(item.schedule_minutes || 60);
+    loadSchedule(item);
     backupSettings();
     editor.loadDefinition(item.definition);
     $('cloudFlows').value = item.id;
@@ -229,9 +264,15 @@
     const savingContext = contextVersion;
     window.MoreFlowEngine.validate(definition);
     const config = settings();
-    if (config.trigger_kind === 'schedule' &&
-      (!Number.isInteger(config.schedule_minutes) || config.schedule_minutes < 1 || config.schedule_minutes > 43200))
-      throw Error('Schedule interval must be between 1 and 43200 minutes.');
+    if(config.trigger_kind==='schedule'){
+      if(config.schedule_rule){
+        const rule=config.schedule_rule;
+        if(!['daily','weekly'].includes(rule.frequency)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rule.time)||
+          !rule.timezone||!rule.days?.length&&rule.frequency==='weekly')
+          throw Error('Choose a valid calendar time, timezone and weekdays.');
+      } else if(!Number.isInteger(config.schedule_minutes)||config.schedule_minutes<1||config.schedule_minutes>43200)
+        throw Error('Schedule interval must be between 1 and 43200 minutes.');
+    }
     if (current && current.trigger_kind === 'webhook' && config.trigger_kind !== 'webhook') webhookUrl = '';
     // Webhook secrets are minted only by POST. Create a separate automation
     // when converting an existing non-webhook flow; keep the original untouched.
@@ -265,8 +306,7 @@
   $('cloudToggle').addEventListener('click', () => withBusy(async () => {
     if (!current) throw Error('Save a workflow to cloud first.');
     if (!current.enabled && hasUnpublishedChanges()) throw Error('Save your editor changes to cloud before enabling.');
-    if (!current.enabled && ($('triggerMode').value !== current.trigger_kind ||
-      (current.trigger_kind === 'schedule' && Number($('scheduleMinutes').value) !== current.schedule_minutes)))
+    if(!current.enabled && hasUnpublishedChanges())
       throw Error('Save trigger settings to cloud before enabling.');
     if (!current.enabled && !editor.validateDefinition({cloud:true}).ready)
       throw Error('Resolve the workflow checks before enabling.');
@@ -750,7 +790,7 @@
   try{restoredSettings=window.MoreFlowDraftSettings.restore(localStorage.getItem(settingsKey),selectedOnReload);}catch(_){}
   if(restoredSettings&&editor.hasLocalDraft()){
     $('triggerMode').value=restoredSettings.trigger_kind;
-    $('scheduleMinutes').value=String(restoredSettings.schedule_minutes||60);
+    loadSchedule(restoredSettings);
     render();
   }
   refresh(selectedOnReload,{preserveTriggerSettings:!!restoredSettings&&editor.hasLocalDraft()}).then(async automations => {
