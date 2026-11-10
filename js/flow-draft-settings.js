@@ -10,11 +10,12 @@
   const rule=value.schedule_rule;
   if(value.trigger_kind==='schedule'){
    if(rule){
-    if(!['daily','weekly'].includes(rule.frequency)||
+    if(!['daily','weekly','monthly'].includes(rule.frequency)||
        typeof rule.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)||
        typeof rule.timezone!=='string'||rule.timezone.length>64||
        !Array.isArray(rule.days)||
-       (rule.frequency==='weekly'&&(!rule.days.length||rule.days.some(d=>!Number.isInteger(d)||d<0||d>6))))
+       (rule.frequency==='weekly'&&(!rule.days.length||rule.days.some(d=>!Number.isInteger(d)||d<0||d>6)))||
+       (rule.frequency==='monthly'&&(!Number.isInteger(rule.dayOfMonth)||rule.dayOfMonth<1||rule.dayOfMonth>28)))
       return null;
    }else if(!Number.isInteger(value.schedule_minutes)||value.schedule_minutes<1||value.schedule_minutes>43200)return null;
   }
