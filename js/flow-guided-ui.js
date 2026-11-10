@@ -58,7 +58,11 @@
   event.preventDefault();
   const setup={credential_id:$('guidedConnection').value};
   $('guidedDestinationFields').querySelectorAll('[data-guided-field]').forEach(input=>{setup[input.dataset.guidedField]=input.value;});
-  const draft=MoreFlowGuided.build({setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value});
+  const mapping={name:$('guidedMapName').value,email:$('guidedMapEmail').value,message:$('guidedMapMessage').value};
+  let draft;
+  try{draft=MoreFlowGuided.build({mapping,setup,goal:$('guidedGoal').value,destination:$('guidedDestination').value,trigger:$('guidedTrigger').value});}
+  catch(error){$('guidedError').textContent=error.message;$('guidedError').hidden=false;$('guidedMapping').open=true;return;}
+  $('guidedError').hidden=true;
   if(!editor.createGuidedDraft(draft))return;
   $('triggerMode').value=draft.trigger;
   $('triggerMode').dispatchEvent(new Event('change'));

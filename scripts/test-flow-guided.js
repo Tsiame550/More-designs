@@ -24,3 +24,19 @@ assert.equal(configured.definition.nodes[1].config.output,'github_issue');
 assert.equal(configured.definition.nodes[1].type,'github_issue');
 assert.equal(diagnostics.inspect(configured.definition,engine,{cloud:true,credentials:[{id:'synthetic',hostname:'api.github.com'}]}).ready,true);
 for(const destination of Object.keys(guided.fields))for(const field of guided.fields[destination])assert.doesNotThrow(()=>new RegExp('^(?:'+field.pattern+')$'));
+const mapped=guided.build({goal:'capture',destination:'airtable',trigger:'webhook',mapping:{name:'customer.full_name',email:'customer.email',message:'enquiry.body'}});
+assert.equal(mapped.input.customer.full_name,'Alex');
+assert.equal(mapped.input.enquiry.body,'Please send more information.');
+const payload=JSON.parse(mapped.definition.nodes[1].config.fields);
+assert.equal(engine.interpolate(payload.Name,mapped.input),'Alex');
+assert.equal(engine.interpolate(payload.Email,mapped.input),'alex@example.invalid');
+assert.equal(engine.interpolate(payload.Message,mapped.input),'Please send more information.');
+for(const name of ['__proto__.polluted','customer.constructor.name','a[0].name','customer.','x'.repeat(161)])
+ assert.throws(()=>guided.build({goal:'notify',destination:'slack',trigger:'manual',mapping:{name}}));
+assert.throws(()=>guided.mappingPaths({name:'customer',email:'customer.email'}));
+assert.throws(()=>guided.mappingPaths({name:'same',email:'same'}));
+assert.equal({}.polluted,undefined);
+
+const inherited=guided.build({goal:'notify',destination:'slack',trigger:'manual',mapping:{name:'toString.customer'}});
+assert.equal(inherited.input.toString.customer,'Alex');
+assert.equal(Object.prototype.toString.customer,undefined);

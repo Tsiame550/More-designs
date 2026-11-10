@@ -726,3 +726,15 @@ Airtable starters disclose their expected Name, Email and Message columns.
 IDs and provider permissions are still user-supplied, not discovered or tested
 live. Browser checks use synthetic connection metadata and verify host filtering
 and that chosen IDs reach the generated draft without any provider write.
+
+
+### Guided incoming field mapping
+
+The guided builder accepts separate incoming paths for name, email and message.
+Nested object paths such as customer.full_name update action templates and the
+synthetic sample input together. No real webhook payload is captured or sent.
+Unsafe/reserved segments, arrays, overlapping paths, duplicate paths and paths
+over eight segments or 160 characters are rejected before replacing the draft.
+Sample objects have no inherited properties. The existing defaults remain for
+simple events; real webhook senders must match the chosen object structure.
+Unit and browser checks cover nested mapping and rejected unsafe paths.

@@ -158,6 +158,14 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.locator('#guidedConnection option[value="wrong-host"]').count(),0);
   await page.locator('#guidedConnection').selectOption('synthetic-notion');
   await page.locator('[data-guided-field="parent_page_id"]').fill('12345678-1234-1234-1234-123456789012');
+  await page.locator('#guidedMapping summary').click();
+  await page.locator('#guidedMapName').fill('__proto__.bad');
+  await page.locator('#guidedForm button[type="submit"]').click();
+  assert.equal(await page.locator('#guidedBuilder').isVisible(),true);
+  assert.match(await page.locator('#guidedError').textContent(),/field path/);
+  await page.locator('#guidedMapName').fill('customer.full_name');
+  await page.locator('#guidedMapEmail').fill('customer.email');
+  await page.locator('#guidedMapMessage').fill('enquiry.body');
   await page.locator('#guidedForm button[type="submit"]').click();
   await page.locator('#guidedBuilder').waitFor({state:'hidden'});
   assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
@@ -168,6 +176,8 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.credential_id),'synthetic-notion');
   assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.parent_page_id),'12345678-1234-1234-1234-123456789012');
   assert(!/Select a Notion connection/.test(await page.locator('#flowValidation').textContent()));
+  assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).customer.full_name),'Alex');
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].config.body),'{{enquiry.body}}');
   assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();
 

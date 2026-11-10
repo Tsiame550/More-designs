@@ -16,7 +16,23 @@
    {key:'table_id',label:'Airtable table ID',hint:'Starts with tbl',pattern:'tbl[A-Za-z0-9]{14}'}],
   notion:[{key:'parent_page_id',label:'Notion parent page ID',hint:'Share this page with your Notion integration',pattern:'(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})'}]
  };
- function build({goal,destination,trigger,setup={}}){
+ const sample={name:'Alex',email:'alex@example.invalid',message:'Please send more information.'};
+ /** Restrict mapping paths before building nested sample objects or template expressions. */
+ function mappingPaths(mapping={}){
+  const paths={};
+  for(const key of Object.keys(sample)){
+   const path=String(mapping[key]||key).trim();
+   const parts=path.split('.');
+   if(path.length>160||parts.length>8||!parts.every(part=>/^[A-Za-z_]\w*$/.test(part)&&!['__proto__','prototype','constructor'].includes(part)))
+    throw Error('Use a field path such as customer.name for '+key+'.');
+   paths[key]=path;
+  }
+  const values=Object.values(paths);
+  if(values.some((path,i)=>values.some((other,j)=>i!==j&&(path===other||path.startsWith(other+'.')))))
+   throw Error('Choose separate field paths; one mapped field cannot contain another.');
+  return paths;
+ }
+ function build({goal,destination,trigger,setup={},mapping={}}){
   if(!goals[goal]||!destinations[goal].includes(destination)||!['manual','webhook'].includes(trigger))
    throw Error('Choose a supported goal, destination and starting event.');
   const actions={
@@ -25,6 +41,16 @@
    notion:{type:'notion_page',config:{credential_id:'',parent_page_id:'',title:'Enquiry from {{name}}',body:'{{message}}',output:'notion_page'}},
    github:{type:'github_issue',config:{credential_id:'',owner:'',repository:'',title:'Follow up with {{name}}',body:'{{message}}',output:'github_issue'}}
   };
+  const paths=mappingPaths(mapping),input=Object.create(null);
+  for(const [key,path] of Object.entries(paths)){
+   const parts=path.split('.');let parent=input;
+   for(const part of parts.slice(0,-1))parent=parent[part]||(parent[part]=Object.create(null));
+   parent[parts[parts.length-1]]=sample[key];
+  }
+  for(const key of ['message','title','body','fields']){
+   const value=actions[destination].config[key];
+   if(typeof value==='string')actions[destination].config[key]=value.replace(/\{\{(name|email|message)\}\}/g,(_,field)=>'{{'+paths[field]+'}}');
+  }
   // Copy only destination fields. Wizard input cannot override node type or output keys.
   for(const {key} of fields[destination])
    if(typeof setup[key]==='string')actions[destination].config[key]=setup[key].trim();
@@ -34,7 +60,7 @@
    {id:'start',type:'trigger',x:100,y:200,config:{}},
    {id:'action',x:440,y:200,label:goals[goal],...actions[destination]}
   ],edges:[{from:'start',to:'action'}]},trigger,
-   input:{name:'Alex',email:'alex@example.invalid',message:'Please send more information.'}};
+   input};
  }
- return {build,goals,destinations,hosts,fields};
+ return {build,goals,destinations,hosts,fields,mappingPaths};
 });

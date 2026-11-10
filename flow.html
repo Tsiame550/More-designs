@@ -1264,6 +1264,14 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <div id="guidedDestinationFields" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
 <p id="guidedDestinationNote"></p>
 </details>
+<details id="guidedMapping"><summary>Choose incoming fields (optional)</summary>
+<p>Use the field names from your app. A dot means a field inside another object, such as customer.name. Leave these unchanged if your event already uses name, email and message.</p>
+<label>Name comes from<input id="guidedMapName" value="name" maxlength="160" aria-label="Incoming name field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
+<label>Email comes from<input id="guidedMapEmail" value="email" maxlength="160" aria-label="Incoming email field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
+<label>Message comes from<input id="guidedMapMessage" value="message" maxlength="160" aria-label="Incoming message field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
+<p>Your draft includes synthetic sample input matching these paths. Real incoming events must use the same structure; arrays are not supported here.</p>
+</details>
+<p id="guidedError" role="alert" hidden></p>
 <p id="guidedHelp">This creates a local draft. Nothing is sent or enabled. Sample input is illustrative. For app events, map the incoming fields to the names used by your steps.</p>
 <div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700">Create draft</button></div>
 </form>
