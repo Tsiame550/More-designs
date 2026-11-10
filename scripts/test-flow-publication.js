@@ -9,5 +9,10 @@ assert.equal(matches({...saved,definition:{edges:[],nodes:[{config:{},type:'trig
 assert.equal(matches(saved,{...definition,name:'Unpublished'},{trigger_kind:'manual'}),false);
 assert.equal(matches(saved,definition,{trigger_kind:'webhook'}),false);
 assert.equal(matches({...saved,trigger_kind:'schedule',schedule_minutes:5},definition,{trigger_kind:'schedule',schedule_minutes:10}),false);
+const calendar={frequency:'weekly',time:'08:00',timezone:'Africa/Maseru',days:[1,3,5]};
+assert.equal(matches({...saved,trigger_kind:'schedule',schedule_rule:calendar},definition,
+  {trigger_kind:'schedule',schedule_minutes:null,schedule_rule:{...calendar,days:[1,3,5]}}),true);
+assert.equal(matches({...saved,trigger_kind:'schedule',schedule_rule:calendar},definition,
+  {trigger_kind:'schedule',schedule_rule:{...calendar,time:'09:00'}}),false);
 assert.equal(matches(null,definition,{trigger_kind:'manual'}),false);
 console.log('Flow publication comparisons passed');
