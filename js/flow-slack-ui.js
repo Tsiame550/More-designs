@@ -9,8 +9,10 @@
    */
   const status = document.getElementById('slackStatus');
   const connect = document.getElementById('slackConnect');
+  const check = document.getElementById('slackCheck');
+  let hasConnection = false;
   const disconnect = document.getElementById('slackDisconnect');
-  if (!status || !connect || !disconnect) return;
+  if (!status || !connect || !disconnect || !check) return;
 
   const owner = await window.moreFlowAccountReady.catch(() => null);
   if (!owner) return;
@@ -40,13 +42,32 @@
   async function refresh() {
     window.moreFlowSlackConnected = undefined;
     const data = await request('/flow/slack/connection');
-    window.moreFlowSlackConnected = data.connected === true;
+    hasConnection = data.connected === true;
+    check.disabled = !hasConnection;
+    window.moreFlowSlackConnected = hasConnection;
     status.textContent = data.connected
       ? 'Connected to ' + data.team_name
       : 'No Slack workspace connected.';
     connect.textContent = data.connected ? 'Reconnect Slack' : 'Connect Slack';
     disconnect.disabled = !data.connected;
   }
+
+  check.addEventListener('click', async () => {
+    check.disabled = true;connect.disabled = true;disconnect.disabled = true;
+    status.textContent = 'Checking Slack access without sending a message…';
+    try {
+      const result = await request('/flow/slack/connection/check', 'POST');
+      if(result.status==='not_connected')hasConnection=false;
+      window.moreFlowSlackConnected = result.ok===true ? true : result.status==='unauthorized'||result.status==='not_connected' ? false : undefined;
+      status.textContent = result.message;
+      window.dispatchEvent(new Event('more-flow-slack-changed'));
+    } catch(error) {
+      window.moreFlowSlackConnected = undefined;status.textContent = error.message;
+      window.dispatchEvent(new Event('more-flow-slack-changed'));
+    } finally {
+      check.disabled = !hasConnection;connect.disabled = false;disconnect.disabled = !hasConnection;
+    }
+  });
 
   connect.addEventListener('click', async () => {
     connect.disabled = true;

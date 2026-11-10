@@ -127,6 +127,7 @@
  $('guidedGoal').addEventListener('change',destinations);
  $('guidedDestination').addEventListener('change',()=>{preferredConnection='';setupFields();});
  $('guidedConnection').addEventListener('change',()=>{preferredConnection=$('guidedConnection').value;});
+ window.addEventListener('more-flow-slack-changed',()=>{connections();resetReview();});
  window.addEventListener('more-flow-credentials-changed',()=>{connections();resetReview();});
  $('guidedForm').addEventListener('input',resetReview);
  $('guidedForm').addEventListener('change',resetReview);

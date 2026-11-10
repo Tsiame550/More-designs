@@ -898,3 +898,20 @@ access to specific destinations. Slack remains on its separate OAuth connection
 flow. Tests simulate provider responses and verify HTTP owner isolation against
 PostgreSQL; browser tests cover the Check access action. No live provider token
 was used to validate the new checks in this workspace.
+
+
+### Slack bot access checks
+
+The Slack connection panel now offers Check access using the fixed read-only
+`GET https://slack.com/api/auth.test` endpoint. The stored bot credential is
+looked up by authenticated owner; it is never sent to the browser. Public DNS,
+redirect blocking, an eight-second timeout and a 16 KB response limit apply.
+Results use fixed messages and exclude Slack workspace/user identity and raw
+provider errors. Known revoked/invalid tokens prompt reconnection; rate limits
+and temporary failures remain distinct. The check does not send a message or
+prove channel membership or message permissions.
+
+A failed or uncertain check updates local setup guidance; no lasting permission
+guarantee is stored. Mock provider tests cover the request and safe failures,
+PostgreSQL HTTP checks cover auth and account isolation without contacting Slack,
+and browser tests cover the button. Live Slack credentials remain untested.

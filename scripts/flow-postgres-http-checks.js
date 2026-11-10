@@ -11,13 +11,14 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
  const credentials=require('../src/lib/flowApiCredentials');
  const jwt=require('../src/lib/jwt');
  await credentials.init();
+ const slack=require('../src/lib/flowSlack');await slack.init();
  const sessions={};
  for(const owner of ['test-owner-a','test-owner-b']){
   const signed=jwt.sign(owner);sessions[owner]=signed;
   await db.run('INSERT INTO sessions(id,user_id,jwt_jti,expires_at) VALUES(?,?,?,?)',
    [crypto.randomUUID(),owner,signed.jti,signed.expiresAt]);
  }
- const app=express();app.use(express.json({limit:'10mb'}));app.use('/flow',require('../src/routes/flow'));
+ const app=express();app.use(express.json({limit:'10mb'}));app.use('/flow/slack',require('../src/routes/flowSlack'));app.use('/flow',require('../src/routes/flow'));
  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
  const base='http://127.0.0.1:'+server.address().port;
  async function request(path,{owner='test-owner-a',method='GET',body,headers={}}={}){
@@ -29,6 +30,13 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
  try{
   assert.equal((await request('/flow',{owner:null})).status,401);
   assert.equal((await request('/flow',{headers:{Authorization:'Bearer invalid-test-token'}})).status,401);
+  assert.equal((await request('/flow/slack/connection/check',{owner:null,method:'POST'})).status,401);
+  await db.run('INSERT INTO flow_slack_connections(user_id,team_id,team_name,token_ciphertext) VALUES(?,?,?,?)',
+    ['test-owner-a','TEST_TEAM','Synthetic workspace',require('../src/lib/secretBox').encrypt('xoxb-synthetic-not-used')]);
+  const slackOther=await request('/flow/slack/connection/check',{owner:'test-owner-b',method:'POST'});
+  assert.equal(slackOther.status,200);assert.equal(slackOther.data.status,'not_connected');
+  const slackOwn=await request('/flow/slack/connection');
+  assert.equal(slackOwn.data.connected,true);assert(!JSON.stringify(slackOwn.data).includes('token'));
   const definition={nodes:[{id:'t',type:'trigger',config:{}}],edges:[]};
   const created=await request('/flow',{method:'POST',body:{name:'HTTP webhook',definition,trigger_kind:'webhook'}});
   assert.equal(created.status,201);

@@ -33,6 +33,11 @@ router.post('/authorize', async (req, res) => {
   }
 });
 
+router.post('/connection/check', async (req, res) => {
+  try { return res.json(await slack.checkAccess(req.user.id)); }
+  catch (_) { return res.status(500).json({error:'Unable to check Slack connection'}); }
+});
+
 router.get('/connection', async (req, res) => {
   try {
     return res.json(await slack.status(req.user.id));

@@ -9,6 +9,8 @@
  */
 const { readText } = require('./flowResponse');
 const crypto = require('node:crypto');
+const dns = require('node:dns').promises;
+const { isPrivate } = require('./flowHttpAction');
 const { v4: uuid } = require('uuid');
 const db = require('./db');
 const { encrypt, decrypt } = require('./secretBox');
@@ -171,4 +173,37 @@ async function sendMessage(userId, node, data, interpolate, deps = {}) {
   return { ok: true, channel: result.channel, ts: result.ts };
 }
 
-module.exports = { init, begin, finish, status, disconnect, sendMessage };
+/** Verify the stored bot with Slack auth.test; never post messages or expose workspace identity. */
+async function checkAccess(userId, deps = {}) {
+  const row = await db.get('SELECT token_ciphertext FROM flow_slack_connections WHERE user_id=?', [userId]);
+  const result = (ok, status, message) => ({ok, status, message, checked_at:new Date().toISOString()});
+  if (!row) return result(false, 'not_connected', 'Connect a Slack workspace first.');
+  try {
+    const addresses = await (deps.lookup || dns.lookup)('slack.com', {all:true,verbatim:true});
+    if (!addresses.length || addresses.some(item => isPrivate(item.address)))
+      return result(false, 'blocked', 'Slack resolved to a blocked network address.');
+    const response = await (deps.fetch || fetch)('https://slack.com/api/auth.test', {
+      method:'GET', headers:{authorization:'Bearer '+decrypt(row.token_ciphertext)},
+      redirect:'error', signal:AbortSignal.timeout(8000)
+    });
+    if (!response.ok) {
+      if (response.body) await response.body.cancel().catch(() => {});
+      if ([401,403].includes(response.status)) return result(false, 'unauthorized', 'Slack rejected this connection. Reconnect the workspace and check its permissions.');
+      return result(false, response.status===429?'rate_limited':'unavailable',
+        response.status===429?'Slack rate limit reached. Wait before checking again.':'Slack could not verify the connection. Try again later.');
+    }
+    const data = JSON.parse(await readText(response));
+    if (!data.ok) {
+      if (['ratelimited','rate_limited'].includes(data.error)) return result(false, 'rate_limited', 'Slack rate limit reached. Wait before checking again.');
+      if (['invalid_auth','token_revoked','account_inactive','not_authed','missing_scope'].includes(data.error))
+        return result(false, 'unauthorized', 'Slack rejected this connection. Reconnect the workspace and check its permissions.');
+      return result(false, 'unavailable', 'Slack could not verify the connection. Try again later.');
+    }
+    if (typeof data.team_id!=='string'||!data.team_id||typeof data.user_id!=='string'||!data.user_id)
+      return result(false, 'invalid_response', 'Slack returned an unexpected response.');
+    return result(true, 'accepted', 'Slack connection accepted. Channel membership and message permissions still need a workflow test.');
+  } catch (_) {
+    return result(false, 'check_failed', 'Slack check could not finish. Try again or check service availability.');
+  }
+}
+module.exports = { init, begin, finish, status, disconnect, sendMessage, checkAccess };

@@ -124,6 +124,26 @@ async function main() {
   assert.equal(localExecution.status, 'failed');
   assert.match(localExecution.error, /cloud execution/);
 
+  const checked = await slack.checkAccess('user-one', {
+    lookup:async()=>[{address:'8.8.8.8'}],fetch:async(endpoint,options)=>{
+      assert.equal(endpoint,'https://slack.com/api/auth.test');assert.equal(options.method,'GET');
+      assert.equal(options.redirect,'error');assert.equal(options.headers.authorization,'Bearer xoxb-testing-bot-token');
+      return new Response(JSON.stringify({ok:true,team_id:'PRIVATE_TEAM',user_id:'PRIVATE_USER'}));
+    }
+  });
+  assert.equal(checked.ok,true);assert(!JSON.stringify(checked).includes('PRIVATE'));
+  const noConnection = await slack.checkAccess('another-user',{fetch:()=>{throw Error('must not send');}});
+  assert.equal(noConnection.status,'not_connected');
+  const blocked = await slack.checkAccess('user-one',{lookup:async()=>[{address:'127.0.0.1'}],fetch:()=>{throw Error('must not send');}});
+  assert.equal(blocked.status,'blocked');
+  const rejected = await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response(JSON.stringify({ok:false,error:'invalid_auth'}))});
+  assert.equal(rejected.status,'unauthorized');assert(!JSON.stringify(rejected).includes('PRIVATE_ERROR'));
+  for(const [body,expected] of [[{ok:false,error:'ratelimited'},'rate_limited'],[{ok:false,error:'PRIVATE_PROVIDER_DETAIL'},'unavailable'],[{ok:true},'invalid_response']]){
+    const outcome=await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response(JSON.stringify(body))});
+    assert.equal(outcome.status,expected);assert(!JSON.stringify(outcome).includes('PRIVATE_PROVIDER_DETAIL'));
+  }
+  const oversized=await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response('x'.repeat(16385))});
+  assert.equal(oversized.status,'check_failed');
   await slack.disconnect('user-one');
   assert.equal((await slack.status('user-one')).connected, false);
   console.log('MORE Flow Slack connector tests passed.');

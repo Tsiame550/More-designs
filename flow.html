@@ -408,7 +408,7 @@ input[type=file]{display:none}
 <section class="automation-panel" aria-label="Slack integration">
 <h3>Slack connection</h3>
 <div class="status" id="slackStatus" role="status">Checking workspace connection…</div>
-<div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
+<div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button id="slackCheck" type="button" disabled style="border:0;background:none;padding:8px;color:inherit">Check access</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
 </section>
 <p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
 </aside>
