@@ -1,7 +1,7 @@
 /* Destination titles/IDs are transient. Selection changes explicit fields; browsing never edits or runs a workflow. */
 (function(root){
  'use strict';
- const kinds={github:'github_issue',notion:'notion_page'};
+ const kinds={github:'github_issue',notion:'notion_page',airtable:'airtable_create'};
  function mount(container,{getSelection,onPick}){
   const button=document.createElement('button'),next=document.createElement('button'),select=document.createElement('select'),status=document.createElement('p');
   const style='border:0;background:none;padding:8px 0;color:inherit;text-align:left';
@@ -20,12 +20,12 @@
     const owner=root.moreFlowAccount;owner.assertCurrent();
     const base=typeof root.moreApiBase==='function'?root.moreApiBase():location.origin;
     const response=await fetch(new URL('/flow/credentials/'+encodeURIComponent(selection.credentialId)+'/destinations',base),{
-     method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+(localStorage.getItem('more_api_token')||'')},body:JSON.stringify({kind:selection.kind,cursor:page})});
+     method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+(localStorage.getItem('more_api_token')||'')},body:JSON.stringify({kind:selection.kind,cursor:page,baseId:selection.baseId})});
     const data=await response.json();owner.assertCurrent();
     if(request!==serial||!container.isConnected)return;
-    if(snapshot!==signature()){reset();status.textContent='Connection changed. Browse again.';return;}
+    if(snapshot!==signature()){reset();status.textContent='Connection or base changed. Browse again.';return;}
     if(!response.ok)throw Error(data.error||'Destinations could not load. Enter an ID manually.');
-    items=(Array.isArray(data.items)?data.items:[]).filter(item=>item.kind===selection.kind).slice(0,20);cursor=data.nextCursor||null;loaded=snapshot;
+    items=(Array.isArray(data.items)?data.items:[]).filter(item=>item.kind===selection.kind).slice(0,selection.kind==='airtable_create'?100:20);cursor=data.nextCursor||null;loaded=snapshot;
     select.replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent='Choose a destination';select.appendChild(empty);
     for(const item of items){const option=document.createElement('option');option.value=item.id;option.textContent=item.label;select.appendChild(option);}
     select.hidden=!items.length;next.hidden=!cursor;
@@ -35,9 +35,11 @@
   }
   button.addEventListener('click',()=>load(null));next.addEventListener('click',()=>load(cursor));
   select.addEventListener('change',()=>{
-   if(loaded!==signature()){reset();status.textContent='Connection changed. Browse again.';return;}
+   if(loaded!==signature()){reset();status.textContent='Connection or base changed. Browse again.';return;}
    const item=items.find(item=>item.id===select.value);if(!item)return;
-   onPick(item);status.textContent='Destination selected. Review its settings before testing.';
+   onPick(item);
+   if(item.kind==='airtable_create'&&!item.table_id){reset();status.textContent='Base selected. Browse again to choose a table.';}
+   else status.textContent='Destination selected: '+item.label+'. Review its settings before testing.';
   });
   return {reset};
  }

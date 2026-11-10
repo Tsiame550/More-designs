@@ -5,7 +5,7 @@ const db=require('./db');
 const credentials=require('./flowApiCredentials');
 const {allowedUrl,isPrivate}=require('./flowHttpAction');
 const {readText}=require('./flowResponse');
-const kinds={'api.github.com':'github_issue','api.notion.com':'notion_page'};
+const kinds={'api.github.com':'github_issue','api.notion.com':'notion_page','api.airtable.com':'airtable_create'};
 const uuid=/^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
 const opaque=/^[A-Za-z0-9_-]{1,256}$/;
 function failure(message,status=502){const error=Error(message);error.status=status;return error;}
@@ -13,6 +13,15 @@ function plan(hostname,input={}){
  if(!Object.hasOwn(kinds,hostname))return null;
  if(input.kind!==kinds[hostname])throw failure('Choose a connection for the selected service.',400);
  const cursor=input.cursor??null;
+ if(hostname==='api.airtable.com'){
+  const base=input.baseId||'';
+  if(base){
+   if(typeof base!=='string'||!/^app[A-Za-z0-9]{14}$/.test(base)||cursor!==null)throw failure('Choose a valid Airtable base ID.',400);
+   return {path:'/v0/meta/bases/'+base+'/tables',method:'GET',base};
+  }
+  if(cursor!==null&&(typeof cursor!=='string'||! /^[A-Za-z0-9_\/=+-]{1,256}$/.test(cursor)))throw failure('Invalid Airtable destination cursor.',400);
+  return {path:'/v0/meta/bases'+(cursor?'?offset='+encodeURIComponent(cursor):''),method:'GET'};
+ }
  if(hostname==='api.github.com'){
   if(cursor!==null&&(typeof cursor!=='string'||! /^(?:[1-9]|[1-9][0-9]|100)$/.test(cursor)))throw failure('Invalid destination page.',400);
   const page=Number(cursor||1);
@@ -24,7 +33,7 @@ function plan(hostname,input={}){
 /** Fixed API paths and bounded reads apply to each user-requested page; provider pagination URLs are never followed. */
 async function fetchDestinations(hostname,authorization,input={},deps={}){
  const request=plan(hostname,input);
- if(!request)return {supported:false,items:[],nextCursor:null,message:'Browse is available for GitHub repositories and Notion pages. You can enter other destination IDs manually.'};
+ if(!request)return {supported:false,items:[],nextCursor:null,message:'Browse is available for GitHub repositories, Notion pages and Airtable bases/tables. You can enter other destination IDs manually.'};
  const url=allowedUrl('https://'+hostname+request.path,deps.allowlist);
  const addresses=await (deps.lookup||dns.lookup)(hostname,{all:true,verbatim:true});
  if(!addresses.length||addresses.some(item=>isPrivate(item.address)))throw failure('The service resolved to a blocked network address.');
@@ -32,7 +41,7 @@ async function fetchDestinations(hostname,authorization,input={},deps={}){
   headers:{authorization:authorization,accept:'application/json','content-type':'application/json','user-agent':'MORE-Flow','notion-version':'2022-06-28'},...(request.body?{body:request.body}:{})});
  if(!response.ok){if(response.body)await response.body.cancel().catch(()=>{});throw failure('The service could not list destinations. Check connection permissions or enter an ID manually.');}
  const data=JSON.parse(await readText(response,256*1024,'Destination response exceeds the size limit'));
- let items=[],nextCursor=null;
+ let items=[],nextCursor=null,truncated=false;
  if(hostname==='api.github.com'){
   if(!Array.isArray(data))throw failure('The service returned an unexpected destination list.');
   items=data.slice(0,20).filter(repo=>Number.isSafeInteger(repo.id)&&repo.id>0&&
@@ -41,6 +50,18 @@ async function fetchDestinations(hostname,authorization,input={},deps={}){
    !repo.archived&&!repo.disabled&&repo.has_issues!==false)
    .map(repo=>({id:String(repo.id),kind:'github_issue',label:repo.owner.login+'/'+repo.name,owner:repo.owner.login,repository:repo.name}));
   if(request.page<100&&/;\s*rel="next"/.test(response.headers.get('link')||''))nextCursor=String(request.page+1);
+ }else if(hostname==='api.airtable.com'){
+  const rows=request.base?data.tables:data.bases;
+  if(!Array.isArray(rows))throw failure('The service returned an unexpected Airtable list.');
+  truncated=rows.length>100;
+  items=rows.slice(0,100).filter(row=>typeof row.id==='string'&&(request.base?/^tbl[A-Za-z0-9]{14}$/:/^app[A-Za-z0-9]{14}$/).test(row.id)).map(row=>({
+   id:row.id,kind:'airtable_create',label:typeof row.name==='string'?row.name.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,160)||row.id:row.id,
+   base_id:request.base||row.id,...(request.base?{table_id:row.id}:{})
+  }));
+  if(!request.base&&data.offset){
+   if(typeof data.offset!=='string'||! /^[A-Za-z0-9_\/=+-]{1,256}$/.test(data.offset))throw failure('The service returned an invalid Airtable cursor.');
+   nextCursor=data.offset;
+  }
  }else{
   if(!Array.isArray(data.results))throw failure('The service returned an unexpected destination list.');
   items=data.results.slice(0,20).filter(page=>page?.object==='page'&&uuid.test(page.id||'')&&!page.archived&&!page.in_trash).map(page=>{
@@ -52,7 +73,7 @@ async function fetchDestinations(hostname,authorization,input={},deps={}){
   if(data.has_more){if(typeof data.next_cursor!=='string'||!opaque.test(data.next_cursor))throw failure('The service returned an invalid destination cursor.');nextCursor=data.next_cursor;}
  }
  items=items.filter((item,index)=>items.findIndex(other=>other.id===item.id)===index);
- return {supported:true,items,nextCursor,message:'Choose a destination. Visibility does not guarantee permission to create content; manual entry remains available.'};
+ return {supported:true,items,nextCursor,truncated,message:truncated?'Only the first 100 destinations are shown. Enter other IDs manually.':'Choose a destination. Visibility does not guarantee permission to create content; manual entry remains available.'};
 }
 async function list(userId,id,input,deps={}){
  const row=await db.get('SELECT hostname FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);

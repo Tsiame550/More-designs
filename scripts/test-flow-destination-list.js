@@ -29,3 +29,21 @@ const {fetchDestinations}=require('../src/lib/flowDestinationList');
  assert.equal(calls,2);
  console.log('Flow destination discovery paths, pagination, metadata privacy and limits passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+(async()=>{
+ const base='app1234567890ABCD',table='tbl1234567890ABCD';let calls=0;
+ const deps={allowlist:'api.airtable.com',lookup:async()=>[{address:'8.8.8.8'}],fetch:async(url,options)=>{
+  calls++;assert.equal(options.method,'GET');assert.equal(options.redirect,'error');
+  if(url.endsWith('/tables')){assert.equal(url,'https://api.airtable.com/v0/meta/bases/'+base+'/tables');return new Response(JSON.stringify({tables:[{id:table,name:'Enquiries',fields:[{private:'PRIVATE_SCHEMA'}]}]}));}
+  assert.equal(url,'https://api.airtable.com/v0/meta/bases?offset=itr123%2Frec456');
+  return new Response(JSON.stringify({bases:[{id:base,name:'Marketing',permissionLevel:'create'}],offset:'itr789/rec012'}));
+ }};
+ const bases=await fetchDestinations('api.airtable.com','Bearer test',{kind:'airtable_create',cursor:'itr123/rec456'},deps);
+ assert.equal(bases.items[0].base_id,base);assert.equal(bases.nextCursor,'itr789/rec012');
+ const tables=await fetchDestinations('api.airtable.com','Bearer test',{kind:'airtable_create',baseId:base},deps);
+ assert.equal(tables.items[0].table_id,table);assert.equal(tables.items[0].base_id,base);assert(!JSON.stringify(tables).includes('PRIVATE_SCHEMA'));
+ for(const input of [{kind:'airtable_create',baseId:'../../bad'},{kind:'airtable_create',baseId:base,cursor:'unexpected'},{kind:'airtable_create',cursor:'https://bad.invalid'},{kind:'notion_page'}])
+  await assert.rejects(fetchDestinations('api.airtable.com','Bearer test',input,deps));
+ assert.equal(calls,2);
+ console.log('Airtable base/table discovery, metadata projection and cursor validation passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});

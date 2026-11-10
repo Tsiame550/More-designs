@@ -53,11 +53,11 @@
  });
  $('guidedAddAction').addEventListener('click',()=>additional.add());
  primaryPicker=MoreFlowDestinationPicker.mount($('guidedDestinationPicker'),{
-  getSelection:()=>({credentialId:$('guidedConnection').value,kind:MoreFlowDestinationPicker.kinds[$('guidedDestination').value]}),
+  getSelection:()=>({credentialId:$('guidedConnection').value,kind:MoreFlowDestinationPicker.kinds[$('guidedDestination').value],baseId:$('guidedDestination').value==='airtable'?$('guidedDestinationFields').querySelector('[data-guided-field="base_id"]')?.value||'':undefined}),
   onPick:item=>{
-   for(const key of ['owner','repository','parent_page_id']){
+   for(const key of ['owner','repository','parent_page_id','base_id','table_id']){
     const input=$('guidedDestinationFields').querySelector('[data-guided-field="'+key+'"]');
-    if(input&&typeof item[key]==='string'){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
+    if(input&&typeof item[key]==='string'&&input.value!==item[key]){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
    }
   }
  });
@@ -151,6 +151,11 @@
  }catch(_){}
  $('guidedGoal').addEventListener('change',destinations);
  $('guidedDestination').addEventListener('change',()=>{preferredConnection='';setupFields();});
+ $('guidedDestinationFields').addEventListener('input',event=>{
+  if(event.target.dataset.guidedField==='base_id'){
+   const table=$('guidedDestinationFields').querySelector('[data-guided-field="table_id"]');if(table)table.value='';primaryPicker.reset();
+  }
+ });
  $('guidedConnection').addEventListener('change',()=>{preferredConnection=$('guidedConnection').value;primaryPicker.reset();});
  window.addEventListener('more-flow-slack-changed',()=>{connections();additional.refreshConnections();resetReview();});
  window.addEventListener('more-flow-credentials-changed',()=>{connections();additional.refreshConnections();resetReview();});

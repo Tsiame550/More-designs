@@ -21,6 +21,10 @@ const server=http.createServer(async(req,res)=>{
   if(!owner)return json(res,{error:'Unauthorized'},401);
   if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{connected:owner==='user-a',team_name:'Synthetic workspace'});
   if(url.pathname==='/flow/slack/connection/check'&&req.method==='POST'){slackChecks++;return json(res,{ok:true,status:'accepted',message:'Slack connection accepted. Channel permissions need a workflow test.'});}
+  if(url.pathname==='/flow/credentials/test-airtable/destinations'&&req.method==='POST'){
+   let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assert.equal(request.kind,'airtable_create');
+   return json(res,{supported:true,items:request.baseId?[{id:request.baseId==='app1234567890ABCD'?'tbl1234567890ABCD':'tblABCDEFGHIJKLMN',kind:'airtable_create',label:'Enquiries',base_id:request.baseId,table_id:request.baseId==='app1234567890ABCD'?'tbl1234567890ABCD':'tblABCDEFGHIJKLMN'}]:[{id:'app1234567890ABCD',kind:'airtable_create',label:'Marketing',base_id:'app1234567890ABCD'}],nextCursor:null,message:'Choose a base, then a table.'});
+  }
   if(['/flow/credentials/test-check-credential/destinations','/flow/credentials/synthetic-notion/destinations'].includes(url.pathname)&&req.method==='POST'){
    let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);
    assert.equal(request.kind,'notion_page');destinationLists++;
@@ -34,7 +38,7 @@ const server=http.createServer(async(req,res)=>{
    assert.equal(data.type,'notion_page');destinationChecks++;
    return json(res,{ok:true,status:'accepted',message:'Parent page is visible. Creating child pages still requires permission to insert content.'});
   }
-  if(url.pathname==='/flow/credentials'&&req.method==='GET')return json(res,{credentials:showCheckCredential&&owner==='user-a'?[{id:'test-check-credential',name:'Test Notion',hostname:'api.notion.com'}]:[]});
+  if(url.pathname==='/flow/credentials'&&req.method==='GET')return json(res,{credentials:showCheckCredential&&owner==='user-a'?[{id:'test-check-credential',name:'Test Notion',hostname:'api.notion.com'},{id:'test-airtable',name:'Test Airtable',hostname:'api.airtable.com'}]:[]});
   if(url.pathname==='/flow/credentials/test-check-credential/check'&&req.method==='POST'){connectionChecks++;return json(res,{ok:true,status:'accepted',message:'Connection accepted. Destination permissions still need a workflow test.',checked_at:new Date().toISOString()});}
   if(url.pathname==='/flow'&&req.method==='GET')return json(res,{automations:owner==='user-a'?[automation]:[]});
   if(url.pathname==='/flow/flow-a'&&req.method==='PUT'){
@@ -348,6 +352,34 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.getByRole('combobox',{name:'Service for action 2',exact:true}).inputValue(),'notion');
   assert.equal(await page.getByRole('textbox',{name:'Slack channel ID for action 3',exact:true}).inputValue(),'C12345678');
   await page.locator('#guidedCancel').click();
+  await page.locator('#openGuided').click();
+  await page.locator('#guidedMoreActions').evaluate(element=>{element.open=true;});
+  await page.locator('#guidedAddAction').click();
+  await page.getByRole('combobox',{name:'Goal for action 4',exact:true}).selectOption('capture');
+  await page.getByRole('combobox',{name:'Connection for action 4',exact:true}).selectOption('test-airtable');
+  const airtablePicker=page.locator('[data-extra-action="2"]');
+  await airtablePicker.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await airtablePicker.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('app1234567890ABCD');
+  await airtablePicker.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await airtablePicker.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('tbl1234567890ABCD');
+  assert.equal(await page.getByRole('textbox',{name:'Airtable table ID for action 4',exact:true}).inputValue(),'tbl1234567890ABCD');
+  await page.getByRole('textbox',{name:'Airtable base ID for action 4',exact:true}).fill('appABCDEFGHIJKLMN');
+  assert.equal(await page.getByRole('textbox',{name:'Airtable table ID for action 4',exact:true}).inputValue(),'');
+  await airtablePicker.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await airtablePicker.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('tblABCDEFGHIJKLMN');
+  await page.locator('#guidedSubmit').click();page.once('dialog',dialog=>dialog.accept());await page.locator('#guidedSubmit').click();
+  await page.locator('#guidedBuilder').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='action_4').config.table_id),'tblABCDEFGHIJKLMN');
+  await page.evaluate(()=>moreFlowEditor.showCloudTrace([], 'action_4'));
+  const manualAirtable=page.locator('[data-destination-picker="action_4"]');
+  await page.locator('#inspector [data-prop="base_id"]').fill('');
+  assert.equal(await page.locator('#inspector [data-prop="table_id"]').inputValue(),'');
+  await manualAirtable.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await manualAirtable.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('app1234567890ABCD');
+  await manualAirtable.getByRole('button',{name:'Browse destinations',exact:true}).click();
+  await manualAirtable.getByRole('combobox',{name:'Available destinations',exact:true}).selectOption('tbl1234567890ABCD');
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='action_4').config.table_id),'tbl1234567890ABCD');
+  assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();
 
   await page.evaluate(()=>{

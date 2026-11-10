@@ -49,17 +49,19 @@
      input.control.dataset.extraField=definition.key;
      input.control.value=item.setup[definition.key]||'';input.control.placeholder=definition.hint;
      input.control.maxLength=150;input.control.pattern=definition.pattern.replace(/-\]/g,'\\-]');
-     input.control.addEventListener('input',()=>{item.setup[definition.key]=input.control.value;onChange();});row.appendChild(input.wrap);
+     input.control.addEventListener('input',()=>{item.setup[definition.key]=input.control.value;if(definition.key==='base_id'){item.setup.table_id='';const table=row.querySelector('[data-extra-field="table_id"]');if(table)table.value='';picker?.reset();}onChange();});row.appendChild(input.wrap);
     }
+    if(item.destination==='airtable'){const note=document.createElement('p');note.textContent='The starter uses Name, Email and Message columns. Match them to your table in the manual editor before a real test.';row.appendChild(note);}
     if(MoreFlowDestinationPicker.kinds[item.destination]){
      const pickerContainer=document.createElement('div');row.appendChild(pickerContainer);
      picker=MoreFlowDestinationPicker.mount(pickerContainer,{
-      getSelection:()=>({credentialId:item.setup.credential_id||'',kind:MoreFlowDestinationPicker.kinds[item.destination]}),
+      getSelection:()=>({credentialId:item.setup.credential_id||'',kind:MoreFlowDestinationPicker.kinds[item.destination],baseId:item.destination==='airtable'?item.setup.base_id||'':undefined}),
       onPick:choice=>{
-       for(const key of ['owner','repository','parent_page_id']){
+       for(const key of ['owner','repository','parent_page_id','base_id','table_id']){
         const input=row.querySelector('[data-extra-field="'+key+'"]');
         if(input&&typeof choice[key]==='string'){item.setup[key]=choice[key];input.value=choice[key];}
        }
+       if(choice.kind==='airtable_create'&&!choice.table_id){item.setup.table_id='';row.querySelector('[data-extra-field="table_id"]').value='';}
        onChange();
       }
      });

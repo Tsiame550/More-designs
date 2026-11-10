@@ -10,13 +10,14 @@
    container.flowPicker=MoreFlowDestinationPicker.mount(container,{
     getSelection:()=>{
      const step=editor.getDefinition().nodes.find(node=>node.id===container.dataset.destinationPicker);
-     return {credentialId:step?.config?.credential_id||'',kind:step?.type};
+     return {credentialId:step?.config?.credential_id||'',kind:step?.type,baseId:step?.type==='airtable_create'?step.config.base_id||'':undefined};
     },
     onPick:item=>{
-     for(const key of ['owner','repository','parent_page_id']){
+     for(const key of ['owner','repository','parent_page_id','base_id','table_id']){
       const input=inspector.querySelector('[data-prop="'+key+'"]');
-      if(input&&typeof item[key]==='string'){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
+      if(input&&typeof item[key]==='string'&&input.value!==item[key]){input.value=item[key];input.dispatchEvent(new Event('input',{bubbles:true}));}
      }
+     if(item.kind==='airtable_create'&&!item.table_id){const table=inspector.querySelector('[data-prop="table_id"]');if(table){table.value='';table.dispatchEvent(new Event('input',{bubbles:true}));}}
     }
    });
   });
@@ -24,7 +25,8 @@
  new MutationObserver(mountPickers).observe(inspector,{childList:true,subtree:true});mountPickers();
  const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
  document.getElementById('inspector').addEventListener('input',event=>{
-  if(event.target.dataset.prop==='credential_id')inspector.querySelectorAll('[data-destination-picker]').forEach(container=>container.flowPicker?.reset());
+  if(event.target.dataset.prop==='base_id'){const table=inspector.querySelector('[data-prop="table_id"]');if(table?.value){table.value='';table.dispatchEvent(new Event('input',{bubbles:true}));}}
+  if(['credential_id','base_id'].includes(event.target.dataset.prop))inspector.querySelectorAll('[data-destination-picker]').forEach(container=>container.flowPicker?.reset());
   const status=document.querySelector('[data-destination-status]');
   if(status)status.textContent='Settings changed. Check visibility again.';
  });

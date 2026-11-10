@@ -1076,3 +1076,25 @@ Slack destination listing are not included yet. Mock provider tests verify
 fixed paths, metadata projection, pagination and response limits. PostgreSQL
 checks verify owner isolation, and browser tests cover manual/guided selection,
 pagination and stale responses without contacting live providers.
+
+
+### Airtable base and table selection
+
+Destination browsing now includes Airtable in manual and guided actions. With
+an Airtable connection selected, browse bases, choose one, then browse its tables.
+Selection fills the existing base/table ID fields. Changing a base clears the
+previous table selection and invalidates pending results. Manual ID entry stays
+available when metadata access is unavailable.
+
+The server uses fixed GET /v0/meta/bases and GET /v0/meta/bases/{baseId}/tables
+routes, validates base IDs and bounded offset cursors, and returns only names
+and IDs. Airtable pages may contain up to 100 entries. Table lists are capped at
+100 with an explicit truncation message; responses over 256 KB fail safely and
+leave manual entry available. Schema/field definitions are not returned.
+
+Airtable metadata browsing requires the appropriate token metadata scope,
+including schema.bases:read and access to the base. Visibility does not prove
+record-write permissions or that the table has the starter's Name, Email and
+Message columns. Mock provider tests cover paths and metadata projection;
+browser tests cover base/table selection and clearing old table IDs. No live
+Airtable credential or provider write was used for these checks.
