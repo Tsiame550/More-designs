@@ -407,6 +407,7 @@ input[type=file]{display:none}
 <input id="scheduleTimezone" type="text" maxlength="64" placeholder="Africa/Maseru" value="Africa/Maseru" spellcheck="false">
 <p class="muted">Runs at the selected local time, even if the server uses another time zone. Missing times during daylight saving are skipped.</p>
 </div></div>
+<p class="muted" id="nextScheduledRun" aria-live="polite"></p>
 <div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
 <div id="webhookOptions" hidden>
