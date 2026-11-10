@@ -697,3 +697,19 @@ may duplicate previous actions. Even a failed request may have reached a service
 Retry controls require published corrections and passing connection/setup checks.
 The server continues to enforce ownership and retry expiry; guidance does not
 promise rollback, resume-from-step, or exactly-once provider delivery.
+
+
+### Guided starter mode (first increment)
+
+“Help me build an automation” offers goal, compatible service, and starting event
+choices. Team notification uses Slack; enquiry capture uses Airtable or Notion;
+follow-up tasks use GitHub or Notion. Start events are manual or webhook.
+The result is an unpublished two-step draft in the same manual editor, with
+illustrative input and immediate setup diagnostics. Existing unsaved or
+unpublished work requires replacement confirmation. Cancel leaves it unchanged.
+
+This is a guided starter, not a complete no-code setup assistant. Users still
+connect accounts, choose channels/repositories/tables/pages and map real incoming
+fields in the inspector. Nothing is saved to cloud, enabled, or executed by the
+wizard. Scheduling remains available in the manual editor, where users must
+provide data explicitly instead of relying on illustrative customer input.

@@ -141,6 +141,23 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#cloudTestReview button[value="run"]').click();
   await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud run queued'));
   assert.equal(runs,beforeReview+1);
+  const beforeGuidedRuns=runs;
+  await page.locator('#openGuided').click();
+  await page.locator('#guidedCancel').click();
+  assert.equal(await page.locator('#flowName').inputValue(),'HTTP test');
+  await page.locator('#openGuided').click();
+  await page.locator('#guidedGoal').selectOption('capture');
+  await page.locator('#guidedDestination').selectOption('notion');
+  await page.locator('#guidedTrigger').selectOption('webhook');
+  await page.locator('#guidedForm button[type="submit"]').click();
+  await page.locator('#guidedBuilder').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#flowName').inputValue(),'Save a new enquiry');
+  assert.equal(await page.locator('#triggerMode').inputValue(),'webhook');
+  assert.equal(await page.locator('#cloudFlows').inputValue(),'');
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes[1].type),'notion_page');
+  assert.match(await page.locator('#flowValidation').textContent(),/Select a Notion connection/);
+  assert.equal(runs,beforeGuidedRuns);
   const ownerADraft=await page.locator('#flowName').inputValue();
 
   await page.evaluate(()=>{

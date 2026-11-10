@@ -341,6 +341,7 @@ input[type=file]{display:none}
 <aside class="left">
 <div class="left-head"><strong>Node library</strong><small>Add steps to your workflow</small></div>
 <section class="template-panel" aria-label="Workflow templates">
+<button id="openGuided" type="button" style="border:0;background:none;padding:0 0 14px;text-align:left;font-weight:700;color:inherit">Help me build an automation</button>
 <label for="templatePicker">START FROM A TEMPLATE</label>
 <select id="templatePicker"><option value="">Choose a workflow...</option>
 <option value="welcome">Customer follow-up</option>
@@ -444,6 +445,7 @@ input[type=file]{display:none}
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-test-plan.js"></script>
+<script src="/js/flow-guided.js"></script>
 <script src="/js/flow-connections.js"></script>
 <script src="/js/flow-history.js"></script>
 <script src="/js/flow-diagnostics.js"></script>
@@ -1128,6 +1130,16 @@ lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+
 lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
 window.moreFlowEditor={
   validateDefinition(options={}){return validateCurrent({focus:true,...options});},
+  createGuidedDraft(value){
+    requireAccount();
+    MoreFlowEngine.validate(value.definition);
+    if(mustConfirmReplacement()&&!confirm('Replace the current draft with this guided workflow?'))return false;
+    window.dispatchEvent(new Event('more-flow-new'));
+    flow=JSON.parse(JSON.stringify(value.definition));selected='action';
+    window.flowInput=JSON.stringify(value.input,null,2);
+    $('flowName').value=flow.name;editHistory.reset(flow);mark();draw();fitCanvas();
+    return true;
+  },
   getDefinition(){const definition=JSON.parse(JSON.stringify(flow));definition.name=$('flowName').value.trim()||'Untitled workflow';return definition;},
   getEditGeneration(){return editGeneration;},
   hasLocalDraft(){return hasLocalDraft;},
@@ -1238,6 +1250,18 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <button value="run" style="border:0;background:none;padding:8px;font-weight:700">Start real test</button>
 </form>
 </dialog>
+<dialog id="guidedBuilder" aria-labelledby="guidedTitle" style="border:0;padding:28px;width:min(520px,90vw);color:inherit">
+<h2 id="guidedTitle">What would you like to automate?</h2>
+<p>Choose an outcome. We will prepare the steps; you connect your service and review the details.</p>
+<form id="guidedForm" style="display:flex;flex-direction:column;gap:18px">
+<label>My goal<br><select id="guidedGoal" style="border:0;background:none;padding:8px 0;width:100%"><option value="notify">Notify my team</option><option value="capture">Save a new enquiry</option><option value="task">Create a follow-up task</option></select></label>
+<label>Use this service<br><select id="guidedDestination" style="border:0;background:none;padding:8px 0;width:100%"></select></label>
+<label>Start when<br><select id="guidedTrigger" style="border:0;background:none;padding:8px 0;width:100%"><option value="manual">I start it myself</option><option value="webhook">Another app sends an event</option></select></label>
+<p id="guidedHelp">This creates a local draft. Nothing is sent or enabled. Sample input is illustrative. For app events, map the incoming fields to the names used by your steps.</p>
+<div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700">Create draft</button></div>
+</form>
+</dialog>
+<script src="/js/flow-guided-ui.js"></script>
 <script src="/js/flow-recovery.js"></script>
 <script src="/js/flow-cloud.js"></script>
 <script src="/js/flow-api-credentials.js"></script>
