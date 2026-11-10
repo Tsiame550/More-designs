@@ -226,6 +226,51 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await maskDialog.locator('[data-mask-undo]').click();assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('0 mask edits'));
     await maskDialog.locator('[data-mask-redo]').click();assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('1 mask edits'));
     await maskDialog.locator('[data-close]').click();await waitSaved();assert.equal(files.get('project').data.pages[0].blocks.find(/** Match block.id to photo.id. */ block=>block.id===photo.id).layerMask,undefined);
+    // A lasso stays on the canvas, rejects empty gestures and supports local keyboard history.
+    await page.locator('#prop-img-selection').click();
+    await maskDialog.locator('[data-mask-tool]').selectOption('lasso');
+    const lasso = page.locator('#page-stage .creative-mask-overlay');
+    // Exercise the canvas transform without changing the document's undo history.
+    await lasso.evaluate(node => { node.closest('.block').style.transform = 'rotate(23deg)'; });
+    const lassoPoint = async (x,y) => lasso.evaluate((node,coords) => {
+      const p = new DOMPoint(coords[0]*1000,coords[1]*1000).matrixTransform(node.getScreenCTM());
+      return {x:p.x,y:p.y};
+    },[x,y]);
+    const moveLasso = async (x,y) => { const p=await lassoPoint(x,y); await page.mouse.move(p.x,p.y,{steps:3}); };
+    await moveLasso(.2,.2); await page.mouse.down(); await page.mouse.up();
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('0 mask edits'),'a lasso click does not modify the mask');
+    await moveLasso(.2,.2); await page.mouse.down(); await moveLasso(.8,.8);
+    await lasso.dispatchEvent('pointercancel',{pointerId:1}); await page.mouse.up();
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('0 mask edits'),'interrupted lasso gestures are discarded');
+    await moveLasso(.2,.2); await page.mouse.down();
+    for (const [x,y] of [[.8,.2],[.8,.8],[.2,.8],[.2,.2]]) await moveLasso(x,y);
+    await page.mouse.up();
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('1 mask edits'));
+    await page.keyboard.press('Control+z');
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('0 mask edits'),'undo stays inside the active mask edit');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await maskDialog.count(),1,'selection keys cannot delete or nudge the underlying image');
+    await page.keyboard.press('Control+Shift+z');
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('1 mask edits'));
+    await maskDialog.locator('[data-mask-tool]').selectOption('polygon');
+    for (const [x,y] of [[.25,.25],[.75,.25],[.75,.75],[.25,.75]]) { const p=await lassoPoint(x,y); await page.mouse.click(p.x,p.y); }
+    await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+    assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).startsWith('2 mask edits'),'polygon keyboard finish creates one closed selection');
+    await maskDialog.locator('[data-mask-apply]').click(); await waitSaved();
+    const selectedImage = files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id);
+    assert.equal(selectedImage.src,creativePhoto.src,'region selection preserves the source photo');
+    assert.ok(selectedImage.layerMask.strokes[0].polygon);
+    const firstLassoPoint = selectedImage.layerMask.strokes[0].points[0];
+    assert.ok(Math.abs(firstLassoPoint[0]-.2)<.02 && Math.abs(firstLassoPoint[1]-.2)<.02,'rotated and zoomed canvas coordinates map back to the image');
+    assert.ok(selectedImage.layerMask.strokes[0].points.length>4,'lasso stores the freehand outline');
+    assert.equal(selectedImage.layerMask.strokes[1].points.length,3,'Backspace removes the last polygon point');
+    await page.locator('#btn-undo').click(); await waitSaved();
+    assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined,'the applied selection is a single document undo step');
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    console.log('Selections: rotated freehand lasso, cancelled gestures, local keyboard history, polygon shortcuts, source preservation and document undo passed');
+    if(process.env.STUDIO_SELECTION_ONLY){assert.deepEqual(errors,[]);return;}
     await page.locator('[data-edit-mask]').click();maskDialog=page.getByRole('region',{name:'Edit layer mask'});
     await maskDialog.locator('[data-mask-hidden]').click();
     await maskDialog.locator('[data-mask-tool]').selectOption('polygon'); await maskDialog.locator('[data-mask-action]').selectOption('reveal');
