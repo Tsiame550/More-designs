@@ -11,7 +11,11 @@
   /** Local durability and publication are separate: compare the actual definition and trigger settings. */
   function matches(automation, definition, settings) {
     return !!automation && automation.trigger_kind === settings.trigger_kind &&
-      (settings.trigger_kind !== 'schedule' || Number(automation.schedule_minutes) === Number(settings.schedule_minutes)) &&
+      (settings.trigger_kind !== 'schedule' ||
+        (automation.schedule_rule||settings.schedule_rule
+          ? JSON.stringify(ordered(automation.schedule_rule||null)) ===
+            JSON.stringify(ordered(settings.schedule_rule||null))
+          : Number(automation.schedule_minutes) === Number(settings.schedule_minutes))) &&
       JSON.stringify(ordered(automation.definition)) === JSON.stringify(ordered(definition));
   }
   const api = { matches };
