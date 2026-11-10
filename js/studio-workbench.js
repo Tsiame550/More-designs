@@ -140,13 +140,22 @@
     /** Compute photo tools. */
     function photoTools(b) {
       const tools = document.createElement('details'); tools.className = 'property-section'; tools.dataset.studioExtension = 'photo'; tools.open = true;
-      tools.innerHTML = '<summary>Photo framing</summary><div class="studio-photo-actions"><button id="studio-replace-photo">Replace photo</button><input id="studio-replace-file" type="file" accept="image/*" hidden><button id="studio-select-subject">Select subject</button><button id="studio-reposition">Crop / reposition</button><button id="studio-remove-background">Remove solid backdrop</button></div><label class="field">Shape mask<select id="studio-photo-mask">' + StudioImages.MASK_PRESETS.map(/** Complete StudioImages.MASK_PRESETS.map; run esc. */ mask => '<option value="' + mask.id + '">' + esc(mask.label) + '</option>').join('') + '</select></label><p class="property-status">Select subject for people and products, or remove a solid backdrop. Refine the result in Layer mask.</p>';
+      tools.innerHTML = '<summary>Photo framing</summary><div class="studio-photo-actions"><button id="studio-replace-photo">Replace photo</button><input id="studio-replace-file" type="file" accept="image/*" hidden><button id="studio-select-subject">Select subject</button><button id="studio-fit-page">Fit whole photo to page</button><button id="studio-fill-page">Fill page with crop</button><button id="studio-reposition">Crop / reposition</button><button id="studio-remove-background">Remove solid backdrop</button></div><label class="field">Shape mask<select id="studio-photo-mask">' + StudioImages.MASK_PRESETS.map(/** Complete StudioImages.MASK_PRESETS.map; run esc. */ mask => '<option value="' + mask.id + '">' + esc(mask.label) + '</option>').join('') + '</select></label><p class="property-status">Select subject for people and products, or remove a solid backdrop. Refine the result in Layer mask.</p>';
       $('props').appendChild(tools); tools.querySelectorAll('button,select').forEach(/** Update node.disabled from tools.querySelectorAll. */ node => node.disabled = locked(b));
       $('studio-photo-mask').value = b.imageMask || '';
       $('studio-photo-mask').onchange = /** Compute $.onchange. Returns the result of app.patch. */ event => app.patch({ imageMask: event.target.value });
       $('studio-replace-photo').onclick=/** Compute $.onclick. Returns the result of $.click. */ ()=>$('studio-replace-file').click();
       $('studio-replace-file').onchange=/** Compute $.onchange. */ async event=>{const file=event.target.files[0],targetDoc=doc(),targetPage=app.page(),source=b.src;event.target.value='';if(!file)return;try{if(!file.type.startsWith('image/')||file.size>24*1024*1024)throw new Error('Choose an image under 24 MB.');const asset=await uploadAsset(file),image=await moreImageOps.loadImage(asset.url);if(doc()!==targetDoc||app.page()!==targetPage||!targetPage.blocks.includes(b)||locked(b)||b.src!==source)throw new Error('The photo changed during upload. Try again.');Object.assign(b,{src:asset.url,sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight,sourceVector:file.type==='image/svg+xml',crop:null,layerMask:null,textMask:null,maskDisabled:false});app.commit();}catch(error){notify(error);}};
       $('studio-select-subject').onclick = /** Compute $.onclick. Returns the result of creative.selectSubject. */ () => creative.selectSubject(b);
+      // Explicit framing actions discard an old zoom crop without changing the source photo.
+      ['fit','fill'].forEach(mode => {
+        $('studio-'+mode+'-page').onclick = () => {
+          if(locked(b))return;
+          const page=app.page();
+          app.patch({x:0,y:0,width:page.width,height:page.height,rotation:0,crop:null,objectFit:mode==='fit'?'contain':'cover'});
+          app.status(mode==='fit'?'Whole photo visible. Different proportions may leave space around it.':'Page filled. Use Crop / reposition to choose the visible area.');
+        };
+      });
       $('studio-reposition').onclick = /** Compute $.onclick. Returns the result of crop.catch. */ () => crop(b).catch(notify);
       $('studio-remove-background').onclick = /** Compute $.onclick. Returns the result of removeBackground.catch. */ () => removeBackground(b).catch(notify);
     }

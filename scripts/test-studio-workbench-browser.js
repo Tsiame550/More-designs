@@ -191,6 +191,28 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#studio-reposition').waitFor(); await page.locator('#studio-reposition').click();
     const cropDialog = page.getByRole('dialog', { name:'Reposition photo' });
     await cropDialog.locator('[data-crop-zoom]').fill('2'); await cropDialog.locator('[data-crop-zoom]').dispatchEvent('input'); await cropDialog.locator('[data-crop-apply]').click();
+    await waitSaved();
+    const framingPhoto=()=>files.get('project').data.pages[0].blocks.find(block=>block.type==='image');
+    const originalFrame=JSON.parse(JSON.stringify(framingPhoto()));
+    const corner=page.locator('#page-stage .block.selected [data-handle="se"]');
+    let cornerBox=await corner.boundingBox();
+    await page.mouse.move(cornerBox.x+cornerBox.width/2,cornerBox.y+cornerBox.height/2);await page.mouse.down();
+    await page.mouse.move(cornerBox.x+cornerBox.width/2+50,cornerBox.y+cornerBox.height/2+10,{steps:4});await page.mouse.up();await waitSaved();
+    assert.ok(Math.abs(framingPhoto().width/framingPhoto().height-originalFrame.width/originalFrame.height)<.001,'corner dragging preserves the photo proportions');
+    await page.locator('#btn-undo').click();await waitSaved();
+    await page.locator('#tool-image-fit').selectOption('contain');await waitSaved();
+    assert.equal(framingPhoto().crop,null,'Fit image discards a previous zoom crop');
+    assert.equal(await page.locator('#page-stage .block.selected .img-crop-wrap').count(),0);
+    await page.locator('#btn-undo').click();await waitSaved();
+    await page.locator('#studio-fit-page').click();await waitSaved();
+    assert.deepEqual([framingPhoto().x,framingPhoto().y,framingPhoto().width,framingPhoto().height],[0,0,600,600]);
+    assert.equal(framingPhoto().objectFit,'contain');assert.equal(framingPhoto().crop,null);assert.equal(framingPhoto().src,originalFrame.src);
+    await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(framingPhoto().crop,originalFrame.crop);
+    await page.locator('#studio-fill-page').click();await waitSaved();assert.equal(framingPhoto().objectFit,'cover');assert.equal(framingPhoto().crop,null);
+    await page.locator('#btn-undo').click();await waitSaved();
+    assert.deepEqual(framingPhoto().crop,originalFrame.crop);
+    console.log('Photo framing: proportional corner resize, uncropped Fit image, whole-photo page fit, explicit page fill and undo passed');
+    if(process.env.STUDIO_FRAMING_ONLY){assert.deepEqual(errors,[]);return;}
     await page.locator('#studio-photo-mask').selectOption('circle'); await waitSaved();
     const photo = files.get('project').data.pages[0].blocks.find(/** Check block.type against image. */ block => block.type === 'image'); assert.ok(photo.crop.w < 1); assert.equal(photo.imageMask,'circle');
     const unchangedSource = photo.src; await page.locator('#studio-remove-background').click();

@@ -697,6 +697,17 @@
         b.y = snap(y, snapEnabled, step);
         b.width = snap(w, snapEnabled, step);
         b.height = snap(h, snapEnabled, step);
+        // Corner handles scale photos rather than silently changing the frame's aspect ratio.
+        // Hold Shift to resize the frame freely; side handles remain available for framing.
+        if(b.type==='image' && hdl.length===2 && !e.shiftKey) {
+          const sx=w/drag.ow, sy=h/drag.oh;
+          let scale=Math.abs(sx-1)>=Math.abs(sy-1)?sx:sy;
+          scale=Math.max(24/drag.ow,16/drag.oh,scale);
+          if(Math.abs(sx-1)>=Math.abs(sy-1)) { b.width=snap(drag.ow*scale,snapEnabled,step); b.height=b.width*drag.oh/drag.ow; }
+          else { b.height=snap(drag.oh*scale,snapEnabled,step); b.width=b.height*drag.ow/drag.oh; }
+          if(hdl.includes('w'))b.x=drag.ox+drag.ow-b.width;
+          if(hdl.includes('n'))b.y=drag.oy+drag.oh-b.height;
+        }
         if (drag.children) {
           const start = drag.groupStart;
           const sx = b.width / start.width, sy = b.height / start.height;

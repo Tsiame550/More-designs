@@ -233,7 +233,7 @@
     toolbar.querySelectorAll('[data-text-align]').forEach(/** Update button.onclick from toolbar.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of patch. */ () => patch({ align: button.dataset.textAlign }));
     if ($('tool-fill')) $('tool-fill').onchange = /** Compute $.onchange. Returns the result of patch. */ event => patch({ fill: event.target.value });
     if ($('tool-photo')) $('tool-photo').onclick = /** Compute $.onclick. Returns the result of editPhoto. */ () => editPhoto(block);
-    if ($('tool-image-fit')) { $('tool-image-fit').value = block.objectFit || 'cover'; $('tool-image-fit').onchange = /** Compute $.onchange. Returns the result of patch. */ event => patch({ objectFit: event.target.value }); }
+    if ($('tool-image-fit')) { $('tool-image-fit').value = block.objectFit || 'cover'; $('tool-image-fit').onchange = /** Compute $.onchange. Returns the result of patch. */ event => patch({ objectFit: event.target.value, crop: null }); }
     toolbar.querySelectorAll('[data-arrange]').forEach(/** Update button.onclick from toolbar.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. Returns the result of arrange. */ () => arrange(button.dataset.arrange));
     $('tool-duplicate').onclick = duplicate; $('tool-delete').onclick = remove;
     $('tool-lock').disabled = locked && !block.locked;
@@ -332,7 +332,7 @@
       const src = sources[Number(button.dataset.uploadIndex)];
       try {
         const image = await moreImageOps.loadImage(src), width = Math.min(page.width * .7, image.naturalWidth);
-        const block = StudioData.createBlock('image', { src, x: 60, y: 60, width, height: width * image.naturalHeight / image.naturalWidth, zIndex: StudioData.nextZIndex(page) });
+        const block = StudioData.createBlock('image', { src, objectFit: 'contain', sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight, x: 60, y: 60, width, height: width * image.naturalHeight / image.naturalWidth, zIndex: StudioData.nextZIndex(page) });
         page.blocks.push(block); selected = [block.id]; commit();
       } catch (error) { status(error.message); }
     });
@@ -419,7 +419,7 @@
       const result = await (await request('/assets', { method: 'POST', body: form })).json();
       const img = await moreImageOps.loadImage(result.asset.url);
       const width = Math.min(currentPage().width * .7, img.naturalWidth);
-      const block = StudioData.createBlock('image', { src: result.asset.url, x: 60, y: 60, width, height: width * img.naturalHeight / img.naturalWidth, sourceWidth: img.naturalWidth, sourceHeight: img.naturalHeight, zIndex: StudioData.nextZIndex(currentPage()) });
+      const block = StudioData.createBlock('image', { src: result.asset.url, objectFit: 'contain', x: 60, y: 60, width, height: width * img.naturalHeight / img.naturalWidth, sourceWidth: img.naturalWidth, sourceHeight: img.naturalHeight, zIndex: StudioData.nextZIndex(currentPage()) });
       currentPage().blocks.push(block); selected = [block.id]; commit();
     } catch (error) { renderProps(); status(error.message); }
   }
