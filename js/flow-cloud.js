@@ -116,6 +116,7 @@
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
     $('openFlowVersions').disabled = !current || busy;
+    $('openFlowUsage').disabled = busy;
     $('openRunHistory').disabled = !current || busy;
     $('openOperations').disabled = !current || busy;
     $('workerHealthRefresh').disabled = !current || busy;
@@ -281,6 +282,75 @@
     if (current) { await showRuns(); await refreshHealth(); }
     status('Cloud automations refreshed.');
   }));
+  // Account-level run metering is distinct from execution history and
+  // does not contain job payloads, error strings, or billing statements.
+  const usageDialog=$('flowUsageDialog');
+  let usageRequest=0;
+  const usageCount=value=>Number(value||0).toLocaleString();
+  function usageRows(target,items){
+    const parent=$(target);parent.replaceChildren();
+    if(!items.length){
+      const tr=document.createElement('tr'),td=document.createElement('td');
+      td.colSpan=2;td.textContent='No queued runs for this month.';
+      tr.appendChild(td);parent.appendChild(tr);return;
+    }
+    for(const item of items){
+      const tr=document.createElement('tr'),name=document.createElement('td'),
+        count=document.createElement('td');
+      name.textContent=item.name;
+      count.textContent=usageCount(item.count);
+      tr.append(name,count);parent.appendChild(tr);
+    }
+  }
+  function usageMonthOptions(){
+    const select=$('flowUsageMonth');select.replaceChildren();
+    const date=new Date(),year=date.getUTCFullYear(),month=date.getUTCMonth();
+    for(let offset=0;offset<12;offset++){
+      const d=new Date(Date.UTC(year,month-offset,1));
+      const value=d.toISOString().slice(0,7);
+      select.add(new Option(value,value));
+    }
+  }
+  async function refreshUsage(){
+    const request=++usageRequest;
+    const month=$('flowUsageMonth').value;
+    $('flowUsageStatus').textContent='Loading account usage…';
+    $('flowUsageRefresh').disabled=true;
+    try{
+      const response=await api('/flow/usage?month='+encodeURIComponent(month));
+      if(request!==usageRequest||!usageDialog.open||
+        month!==$('flowUsageMonth').value)return;
+      const data=response.usage;
+      $('flowUsageTotal').textContent=usageCount(data.total);
+      $('flowUsageLimit').textContent=data.monthly_limit==null?
+        'No limit configured':usageCount(data.monthly_limit);
+      $('flowUsageRemaining').textContent=data.remaining==null?
+        '—':usageCount(data.remaining);
+      const labels={manual:'Manual',schedule:'Scheduled',webhook:'Webhook',retry:'Retry'};
+      const sources=(data.sources||[]).filter(item=>
+        Object.prototype.hasOwnProperty.call(labels,item.source))
+        .map(item=>({name:labels[item.source],count:item.count}));
+      usageRows('flowUsageSources',sources);
+      usageRows('flowUsageDays',(data.daily||[]).map(item=>({name:item.day,count:item.count})));
+      $('flowUsageNote').textContent=String(data.note||'');
+      $('flowUsageStatus').textContent='Showing '+data.month+' usage in UTC. Counts are not charges.';
+    }catch(error){
+      if(request===usageRequest&&usageDialog.open)
+        $('flowUsageStatus').textContent=error.message;
+    }finally{if(request===usageRequest)$('flowUsageRefresh').disabled=false;}
+  }
+  $('openFlowUsage').addEventListener('click',()=>{
+    usageMonthOptions();
+    $('flowUsageTotal').textContent='—';$('flowUsageLimit').textContent='—';
+    $('flowUsageRemaining').textContent='—';
+    $('flowUsageSources').replaceChildren();$('flowUsageDays').replaceChildren();
+    usageDialog.showModal();
+    refreshUsage();
+  });
+  $('flowUsageMonth').addEventListener('change',refreshUsage);
+  $('flowUsageRefresh').addEventListener('click',refreshUsage);
+  $('flowUsageClose').addEventListener('click',()=>usageDialog.close());
+  usageDialog.addEventListener('close',()=>{usageRequest++;});
   // Published version history. Only owner-scoped metadata is listed; a
   // selected snapshot is fetched separately for a structural comparison.
   const versionsDialog=$('flowVersionsDialog');
