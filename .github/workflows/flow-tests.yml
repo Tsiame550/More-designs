@@ -15,6 +15,8 @@ on:
       - 'scripts/flow-postgres-worker-checks.js'
       - 'scripts/flow-postgres-crash-checks.js'
       - 'scripts/flow-postgres-revision-checks.js'
+      - 'scripts/flow-postgres-version-checks.js'
+      - 'scripts/flow-postgres-usage-checks.js'
       - 'src/worker.js'
       - 'server.js'
       - 'package.json'
