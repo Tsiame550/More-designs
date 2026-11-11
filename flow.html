@@ -539,7 +539,7 @@ input[type=file]{display:none}
     <div id="simulationCoverage" class="simulation-coverage" hidden aria-live="polite"></div>
     <ol id="simulationSuiteResults" class="simulation-list" aria-label="Test case results"></ol>
     <ol class="simulation-list" id="simulationSteps"></ol>
-    <p class="simulation-foot" id="simulationFooter">One scenario explores one path. Run again with different inputs or mock responses to explore other branches.</p>
+    <p class="simulation-foot" id="simulationFooter">Each case explores one path. The prefilled examples use only synthetic values; edit them to exercise your workflow’s actual conditions.</p>
   </section>
 </div>
 </dialog>
@@ -1310,6 +1310,7 @@ $('testFlow').onclick=()=>{
  clearSimulation();
  $('simulationInput').value=window.flowInput||'{}';
  $('simulationMocks').value='{}';
+ $('simulationCases').value=JSON.stringify(MoreFlowSimulation.exampleSuite(flow),null,2);
  const effects=MoreFlowTestPlan.inspect(flow);
  const expected=$('simulationExpected');
  for(const node of flow.nodes){
