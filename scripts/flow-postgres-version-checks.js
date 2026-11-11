@@ -1,0 +1,80 @@
+'use strict';
+/** Real PostgreSQL version snapshots in the disposable test DB only. */
+const assert=require('node:assert/strict');
+module.exports=async function checkFlowVersions({flow}){
+ const versions=require('../src/lib/flowVersions');
+ const simple={name:'Initial',nodes:[{id:'t',type:'trigger',config:{}}],edges:[]};
+ const changed={name:'Revised',nodes:[
+  {id:'t',type:'trigger',config:{}},
+  {id:'msg',type:'log',config:{message:'Synthetic example'}}
+ ],edges:[{from:'t',to:'msg'}]};
+ const created=await flow.create('test-owner-a',{
+  name:'Version regression',definition:simple,trigger_kind:'manual'
+ });
+ const id=created.automation.id;
+ let history=await versions.list('test-owner-a',id);
+ assert.equal(history.versions.length,1);
+ assert.equal(history.versions[0].reason,'created');
+ const originalId=history.versions[0].id;
+ assert.equal(await versions.list('test-owner-b',id),null);
+ assert.equal(await versions.get('test-owner-b',id,originalId),null);
+ await flow.setEnabled(id,'test-owner-a',true);
+ const noop=await flow.update(id,'test-owner-a',{
+  name:'Version regression',definition:simple,trigger_kind:'manual'
+ });
+ assert.equal(noop.enabled,true,'No-op saves must not pause automations');
+ assert.equal((await versions.list('test-owner-a',id)).versions.length,1);
+ const edited=await flow.update(id,'test-owner-a',{
+  name:'Version regression',definition:changed,trigger_kind:'manual'
+ });
+ assert.equal(edited.enabled,false);
+ history=await versions.list('test-owner-a',id);
+ assert.equal(history.versions.length,2);
+ assert.equal(history.versions[0].reason,'saved');
+ const savedId=history.versions[0].id;
+ const detail=await versions.get('test-owner-a',id,originalId);
+ assert.deepEqual(detail.snapshot.definition,simple);
+ assert(!JSON.stringify(detail.snapshot).includes('webhook_secret_hash'));
+ assert.equal((await flow.restoreVersion(id,'test-owner-b',originalId,
+  history.current_fingerprint)).status,404);
+ assert.equal((await flow.restoreVersion(id,'test-owner-a',originalId,
+  '0'.repeat(64))).status,409);
+ assert.equal((await flow.restoreVersion(id,'test-owner-a','not-found',
+  history.current_fingerprint)).status,404);
+ const restored=await flow.restoreVersion(id,'test-owner-a',originalId,
+  history.current_fingerprint);
+ assert.equal(restored.status,200);
+ assert.equal(restored.automation.enabled,false);
+ assert.deepEqual(restored.automation.definition,simple);
+ const afterRestore=await versions.list('test-owner-a',id);
+ assert.equal(afterRestore.versions.length,4);
+ assert.equal(afterRestore.versions[0].reason,'restored');
+ assert.equal(afterRestore.versions[1].reason,'before_restore');
+ const recovered=await flow.restoreVersion(id,'test-owner-a',savedId,
+  afterRestore.current_fingerprint);
+ assert.equal(recovered.status,200);
+ assert.deepEqual(recovered.automation.definition,changed);
+ const afterRecovery=await versions.list('test-owner-a',id);
+ assert.equal((await flow.restoreVersion(id,'test-owner-a',savedId,
+  afterRecovery.current_fingerprint)).already_current,true);
+ assert.equal((await versions.list('test-owner-a',id)).versions.length,6);
+
+ const hook=await flow.create('test-owner-a',{
+  name:'Webhook history',definition:simple,trigger_kind:'webhook'
+ });
+ const hookId=hook.automation.id;
+ const hookVersion=(await versions.list('test-owner-a',hookId)).versions[0].id;
+ const historical=(await versions.get('test-owner-a',hookId,hookVersion)).snapshot;
+ assert.equal('webhook_secret_hash' in historical,false);
+ await flow.update(hookId,'test-owner-a',{
+  name:'Changed trigger',definition:simple,trigger_kind:'manual'
+ });
+ const renewed=await flow.restoreVersion(hookId,'test-owner-a',hookVersion,
+  (await versions.list('test-owner-a',hookId)).current_fingerprint);
+ assert.equal(renewed.status,200);
+ assert.match(renewed.webhook_secret,/^[a-f0-9]{64}$/);
+ assert.notEqual(renewed.webhook_secret,hook.webhook_secret);
+ assert.equal(renewed.automation.trigger_kind,'webhook');
+ assert.equal(renewed.automation.enabled,false);
+ console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');
+};
