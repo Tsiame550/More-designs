@@ -62,8 +62,8 @@ module.exports=async function checkUsage({db,flow}){
   const other=await flow.enqueueRun(separate.automation,{sample:'separate'});
   assert.ok(other.id);
   assert.equal((await usage.summary('test-owner-b',month)).total,
-   (await db.get('SELECT admitted FROM flow_usage_monthly WHERE user_id=? AND month=?',
-    ['test-owner-b',month])).admitted);
+   Number((await db.get('SELECT admitted FROM flow_usage_monthly WHERE user_id=? AND month=?',
+    ['test-owner-b',month])).admitted));
   const invalidMonth='not-a-month';
   await assert.rejects(()=>usage.summary('test-owner-a',invalidMonth),
    error=>error.status===400);
