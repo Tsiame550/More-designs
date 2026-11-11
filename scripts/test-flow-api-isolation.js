@@ -67,6 +67,8 @@ const flow={
  safe:row=>({...row}),
  webhookMatches:()=>false,
  update:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
+ forkFamily:async(userId,id)=>userId===B&&id===flowB?
+  {origin:null,children:[{id:'fork-b',name:'Private fork',enabled:false}]}:null,
  fork:async(id,userId,input)=>{
   const row=flows.get(id);
   if(!row||row.user_id!==userId)return {status:404,error:'Workflow not found'};
@@ -186,6 +188,11 @@ async function main(){
   assert.equal((await call(checkpointPath,'test-b','PATCH',{pinned:true,label:'Private'})).status,200);
   assert.equal((await call(checkpointPath,'test-b','PATCH',{invalid:true})).status,400);
   const forkPath='/flow/'+flowB+'/forks';
+   assert.equal((await call(forkPath)).status,401);
+   assert.equal((await call(forkPath,'test-a')).status,404);
+   const family=await call(forkPath,'test-b');
+   assert.equal(family.status,200);
+   assert.deepEqual(family.data.children.map(row=>row.name),['Private fork']);
   assert.equal((await call(forkPath,null,'POST',{name:'Draft'})).status,401);
   assert.equal((await call(forkPath,'test-a','POST',{name:'Intrusion'})).status,404);
   assert.equal((await call(forkPath,'test-b','POST',{version_id:'invalid'})).status,404);

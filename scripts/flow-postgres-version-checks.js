@@ -30,6 +30,16 @@ module.exports=async function checkFlowVersions({flow}){
  assert.deepEqual(forked.automation.definition,simple);
  assert.equal((await db.get('SELECT enabled FROM flow_automations WHERE id=?',[id])).enabled,true);
  assert.equal((await versions.list('test-owner-a',forked.automation.id)).versions.length,1);
+ const forkOrigin=await flow.forkFamily('test-owner-a',forked.automation.id);
+ assert.equal(forkOrigin.origin.source_id,id);
+ assert.equal(forkOrigin.origin.source_name,'Version regression');
+ assert.equal(forkOrigin.origin.source_available,true);
+ assert.equal(forkOrigin.origin.source_version_id,null);
+ assert.deepEqual(forkOrigin.children,[]);
+ assert.equal((await flow.forkFamily('test-owner-a',id)).children.length,1);
+ assert.equal(await flow.forkFamily('test-owner-b',id),null);
+ assert.equal(await flow.forkFamily('test-owner-a','does-not-exist'),null);
+ assert(!JSON.stringify(forkOrigin).includes('webhook_secret_hash'));
  assert.equal((await flow.fork(id,'test-owner-b',{})).status,404);
  assert.equal((await flow.fork(id,'test-owner-a',{version_id:'missing'})).status,404);
  assert.equal((await flow.fork(id,'test-owner-a',{enabled:true})).status,400);
@@ -81,6 +91,8 @@ module.exports=async function checkFlowVersions({flow}){
  assert.deepEqual(historyFork.automation.definition,simple);
  assert.equal(historyFork.automation.enabled,false);
  assert.equal(historyFork.source_version_id,originalId);
+ const historyOrigin=await flow.forkFamily('test-owner-a',historyFork.automation.id);
+ assert.equal(historyOrigin.origin.source_version_id,originalId);
  assert.equal((await versions.setCheckpoint('test-owner-b',id,originalId,
   {pinned:true,label:'Private'})).status,404);
  assert.equal((await versions.setCheckpoint('test-owner-a',id,'missing',
@@ -207,6 +219,8 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal(copies.filter(item=>item.status===201).length,1);
  assert.equal(copies.filter(item=>item.status===200).length,5);
  assert.equal(new Set(copies.map(item=>item.automation.id)).size,1);
+ const retryFamily=await flow.forkFamily('test-owner-a',forkSource.automation.id);
+ assert.equal(retryFamily.children.length,1);
  assert.equal(copies.filter(item=>item.webhook_secret).length,1);
  assert(copies.every(item=>item.automation.enabled===false));
  assert.equal((await flow.fork(forkSource.automation.id,'test-owner-b',forkOptions)).status,404);
@@ -219,5 +233,16 @@ module.exports=async function checkFlowVersions({flow}){
  const receiptDb=require('../src/lib/db');
  await receiptDb.run('DELETE FROM flow_automations WHERE id=?',[copies[0].automation.id]);
  assert.equal((await flow.fork(forkSource.automation.id,'test-owner-a',forkOptions)).status,409);
+ // Fork origin survives deletion of the original automation.
+ const temporary=await flow.create('test-owner-a',{
+  name:'Temporary source',definition:simple,trigger_kind:'manual'
+ });
+ const copy=await flow.fork(temporary.automation.id,'test-owner-a',{name:'Surviving fork'});
+ assert.equal(copy.status,201);
+ await db.run('DELETE FROM flow_automations WHERE id=?',[temporary.automation.id]);
+ const orphan=await flow.forkFamily('test-owner-a',copy.automation.id);
+ assert.equal(orphan.origin.source_id,null);
+ assert.equal(orphan.origin.source_available,false);
+ assert.equal(orphan.origin.source_name,'Temporary source');
  console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');
 };
