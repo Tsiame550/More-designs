@@ -139,11 +139,38 @@ Suite cases accept an optional `assertions` array (maximum 50 checks per case):
 Node IDs must belong to the current workflow. Branch checks apply only to
 conditions; status values are passed, failed, mocked or placeholder. A case
 passes only if execution completes, its optional final-step expectation passes,
-and all step assertions pass. A failed execution remains a failed case even
-when its failure was asserted. Each case shows its check count; selecting a
+and all step assertions pass. By default a failed execution remains a failed case. Negative scenarios can
+explicitly opt into `expectedStatus: "failed"` as described below. Each case shows its check count; selecting a
 failed case explains failed checks using node IDs and metadata only.
 
 Assertions never inspect or retain sample values or provider outputs. They
 remain in memory and clear when the lab closes. Missing nodes, unsupported
 checks and excessive check counts are rejected before execution. Run
 `npm run test:flow-assertions-browser` for the focused browser regression.
+
+## Safe failure scenarios
+
+Single simulations now accept a failures JSON object under **Simulate provider
+failures**, keyed by external action node ID. Allowed categories are `error`,
+`timeout` and `rate_limit`. The engine throws a fixed synthetic error locally;
+it never waits for a real timeout or invokes a provider callback. If a step has
+both a mock output and a failure fixture, the failure takes precedence.
+
+Suite cases accept `failures` and `expectedStatus` (`completed` by default, or
+`failed`). An expected failure passes only when the engine returns a failed
+execution and every supplied assertion passes. Fixture validation and harness
+errors never count as successful negative tests. `expected` final-step assertions
+continue to require successful completion; omit that field for failure cases.
+
+```json
+{"name":"Timeout stops delivery","failures":{"request":"timeout"},
+ "expectedStatus":"failed","assertions":[
+  {"node":"request","check":"status","value":"failed"},
+  {"node":"delivery","check":"notVisited"}
+ ]}
+```
+
+Failure reports contain only a fixed category and normal trace metadata. Inputs,
+outputs and raw errors remain hidden and fixtures clear on close. This tests the
+current engine's stop-on-error behavior; it does not add automatic retries,
+catch branches or a simulated clock.

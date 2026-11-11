@@ -52,6 +52,22 @@
   }
   return outputs;
  }
+ // Failure fixtures accept fixed categories, never executable code or error text.
+ function parseFailures(raw,flow){
+  const source=String(raw||'{}');
+  if(new TextEncoder().encode(source).byteLength>16*1024)
+   throw Error('Mock failures exceed the 16 KB limit.');
+  let value;
+  try{value=JSON.parse(source);}catch(_){throw Error('Mock failures must be valid JSON.');}
+  if(!value||typeof value!=='object'||Array.isArray(value))
+   throw Error('Mock failures must be an object keyed by action node IDs.');
+  const nodes=new Set(flow.nodes.filter(node=>EXTERNAL.has(node.type)).map(node=>node.id));
+  for(const [id,kind] of Object.entries(value)){
+   if(!nodes.has(id)||RESERVED.has(id)||!['error','timeout','rate_limit'].includes(kind))
+    throw Error('Mock failures require known external actions and error, timeout or rate_limit.');
+  }
+  return value;
+ }
  function report(flow,result){
   const nodes=new Map(flow.nodes.map(n=>[n.id,n]));
   const seen=new Set();
@@ -63,6 +79,7 @@
     type:node?.type||event.type,
     label:String(node?.label||node?.type||event.nodeId).slice(0,80),
     status:event.status==='error'?'failed':simulated?(event.mocked?'mocked':'placeholder'):'passed',
+    failureKind:['error','timeout','rate_limit'].includes(event.failureKind)?event.failureKind:null,
     branch:['true','false'].includes(event.branch)?event.branch:null};
   });
   const skipped=flow.nodes.filter(node=>!seen.has(node.id)).map(node=>({
@@ -109,7 +126,10 @@
    const expected=item.expected===undefined?'':item.expected;
    if(typeof expected!=='string'||(expected!==''&&!ids.has(expected)))
     throw Error('Expected final step must be a node ID in this workflow.');
-   cases.push({name,input,mocks,expected,assertions:parseAssertions(item.assertions,flow)});
+   const failures=parseFailures(JSON.stringify(item.failures===undefined?{}:item.failures),flow);
+   const expectedStatus=item.expectedStatus===undefined?'completed':item.expectedStatus;
+   if(!['completed','failed'].includes(expectedStatus))throw Error('Each test expectedStatus must be completed or failed.');
+   cases.push({name,input,mocks,failures,expectedStatus,expected,assertions:parseAssertions(item.assertions,flow)});
   }
   return cases;
  }
@@ -176,7 +196,7 @@
    return {name:record.name,
     status:record.report.status,
     checked:expected.checked,
-    passed:record.report.status==='completed'&&(!expected.checked||expected.passed)&&assertions.every(item=>item.passed),
+    passed:record.report.simulationError!==true&&record.report.status===(record.expectedStatus||'completed')&&(!expected.checked||expected.passed)&&assertions.every(item=>item.passed),
     assertions,
     expected:expected.checked?expected.expected:null,
     finishedAt:record.report.steps.length?
@@ -221,5 +241,5 @@
   return {checked:true,passed:report.status==='completed'&&last===expectedNodeId,
    expected:expectedNodeId,actual:last};
  }
- return {parseInput,parseMocks,parseSuite,parseAssertions,checkAssertions,report,expectation,coverage,suiteSummary,exampleMocks,exampleSuite};
+ return {parseInput,parseMocks,parseFailures,parseSuite,parseAssertions,checkAssertions,report,expectation,coverage,suiteSummary,exampleMocks,exampleSuite};
 });

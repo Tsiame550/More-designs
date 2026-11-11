@@ -44,6 +44,20 @@ const server=http.createServer((req,res)=>{
   assert(!(await page.locator('.simulation-report').textContent()).includes('PRIVATE_BROWSER_SAMPLE'));
   await page.locator('#simulationClose').click();
   await page.waitForFunction(()=>document.querySelector('#simulationCases').value==='');
+  await page.evaluate(()=>moreFlowEditor.loadDefinition({name:'Failure checks',nodes:[
+   {id:'start',type:'trigger',x:100,y:100,config:{}},
+   {id:'request',type:'http',x:300,y:100,config:{method:'GET',url:'https://example.invalid',output:'response'}},
+   {id:'done',type:'log',x:500,y:100,config:{message:'Synthetic'}}
+  ],edges:[{from:'start',to:'request'},{from:'request',to:'done'}]}));
+  await page.locator('#testFlow').click();
+  if(!await page.locator('#simulationCases').isVisible())await page.locator('.simulation-suite-details > summary').click();
+  await page.locator('#simulationCases').fill(JSON.stringify([{name:'Timeout expected',failures:{request:'timeout'},
+   expectedStatus:'failed',assertions:[{node:'request',check:'status',value:'failed'},{node:'done',check:'notVisited'}]}]));
+  await page.locator('#simulationRunSuite').click();
+  await page.waitForFunction(()=>document.querySelector('#simulationSummary').textContent.includes('1/1 passed'));
+  assert.match(await page.locator('#simulationSteps').textContent(),/timeout/);
+  await page.locator('#simulationClose').click();
+  await page.waitForFunction(()=>document.querySelector('#simulationFailures').value==='');
   console.log('Flow browser step assertions, failure details and close-time privacy cleanup passed');
  }finally{
   if(browser)await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));

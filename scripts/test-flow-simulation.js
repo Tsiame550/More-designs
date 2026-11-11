@@ -124,6 +124,27 @@ async function main(){
   [{node:'request',check:'status',value:'unknown'}],
   [{node:'request',check:'visited',secret:'PRIVATE'}]])
   assert.throws(()=>lab.parseAssertions(invalid,flow));
+ for(const kind of ['error','timeout','rate_limit']){
+  const failures=lab.parseFailures(JSON.stringify({request:kind}),flow);
+  const failed=await engine.run(flow,input,{dryRun:true,snapshots:false,mockFailures:failures,...callbacks});
+  assert.equal(failed.status,'failed');
+  assert.deepEqual(failed.events.map(event=>event.nodeId),['start','request']);
+  const failureReport=lab.report(flow,failed);
+  assert.equal(failureReport.steps[1].failureKind,kind);
+  assert.equal(failureReport.steps[1].status,'failed');
+  assert.equal(lab.suiteSummary(flow,[{name:'Expected failure',report:failureReport,expectedStatus:'failed',
+   assertions:[{node:'request',check:'status',value:'failed'},{node:'accepted',check:'notVisited'}]}]).passed,1);
+  assert.equal(lab.suiteSummary(flow,[{name:'Unexpected failure',report:failureReport}]).failed,1);
+ }
+ assert.equal(effects,0);
+ for(const invalid of ['null','[]','{"accepted":"error"}','{"request":"arbitrary private text"}'])
+  assert.throws(()=>lab.parseFailures(invalid,flow));
+ const negative=lab.parseSuite(JSON.stringify([{name:'Timeout',failures:{request:'timeout'},expectedStatus:'failed'}]),flow)[0];
+ assert.equal(negative.expectedStatus,'failed');
+ assert.equal(negative.failures.request,'timeout');
+ assert.throws(()=>lab.parseSuite(JSON.stringify([{name:'Invalid',expectedStatus:'success'}]),flow));
+ assert.equal(lab.suiteSummary(flow,[{name:'Harness failure',expectedStatus:'failed',
+  report:{...report,status:'failed',simulationError:true}}]).passed,0);
  const generated=lab.exampleSuite(flow);
  assert.equal(generated.length,2);
  assert.equal(generated[0].mocks.request.approved,true);

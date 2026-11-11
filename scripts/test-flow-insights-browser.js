@@ -54,6 +54,8 @@ const server=http.createServer((req,res)=>{
     if(!cosmetic)snapshot.definition.nodes[0].config={message:'PRIVATE_VERSION_VALUE'};
     return reply({version:{id:cosmetic?'cosmetic':'behavior',snapshot,reason:'saved',created_at:new Date().toISOString()}});
    }
+   if(url.pathname==='/flow/example/readiness')return reply({readiness:{blocked:false,
+    checks:[{nodeId:'start',status:'review',message:'Synthetic check'}],note:'Read-only checks do not guarantee write permissions.'}});
    if(url.pathname==='/flow/example/runs')return reply({runs:[]});
    if(url.pathname.startsWith('/flow/'))return reply({credentials:[],connected:false,queue:{},worker:{}});
    return route.continue();
@@ -63,6 +65,13 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.querySelector('#cloudFlows option[value="example"]'));
   await page.locator('#cloudFlows').selectOption('example');
   await page.waitForFunction(()=>!document.querySelector('#openFlowVersions').disabled);
+  await page.getByText('Connection readiness',{exact:true}).click();
+  await page.locator('#checkFlowReadiness').click();
+  await page.waitForFunction(()=>!document.querySelector('#checkFlowReadiness').disabled);
+  assert.match(await page.locator('#flowReadinessStatus').textContent(),/do not guarantee write permissions/);
+  assert.match(await page.locator('#flowReadinessChecks').textContent(),/Synthetic check/);
+  await page.evaluate(()=>window.dispatchEvent(new Event('more-flow-credentials-changed')));
+  assert.equal(await page.locator('#flowReadinessChecks').textContent(),'');
   await page.locator('#openFlowVersions').click();
   await page.locator('[data-version-id="cosmetic"]').click();
   await page.waitForFunction(()=>document.querySelector('#flowVersionsImpact').textContent.includes('Only presentation'));

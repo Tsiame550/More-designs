@@ -4,6 +4,7 @@ const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
 const flowVersions=require('../lib/flowVersions');
 const flowUsage=require('../lib/flowUsage');
+const flowReadiness=require('../lib/flowReadiness');
 const flowSafeErrors=require('../lib/flowSafeErrors');
 const workerHealth=require('../lib/flowWorkerHealth');
 const flowMetrics=require('../lib/flowMetrics');
@@ -83,6 +84,14 @@ router.get('/usage',async(req,res)=>{
       error:error.status===400?error.message:'Unable to load cloud-run usage'
     });
   }
+});
+// Explicit user action: provider probes are read-only, bounded and owner-scoped.
+router.post('/:id/readiness',async(req,res)=>{
+ try{
+  const readiness=await flowReadiness.inspect(req.user.id,req.params.id);
+  if(!readiness)return res.status(404).json({error:'Workflow not found'});
+  res.json({readiness});
+ }catch(_){res.status(500).json({error:'Readiness checks could not finish. Try again.'});}
 });
 router.get('/',async(req,res)=>{
   try { const rows=await db.all('SELECT * FROM flow_automations WHERE user_id=? ORDER BY created_at DESC',[req.user.id]);res.json({automations:rows.map(flow.safe)}); }

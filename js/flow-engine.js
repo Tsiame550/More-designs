@@ -211,6 +211,16 @@
           const key=String(node.config?.output||defaults[node.type]).trim();
           // Simulated actions never invoke the provider callbacks. Optional
           // user-supplied mock outputs model downstream branches locally only.
+          const failures=options.mockFailures;
+          if(failures&&Object.prototype.hasOwnProperty.call(failures,node.id)){
+            const kind=failures[node.id];
+            assert(['error','timeout','rate_limit'].includes(kind),'Invalid simulated failure category');
+            // Throw locally before any action callback. This models failure
+            // routing only, not an actual delay or a provider retry policy.
+            const failure=Error('Simulated provider '+kind);
+            failure.simulatedKind=kind;
+            throw failure;
+          }
           const mocks=options.mockOutputs;
           usedMock=!!(mocks&&typeof mocks==='object'&&
             Object.prototype.hasOwnProperty.call(mocks,node.id));
@@ -241,7 +251,8 @@
         const next = adjacency.get(current).find(e => branch === undefined || e.branch === branch);
         current = next?.to ?? null;
       } catch (err) {
-        const failed = { ...event, status: 'error', error: err.message };
+        const failed = { ...event, status: 'error', error: err.message,
+          ...(dryRun&&err.simulatedKind?{simulated:true,failureKind:err.simulatedKind}: {}) };
         events.push(failed); onEvent(failed);
         return { status: 'failed', events, logs, data, error: err.message,
           ...(dryRun?{dryRun:true,simulatedActions}: {}) };

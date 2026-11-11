@@ -510,6 +510,11 @@ input[type=file]{display:none}
 </div></div>
 <p class="muted" id="nextScheduledRun" aria-live="polite"></p>
 <div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
+<details><summary>Connection readiness</summary>
+<button type="button" class="btn" id="checkFlowReadiness" disabled>Check published connections</button>
+<p>Checks up to six actions using read-only provider requests. Unpublished edits are excluded. It does not send messages, create records or enable the automation.</p>
+<p id="flowReadinessStatus" role="status"></p><ul id="flowReadinessChecks"></ul>
+</details>
 <div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="forkPublishedFlow" disabled title="Create an independent paused copy of the last published workflow">Fork published</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
 <div id="webhookOptions" hidden>
@@ -581,6 +586,11 @@ input[type=file]{display:none}
     <label for="simulationMocks">Simulated provider responses (optional JSON)</label>
     <textarea id="simulationMocks" spellcheck="false" rows="6" placeholder='{"action_id":{"ok":true}}'>{}</textarea>
     <p>Use action node IDs as keys. Each value is a JSON object that substitutes for one provider response. Without a mock, a placeholder is used.</p>
+    <details><summary>Simulate provider failures</summary>
+      <label for="simulationFailures">Failures by action node ID (JSON)</label>
+      <textarea id="simulationFailures" rows="3" spellcheck="false" placeholder='{"action_id":"timeout"}'>{}</textarea>
+      <p>Use error, timeout or rate_limit. These fail locally without waiting or contacting a provider. The current engine stops at the failed step; it does not retry automatically.</p>
+    </details>
     <label for="simulationExpected">Expected final step (optional)</label>
     <select id="simulationExpected"><option value="">No assertion</option></select>
     <p>Passes only when the simulation completes and finishes on the selected node.</p>
@@ -593,7 +603,7 @@ input[type=file]{display:none}
       <label for="simulationCases">Test cases (JSON array, up to 10)</label>
       <details><summary>Step assertions</summary><p>Each case can include an assertions array. Check visited or notVisited with {"node":"stepId","check":"visited"}. Check a condition with {"node":"conditionId","check":"branch","value":"true"}, or an action with {"node":"actionId","check":"status","value":"mocked"}. Up to 50 checks per case. Checks inspect execution metadata only.</p></details>
       <textarea id="simulationCases" rows="7" spellcheck="false" placeholder='[{"name":"Approval","input":{},"mocks":{"request":{"approved":true}},"expected":"accepted"}]'></textarea>
-      <p>Each case accepts name, input, mocks, optional expected final node ID, and optional step assertions. This session is temporary, not saved or uploaded.</p>
+      <p>Each case accepts name, input, mocks, optional failures, expectedStatus (completed or failed), expected final node ID, and step assertions. This session is temporary, not saved or uploaded.</p>
       <button type="button" class="btn" id="simulationRunSuite">Run all test cases</button>
     </details>
     <p id="simulationError" role="alert" hidden></p>
@@ -1337,6 +1347,7 @@ function clearSimulation(){
  $('simulationInput').value='';
  $('simulationMocks').value='';
  $('simulationCases').value='';
+ $('simulationFailures').value='';
  simulationRecords=[];
  $('simulationProviders').replaceChildren();
  $('simulationSuiteResults').replaceChildren();
@@ -1377,6 +1388,7 @@ $('testFlow').onclick=()=>{
  clearSimulation();
  $('simulationInput').value=window.flowInput||'{}';
  $('simulationMocks').value='{}';
+ $('simulationFailures').value='{}';
  $('simulationCases').value=JSON.stringify(MoreFlowSimulation.exampleSuite(flow),null,2);
  const effects=MoreFlowTestPlan.inspect(flow);
  const expected=$('simulationExpected');
@@ -1411,7 +1423,7 @@ function renderSimulationSteps(report){
    const label=document.createElement('span');label.className='simulation-step-label';
    label.textContent=step.label+' · '+step.nodeId;
    const state=document.createElement('span');state.className='simulation-step-state';
-   state.textContent=step.status;
+   state.textContent=step.status+(step.failureKind?' · '+step.failureKind:'');
    link.append(number,label,state);
    if(step.branch!==null){
     const branch=document.createElement('span');branch.className='simulation-step-branch';
@@ -1453,7 +1465,7 @@ $('simulationRun').onclick=async()=>{
   // Safety is enforced in the shared engine's dryRun path. Never pass
   // integration callbacks, auth tokens or cloud API clients to this run.
   const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
-   mockOutputs:mocks,onEvent:e=>applyTrace(e)});
+   mockOutputs:mocks,mockFailures:MoreFlowSimulation.parseFailures($('simulationFailures').value,flow),onEvent:e=>applyTrace(e)});
   const report=MoreFlowSimulation.report(flow,result);
   simulationRecords.push({report});
   simulationRecords=simulationRecords.slice(-10);
@@ -1491,7 +1503,7 @@ $('simulationRun').onclick=async()=>{
    'Simulation failed. Review the highlighted step.');
  }catch(error){
   // Input parser returns generic errors; never print raw JSON or provider data.
-  const allowed=/^(Sample input|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
+  const allowed=/^(Sample input|Mock failures|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
   simulationText('simulationError',allowed?error.message:
    'Simulation could not start. Check the sample inputs and workflow configuration.');
   $('simulationError').hidden=false;
@@ -1516,17 +1528,17 @@ $('simulationRunSuite').onclick=async()=>{
    let report;
    try{
     const result=await MoreFlowEngine.run(flow,scenario.input,{
-     dryRun:true,snapshots:false,mockOutputs:scenario.mocks
+     dryRun:true,snapshots:false,mockOutputs:scenario.mocks,mockFailures:scenario.failures
      // No action callbacks or API clients are ever passed to the engine.
     });
     report=MoreFlowSimulation.report(flow,result);
    }catch(_){
     // Do not show raw errors: invalid fixture values may appear inside them.
-    report={status:'failed',steps:[],skipped:[],fields:[],
+    report={status:'failed',simulationError:true,steps:[],skipped:[],fields:[],
       visited:0,total:flow.nodes.length,mocked:0,placeholders:0,branchCount:0,
       warning:'A scenario could not be simulated. Check its configuration.'};
    }
-   completed.push({name:scenario.name,expected:scenario.expected,assertions:scenario.assertions,report});
+   completed.push({name:scenario.name,expected:scenario.expected,expectedStatus:scenario.expectedStatus,assertions:scenario.assertions,report});
   }
   simulationRecords.push(...completed.map(item=>({report:item.report})));
   simulationRecords=simulationRecords.slice(-30);
@@ -1588,7 +1600,7 @@ $('simulationRunSuite').onclick=async()=>{
   notify(aggregate.failed?'Some simulated scenarios failed. Review each case.':
    'All simulated cases passed. Real provider actions were not performed.');
  }catch(error){
-  const safe=/^(Test suite|Each test|Expected final|Sample input|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
+  const safe=/^(Test suite|Each test|Expected final|Sample input|Mock failures|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
   simulationText('simulationError',safe?error.message:
    'Test suite could not run. Review the scenario JSON and workflow checks.');
   $('simulationError').hidden=false;

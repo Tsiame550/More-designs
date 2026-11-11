@@ -95,6 +95,7 @@ const fakeModules={
  '../lib/db':db,
  '../lib/flowAutomations':flow,
  '../lib/flowVersions':versionHistory,
+ '../lib/flowReadiness':{inspect:async(userId,id)=>flows.get(id)?.user_id===userId?{checks:[],blocked:false,stale:false}:null},
  '../lib/flowUsage':{summary:async(userId,month)=>({
   month:month||'2026-11',timezone:'UTC',measure:'cloud_runs_queued',
   total:userId===A?2:7,monthly_limit:null,remaining:null,
@@ -175,6 +176,10 @@ async function main(){
   const b=await call('/flow','test-b');
   assert.equal(b.status,200);
   assert.deepEqual(b.data.automations.map(x=>x.id),[flowB]);
+  const readinessPath='/flow/'+flowB+'/readiness';
+  assert.equal((await call(readinessPath,null,'POST',{})).status,401);
+  assert.equal((await call(readinessPath,'test-a','POST',{})).status,404);
+  assert.equal((await call(readinessPath,'test-b','POST',{})).status,200);
   // Real authenticated routes must scope version listing and restore.
   for(const suffix of ['/versions','/versions/'+versionB]){
    const path='/flow/'+flowB+suffix;

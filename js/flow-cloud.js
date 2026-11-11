@@ -6,7 +6,13 @@
   if (!editor) return;
   let current = null, webhookUrl = '', busy = false, refreshTimer = null;
   let cachedRuns = [], selectedRunId = '';
-  let metricsRequestId = 0, contextVersion = 0;
+  let metricsRequestId = 0, contextVersion = 0, readinessRevision=0;
+  function clearReadiness(){
+    readinessRevision++;
+    $('flowReadinessChecks').replaceChildren();$('flowReadinessStatus').textContent='';
+  }
+  window.addEventListener('more-flow-credentials-changed',clearReadiness);
+  window.addEventListener('more-flow-slack-changed',clearReadiness);
   // Only workflow IDs and dirty state are remembered; never tokens or inputs.
   const selectionKey=window.moreFlowAccount.sessionKey('selected');
   const settingsKey=window.moreFlowAccount.storageKey+'.trigger';
@@ -119,6 +125,7 @@
     $('cloudSave').disabled = busy;
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
+    $('checkFlowReadiness').disabled=!current||busy;
     $('openFlowVersions').disabled = !current || busy;
     $('forkPublishedFlow').disabled = !current || busy;
     $('openFlowUsage').disabled = busy;
@@ -130,6 +137,7 @@
   }
   function reset(keepTrigger = false) {
     contextVersion++;
+    clearReadiness();
     current = null; webhookUrl = '';
     clearForkHistory();
     remember(selectionKey,'');remember(unsavedKey,'');
@@ -332,6 +340,7 @@
   async function load(item) {
     if ($('flowVersionsDialog').open) $('flowVersionsDialog').close();
     contextVersion++;
+    clearReadiness();
     current = item;
     remember(selectionKey,item.id);remember(unsavedKey,'');
     webhookUrl = '';
@@ -365,6 +374,26 @@
       await showRuns(); await refreshHealth(); await refreshForkHistory();
     }
     status('Cloud automations refreshed.');
+  }));
+  $('checkFlowReadiness').addEventListener('click',()=>withBusy(async()=>{
+    if(!current)return;
+    const id=current.id,ctx=contextVersion;
+    const target=$('flowReadinessStatus'),revision=readinessRevision;
+    $('flowReadinessChecks').replaceChildren();
+    target.textContent='Checking published connections using read-only requests…';
+    try{
+      const response=await api('/flow/'+encodeURIComponent(id)+'/readiness',{method:'POST'});
+      if(!current||current.id!==id||ctx!==contextVersion||revision!==readinessRevision)return;
+      const report=response.readiness;
+      target.textContent=(report.blocked?'Needs attention. ':'Checks completed. ')+report.note;
+      for(const check of report.checks){
+        const li=document.createElement('li');
+        li.textContent=check.nodeId+' · '+check.status+' · '+check.message;
+        $('flowReadinessChecks').appendChild(li);
+      }
+    }catch(error){
+      if(current?.id===id&&ctx===contextVersion&&revision===readinessRevision)target.textContent=error.message;
+    }
   }));
   // Account-level run metering is distinct from execution history and
   // does not contain job payloads, error strings, or billing statements.
@@ -697,6 +726,7 @@
     }
   });
   $('cloudSave').addEventListener('click', () => withBusy(async () => {
+    clearReadiness();
     const inspection=editor.validateDefinition();
     if(!inspection.ready)throw Error('Fix workflow validation errors before saving to cloud.');
     const definition = editor.getDefinition();
