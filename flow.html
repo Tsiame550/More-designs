@@ -1303,33 +1303,10 @@ $('testFlow').onclick=()=>{
   'This draft needs sample input. Enter a JSON example on the left before running.');
  simulationDialog.showModal();
 };
-$('simulationRun').onclick=async()=>{
- const button=$('simulationRun');button.disabled=true;
- $('simulationError').hidden=true;
- simulationText('simulationError','');
+// A shared privacy-safe renderer for a single case and saved metadata-only
+// batch results. Labels are written with textContent, never parsed as HTML.
+function renderSimulationSteps(report){
  $('simulationSteps').replaceChildren();
- try{
-  const input=MoreFlowSimulation.parseInput($('simulationInput').value);
-  const mocks=MoreFlowSimulation.parseMocks($('simulationMocks').value,flow);
-  const check=validateCurrent({focus:false,inputOverride:$('simulationInput').value});
-  if(!check.ready)throw Error('Resolve the workflow checks before testing.');
-  clearTrace();inspector();
-  // Safety is enforced in the shared engine's dryRun path. Never pass
-  // integration callbacks, auth tokens or cloud API clients to this run.
-  const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
-   mockOutputs:mocks,onEvent:e=>applyTrace(e)});
-  const report=MoreFlowSimulation.report(flow,result);
-  const expectation=MoreFlowSimulation.expectation(report,$('simulationExpected').value);
-  simulationText('simulationSummary',
-   (report.status==='completed'?'Simulation completed':'Simulation failed')+
-   ' · '+report.visited+'/'+report.total+' steps visited · '+
-   report.mocked+' mocked responses · '+report.placeholders+' placeholders · '+
-   report.branchCount+' conditional decisions.'+
-   (expectation.checked?(expectation.passed?' · Expected final step: PASS':' · Expected final step: FAIL'):''));
-  simulationText('simulationWarning',
-   report.warning+(report.placeholders?
-    ' Mock outputs are placeholders unless explicitly supplied; downstream branches may differ in real runs.':''));
-  $('simulationWarning').hidden=false;
   const results=$('simulationSteps');
   for(const step of report.steps){
    const li=document.createElement('li');
@@ -1366,6 +1343,36 @@ $('simulationRun').onclick=async()=>{
    line.onclick=()=>{simulationDialog.close();select(skipped.nodeId);};
    li.appendChild(line);results.appendChild(li);
   }
+
+}
+$('simulationRun').onclick=async()=>{
+ const button=$('simulationRun');button.disabled=true;
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ $('simulationSteps').replaceChildren();
+ try{
+  const input=MoreFlowSimulation.parseInput($('simulationInput').value);
+  const mocks=MoreFlowSimulation.parseMocks($('simulationMocks').value,flow);
+  const check=validateCurrent({focus:false,inputOverride:$('simulationInput').value});
+  if(!check.ready)throw Error('Resolve the workflow checks before testing.');
+  clearTrace();inspector();
+  // Safety is enforced in the shared engine's dryRun path. Never pass
+  // integration callbacks, auth tokens or cloud API clients to this run.
+  const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
+   mockOutputs:mocks,onEvent:e=>applyTrace(e)});
+  const report=MoreFlowSimulation.report(flow,result);
+  const expectation=MoreFlowSimulation.expectation(report,$('simulationExpected').value);
+  simulationText('simulationSummary',
+   (report.status==='completed'?'Simulation completed':'Simulation failed')+
+   ' · '+report.visited+'/'+report.total+' steps visited · '+
+   report.mocked+' mocked responses · '+report.placeholders+' placeholders · '+
+   report.branchCount+' conditional decisions.'+
+   (expectation.checked?(expectation.passed?' · Expected final step: PASS':' · Expected final step: FAIL'):''));
+  simulationText('simulationWarning',
+   report.warning+(report.placeholders?
+    ' Mock outputs are placeholders unless explicitly supplied; downstream branches may differ in real runs.':''));
+  $('simulationWarning').hidden=false;
+  renderSimulationSteps(report);
   const fieldSummary=report.fields.map(x=>x.field+' ('+x.type+')').join(', ');
   $('console').textContent=[
    'SAFE SIMULATION — no external actions performed',
