@@ -48,6 +48,10 @@ async function databaseProtection() {
       if (sql.includes('FROM flow_automations'))
         return {id:params[0],definition:{nodes:[{id:'t',type:'trigger'}],edges:[]}};
       if (sql.includes('COUNT(*)::int AS pending')) return {pending};
+      if (sql.includes('INSERT INTO flow_usage_events'))
+        return {job_id:params[0]};
+      if (sql.includes('INSERT INTO flow_usage_monthly'))
+        return {admitted:pending+1};
       if (sql.includes('INSERT INTO flow_webhook_rate')) {
         if(rateCount >= 60) return null;
         return {requests:++rateCount};
@@ -82,6 +86,7 @@ async function databaseProtection() {
           './flowNotion','./flowApiCredentials'].includes(request))return {};
     }
     if(from.endsWith('/src/lib/flowAdmission.js') && request==='./db')return database;
+    if(from.endsWith('/src/lib/flowUsage.js') && request==='./db')return database;
     if(from.endsWith('/src/lib/jobs.js')) {
       if(request==='./db')return database;
       if(request==='uuid')return {v4:()=> 'claimed'};
