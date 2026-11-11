@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict');
 module.exports=async function checkFlowVersions({flow}){
  const versions=require('../src/lib/flowVersions');
+ const db=require('../src/lib/db');
  const simple={name:'Initial',nodes:[{id:'t',type:'trigger',config:{}}],edges:[]};
  const changed={name:'Revised',nodes:[
   {id:'t',type:'trigger',config:{}},
@@ -18,6 +19,22 @@ module.exports=async function checkFlowVersions({flow}){
  const originalId=history.versions[0].id;
  assert.equal(await versions.list('test-owner-b',id),null);
  assert.equal(await versions.get('test-owner-b',id,originalId),null);
+ // Forking from an active source never changes the source state.
+ await flow.setEnabled(id,'test-owner-a',true);
+ const forked=await flow.fork(id,'test-owner-a',{name:'Sandbox fork'});
+ assert.equal(forked.status,201);
+ assert.notEqual(forked.automation.id,id);
+ assert.equal(forked.automation.enabled,false);
+ assert.equal(forked.automation.next_run_at,null);
+ assert.equal(forked.automation.name,'Sandbox fork');
+ assert.deepEqual(forked.automation.definition,simple);
+ assert.equal((await db.get('SELECT enabled FROM flow_automations WHERE id=?',[id])).enabled,true);
+ assert.equal((await versions.list('test-owner-a',forked.automation.id)).versions.length,1);
+ assert.equal((await flow.fork(id,'test-owner-b',{})).status,404);
+ assert.equal((await flow.fork(id,'test-owner-a',{version_id:'missing'})).status,404);
+ assert.equal((await flow.fork(id,'test-owner-a',{enabled:true})).status,400);
+ assert.equal((await flow.fork(id,'test-owner-a',{
+  expected_fingerprint:'0'.repeat(64)})).status,409);
  await flow.setEnabled(id,'test-owner-a',true);
  const noop=await flow.update(id,'test-owner-a',{
   name:'Version regression',definition:simple,trigger_kind:'manual'
@@ -58,6 +75,12 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal((await flow.restoreVersion(id,'test-owner-a',savedId,
   afterRecovery.current_fingerprint)).already_current,true);
  assert.equal((await versions.list('test-owner-a',id)).versions.length,6);
+ const historyFork=await flow.fork(id,'test-owner-a',{
+  version_id:originalId,name:'Historical fork'});
+ assert.equal(historyFork.status,201);
+ assert.deepEqual(historyFork.automation.definition,simple);
+ assert.equal(historyFork.automation.enabled,false);
+ assert.equal(historyFork.source_version_id,originalId);
  assert.equal((await versions.setCheckpoint('test-owner-b',id,originalId,
   {pinned:true,label:'Private'})).status,404);
  assert.equal((await versions.setCheckpoint('test-owner-a',id,'missing',
@@ -89,9 +112,21 @@ module.exports=async function checkFlowVersions({flow}){
  assert.notEqual(renewed.webhook_secret,hook.webhook_secret);
  assert.equal(renewed.automation.trigger_kind,'webhook');
  assert.equal(renewed.automation.enabled,false);
+ const webhookFork=await flow.fork(hookId,'test-owner-a',{name:'Hook fork'});
+ assert.equal(webhookFork.status,201);
+ assert.equal(webhookFork.automation.trigger_kind,'webhook');
+ assert.equal(webhookFork.automation.enabled,false);
+ assert.match(webhookFork.webhook_secret,/^[a-f0-9]{64}$/);
+ assert.notEqual(webhookFork.webhook_secret,hook.webhook_secret);
+ assert.notEqual(webhookFork.webhook_secret,renewed.webhook_secret);
+ assert.equal('webhook_secret_hash' in webhookFork.automation,false);
+ const oldWebhookFork=await flow.fork(hookId,'test-owner-a',{
+  version_id:hookVersion,name:'Old hook fork'});
+ assert.equal(oldWebhookFork.status,201);
+ assert.match(oldWebhookFork.webhook_secret,/^[a-f0-9]{64}$/);
+ assert.notEqual(oldWebhookFork.webhook_secret,webhookFork.webhook_secret);
  // A workflow saved before the history feature existed must preserve its
  // currently published definition on its first post-upgrade edit.
- const db=require('../src/lib/db');
  const uuid=require('uuid').v4;
  const oldId=uuid();
  await db.run(`INSERT INTO flow_automations

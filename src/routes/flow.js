@@ -105,7 +105,9 @@ router.post('/:id/forks',async(req,res)=>{
   });
  }catch(err){
   if(err.status===413)return res.status(413).json({error:'Workflow snapshot exceeds 1 MB'});
-  return res.status(422).json({error:'Source workflow cannot be forked'});
+  const invalid=/^(Invalid trigger|Schedule interval|Workflow |Unknown node|Duplicate node|Invalid node|Trigger |Connection |Only conditions|A node|Non-condition)/.test(err.message||'');
+  return res.status(invalid?422:500).json({error:invalid?
+   'Published workflow is not valid for forking':'Unable to fork published workflow'});
  }
 });
 

@@ -67,6 +67,15 @@ const flow={
  safe:row=>({...row}),
  webhookMatches:()=>false,
  update:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
+ fork:async(id,userId,input)=>{
+  const row=flows.get(id);
+  if(!row||row.user_id!==userId)return {status:404,error:'Workflow not found'};
+  if(input?.version_id&&(input.version_id!==versionB||id!==flowB))
+   return {status:404,error:'Published version not found'};
+  if(input?.name&&input.name.length>120)return {status:400,error:'Bad fork name'};
+  return {status:201,automation:{...row,id:'synthetic-fork',enabled:false},
+   source_automation_id:id,source_version_id:input?.version_id||null};
+ },
  setEnabled:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
  restoreVersion:async(id,userId,versionId,expected)=>userId===B&&id===flowB&&versionId===versionB
   ?(expected===versionHash
@@ -176,6 +185,16 @@ async function main(){
   assert.equal((await call(checkpointPath,'test-a','PATCH',{pinned:true,label:'Private'})).status,404);
   assert.equal((await call(checkpointPath,'test-b','PATCH',{pinned:true,label:'Private'})).status,200);
   assert.equal((await call(checkpointPath,'test-b','PATCH',{invalid:true})).status,400);
+  const forkPath='/flow/'+flowB+'/forks';
+  assert.equal((await call(forkPath,null,'POST',{name:'Draft'})).status,401);
+  assert.equal((await call(forkPath,'test-a','POST',{name:'Intrusion'})).status,404);
+  assert.equal((await call(forkPath,'test-b','POST',{version_id:'invalid'})).status,404);
+  assert.equal((await call(forkPath,'test-b','POST',{name:'x'.repeat(121)})).status,400);
+  const forked=await call(forkPath,'test-b','POST',{name:'Sandbox',version_id:versionB});
+  assert.equal(forked.status,201);
+  assert.equal(forked.data.automation.enabled,false);
+  assert.equal(forked.data.source_automation_id,flowB);
+  assert.equal(forked.data.source_version_id,versionB);
   const restorePath='/flow/'+flowB+'/versions/'+versionB+'/restore';
   assert.equal((await call(restorePath,null,'POST',{expected_fingerprint:versionHash})).status,401);
   assert.equal((await call(restorePath,'test-a','POST',{expected_fingerprint:versionHash})).status,404);
