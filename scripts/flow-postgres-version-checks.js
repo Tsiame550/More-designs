@@ -143,5 +143,23 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal((await versions.list('test-owner-a',cappedFlow.automation.id)).current_fingerprint,
   versions.fingerprint(await require('../src/lib/db').get(
    'SELECT * FROM flow_automations WHERE id=?',[cappedFlow.automation.id])));
+ // Concurrent pinning must not allow more than 10 protected versions.
+ const quotaFlow=await flow.create('test-owner-a',{
+  name:'Checkpoint quota 0',definition:simple,trigger_kind:'manual'
+ });
+ for(let i=1;i<=10;i++){
+  await flow.update(quotaFlow.automation.id,'test-owner-a',{
+   name:'Checkpoint quota '+i,definition:simple,trigger_kind:'manual'
+  });
+ }
+ const quotaRows=(await versions.list('test-owner-a',quotaFlow.automation.id)).versions;
+ assert.equal(quotaRows.length,11);
+ const races=await Promise.all(quotaRows.map((row,i)=>
+  versions.setCheckpoint('test-owner-a',quotaFlow.automation.id,row.id,
+   {pinned:true,label:'Milestone '+i})));
+ assert.equal(races.filter(x=>x.status===200).length,10);
+ assert.equal(races.filter(x=>x.status===409).length,1);
+ assert.equal((await versions.list('test-owner-a',quotaFlow.automation.id))
+  .versions.filter(x=>x.pinned).length,10);
  console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');
 };

@@ -73,7 +73,7 @@ assert.deepEqual(versions.validateCheckpointInput({pinned:false}),
  {pinned:false,label:null});
 for(const input of [undefined,{},[],{pinned:'true'},{pinned:true},
  {pinned:true,label:' '},{pinned:true,label:'x'.repeat(61)},
- {pinned:true,label:'line\\nbreak'},{pinned:false,label:'extra'}])
+ {pinned:true,label:'line\nbreak'},{pinned:false,label:'extra'}])
  assert(versions.validateCheckpointInput(input).error);
 assert.equal(versions.fingerprint(a),versions.fingerprint({...a,
  enabled:false,next_run_at:null,webhook_secret_hash:'DIFFERENT'}));
