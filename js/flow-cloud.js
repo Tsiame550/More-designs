@@ -399,6 +399,10 @@
     const request=++usageRequest;
     const month=$('flowUsageMonth').value;
     $('flowUsageStatus').textContent='Loading account usage…';
+    $('flowUsageWorkflows').replaceChildren();$('flowUsageWarning').hidden=true;
+    $('flowUsageSources').replaceChildren();$('flowUsageDays').replaceChildren();
+    for(const field of ['flowUsageTotal','flowUsageLimit','flowUsageRemaining'])$(field).textContent='—';
+    $('flowUsageNote').textContent='';
     $('flowUsageRefresh').disabled=true;
     try{
       const response=await api('/flow/usage?month='+encodeURIComponent(month));
@@ -418,6 +422,15 @@
         .map(item=>({name:labels[item.source],count:item.count}));
       usageRows('flowUsageSources',sources);
       usageRows('flowUsageDays',(data.daily||[]).map(item=>({name:item.day,count:item.count})));
+      const workflows=(data.workflows||[]).map(item=>({name:item.name,count:item.count}));
+      if(data.other_workflow_runs>0)workflows.push({name:'Other workflows',count:data.other_workflow_runs});
+      usageRows('flowUsageWorkflows',workflows);
+      const warning=$('flowUsageWarning');
+      const limit=data.monthly_limit;
+      warning.hidden=!(limit>0&&data.total>=limit*0.8);
+      warning.textContent=warning.hidden?'':data.remaining===0?
+        'Monthly allowance reached. New runs will be rejected until the allowance resets.':
+        'Approaching the monthly allowance: '+usageCount(data.remaining)+' runs remain.';
       $('flowUsageNote').textContent=String(data.note||'');
       $('flowUsageStatus').textContent='Showing '+data.month+' usage in UTC. Counts are not charges.';
     }catch(error){
@@ -430,6 +443,7 @@
     $('flowUsageTotal').textContent='—';$('flowUsageLimit').textContent='—';
     $('flowUsageRemaining').textContent='—';
     $('flowUsageSources').replaceChildren();$('flowUsageDays').replaceChildren();
+    $('flowUsageWorkflows').replaceChildren();$('flowUsageWarning').hidden=true;
     usageDialog.showModal();
     refreshUsage();
   });
@@ -455,6 +469,7 @@
     $('flowCheckpointUnpin').disabled=true;
     $('flowVersionsChanges').replaceChildren();
     $('flowVersionsSelected').textContent='Select a version';
+    $('flowVersionsImpact').textContent='Select a version to preview restore impact.';
   }
   function versionMetric(name,value){
     const dt=document.createElement('dt'),dd=document.createElement('dd');
@@ -476,6 +491,13 @@
       const diff=window.MoreFlowVersionDiff.compare(current,item);
       $('flowVersionsSelected').textContent='Saved '+displayDate(data.version.created_at);
       $('flowVersionsChanges').replaceChildren();
+      $('flowVersionsImpact').textContent=diff.unchanged?
+        'This snapshot matches the current published workflow.':diff.executionChanged?
+        'Restore changes workflow behavior. Review the details, then test before enabling.':
+        'Only presentation or the workflow name changes. Action settings and routing match.';
+      versionMetric('Workflow settings changed',diff.definitionSettingsChanged?'Yes':'No');
+      versionMetric('Behavior changes',String(diff.behaviorChanges));
+      versionMetric('Presentation-only steps',String(diff.presentationOnly));
       versionMetric('Reason',String(data.version.reason).replaceAll('_',' '));
       versionMetric('Nodes',diff.currentNodes+' current → '+diff.targetNodes+' historical');
       versionMetric('Added by restore',String(diff.added));

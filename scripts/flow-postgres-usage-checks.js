@@ -87,6 +87,16 @@ module.exports=async function checkUsage({db,flow}){
   assert.equal((await usage.summary('test-owner-b',month)).total,
    Number((await db.get('SELECT admitted FROM flow_usage_monthly WHERE user_id=? AND month=?',
     ['test-owner-b',month])).admitted));
+  const ownerBreakdown=await usage.summary('test-owner-a',month);
+  assert.equal(ownerBreakdown.workflows.find(item=>item.automation_id===hook.automation.id).count,1);
+  assert(!ownerBreakdown.workflows.some(item=>item.automation_id===separate.automation.id));
+  await db.run('DELETE FROM flow_automations WHERE id=?',[hook.automation.id]);
+  const afterDeletion=await usage.summary('test-owner-a',month);
+  const deleted=afterDeletion.workflows.find(item=>item.automation_id===hook.automation.id);
+  assert.equal(deleted.deleted,true);
+  assert.equal(deleted.name,'Deleted workflow');
+  assert.equal(deleted.count,1);
+  assert.equal(afterDeletion.total,ownerBreakdown.total);
   const invalidMonth='not-a-month';
   await assert.rejects(()=>usage.summary('test-owner-a',invalidMonth),
    error=>error.status===400);

@@ -1681,6 +1681,12 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
       <dt>Configured monthly run allowance</dt><dd id="flowUsageLimit">—</dd>
       <dt>Runs remaining under allowance</dt><dd id="flowUsageRemaining">—</dd>
     </dl>
+    <p id="flowUsageWarning" role="status" hidden></p>
+    <details><summary>Usage by workflow</summary>
+      <table><thead><tr><th>Workflow</th><th>Queued runs</th></tr></thead>
+      <tbody id="flowUsageWorkflows"></tbody></table>
+      <p>Shows the 50 busiest workflows using their current names. Deleted workflows remain counted.</p>
+    </details>
     <div class="flow-usage-cols">
       <section><h3>Run sources</h3>
         <table><thead><tr><th>Source</th><th>Queued runs</th></tr></thead>
@@ -1706,7 +1712,8 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
     <section class="flow-versions-detail" aria-label="Selected version details">
       <h3 id="flowVersionsSelected">Select a version</h3>
       <p>Only published saves appear here. Unsaved local drafts are never stored in version history.</p>
-      <dl id="flowVersionsChanges"></dl>
+      <p id="flowVersionsImpact" role="status">Select a version to preview restore impact.</p>
+      <details><summary>Detailed changes</summary><dl id="flowVersionsChanges"></dl></details>
       <div class="flow-checkpoint-tools">
         <label for="flowCheckpointName">Checkpoint name · up to 10 per workflow</label>
         <input id="flowCheckpointName" type="text" maxlength="60" placeholder="Before launch" disabled autocomplete="off">

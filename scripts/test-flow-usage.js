@@ -17,6 +17,9 @@ const db={
  },
  async all(sql,params){
   queries.push({sql,params});
+  if(sql.includes('GROUP BY e.automation_id'))
+   return [{automation_id:'flow-a',name:'Example workflow',count:3},
+    {automation_id:'deleted-flow',name:null,count:1}];
   if(sql.includes('GROUP BY source'))
    return [{source:'manual',count:3},{source:'webhook',count:1},{source:'retry',count:1}];
   if(sql.includes('GROUP BY event_day'))
@@ -111,6 +114,14 @@ async function main(){
   assert.equal(report.measure,'cloud_runs_queued');
   assert.equal(report.sources.length,3);
   assert.equal(report.daily[0].day,'2026-11-11');
+  assert.equal(report.workflows[0].count,3);
+  assert.equal(report.workflows[1].deleted,true);
+  assert.equal(report.workflows[1].name,'Deleted workflow');
+  assert.equal(report.other_workflow_runs,1);
+  const workflowQuery=queries.find(q=>q.sql.includes('GROUP BY e.automation_id'));
+  assert.deepEqual(workflowQuery.params,['owner-a','2026-11']);
+  assert.match(workflowQuery.sql,/a.user_id=e.user_id/);
+  assert.match(workflowQuery.sql,/LIMIT 50/);
   process.env.MORE_FLOW_MONTHLY_RUN_LIMIT='8';
   const limited=await usage.summary('owner-a','2026-11',now);
   assert.equal(limited.remaining,3);

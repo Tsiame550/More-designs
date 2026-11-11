@@ -147,3 +147,19 @@ Do not silently requeue or re-execute historical jobs.
 
 Do not treat the File Studio's `/files/:id/versions` feature as equivalent:
 it stores canvas files and has a different permission/storage model.
+
+## Restore impact preview
+
+Selecting a published snapshot now shows a short impact summary before the
+collapsed detailed counts. It distinguishes an identical workflow, presentation
+or name changes, and changes to execution. Step coordinates and labels are the
+only node fields treated as presentation; unknown fields are conservatively
+reported as behavior changes. Top-level definition settings also count as
+behavior changes. This is a structural comparison, not a guarantee that a
+restored workflow will run successfully.
+
+Detailed counts remain available under **Detailed changes**, including behavior
+changes and presentation-only steps. Previews still return counts and booleans
+only: no node IDs, labels, config values or credentials. Restore remains an
+explicit action and continues to pause the automation. Run
+`npm run test:flow-insights-browser` for the synthetic browser checks.

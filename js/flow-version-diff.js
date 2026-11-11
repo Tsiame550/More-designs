@@ -23,6 +23,12 @@
   const common=[...old.keys()].filter(id=>now.has(id));
   const modified=common.filter(id=>!same(now.get(id),old.get(id)));
   // Report privacy-preserving categories of change, never the underlying values.
+  // Treat only known presentation fields as cosmetic. Unknown node fields
+  // remain meaningful so new engine options cannot be mislabeled as layout.
+  const behavior=node=>Object.fromEntries(Object.entries(node).filter(
+   ([key])=>!['x','y','label'].includes(key)));
+  const behaviorChanges=common.filter(id=>!same(behavior(now.get(id)),behavior(old.get(id)))).length;
+  const presentationOnly=modified.filter(id=>same(behavior(now.get(id)),behavior(old.get(id)))).length;
   const nodeLabelsChanged=common.filter(id=>
    !same(now.get(id).label??null,old.get(id).label??null)).length;
   const nodeTypesChanged=common.filter(id=>now.get(id).type!==old.get(id).type).length;
@@ -52,7 +58,15 @@
    {minutes:current?.schedule_minutes??null,rule:current?.schedule_rule??null},
    {minutes:history?.schedule_minutes??null,rule:history?.schedule_rule??null});
   const renamed=current?.name!==history?.name;
-  return {added:added.length,removed:removed.length,modified:modified.length,
+  const definitionSettings=value=>Object.fromEntries(Object.entries(value).filter(
+   ([key])=>!['nodes','edges','name'].includes(key)));
+  const definitionSettingsChanged=!same(definitionSettings(a),definitionSettings(b));
+  const executionChanged=Boolean(definitionSettingsChanged||added.length||removed.length||behaviorChanges||
+   connectionsAdded||connectionsRemoved||triggerChanged||scheduleChanged);
+  const unchanged=same(a,b)&&!modified.length&&!added.length&&!removed.length&&
+   !connectionsAdded&&!connectionsRemoved&&!triggerChanged&&!scheduleChanged&&!renamed;
+  return {executionChanged,unchanged,behaviorChanges,presentationOnly,definitionSettingsChanged,
+   added:added.length,removed:removed.length,modified:modified.length,
    nodeLabelsChanged,nodeTypesChanged,nodeSettingsChanged,
    edgeDelta,connectionsAdded,connectionsRemoved,connectionsRewired,branchLabelsChanged,
    triggerChanged,scheduleChanged,renamed,

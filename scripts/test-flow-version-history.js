@@ -57,6 +57,22 @@ assert.equal(summary.renamed,true);
 assert.equal(summary.targetNodes,2);
 assert(!JSON.stringify(summary).includes('PRIVATE_A'));
 assert(!JSON.stringify(summary).includes('PRIVATE_B'));
+assert.equal(summary.executionChanged,true);
+assert.equal(summary.unchanged,false);
+const repositioned=JSON.parse(JSON.stringify(first));
+repositioned.definition.nodes[1].x=500;
+repositioned.definition.nodes[1].label='Private label';
+const cosmetic=diff.compare(first,repositioned);
+assert.equal(cosmetic.executionChanged,false);
+assert.equal(cosmetic.presentationOnly,1);
+assert.equal(cosmetic.behaviorChanges,0);
+assert.equal(cosmetic.unchanged,false);
+assert.equal(diff.compare(first,first).unchanged,true);
+const futureOption=JSON.parse(JSON.stringify(first));
+futureOption.definition.nodes[1].futureEngineOption=true;
+assert.equal(diff.compare(first,futureOption).executionChanged,true,
+ 'Unknown engine fields must not be called cosmetic');
+assert(!JSON.stringify(cosmetic).includes('Private label'));
 const a={id:'synthetic',user_id:'synthetic-owner',
  name:first.name,definition:first.definition,trigger_kind:first.trigger_kind,
  enabled:true,webhook_secret_hash:'DO_NOT_SAVE_THIS',next_run_at:'2026-01-01'};

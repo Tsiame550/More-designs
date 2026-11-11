@@ -125,3 +125,24 @@ regressions, browser acceptance and production rollout **are pending**.
 Note: **Testing Lab simulations are not cloud jobs** and therefore never
 consume a monthly run allowance. Version history operations also do not
 consume cloud-run allowance.
+
+## Workflow breakdown and allowance warnings
+
+The account usage summary includes `workflows`: the busiest 50 workflow IDs,
+current owner-visible names, queued-run counts and a `deleted` flag. Ordering is
+by count descending, then ID for stable ties. `other_workflow_runs` reports the
+remaining queued-run count; `workflow_breakdown_limit` is 50. Grouping uses only
+the signed-in owner's metering events and joins names on both workflow ID and
+owner. Deleted workflow events remain counted under “Deleted workflow”; no job
+payloads or outputs are read. Names reflect current names, not historical names.
+
+The UI places the breakdown in a text dropdown and displays an allowance
+warning at 80% usage, or a reached-limit message when no runs remain. Warnings
+apply only to an explicitly configured current-month limit. Historical months
+still make no claim about historical allowance settings. The UI clears the
+previous month's results while loading and on failed refreshes.
+
+Verified with isolated usage tests, disposable PostgreSQL deletion/owner checks,
+and `npm run test:flow-insights-browser` covering escaped names, private version
+previews, current/historical month warnings and error cleanup. These checks do
+not constitute a live-provider or production acceptance test.

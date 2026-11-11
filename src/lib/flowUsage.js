@@ -103,6 +103,15 @@ async function summary(userId,rawMonth,now=new Date()){
     COUNT(*)::int AS count FROM flow_usage_events
   WHERE user_id=? AND month=?
   GROUP BY event_day ORDER BY day ASC`,[userId,month]);
+ // Names come only from a currently owned workflow. Retained events still
+ // account for deleted workflows without exposing another owner's names.
+ const workflows=await db.all(`
+  SELECT e.automation_id,a.name,COUNT(*)::int AS count
+  FROM flow_usage_events e LEFT JOIN flow_automations a
+   ON a.id=e.automation_id AND a.user_id=e.user_id
+  WHERE e.user_id=? AND e.month=?
+  GROUP BY e.automation_id,a.name ORDER BY count DESC,e.automation_id ASC LIMIT 50`,
+  [userId,month]);
  const total=Number(monthly?.admitted||0);
  const limit=month===monthOf(now)?configuredLimit():null;
  return {month,timezone:'UTC',measure:'cloud_runs_queued',total,
@@ -111,6 +120,10 @@ async function summary(userId,rawMonth,now=new Date()){
   quota_enforced:limit!==null,
   sources:sources.map(row=>({source:row.source,count:Number(row.count)})),
   daily:days.map(row=>({day:row.day,count:Number(row.count)})),
+  workflows:workflows.map(row=>({automation_id:row.automation_id,
+   name:row.name??'Deleted workflow',deleted:row.name==null,count:Number(row.count)})),
+  workflow_breakdown_limit:50,
+  other_workflow_runs:Math.max(0,total-workflows.reduce((sum,row)=>sum+Number(row.count),0)),
   note:'Counts newly queued cloud workflow runs, including retries and failures. Duplicate webhook deliveries do not create another run. Metering starts when this feature is installed; older jobs are not retroactively counted.'};
 }
 module.exports={init,record,summary,configuredLimit,monthOf,monthArg,SOURCES};
