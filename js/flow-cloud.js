@@ -248,6 +248,7 @@
     return response.automations;
   }
   async function load(item) {
+    if ($('flowVersionsDialog').open) $('flowVersionsDialog').close();
     contextVersion++;
     current = item;
     remember(selectionKey,item.id);remember(unsavedKey,'');
@@ -300,7 +301,7 @@
   }
   async function selectPublishedVersion(versionId){
     if(!current||!versionList)return;
-    const id=current.id,request=++versionRequest,ctx=contextVersion;
+    const id=current.id,ctx=contextVersion;
     resetVersionSelection();
     // resetVersionSelection increments the counter, so capture anew.
     const active=versionRequest;
