@@ -374,6 +374,28 @@ input[type=file]{display:none}
 .flow-versions-note{border-top:1px solid #e7eaed;margin:14px 0 10px;padding-top:12px;color:#8a6940!important}
 #flowVersionsStatus{margin-top:12px;min-height:20px}
 @media(max-width:680px){.flow-versions-body{grid-template-columns:1fr;height:min(670px,72vh)}.flow-versions-list{max-height:230px;border-right:0;border-bottom:1px solid #eee}}
+/* Account-wide Flow usage: operational figures without billing claims. */
+.flow-usage-dialog{width:min(690px,94vw);max-height:87vh;overflow:auto;padding:0;border:1px solid #dfe4e7;border-radius:8px;color:#28343d;background:#fff;box-shadow:0 20px 55px #1e2b3426}
+.flow-usage-dialog::backdrop{background:#1b27357d}
+.flow-usage-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;border-bottom:1px solid #e8edf0;padding:20px 24px}
+.flow-usage-head h2{font-size:18px;margin:4px 0}
+.flow-usage-head p{font-size:11px;color:#687984;margin:0;line-height:1.65}
+.flow-usage-body{padding:18px 24px 24px}
+.flow-usage-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.flow-usage-controls label{font-size:11px;color:#52616b}
+.flow-usage-controls select{border:1px solid #dbe1e4;border-radius:5px;padding:7px;font-size:11px;background:#fff}
+.flow-usage-values{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 0;border-top:1px solid #ecf0f1;border-bottom:1px solid #ecf0f1;font-size:11px}
+.flow-usage-values dt{color:#6a7982}
+.flow-usage-values dd{margin:0;font-weight:650;text-align:right}
+.flow-usage-cols{display:grid;grid-template-columns:1fr 1fr;gap:25px;margin-top:21px}
+.flow-usage-cols h3{font-size:12px;margin:0 0 8px}
+.flow-usage-cols table{width:100%;border-collapse:collapse;font-size:11px}
+.flow-usage-cols th{text-align:left;color:#7a8993;font-weight:650;border-bottom:1px solid #edf0f1;padding:8px 0}
+.flow-usage-cols td{border-bottom:1px solid #f0f2f3;padding:9px 0}
+.flow-usage-cols td:last-child,.flow-usage-cols th:last-child{text-align:right}
+.flow-usage-note{font-size:10.5px;color:#73818b;line-height:1.75;margin:16px 0 0}
+#flowUsageStatus{font-size:11px;color:#576a72;min-height:16px}
+@media(max-width:590px){.flow-usage-cols{grid-template-columns:1fr}.flow-usage-head{padding:16px}.flow-usage-body{padding:15px}}
 </style>
 </head>
 <body>
@@ -468,7 +490,7 @@ input[type=file]{display:none}
 </div></div>
 <p class="muted" id="nextScheduledRun" aria-live="polite"></p>
 <div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
-<div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button></div>
+<div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
 <div id="webhookOptions" hidden>
 <label for="webhookUrl">Webhook URL · shown once at creation</label>
@@ -1615,6 +1637,38 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 });
 })();
 </script>
+<dialog id="flowUsageDialog" class="flow-usage-dialog" aria-labelledby="flowUsageTitle">
+  <div class="flow-usage-head">
+    <div><div class="flow-versions-kicker">MORE FLOW / ACCOUNT</div>
+      <h2 id="flowUsageTitle">Cloud-run usage</h2>
+      <p>Account-wide usage for newly queued runs. This is not a payment statement.</p></div>
+    <button class="btn" id="flowUsageClose" type="button">Close</button>
+  </div>
+  <div class="flow-usage-body">
+    <div class="flow-usage-controls">
+      <label for="flowUsageMonth">UTC month</label>
+      <select id="flowUsageMonth" aria-label="Select usage month"></select>
+      <button class="btn" id="flowUsageRefresh" type="button">Refresh</button>
+    </div>
+    <p id="flowUsageStatus" role="status">Loading usage…</p>
+    <dl class="flow-usage-values">
+      <dt>New cloud runs queued</dt><dd id="flowUsageTotal">—</dd>
+      <dt>Configured monthly run allowance</dt><dd id="flowUsageLimit">—</dd>
+      <dt>Runs remaining under allowance</dt><dd id="flowUsageRemaining">—</dd>
+    </dl>
+    <div class="flow-usage-cols">
+      <section><h3>Run sources</h3>
+        <table><thead><tr><th>Source</th><th>Queued runs</th></tr></thead>
+          <tbody id="flowUsageSources"></tbody></table>
+      </section>
+      <section><h3>Daily run activity (UTC)</h3>
+        <table><thead><tr><th>Date</th><th>Queued runs</th></tr></thead>
+          <tbody id="flowUsageDays"></tbody></table>
+      </section>
+    </div>
+    <p class="flow-usage-note" id="flowUsageNote">Metering starts when this feature is installed. Older runs aren't included. No payment is collected here.</p>
+  </div>
+</dialog>
 <dialog id="flowVersionsDialog" class="flow-versions-dialog" aria-labelledby="flowVersionsTitle">
   <div class="flow-versions-head">
     <div><div class="flow-versions-kicker">MORE FLOW / PUBLISHED VERSIONS</div>
