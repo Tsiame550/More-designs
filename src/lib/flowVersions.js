@@ -29,6 +29,7 @@ async function init(){
  await db.exec(`
  CREATE TABLE IF NOT EXISTS flow_automation_versions (
    id TEXT PRIMARY KEY,
+   seq BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
    automation_id TEXT NOT NULL REFERENCES flow_automations(id) ON DELETE CASCADE,
    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
    snapshot JSONB NOT NULL,
@@ -38,7 +39,7 @@ async function init(){
    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
  );
  CREATE INDEX IF NOT EXISTS idx_flow_versions_owner
-   ON flow_automation_versions(automation_id,user_id,created_at DESC,id DESC);
+   ON flow_automation_versions(automation_id,user_id,seq DESC);
  `);
 }
 // Called INSIDE the workflow row's transaction/lock. A snapshot and the
@@ -52,7 +53,7 @@ async function record(tx,row,reason,{force=false,sourceVersionId=null}={}){
   const latest=await tx.get(`
    SELECT fingerprint FROM flow_automation_versions
    WHERE automation_id=? AND user_id=?
-   ORDER BY created_at DESC,id DESC LIMIT 1`,[row.id,row.user_id]);
+   ORDER BY seq DESC LIMIT 1`,[row.id,row.user_id]);
   if(latest?.fingerprint===hash)return null;
  }
  const id=uuid();
@@ -65,7 +66,7 @@ async function record(tx,row,reason,{force=false,sourceVersionId=null}={}){
   WHERE automation_id=? AND user_id=? AND id NOT IN (
     SELECT id FROM flow_automation_versions
     WHERE automation_id=? AND user_id=?
-    ORDER BY created_at DESC,id DESC LIMIT ?)`,
+    ORDER BY seq DESC LIMIT ?)`,
   [row.id,row.user_id,row.id,row.user_id,RETAIN]);
  return id;
 }
@@ -77,7 +78,7 @@ async function list(userId,automationId){
  SELECT id,automation_id,reason,fingerprint,created_at,source_version_id
  FROM flow_automation_versions
  WHERE automation_id=? AND user_id=?
- ORDER BY created_at DESC,id DESC LIMIT ?`,
+ ORDER BY seq DESC LIMIT ?`,
  [automationId,userId,RETAIN]);
  return {current_fingerprint:fingerprint(owned),
   versions:versions.map(row=>sanitizeVersion(row))};
