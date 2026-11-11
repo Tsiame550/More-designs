@@ -459,6 +459,42 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).imageMask,'circle');
     await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
     console.log('Precision selections: Shift squares/circles, Alt center drawing, non-square image coordinates, edge constraints, measurements and undo passed');
+    await page.locator('#prop-img-selection').click();
+    await maskDialog.locator('.creative-selection-edges summary').click();
+    assert.equal(await maskDialog.locator('[data-mask-last-feather]').isDisabled(),true,'there is no last selection before drawing');
+    await maskDialog.locator('[data-mask-next-feather]').fill('6');
+    assert.equal(await maskDialog.locator('[data-mask-undo]').isDisabled(),true,'next-selection settings do not change existing artwork');
+    await maskDialog.locator('[data-mask-action]').selectOption('keep');await maskDialog.locator('[data-mask-tool]').selectOption('rectangle');
+    const edgeOverlay=page.locator('#page-stage .creative-mask-overlay');
+    const drawEdgeArea=async (x,y,xx,yy)=>{
+      const positions=await edgeOverlay.evaluate((node,p)=>p.map(([x,y])=>{
+        const v=new DOMPoint(x*1000,y*1000).matrixTransform(node.getScreenCTM());return {x:v.x,y:v.y};
+      }),[[x,y],[xx,yy]]);
+      await page.mouse.move(positions[0].x,positions[0].y);await page.mouse.down();
+      await page.mouse.move(positions[1].x,positions[1].y,{steps:3});await page.mouse.up();
+    };
+    await drawEdgeArea(.15,.2,.85,.8);
+    assert.equal(await maskDialog.locator('[data-mask-last-feather]').inputValue(),'6');
+    await maskDialog.locator('[data-mask-next-feather]').fill('0');
+    assert.equal(await maskDialog.locator('[data-mask-last-feather]').inputValue(),'6','changing the next-selection setting preserves the previous edge');
+    await maskDialog.locator('[data-mask-action]').selectOption('hide');await drawEdgeArea(.4,.35,.6,.65);
+    assert.equal(await maskDialog.locator('[data-mask-last-feather]').inputValue(),'0');
+    await maskDialog.locator('[data-mask-last-feather]').fill('3');
+    await maskDialog.locator('[data-mask-undo]').click();assert.equal(await maskDialog.locator('[data-mask-last-feather]').inputValue(),'0');
+    await maskDialog.locator('[data-mask-redo]').click();assert.equal(await maskDialog.locator('[data-mask-last-feather]').inputValue(),'3');
+    await maskDialog.locator('[data-mask-undo]').click();
+    await maskDialog.locator('[data-mask-apply]').click();await waitSaved();
+    const independentEdges=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask;
+    assert.deepEqual(independentEdges.strokes.map(stroke=>stroke.softness),[6,0],'soft and crisp selections coexist without changing each other');
+    assert.equal(independentEdges.feather,0,'individual softness does not change overall feather');
+    await page.locator('#prop-img-selection').click();await maskDialog.locator('.creative-selection-edges summary').click();
+    assert.equal(await maskDialog.locator('[data-mask-last-feather]').inputValue(),'0','last-selection controls read the saved mask');
+    await maskDialog.locator('[data-mask-last-feather]').fill('4');await maskDialog.locator('[data-close]').click();
+    assert.deepEqual(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,independentEdges,'cancel preserves saved per-selection edge settings');
+    await page.locator('#btn-undo').click();await waitSaved();
+    assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined);
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    console.log('Independent selection edges: new-area softness, crisp neighboring selections, last-area refinement, immutable history, saved settings, cancel and undo passed');
     if(process.env.STUDIO_SELECTION_ONLY){assert.deepEqual(errors,[]);return;}
     await page.locator('[data-edit-mask]').click();maskDialog=page.getByRole('region',{name:'Edit layer mask'});
     await maskDialog.locator('[data-mask-hidden]').click();

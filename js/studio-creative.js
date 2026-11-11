@@ -30,7 +30,7 @@
       const targetDoc = app.document(), targetPage = app.page();
       const original = JSON.stringify(b.layerMask || null), signature=JSON.stringify(b);
       let mask = b.layerMask ? JSON.parse(original) : { width:b.width, height:b.height, strokes:[], feather:0, baseHidden:false };
-      let pending = [], pendingRedo = [], active = null, paintFrame = 0, gestureBefore = null;
+      let pending = [], pendingRedo = [], active = null, paintFrame = 0, gestureBefore = null, pendingSoftness = 0;
       const undoStates = [], redoStates = [];
       let historyGroup = null, refining = false, brushPosition = null, alternateBrush = false;
       // Completed strokes and subject alpha maps are immutable; share them between bounded snapshots.
@@ -62,8 +62,15 @@
       }
       if(mask.subject) mask.revision=(mask.revision||0)+1;
       const valid = /** Compute valid. */ () => app.document() === targetDoc && app.page() === targetPage && available(b) && JSON.stringify(b) === signature;
-      const el = inlineMaskControls('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Trace an area with the lasso, or place polygon points and press Enter. Use Keep selected area for a cutout, then Hide or Reveal to refine it. Brush shortcuts: [ and ] resize, X swaps Hide / Reveal, Alt temporarily reverses the brush. For rectangles and ellipses, hold Shift for equal sides or Alt to draw from the center.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="lasso">Freehand lasso</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option><option value="keep">Keep selected area</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo edit</button><button data-mask-redo>Redo edit</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
+      const el = inlineMaskControls('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Trace an area with the lasso, or place polygon points and press Enter. Use Keep selected area for a cutout, then Hide or Reveal to refine it. Brush shortcuts: [ and ] resize, X swaps Hide / Reveal, Alt temporarily reverses the brush. For rectangles and ellipses, hold Shift for equal sides or Alt to draw from the center.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="lasso">Freehand lasso</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option><option value="keep">Keep selected area</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Overall feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo edit</button><button data-mask-redo>Redo edit</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
       el.classList.add('creative-mask-dialog');
+      el.querySelector('.creative-mask-stage').insertAdjacentHTML('beforebegin','<details class="creative-selection-edges"><summary>Selection edges</summary><label class="field">Next selection feather<input data-mask-next-feather type="number" min="0" max="100" value="0"></label><label class="field">Last selection feather<input data-mask-last-feather type="number" min="0" max="100" value="0" disabled></label><p class="panel-note">Set softness before drawing, or refine the latest closed selection. Other selections and brushes stay unchanged. Overall feather affects the entire mask.</p></details>');
+      const nextFeather=()=>C.num(el.querySelector('[data-mask-next-feather]').value,0,100);
+      function lastSelectionIndex() {
+        for(let i=mask.strokes.length-1;i>=0;i--)if(mask.strokes[i].polygon)return i;
+        return -1;
+      }
+
       if(mask.subject){
         el.querySelector('.creative-mask-stage').insertAdjacentHTML('beforebegin','<details class="creative-edge-controls"><summary>Refine subject edges</summary><div class="creative-mask-toolbar"><label class="field">Edge radius<input data-edge-radius type="number" min="1" max="16" value="'+(mask.subject.radius||4)+'"></label><label class="field">Shrink / expand<input data-edge-shift type="range" min="-30" max="30" value="'+(mask.subject.shift||0)+'"></label><label class="field">Edge contrast<input data-edge-contrast type="number" min="0" max="100" value="'+(mask.subject.contrast||0)+'"></label><button data-edge-refine>Refine edges</button></div><p class="panel-note">Aligns soft alpha edges to photo detail. Use Hide / Reveal brushes to correct hair and fabric against the checkerboard.</p></details>');
         el.querySelector('[data-edge-refine]').onclick = async () => {
@@ -120,6 +127,11 @@
         el.querySelector('[data-mask-tool] option[value=brush]').disabled=el.querySelector('[data-mask-action]').value==='keep';
         ['size','hardness','opacity'].forEach(key => { el.querySelector('[data-mask-'+key+']').closest('label').hidden = tool !== 'brush'; });
         el.querySelector('[data-mask-finish]').hidden = tool !== 'polygon';
+        const lastSelection=lastSelectionIndex(), edgeInput=el.querySelector('[data-mask-last-feather]');
+        edgeInput.disabled=!!active || refining || lastSelection<0;
+        edgeInput.value=lastSelection<0?0:(mask.strokes[lastSelection].softness||0);
+        el.querySelector('[data-mask-next-feather]').disabled=!!active || refining;
+
         mask.revision=(mask.revision||0)+1;
         const url = C.maskUrl(Object.assign({},b,{ layerMask:mask, maskDisabled:false, textMask:null }));
         const maskView=el.querySelector('[data-mask-view]').value==='mask',originalView=el.querySelector('[data-mask-original]').checked;
@@ -194,12 +206,12 @@
         if(e.button!==0||active||refining)return;
         overlay.focus({preventScroll:true});
         brushPosition=point(e); alternateBrush=e.altKey;
-        if (el.querySelector('[data-mask-tool]').value === 'polygon') { if (pending.length < 4000) pending.push(point(e)); pendingRedo=[]; paint(); return; }
+        if (el.querySelector('[data-mask-tool]').value === 'polygon') { if(!pending.length)pendingSoftness=nextFeather(); if (pending.length < 4000) pending.push(point(e)); pendingRedo=[]; paint(); return; }
         if (mask.strokes.length >= 1000 && el.querySelector('[data-mask-action]').value!=='keep') return;
         const tool=el.querySelector('[data-mask-tool]').value;
         if(tool==='brush' && el.querySelector('[data-mask-action]').value==='keep')return;
-        if(tool==='lasso'){active={lasso:true,points:[point(e)],reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
-        if(tool==='rectangle'||tool==='ellipse'){active={selection:tool,start:point(e),end:point(e),constrain:e.shiftKey,fromCenter:e.altKey,reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
+        if(tool==='lasso'){active={lasso:true,points:[point(e)],softness:nextFeather(),reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
+        if(tool==='rectangle'||tool==='ellipse'){active={selection:tool,start:point(e),end:point(e),constrain:e.shiftKey,fromCenter:e.altKey,softness:nextFeather(),reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
         gestureBefore = snapshot();
         active = { points:[point(e)], size:Number(el.querySelector('[data-mask-size]').value), opacity:Number(el.querySelector('[data-mask-opacity]').value)/100, softness:(1-Number(el.querySelector('[data-mask-hardness]').value)/100)*Number(el.querySelector('[data-mask-size]').value)*.25, reveal:reveal()!==!!e.altKey };
         mask.strokes.push(active); overlay.setPointerCapture(e.pointerId); paint();
@@ -212,7 +224,7 @@
         if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;paint();});
       };
       /** Close a freehand outline only when it encloses an area; clicks never erase pixels. */
-      function finishLasso(points, revealArea, action=el.querySelector('[data-mask-action]').value) {
+      function finishLasso(points, revealArea, action=el.querySelector('[data-mask-action]').value, softness=nextFeather()) {
         if (points.length < 3) return;
         const origin = points[0];
         const area = points.reduce((largest, p, i) => {
@@ -223,18 +235,18 @@
         remember();
         if(action==='keep') {
           // Replace visibility, not image pixels. One history step restores every previous mask setting.
-          mask=Object.assign({},mask,{baseHidden:true,inverted:false,subject:null,density:1,fade:'',strokes:[{polygon:true,points,reveal:true}]});
+          mask=Object.assign({},mask,{baseHidden:true,inverted:false,subject:null,density:1,fade:'',strokes:[{polygon:true,points,reveal:true,softness}]});
           syncMaskControls();
-        } else mask.strokes.push({polygon:true, points, reveal:revealArea});
+        } else mask.strokes.push({polygon:true, points, reveal:revealArea,softness});
       }
       overlay.onpointerup = e => {
         if(active?.selection){active.end=point(e);active.constrain=e.shiftKey;active.fromCenter=e.altKey;}
         if (active?.lasso) {
           if (active.points.length < 4000) active.points.push(point(e));
-          finishLasso(active.points, active.reveal, active.action);
+          finishLasso(active.points, active.reveal, active.action, active.softness);
         } else if(active?.selection) {
           const bounds=selectionBounds(active);
-          if(Math.abs(bounds.right-bounds.x)>.002 && Math.abs(bounds.bottom-bounds.y)>.002)finishLasso(selectionPoints(active), active.reveal, active.action);
+          if(Math.abs(bounds.right-bounds.x)>.002 && Math.abs(bounds.bottom-bounds.y)>.002)finishLasso(selectionPoints(active), active.reveal, active.action, active.softness);
         }
         if(active && !active.selection && !active.lasso) remember(gestureBefore);
         gestureBefore=null;
@@ -256,7 +268,7 @@
       el.querySelector('[data-mask-finish]').onclick = () => {
         if (pending.length < 3) { el.querySelector('[data-mask-status]').textContent='Place at least three polygon points.'; return; }
         if(mask.strokes.length>=1000 && el.querySelector('[data-mask-action]').value!=='keep')return;
-        finishLasso(pending, reveal()); pending=[]; pendingRedo=[]; paint();
+        finishLasso(pending, reveal(), el.querySelector('[data-mask-action]').value, pendingSoftness); pending=[]; pendingRedo=[]; paint();
       };
       // Keep edit shortcuts local. Native text/number editing retains its own undo behavior.
       const editKeys = event => {
@@ -313,6 +325,14 @@
         else if (redoStates.length) { undoStates.push(snapshot()); mask=redoStates.pop(); historyGroup=null; syncMaskControls(); }
         paint();
       };
+      el.querySelector('[data-mask-last-feather]').oninput = event => {
+        const index=lastSelectionIndex(), value=C.num(event.target.value,0,100);
+        if(index<0 || (mask.strokes[index].softness||0)===value)return;
+        changeMask(()=>{
+          // History shares completed strokes: replace this stroke so older snapshots stay intact.
+          mask.strokes[index]=Object.assign({},mask.strokes[index],{softness:value});
+        },'selection-feather');
+      };
       el.querySelector('[data-mask-size]').oninput=updateBrushCursor;
       el.querySelector('[data-mask-feather]').oninput = e => changeMask(() => {mask.feather=C.num(e.target.value,0,100);}, 'feather');
       ['visible','hidden'].forEach(key => el.querySelector('[data-mask-'+key+']').onclick = () => changeMask(() => {
@@ -323,7 +343,7 @@
       el.querySelector('[data-mask-invert]').onclick = () => changeMask(() => {mask.inverted=!mask.inverted;});
       el.querySelector('[data-mask-density]').oninput = e => changeMask(() => {mask.density=C.num(e.target.value,0,100,100)/100;}, 'density');
       el.querySelector('[data-mask-fade]').onchange = e => changeMask(() => {mask.fade=e.target.value;});
-      ['feather','density'].forEach(key => {
+      ['feather','density','last-feather'].forEach(key => {
         const input=el.querySelector('[data-mask-'+key+']');
         input.addEventListener('change', () => {historyGroup=null;});
         input.addEventListener('blur', () => {historyGroup=null;});
