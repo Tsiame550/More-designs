@@ -73,6 +73,29 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(await row('headline').getAttribute('aria-selected'), 'true', 'clicking a name selects its layer');
     const waitRenameSaved=()=>page.waitForFunction(()=>document.getElementById('save-status')?.textContent==='Saved');
     const savedName=()=>savedDoc.pages[0].blocks.find(block=>block.id==='headline').layerName;
+    await waitRenameSaved();const beforeNavigation=JSON.stringify(savedDoc);
+    const focusedLayer=()=>page.evaluate(()=>document.activeElement?.closest('.layer-item')?.dataset.id);
+    const selectedLayerIds=()=>page.locator('#layer-list .layer-item[aria-selected="true"]').evaluateAll(rows=>rows.map(node=>node.dataset.id).sort());
+    await row('headline').focus();await page.keyboard.press('Home');assert.equal(await focusedLayer(),'deck');
+    await page.keyboard.press('End');assert.equal(await focusedLayer(),'headline');
+    await page.keyboard.press('Shift+Home');assert.deepEqual(await selectedLayerIds(),['deck','headline']);
+    await page.keyboard.press('Shift+End');assert.deepEqual(await selectedLayerIds(),['headline'],'Shift End shrinks from the same selection anchor');
+    await page.keyboard.press('Control+Shift+Home');assert.deepEqual(await selectedLayerIds(),['deck','headline']);
+    await row('headline').locator('.layer-label').click();await row('headline').focus();
+    await page.keyboard.press('c');assert.equal(await focusedLayer(),'deck','type ahead wraps to the next matching layer');
+    await page.keyboard.press('c');assert.equal(await focusedLayer(),'headline','repeated letters cycle matching names');
+    await page.keyboard.press('o');assert.equal(await focusedLayer(),'headline','a longer prefix keeps the current matching layer');
+    assert.deepEqual(await selectedLayerIds(),['headline'],'type ahead changes focus without changing the selection');
+    await page.locator('#sb-search').fill('Cover headline');await row('headline').focus();
+    await page.keyboard.press('Home');await page.keyboard.press('End');await page.keyboard.press('c');
+    assert.equal(await focusedLayer(),'headline','navigation only uses rows visible in the filtered tree');
+    await page.locator('#sb-search').fill('');
+    await row('headline').focus();await page.keyboard.press('Shift+Digit2');
+    assert.notEqual(await page.locator('#stage-wrap').evaluate(node=>node.style.margin),'','type ahead leaves the existing Zoom to selection shortcut available');
+    await page.locator('#btn-fit').click();
+    assert.equal(JSON.stringify(savedDoc),beforeNavigation,'navigation never modifies or saves the design');
+    console.log('Layer navigation: Home/End, range endpoints, additive selection, name prefixes, cycling, filtering and unchanged document passed');
+
     await row('headline').locator('.layer-label').dblclick();
     let nameInput=row('headline').getByRole('textbox',{name:'Layer name'});
     await nameInput.waitFor();assert.equal(await page.locator('dialog[open]').count(),0,'double click renames inside the row without a dialog');
@@ -88,7 +111,9 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await nameInput.press('Control+a');await nameInput.press('Backspace');
     assert.equal(await page.locator('#page-stage .block').count(),2,'Backspace edits the name instead of deleting the canvas layer');
     await nameInput.press('Control+z');assert.equal(await nameInput.count(),1,'native text undo stays in the inline editor');
-    await nameInput.fill('Cancelled name');await nameInput.press('Escape');
+    await nameInput.fill('Cancelled name');await nameInput.press('Home');await nameInput.press('End');
+    assert.equal(await nameInput.evaluate(node=>document.activeElement===node),true,'Home and End retain native inline name editing');
+    await nameInput.press('Escape');
     assert.equal(await row('headline').getByRole('textbox',{name:'Layer name'}).count(),0);
     assert.equal(JSON.stringify(savedDoc),beforeTyping,'typing and cancellation leave the saved document untouched');
     await row('headline').focus();await page.keyboard.press('F2');
@@ -160,6 +185,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await row(gid).locator('.layer-label').click();await row(gid).focus();
     await page.keyboard.press('ArrowLeft');assert.equal(await row('headline').count(),0);
     await row(gid).focus();await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Home');await page.keyboard.press('End');assert.equal(await focusedLayer(),gid,'collapsed descendants remain outside endpoint navigation');
     assert.deepEqual(await selectedRows(),[gid],'collapsed children are not added by keyboard range selection');
     await page.keyboard.press('ArrowRight');await row('headline').waitFor();
     await row(gid).locator('.layer-label').click();

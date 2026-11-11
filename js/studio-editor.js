@@ -24,7 +24,7 @@
     let handles = editable ? HANDLES.map(function (h) {
       return '<span class="resize-handle rh-' + h + '" data-handle="' + h + '"></span>';
     }).join('') : '';
-    if(editable) handles += '<span class="rotate-handle" data-handle="rotate" title="Rotate"></span>';
+    if(editable) handles += '<span class="rotate-handle" data-handle="rotate" title="Rotate (Shift: 15 degrees; Alt: 0.1 degrees)"></span>';
     const bounds=imageSelectionBounds(block,image);
     return bounds?'<div class="image-selection-bounds" style="'+selectionBoundsStyle(bounds)+'">'+handles+'</div>':handles;
   }
@@ -756,7 +756,9 @@
         const px = (e.clientX - rect.left) / zoom;
         const py = (e.clientY - rect.top) / zoom;
         const angle = Math.atan2(py - cy, px - cx) * 180 / Math.PI + 90;
-        b.rotation = Math.round(angle);
+        // Constrain or refine the angle without changing normal one-degree rotation.
+        const increment = e.shiftKey ? 15 : e.altKey ? .1 : 1;
+        b.rotation=Number((Math.round(angle/increment)*increment).toFixed(1));
         if (drag.children) {
           const radians = (b.rotation - drag.groupStart.rotation) * Math.PI / 180;
           drag.children.forEach(/** Update child.x, child.y, child.rotation from drag.children. */ function (original) {

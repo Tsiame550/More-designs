@@ -466,6 +466,7 @@
     if (!container || !page) return;
     const previousRename=inlineRenames.get(container);if(previousRename)previousRename(false,false);
     let dragId = null;
+    let typedPrefix='',lastTypedAt=0;
     let anchor=selectionAnchors.get(container);
     if(!anchor || anchor.page!==page){anchor={page,id:null};selectionAnchors.set(container,anchor);}
     if(container.setAttribute)container.setAttribute('aria-multiselectable','true');
@@ -551,11 +552,39 @@
     container.querySelectorAll('.layer-item').forEach(/** Apply node.addEventListener to this entry. */ function (node) {
       node.addEventListener('keydown', /** Handle keydown for node; run indexOf and e.stopPropagation. */ function (e) {
         if (e.target !== node) return;
-        if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].indexOf(e.key) >= 0) e.stopPropagation();
+        if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '].indexOf(e.key) >= 0) {e.stopPropagation();typedPrefix='';}
         if(e.key==='F2'){e.preventDefault();e.stopPropagation();renameRow(node);return;}
         const rows = Array.from(container.querySelectorAll('.layer-item'));
         const index = rows.indexOf(node);
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if(e.key==='Home' || e.key==='End') {
+          e.preventDefault();
+          const target=e.key==='Home'?rows[0]:rows[rows.length-1];
+          if(target) {
+            const id=target.dataset.id;
+            if(e.shiftKey)selectRow(id,e,node.dataset.id);
+            const replacement=Array.from(container.querySelectorAll('.layer-item')).find(row=>row.dataset.id===id);
+            if(replacement)replacement.focus();
+          }
+        } else if(!e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !(e.shiftKey && e.code==='Digit2') && e.key.length===1 && e.key!==' ') {
+          // Prefix typing moves focus only. Repeating a character cycles matching visible rows.
+          e.preventDefault();e.stopPropagation();
+          const key=e.key.toLocaleLowerCase(),now=Date.now();
+          if(now-lastTypedAt>750)typedPrefix='';
+          const cycling=typedPrefix && Array.from(typedPrefix).every(char=>char===key);
+          typedPrefix=cycling?key:typedPrefix+key;lastTypedAt=now;
+          function find(prefix) {
+            const offset=prefix.length>1?0:1;
+            for(let step=offset;step<rows.length+offset;step++) {
+              const candidate=rows[(index+step)%rows.length];
+              const label=candidate.querySelector('[data-layer="rename"]');
+              if(label && label.textContent.trim().toLocaleLowerCase().startsWith(prefix))return candidate;
+            }
+            return null;
+          }
+          let target=find(typedPrefix);
+          if(!target && typedPrefix.length>1){typedPrefix=key;target=find(key);}
+          if(target)target.focus();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           const next = rows[index + (e.key === 'ArrowDown' ? 1 : -1)];
           if (next) {
@@ -579,7 +608,7 @@
       });
       node.addEventListener('click', /** Handle click for node; run e.target.closest and handlers.onSelect. */ function (e) {
         if (e.target.closest('button,input') || node.querySelector('[data-layer-name-input]')) return;
-        selectRow(node.dataset.id,e);
+        typedPrefix='';selectRow(node.dataset.id,e);
       });
       node.addEventListener('dblclick', function (event) {
         if(event.target.closest('input') || !event.target.closest('[data-layer="rename"]'))return;

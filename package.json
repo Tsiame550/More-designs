@@ -37,6 +37,7 @@
     "test:ship-loop": "node scripts/test-ship-loop-nav.js",
     "test:studio": "node scripts/test-studio.js && node scripts/test-studio-layers.js && node scripts/test-studio-features.js",
     "test:studio-layers-browser": "node scripts/test-studio-layers-browser.js",
+    "test:studio-rotation": "node scripts/test-studio-rotation-browser.js",
     "test:photolab-selection": "node scripts/test-photolab-selection.js",
     "test:photolab-embedded": "node scripts/test-photolab-embedded-browser.js",
     "test:studio-library": "node scripts/test-studio-library.js",

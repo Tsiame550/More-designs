@@ -79,6 +79,20 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if(process.env.STUDIO_ROTATION_PROPERTIES_ONLY){
+      await selectLayer('a');
+      const rotation=page.locator('[data-prop="rotation"]');
+      await rotation.evaluate(node=>{node.closest('details').open=true;});
+      assert.equal(await rotation.getAttribute('step'),'0.1');
+      await rotation.fill('12.3');await rotation.dispatchEvent('change');await waitSaved();
+      assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id==='a').rotation,12.3);
+      assert.equal(await rotation.evaluate(node=>node.closest('label').querySelector('output').textContent),'12.3','the inspector retains fine rotation rather than rounding it away');
+      await page.locator('#btn-undo').click();await waitSaved();assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id==='a').rotation||0,0);
+      await page.locator('#btn-redo').click();await waitSaved();assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id==='a').rotation,12.3);
+      await page.reload();await page.locator('#page-stage .block[data-id="a"]').waitFor();await selectLayer('a');
+      assert.equal(await page.locator('[data-prop="rotation"]').inputValue(),'12.3');
+      assert.deepEqual(errors,[]);console.log('Rotation inspector: decimal angles, matching readout, save/reload and undo/redo passed');return;
+    }
     if(process.env.STUDIO_ORDER_ONLY){
       const layerOrder=parent=>files.get('project').data.pages[0].blocks.filter(block=>(block.parentId||null)===(parent||null)).sort((a,b)=>(a.zIndex||0)-(b.zIndex||0)).map(block=>block.id);
       const orderKey=async key=>{await page.locator('#page-stage').focus();await page.keyboard.press(key);await waitSaved();};
