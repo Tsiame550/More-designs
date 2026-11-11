@@ -29,30 +29,48 @@ the same as `Run in cloud` (which can have real provider side effects).
   a step to focus its corresponding node in the workflow canvas.
 - Change mock outputs or sample input to exercise the other branch. Each run
   covers **one** path through the workflow, not every possible path.
+- **Insert example mock responses** creates synthetic provider-shaped fixtures.
+  The fixtures use fake IDs/URLs and do not read any account credentials.
+- Expand **Multiple test cases and branch coverage** to edit an in-memory JSON
+  array of up to **10 named scenarios**. The UI starts with two editable
+  synthetic examples. A case may contain `name`, `input`, `mocks` and
+  optional `expected` (the expected final node ID).
+- **Run all test cases** executes each case with `dryRun:true`, reports
+  PASS/FAIL and allows inspection of the metadata-only steps for each case.
+  Aggregate coverage counts visited nodes and both TRUE/FALSE outcomes for
+  every condition, including missing branch wiring. Coverage is observed
+  across the current in-memory testing session only. This is not a proof of
+  complete logical correctness or provider availability.
 
 ## Architecture and safety invariants
 
 - `js/flow-simulation.js`: parse/validate sample input and mock response
-  fixtures, build a **shape-only** report, evaluate expected final steps.
+  fixtures, in-memory named suites, deterministic fake provider examples,
+  build **shape-only** reports, evaluate expected final steps and coverage.
 - `js/flow-engine.js`: `run(..., {dryRun:true,mockOutputs:{...}})`
   intercepts **every** supported provider action at the engine boundary;
   provider callbacks are never called during dry runs, even if supplied.
-  Missing mocks result in clearly labeled **placeholders**.
+  Missing mocks result in clearly labeled **placeholders**. Direct engine
+  callers must also pass safe bounded mock objects (16 KB, no prototype
+  keys); future unknown actions fail closed in dry-run mode.
 - `flow.html`: the modal interface, in-memory inputs, trace highlighting,
   skipped-step list, expectation result and browser-only operation.
 - `scripts/test-flow-simulation.js`: positive/negative branch scenarios,
-  privacy checks, invalid mock rejection, and zero provider invocations.
+  batch test suites, uncovered/wiring-aware branch coverage, privacy checks,
+  invalid mock rejection, and zero provider invocations.
 - `scripts/test-flow-dry-run.js`: original dry-run safeguards.
 - `npm run test:flow-simulation` or `npm run test:flow` to run tests.
 
 The testing interface **must not** send sample values or mocked provider
 responses to an API. It must not store them in localStorage, sessionStorage,
-cloud job history, or debug snapshots. On dialog close, it clears the sample
-and mock text areas. Visible results contain only node IDs, labels, step
-statuses, branch names, field names/types and aggregate counters. Error text
+cloud job history, or debug snapshots. On dialog close, it clears the sample,
+mock and suite text areas, and the in-memory metadata reports. Visible results
+contain only node IDs, labels, step statuses, branch names, field names/types
+and aggregate counters. Error text
 shown for unexpected execution problems is generic.
 
-Input limits are 128 KB; all mocks together 64 KB; a single mock 16 KB.
+Input limits are 128 KB; all mocks together 64 KB; a single mock 16 KB;
+batch-suite JSON is limited to 256 KB and ten cases.
 Mock responses must be JSON objects and may only target external-action nodes;
 unsafe prototype-related property keys are rejected. The engine retains its
 existing 1 MB runtime-state limit, 300-step bound and execution deadline.
@@ -80,11 +98,13 @@ improving the feature:
 2. **Provider-specific mock templates**: opt-in, locally generated *synthetic*
    examples for HTTP, Slack, GitHub, Airtable and Notion, tagged as examples;
    never use stored credentials to fetch real data in safe mode.
-3. **Scenario management**: multiple named cases with distinct sample inputs
-   and expectations. If adding persistence, require explicit user opt-in,
-   redact/separate secrets and do not automatically sync fixtures.
-4. **Branch coverage visualization**: show which paths remain untested across
-   the current in-memory session, without claiming complete logical coverage.
+3. **Scenario organization**: in-memory batch cases already exist. Improve
+   editing, cloning and ordering of cases without inventing persistent
+   storage. If persistence is proposed, require explicit opt-in and strong
+   fixture privacy design; never automatically sync sample data.
+4. **Coverage UX**: node and both-branch coverage accounting already exists.
+   Consider a visual canvas overlay and more precise indication of untested
+   paths. Do not claim coverage guarantees real provider behavior.
 5. **Diagnostics**: better distinction between malformed test fixtures,
    configuration warnings, and genuine workflow-logic failures.
 6. **Security review**: fuzz JSON bounds/prototype keys, ensure all current and
@@ -94,3 +114,11 @@ improving the feature:
 Before merging Codex changes, run `npm run test:flow-simulation`,
 `npm run test:flow-dry-run`, and `npm run test:flow`. A real browser
 walkthrough is still required before claiming the interface is production-ready.
+
+## Current validation status
+
+GitHub changes include regression tests but have **not yet been executed on the
+user's PC**. Source syntax and isolated pure-JavaScript scenario checks passed,
+including two distinct conditional paths, aggregate coverage, rejected unsafe
+mock content, and zero calls to the supplied provider callback. These are not
+a substitute for the full Node.js suite, browser E2E tests, or live acceptance.
