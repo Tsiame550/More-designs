@@ -1430,6 +1430,99 @@ $('simulationRun').onclick=async()=>{
   simulationText('simulationSummary','The simulation was not completed.');
  }finally{button.disabled=false;}
 };
+// Run up to ten independent, memory-only scenarios. Aggregate reports keep
+// only structural metadata; fixtures and mock outputs are never persisted.
+$('simulationRunSuite').onclick=async()=>{
+ const button=$('simulationRunSuite');button.disabled=true;
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ $('simulationSteps').replaceChildren();
+ $('simulationSuiteResults').replaceChildren();
+ try{
+  const cases=MoreFlowSimulation.parseSuite($('simulationCases').value,flow);
+  const check=validateCurrent({focus:false,inputOverride:JSON.stringify(cases[0].input)});
+  if(!check.ready)throw Error('Resolve the workflow checks before testing.');
+  clearTrace();inspector();
+  const completed=[];
+  for(const scenario of cases){
+   let report;
+   try{
+    const result=await MoreFlowEngine.run(flow,scenario.input,{
+     dryRun:true,snapshots:false,mockOutputs:scenario.mocks
+     // No action callbacks or API clients are ever passed to the engine.
+    });
+    report=MoreFlowSimulation.report(flow,result);
+   }catch(_){
+    // Do not show raw errors: invalid fixture values may appear inside them.
+    report={status:'failed',steps:[],skipped:[],fields:[],
+      visited:0,total:flow.nodes.length,mocked:0,placeholders:0,branchCount:0,
+      warning:'A scenario could not be simulated. Check its configuration.'};
+   }
+   completed.push({name:scenario.name,expected:scenario.expected,report});
+  }
+  simulationRecords.push(...completed.map(item=>({report:item.report})));
+  simulationRecords=simulationRecords.slice(-30);
+  const aggregate=MoreFlowSimulation.suiteSummary(flow,completed);
+  const coverage=aggregate.coverage;
+  showSimulationCoverage();
+  simulationText('simulationSummary',
+   'Test suite: '+aggregate.passed+'/'+aggregate.count+' passed, '+
+   aggregate.failed+' failed. Observed '+coverage.nodesCovered+'/'+coverage.nodesTotal+
+   ' nodes and '+coverage.branchOutcomesCovered+'/'+coverage.branchOutcomesTotal+
+   ' condition outcomes.');
+  simulationText('simulationWarning',
+   'Simulated outputs cannot verify real provider behavior. Branch coverage measures only the scenarios you ran.');
+  $('simulationWarning').hidden=false;
+  const list=$('simulationSuiteResults');
+  aggregate.cases.forEach((item,i)=>{
+   const li=document.createElement('li');
+   const link=document.createElement('button');
+   link.type='button';
+   link.title='Inspect this test case without showing its private inputs';
+   const label=document.createElement('span');label.className='simulation-step-label simulation-suite-label';
+   label.textContent=item.name;
+   const state=document.createElement('span');state.className='simulation-step-state';
+   state.textContent=item.passed?'PASS':'FAIL';
+   const finish=document.createElement('span');finish.className='simulation-step-branch';
+   finish.textContent='last: '+(item.finishedAt||'none');
+   link.append(label,finish,state);
+   link.onclick=()=>{
+    const chosen=completed[i].report;
+    renderSimulationSteps(chosen);
+    clearTrace();
+    for(const step of chosen.steps){
+     applyTrace({nodeId:step.nodeId,
+      status:step.status==='failed'?'error':'success',
+      simulated:step.status==='mocked'||step.status==='placeholder',
+      mocked:step.status==='mocked',branch:step.branch||undefined});
+    }
+    simulationText('simulationSummary',item.name+' · '+(item.passed?'PASS':'FAIL')+
+     ' · '+chosen.visited+'/'+chosen.total+' steps visited. '+
+     'Select a step below to find it on the canvas.');
+   };
+   li.appendChild(link);list.appendChild(li);
+  });
+  if(completed.length){
+   const firstFailure=aggregate.cases.findIndex(item=>!item.passed);
+   renderSimulationSteps(completed[firstFailure>=0?firstFailure:0].report);
+  }
+  $('console').textContent=[
+   'SAFE TEST SUITE — no external provider calls',
+   'Cases: '+aggregate.count+' · Passed: '+aggregate.passed+' · Failed: '+aggregate.failed,
+   'Observed nodes: '+coverage.nodesCovered+'/'+coverage.nodesTotal,
+   'Condition outcomes: '+coverage.branchOutcomesCovered+'/'+coverage.branchOutcomesTotal,
+   'Mock response values and sample inputs were not saved.'
+  ].join('\\n');
+  notify(aggregate.failed?'Some simulated scenarios failed. Review each case.':
+   'All simulated cases passed. Real provider actions were not performed.');
+ }catch(error){
+  const safe=/^(Test suite|Each test|Expected final|Sample input|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
+  simulationText('simulationError',safe?error.message:
+   'Test suite could not run. Review the scenario JSON and workflow checks.');
+  $('simulationError').hidden=false;
+  simulationText('simulationSummary','Test suite was not completed.');
+ }finally{button.disabled=false;}
+};
 $('runFlow').onclick=async()=>{if(sampleNeedsReview){notify('Select the trigger and enter sample input before previewing.');return;}if(MoreFlowTestPlan.inspect(flow).length){notify('This workflow uses connected services. Save to cloud and choose Run in cloud to review a real test.');$('console').textContent='Local preview did not run. Connected service steps require cloud execution; no external actions were performed.';return;}const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
 lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
 lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
