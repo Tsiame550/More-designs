@@ -46,6 +46,9 @@ async function main(){
  assert.equal(report.steps.find(x=>x.nodeId==='decision').branch,'true');
  assert.equal(report.skipped[0].nodeId,'rejected');
  assert.equal(report.status,'completed');
+ assert.equal(lab.expectation(report,'accepted').passed,true);
+ assert.equal(lab.expectation(report,'rejected').passed,false);
+ assert.equal(lab.expectation(report).checked,false);
  assert(!JSON.stringify(report).includes('PRIVATE-TEST-VALUE'));
  assert(!JSON.stringify(report).includes('MOCK-SECRET'));
  assert.deepEqual(report.fields.map(x=>x.field),['response','secret']);
@@ -55,6 +58,7 @@ async function main(){
  assert.deepEqual(rejected.events.map(x=>x.nodeId),
   ['start','request','decision','rejected']);
  assert.equal(lab.report(flow,rejected).steps.find(x=>x.nodeId==='decision').branch,'false');
+ assert.equal(lab.expectation(lab.report(flow,rejected),'rejected').passed,true);
  const placeholder=await engine.run(flow,input,{dryRun:true,snapshots:false,...callbacks});
  assert.equal(placeholder.data.response.simulated,true);
  assert.equal(lab.report(flow,placeholder).placeholders,1);
