@@ -87,6 +87,7 @@ async function databaseProtection() {
     }
     if(from.endsWith('/src/lib/flowAdmission.js') && request==='./db')return database;
     if(from.endsWith('/src/lib/flowUsage.js') && request==='./db')return database;
+    if(from.endsWith('/src/lib/flowVersions.js') && request==='./db')return database;
     if(from.endsWith('/src/lib/jobs.js')) {
       if(request==='./db')return database;
       if(request==='uuid')return {v4:()=> 'claimed'};
