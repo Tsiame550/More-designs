@@ -2,6 +2,7 @@
 const express=require('express');
 const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
+const flowVersions=require('../lib/flowVersions');
 const flowSafeErrors=require('../lib/flowSafeErrors');
 const workerHealth=require('../lib/flowWorkerHealth');
 const flowMetrics=require('../lib/flowMetrics');
@@ -77,6 +78,35 @@ router.get('/',async(req,res)=>{
 router.post('/',async(req,res)=>{
   try{const result=await flow.create(req.user.id,req.body||{});res.status(201).json(result);}
   catch(err){res.status(400).json({error:err.message});}
+});
+// Published workflow snapshots. All reads and restores require the signed-in
+// owner and never expose webhook secret hashes or historical credentials.
+router.get('/:id/versions',async(req,res)=>{
+  try{
+    const result=await flowVersions.list(req.user.id,req.params.id);
+    return result?res.json(result):res.status(404).json({error:'Automation not found'});
+  }catch(_){return res.status(500).json({error:'Unable to load workflow versions'});}
+});
+router.get('/:id/versions/:versionId',async(req,res)=>{
+  try{
+    const version=await flowVersions.get(req.user.id,req.params.id,req.params.versionId);
+    return version?res.json({version}):res.status(404).json({error:'Workflow version not found'});
+  }catch(_){return res.status(500).json({error:'Unable to load workflow version'});}
+});
+router.post('/:id/versions/:versionId/restore',async(req,res)=>{
+  try{
+    const result=await flow.restoreVersion(req.params.id,req.user.id,
+      req.params.versionId,req.body?.expected_fingerprint);
+    if(result.status!==200)
+      return res.status(result.status).json({error:result.error});
+    return res.json({automation:result.automation,
+      restored_version_id:result.restored_version_id,
+      already_current:result.already_current===true,
+      ...(result.webhook_secret?{webhook_secret:result.webhook_secret}:{})});
+  }catch(error){
+    if(error.status===413)return res.status(413).json({error:error.message});
+    return res.status(422).json({error:'Unable to restore workflow version. Check the saved snapshot.'});
+  }
 });
 router.put('/:id',async(req,res)=>{
   try{
