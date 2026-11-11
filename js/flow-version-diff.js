@@ -21,6 +21,11 @@
   const added=[...old.keys()].filter(id=>!now.has(id));
   const removed=[...now.keys()].filter(id=>!old.has(id));
   const modified=[...old.keys()].filter(id=>now.has(id)&&!same(now.get(id),old.get(id)));
+  const edgeKey=edge=>JSON.stringify([edge.from,edge.to,edge.branch||null]);
+  const nowEdges=new Set((a.edges||[]).map(edgeKey));
+  const oldEdges=new Set((b.edges||[]).map(edgeKey));
+  const connectionsAdded=[...oldEdges].filter(key=>!nowEdges.has(key)).length;
+  const connectionsRemoved=[...nowEdges].filter(key=>!oldEdges.has(key)).length;
   const edgeDelta=(b.edges||[]).length-(a.edges||[]).length;
   const triggerChanged=current?.trigger_kind!==history?.trigger_kind;
   const scheduleChanged=!same(
@@ -28,7 +33,7 @@
    {minutes:history?.schedule_minutes??null,rule:history?.schedule_rule??null});
   const renamed=current?.name!==history?.name;
   return {added:added.length,removed:removed.length,modified:modified.length,
-   edgeDelta,triggerChanged,scheduleChanged,renamed,
+   edgeDelta,connectionsAdded,connectionsRemoved,triggerChanged,scheduleChanged,renamed,
    targetNodes:(b.nodes||[]).length,currentNodes:(a.nodes||[]).length,
    targetEdges:(b.edges||[]).length};
  }
