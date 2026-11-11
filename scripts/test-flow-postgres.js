@@ -57,6 +57,7 @@ async function databaseChecks(){
  assert.equal(attempts.filter(item=>item.status==='rejected'&&item.reason.status===429).length,5);
  await require('./flow-postgres-revision-checks')({db,flow,jobs});
  await require('./flow-postgres-http-checks')({db,flow,jobs,cappedId:capped.automation.id});
+ await require('./flow-postgres-version-checks')({flow});
  console.log('Real PostgreSQL: concurrent webhook deduplication, terminal redelivery, input cleanup, owner isolation, worker claiming, queue capacity, retry uniqueness and scheduler locking passed');
 }
 async function main(){
