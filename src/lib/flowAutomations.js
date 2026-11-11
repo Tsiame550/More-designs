@@ -92,6 +92,75 @@ async function create(userId, input) {
     return {automation:safe(row),webhook_secret:secret};
   });
 }
+
+/* A fork copies only a published, account-owned workflow snapshot.
+ * The source remains untouched; the new workflow is always paused. */
+function validateForkInput(input){
+ if(!input||typeof input!=='object'||Array.isArray(input))
+  return {error:'JSON object required'};
+ const allowed=new Set(['name','version_id','expected_fingerprint']);
+ if(Object.keys(input).some(key=>!allowed.has(key)))
+  return {error:'Only name, version_id and expected_fingerprint are allowed'};
+ if(input.name!==undefined &&
+    (typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>120||
+     /[\u0000-\u001f\u007f-\u009f]/.test(input.name)))
+  return {error:'Fork name must be 1–120 characters on one line'};
+ if(input.version_id!==undefined &&
+    (typeof input.version_id!=='string'||!input.version_id||
+     input.version_id.length>100))
+  return {error:'Invalid source version'};
+ if(input.expected_fingerprint!==undefined &&
+    (typeof input.expected_fingerprint!=='string'||
+     !/^[a-f0-9]{64}$/.test(input.expected_fingerprint)))
+  return {error:'Invalid source fingerprint'};
+ return {name:input.name?.trim()||null,
+  version_id:input.version_id||null,
+  expected_fingerprint:input.expected_fingerprint||null};
+}
+async function fork(sourceId,userId,input){
+ const request=validateForkInput(input);
+ if(request.error)return {status:400,error:request.error};
+ return db.transaction(async tx=>{
+  const source=await tx.get(
+   'SELECT * FROM flow_automations WHERE id=? AND user_id=? FOR UPDATE',
+   [sourceId,userId]);
+  if(!source)return {status:404,error:'Workflow not found'};
+  if(request.expected_fingerprint &&
+     flowVersions.fingerprint(source)!==request.expected_fingerprint)
+   return {status:409,error:'Source changed. Reload it before forking.'};
+  let published=flowVersions.snapshot(source);
+  if(request.version_id){
+   const version=await tx.get(`SELECT snapshot FROM flow_automation_versions
+     WHERE id=? AND automation_id=? AND user_id=?`,
+     [request.version_id,sourceId,userId]);
+   if(!version)return {status:404,error:'Published version not found'};
+   published=version.snapshot;
+  }
+  if(!published||typeof published!=='object'||Array.isArray(published))
+   return {status:422,error:'Published snapshot is unavailable'};
+  const kind=published.trigger_kind,minutes=published.schedule_minutes;
+  const rule=validConfig(kind,minutes,published.schedule_rule);
+  engine.validate(published.definition);
+  const name=(request.name||
+   (String(published.name||'Untitled workflow').slice(0,110)+' copy')).slice(0,120);
+  const id=uuid();
+  const secret=kind==='webhook'?crypto.randomBytes(32).toString('hex'):null;
+  await tx.run(`INSERT INTO flow_automations
+   (id,user_id,name,definition,trigger_kind,schedule_minutes,schedule_rule,
+    webhook_secret_hash,enabled,next_run_at)
+   VALUES (?,?,?,?,?,?,?,?,FALSE,NULL)`,
+   [id,userId,name,JSON.stringify(published.definition),kind,
+    kind==='schedule'&&!rule?minutes:null,rule?JSON.stringify(rule):null,
+    secret?crypto.createHash('sha256').update(secret).digest('hex'):null]);
+  const created=await tx.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',
+    [id,userId]);
+  await flowVersions.record(tx,created,'created');
+  return {status:201,automation:safe(created),
+   source_automation_id:sourceId,source_version_id:request.version_id,
+   ...(secret?{webhook_secret:secret}:{})};
+ });
+}
+
 async function update(id,userId,input) {
   return db.transaction(async tx=>{
     const row=await tx.get(
@@ -382,4 +451,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,update,restoreVersion,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,fork,validateForkInput,update,restoreVersion,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};

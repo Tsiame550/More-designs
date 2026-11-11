@@ -92,6 +92,23 @@ router.post('/',async(req,res)=>{
   try{const result=await flow.create(req.user.id,req.body||{});res.status(201).json(result);}
   catch(err){res.status(400).json({error:err.message});}
 });
+// Forking is owner-scoped, creates no jobs and always pauses the new automation.
+router.post('/:id/forks',async(req,res)=>{
+ try{
+  const result=await flow.fork(req.params.id,req.user.id,req.body);
+  if(result.status!==201)
+   return res.status(result.status).json({error:result.error});
+  return res.status(201).json({
+   automation:result.automation,source_automation_id:result.source_automation_id,
+   source_version_id:result.source_version_id,
+   ...(result.webhook_secret?{webhook_secret:result.webhook_secret}:{})
+  });
+ }catch(err){
+  if(err.status===413)return res.status(413).json({error:'Workflow snapshot exceeds 1 MB'});
+  return res.status(422).json({error:'Source workflow cannot be forked'});
+ }
+});
+
 // Published workflow snapshots. All reads and restores require the signed-in
 // owner and never expose webhook secret hashes or historical credentials.
 router.get('/:id/versions',async(req,res)=>{
