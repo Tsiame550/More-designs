@@ -575,8 +575,9 @@ input[type=file]{display:none}
     <details class="simulation-suite-details">
       <summary>Multiple test cases and branch coverage</summary>
       <label for="simulationCases">Test cases (JSON array, up to 10)</label>
+      <details><summary>Step assertions</summary><p>Each case can include an assertions array. Check visited or notVisited with {"node":"stepId","check":"visited"}. Check a condition with {"node":"conditionId","check":"branch","value":"true"}, or an action with {"node":"actionId","check":"status","value":"mocked"}. Up to 50 checks per case. Checks inspect execution metadata only.</p></details>
       <textarea id="simulationCases" rows="7" spellcheck="false" placeholder='[{"name":"Approval","input":{},"mocks":{"request":{"approved":true}},"expected":"accepted"}]'></textarea>
-      <p>Each case accepts name, input, mocks, and optional expected final node ID. This session is temporary, not saved or uploaded.</p>
+      <p>Each case accepts name, input, mocks, optional expected final node ID, and optional step assertions. This session is temporary, not saved or uploaded.</p>
       <button type="button" class="btn" id="simulationRunSuite">Run all test cases</button>
     </details>
     <p id="simulationError" role="alert" hidden></p>
@@ -1509,7 +1510,7 @@ $('simulationRunSuite').onclick=async()=>{
       visited:0,total:flow.nodes.length,mocked:0,placeholders:0,branchCount:0,
       warning:'A scenario could not be simulated. Check its configuration.'};
    }
-   completed.push({name:scenario.name,expected:scenario.expected,report});
+   completed.push({name:scenario.name,expected:scenario.expected,assertions:scenario.assertions,report});
   }
   simulationRecords.push(...completed.map(item=>({report:item.report})));
   simulationRecords=simulationRecords.slice(-30);
@@ -1535,7 +1536,8 @@ $('simulationRunSuite').onclick=async()=>{
    const state=document.createElement('span');state.className='simulation-step-state';
    state.textContent=item.passed?'PASS':'FAIL';
    const finish=document.createElement('span');finish.className='simulation-step-branch';
-   finish.textContent='last: '+(item.finishedAt||'none');
+   finish.textContent='last: '+(item.finishedAt||'none')+
+    (item.assertions.length?' · checks '+item.assertions.filter(check=>check.passed).length+'/'+item.assertions.length:'');
    link.append(label,finish,state);
    link.onclick=()=>{
     const chosen=completed[i].report;
@@ -1549,7 +1551,10 @@ $('simulationRunSuite').onclick=async()=>{
     }
     simulationText('simulationSummary',item.name+' · '+(item.passed?'PASS':'FAIL')+
      ' · '+chosen.visited+'/'+chosen.total+' steps visited. '+
-     'Select a step below to find it on the canvas.');
+     (item.assertions.some(check=>!check.passed)?
+      'Failed checks: '+item.assertions.filter(check=>!check.passed)
+       .map(check=>check.node+' '+check.check+(check.value?' '+check.value:'')).join(', ')+'. ':
+      'Select a step below to find it on the canvas.'));
    };
    li.appendChild(link);list.appendChild(li);
   });

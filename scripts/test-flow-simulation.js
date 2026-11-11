@@ -106,6 +106,24 @@ async function main(){
  assert(!JSON.stringify(summary).includes('PRIVATE-MOCK-OUTPUT'));
  assert.equal(lab.suiteSummary(flow,[{...records[1],expected:'accepted'}]).failed,1);
  assert.equal(effects,0);
+ const assertions=lab.parseAssertions([
+  {node:'request',check:'visited'},
+  {node:'rejected',check:'notVisited'},
+  {node:'decision',check:'branch',value:'true'},
+  {node:'request',check:'status',value:'mocked'}
+ ],flow);
+ assert(lab.checkAssertions(report,assertions).every(check=>check.passed));
+ assert.equal(lab.suiteSummary(flow,[{...records[0],assertions}]).passed,1);
+ assert.equal(lab.suiteSummary(flow,[{...records[1],assertions}]).failed,1);
+ assert.equal(lab.checkAssertions(report,[{node:'rejected',check:'status',value:'passed'}])[0].passed,false);
+ assert.equal(lab.parseSuite(JSON.stringify([{name:'Checks',assertions}]),flow)[0].assertions.length,4);
+ for(const invalid of [null,{},Array(51).fill({node:'request',check:'visited'}),
+  [{node:'unknown',check:'visited'}],[{node:'request',check:'branch',value:'true'}],
+  [{node:'decision',check:'branch',value:true}],
+  [{node:'request',check:'visited',value:'ignored'}],
+  [{node:'request',check:'status',value:'unknown'}],
+  [{node:'request',check:'visited',secret:'PRIVATE'}]])
+  assert.throws(()=>lab.parseAssertions(invalid,flow));
  const generated=lab.exampleSuite(flow);
  assert.equal(generated.length,2);
  assert.equal(generated[0].mocks.request.approved,true);

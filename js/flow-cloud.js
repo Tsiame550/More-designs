@@ -34,7 +34,11 @@
     let data;
     try { data = await response.json(); } catch (_) { data = {}; }
     window.moreFlowAccount.assertCurrent();
-    if (!response.ok) throw Error(data.error || 'Request failed (' + response.status + ')');
+    if (!response.ok) {
+      const error=Error(data.error || 'Request failed (' + response.status + ')');
+      error.status=response.status;
+      throw error;
+    }
     return data;
   }
   function settings() {
@@ -486,6 +490,7 @@
       unpin.disabled=!selectedVersion?.pinned;
     }
   }
+  let pendingFork=null;
   async function forkPublished(versionId=null){
     if(!current||busy)return;
     const sourceId=current.id,startingContext=contextVersion;
@@ -509,12 +514,26 @@
       // Obtain a live fingerprint before forking so concurrent writes reject.
       const versions=await api('/flow/'+encodeURIComponent(sourceId)+'/versions');
       if(!current||current.id!==sourceId||startingContext!==contextVersion)return;
-      const fork=await api('/flow/'+encodeURIComponent(sourceId)+'/forks',{
-        method:'POST',body:JSON.stringify({
-          name:trimmed,expected_fingerprint:versions.current_fingerprint,
-          ...(versionId?{version_id:versionId}:{})
-        })
-      });
+      // Retain the exact body after a lost response. A fresh fingerprint on
+      // retry would turn the same intended copy into a conflicting request.
+      const intent=JSON.stringify([sourceId,versionId,trimmed,startingContext]);
+      if(pendingFork?.intent!==intent)pendingFork={intent,body:{
+        name:trimmed,expected_fingerprint:versions.current_fingerprint,
+        idempotency_key:crypto.randomUUID(),
+        ...(versionId?{version_id:versionId}:{})
+      }};
+      let fork;
+      try{
+        fork=await api('/flow/'+encodeURIComponent(sourceId)+'/forks',{
+          method:'POST',body:JSON.stringify(pendingFork.body)
+        });
+      }catch(error){
+        // Explicit rejection needs a new intent; uncertain network/5xx
+        // failures keep the receipt key so a retry cannot duplicate a copy.
+        if(error.status>=400&&error.status<500)pendingFork=null;
+        throw error;
+      }
+      pendingFork=null;
       if(!current||current.id!==sourceId||startingContext!==contextVersion)return;
       if(versionsDialog.open)versionsDialog.close();
       await load(fork.automation);
@@ -522,7 +541,8 @@
         webhookUrl=url('/flow/hooks/'+encodeURIComponent(fork.automation.id)+'/'+fork.webhook_secret);
         render();
       }
-      status(fork.webhook_secret?
+      status(fork.replayed?
+        'Existing fork recovered. Webhook secrets are shown only on creation; rotate its secret if the first response was lost.':fork.webhook_secret?
         'Paused fork created. Copy the new webhook URL now; it is shown only once.':
         'Paused fork created. The original workflow was not changed.','good');
     });

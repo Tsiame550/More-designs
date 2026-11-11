@@ -57,6 +57,16 @@ async function init() {
   `);
   // Existing databases need the same column, without recreating workflows.
   await db.exec('ALTER TABLE flow_automations ADD COLUMN IF NOT EXISTS schedule_rule JSONB;');
+  // Request receipts contain no workflow data or recoverable webhook secrets.
+  await db.exec(`CREATE TABLE IF NOT EXISTS flow_fork_requests (
+    source_id TEXT NOT NULL REFERENCES flow_automations(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    request_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    fork_id TEXT REFERENCES flow_automations(id) ON DELETE SET NULL,
+    source_version_id TEXT,
+    PRIMARY KEY(source_id,user_id,request_key)
+  );`);
   await flowVersions.init();
   await usage.init();
   await admission.init();
@@ -98,9 +108,9 @@ async function create(userId, input) {
 function validateForkInput(input){
  if(!input||typeof input!=='object'||Array.isArray(input))
   return {error:'JSON object required'};
- const allowed=new Set(['name','version_id','expected_fingerprint']);
+ const allowed=new Set(['name','version_id','expected_fingerprint','idempotency_key']);
  if(Object.keys(input).some(key=>!allowed.has(key)))
-  return {error:'Only name, version_id and expected_fingerprint are allowed'};
+  return {error:'Only name, version_id, expected_fingerprint and idempotency_key are allowed'};
  if(input.name!==undefined &&
     (typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>120||
      /[\u0000-\u001f\u007f-\u009f]/.test(input.name)))
@@ -113,7 +123,10 @@ function validateForkInput(input){
     (typeof input.expected_fingerprint!=='string'||
      !/^[a-f0-9]{64}$/.test(input.expected_fingerprint)))
   return {error:'Invalid source fingerprint'};
- return {name:input.name?.trim()||null,
+ if(input.idempotency_key!==undefined&&
+    (typeof input.idempotency_key!=='string'||! /^[A-Za-z0-9_.:-]{1,128}$/.test(input.idempotency_key)))
+  return {error:'Invalid fork request key'};
+ return {idempotency_key:input.idempotency_key||null,name:input.name?.trim()||null,
   version_id:input.version_id||null,
   expected_fingerprint:input.expected_fingerprint||null};
 }
@@ -125,9 +138,28 @@ async function fork(sourceId,userId,input){
    'SELECT * FROM flow_automations WHERE id=? AND user_id=? FOR UPDATE',
    [sourceId,userId]);
   if(!source)return {status:404,error:'Workflow not found'};
+  // The source lock serializes duplicate requests across workers. Replay
+  // precedes freshness checks because a completed request is already committed.
+  const requestHash=crypto.createHash('sha256').update(JSON.stringify({
+   name:request.name,version_id:request.version_id,
+   expected_fingerprint:request.expected_fingerprint})).digest('hex');
+  if(request.idempotency_key){
+   const receipt=await tx.get(`SELECT * FROM flow_fork_requests
+    WHERE source_id=? AND user_id=? AND request_key=?`,
+    [sourceId,userId,request.idempotency_key]);
+   if(receipt){
+    if(receipt.request_hash!==requestHash)
+     return {status:409,error:'Fork request key was already used with different options'};
+    const existing=receipt.fork_id&&await tx.get(
+     'SELECT * FROM flow_automations WHERE id=? AND user_id=?',[receipt.fork_id,userId]);
+    if(!existing)return {status:409,error:'The previously created fork was deleted. Start a new fork request.'};
+    return {status:200,automation:safe(existing),replayed:true,
+     source_automation_id:sourceId,source_version_id:receipt.source_version_id};
+   }
+  }
   if(request.expected_fingerprint &&
-     flowVersions.fingerprint(source)!==request.expected_fingerprint)
-   return {status:409,error:'Source changed. Reload it before forking.'};
+      flowVersions.fingerprint(source)!==request.expected_fingerprint)
+    return {status:409,error:'Source changed. Reload it before forking.'};
   let published=flowVersions.snapshot(source);
   if(request.version_id){
    const version=await tx.get(`SELECT snapshot FROM flow_automation_versions
@@ -155,6 +187,10 @@ async function fork(sourceId,userId,input){
   const created=await tx.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',
     [id,userId]);
   await flowVersions.record(tx,created,'created');
+  if(request.idempotency_key)await tx.run(`INSERT INTO flow_fork_requests
+   (source_id,user_id,request_key,request_hash,fork_id,source_version_id)
+   VALUES (?,?,?,?,?,?)`,[sourceId,userId,request.idempotency_key,
+    requestHash,id,request.version_id]);
   return {status:201,automation:safe(created),
    source_automation_id:sourceId,source_version_id:request.version_id,
    ...(secret?{webhook_secret:secret}:{})};

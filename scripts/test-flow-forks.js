@@ -12,9 +12,10 @@ const original={id:'source',user_id:'alice',name:'Production',
 const previous={name:'Old webhook',definition:original.definition,
  trigger_kind:'webhook',schedule_minutes:null,schedule_rule:null};
 let inserted=null,number=0;
-const written=[],snapshots=[];
+const written=[],snapshots=[],receipts=new Map();
 const tx={
  async get(sql,params=[]){
+  if(sql.includes('flow_fork_requests'))return receipts.get(JSON.stringify(params))||null;
   if(sql.includes('FOR UPDATE')&&sql.includes('flow_automations'))
    return params[0]==='source'&&params[1]==='alice'?original:null;
   if(sql.includes('flow_automation_versions'))
@@ -24,6 +25,10 @@ const tx={
   return null;
  },
  async run(sql,params=[]){
+  if(sql.includes('INSERT INTO flow_fork_requests')){
+   receipts.set(JSON.stringify(params.slice(0,3)),{request_hash:params[3],
+    fork_id:params[4],source_version_id:params[5]});return;
+  }
   assert.match(sql,/INSERT INTO flow_automations/);
   inserted={id:params[0],user_id:params[1],name:params[2],
    definition:JSON.parse(params[3]),trigger_kind:params[4],
@@ -61,10 +66,11 @@ try{
 }finally{Module._load=originalLoad;}
 async function main(){
  assert.deepEqual(flow.validateForkInput({name:' Sandbox '}),{
-  name:'Sandbox',version_id:null,expected_fingerprint:null});
+  idempotency_key:null,name:'Sandbox',version_id:null,expected_fingerprint:null});
  for(const input of [null,[],{enabled:true},{name:' '},
   {name:'line\nbreak'},{name:'x'.repeat(121)},
-  {version_id:7},{expected_fingerprint:'bad'}])
+  {version_id:7},{expected_fingerprint:'bad'},{idempotency_key:''},
+  {idempotency_key:'x'.repeat(129)},{idempotency_key:{}}])
   assert(flow.validateForkInput(input).error);
  const sourceBefore=JSON.stringify(original);
  const sandbox=await flow.fork('source','alice',{
@@ -95,6 +101,20 @@ async function main(){
  assert.equal(written.length,2);
  assert.equal(snapshots.length,2);
  assert.equal(original.enabled,true);
+ // A lost response cannot create a second copy or reveal its secret again.
+ const options={version_id:'historical',name:'Retry test',idempotency_key:'request-1'};
+ const first=await flow.fork('source','alice',options);
+ const replay=await flow.fork('source','alice',options);
+ assert.equal(first.status,201);
+ assert.equal(replay.status,200);
+ assert.equal(replay.replayed,true);
+ assert.equal(replay.automation.id,first.automation.id);
+ assert.equal(replay.webhook_secret,undefined);
+ assert.equal(written.length,3);
+ assert.equal((await flow.fork('source','alice',{...options,name:'Different'})).status,409);
+ assert.equal((await flow.fork('source','other',options)).status,404);
+ inserted=null;
+ assert.equal((await flow.fork('source','alice',options)).status,409);
  const ui=fs.readFileSync(path.join(__dirname,'../js/flow-cloud.js'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../flow.html'),'utf8');
  const routes=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');

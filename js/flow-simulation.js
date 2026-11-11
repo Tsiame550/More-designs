@@ -109,9 +109,40 @@
    const expected=item.expected===undefined?'':item.expected;
    if(typeof expected!=='string'||(expected!==''&&!ids.has(expected)))
     throw Error('Expected final step must be a node ID in this workflow.');
-   cases.push({name,input,mocks,expected});
+   cases.push({name,input,mocks,expected,assertions:parseAssertions(item.assertions,flow)});
   }
   return cases;
+ }
+ // Assertions inspect execution metadata only, never private samples or outputs.
+ function parseAssertions(value,flow){
+  if(value===undefined)return [];
+  if(!Array.isArray(value)||value.length>50)
+   throw Error('Each test case supports up to 50 step assertions.');
+  const nodes=new Map(flow.nodes.map(node=>[node.id,node]));
+  return value.map(item=>{
+   if(!item||typeof item!=='object'||Array.isArray(item)||
+      Object.keys(item).some(key=>!['node','check','value'].includes(key))||
+      !nodes.has(item.node))throw Error('Each test assertion needs a valid node ID.');
+   const {node,check}=item;
+   if(check==='visited'||check==='notVisited'){
+    if(item.value!==undefined)throw Error('Each test visit assertion omits value.');
+    return {node,check};
+   }
+   if(check==='branch'&&nodes.get(node).type==='condition'&&
+      ['true','false'].includes(item.value))return {node,check,value:item.value};
+   if(check==='status'&&['passed','failed','mocked','placeholder'].includes(item.value))
+    return {node,check,value:item.value};
+   throw Error('Each test assertion must check visited, notVisited, branch or status.');
+  });
+ }
+ function checkAssertions(report,assertions=[]){
+  return assertions.map(assertion=>{
+   const steps=report.steps.filter(step=>step.nodeId===assertion.node);
+   const passed=assertion.check==='visited'?steps.length>0:
+    assertion.check==='notVisited'?steps.length===0:
+    steps.some(step=>step[assertion.check]===assertion.value);
+   return {...assertion,passed};
+  });
  }
  // Coverage is observational, not proof of correctness: each scenario explores
  // only a single execution path. Count each condition outcome separately.
@@ -141,10 +172,12 @@
  function suiteSummary(flow,records){
   const cases=records.map(record=>{
    const expected=expectation(record.report,record.expected);
+   const assertions=checkAssertions(record.report,record.assertions);
    return {name:record.name,
     status:record.report.status,
     checked:expected.checked,
-    passed:record.report.status==='completed'&&(!expected.checked||expected.passed),
+    passed:record.report.status==='completed'&&(!expected.checked||expected.passed)&&assertions.every(item=>item.passed),
+    assertions,
     expected:expected.checked?expected.expected:null,
     finishedAt:record.report.steps.length?
      record.report.steps[record.report.steps.length-1].nodeId:null,
@@ -188,5 +221,5 @@
   return {checked:true,passed:report.status==='completed'&&last===expectedNodeId,
    expected:expectedNodeId,actual:last};
  }
- return {parseInput,parseMocks,parseSuite,report,expectation,coverage,suiteSummary,exampleMocks,exampleSuite};
+ return {parseInput,parseMocks,parseSuite,parseAssertions,checkAssertions,report,expectation,coverage,suiteSummary,exampleMocks,exampleSuite};
 });

@@ -122,3 +122,28 @@ user's PC**. Source syntax and isolated pure-JavaScript scenario checks passed,
 including two distinct conditional paths, aggregate coverage, rejected unsafe
 mock content, and zero calls to the supplied provider callback. These are not
 a substitute for the full Node.js suite, browser E2E tests, or live acceptance.
+
+## Step assertions
+
+Suite cases accept an optional `assertions` array (maximum 50 checks per case):
+
+```json
+{"name":"Approval route","assertions":[
+  {"node":"request","check":"visited"},
+  {"node":"request","check":"status","value":"mocked"},
+  {"node":"decision","check":"branch","value":"true"},
+  {"node":"rejected","check":"notVisited"}
+]}
+```
+
+Node IDs must belong to the current workflow. Branch checks apply only to
+conditions; status values are passed, failed, mocked or placeholder. A case
+passes only if execution completes, its optional final-step expectation passes,
+and all step assertions pass. A failed execution remains a failed case even
+when its failure was asserted. Each case shows its check count; selecting a
+failed case explains failed checks using node IDs and metadata only.
+
+Assertions never inspect or retain sample values or provider outputs. They
+remain in memory and clear when the lab closes. Missing nodes, unsupported
+checks and excessive check counts are rejected before execution. Run
+`npm run test:flow-assertions-browser` for the focused browser regression.

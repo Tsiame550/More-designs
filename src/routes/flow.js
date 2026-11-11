@@ -96,10 +96,10 @@ router.post('/',async(req,res)=>{
 router.post('/:id/forks',async(req,res)=>{
  try{
   const result=await flow.fork(req.params.id,req.user.id,req.body);
-  if(result.status!==201)
+  if(result.status!==201&&result.status!==200)
    return res.status(result.status).json({error:result.error});
-  return res.status(201).json({
-   automation:result.automation,source_automation_id:result.source_automation_id,
+  return res.status(result.status).json({
+   replayed:result.replayed===true,automation:result.automation,source_automation_id:result.source_automation_id,
    source_version_id:result.source_version_id,
    ...(result.webhook_secret?{webhook_secret:result.webhook_secret}:{})
   });

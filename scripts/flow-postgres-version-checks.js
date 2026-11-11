@@ -196,5 +196,28 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal(races.filter(x=>x.status===409).length,1);
  assert.equal((await versions.list('test-owner-a',quotaFlow.automation.id))
   .versions.filter(x=>x.pinned).length,10);
+ // Real row locks must serialize identical fork intents across transactions.
+ const forkSource=await flow.create('test-owner-a',{
+  name:'Fork receipt source',definition:simple,trigger_kind:'webhook'
+ });
+ const forkOptions={name:'Retry-safe copy',idempotency_key:'synthetic-request',
+  expected_fingerprint:versions.fingerprint(forkSource.automation)};
+ const copies=await Promise.all(Array.from({length:6},()=>
+  flow.fork(forkSource.automation.id,'test-owner-a',forkOptions)));
+ assert.equal(copies.filter(item=>item.status===201).length,1);
+ assert.equal(copies.filter(item=>item.status===200).length,5);
+ assert.equal(new Set(copies.map(item=>item.automation.id)).size,1);
+ assert.equal(copies.filter(item=>item.webhook_secret).length,1);
+ assert(copies.every(item=>item.automation.enabled===false));
+ assert.equal((await flow.fork(forkSource.automation.id,'test-owner-b',forkOptions)).status,404);
+ assert.equal((await flow.fork(forkSource.automation.id,'test-owner-a',
+  {...forkOptions,name:'Conflicting intent'})).status,409);
+ await flow.update(forkSource.automation.id,'test-owner-a',{
+  name:'Source changed after copy',definition:simple,trigger_kind:'manual'
+ });
+ assert.equal((await flow.fork(forkSource.automation.id,'test-owner-a',forkOptions)).status,200);
+ const receiptDb=require('../src/lib/db');
+ await receiptDb.run('DELETE FROM flow_automations WHERE id=?',[copies[0].automation.id]);
+ assert.equal((await flow.fork(forkSource.automation.id,'test-owner-a',forkOptions)).status,409);
  console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');
 };
