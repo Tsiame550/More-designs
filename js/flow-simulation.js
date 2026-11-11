@@ -128,8 +128,9 @@
   for(const node of flow.nodes||[]){
    if(node.type!=='condition')continue;
    for(const outcome of ['true','false']){
-    if(flow.edges.some(edge=>edge.from===node.id&&edge.branch===outcome))
-     branchDefinitions.push({nodeId:node.id,outcome,covered:branches.has(node.id+':'+outcome)});
+    const connected=flow.edges.some(edge=>edge.from===node.id&&edge.branch===outcome);
+    branchDefinitions.push({nodeId:node.id,outcome,connected,
+      covered:connected&&branches.has(node.id+':'+outcome)});
    }
   }
   return {nodesCovered:steps.size,nodesTotal:(flow.nodes||[]).length,
