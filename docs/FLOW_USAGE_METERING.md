@@ -38,8 +38,10 @@ webhooks, and expired retries are not counted.
 transaction as the queued job**. The admission layer has already applied
 webhook deduplication and queue/rate protection. If accounting fails or a
 configured allowance is exhausted, the transaction rolls back the new job
-and the usage event together. The scheduler already treats admission 429 as
-a skipped interval and moves its next scheduled time forward.
+and the usage event together. Since the scheduler catches 429 responses
+*inside* a transaction, it now uses a PostgreSQL SAVEPOINT around each
+scheduled admission: rejected queued jobs and usage events roll back before
+the next scheduled time advances. This must remain true as the system evolves.
 
 There is **no retroactive charge or count** for old runs. Metering begins
 when this feature is first deployed and the new tables have been created.
