@@ -29,8 +29,9 @@ All true restores:
 - Keep earlier versions available until normal bounded retention prunes them.
 
 Identical saves are deduplicated and do not pause a running automation.
-For workflows created before this feature, the first subsequent changed save
-captures the currently published state as a baseline **before** updating it.
+For workflows created before this feature, the next cloud save captures
+the currently published state as a baseline, even if the save makes no changes.
+On a changed save, the old state is captured **before** updating it.
 Earlier unknown versions are not retroactively fabricated.
 
 ## APIs
