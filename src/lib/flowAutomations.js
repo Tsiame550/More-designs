@@ -316,11 +316,18 @@ async function dispatchDue(limit=30) {
       const minutes=row.schedule_minutes;
       // If the queue is full, skip this interval rather than growing without
       // bound. Advance next_run_at so a saturated schedule cannot block others.
+      // The scheduler catches 429 and advances the clock. Protect that
+      // recovery path with a savepoint so a newly inserted job/usage event
+      // is NEVER committed if metering rejects its monthly allowance.
+      await tx.run('SAVEPOINT flow_schedule_admission');
       try {
         await enqueueRun(row,{},tx);
+        await tx.run('RELEASE SAVEPOINT flow_schedule_admission');
       } catch (error) {
+        await tx.run('ROLLBACK TO SAVEPOINT flow_schedule_admission');
+        await tx.run('RELEASE SAVEPOINT flow_schedule_admission');
         if (!(error instanceof admission.AdmissionError) || error.status !== 429) throw error;
-        console.warn('[flow scheduler] skipped saturated automation', row.id);
+        console.warn('[flow scheduler] skipped run due to admission limit', row.id);
       }
       if(row.schedule_rule) {
         const next=calendar.nextOccurrence(row.schedule_rule,Date.now(),row.next_run_at);
