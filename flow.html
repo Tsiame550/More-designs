@@ -1242,38 +1242,112 @@ $('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([
 $('importFlow').onclick=()=>$('filePicker').click();
 $('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(12000,n.x));n.y=Math.max(0,Math.min(12000,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
 $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
-$('testFlow').onclick=async()=>{
-  if(sampleNeedsReview){notify('Select the trigger and enter sample input before testing.');return;}
-  const check=validateCurrent({focus:true});
-  if(!check.ready){notify('Fix workflow errors before testing');return;}
-  const btn=$('testFlow');btn.disabled=true;
+// The Testing Lab is deliberately client-only. No provider callback, server
+// endpoint or credential lookup is available to this simulation.
+const simulationDialog=$('flowSimulationDialog');
+function simulationText(id,message){$(id).textContent=message;}
+function clearSimulation(){
+ $('simulationInput').value='';
+ $('simulationMocks').value='';
+ $('simulationProviders').replaceChildren();
+ $('simulationSteps').replaceChildren();
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ simulationText('simulationSummary','Choose sample input, then run the simulation. Only step metadata will be shown.');
+ $('simulationWarning').hidden=true;
+ simulationText('simulationWarning','');
+}
+$('simulationClose').onclick=()=>simulationDialog.close();
+simulationDialog.addEventListener('close',clearSimulation);
+$('testFlow').onclick=()=>{
+ clearSimulation();
+ $('simulationInput').value=window.flowInput||'{}';
+ $('simulationMocks').value='{}';
+ const effects=MoreFlowTestPlan.inspect(flow);
+ const list=$('simulationProviders');
+ if(!effects.length){
+  const li=document.createElement('li');
+  li.textContent='No external actions in this workflow.';
+  list.appendChild(li);
+ }else for(const effect of effects){
+  const li=document.createElement('li');
+  li.textContent=effect.id+' · '+effect.action;
+  list.appendChild(li);
+ }
+ if(sampleNeedsReview)simulationText('simulationSummary',
+  'This draft needs sample input. Enter a JSON example on the left before running.');
+ simulationDialog.showModal();
+};
+$('simulationRun').onclick=async()=>{
+ const button=$('simulationRun');button.disabled=true;
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ $('simulationSteps').replaceChildren();
+ try{
+  const input=MoreFlowSimulation.parseInput($('simulationInput').value);
+  const mocks=MoreFlowSimulation.parseMocks($('simulationMocks').value,flow);
+  const check=validateCurrent({focus:false});
+  if(!check.ready)throw Error('Resolve the workflow checks before testing.');
   clearTrace();inspector();
-  try{
-    const input=JSON.parse(window.flowInput||'{}');
-    const lines=['SIMULATION ONLY — no external services contacted',
-      'Started '+new Date().toLocaleTimeString()];
-    const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,onEvent:e=>{
-      applyTrace(e);
-      if(e.status!=='running')
-        lines.push(e.nodeId+' · '+(e.simulated?'simulated (no action sent)':e.status)+
-          (e.branch!==undefined?' · branch '+e.branch:'')+
-          (e.status==='error'?' · Step failed':''));
-      $('console').textContent=lines.join('\n');
-    }});
-    lines.push('Simulation: '+result.status);
-    lines.push('External actions skipped: '+result.simulatedActions.length);
-    const summary=MoreFlowDebugView.summarize(result);
-    lines.push('Output fields: '+summary.fields.map(x=>x.field+' ('+x.type+')').join(', '));
-    lines.push('Mock outputs are placeholders, not real provider responses.');
-    lines.push('Private inputs, output values and logs are hidden.');
-    $('console').textContent=lines.join('\n');
-    history.unshift({at:Date.now(),status:result.status,dryRun:true,events:summary.events});
-    history.length=Math.min(20,history.length);
-    notify(result.status==='success'?'Simulation completed without external actions':'Simulation failed');
-  }catch(err){
-    $('console').textContent='Simulation could not start. Check workflow input and configuration.';
-    notify('Simulation could not start. Check workflow input and configuration.');
-  }finally{btn.disabled=false;}
+  // Safety is enforced in the shared engine's dryRun path. Never pass
+  // integration callbacks, auth tokens or cloud API clients to this run.
+  const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
+   mockOutputs:mocks,onEvent:e=>applyTrace(e)});
+  const report=MoreFlowSimulation.report(flow,result);
+  simulationText('simulationSummary',
+   (report.status==='completed'?'Simulation completed':'Simulation failed')+
+   ' · '+report.visited+'/'+report.total+' steps visited · '+
+   report.mocked+' mocked responses · '+report.placeholders+' placeholders · '+
+   report.branchCount+' conditional decisions.');
+  simulationText('simulationWarning',
+   report.warning+(report.placeholders?
+    ' Mock outputs are placeholders unless explicitly supplied; downstream branches may differ in real runs.':''));
+  $('simulationWarning').hidden=false;
+  const results=$('simulationSteps');
+  for(const step of report.steps){
+   const li=document.createElement('li');
+   const link=document.createElement('button');link.type='button';
+   link.title='Select this step in the workflow canvas';
+   const number=document.createElement('span');number.className='simulation-step-no';
+   number.textContent=String(step.number).padStart(2,'0');
+   const label=document.createElement('span');label.className='simulation-step-label';
+   label.textContent=step.label+' · '+step.nodeId;
+   const state=document.createElement('span');state.className='simulation-step-state';
+   state.textContent=step.status;
+   link.append(number,label,state);
+   if(step.branch!==null){
+    const branch=document.createElement('span');branch.className='simulation-step-branch';
+    branch.textContent='branch '+step.branch;link.appendChild(branch);
+   }
+   link.onclick=()=>{
+    simulationDialog.close();
+    select(step.nodeId);
+   };
+   li.appendChild(link);results.appendChild(li);
+  }
+  const fieldSummary=report.fields.map(x=>x.field+' ('+x.type+')').join(', ');
+  $('console').textContent=[
+   'SAFE SIMULATION — no external actions performed',
+   'Result: '+report.status,
+   'Visited: '+report.visited+'/'+report.total+' steps',
+   'External steps: '+report.mocked+' mocked, '+report.placeholders+' placeholders',
+   'Fields (names and types only): '+fieldSummary,
+   'Test values and provider outputs are not shown or saved.'
+  ].join('\\n');
+  const summary=MoreFlowDebugView.summarize(result);
+  history.unshift({at:Date.now(),status:result.status,dryRun:true,events:summary.events});
+  history.length=Math.min(20,history.length);
+  notify(report.status==='completed'?
+   'Safe simulation finished. Review individual steps in the Testing Lab.':
+   'Simulation failed. Review the highlighted step.');
+ }catch(error){
+  // Input parser returns generic errors; never print raw JSON or provider data.
+  const allowed=/^(Sample input|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
+  simulationText('simulationError',allowed?error.message:
+   'Simulation could not start. Check the sample inputs and workflow configuration.');
+  $('simulationError').hidden=false;
+  simulationText('simulationSummary','The simulation was not completed.');
+ }finally{button.disabled=false;}
 };
 $('runFlow').onclick=async()=>{if(sampleNeedsReview){notify('Select the trigger and enter sample input before previewing.');return;}if(MoreFlowTestPlan.inspect(flow).length){notify('This workflow uses connected services. Save to cloud and choose Run in cloud to review a real test.');$('console').textContent='Local preview did not run. Connected service steps require cloud execution; no external actions were performed.';return;}const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
 lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
