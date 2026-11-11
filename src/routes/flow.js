@@ -106,6 +106,16 @@ router.get('/:id/versions/:versionId',async(req,res)=>{
     return version?res.json({version}):res.status(404).json({error:'Workflow version not found'});
   }catch(_){return res.status(500).json({error:'Unable to load workflow version'});}
 });
+// Account-owned named checkpoints; this endpoint never executes the workflow.
+router.patch('/:id/versions/:versionId/checkpoint',async(req,res)=>{
+ try {
+  const result=await flowVersions.setCheckpoint(req.user.id,req.params.id,
+   req.params.versionId,req.body);
+  if(result.status!==200)return res.status(result.status).json({error:result.error});
+  return res.json({version:result.version,
+   removed_from_history:result.removed_from_history});
+ }catch(_){return res.status(500).json({error:'Unable to update checkpoint'});}
+});
 router.post('/:id/versions/:versionId/restore',async(req,res)=>{
   try{
     const result=await flow.restoreVersion(req.params.id,req.user.id,

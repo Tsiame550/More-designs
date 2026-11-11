@@ -58,6 +58,19 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal((await flow.restoreVersion(id,'test-owner-a',savedId,
   afterRecovery.current_fingerprint)).already_current,true);
  assert.equal((await versions.list('test-owner-a',id)).versions.length,6);
+ assert.equal((await versions.setCheckpoint('test-owner-b',id,originalId,
+  {pinned:true,label:'Private'})).status,404);
+ assert.equal((await versions.setCheckpoint('test-owner-a',id,'missing',
+  {pinned:true,label:'Unknown'})).status,404);
+ assert.equal((await versions.setCheckpoint('test-owner-a',id,originalId,
+  {pinned:true,label:'Before release'})).status,200);
+ assert.equal((await versions.get('test-owner-a',id,originalId)).checkpoint_label,'Before release');
+ assert.equal((await versions.setCheckpoint('test-owner-a',id,savedId,
+  {pinned:true,label:'before release'})).status,409);
+ assert.equal((await versions.setCheckpoint('test-owner-a',id,originalId,
+  {pinned:true,label:'Before review'})).status,200);
+ assert.equal((await versions.setCheckpoint('test-owner-a',id,originalId,
+  {pinned:false})).status,200);
 
  const hook=await flow.create('test-owner-a',{
   name:'Webhook history',definition:simple,trigger_kind:'webhook'
@@ -109,6 +122,23 @@ module.exports=async function checkFlowVersions({flow}){
  }
  const retained=await versions.list('test-owner-a',cappedFlow.automation.id);
  assert.equal(retained.versions.length,30);
+ const checkpointId=retained.versions[29].id;
+ assert.equal((await versions.setCheckpoint('test-owner-a',cappedFlow.automation.id,
+  checkpointId,{pinned:true,label:'Before revision'})).status,200);
+ for(let i=34;i<=68;i++){
+  await flow.update(cappedFlow.automation.id,'test-owner-a',{
+   name:'Version limit '+i,definition:simple,trigger_kind:'manual'
+  });
+ }
+ const historyWithCheckpoint=await versions.list('test-owner-a',cappedFlow.automation.id);
+ assert.equal(historyWithCheckpoint.versions.length,31);
+ assert.equal(historyWithCheckpoint.versions.find(x=>x.id===checkpointId).pinned,true);
+ assert.equal((await versions.get('test-owner-a',cappedFlow.automation.id,
+  checkpointId)).checkpoint_label,'Before revision');
+ assert.equal((await versions.setCheckpoint('test-owner-a',cappedFlow.automation.id,
+  checkpointId,{pinned:false})).removed_from_history,true);
+ assert.equal(await versions.get('test-owner-a',cappedFlow.automation.id,checkpointId),null);
+ assert.equal((await versions.list('test-owner-a',cappedFlow.automation.id)).versions.length,30);
  assert.equal(retained.versions[0].reason,'saved');
  assert.equal(retained.current_fingerprint,
   versions.fingerprint(await require('../src/lib/db').get(

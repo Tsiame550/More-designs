@@ -37,6 +37,35 @@ the currently published state as a baseline, even if the save makes no changes.
 On a changed save, the old state is captured **before** updating it.
 Earlier unknown versions are not retroactively fabricated.
 
+## Feature 4: Named release checkpoints
+
+Pin up to **10 named checkpoints** per workflow beyond the **30 most recent
+unpinned versions**. Choose an already published version in the version-history
+dialog, name it (1–60 characters), pin it, and later rename or unpin it.
+Names are unique within the workflow, case-insensitively. Pinning does not
+save unsaved drafts.
+
+The owner-scoped API is `PATCH /flow/:id/versions/:versionId/checkpoint`.
+Use `{"pinned":true,"label":"Before release"}` to pin or rename, and
+`{"pinned":false}` to unpin. Invalid input returns 400, missing/other-owner
+resources 404, and duplicate names or quota exhaustion 409. Version list and
+detail include the pin status and name; only detail exposes the historical
+definition to the authenticated owner.
+
+Pinning/unpinning is transactional and serialized with saves/restores by locking
+the same workflow row. A pinned snapshot survives normal retention. Unpinning
+an old snapshot may immediately prune it. At most **40 snapshots** exist per
+workflow (30 ordinary + 10 pinned). Checkpoint changes never execute actions,
+change schedules, or enable automation; restore still requires confirmation,
+rejects stale fingerprints, and pauses the workflow. Existing webhook secrets
+remain excluded from snapshots. Historical user-authored configurations can
+contain literal secrets pasted by the user, so checkpoint access remains private.
+
+Verification: `npm run test:flow-version-history`,
+`npm run test:flow-api-isolation` and (with Docker)
+`npm run test:flow-postgres`. Runtime and browser verification are still
+required before a production launch.
+
 ## APIs
 
 All routes are behind Flow's normal authentication middleware and scoped to
