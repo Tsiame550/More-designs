@@ -152,18 +152,31 @@ async function main(){
  assert(family.children.every(row=>row.enabled===false));
  assert.equal(await flow.forkFamily('bob','source'),null);
  assert.equal(await flow.forkFamily('alice','unknown'),null);
- // A full page is not evidence of more children. The 26th row is.
+ // Test both sides of the 25-child boundary independently. A full page
+ // alone must not imply truncation; only an actual 26th row does.
  const existingChildren=written.slice();
  const existingLineage=lineage.slice();
- for(let n=0;n<25;n++){
-  const id='extra-'+n;
-  written.push({id,name:id,enabled:false});
-  lineage.push({fork_id:id,user_id:'alice',source_id:'source',
-   source_version_id:null,created_at:'2026-11-11T00:00:00Z'});
+ for(const count of [0,1,24,25,26,31]){
+  written.splice(0,written.length,...existingChildren);
+  lineage.splice(0,lineage.length,...existingLineage);
+  // The source already has two children. Add exactly the required number.
+  for(let n=0;n<count-2;n++){
+   const id='extra-'+n;
+   written.push({id,name:id,enabled:false});
+   lineage.push({fork_id:id,user_id:'alice',source_id:'source',
+    source_version_id:null,created_at:'2026-11-11T00:00:00Z'});
+  }
+  if(count<2){
+   written.splice(count);
+   lineage.splice(count);
+  }
+  const paged=await flow.forkFamily('alice','source');
+  assert.equal(paged.children.length,Math.min(count,25),
+   'Incorrect number of children for '+count+' forks');
+  assert.equal(paged.children_has_more,count>25,
+   'Incorrect truncation flag for '+count+' forks');
+  assert.equal(paged.children_limit,25);
  }
- const paged=await flow.forkFamily('alice','source');
- assert.equal(paged.children.length,25);
- assert.equal(paged.children_has_more,true);
  written.splice(0,written.length,...existingChildren);
  lineage.splice(0,lineage.length,...existingLineage);
  // A lost response cannot create a second copy or reveal its secret again.
