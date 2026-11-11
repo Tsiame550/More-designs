@@ -12,7 +12,8 @@ const original={id:'source',user_id:'alice',name:'Production',
 const previous={name:'Old webhook',definition:original.definition,
  trigger_kind:'webhook',schedule_minutes:null,schedule_rule:null};
 let inserted=null,number=0;
-const written=[],snapshots=[],receipts=new Map();
+const written=[],snapshots=[],receipts=new Map(),lineage=[];
+let sourceDeleted=false;
 const tx={
  async get(sql,params=[]){
   if(sql.includes('flow_fork_requests'))return receipts.get(JSON.stringify(params))||null;
@@ -25,6 +26,11 @@ const tx={
   return null;
  },
  async run(sql,params=[]){
+  if(sql.includes('INSERT INTO flow_fork_lineage')){
+   lineage.push({fork_id:params[0],user_id:params[1],source_id:params[2],
+    source_name:params[3],source_version_id:params[4],created_at:'2026-11-11T00:00:00Z'});
+   return;
+  }
   if(sql.includes('INSERT INTO flow_fork_requests')){
    receipts.set(JSON.stringify(params.slice(0,3)),{request_hash:params[3],
     fork_id:params[4],source_version_id:params[5]});return;
@@ -37,8 +43,33 @@ const tx={
   written.push(inserted);
  }
 };
+const fakeDb={
+ transaction:async fn=>fn(tx),
+ get:async(sql,params=[])=>{
+  if(sql.includes('SELECT id FROM flow_automations')){
+   if(params[1]!=='alice')return null;
+   if(params[0]==='source')return sourceDeleted?null:{id:'source'};
+   return written.some(row=>row.id===params[0])?{id:params[0]}:null;
+  }
+  if(sql.includes('FROM flow_fork_lineage l')){
+   const link=lineage.find(row=>row.fork_id===params[0]&&row.user_id===params[1]);
+   return link?{...link,source_id:sourceDeleted?null:link.source_id,
+    current_source_name:sourceDeleted?null:original.name}:null;
+  }
+  return null;
+ },
+ all:async(sql,params=[])=>{
+  if(!sql.includes('FROM flow_fork_lineage l'))throw Error('Unexpected select');
+  return lineage.filter(link=>link.source_id===params[0]&&link.user_id===params[1])
+   .slice(0,25).map(link=>{
+    const child=written.find(row=>row.id===link.fork_id);
+    return {id:child.id,name:child.name,enabled:child.enabled,
+     source_version_id:link.source_version_id,created_at:link.created_at};
+   });
+ }
+};
 const mocks={
- './db':{transaction:async fn=>fn(tx)},
+ './db':fakeDb,
  'uuid':{v4:()=> 'fork-'+(++number)},
  './flowVersions':{
   snapshot:row=>({name:row.name,definition:row.definition,
@@ -101,6 +132,18 @@ async function main(){
  assert.equal(written.length,2);
  assert.equal(snapshots.length,2);
  assert.equal(original.enabled,true);
+ assert.equal(lineage.length,2,'Every successful fork records one origin');
+ const origin=await flow.forkFamily('alice',historical.automation.id);
+ assert.equal(origin.origin.source_id,'source');
+ assert.equal(origin.origin.source_name,original.name);
+ assert.equal(origin.origin.source_version_id,'historical');
+ assert.deepEqual(origin.children,[]);
+ const family=await flow.forkFamily('alice','source');
+ assert.equal(family.origin,null);
+ assert.equal(family.children.length,2);
+ assert(family.children.every(row=>row.enabled===false));
+ assert.equal(await flow.forkFamily('bob','source'),null);
+ assert.equal(await flow.forkFamily('alice','unknown'),null);
  // A lost response cannot create a second copy or reveal its secret again.
  const options={version_id:'historical',name:'Retry test',idempotency_key:'request-1'};
  const first=await flow.fork('source','alice',options);
@@ -111,14 +154,25 @@ async function main(){
  assert.equal(replay.automation.id,first.automation.id);
  assert.equal(replay.webhook_secret,undefined);
  assert.equal(written.length,3);
+ assert.equal(lineage.length,3,'Idempotent retry never duplicates origin link');
  assert.equal((await flow.fork('source','alice',{...options,name:'Different'})).status,409);
  assert.equal((await flow.fork('source','other',options)).status,404);
  inserted=null;
  assert.equal((await flow.fork('source','alice',options)).status,409);
+ sourceDeleted=true;
+ const orphan=await flow.forkFamily('alice',historical.automation.id);
+ assert.equal(orphan.origin.source_id,null);
+ assert.equal(orphan.origin.source_available,false);
+ assert.equal(orphan.origin.source_name,'Production');
+ assert.equal(await flow.forkFamily('alice','source'),null);
  const ui=fs.readFileSync(path.join(__dirname,'../js/flow-cloud.js'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../flow.html'),'utf8');
  const routes=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');
  assert(routes.includes("router.post('/:id/forks'"));
+ assert(routes.includes("router.get('/:id/forks'"));
+ assert(ui.includes('async function refreshForkHistory()'));
+ assert(ui.includes('await refresh(fork.automation.id,{preserveTriggerSettings:false})'));
+ assert(html.includes('id="flowForkHistory"'));
  assert(ui.includes('expected_fingerprint:versions.current_fingerprint'));
  assert(ui.includes('await load(fork.automation)'));
  assert(html.includes('id="forkPublishedFlow"'));

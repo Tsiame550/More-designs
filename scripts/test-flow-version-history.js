@@ -112,6 +112,8 @@ assert.match(html,/id="flowVersionsRestore"/);
 assert.match(html,/js\/flow-version-diff\.js/);
 assert.match(client,/MoreFlowVersionDiff\.compare/);
 assert.match(client,/forkPublished\(/);
+assert.match(client,/refreshForkHistory\(/);
+assert.match(html,/id="flowForkHistory"/);
 assert.match(client,/expected_fingerprint:versions\.current_fingerprint/);
 assert(routes.includes("router.post('/:id/forks'"));
 assert.match(client,/expected_fingerprint:versionList\.current_fingerprint/);
