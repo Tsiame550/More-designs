@@ -107,6 +107,10 @@ async function update(id,userId,input) {
     // Do not pause a running automation for a no-op save.
     if(flowVersions.fingerprint(desired)===flowVersions.fingerprint(row))
       return safe(row);
+    // Capture the currently published state before changing it. This also
+    // seeds history for workflows created before version history existed.
+    // The recorder deduplicates when the current state is already saved.
+    await flowVersions.record(tx,row,'saved');
     // Edits are atomic with version snapshots, and always pause live triggers.
     // A webhook secret survives only if the trigger remains a webhook.
     await tx.run(`UPDATE flow_automations SET name=?,definition=?,
