@@ -56,3 +56,7 @@
 .creative-mask-editing .creative-mask-overlay{pointer-events:auto}
 .page-stage:has(.creative-mask-editing) .block{pointer-events:none}
 .page-stage .creative-mask-editing .creative-mask-overlay{pointer-events:auto}
+
+/* Fitted photos are selected at the visible image, not the unused space in their frame. */
+.block.selected:has(>.image-selection-bounds){border-color:transparent;box-shadow:none}
+.image-selection-bounds{position:absolute;pointer-events:none;border:1px solid var(--accent);box-shadow:0 0 0 1px var(--accent)}

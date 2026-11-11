@@ -207,6 +207,28 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#studio-fit-page').click();await waitSaved();
     assert.deepEqual([framingPhoto().x,framingPhoto().y,framingPhoto().width,framingPhoto().height],[0,0,600,600]);
     assert.equal(framingPhoto().objectFit,'contain');assert.equal(framingPhoto().crop,null);assert.equal(framingPhoto().src,originalFrame.src);
+    const portraitSelection=await page.evaluate(() => {
+      const block={id:'portrait-selection',type:'image',src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="600"/>'),x:0,y:0,width:800,height:600,sourceWidth:300,sourceHeight:600,objectFit:'contain',locked:true};
+      const host=document.createElement('div');host.innerHTML=StudioEditor.renderBlockHtml(block,{selectedId:block.id});
+      const outline=host.querySelector('.image-selection-bounds');
+      return {bounds:[outline.style.left,outline.style.top,outline.style.width,outline.style.height],handles:host.querySelectorAll('[data-handle]').length};
+    });
+    assert.deepEqual(portraitSelection,{bounds:['249.5px','0px','299px','598px'],handles:0},'portrait outline excludes blank sides and locked photos have no resize handles');
+    const fittedOutline=page.locator('#page-stage .block.selected .image-selection-bounds');
+    const outlineGeometry=await fittedOutline.evaluate(node=>[parseFloat(node.style.left),parseFloat(node.style.top),parseFloat(node.style.width),parseFloat(node.style.height)]);
+    assert.deepEqual(outlineGeometry,[0,149.5,598,299],'selection outline follows the visible wide photo rather than its square frame');
+    const selectedBeforeDrag=JSON.stringify(framingPhoto()), visibleBefore=await fittedOutline.boundingBox();
+    await selectLayer('a');await selectLayer(originalFrame.id);await waitSaved();
+    assert.equal(JSON.stringify(framingPhoto()),selectedBeforeDrag,'selecting the photo does not rewrite its geometry or crop');
+    const visibleCorner=await page.locator('#page-stage .block.selected [data-handle="se"]').boundingBox();
+
+    await page.mouse.move(visibleCorner.x+visibleCorner.width/2,visibleCorner.y+visibleCorner.height/2);await page.mouse.down();
+    await page.mouse.move(visibleCorner.x+visibleCorner.width/2+30,visibleCorner.y+visibleCorner.height/2,{steps:4});await page.mouse.up();await waitSaved();
+    const visibleAfter=await fittedOutline.boundingBox();
+    assert.ok(Math.abs(visibleAfter.x-visibleBefore.x)<2 && Math.abs(visibleAfter.y-visibleBefore.y)<2,'resizing holds the opposite visible corner in place');
+    assert.ok(Math.abs(visibleAfter.width-visibleBefore.width-30)<3,'resize handle follows the pointer at the visible image edge');
+    await page.locator('#btn-undo').click();await waitSaved();
+
     await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(framingPhoto().crop,originalFrame.crop);
     await page.locator('#studio-fill-page').click();await waitSaved();assert.equal(framingPhoto().objectFit,'cover');assert.equal(framingPhoto().crop,null);
     await page.locator('#btn-undo').click();await waitSaved();

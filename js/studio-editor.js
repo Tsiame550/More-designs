@@ -6,13 +6,27 @@
   const GRID_SIZE = 32;
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
-  /** Compute selection handles html. Returns handles. */
-  function selectionHandlesHtml() {
-    let handles = HANDLES.map(/** Complete HANDLES.map. */ function (h) {
+  /** Visible image bounds inside a contain frame; the saved frame and crop remain unchanged. */
+  function imageSelectionBounds(block, image) {
+    if(!block || block.type!=='image' || block.objectFit!=='contain' || block.crop)return null;
+    const sw=block.sourceWidth || (image && image.naturalWidth), sh=block.sourceHeight || (image && image.naturalHeight);
+    if(!(sw>0 && sh>0 && block.width>0 && block.height>0))return null;
+    // Canvas blocks have a one-pixel border on each side; object-fit uses the inner box.
+    const frameWidth=Math.max(1,block.width-2), frameHeight=Math.max(1,block.height-2);
+    const scale=Math.min(frameWidth/sw,frameHeight/sh), width=sw*scale,height=sh*scale;
+    return {x:(frameWidth-width)/2,y:(frameHeight-height)/2,width,height};
+  }
+  function selectionBoundsStyle(bounds) {
+    return 'left:'+bounds.x+'px;top:'+bounds.y+'px;width:'+bounds.width+'px;height:'+bounds.height+'px';
+  }
+  /** Attach selection chrome to the visible photo rather than its empty letterbox margins. */
+  function selectionHandlesHtml(block, image, editable = true) {
+    let handles = editable ? HANDLES.map(function (h) {
       return '<span class="resize-handle rh-' + h + '" data-handle="' + h + '"></span>';
-    }).join('');
-    handles += '<span class="rotate-handle" data-handle="rotate" title="Rotate"></span>';
-    return handles;
+    }).join('') : '';
+    if(editable) handles += '<span class="rotate-handle" data-handle="rotate" title="Rotate"></span>';
+    const bounds=imageSelectionBounds(block,image);
+    return bounds?'<div class="image-selection-bounds" style="'+selectionBoundsStyle(bounds)+'">'+handles+'</div>':handles;
   }
 
   /** Escape text before inserting it into generated markup. Returns the transformed text. */
@@ -187,7 +201,7 @@
     }
     let handles = '';
     const canEdit = isSelected(b, opts) && !b.locked && !b.fromMaster && !opts.preview && !opts.proofMode && !opts.pageEditLocked;
-    if (canEdit) handles = selectionHandlesHtml();
+    if (isSelected(b,opts) && !opts.preview) handles = selectionHandlesHtml(b,null,canEdit);
     return '<div class="block ' + blockClasses(b, doc) + sel + locked + proof + '" data-id="' + b.id + '" style="' + styleAttr(blockStyle(b, { doc: doc, pageBlocks: pageBlocks })) + '">' +
       inner + handles + '</div>';
   }
@@ -510,9 +524,9 @@
         const on = ids.indexOf(node.dataset.id) >= 0;
         const blockLocked = node.classList.contains('locked');
         node.classList.toggle('selected', on);
-        node.querySelectorAll('.resize-handle, .rotate-handle').forEach(/** Apply h.remove to this entry. */ function (h) { h.remove(); });
-        if (on && !lockedPage && !blockLocked) {
-          node.insertAdjacentHTML('beforeend', selectionHandlesHtml());
+        node.querySelectorAll('.resize-handle, .rotate-handle, .image-selection-bounds').forEach(/** Apply h.remove to this entry. */ function (h) { h.remove(); });
+        if (on) {
+          node.insertAdjacentHTML('beforeend', selectionHandlesHtml(getBlock(node.dataset.id),node.querySelector('img'),!lockedPage && !blockLocked));
         }
       });
     }
@@ -535,6 +549,9 @@
       node.style.top = blk.y + 'px';
       node.style.width = w + 'px';
       node.style.height = blk.height + 'px';
+      const chrome=node.querySelector('.image-selection-bounds'), bounds=imageSelectionBounds(blk,node.querySelector('img'));
+      if(chrome && bounds)chrome.style.cssText=selectionBoundsStyle(bounds);
+
       if (blk.rotation) {
         node.style.transform = global.StudioComposite ? StudioComposite.transform(blk) : 'rotate(' + blk.rotation + 'deg)';
         node.style.transformOrigin = 'center center';
@@ -707,6 +724,14 @@
           else { b.height=snap(drag.oh*scale,snapEnabled,step); b.width=b.height*drag.ow/drag.oh; }
           if(hdl.includes('w'))b.x=drag.ox+drag.ow-b.width;
           if(hdl.includes('n'))b.y=drag.oy+drag.oh-b.height;
+          if(drag.visual) {
+            const box=drag.visual, sx=1+(hdl.includes('w')?-dx:dx)/box.width, sy=1+(hdl.includes('n')?-dy:dy)/box.height;
+            const scale=Math.max(24/drag.ow,16/drag.oh,Math.abs(sx-1)>=Math.abs(sy-1)?sx:sy);
+            b.width=(drag.ow-2)*scale+2; b.height=(drag.oh-2)*scale+2;
+            const ax=box.x+(hdl.includes('w')?box.width:0), ay=box.y+(hdl.includes('n')?box.height:0);
+            b.x=drag.ox+ax*(1-scale); b.y=drag.oy+ay*(1-scale);
+          }
+
         }
         if (drag.children) {
           const start = drag.groupStart;
@@ -862,6 +887,7 @@
           oy: b.y,
           ow: b.width,
           oh: b.height,
+          visual: imageSelectionBounds(b,node.querySelector('img')),
           moved: false,
         };
       } else {
@@ -1052,6 +1078,13 @@
         node.removeEventListener('dblclick', onBlockDblClick);
         node.addEventListener('mousedown', onBlockMouseDown);
         node.addEventListener('dblclick', onBlockDblClick);
+        const image=node.querySelector('img'), block=getBlock(node.dataset.id);
+        if(image && block && block.type==='image' && block.objectFit==='contain') {
+          const refresh=()=>{if(node.isConnected && node.classList.contains('selected'))syncSelectionChrome();};
+          if(image.complete && image.naturalWidth)refresh();
+          else image.addEventListener('load',refresh,{once:true});
+        }
+
       });
     }
 
