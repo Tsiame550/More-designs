@@ -469,10 +469,31 @@
     }).join('');
   }
 
+  // Keep the range anchor across panel redraws without storing editor state in the design.
+  const selectionAnchors = new WeakMap();
   /** Bind layer list. */
   function bindLayerList(container, page, handlers) {
     if (!container || !page) return;
     let dragId = null;
+    let anchor=selectionAnchors.get(container);
+    if(!anchor || anchor.page!==page){anchor={page,id:null};selectionAnchors.set(container,anchor);}
+    if(container.setAttribute)container.setAttribute('aria-multiselectable','true');
+    function selectRow(id,event,origin) {
+      const visible=Array.from(container.querySelectorAll('.layer-item')).map(row=>row.dataset.id);
+      const selected=handlers.getSelectedIds?handlers.getSelectedIds():Array.from(container.querySelectorAll('.layer-item')).filter(row=>row.getAttribute('aria-selected')==='true').map(row=>row.dataset.id);
+      const additive=event.ctrlKey || event.metaKey;
+      if(!event.shiftKey) {
+        anchor.id=id;handlers.onSelect && handlers.onSelect(id,additive);return;
+      }
+      // A collapsed or filtered-out anchor cannot select invisible intermediate rows.
+      const startId=visible.includes(anchor.id) && selected.includes(anchor.id)?anchor.id:selected.find(value=>visible.includes(value)) || (visible.includes(origin)?origin:id);
+      anchor.id=startId;
+      const start=visible.indexOf(startId),end=visible.indexOf(id);
+      if(start<0 || end<0)return;
+      const range=visible.slice(Math.min(start,end),Math.max(start,end)+1);
+      handlers.onSelect && handlers.onSelect(additive?Array.from(new Set(selected.concat(range))):range,false);
+    }
+
 
     container.querySelectorAll('.layer-item').forEach(/** Apply node.addEventListener to this entry. */ function (node) {
       node.addEventListener('keydown', /** Handle keydown for node; run indexOf and e.stopPropagation. */ function (e) {
@@ -483,10 +504,16 @@
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           const next = rows[index + (e.key === 'ArrowDown' ? 1 : -1)];
-          if (next) next.focus();
+          if (next) {
+            if(e.shiftKey) {
+              const id=next.dataset.id;selectRow(id,e,node.dataset.id);
+              const replacement=Array.from(container.querySelectorAll('.layer-item')).find(row=>row.dataset.id===id);
+              if(replacement)replacement.focus();
+            } else next.focus();
+          }
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey);
+          selectRow(node.dataset.id,e);
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           const b = page.blocks.find(/** Match x.id to node.dataset.id. */ function (x) { return x.id === node.dataset.id; });
           if (b && b.type === 'group') {
@@ -498,7 +525,7 @@
       });
       node.addEventListener('click', /** Handle click for node; run e.target.closest and handlers.onSelect. */ function (e) {
         if (e.target.closest('button')) return;
-        handlers.onSelect && handlers.onSelect(node.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey);
+        selectRow(node.dataset.id,e);
       });
       node.addEventListener('dblclick', /** Handle dblclick for node; run e.target.closest and page.blocks.find. */ async function (e) {
         const label = e.target.closest('[data-layer="rename"]');

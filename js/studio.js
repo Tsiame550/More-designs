@@ -185,6 +185,7 @@
     const focusId = oldRow && oldRow.dataset.id, action = active && active.dataset.layer;
     $('layer-list').innerHTML = StudioLayers.renderLayerListHtml(page, { selectedIds: selected, search: $('sb-search').value, blockLabelFn: StudioData.blockLabel });
     StudioLayers.bindLayerList($('layer-list'), page, {
+      getSelectedIds: () => selected.slice(),
       onSelect: /** Handle select. */ (id, additive) => { choose(id, additive); render(); }, onCommit: commit,
       prompt: /** Prompt for label and value. Returns the result of MoreDialog.prompt. */ (label, value) => MoreDialog.prompt(label, value),
       nestSelectionUnder: /** Compute nest selection under. */ id => { selected.forEach(/** Apply StudioLayers.nestUnder to this entry. */ child => StudioLayers.nestUnder(child, id, page)); commit(); },
