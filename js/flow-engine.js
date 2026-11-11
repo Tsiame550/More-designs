@@ -126,6 +126,7 @@
       const event = { nodeId: node.id, type: node.type, status: 'running', at: new Date().toISOString() };
       onEvent(event);
       try {
+        let usedMock=false;
         checkDeadline();
         // Preflight every static output field before the first external effect.
         if (steps === 0) validateFields();
@@ -183,16 +184,29 @@
           const defaults={http:'http_result',slack_message:'slack_result',
             github_issue:'github_issue',airtable_create:'airtable_record',notion_page:'notion_page'};
           const key=String(node.config?.output||defaults[node.type]).trim();
-          // Field validation happens before any simulated action runs.
-          data[key]={simulated:true,provider:node.type,status:'skipped'};
-          simulatedActions.push({nodeId:node.id,type:node.type,label:actionNames[node.type]});
+          // Simulated actions never invoke the provider callbacks. Optional
+          // user-supplied mock outputs model downstream branches locally only.
+          const mocks=options.mockOutputs;
+          usedMock=!!(mocks&&typeof mocks==='object'&&
+            Object.prototype.hasOwnProperty.call(mocks,node.id));
+          if(usedMock){
+            const supplied=mocks[node.id];
+            assert(supplied&&typeof supplied==='object'&&!Array.isArray(supplied),
+              'Mock response must be a JSON object');
+            data[key]=JSON.parse(JSON.stringify(supplied));
+          } else {
+            data[key]={simulated:true,provider:node.type,status:'skipped'};
+          }
+          simulatedActions.push({
+            nodeId:node.id,type:node.type,label:actionNames[node.type],mocked:usedMock
+          });
         }
         checkDeadline();
         const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
         const size = bytes(data);
         assert(size <= stateLimit, 'Workflow state exceeds 1 MB');
         const done = { ...event, status: 'success', branch,
-          ...(dryRun && actionNames[node.type] ? {simulated:true} : {}) };
+          ...(dryRun && actionNames[node.type] ? {simulated:true,mocked:usedMock} : {}) };
         // Cloud execution needs only metadata. Local previews keep a bounded trace.
         if (options.snapshots !== false) {
           if (traceBytes + size <= traceLimit) {
