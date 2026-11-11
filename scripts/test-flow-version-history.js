@@ -19,6 +19,14 @@ assert.equal(summary.added,0);
 assert.equal(summary.removed,1);
 assert.equal(summary.modified,1);
 assert.equal(summary.edgeDelta,-1);
+assert.equal(summary.connectionsAdded,0);
+assert.equal(summary.connectionsRemoved,1);
+const rewire=diff.compare(
+ {definition:{nodes:first.definition.nodes,edges:[{from:'start',to:'log',branch:'true'}]}},
+ {definition:{nodes:first.definition.nodes,edges:[{from:'start',to:'log'}]}});
+assert.equal(rewire.edgeDelta,0);
+assert.equal(rewire.connectionsAdded,1);
+assert.equal(rewire.connectionsRemoved,1);
 assert.equal(summary.triggerChanged,true);
 assert.equal(summary.scheduleChanged,true);
 assert.equal(summary.renamed,true);
