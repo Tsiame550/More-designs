@@ -79,6 +79,48 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if(process.env.STUDIO_ORDER_ONLY){
+      const layerOrder=parent=>files.get('project').data.pages[0].blocks.filter(block=>(block.parentId||null)===(parent||null)).sort((a,b)=>(a.zIndex||0)-(b.zIndex||0)).map(block=>block.id);
+      const orderKey=async key=>{await page.locator('#page-stage').focus();await page.keyboard.press(key);await waitSaved();};
+      await selectLayer('a');await orderKey('Control+BracketRight');assert.deepEqual(layerOrder(),['b','a','c']);
+      await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(layerOrder(),['a','b','c'],'one undo restores one ordering step');
+      await page.locator('#btn-redo').click();await waitSaved();assert.deepEqual(layerOrder(),['b','a','c']);
+      await orderKey('Control+Shift+BracketRight');assert.deepEqual(layerOrder(),['b','c','a'],'Shift brings the layer to the front');
+      const topDoc=JSON.stringify(files.get('project').data);
+      await orderKey('Control+Shift+BracketRight');assert.equal(JSON.stringify(files.get('project').data),topDoc,'front at boundary is a no-op');
+      await orderKey('Control+Shift+BracketLeft');assert.deepEqual(layerOrder(),['a','b','c']);
+      await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(layerOrder(),['b','c','a']);
+      await page.locator('#btn-redo').click();await waitSaved();assert.deepEqual(layerOrder(),['a','b','c']);
+      await selectLayer('b',true);await orderKey('Control+BracketRight');assert.deepEqual(layerOrder(),['c','a','b'],'selected siblings move together without reversing order');
+      await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(layerOrder(),['a','b','c']);
+      await selectLayer('b');await page.locator('#tool-lock').click();await waitSaved();
+      await selectLayer('a');const lockedBarrier=JSON.stringify(files.get('project').data);
+      await orderKey('Control+Shift+BracketRight');assert.equal(JSON.stringify(files.get('project').data),lockedBarrier,'ordering cannot cross a locked neighbor');
+      await selectLayer('b');await orderKey('Control+BracketRight');assert.equal(JSON.stringify(files.get('project').data),lockedBarrier,'locked selected layers do not move');
+      await page.locator('#btn-undo').click();await waitSaved();
+      await page.locator('#layer-list [data-id="b"] [data-layer="visible"]').click();await waitSaved();
+      await selectLayer('a');await orderKey('Control+BracketRight');assert.deepEqual(layerOrder(),['b','a','c'],'hidden siblings are not a new ordering barrier');
+      await page.locator('#btn-undo').click();await waitSaved();await page.locator('#btn-undo').click();await waitSaved();
+      await selectLayer('a');await selectLayer('b',true);await page.locator('#btn-layer-group').click();await waitSaved();
+      const groupId=files.get('project').data.pages[0].blocks.find(block=>block.type==='group').id;
+      const rootsBefore=layerOrder();await selectLayer('a');await orderKey('Control+Shift+BracketRight');
+      assert.deepEqual(layerOrder(groupId),['b','a']);assert.deepEqual(layerOrder(),rootsBefore,'child ordering stays inside its group');
+      assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id==='a').parentId,groupId);
+      await orderKey('Control+Shift+BracketLeft');assert.deepEqual(layerOrder(groupId),['a','b']);
+      await selectLayer(groupId);await selectLayer('a',true);await orderKey('Control+Shift+BracketLeft');
+      assert.deepEqual(layerOrder(),[groupId,'c']);assert.deepEqual(layerOrder(groupId),['a','b'],'selected child is not moved twice with its selected parent');
+      await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(layerOrder(),rootsBefore);
+      await selectLayer('a');await page.locator('#prop-text').focus();const typedOrder=layerOrder(groupId);
+      await page.keyboard.press('Control+BracketRight');assert.deepEqual(layerOrder(groupId),typedOrder,'native text editing does not reorder layers');
+      const imageSource=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=40;return c.toDataURL();});
+      await page.locator('[data-tab="uploads"]').click();await page.locator('#image-upload').setInputFiles({name:'order-mask.png',mimeType:'image/png',buffer:Buffer.from(imageSource.split(',')[1],'base64')});
+      await page.locator('#prop-img-selection').waitFor();await waitSaved();await page.locator('#prop-img-selection').click();
+      const mask=page.getByRole('region',{name:'Edit layer mask'}),overlay=page.locator('#page-stage .creative-mask-overlay');await overlay.focus();
+      const maskDoc=JSON.stringify(files.get('project').data);await page.keyboard.press('BracketRight');assert.equal(await mask.locator('[data-mask-size]').inputValue(),'55');
+      await page.keyboard.press('Control+BracketRight');assert.equal(JSON.stringify(files.get('project').data),maskDoc,'mask shortcuts cannot accidentally reorder artwork');
+      await mask.locator('[data-close]').click();
+      assert.deepEqual(errors,[]);console.log('Layer ordering: step/front/back, batch siblings, boundaries, lock protection, hidden neighbors, group roots, typing, mask shortcuts and undo/redo passed');return;
+    }
     if(process.env.STUDIO_ZOOM_ONLY){
       const selectionInView=async ids=>{
         const state=await page.evaluate(ids=>{

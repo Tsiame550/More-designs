@@ -253,7 +253,7 @@
     } else if (type === 'image') {
       content = '<button id="tool-photo">' + icons.image + ' Edit photo</button><select id="tool-image-fit" aria-label="Image fit"><option value="cover">Fill frame</option><option value="contain">Fit image</option><option value="fill">Stretch</option></select>';
     } else content = '<span class="selection-type">' + esc(type === 'group' ? 'Group' : 'Selection') + '</span>';
-    toolbar.innerHTML = content + '<span class="tool-divider"></span><button id="tool-zoom-selection" aria-label="Zoom to selection" title="Zoom to selection (Shift 2)">Zoom to selection</button><button data-arrange="up" aria-label="Bring forward" title="Bring forward">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
+    toolbar.innerHTML = content + '<span class="tool-divider"></span><button id="tool-zoom-selection" aria-label="Zoom to selection" title="Zoom to selection (Shift 2)">Zoom to selection</button><button data-arrange="up" aria-label="Bring forward" title="Bring forward (Ctrl/Cmd ]; add Shift for front)">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward (Ctrl/Cmd [; add Shift for back)">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
     toolbar.querySelectorAll('button,input,select').forEach(/** Update node.disabled from toolbar.querySelectorAll. */ node => { if (node.id !== 'tool-lock') node.disabled = locked; });
     $('tool-zoom-selection').disabled=!visibleSelectionRects().length;
     $('tool-zoom-selection').onclick=zoomToSelection;
@@ -329,12 +329,36 @@
     $('prop-lock').disabled = state.locked && !block.locked;
     $('prop-lock').onclick = /** Compute $.onclick. */ () => { block.locked = !block.locked; commit(); };
   }
-  /** Compute arrange. */
+  /** Reorder selected sibling roots together, preserving their order and protected boundaries. */
   function arrange(direction) {
-    const page = currentPage(), block = selectedBlock(); if (!page || !block) return;
-    const siblings = page.blocks.filter(/** Complete page.blocks.filter. */ b => (b.parentId || null) === (block.parentId || null)).sort(/** Complete page.blocks.filter.sort. */ (a, b) => (a.zIndex || 0) - (b.zIndex || 0));
-    const target = siblings[siblings.indexOf(block) + (direction === 'up' ? 1 : -1)];
-    if (target && StudioLayers.reorderLayer(page, block.id, target.id, direction === 'up' ? 'after' : 'before')) commit();
+    const page=currentPage();if(!page || !selected.length)return;
+    const selectedIds=new Set(selected), byId=new Map(page.blocks.map(block=>[block.id,block]));
+    const protectedLayer=block=>{const state=StudioLayers.layerState(page,block);return state.locked || state.hidden;};
+    const roots=page.blocks.filter(block=>{
+      if(!selectedIds.has(block.id) || protectedLayer(block))return false;
+      let parent=block.parentId;const seen=new Set();
+      while(parent && !seen.has(parent)){if(selectedIds.has(parent))return false;seen.add(parent);parent=byId.get(parent)?.parentId;}
+      return true;
+    });
+    const moving=new Set(roots.map(block=>block.id)), forward=direction==='up' || direction==='front', extreme=direction==='front' || direction==='back';
+    const scopes=new Map();
+    roots.forEach(block=>{const key=block.parentId||null;if(!scopes.has(key))scopes.set(key,[]);scopes.get(key).push(block);});
+    let changed=false;
+    scopes.forEach((members,parent)=>{
+      members.sort((a,b)=>forward?(b.zIndex||0)-(a.zIndex||0):(a.zIndex||0)-(b.zIndex||0));
+      members.forEach(block=>{
+        const siblings=page.blocks.filter(item=>(item.parentId||null)===parent).sort((a,b)=>(a.zIndex||0)-(b.zIndex||0));
+        let target=null;
+        for(let i=siblings.indexOf(block)+(forward?1:-1);i>=0 && i<siblings.length;i+=forward?1:-1){
+          const candidate=siblings[i];
+          if(StudioLayers.layerState(page,candidate).locked)break;
+          if(moving.has(candidate.id))continue;
+          target=candidate;if(!extreme)break;
+        }
+        if(target && StudioLayers.reorderLayer(page,block.id,target.id,forward?'after':'before'))changed=true;
+      });
+    });
+    if(changed)commit();
   }
   /** Compute patch. */
   function patch(properties) {
@@ -596,6 +620,13 @@
     const typing = event.target.closest('input,textarea,select,[contenteditable=true]');
     if (typing) return;
     if(event.shiftKey && !event.ctrlKey && !event.metaKey && event.code==='Digit2'){event.preventDefault();zoomToSelection();return;}
+    const bracket=event.code==='BracketRight' || event.key===']' || event.key==='}'?'up':event.code==='BracketLeft' || event.key==='[' || event.key==='{'?'down':null;
+    if((event.ctrlKey || event.metaKey) && !event.altKey && bracket){
+      event.preventDefault();
+      if(!event.target.closest('.creative-mask-dialog,.creative-mask-stage'))arrange(event.shiftKey?(bracket==='up'?'front':'back'):bracket);
+      return;
+    }
+
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(event.shiftKey ? 1 : -1); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') { event.preventDefault(); copy(); return; }

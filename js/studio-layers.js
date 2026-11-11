@@ -2,18 +2,6 @@
 (/** Initialize the studio layers module in its private scope. */ function (global) {
   'use strict';
 
-  /** Compute meg inspect prompt. Returns the result of Promise.resolve. */
-  function megInspectPrompt(label, def, opts) {
-    if (typeof global !== 'undefined' && global.StudioInspect && global.StudioInspect.prompt) {
-      return global.StudioInspect.prompt(label, def, opts);
-    }
-    if (typeof window !== 'undefined' && window.StudioInspect && window.StudioInspect.prompt) {
-      return window.StudioInspect.prompt(label, def, opts);
-    }
-    const p = (typeof global !== 'undefined' && global.prompt) || (typeof window !== 'undefined' && window.prompt);
-    return Promise.resolve(p ? p(label, def != null ? def : '') : null);
-  }
-
   const LABEL_COLORS = [
     { id: '', label: 'None', color: 'transparent' },
     { id: 'red', label: 'Red', color: '#EF4444' },
@@ -437,7 +425,7 @@
       (state.hidden ? '○' : '●') + '</button>' +
       '<button type="button" class="layer-label-dot" data-layer="label" title="Color label" style="' + dotStyle + '"></button>' +
       (isGroup ? '<button type="button" class="layer-folder" data-layer="collapse" aria-label="' + (b.layerCollapsed ? 'Expand group' : 'Collapse group') + '" aria-expanded="' + !b.layerCollapsed + '">' + (b.layerCollapsed ? '▸' : '▾') + '</button>' : '<span class="layer-type" title="' + esc(b.type) + '">' + typeIcon + '</span>') +
-      '<span class="layer-label" data-layer="rename" title="Double-click to rename">' + name + '</span>' +
+      '<span class="layer-label" data-layer="rename" title="Double click or press F2 to rename">' + name + '</span>' +
       (opacity < 100 ? '<span class="layer-meta">' + opacity + '%</span>' : '') +
       '<span class="layer-actions">' +
       '<button type="button" data-layer="up" title="Bring forward">▲</button>' +
@@ -472,9 +460,11 @@
 
   // Keep the range anchor across panel redraws without storing editor state in the design.
   const selectionAnchors = new WeakMap();
+  const inlineRenames = new WeakMap();
   /** Bind layer list. */
   function bindLayerList(container, page, handlers) {
     if (!container || !page) return;
+    const previousRename=inlineRenames.get(container);if(previousRename)previousRename(false,false);
     let dragId = null;
     let anchor=selectionAnchors.get(container);
     if(!anchor || anchor.page!==page){anchor={page,id:null};selectionAnchors.set(container,anchor);}
@@ -484,7 +474,9 @@
       const selected=handlers.getSelectedIds?handlers.getSelectedIds():Array.from(container.querySelectorAll('.layer-item')).filter(row=>row.getAttribute('aria-selected')==='true').map(row=>row.dataset.id);
       const additive=event.ctrlKey || event.metaKey;
       if(!event.shiftKey) {
-        anchor.id=id;handlers.onSelect && handlers.onSelect(id,additive);return;
+        anchor.id=id;
+        if(!additive && selected.length===1 && selected[0]===id)return;
+        handlers.onSelect && handlers.onSelect(id,additive);return;
       }
       // A collapsed or filtered-out anchor cannot select invisible intermediate rows.
       const startId=visible.includes(anchor.id) && selected.includes(anchor.id)?anchor.id:selected.find(value=>visible.includes(value)) || (visible.includes(origin)?origin:id);
@@ -496,10 +488,71 @@
     }
 
 
+    /** Edit one name in place. Stale rows never write into a replacement document or layer. */
+    function renameRow(node) {
+      const label=node.querySelector('[data-layer="rename"]');
+      const block=page.blocks.find(item=>item.id===node.dataset.id);
+      if(!label || !block || block.fromMaster)return;
+      const existing=label.querySelector('input');if(existing){existing.focus();return;}
+      const previous=inlineRenames.get(container);if(previous)previous(false,false);
+      const originalName=block.layerName, initialText=label.textContent, wasDraggable=node.draggable;
+      const input=global.document.createElement('input');
+      input.type='text';input.maxLength=200;input.value=initialText;
+      input.setAttribute('aria-label','Layer name');input.setAttribute('data-layer-name-input','');
+      input.style.cssText='width:100%;min-width:0;border:0;outline:0;background:transparent;padding:0;font:inherit;color:inherit;user-select:text';
+      let finished=false, pointerDestination=null;
+      const watchPointer=event=>{
+        const row=event.target.closest('.layer-item');
+        pointerDestination=row && row!==node && container.contains(row) && !event.target.closest('button,input')
+          ? {id:row.dataset.id,shiftKey:event.shiftKey,ctrlKey:event.ctrlKey,metaKey:event.metaKey} : null;
+      };
+      global.document.addEventListener('mousedown',watchPointer,true);
+      function finish(save,restoreFocus=true) {
+        if(finished)return false;finished=true;
+        global.document.removeEventListener('mousedown',watchPointer,true);
+        if(inlineRenames.get(container)===finish)inlineRenames.delete(container);
+        const valid=node.isConnected && container.contains(node) && page.blocks.includes(block) && block.layerName===originalName && selectionAnchors.get(container)?.page===page;
+        const raw=input.value.trim(), next=raw.slice(0,200);
+        label.textContent=initialText;node.draggable=wasDraggable;
+        if(save && valid && raw!==initialText && next!==String(originalName||'').trim()){
+          block.layerName=next;label.textContent=layerDisplayName(block,handlers.blockLabelFn);
+          handlers.onCommit && handlers.onCommit();
+        }
+        if(restoreFocus){
+          const row=Array.from(container.querySelectorAll('.layer-item')).find(item=>item.dataset.id===block.id);
+          if(row)row.focus({preventScroll:true});
+        }
+        return valid;
+      }
+      inlineRenames.set(container,finish);node.draggable=false;
+      label.replaceChildren(input);
+      ['mousedown','click','dblclick'].forEach(type=>input.addEventListener(type,event=>event.stopPropagation()));
+      input.addEventListener('keydown',event=>{
+        event.stopPropagation();
+        if(event.key==='Enter' && !event.isComposing){event.preventDefault();finish(true);}
+        else if(event.key==='Escape'){event.preventDefault();finish(false);}
+      });
+      input.addEventListener('blur',()=>{
+        const destination=pointerDestination;
+        // Let removals/replacements settle before validating a blur; DOM removal can fire blur first.
+        queueMicrotask(()=>{
+          const valid=finish(true,false);
+          if(valid && destination && container.isConnected){
+            selectRow(destination.id,destination);
+            const row=Array.from(container.querySelectorAll('.layer-item')).find(item=>item.dataset.id===destination.id);
+            if(row)row.focus({preventScroll:true});
+          }
+        });
+      });
+      input.focus({preventScroll:true});input.select();
+    }
+
+
     container.querySelectorAll('.layer-item').forEach(/** Apply node.addEventListener to this entry. */ function (node) {
       node.addEventListener('keydown', /** Handle keydown for node; run indexOf and e.stopPropagation. */ function (e) {
         if (e.target !== node) return;
         if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].indexOf(e.key) >= 0) e.stopPropagation();
+        if(e.key==='F2'){e.preventDefault();e.stopPropagation();renameRow(node);return;}
         const rows = Array.from(container.querySelectorAll('.layer-item'));
         const index = rows.indexOf(node);
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -525,22 +578,15 @@
         }
       });
       node.addEventListener('click', /** Handle click for node; run e.target.closest and handlers.onSelect. */ function (e) {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button,input') || node.querySelector('[data-layer-name-input]')) return;
         selectRow(node.dataset.id,e);
       });
-      node.addEventListener('dblclick', /** Handle dblclick for node; run e.target.closest and page.blocks.find. */ async function (e) {
-        const label = e.target.closest('[data-layer="rename"]');
-        if (!label) return;
-        const b = page.blocks.find(/** Match x.id to node.dataset.id. */ function (x) { return x.id === node.dataset.id; });
-        if (!b) return;
-        const next = handlers.prompt
-          ? await handlers.prompt('Layer name', layerDisplayName(b, handlers.blockLabelFn))
-          : await megInspectPrompt('Layer name', layerDisplayName(b, handlers.blockLabelFn));
-        if (next == null) return;
-        b.layerName = next.trim();
-        handlers.onCommit && handlers.onCommit();
+      node.addEventListener('dblclick', function (event) {
+        if(event.target.closest('input') || !event.target.closest('[data-layer="rename"]'))return;
+        event.preventDefault();event.stopPropagation();renameRow(node);
       });
       node.addEventListener('dragstart', /** Handle dragstart for node; run e.dataTransfer.setData and node.classList.add. */ function (e) {
+        if(node.querySelector('[data-layer-name-input]')){e.preventDefault();return;}
         dragId = node.dataset.id;
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', dragId);
