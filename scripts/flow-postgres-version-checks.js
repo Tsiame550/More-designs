@@ -76,6 +76,24 @@ module.exports=async function checkFlowVersions({flow}){
  assert.notEqual(renewed.webhook_secret,hook.webhook_secret);
  assert.equal(renewed.automation.trigger_kind,'webhook');
  assert.equal(renewed.automation.enabled,false);
+ // A workflow saved before the history feature existed must preserve its
+ // currently published definition on its first post-upgrade edit.
+ const db=require('../src/lib/db');
+ const uuid=require('uuid').v4;
+ const oldId=uuid();
+ await db.run(`INSERT INTO flow_automations
+   (id,user_id,name,definition,trigger_kind,enabled)
+   VALUES (?,?,?,?,'manual',FALSE)`,
+   [oldId,'test-owner-a','Pre-history example',JSON.stringify(simple)]);
+ assert.equal((await versions.list('test-owner-a',oldId)).versions.length,0);
+ await flow.update(oldId,'test-owner-a',{
+   name:'Post-upgrade edit',definition:changed,trigger_kind:'manual'
+ });
+ const upgraded=await versions.list('test-owner-a',oldId);
+ assert.equal(upgraded.versions.length,2);
+ const oldest=await versions.get('test-owner-a',oldId,upgraded.versions[1].id);
+ assert.equal(oldest.snapshot.name,'Pre-history example');
+ assert.deepEqual(oldest.snapshot.definition,simple);
  // Bounded history: old snapshots are pruned only for this automation.
  const cappedFlow=await flow.create('test-owner-a',{
   name:'Version limit 0',definition:simple,trigger_kind:'manual'
