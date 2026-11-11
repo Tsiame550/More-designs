@@ -323,7 +323,9 @@
       const data=response.usage;
       $('flowUsageTotal').textContent=usageCount(data.total);
       $('flowUsageLimit').textContent=data.monthly_limit==null?
-        'No limit configured':usageCount(data.monthly_limit);
+        (data.month===new Date().toISOString().slice(0,7)
+          ?'No limit configured':'Historical limit not recorded')
+        :usageCount(data.monthly_limit);
       $('flowUsageRemaining').textContent=data.remaining==null?
         '—':usageCount(data.remaining);
       const labels={manual:'Manual',schedule:'Scheduled',webhook:'Webhook',retry:'Retry'};
