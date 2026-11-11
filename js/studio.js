@@ -11,6 +11,7 @@
   let chosenFormat = 'square', chosenTemplate = 'blank', binding = null, publishedTemplates = [], templateListLoaded = false, openingDesign = false;
   let activeTab = 'templates', templateCategory = 'All', exporting = false, workbench = null, activeSave = null, draftStorageFailed = false;
   let focusedCanvasPage = '', focusedCanvasBounds = null;
+  let duplicateMoveTransaction = null;
   const currentPage = /** Compute current page. */ () => doc && doc.pages.find(/** Match page.id to page id. */ page => page.id === pageId);
   const selectedBlock = /** Compute selected block. */ () => currentPage() && currentPage().blocks.find(/** Match block.id to selected. */ block => block.id === selected[0]);
   /** Compute status. */
@@ -75,11 +76,12 @@
   }
   /** Compute remember draft. Updates browser storage. */
   function rememberDraft() {
-    if (!fileId || !doc || !dirty) return;
+    if (!fileId || !doc || !dirty || duplicateMoveTransaction) return;
     try { localStorage.setItem('studio-draft:' + fileId, JSON.stringify({ doc, revision, name: $('doc-title').value })); draftStorageFailed = false; } catch (_) { draftStorageFailed = true; status('Recovery storage full. Download a backup from History.'); }
   }
   /** Push history. */
   function pushHistory() {
+    if(duplicateMoveTransaction)return;
     const value = JSON.stringify(doc);
     if (history[historyIndex] === value) return;
     history = history.slice(0, historyIndex + 1); history.push(value);
@@ -91,6 +93,7 @@
   function scheduleSave() { dirty = true; rememberDraft(); clearTimeout(timer); if (!conflicted) { if (!draftStorageFailed) status(navigator.onLine === false ? 'Offline · draft kept in this browser' : 'Saving…'); if (navigator.onLine !== false) timer = setTimeout(save, 900); } }
   /** Save the supplied value. Returns active save. */
   function save() {
+    if(duplicateMoveTransaction)return Promise.resolve(false);
     flushActiveText();
     if (activeSave) return activeSave.then(/** Save the supplied value or reuse result. */ result => result && dirty && !conflicted ? save() : result);
     activeSave = performSave().finally(/** Finish the save operation; reset activeSave. */ () => { activeSave = null; });
@@ -98,7 +101,7 @@
   }
   /** Compute perform save. Updates browser storage. */
   async function performSave() {
-    if (!fileId || !doc || conflicted) return false;
+    if (!fileId || !doc || conflicted || duplicateMoveTransaction) return false;
     if (saving) return false;
     saving = true;
     const serialized = JSON.stringify(doc), name = $('doc-title').value.trim() || 'Untitled design';
@@ -205,6 +208,9 @@
       getSelectedIds: /** Read selected ids. Returns selected. */ () => selected, getSelectedId: /** Read selected id. Returns from selected. */ () => selected[0], getZoom: /** Read zoom. Returns zoom. */ () => zoom, getSnapEnabled: /** Read snap enabled. */ () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: /** Read grid size. */ () => 1,
       isPageEditLocked: /** Check whether page edit locked. */ () => false, getTool: /** Read tool. */ () => 'select',
       onSelect: /** Handle select. */ (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
+      onDuplicateDragStart: beginDuplicateMove,
+      onDuplicateDragCancel: transaction => finishDuplicateMove(transaction,true),
+      onDuplicateDragFinish: transaction => finishDuplicateMove(transaction,false),
       onHistoryPush: pushHistory, onDragEnd: commit,onSave:save,
       onTextCommit:/** Handle text commit. */ (block,text)=>{previewText(block,text);flushTextEdit();},
       onBlockChange: /** Handle block change. */ (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
@@ -253,7 +259,7 @@
     } else if (type === 'image') {
       content = '<button id="tool-photo">' + icons.image + ' Edit photo</button><select id="tool-image-fit" aria-label="Image fit"><option value="cover">Fill frame</option><option value="contain">Fit image</option><option value="fill">Stretch</option></select>';
     } else content = '<span class="selection-type">' + esc(type === 'group' ? 'Group' : 'Selection') + '</span>';
-    toolbar.innerHTML = content + '<span class="tool-divider"></span><button id="tool-zoom-selection" aria-label="Zoom to selection" title="Zoom to selection (Shift 2)">Zoom to selection</button><button data-arrange="up" aria-label="Bring forward" title="Bring forward (Ctrl/Cmd ]; add Shift for front)">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward (Ctrl/Cmd [; add Shift for back)">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
+    toolbar.innerHTML = content + '<span class="tool-divider"></span><button id="tool-zoom-selection" aria-label="Zoom to selection" title="Zoom to selection (Shift 2)">Zoom to selection</button><button data-arrange="up" aria-label="Bring forward" title="Bring forward (Ctrl/Cmd ]; add Shift for front)">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward (Ctrl/Cmd [; add Shift for back)">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate (Ctrl/Cmd D or Alt drag)">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
     toolbar.querySelectorAll('button,input,select').forEach(/** Update node.disabled from toolbar.querySelectorAll. */ node => { if (node.id !== 'tool-lock') node.disabled = locked; });
     $('tool-zoom-selection').disabled=!visibleSelectionRects().length;
     $('tool-zoom-selection').onclick=zoomToSelection;
@@ -425,6 +431,45 @@
     const page = currentPage(); if (!page) { showNew(); return; }
     const block = StudioData.createBlock(type, { x: page.margin || 60, y: page.margin || 60, width: Math.min(page.width * .7, 600), height: type === 'body' ? 160 : 100, text: type === 'headline' ? 'Your headline' : type === 'body' ? 'Write something worth sharing.' : '', fontSize: type === 'headline' ? 64 : 28, color: '#20211e', fill: type === 'shape' ? '#bfa8e8' : 'transparent', zIndex: StudioData.nextZIndex(page) });
     page.blocks.push(block); selected = [block.id]; commit();
+  }
+  /** Build an in-place copy transaction; autosave/history never observe an unfinished gesture. */
+  function beginDuplicateMove(ids, primaryId) {
+    if(!doc || duplicateMoveTransaction)return null;
+    flushActiveText();
+    const page=currentPage(),chosen=new Set(ids),byId=new Map(page.blocks.map(block=>[block.id,block]));
+    const roots=page.blocks.filter(block=>{
+      const state=StudioLayers.layerState(page,block);
+      if(!chosen.has(block.id) || state.hidden || state.locked)return false;
+      let parent=block.parentId;const seen=new Set();
+      while(parent && !seen.has(parent)){if(chosen.has(parent))return false;seen.add(parent);parent=byId.get(parent)?.parentId;}
+      return true;
+    });
+    if(!roots.length || !roots.some(root=>StudioLayers.descendants(page,[root.id]).some(block=>block.id===primaryId)))return null;
+    const transaction={document:doc,page,selected:selected.slice(),z:new Map(page.blocks.map(block=>[block.id,block.zIndex])),copies:[],map:new Map()};
+    duplicateMoveTransaction=transaction;clearTimeout(timer);
+    try {
+      const rootIds=StudioLayers.duplicateLayers(page,roots.map(block=>block.id),source=>{
+        const clone=StudioData.cloneBlock(source,{x:0,y:0});transaction.map.set(source.id,clone.id);transaction.copies.push(clone);return clone;
+      });
+      transaction.copies.forEach(copy=>{if(transaction.map.has(copy.clipTo))copy.clipTo=transaction.map.get(copy.clipTo);});
+      selected=rootIds;render();
+      return {transaction,id:transaction.map.get(primaryId),ids:transaction.copies.map(block=>block.id)};
+    } catch(error) { finishDuplicateMove(transaction,true);throw error; }
+  }
+  /** End or roll back copy placement without changing any original layer relationship. */
+  function finishDuplicateMove(transaction,cancel) {
+    if(!transaction || duplicateMoveTransaction!==transaction)return false;
+    const valid=doc===transaction.document && currentPage()===transaction.page;
+    duplicateMoveTransaction=null;
+    if(cancel || !valid) {
+      const copies=new Set(transaction.copies.map(block=>block.id));
+      transaction.page.blocks=transaction.page.blocks.filter(block=>!copies.has(block.id));
+      transaction.page.blocks.forEach(block=>{if(transaction.z.has(block.id))block.zIndex=transaction.z.get(block.id);});
+      if(valid){selected=transaction.selected;render();}
+      if(doc===transaction.document && dirty)scheduleSave();
+      return false;
+    }
+    return true;
   }
   /** Duplicate the supplied value. */
   function duplicate() {

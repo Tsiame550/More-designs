@@ -424,7 +424,7 @@
       '<button type="button" class="layer-eye" data-layer="visible"' + (inheritedHidden ? ' disabled' : '') + ' title="' + (inheritedHidden ? 'Hidden by parent group' : (b.layerHidden ? 'Show' : 'Hide') + (bulkHint ? '. Shift click to ' + (b.layerHidden ? 'show' : 'hide') + ' selected layers.' : '')) + '">' +
       (state.hidden ? '○' : '●') + '</button>' +
       '<button type="button" class="layer-label-dot" data-layer="label" title="Color label" style="' + dotStyle + '"></button>' +
-      (isGroup ? '<button type="button" class="layer-folder" data-layer="collapse" aria-label="' + (b.layerCollapsed ? 'Expand group' : 'Collapse group') + '" aria-expanded="' + !b.layerCollapsed + '">' + (b.layerCollapsed ? '▸' : '▾') + '</button>' : '<span class="layer-type" title="' + esc(b.type) + '">' + typeIcon + '</span>') +
+      (isGroup ? '<button type="button" class="layer-folder" data-layer="collapse" aria-label="' + (b.layerCollapsed ? 'Expand group' : 'Collapse group') + '" title="' + (b.layerCollapsed ? 'Expand group' : 'Collapse group') + ' (Alt click includes nested groups)" aria-expanded="' + !b.layerCollapsed + '">' + (b.layerCollapsed ? '▸' : '▾') + '</button>' : '<span class="layer-type" title="' + esc(b.type) + '">' + typeIcon + '</span>') +
       '<span class="layer-label" data-layer="rename" title="Double click or press F2 to rename">' + name + '</span>' +
       (opacity < 100 ? '<span class="layer-meta">' + opacity + '%</span>' : '') +
       '<span class="layer-actions">' +
@@ -549,6 +549,14 @@
     }
 
 
+    /** Expand/collapse a subtree as one undoable action without changing its artwork flags. */
+    function setGroupCollapsed(group, collapsed, nested) {
+      const groups=nested?descendants(page,[group.id]).filter(block=>block.type==='group'):[group];
+      let changed=false;
+      groups.forEach(block=>{if(!!block.layerCollapsed!==collapsed){block.layerCollapsed=collapsed;changed=true;}});
+      if(changed)handlers.onCommit && handlers.onCommit();
+    }
+
     container.querySelectorAll('.layer-item').forEach(/** Apply node.addEventListener to this entry. */ function (node) {
       node.addEventListener('keydown', /** Handle keydown for node; run indexOf and e.stopPropagation. */ function (e) {
         if (e.target !== node) return;
@@ -598,11 +606,11 @@
           e.preventDefault();
           selectRow(node.dataset.id,e);
         } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if(e.altKey)e.preventDefault();
           const b = page.blocks.find(/** Match x.id to node.dataset.id. */ function (x) { return x.id === node.dataset.id; });
           if (b && b.type === 'group') {
             e.preventDefault();
-            b.layerCollapsed = e.key === 'ArrowLeft';
-            handlers.onCommit && handlers.onCommit();
+            setGroupCollapsed(b,e.key==='ArrowLeft',e.altKey);
           }
         }
       });
@@ -678,8 +686,7 @@
         } else if (act === 'lock') {
           toggleLayers(b,'locked',e);
         } else if (act === 'collapse') {
-          b.layerCollapsed = !b.layerCollapsed;
-          handlers.onCommit && handlers.onCommit();
+          if(b.type==='group')setGroupCollapsed(b,!b.layerCollapsed,e.altKey);
         } else if (act === 'up' || act === 'down') {
           const siblings = page.blocks.filter(/** Complete page.blocks.filter. */ function (x) {
             return (x.parentId || null) === (b.parentId || null);

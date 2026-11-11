@@ -670,6 +670,14 @@
         return;
       }
 
+      if(drag.mode==='move' && drag.duplicateIntent && !drag.duplicateTransaction) {
+        if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;
+        const copy=config.onDuplicateDragStart && config.onDuplicateDragStart(drag.duplicateRoots,drag.id);
+        if(!copy)return;
+        drag.id=copy.id;drag.moveIds=copy.ids;drag.copyIds=new Set(copy.ids);drag.duplicateTransaction=copy.transaction;drag.starts={};
+        copy.ids.forEach(id=>{const block=getBlock(id);if(block)drag.starts[id]={x:block.x,y:block.y};});
+        const primary=getBlock(copy.id);drag.ox=primary.x;drag.oy=primary.y;
+      }
       const b = getBlock(drag.id);
       if (unavailable(b)) return;
 
@@ -692,7 +700,7 @@
         const offY = finalY - drag.oy;
         drag.moveIds.forEach(/** Update blk.x, blk.y from drag.moveIds. */ function (bid) {
           const blk = getBlock(bid);
-          if (unavailable(blk)) return;
+          if (!blk || (unavailable(blk) && !drag.copyIds?.has(bid))) return;
           const start = drag.starts[bid];
           if (!start) return;
           blk.x = Math.round(start.x + offX);
@@ -808,6 +816,26 @@
     }
 
     /** Handle mouse up. */
+    function removeCopyCancelHandlers() {
+      document.removeEventListener('keydown',cancelCopyGesture,true);
+      global.removeEventListener('blur',cancelCopyGesture);
+    }
+    function cancelCopyGesture(event) {
+      if(!drag?.duplicateIntent)return;
+      if(event.type==='keydown') {
+        const cancel=event.key==='Escape' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='z');
+        if(!cancel) {
+          if(!['Alt','Shift','Control','Meta'].includes(event.key)){event.preventDefault();event.stopImmediatePropagation();}
+          return;
+        }
+        event.preventDefault();event.stopImmediatePropagation();
+      }
+      const transaction=drag.duplicateTransaction;
+      drag=null;cancelAnimationFrame(moveRaf);moveRaf=0;moveEvent=null;
+      removeCopyCancelHandlers();clearGuides();
+      document.removeEventListener('mousemove',onMouseMove);document.removeEventListener('mouseup',onMouseUp);
+      if(transaction && config.onDuplicateDragCancel)config.onDuplicateDragCancel(transaction);
+    }
     function onMouseUp(e) {
       if (moveRaf) {
         cancelAnimationFrame(moveRaf);
@@ -842,6 +870,8 @@
         }
       }
       const finishedDrag = drag;
+      removeCopyCancelHandlers();
+      if(finishedDrag?.duplicateTransaction && config.onDuplicateDragFinish && !config.onDuplicateDragFinish(finishedDrag.duplicateTransaction))finishedDrag.moved=false;
       if (finishedDrag && finishedDrag.moved && finishedDrag.mode !== 'shape-drag' && finishedDrag.mode !== 'shape-path' && config.onHistoryPush) {
         if (global.StudioLayers) {
           const pages = config.getPages ? config.getPages() : [getPage()];
@@ -876,6 +906,15 @@
         return;
       }
 
+      const selectedIds=getSelectedIds();
+      let duplicateWithinSelection=selectedIds.includes(id);
+      if(e.altKey && !handle && !duplicateWithinSelection) {
+        let parent=b.parentId;const seen=new Set();
+        while(parent && !seen.has(parent)){
+          if(selectedIds.includes(parent)){duplicateWithinSelection=true;break;}
+          seen.add(parent);parent=getBlock(parent)?.parentId;
+        }
+      }
       if (handle && handle.dataset.handle === 'rotate') {
         drag = { id: id, mode: 'rotate', moved: false };
       } else if (handle) {
@@ -902,6 +941,9 @@
         drag = {
           id: id,
           mode: 'move',
+          duplicateIntent:!!e.altKey && !!config.onDuplicateDragStart,
+          duplicateRoots:duplicateWithinSelection?selectedIds.slice():[id],
+          duplicateWithinSelection,
           moveIds: moveIds,
           starts: starts,
           startX: e.clientX,
@@ -922,7 +964,8 @@
       }
       document.addEventListener('mousemove', onMouseMove);
       document.addEventListener('mouseup', onMouseUp);
-      if (config.onSelect) {
+      if(drag.duplicateIntent){document.addEventListener('keydown',cancelCopyGesture,true);global.addEventListener('blur',cancelCopyGesture);}
+      if (config.onSelect && !(drag.duplicateIntent && drag.duplicateWithinSelection)) {
         const additive = e.shiftKey;
         if (additive) config.onSelect(id, { additive: true, toggle: true });
         else if (getSelectedIds().indexOf(id) < 0) config.onSelect(id);
@@ -1097,6 +1140,8 @@
       syncSelection: syncSelectionChrome,
       updateTextBlock,finishEditing:/** Compute finish editing. */ save=>{if(finishInline)finishInline(save);},
       destroy: /** Destroy the supplied value. */ function () {
+        if(drag?.duplicateIntent)cancelCopyGesture({type:'blur'});
+        removeCopyCancelHandlers();
         stageEl.removeEventListener('mousedown', onStageMouseDown);
         if (guidesEl) guidesEl.remove();
         if (marqueeEl) marqueeEl.remove();

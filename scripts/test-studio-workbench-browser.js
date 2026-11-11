@@ -79,6 +79,80 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if(process.env.STUDIO_ALT_DRAG_ONLY){
+      const project=()=>files.get('project').data;
+      const dragTarget=()=>page.locator('#page-stage .block[data-id="a"]');
+      const startCopy=async(dx=70,dy=45)=>{
+        const box=await dragTarget().boundingBox();await page.keyboard.down('Alt');
+        await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();
+        await page.mouse.move(box.x+box.width*.5+dx,box.y+box.height*.5+dy,{steps:5});
+      };
+      await selectLayer('a');
+      const initialX=page.locator('[data-prop="x"]');await initialX.evaluate(node=>{node.closest('details').open=true;});await initialX.fill('40');await initialX.dispatchEvent('change');await waitSaved();
+      const baseline=JSON.stringify(project()), original=copy(project().pages[0].blocks.find(b=>b.id==='a'));
+      const box=await dragTarget().boundingBox();await page.keyboard.down('Alt');
+      await page.mouse.click(box.x+box.width*.5,box.y+box.height*.5);await page.keyboard.up('Alt');
+      assert.equal(await page.locator('#page-stage .block').count(),3,'Alt click does not duplicate');
+      await startCopy();await page.mouse.up();await page.keyboard.up('Alt');await waitSaved();
+      assert.equal(project().pages[0].blocks.length,4);assert.deepEqual(project().pages[0].blocks.find(b=>b.id==='a'),original);
+      let cloned=project().pages[0].blocks.find(b=>!['a','b','c'].includes(b.id));
+      assert.ok(cloned.x>original.x && cloned.y>original.y);assert.equal(cloned.text,original.text);
+      await page.locator('#btn-undo').click();await waitSaved();assert.equal(JSON.stringify(project()),baseline,'one undo removes the entire copy gesture');
+      await page.locator('#btn-redo').click();await waitSaved();assert.equal(project().pages[0].blocks.length,4);
+      await page.locator('#btn-undo').click();await waitSaved();
+      await selectLayer('a');await startCopy();
+      assert.equal(await page.locator('#page-stage .block').count(),4,'copy previews after the drag threshold');
+      await page.locator('#page-stage').dispatchEvent('keydown',{key:'s',ctrlKey:true,bubbles:true});
+      await page.waitForTimeout(1100);assert.equal(JSON.stringify(project()),baseline,'unfinished copies cannot be saved');
+      await page.keyboard.press('Escape');await page.mouse.up();await page.keyboard.up('Alt');
+      assert.equal(await page.locator('#page-stage .block').count(),3);assert.equal(JSON.stringify(project()),baseline,'Escape cancels copy placement without changing originals');
+      await startCopy();await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await page.mouse.up();await page.keyboard.up('Alt');
+      assert.equal(await page.locator('#page-stage .block').count(),3,'losing window focus cancels the copy');
+      await selectLayer('a');await selectLayer('b',true);await selectLayer('c',true);await page.locator('#btn-layer-group').click();await waitSaved();
+      const group=project().pages[0].blocks.find(b=>b.type==='group');
+      await page.locator('#layer-list [data-id="b"] [data-layer="visible"]').click();await waitSaved();
+      await page.locator('#layer-list [data-id="c"] .layer-label').click();await page.locator('#tool-lock').click();await waitSaved();
+      const beforeGroup=copy(project()),groupOriginal=beforeGroup.pages[0].blocks.find(b=>b.id===group.id);
+      await selectLayer(group.id);
+      const groupChild=page.locator('#page-stage .block[data-id="a"]');const gb=await groupChild.boundingBox();
+      await page.keyboard.down('Alt');await page.mouse.move(gb.x+gb.width/2,gb.y+gb.height/2);await page.mouse.down();
+      await page.mouse.move(gb.x+gb.width/2+55,gb.y+gb.height/2+60,{steps:5});await page.mouse.up();await page.keyboard.up('Alt');await waitSaved();
+      const originals=new Set(beforeGroup.pages[0].blocks.map(b=>b.id)),newBlocks=project().pages[0].blocks.filter(b=>!originals.has(b.id));
+      assert.equal(newBlocks.length,4,'a selected group copies as one subtree when dragged through an unlocked child');
+      const newGroup=newBlocks.find(b=>b.type==='group'),dx=newGroup.x-groupOriginal.x,dy=newGroup.y-groupOriginal.y;
+      for(const child of newBlocks.filter(b=>b.type!=='group')){
+        const source=beforeGroup.pages[0].blocks.find(b=>b.text===child.text);
+        assert.equal(child.parentId,newGroup.id);assert.equal(child.x-source.x,dx);assert.equal(child.y-source.y,dy);
+        assert.equal(child.locked,source.locked);assert.equal(child.layerHidden,source.layerHidden);
+      }
+      for(const source of beforeGroup.pages[0].blocks)assert.deepEqual(project().pages[0].blocks.find(b=>b.id===source.id),source,'copying a group preserves original layers');
+      await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(project(),beforeGroup);
+      const clipDoc=copy(project());clipDoc.pages[0].blocks=[
+        {id:'clip-frame',type:'shape',shapeKind:'rect',x:80,y:150,width:140,height:140,fill:'transparent',zIndex:1},
+        {id:'clip-photo',type:'image',x:80,y:150,width:140,height:140,src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="red"/></svg>'),sourceWidth:100,sourceHeight:100,objectFit:'contain',clipTo:'clip-frame',zIndex:2,
+          layerMask:{width:140,height:140,strokes:[{polygon:true,reveal:false,points:[[0,0],[.2,0],[.2,1],[0,1]]}],feather:0},creativeEffects:{shadow:true,x:4,y:6,softness:8,color:'#00000066'}}
+      ];
+      files.get('project').data=clipDoc;files.get('project').revision++;
+      await page.reload();await page.locator('#page-stage .block[data-id="clip-photo"]').waitFor();
+      await selectLayer('clip-photo');
+      const clipX=page.locator('[data-prop="x"]');await clipX.evaluate(node=>{node.closest('details').open=true;});await clipX.fill('80');await clipX.dispatchEvent('change');await waitSaved();
+      const clipOriginal=copy(project());
+      await selectLayer('clip-frame');await selectLayer('clip-photo',true);
+      const clipBox=await page.locator('#page-stage .block[data-id="clip-photo"]').boundingBox();
+      await page.keyboard.down('Alt');await page.mouse.move(clipBox.x+clipBox.width*.65,clipBox.y+clipBox.height*.5);await page.mouse.down();
+      await page.mouse.move(clipBox.x+clipBox.width*.65+80,clipBox.y+clipBox.height*.5+60,{steps:5});await page.mouse.up();await page.keyboard.up('Alt');await waitSaved();
+      const clipCopies=project().pages[0].blocks.filter(b=>!['clip-frame','clip-photo'].includes(b.id)),copiedPhoto=clipCopies.find(b=>b.type==='image'),copiedFrame=clipCopies.find(b=>b.type==='shape');
+      assert.equal(clipCopies.length,2);assert.equal(copiedPhoto.clipTo,copiedFrame.id,'copied photo clips to the copied frame');
+      const sourcePhoto=clipOriginal.pages[0].blocks.find(b=>b.id==='clip-photo');
+      assert.deepEqual(copiedPhoto.layerMask,sourcePhoto.layerMask);assert.deepEqual(copiedPhoto.creativeEffects,sourcePhoto.creativeEffects);
+      assert.notEqual(copiedPhoto.layerMask,project().pages[0].blocks.find(b=>b.id==='clip-photo').layerMask);
+      assert.notEqual(copiedPhoto.creativeEffects,project().pages[0].blocks.find(b=>b.id==='clip-photo').creativeEffects);
+      assert.equal(copiedPhoto.x-copiedFrame.x,sourcePhoto.x-clipOriginal.pages[0].blocks.find(b=>b.id==='clip-frame').x);
+      assert.equal(copiedPhoto.y-copiedFrame.y,sourcePhoto.y-clipOriginal.pages[0].blocks.find(b=>b.id==='clip-frame').y);
+      for(const source of clipOriginal.pages[0].blocks)assert.deepEqual(project().pages[0].blocks.find(b=>b.id===source.id),source);
+      await page.locator('#btn-undo').click();await waitSaved();assert.deepEqual(project(),clipOriginal);
+      assert.deepEqual(errors,[]);console.log('Alt drag: threshold, in-place originals, one-step undo/redo, save guard, Escape/blur cancellation, protected group children and remapped clipping/masks/effects passed');return;
+    }
     if(process.env.STUDIO_ROTATION_PROPERTIES_ONLY){
       await selectLayer('a');
       const rotation=page.locator('[data-prop="rotation"]');
