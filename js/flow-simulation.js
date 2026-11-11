@@ -160,11 +160,24 @@
   }
   return result;
  }
+ // Locally generated fixtures contain deliberately fake values only.
+ // The two examples differ in a conventional "approved" field; users can
+ // edit them to match their workflow's particular output schema.
+ function exampleSuite(flow){
+  const approved=exampleMocks(flow);
+  const rejected=exampleMocks(flow);
+  for(const value of Object.values(rejected))value.approved=false;
+  for(const value of Object.values(approved))value.approved=true;
+  return [
+   {name:'Example approved',input:{sample:'example-a'},mocks:approved,expected:''},
+   {name:'Example alternative',input:{sample:'example-b'},mocks:rejected,expected:''}
+  ];
+ }
  function expectation(report,expectedNodeId=''){
   if(!expectedNodeId)return {checked:false,passed:null};
   const last=report.steps.length?report.steps[report.steps.length-1].nodeId:null;
   return {checked:true,passed:report.status==='completed'&&last===expectedNodeId,
    expected:expectedNodeId,actual:last};
  }
- return {parseInput,parseMocks,parseSuite,report,expectation,coverage,suiteSummary,exampleMocks};
+ return {parseInput,parseMocks,parseSuite,report,expectation,coverage,suiteSummary,exampleMocks,exampleSuite};
 });
