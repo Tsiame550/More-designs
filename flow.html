@@ -1265,11 +1265,17 @@ $('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history
 // The Testing Lab is deliberately client-only. No provider callback, server
 // endpoint or credential lookup is available to this simulation.
 const simulationDialog=$('flowSimulationDialog');
+let simulationRecords=[]; // metadata-only; never store test inputs or mocks
 function simulationText(id,message){$(id).textContent=message;}
 function clearSimulation(){
  $('simulationInput').value='';
  $('simulationMocks').value='';
+ $('simulationCases').value='';
+ simulationRecords=[];
  $('simulationProviders').replaceChildren();
+ $('simulationSuiteResults').replaceChildren();
+ $('simulationCoverage').hidden=true;
+ simulationText('simulationCoverage','');
  $('simulationExpected').replaceChildren(new Option('No assertion',''));
  $('simulationSteps').replaceChildren();
  $('simulationError').hidden=true;
@@ -1278,6 +1284,26 @@ function clearSimulation(){
  $('simulationWarning').hidden=true;
  simulationText('simulationWarning','');
 }
+function showSimulationCoverage(){
+ const summary=MoreFlowSimulation.coverage(flow,simulationRecords);
+ const missing=summary.untestedBranches.slice(0,8).map(item=>
+  item.nodeId+' '+item.outcome.toUpperCase()).join(', ');
+ simulationText('simulationCoverage',
+  'Session coverage: '+summary.nodesCovered+'/'+summary.nodesTotal+' nodes, '+
+  summary.branchOutcomesCovered+'/'+summary.branchOutcomesTotal+
+  ' connected condition outcomes.'+
+  (missing?' Untested: '+missing+(summary.untestedBranches.length>8?'…':''):'')+
+  ' Coverage does not prove real provider behavior.');
+ $('simulationCoverage').hidden=false;
+}
+$('simulationFillMocks').onclick=()=>{
+ const target=$('simulationMocks');
+ let previous;
+ try{previous=JSON.parse(target.value||'{}');}catch(_){previous=null;}
+ if(previous&&(typeof previous==='object')&&!Array.isArray(previous)&&Object.keys(previous).length&&
+   !confirm('Replace your current mock responses with synthetic examples?'))return;
+ target.value=JSON.stringify(MoreFlowSimulation.exampleMocks(flow),null,2);
+};
 $('simulationClose').onclick=()=>simulationDialog.close();
 simulationDialog.addEventListener('close',clearSimulation);
 $('testFlow').onclick=()=>{
@@ -1361,6 +1387,10 @@ $('simulationRun').onclick=async()=>{
   const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
    mockOutputs:mocks,onEvent:e=>applyTrace(e)});
   const report=MoreFlowSimulation.report(flow,result);
+  simulationRecords.push({report});
+  simulationRecords=simulationRecords.slice(-10);
+  showSimulationCoverage();
+  $('simulationSuiteResults').replaceChildren();
   const expectation=MoreFlowSimulation.expectation(report,$('simulationExpected').value);
   simulationText('simulationSummary',
    (report.status==='completed'?'Simulation completed':'Simulation failed')+
