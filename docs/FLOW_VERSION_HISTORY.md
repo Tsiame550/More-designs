@@ -29,8 +29,9 @@ All true restores:
 - Keep earlier versions available until normal bounded retention prunes them.
 
 Identical saves are deduplicated and do not pause a running automation.
-Historical versions of workflows that existed before this feature was
-installed are not retroactively fabricated.
+For workflows created before this feature, the first subsequent changed save
+captures the currently published state as a baseline **before** updating it.
+Earlier unknown versions are not retroactively fabricated.
 
 ## APIs
 
