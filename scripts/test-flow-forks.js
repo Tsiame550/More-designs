@@ -61,6 +61,7 @@ const fakeDb={
  all:async(sql,params=[])=>{
   if(!sql.includes('FROM flow_fork_lineage l'))throw Error('Unexpected select');
   return lineage.filter(link=>link.source_id===params[0]&&link.user_id===params[1])
+   .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.fork_id.localeCompare(a.fork_id))
    .slice(0,26).map(link=>{
     const child=written.find(row=>row.id===link.fork_id);
     return {id:child.id,name:child.name,enabled:child.enabled,
