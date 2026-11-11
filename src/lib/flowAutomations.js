@@ -67,6 +67,17 @@ async function init() {
     source_version_id TEXT,
     PRIMARY KEY(source_id,user_id,request_key)
   );`);
+  // Read-only provenance: deleting a source preserves the fork's origin label.
+  await db.exec(`CREATE TABLE IF NOT EXISTS flow_fork_lineage (
+    fork_id TEXT PRIMARY KEY REFERENCES flow_automations(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source_id TEXT REFERENCES flow_automations(id) ON DELETE SET NULL,
+    source_name TEXT NOT NULL,
+    source_version_id TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS idx_flow_fork_lineage_source
+    ON flow_fork_lineage(user_id,source_id,created_at DESC);`);
   await flowVersions.init();
   await usage.init();
   await admission.init();
@@ -187,6 +198,10 @@ async function fork(sourceId,userId,input){
   const created=await tx.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',
     [id,userId]);
   await flowVersions.record(tx,created,'created');
+  await tx.run(`INSERT INTO flow_fork_lineage
+   (fork_id,user_id,source_id,source_name,source_version_id)
+   VALUES (?,?,?,?,?)`,[id,userId,sourceId,String(source.name||'Untitled workflow').slice(0,120),
+    request.version_id]);
   if(request.idempotency_key)await tx.run(`INSERT INTO flow_fork_requests
    (source_id,user_id,request_key,request_hash,fork_id,source_version_id)
    VALUES (?,?,?,?,?,?)`,[sourceId,userId,request.idempotency_key,
@@ -195,6 +210,36 @@ async function fork(sourceId,userId,input){
    source_automation_id:sourceId,source_version_id:request.version_id,
    ...(secret?{webhook_secret:secret}:{})};
  });
+}
+
+/**
+ * Read-only, account-scoped fork family: origin and immediate descendants.
+ * No snapshot bodies or secrets are returned. Deleted sources retain only
+ * their original name, never a navigable source ID.
+ */
+async function forkFamily(userId,id){
+ const owned=await db.get('SELECT id FROM flow_automations WHERE id=? AND user_id=?',
+  [id,userId]);
+ if(!owned)return null;
+ const origin=await db.get(`SELECT l.source_name,l.source_version_id,l.created_at,
+  source.id AS source_id,source.name AS current_source_name
+  FROM flow_fork_lineage l
+  LEFT JOIN flow_automations source ON source.id=l.source_id
+   AND source.user_id=l.user_id
+  WHERE l.fork_id=? AND l.user_id=?`,[id,userId]);
+ const children=await db.all(`SELECT child.id,child.name,child.enabled,
+  l.source_version_id,l.created_at
+  FROM flow_fork_lineage l
+  JOIN flow_automations child ON child.id=l.fork_id
+   AND child.user_id=l.user_id
+  WHERE l.source_id=? AND l.user_id=?
+  ORDER BY l.created_at DESC,child.id DESC LIMIT 25`,[id,userId]);
+ return {origin:origin?{
+  source_id:origin.source_id||null,
+  source_name:origin.current_source_name||origin.source_name,
+  source_version_id:origin.source_version_id||null,
+  source_available:Boolean(origin.source_id),created_at:origin.created_at
+ }:null,children,children_limit:25};
 }
 
 async function update(id,userId,input) {
@@ -487,4 +532,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,fork,validateForkInput,update,restoreVersion,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,fork,forkFamily,validateForkInput,update,restoreVersion,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};

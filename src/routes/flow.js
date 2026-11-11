@@ -111,6 +111,14 @@ router.post('/:id/forks',async(req,res)=>{
  }
 });
 
+// Inspect an automation's direct forks without exposing definitions or secrets.
+router.get('/:id/forks',async(req,res)=>{
+ try{
+  const family=await flow.forkFamily(req.user.id,req.params.id);
+  return family?res.json(family):res.status(404).json({error:'Workflow not found'});
+ }catch(_){return res.status(500).json({error:'Unable to load fork history'});}
+});
+
 // Published workflow snapshots. All reads and restores require the signed-in
 // owner and never expose webhook secret hashes or historical credentials.
 router.get('/:id/versions',async(req,res)=>{

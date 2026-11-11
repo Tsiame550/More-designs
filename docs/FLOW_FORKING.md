@@ -58,3 +58,23 @@ current state; replay never pauses or rewrites an already edited fork.
 Verified in disposable PostgreSQL: six concurrent identical requests produce
 one fork, replay after source changes, conflicting options, owner isolation,
 and deleted-fork retries. Existing isolated fork and full Flow tests also pass.
+
+## Fork History (Feature 6)
+
+New forks store an account-owned link to the source automation, its name at the
+moment of copying, and the selected historical version ID (if any). A fork has
+its own independent workflow ID, history, schedule and jobs. The lineage table
+is written atomically with the new paused workflow; a retry of the same fork
+request does not create duplicate links.
+
+`GET /flow/:id/forks` requires an authenticated owner and returns `origin`
+(if the selected workflow is a fork) and up to 25 `children` (direct forks).
+The response contains only IDs, names, status and timestamps, never workflow
+snapshots, provider credentials, webhook secrets or run data. A cross-account
+workflow ID returns 404. If a source workflow is deleted, its fork keeps a
+nonclickable source name, not a navigable source ID. Older forks created before
+lineage recording are not backfilled; their family view may appear empty.
+
+The editor shows this information in a small plain-text Fork history section,
+with links back to saved source workflows and into direct forks. Switching a
+workflow still respects unsaved-editor-change confirmation.
