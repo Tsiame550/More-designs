@@ -1287,11 +1287,12 @@ function clearSimulation(){
 function showSimulationCoverage(){
  const summary=MoreFlowSimulation.coverage(flow,simulationRecords);
  const missing=summary.untestedBranches.slice(0,8).map(item=>
-  item.nodeId+' '+item.outcome.toUpperCase()).join(', ');
+  item.nodeId+' '+item.outcome.toUpperCase()+
+   (item.connected?' (untested)':' (not connected)')).join(', ');
  simulationText('simulationCoverage',
   'Session coverage: '+summary.nodesCovered+'/'+summary.nodesTotal+' nodes, '+
   summary.branchOutcomesCovered+'/'+summary.branchOutcomesTotal+
-  ' connected condition outcomes.'+
+  ' possible condition outcomes.'+
   (missing?' Untested: '+missing+(summary.untestedBranches.length>8?'…':''):'')+
   ' Coverage does not prove real provider behavior.');
  $('simulationCoverage').hidden=false;
