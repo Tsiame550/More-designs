@@ -76,5 +76,20 @@ module.exports=async function checkFlowVersions({flow}){
  assert.notEqual(renewed.webhook_secret,hook.webhook_secret);
  assert.equal(renewed.automation.trigger_kind,'webhook');
  assert.equal(renewed.automation.enabled,false);
+ // Bounded history: old snapshots are pruned only for this automation.
+ const cappedFlow=await flow.create('test-owner-a',{
+  name:'Version limit 0',definition:simple,trigger_kind:'manual'
+ });
+ for(let i=1;i<=33;i++){
+  await flow.update(cappedFlow.automation.id,'test-owner-a',{
+   name:'Version limit '+i,definition:simple,trigger_kind:'manual'
+  });
+ }
+ const retained=await versions.list('test-owner-a',cappedFlow.automation.id);
+ assert.equal(retained.versions.length,30);
+ assert.equal(retained.versions[0].reason,'saved');
+ assert.equal(retained.current_fingerprint,
+  versions.fingerprint(await require('../src/lib/db').get(
+   'SELECT * FROM flow_automations WHERE id=?',[cappedFlow.automation.id])));
  console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');
 };
