@@ -11,11 +11,16 @@
  const MAX_INPUT=128*1024,MAX_MOCKS=64*1024,MAX_MOCK=16*1024;
  const bytes=value=>new TextEncoder().encode(JSON.stringify(value)).byteLength;
  function parseInput(raw){
+  const source=String(raw||'{}');
+  // Reject oversized serialized data before JSON.parse allocates a value.
+  if(new TextEncoder().encode(source).byteLength>MAX_INPUT)
+   throw Error('Sample input exceeds the 128 KB test limit.');
   let input;
-  try{input=JSON.parse(String(raw||'{}'));}catch(_){throw Error('Sample input must be valid JSON.');}
+  try{input=JSON.parse(source);}catch(_){throw Error('Sample input must be valid JSON.');}
   if(!input||typeof input!=='object'||Array.isArray(input))
    throw Error('Sample input must be a JSON object.');
   if(bytes(input)>MAX_INPUT)throw Error('Sample input exceeds the 128 KB test limit.');
+  assertKeys(input);
   return input;
  }
  function assertKeys(value,depth=0){
@@ -27,8 +32,11 @@
   }
  }
  function parseMocks(raw,flow){
+  const source=String(raw||'{}');
+  if(new TextEncoder().encode(source).byteLength>MAX_MOCKS)
+   throw Error('All mock responses must fit within 64 KB.');
   let value;
-  try{value=JSON.parse(String(raw||'{}'));}catch(_){throw Error('Mock responses must be valid JSON.');}
+  try{value=JSON.parse(source);}catch(_){throw Error('Mock responses must be valid JSON.');}
   if(!value||typeof value!=='object'||Array.isArray(value))
    throw Error('Mock responses must be a JSON object keyed by action node IDs.');
   if(bytes(value)>MAX_MOCKS)throw Error('All mock responses must fit within 64 KB.');
