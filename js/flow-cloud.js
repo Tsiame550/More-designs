@@ -320,7 +320,8 @@
       versionMetric('Removed by restore',String(diff.removed));
       versionMetric('Modified nodes',String(diff.modified));
       versionMetric('Connections in snapshot',String(diff.targetEdges));
-      versionMetric('Connection count change',String(diff.edgeDelta));
+      versionMetric('Connections added',String(diff.connectionsAdded));
+      versionMetric('Connections removed',String(diff.connectionsRemoved));
       versionMetric('Trigger changed',diff.triggerChanged?'Yes':'No');
       versionMetric('Schedule changed',diff.scheduleChanged?'Yes':'No');
       versionMetric('Workflow renamed',diff.renamed?'Yes':'No');
