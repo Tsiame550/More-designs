@@ -104,9 +104,12 @@ async function update(id,userId,input) {
       schedule_minutes:kind==='schedule'&&!rule?minutes:null,
       schedule_rule:rule
     };
-    // Do not pause a running automation for a no-op save.
-    if(flowVersions.fingerprint(desired)===flowVersions.fingerprint(row))
+    // Do not pause an active workflow for an unchanged save, but ensure
+    // older pre-history workflows receive a baseline on their next save.
+    if(flowVersions.fingerprint(desired)===flowVersions.fingerprint(row)){
+      await flowVersions.record(tx,row,'saved');
       return safe(row);
+    }
     // Capture the currently published state before changing it. This also
     // seeds history for workflows created before version history existed.
     // The recorder deduplicates when the current state is already saved.
