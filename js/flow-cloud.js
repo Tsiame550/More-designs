@@ -363,6 +363,11 @@
   function resetVersionSelection(){
     selectedVersion=null;versionRequest++;
     $('flowVersionsRestore').disabled=true;
+    $('flowCheckpointName').disabled=true;
+    $('flowCheckpointName').value='';
+    $('flowCheckpointSave').disabled=true;
+    $('flowCheckpointSave').textContent='Pin checkpoint';
+    $('flowCheckpointUnpin').disabled=true;
     $('flowVersionsChanges').replaceChildren();
     $('flowVersionsSelected').textContent='Select a version';
   }
@@ -403,7 +408,14 @@
       versionMetric('Schedule changed',diff.scheduleChanged?'Yes':'No');
       versionMetric('Workflow renamed',diff.renamed?'Yes':'No');
       $('flowVersionsRestore').disabled=false;
-      versionNotice('Preview only. No workflow has changed.');
+      $('flowCheckpointName').disabled=false;
+      $('flowCheckpointName').value=data.version.checkpoint_label||'';
+      $('flowCheckpointSave').disabled=false;
+      $('flowCheckpointSave').textContent=data.version.pinned?'Rename checkpoint':'Pin checkpoint';
+      $('flowCheckpointUnpin').disabled=!data.version.pinned;
+      versionNotice(data.version.pinned?
+        'Pinned checkpoint. Restoring is a separate, explicit action.':
+        'Preview only. No workflow has changed.');
       for(const button of $('flowVersionsList').querySelectorAll('button'))
         button.setAttribute('aria-selected',String(button.dataset.versionId===versionId));
     }catch(error){
@@ -416,9 +428,9 @@
     const id=current.id,ctx=contextVersion;
     resetVersionSelection();
     versionNotice('Loading saved versions…');
-    $('flowVersionsName').textContent=current.name+' · latest 30 published versions';
+    $('flowVersionsName').textContent=current.name+' · latest 30 saves + up to 10 checkpoints';
     $('flowVersionsList').replaceChildren();
-    versionsDialog.showModal();
+    if(!versionsDialog.open)versionsDialog.showModal();
     try {
       const result=await api('/flow/'+encodeURIComponent(id)+'/versions');
       if(!versionsDialog.open||!current||current.id!==id||ctx!==contextVersion)return;
@@ -429,8 +441,10 @@
         button.type='button';button.dataset.versionId=record.id;
         button.setAttribute('role','option');button.setAttribute('aria-selected','false');
         const name=document.createElement('strong'),time=document.createElement('small');
-        name.textContent=String(record.reason).replaceAll('_',' ');
-        time.textContent=displayDate(record.created_at);
+        name.textContent=record.pinned?'PINNED · '+record.checkpoint_label:
+          String(record.reason).replaceAll('_',' ');
+        time.textContent=displayDate(record.created_at)+' · '+
+          String(record.reason).replaceAll('_',' ');
         button.append(name,time);
         button.addEventListener('click',()=>selectPublishedVersion(record.id));
         list.appendChild(button);
@@ -440,6 +454,37 @@
         'No published history is available for this workflow.');
     }catch(error){versionNotice(error.message);}
   }
+  async function updateCheckpoint(pinned){
+    if(!current||!selectedVersion||busy)return;
+    const id=current.id,versionId=selectedVersion.id,ctx=contextVersion;
+    const label=$('flowCheckpointName').value.trim();
+    if(pinned&&(!label||label.length>60)){
+      versionNotice('Enter a checkpoint name of 1–60 characters.');return;
+    }
+    if(!pinned&&!confirm('Unpin this checkpoint? If it is older than the last 30 unpinned saves, it may disappear from history.'))
+      return;
+    const save=$('flowCheckpointSave'),unpin=$('flowCheckpointUnpin');
+    save.disabled=true;unpin.disabled=true;
+    versionNotice(pinned?'Saving checkpoint…':'Unpinning checkpoint…');
+    try{
+      await api('/flow/'+encodeURIComponent(id)+'/versions/'+encodeURIComponent(versionId)+'/checkpoint',{
+        method:'PATCH',body:JSON.stringify(pinned?{pinned:true,label}:{pinned:false})
+      });
+      if(!versionsDialog.open||!current||current.id!==id||ctx!==contextVersion)return;
+      await openPublishedVersions();
+      if(!versionsDialog.open||!current||current.id!==id||ctx!==contextVersion)return;
+      if(versionList?.versions.some(row=>row.id===versionId))
+        await selectPublishedVersion(versionId);
+      else versionNotice('Checkpoint removed. The old version was outside automatic retention.');
+    }catch(error){
+      if(!versionsDialog.open||!current||current.id!==id||ctx!==contextVersion)return;
+      versionNotice(error.message);
+      save.disabled=!selectedVersion;
+      unpin.disabled=!selectedVersion?.pinned;
+    }
+  }
+  $('flowCheckpointSave').addEventListener('click',()=>updateCheckpoint(true));
+  $('flowCheckpointUnpin').addEventListener('click',()=>updateCheckpoint(false));
   $('openFlowVersions').addEventListener('click',()=>openPublishedVersions().catch(error=>versionNotice(error.message)));
   $('flowVersionsClose').addEventListener('click',()=>versionsDialog.close());
   versionsDialog.addEventListener('close',()=>{

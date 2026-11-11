@@ -140,7 +140,7 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal(await versions.get('test-owner-a',cappedFlow.automation.id,checkpointId),null);
  assert.equal((await versions.list('test-owner-a',cappedFlow.automation.id)).versions.length,30);
  assert.equal(retained.versions[0].reason,'saved');
- assert.equal(retained.current_fingerprint,
+ assert.equal((await versions.list('test-owner-a',cappedFlow.automation.id)).current_fingerprint,
   versions.fingerprint(await require('../src/lib/db').get(
    'SELECT * FROM flow_automations WHERE id=?',[cappedFlow.automation.id])));
  console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');

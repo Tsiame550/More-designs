@@ -372,6 +372,10 @@ input[type=file]{display:none}
 .flow-versions-detail dt{color:#798691}
 .flow-versions-detail dd{margin:0;color:#34404a;text-align:right;font-weight:650}
 .flow-versions-note{border-top:1px solid #e7eaed;margin:14px 0 10px;padding-top:12px;color:#8a6940!important}
+.flow-checkpoint-tools{padding:12px 0;border-top:1px solid #e7eaed;margin:0 0 14px}
+.flow-checkpoint-tools label{font-size:10px;color:#73818c;font-weight:650;display:block;margin-bottom:6px}
+.flow-checkpoint-tools input{width:100%;max-width:360px;border:1px solid #dce3e7;border-radius:5px;padding:8px;font:inherit;font-size:11px;margin-bottom:7px}
+.flow-checkpoint-buttons{display:flex;gap:7px;flex-wrap:wrap}
 #flowVersionsStatus{margin-top:12px;min-height:20px}
 @media(max-width:680px){.flow-versions-body{grid-template-columns:1fr;height:min(670px,72vh)}.flow-versions-list{max-height:230px;border-right:0;border-bottom:1px solid #eee}}
 /* Account-wide Flow usage: operational figures without billing claims. */
@@ -1682,6 +1686,15 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
       <h3 id="flowVersionsSelected">Select a version</h3>
       <p>Only published saves appear here. Unsaved local drafts are never stored in version history.</p>
       <dl id="flowVersionsChanges"></dl>
+      <div class="flow-checkpoint-tools">
+        <label for="flowCheckpointName">Checkpoint name · up to 10 per workflow</label>
+        <input id="flowCheckpointName" type="text" maxlength="60" placeholder="Before launch" disabled autocomplete="off">
+        <div class="flow-checkpoint-buttons">
+          <button class="btn" id="flowCheckpointSave" type="button" disabled>Pin checkpoint</button>
+          <button class="btn" id="flowCheckpointUnpin" type="button" disabled>Unpin</button>
+        </div>
+        <p>Checkpoints survive the latest 30 saves. Unpinning an old version may permanently prune it.</p>
+      </div>
       <p class="flow-versions-note">Restoring does not run any actions. It pauses this automation, and saves the current published version so it can be recovered.</p>
       <button class="btn primary" type="button" id="flowVersionsRestore" disabled>Restore this version</button>
       <p id="flowVersionsStatus" role="status"></p>

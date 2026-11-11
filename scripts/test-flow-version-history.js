@@ -66,10 +66,21 @@ assert(!('webhook_secret_hash' in snap));
 assert(!('enabled' in snap));
 assert(!('next_run_at' in snap));
 assert.equal(versions.RETAIN,30);
+assert.equal(versions.MAX_CHECKPOINTS,10);
+assert.deepEqual(versions.validateCheckpointInput({pinned:true,label:' Before launch '}),
+ {pinned:true,label:'Before launch'});
+assert.deepEqual(versions.validateCheckpointInput({pinned:false}),
+ {pinned:false,label:null});
+for(const input of [undefined,{},[],{pinned:'true'},{pinned:true},
+ {pinned:true,label:' '},{pinned:true,label:'x'.repeat(61)},
+ {pinned:true,label:'line\\nbreak'},{pinned:false,label:'extra'}])
+ assert(versions.validateCheckpointInput(input).error);
 assert.equal(versions.fingerprint(a),versions.fingerprint({...a,
  enabled:false,next_run_at:null,webhook_secret_hash:'DIFFERENT'}));
 const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'../package.json'),'utf8'));
 assert.match(pkg.scripts['test:flow'],/npm run test:flow-version-history/);
+assert(fs.readFileSync(path.join(__dirname,'../src/lib/flowVersions.js'),'utf8')
+ .includes('ADD COLUMN IF NOT EXISTS pinned BOOLEAN'));
 const library=fs.readFileSync(path.join(__dirname,'../src/lib/flowVersions.js'),'utf8');
 const flow=fs.readFileSync(path.join(__dirname,'../src/lib/flowAutomations.js'),'utf8');
 const routes=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');
@@ -100,6 +111,12 @@ assert.match(client,/Rerouted connections/);
 assert.match(client,/Changed branch labels/);
 assert.match(client,/Changed step settings/);
 assert.match(client,/await load\(result\.automation\)/);
+assert(routes.includes("router.patch('/:id/versions/:versionId/checkpoint'"));
+assert(html.includes('id="flowCheckpointName"'));
+assert(html.includes('id="flowCheckpointSave"'));
+assert(html.includes('id="flowCheckpointUnpin"'));
+assert(client.includes("updateCheckpoint(true)"));
+assert(client.includes("updateCheckpoint(false)"));
 for(const [,script] of html.matchAll(/<script(?:[^>]*)>([\s\S]*?)<\/script>/g)){
  if(script.trim())new Function(script);
 }

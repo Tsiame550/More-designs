@@ -50,7 +50,13 @@ const versionHistory={
   {current_fingerprint:versionHash,versions:[{id:versionB,reason:'created'}]}:null,
  get:async(userId,id,versionId)=>userId===B&&id===flowB&&versionId===versionB?
   {id:versionB,reason:'created',snapshot:{name:'Private B',
-   definition:definitions,trigger_kind:'manual',schedule_rule:null,schedule_minutes:null}}:null
+   definition:definitions,trigger_kind:'manual',schedule_rule:null,schedule_minutes:null}}:null,
+ setCheckpoint:async(userId,id,versionId,input)=>
+  userId===B&&id===flowB&&versionId===versionB?
+   (typeof input?.pinned==='boolean'?
+    {status:200,version:{id:versionB,pinned:input.pinned,checkpoint_label:input.label||null}}:
+    {status:400,error:'Invalid checkpoint input'}):
+   {status:404,error:'Workflow version not found'}
 };
 const credentials={
  list:async userId=>userId===B?[{id:credentialB,name:'B token',hostname:'example.invalid'}]:[],
@@ -165,6 +171,11 @@ async function main(){
    assert.equal((await call(path,'test-a')).status,404);
    assert.equal((await call(path,'test-b')).status,200);
   }
+  const checkpointPath='/flow/'+flowB+'/versions/'+versionB+'/checkpoint';
+  assert.equal((await call(checkpointPath,null,'PATCH',{pinned:true,label:'Private'})).status,401);
+  assert.equal((await call(checkpointPath,'test-a','PATCH',{pinned:true,label:'Private'})).status,404);
+  assert.equal((await call(checkpointPath,'test-b','PATCH',{pinned:true,label:'Private'})).status,200);
+  assert.equal((await call(checkpointPath,'test-b','PATCH',{invalid:true})).status,400);
   const restorePath='/flow/'+flowB+'/versions/'+versionB+'/restore';
   assert.equal((await call(restorePath,null,'POST',{expected_fingerprint:versionHash})).status,401);
   assert.equal((await call(restorePath,'test-a','POST',{expected_fingerprint:versionHash})).status,404);
