@@ -131,6 +131,7 @@
   function reset(keepTrigger = false) {
     contextVersion++;
     current = null; webhookUrl = '';
+    clearForkHistory();
     remember(selectionKey,'');remember(unsavedKey,'');
     $('cloudFlows').value = '';
     if (!keepTrigger) $('triggerMode').value = 'manual';
@@ -228,6 +229,76 @@
     try { await fn(); } catch (error) { status(error.message, 'error'); }
     finally { busy = false; render(); }
   }
+  // Fork history: read-only source/descendant metadata, no saved credentials.
+  let forkHistoryRequest=0;
+  function clearForkHistory(){
+    forkHistoryRequest++;
+    $('flowForkHistory').hidden=true;
+    $('flowForkOrigin').replaceChildren();
+    $('flowForkChildren').replaceChildren();
+  }
+  function navigateToRelatedFlow(id){
+    if(!current||busy||!id)return;
+    const list=$('cloudFlows');
+    if(!Array.from(list.options).some(option=>option.value===id)){
+      status('Refresh saved workflows before opening this related workflow.','error');
+      return;
+    }
+    list.value=id;
+    // The regular selector confirms before discarding unsaved editor edits.
+    list.dispatchEvent(new Event('change'));
+  }
+  async function refreshForkHistory(){
+    const id=current?.id,ctx=contextVersion,request=++forkHistoryRequest;
+    if(!id){clearForkHistory();return;}
+    const panel=$('flowForkHistory');
+    panel.hidden=false;
+    $('flowForkOrigin').textContent='Loading related workflows…';
+    $('flowForkChildren').replaceChildren();
+    try{
+      const family=await api('/flow/'+encodeURIComponent(id)+'/forks');
+      if(!current||current.id!==id||contextVersion!==ctx||request!==forkHistoryRequest)return;
+      const origin=$('flowForkOrigin');
+      origin.replaceChildren();
+      if(family.origin){
+        origin.append(document.createTextNode('Forked from '));
+        if(family.origin.source_available&&family.origin.source_id){
+          const button=document.createElement('button');
+          button.type='button';
+          button.className='link-btn';
+          button.textContent=family.origin.source_name;
+          button.addEventListener('click',()=>navigateToRelatedFlow(family.origin.source_id));
+          origin.append(button);
+        }else{
+          origin.append(document.createTextNode(family.origin.source_name+' (source deleted)'));
+        }
+        if(family.origin.source_version_id)
+          origin.append(document.createTextNode(' · historical version'));
+      }else origin.textContent='This workflow has no recorded source.';
+      const children=$('flowForkChildren');
+      const rows=Array.isArray(family.children)?family.children:[];
+      if(rows.length){
+        const label=document.createElement('p');
+        label.textContent='Direct forks ('+rows.length+(rows.length===family.children_limit?'+':'')+')';
+        children.append(label);
+        for(const item of rows){
+          const button=document.createElement('button');
+          button.type='button';
+          const name=document.createElement('span');
+          name.textContent=item.name;
+          const meta=document.createElement('small');
+          meta.textContent=item.enabled?'Active':'Paused';
+          button.append(name,meta);
+          button.addEventListener('click',()=>navigateToRelatedFlow(item.id));
+          children.append(button);
+        }
+      }else children.textContent='No recorded forks from this workflow.';
+    }catch(error){
+      if(!current||current.id!==id||contextVersion!==ctx||request!==forkHistoryRequest)return;
+      $('flowForkOrigin').textContent='Fork history unavailable: '+error.message;
+    }
+  }
+  $('flowForkRefresh').addEventListener('click',()=>refreshForkHistory());
   function recordChoice(selectedId, rows) {
     const list = $('cloudFlows');
     list.replaceChildren(new Option('Local draft · not published',''));
@@ -264,6 +335,7 @@
     backupSettings();
     editor.loadDefinition(item.definition);
     $('cloudFlows').value = item.id;
+    refreshForkHistory();
     status(item.enabled ? 'Automation active. Changes will pause it until re-enabled.' : 'Automation paused.',item.enabled?'good':'');
     await showRuns();
     await refreshHealth();
@@ -284,7 +356,9 @@
   }));
   $('cloudRefresh').addEventListener('click', () => withBusy(async () => {
     await refresh();
-    if (current) { await showRuns(); await refreshHealth(); }
+    if (current) {
+      await showRuns(); await refreshHealth(); await refreshForkHistory();
+    }
     status('Cloud automations refreshed.');
   }));
   // Account-level run metering is distinct from execution history and
@@ -536,6 +610,9 @@
       pendingFork=null;
       if(!current||current.id!==sourceId||startingContext!==contextVersion)return;
       if(versionsDialog.open)versionsDialog.close();
+      // A newly created fork must immediately appear in the saved-workflow
+      // dropdown, otherwise navigating away loses its selector entry.
+      await refresh(fork.automation.id,{preserveTriggerSettings:false});
       await load(fork.automation);
       if(fork.webhook_secret){
         webhookUrl=url('/flow/hooks/'+encodeURIComponent(fork.automation.id)+'/'+fork.webhook_secret);
@@ -1136,7 +1213,7 @@
       if (editor.hasLocalDraft() && hasUnpublishedChanges()) {
         remember(unsavedKey,'1');
         status('Recovered unsaved local edits for '+last.name+'. Save to cloud when ready.');
-        await showRuns();await refreshHealth();
+        await showRuns();await refreshHealth();await refreshForkHistory();
       } else {
         await load(last);
       }

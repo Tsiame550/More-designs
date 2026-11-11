@@ -93,6 +93,16 @@ svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:no
 .actions{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.actions .btn{background:#f3f4f5;color:#4a535d}.actions .btn:hover{background:#e9ebed}
 .actions .btn.primary{background:#292c31;color:white}
 .sep{height:1px;background:var(--line);margin:21px 0}
+.fork-history{border-top:1px solid var(--line);padding-top:10px;margin-top:13px;font-size:10.5px;color:#58626b}
+.fork-history>summary{cursor:pointer;font-weight:650;font-size:11px;color:#3d4851}
+.fork-history p{margin:10px 0 6px;line-height:1.55}
+.fork-family-list{margin:6px 0 10px;max-height:180px;overflow:auto;border-top:1px solid #eef0f2}
+.fork-family-list button{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;border:0;border-bottom:1px solid #eef0f2;background:transparent;text-align:left;font-size:10.5px;padding:9px 0;color:#39434e;cursor:pointer}
+.fork-family-list button:hover,.fork-family-list button:focus-visible{color:#1e5a7d;text-decoration:underline}
+.fork-family-list small{color:#8b949d;font-size:9.5px;white-space:nowrap}
+.fork-history .link-btn{border:0;background:none;padding:0;color:#255e7c;font:inherit;cursor:pointer;text-align:left;text-decoration:underline}
+.fork-history .link-btn:hover,.fork-history .link-btn:focus-visible{color:#173f57}
+.fork-history .refresh-btn{font-size:10px;padding:5px 8px;border:1px solid #e1e6e9;border-radius:4px;background:#f7f8f8;color:#47525a;cursor:pointer}
 .console{height:215px;border-top:1px solid var(--line);display:flex;flex-direction:column;background:#fcfcfc}
 .console .panel-header{padding:14px 18px;font-size:11px}
 .console pre{padding:14px 18px;margin:0;overflow:auto;font:10.5px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;flex:1;color:#66707b}
@@ -464,6 +474,12 @@ input[type=file]{display:none}
 <h3>Automation</h3>
 <label for="cloudFlows">Saved workflows</label>
 <select id="cloudFlows"><option value="">Local draft · not published</option></select>
+<details id="flowForkHistory" class="fork-history" hidden aria-label="Fork history">
+  <summary>Fork history</summary>
+  <p id="flowForkOrigin"></p>
+  <div id="flowForkChildren" class="fork-family-list"></div>
+  <button class="refresh-btn" type="button" id="flowForkRefresh">Refresh history</button>
+</details>
 <label for="triggerMode">Trigger</label>
 <select id="triggerMode"><option value="manual">Manual</option><option value="schedule">Schedule</option><option value="webhook">Webhook</option></select>
 <div id="scheduleOptions" hidden>
