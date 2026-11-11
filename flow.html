@@ -326,7 +326,7 @@ input[type=file]{display:none}
 .simulation-layout{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:410px;max-height:calc(92vh - 100px)}
 .simulation-setup{border-right:1px solid #e9ecef;padding:18px 21px;overflow:auto}
 .simulation-setup label{display:block;font-size:10.5px;font-weight:700;color:#35444f;margin:12px 0 7px}
-.simulation-setup select{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid #d9dee3;border-radius:5px;font:11px inherit;color:#28333b;background:#fcfcfd}
+.simulation-setup select{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid #d9dee3;border-radius:5px;font:inherit;font-size:11px;color:#28333b;background:#fcfcfd}
 .simulation-setup textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;min-height:94px;border:1px solid #d9dee3;border-radius:5px;font:10.5px/1.55 ui-monospace,Consolas,monospace;padding:9px;color:#28333b;background:#fcfcfd}
 .simulation-setup p{font-size:10px;line-height:1.6;color:#75838d}
 .simulation-provider-list{margin:0;padding:0;list-style:none;font-size:10px;color:#596671;line-height:1.7}
@@ -713,12 +713,12 @@ function clearValidation(){
  $('flowValidation').replaceChildren();
  document.querySelectorAll('#nodes .node.validation-error').forEach(el=>el.classList.remove('validation-error'));
 }
-function validateCurrent({focus=false,cloud=false}={}){
+function validateCurrent({focus=false,cloud=false,inputOverride=null}={}){
  // The sample input is an example, not a promise about webhook payloads.
  // Report uncertain variable references as warnings rather than hard errors.
  let sampleInput={};
  try{
-   const candidate=JSON.parse(window.flowInput||'{}');
+   const candidate=JSON.parse((inputOverride!==null?inputOverride:window.flowInput)||'{}');
    if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate))
      sampleInput=candidate;
  }catch(_){}
@@ -1295,7 +1295,7 @@ $('simulationRun').onclick=async()=>{
  try{
   const input=MoreFlowSimulation.parseInput($('simulationInput').value);
   const mocks=MoreFlowSimulation.parseMocks($('simulationMocks').value,flow);
-  const check=validateCurrent({focus:false});
+  const check=validateCurrent({focus:false,inputOverride:$('simulationInput').value});
   if(!check.ready)throw Error('Resolve the workflow checks before testing.');
   clearTrace();inspector();
   // Safety is enforced in the shared engine's dryRun path. Never pass
