@@ -78,6 +78,11 @@ const fakeModules={
  '../lib/db':db,
  '../lib/flowAutomations':flow,
  '../lib/flowVersions':versionHistory,
+ '../lib/flowUsage':{summary:async(userId,month)=>({
+  month:month||'2026-11',timezone:'UTC',measure:'cloud_runs_queued',
+  total:userId===A?2:7,monthly_limit:null,remaining:null,
+  sources:[],daily:[],quota_enforced:false
+ })},
  '../lib/flowSafeErrors':{safeRunResult:()=>null,genericError:()=> 'Execution failed'},
  '../lib/flowWorkerHealth':{health:async()=>null},
  '../lib/flowMetrics':{metrics:async()=>null},
@@ -139,6 +144,14 @@ async function main(){
    assert.equal((await call(path)).status,401,'Anonymous access accepted: '+path);
    assert.equal((await call(path,'invalid')).status,401,'Invalid token accepted: '+path);
   }
+  assert.equal((await call('/flow/usage')).status,401);
+  assert.equal((await call('/flow/usage','invalid')).status,401);
+  const usageA=await call('/flow/usage?month=2026-11','test-a');
+  const usageB=await call('/flow/usage?month=2026-11','test-b');
+  assert.equal(usageA.status,200);
+  assert.equal(usageB.status,200);
+  assert.equal(usageA.data.usage.total,2);
+  assert.equal(usageB.data.usage.total,7);
   const a=await call('/flow','test-a');
   assert.equal(a.status,200);
   assert.deepEqual(a.data.automations.map(x=>x.id),[flowA]);
