@@ -316,6 +316,35 @@ input[type=file]{display:none}
 .integration-details .integration-note{background:#f7f8f9;border-radius:6px;padding:11px;color:#7a858f;font-size:10px;line-height:1.7}
 .integration-footer{border-top:1px solid #eff1f2;padding:12px 26px;font-size:10px;color:#8c969f}
 @media(max-width:760px){.integration-dialog{inset:1vh 1vw;width:98vw;height:98vh;max-height:98vh}.integration-body{grid-template-columns:1fr;grid-template-rows:44% 56%}.integration-results{border-right:0;border-bottom:1px solid #edf0f2}.integration-header{padding:14px}.integration-controls{padding:10px}.integration-details{padding:14px}.integration-footer{padding:9px}}
+/* Testing Lab: dense, neutral, and read-only by design. */
+.simulation-dialog{width:min(1000px,96vw);max-height:92vh;border:1px solid #dce2e7;border-radius:9px;padding:0;color:#27323a;background:#fff;box-shadow:0 24px 60px #10182030;font-family:inherit}
+.simulation-dialog::backdrop{background:#101a2680}
+.simulation-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:19px 24px;border-bottom:1px solid #e7eaed}
+.simulation-head h2{font-size:18px;letter-spacing:-.025em;margin:4px 0 3px}
+.simulation-head p{font-size:11px;color:#73808a;margin:0}
+.simulation-kicker{font-size:9px;letter-spacing:.16em;font-weight:700;color:#84939e}
+.simulation-layout{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:410px;max-height:calc(92vh - 100px)}
+.simulation-setup{border-right:1px solid #e9ecef;padding:18px 21px;overflow:auto}
+.simulation-setup label{display:block;font-size:10.5px;font-weight:700;color:#35444f;margin:12px 0 7px}
+.simulation-setup textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;min-height:94px;border:1px solid #d9dee3;border-radius:5px;font:10.5px/1.55 ui-monospace,Consolas,monospace;padding:9px;color:#28333b;background:#fcfcfd}
+.simulation-setup p{font-size:10px;line-height:1.6;color:#75838d}
+.simulation-provider-list{margin:0;padding:0;list-style:none;font-size:10px;color:#596671;line-height:1.7}
+.simulation-provider-list li{border-bottom:1px solid #f0f1f3;padding:4px 0}
+.simulation-run{margin-top:15px}
+.simulation-report{padding:19px 23px;min-width:0;overflow:auto}
+.simulation-report h3{font-size:13px;margin:0 0 8px}
+.simulation-summary{font-size:11px;color:#596773;line-height:1.8;margin:0 0 10px}
+.simulation-warning{font-size:10.5px;line-height:1.6;border-top:1px solid #e9ecef;border-bottom:1px solid #e9ecef;padding:9px 0;color:#7b5f29;margin:10px 0}
+.simulation-list{list-style:none;margin:0;padding:0}
+.simulation-list li{border-bottom:1px solid #eaedf0}
+.simulation-list button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer;font:11px inherit;color:#35434d}
+.simulation-step-no{font:10px ui-monospace,Consolas,monospace;color:#98a1a8;min-width:20px}
+.simulation-step-label{min-width:0;flex:1;overflow-wrap:anywhere}
+.simulation-step-state{font-size:10px;color:#78858e;text-transform:capitalize}
+.simulation-step-branch{font-size:10px;color:#58697b}
+.simulation-foot{font-size:10px;line-height:1.65;color:#7b8992;margin:10px 0 0}
+.simulation-report[hidden]{display:none!important}
+@media(max-width:720px){.simulation-layout{grid-template-columns:1fr;max-height:calc(92vh - 86px)}.simulation-setup{border-right:0;border-bottom:1px solid #e9ecef}.simulation-head{padding:14px}}
 </style>
 </head>
 <body>
@@ -465,6 +494,35 @@ input[type=file]{display:none}
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script src="/js/more-api-base.js"></script>
+<dialog id="flowSimulationDialog" class="simulation-dialog" aria-labelledby="flowSimulationTitle">
+<div class="simulation-head">
+  <div><div class="simulation-kicker">MORE FLOW / TESTING LAB</div>
+  <h2 id="flowSimulationTitle">Test workflow safely</h2>
+  <p>No real HTTP requests, messages, issues, or records will be created.</p></div>
+  <button type="button" class="btn" id="simulationClose">Close</button>
+</div>
+<div class="simulation-layout">
+  <section class="simulation-setup" aria-label="Simulation setup">
+    <label for="simulationInput">Sample trigger input (JSON)</label>
+    <textarea id="simulationInput" spellcheck="false" rows="5" placeholder='{"name":"Example"}'></textarea>
+    <p>Temporary test data only. Input values are not saved to cloud history.</p>
+    <label for="simulationMocks">Simulated provider responses (optional JSON)</label>
+    <textarea id="simulationMocks" spellcheck="false" rows="6" placeholder='{"action_id":{"ok":true}}'>{}</textarea>
+    <p>Use action node IDs as keys. Each value is a JSON object that substitutes for one provider response. Without a mock, a placeholder is used.</p>
+    <div class="simulation-kicker">EXTERNAL ACTIONS IN THIS FLOW</div>
+    <ul class="simulation-provider-list" id="simulationProviders"></ul>
+    <button type="button" class="btn primary simulation-run" id="simulationRun">Run safe simulation</button>
+    <p id="simulationError" role="alert" hidden></p>
+  </section>
+  <section class="simulation-report" aria-label="Simulation results">
+    <h3>Step-by-step results</h3>
+    <p class="simulation-summary" id="simulationSummary" aria-live="polite">Choose sample input, then run the simulation. Only step metadata will be shown.</p>
+    <p class="simulation-warning" id="simulationWarning" hidden></p>
+    <ol class="simulation-list" id="simulationSteps"></ol>
+    <p class="simulation-foot" id="simulationFooter">One scenario explores one path. Run again with different inputs or mock responses to explore other branches.</p>
+  </section>
+</div>
+</dialog>
 <dialog id="integrationCatalog" class="integration-dialog" aria-labelledby="integrationTitle">
 <div class="integration-shell">
   <div class="integration-header"><div><div class="integration-kicker">MORE FLOW / CONNECTIONS</div><h2 id="integrationTitle">Integrations</h2><p>Connect services or configure an approved API endpoint.</p></div><button id="closeIntegrationCatalog" type="button" class="btn">Close</button></div>
@@ -477,6 +535,7 @@ input[type=file]{display:none}
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-draft-settings.js"></script>
 <script src="/js/flow-engine.js"></script>
+<script src="/js/flow-simulation.js"></script>
 <script src="/js/flow-test-plan.js"></script>
 <script src="/js/flow-guided.js"></script>
 <script src="/js/flow-connections.js"></script>
