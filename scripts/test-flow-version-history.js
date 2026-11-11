@@ -18,6 +18,9 @@ const summary=diff.compare(next,first);
 assert.equal(summary.added,0);
 assert.equal(summary.removed,1);
 assert.equal(summary.modified,1);
+assert.equal(summary.nodeSettingsChanged,1);
+assert.equal(summary.nodeLabelsChanged,0);
+assert.equal(summary.nodeTypesChanged,0);
 assert.equal(summary.edgeDelta,-1);
 assert.equal(summary.connectionsAdded,0);
 assert.equal(summary.connectionsRemoved,1);
@@ -27,6 +30,27 @@ const rewire=diff.compare(
 assert.equal(rewire.edgeDelta,0);
 assert.equal(rewire.connectionsAdded,1);
 assert.equal(rewire.connectionsRemoved,1);
+assert.equal(rewire.branchLabelsChanged,1);
+assert.equal(rewire.connectionsRewired,0);
+const reroute=diff.compare(
+ {definition:{nodes:first.definition.nodes,edges:[{from:'start',to:'alternate'}]}},
+ {definition:{nodes:first.definition.nodes,edges:[{from:'start',to:'log'}]}});
+assert.equal(reroute.edgeDelta,0);
+assert.equal(reroute.connectionsRewired,1);
+assert.equal(reroute.connectionsAdded,1);
+assert.equal(reroute.connectionsRemoved,1);
+const changedStep=diff.compare(
+ {definition:{nodes:[{id:'private-node-id',type:'log',label:'TOP_SECRET_LABEL',
+    config:{message:'PRIVATE_B'}}],edges:[]}},
+ {definition:{nodes:[{id:'private-node-id',type:'set',label:'OLDER_PRIVATE_LABEL',
+    config:{message:'PRIVATE_A'}}],edges:[]}});
+assert.equal(changedStep.modified,1);
+assert.equal(changedStep.nodeLabelsChanged,1);
+assert.equal(changedStep.nodeTypesChanged,1);
+assert.equal(changedStep.nodeSettingsChanged,1);
+assert(!JSON.stringify(changedStep).includes('PRIVATE_'));
+assert(!JSON.stringify(changedStep).includes('private-node-id'));
+assert(!JSON.stringify(changedStep).includes('TOP_SECRET_LABEL'));
 assert.equal(summary.triggerChanged,true);
 assert.equal(summary.scheduleChanged,true);
 assert.equal(summary.renamed,true);
@@ -44,6 +68,8 @@ assert(!('next_run_at' in snap));
 assert.equal(versions.RETAIN,30);
 assert.equal(versions.fingerprint(a),versions.fingerprint({...a,
  enabled:false,next_run_at:null,webhook_secret_hash:'DIFFERENT'}));
+const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,'../package.json'),'utf8'));
+assert.match(pkg.scripts['test:flow'],/npm run test:flow-version-history/);
 const library=fs.readFileSync(path.join(__dirname,'../src/lib/flowVersions.js'),'utf8');
 const flow=fs.readFileSync(path.join(__dirname,'../src/lib/flowAutomations.js'),'utf8');
 const routes=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');
@@ -70,6 +96,9 @@ assert.match(html,/id="flowVersionsRestore"/);
 assert.match(html,/js\/flow-version-diff\.js/);
 assert.match(client,/MoreFlowVersionDiff\.compare/);
 assert.match(client,/expected_fingerprint:versionList\.current_fingerprint/);
+assert.match(client,/Rerouted connections/);
+assert.match(client,/Changed branch labels/);
+assert.match(client,/Changed step settings/);
 assert.match(client,/await load\(result\.automation\)/);
 for(const [,script] of html.matchAll(/<script(?:[^>]*)>([\s\S]*?)<\/script>/g)){
  if(script.trim())new Function(script);

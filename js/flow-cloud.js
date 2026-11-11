@@ -391,9 +391,14 @@
       versionMetric('Added by restore',String(diff.added));
       versionMetric('Removed by restore',String(diff.removed));
       versionMetric('Modified nodes',String(diff.modified));
+      versionMetric('Renamed steps',String(diff.nodeLabelsChanged));
+      versionMetric('Changed action types',String(diff.nodeTypesChanged));
+      versionMetric('Changed step settings',String(diff.nodeSettingsChanged));
       versionMetric('Connections in snapshot',String(diff.targetEdges));
       versionMetric('Connections added',String(diff.connectionsAdded));
       versionMetric('Connections removed',String(diff.connectionsRemoved));
+      versionMetric('Rerouted connections',String(diff.connectionsRewired));
+      versionMetric('Changed branch labels',String(diff.branchLabelsChanged));
       versionMetric('Trigger changed',diff.triggerChanged?'Yes':'No');
       versionMetric('Schedule changed',diff.scheduleChanged?'Yes':'No');
       versionMetric('Workflow renamed',diff.renamed?'Yes':'No');

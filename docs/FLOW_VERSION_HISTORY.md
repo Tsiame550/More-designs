@@ -10,7 +10,10 @@ It is not a backup of unsaved local drafts.
 The editor's **Automation → Version history** button opens a compact list
 of the latest 30 saved versions. Choosing a version shows a read-only,
 structural comparison: node counts, changed nodes, connection count,
-renaming, trigger and scheduling changes. No raw step configuration values
+renaming, trigger and scheduling changes. The enhanced comparison also reports
+renamed steps, type/setting changes, rewired connections and changed branch
+assignments. It returns counts only, never step IDs, private labels, raw values
+or destination URLs. No raw step configuration values
 are rendered in that comparison.
 
 A user can **Restore this version** only after confirmation. The server
@@ -98,8 +101,9 @@ required before declaring version history production-ready.
    correct canvas.
 2. Strengthen concurrency and crash tests around restore, retention,
    webhook-secret rotation and errors in transaction steps.
-3. Improve diff quality (added/removed **connections**, changed branches,
-   trigger/schedule changes) without leaking node configuration values.
+3. Test the enhanced node and connection comparison against actual edited
+   workflows. Keep the comparison private: return only structural counts,
+   never node IDs, secrets, raw settings, labels or destination URLs.
 4. Consider named release checkpoints and version labels, including an
    explicit user workflow for keeping a checkpoint beyond the automatic
    retention window (with quota design).

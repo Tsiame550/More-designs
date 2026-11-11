@@ -20,12 +20,32 @@
   const now=new Map((a.nodes||[]).map(node=>[node.id,node]));
   const added=[...old.keys()].filter(id=>!now.has(id));
   const removed=[...now.keys()].filter(id=>!old.has(id));
-  const modified=[...old.keys()].filter(id=>now.has(id)&&!same(now.get(id),old.get(id)));
+  const common=[...old.keys()].filter(id=>now.has(id));
+  const modified=common.filter(id=>!same(now.get(id),old.get(id)));
+  // Report privacy-preserving categories of change, never the underlying values.
+  const nodeLabelsChanged=common.filter(id=>
+   !same(now.get(id).label??null,old.get(id).label??null)).length;
+  const nodeTypesChanged=common.filter(id=>now.get(id).type!==old.get(id).type).length;
+  const nodeSettingsChanged=common.filter(id=>
+   !same(now.get(id).config??{},old.get(id).config??{})).length;
   const edgeKey=edge=>JSON.stringify([edge.from,edge.to,edge.branch||null]);
   const nowEdges=new Set((a.edges||[]).map(edgeKey));
   const oldEdges=new Set((b.edges||[]).map(edgeKey));
   const connectionsAdded=[...oldEdges].filter(key=>!nowEdges.has(key)).length;
   const connectionsRemoved=[...nowEdges].filter(key=>!oldEdges.has(key)).length;
+  // Count rewires where the output port stays the same but the target changes.
+  // This remains useful when connectionsAdded === connectionsRemoved.
+  const routeKey=edge=>JSON.stringify([edge.from,edge.branch??null]);
+  const nowRoutes=new Map((a.edges||[]).map(edge=>[routeKey(edge),edge.to]));
+  const oldRoutes=new Map((b.edges||[]).map(edge=>[routeKey(edge),edge.to]));
+  const connectionsRewired=[...oldRoutes].filter(([port,to])=>
+   nowRoutes.has(port)&&nowRoutes.get(port)!==to).length;
+  // Count changes to true/false branch assignment for the same two nodes.
+  const pairKey=edge=>JSON.stringify([edge.from,edge.to]);
+  const nowBranches=new Map((a.edges||[]).map(edge=>[pairKey(edge),edge.branch??null]));
+  const oldBranches=new Map((b.edges||[]).map(edge=>[pairKey(edge),edge.branch??null]));
+  const branchLabelsChanged=[...oldBranches].filter(([pair,branch])=>
+   nowBranches.has(pair)&&nowBranches.get(pair)!==branch).length;
   const edgeDelta=(b.edges||[]).length-(a.edges||[]).length;
   const triggerChanged=current?.trigger_kind!==history?.trigger_kind;
   const scheduleChanged=!same(
@@ -33,7 +53,9 @@
    {minutes:history?.schedule_minutes??null,rule:history?.schedule_rule??null});
   const renamed=current?.name!==history?.name;
   return {added:added.length,removed:removed.length,modified:modified.length,
-   edgeDelta,connectionsAdded,connectionsRemoved,triggerChanged,scheduleChanged,renamed,
+   nodeLabelsChanged,nodeTypesChanged,nodeSettingsChanged,
+   edgeDelta,connectionsAdded,connectionsRemoved,connectionsRewired,branchLabelsChanged,
+   triggerChanged,scheduleChanged,renamed,
    targetNodes:(b.nodes||[]).length,currentNodes:(a.nodes||[]).length,
    targetEdges:(b.edges||[]).length};
  }
