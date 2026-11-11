@@ -126,6 +126,8 @@ async function main(){
   assert.match(metering,/await usage\.record\(tx,\{jobId:id/);
   assert.match(metering,/tx\?'schedule':extra\.retryOf\?'retry':'manual'/);
   assert.match(metering,/insertJob\(connection,row,payload,'webhook'\)/);
+  assert.match(metering,/SAVEPOINT flow_schedule_admission/);
+  assert.match(metering,/ROLLBACK TO SAVEPOINT flow_schedule_admission/);
   const routes=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');
   const ui=fs.readFileSync(path.join(__dirname,'../js/flow-cloud.js'),'utf8');
   const html=fs.readFileSync(path.join(__dirname,'../flow.html'),'utf8');
