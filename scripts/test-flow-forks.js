@@ -1,0 +1,108 @@
+'use strict';
+/* Isolated fork tests: no network, real DB or provider calls. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const Module=require('node:module');
+const target=require.resolve('../src/lib/flowAutomations');
+const original={id:'source',user_id:'alice',name:'Production',
+ definition:{name:'Production',nodes:[{id:'start',type:'trigger',config:{}}],edges:[]},
+ trigger_kind:'manual',schedule_minutes:null,schedule_rule:null,
+ webhook_secret_hash:'SECRET_NOT_COPYABLE',enabled:true,next_run_at:null};
+const previous={name:'Old webhook',definition:original.definition,
+ trigger_kind:'webhook',schedule_minutes:null,schedule_rule:null};
+let inserted=null,number=0;
+const written=[],snapshots=[];
+const tx={
+ async get(sql,params=[]){
+  if(sql.includes('FOR UPDATE')&&sql.includes('flow_automations'))
+   return params[0]==='source'&&params[1]==='alice'?original:null;
+  if(sql.includes('flow_automation_versions'))
+   return params[0]==='historical'&&params[1]==='source'&&params[2]==='alice'?
+    {snapshot:previous}:null;
+  if(sql.includes('flow_automations')&&inserted?.id===params[0])return inserted;
+  return null;
+ },
+ async run(sql,params=[]){
+  assert.match(sql,/INSERT INTO flow_automations/);
+  inserted={id:params[0],user_id:params[1],name:params[2],
+   definition:JSON.parse(params[3]),trigger_kind:params[4],
+   schedule_minutes:params[5],schedule_rule:params[6],
+   webhook_secret_hash:params[7],enabled:false,next_run_at:null};
+  written.push(inserted);
+ }
+};
+const mocks={
+ './db':{transaction:async fn=>fn(tx)},
+ 'uuid':{v4:()=> 'fork-'+(++number)},
+ './flowVersions':{
+  snapshot:row=>({name:row.name,definition:row.definition,
+   trigger_kind:row.trigger_kind,schedule_minutes:row.schedule_minutes??null,
+   schedule_rule:row.schedule_rule??null}),
+  fingerprint:()=> 'a'.repeat(64),
+  record:async(_tx,row)=>{snapshots.push(row.id);}
+ },
+ '../../js/flow-engine':{validate:flow=>assert(Array.isArray(flow.nodes))},
+ './flowCalendar':{validate:rule=>rule}
+};
+const originalLoad=Module._load;
+Module._load=function(request,parent,isMain){
+ if(parent?.filename===target){
+  if(Object.prototype.hasOwnProperty.call(mocks,request))
+   return mocks[request];
+  if(request.startsWith('./'))return {};
+ }
+ return originalLoad.call(this,request,parent,isMain);
+};
+let flow;
+try{
+ delete require.cache[target];
+ flow=require(target);
+}finally{Module._load=originalLoad;}
+async function main(){
+ assert.deepEqual(flow.validateForkInput({name:' Sandbox '}),{
+  name:'Sandbox',version_id:null,expected_fingerprint:null});
+ for(const input of [null,[],{enabled:true},{name:' '},
+  {name:'line\nbreak'},{name:'x'.repeat(121)},
+  {version_id:7},{expected_fingerprint:'bad'}])
+  assert(flow.validateForkInput(input).error);
+ const sourceBefore=JSON.stringify(original);
+ const sandbox=await flow.fork('source','alice',{
+  name:'Sandbox',expected_fingerprint:'a'.repeat(64)});
+ assert.equal(sandbox.status,201);
+ assert.equal(sandbox.automation.name,'Sandbox');
+ assert.equal(sandbox.automation.enabled,false);
+ assert.equal(sandbox.automation.next_run_at,null);
+ assert.equal(sandbox.automation.webhook_secret_hash,undefined);
+ assert.deepEqual(sandbox.automation.definition,original.definition);
+ assert.equal(sandbox.source_automation_id,'source');
+ assert.equal(sandbox.source_version_id,null);
+ assert.equal(JSON.stringify(original),sourceBefore);
+ assert.equal((await flow.fork('source','other',{})).status,404);
+ assert.equal((await flow.fork('source','alice',{version_id:'missing'})).status,404);
+ assert.equal((await flow.fork('source','alice',{
+  expected_fingerprint:'0'.repeat(64)})).status,409);
+ assert.equal((await flow.fork('source','alice',{enabled:true})).status,400);
+ const historical=await flow.fork('source','alice',{
+  version_id:'historical',name:'Archived test'});
+ assert.equal(historical.status,201);
+ assert.equal(historical.source_version_id,'historical');
+ assert.equal(historical.automation.trigger_kind,'webhook');
+ assert.equal(historical.automation.enabled,false);
+ assert.match(historical.webhook_secret,/^[a-f0-9]{64}$/);
+ assert.notEqual(written[1].webhook_secret_hash,original.webhook_secret_hash);
+ assert.equal(historical.automation.webhook_secret_hash,undefined);
+ assert.equal(written.length,2);
+ assert.equal(snapshots.length,2);
+ assert.equal(original.enabled,true);
+ const ui=fs.readFileSync(path.join(__dirname,'../js/flow-cloud.js'),'utf8');
+ const html=fs.readFileSync(path.join(__dirname,'../flow.html'),'utf8');
+ const routes=fs.readFileSync(path.join(__dirname,'../src/routes/flow.js'),'utf8');
+ assert(routes.includes("router.post('/:id/forks'"));
+ assert(ui.includes('expected_fingerprint:versions.current_fingerprint'));
+ assert(ui.includes('await load(fork.automation)'));
+ assert(html.includes('id="forkPublishedFlow"'));
+ assert(html.includes('id="flowVersionsFork"'));
+ console.log('MORE Flow fork isolation, new secrets and editor wiring passed.');
+}
+main().catch(err=>{console.error(err);process.exitCode=1;});
