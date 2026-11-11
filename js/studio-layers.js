@@ -419,6 +419,7 @@
     const inheritedLock = state.locked && !b.locked;
     const inheritedHidden = state.hidden && !b.layerHidden;
     const selected = (opts.selectedIds || []).indexOf(b.id) >= 0;
+    const bulkHint = selected && (opts.selectedIds || []).length > 1;
     const color = labelColor(b.layerLabel);
     const dotStyle = color && color !== 'transparent' ? 'background:' + color : 'border:1px solid var(--border-md)';
     const indent = depth * 14;
@@ -432,7 +433,7 @@
       (state.hidden ? ' layer-hidden' : '') +
       (isGroup ? ' layer-group' : '') +
       '" role="treeitem" tabindex="0" aria-selected="' + selected + '" aria-level="' + (depth + 1) + (isGroup ? '" aria-expanded="' + !b.layerCollapsed : '') + '" aria-label="' + name + '" data-id="' + esc(b.id) + '" data-depth="' + depth + '" draggable="true" style="padding-left:' + (6 + indent) + 'px">' +
-      '<button type="button" class="layer-eye" data-layer="visible"' + (inheritedHidden ? ' disabled' : '') + ' title="' + (inheritedHidden ? 'Hidden by parent group' : b.layerHidden ? 'Show' : 'Hide') + '">' +
+      '<button type="button" class="layer-eye" data-layer="visible"' + (inheritedHidden ? ' disabled' : '') + ' title="' + (inheritedHidden ? 'Hidden by parent group' : (b.layerHidden ? 'Show' : 'Hide') + (bulkHint ? '. Shift click to ' + (b.layerHidden ? 'show' : 'hide') + ' selected layers.' : '')) + '">' +
       (state.hidden ? '○' : '●') + '</button>' +
       '<button type="button" class="layer-label-dot" data-layer="label" title="Color label" style="' + dotStyle + '"></button>' +
       (isGroup ? '<button type="button" class="layer-folder" data-layer="collapse" aria-label="' + (b.layerCollapsed ? 'Expand group' : 'Collapse group') + '" aria-expanded="' + !b.layerCollapsed + '">' + (b.layerCollapsed ? '▸' : '▾') + '</button>' : '<span class="layer-type" title="' + esc(b.type) + '">' + typeIcon + '</span>') +
@@ -443,7 +444,7 @@
       '<button type="button" data-layer="down" title="Send back">▼</button>' +
       '<button type="button" data-layer="nest" title="Nest selected under this">⊞</button>' +
       '<button type="button" data-layer="version" title="Version history">⏱</button>' +
-      '<button type="button" data-layer="lock"' + (inheritedLock ? ' disabled' : '') + ' title="' + (inheritedLock ? 'Locked by parent group' : b.locked ? 'Unlock' : 'Lock') + '">' +
+      '<button type="button" data-layer="lock"' + (inheritedLock ? ' disabled' : '') + ' title="' + (inheritedLock ? 'Locked by parent group' : (b.locked ? 'Unlock' : 'Lock') + (bulkHint ? '. Shift click to ' + (b.locked ? 'unlock' : 'lock') + ' selected layers.' : '')) + '">' +
       (state.locked
         ? '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
         : '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5a2.5 2.5 0 014.8-.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>') +
@@ -570,6 +571,21 @@
       });
     });
 
+    /** Apply one shared state, keeping inherited protection and a single document undo step. */
+    function toggleLayers(clicked, field, event) {
+      const stateKey=field==='locked'?'locked':'hidden';
+      const inherited=block=>layerState(page,block)[stateKey] && !block[field];
+      if(inherited(clicked))return;
+      const selected=handlers.getSelectedIds?handlers.getSelectedIds():Array.from(container.querySelectorAll('.layer-item')).filter(row=>row.getAttribute('aria-selected')==='true').map(row=>row.dataset.id);
+      const ids=new Set(event.shiftKey && selected.includes(clicked.id)?selected:[clicked.id]);
+      const value=!clicked[field];
+      // Snapshot eligibility: changing a parent must not make later children editable mid-operation.
+      const targets=page.blocks.filter(block=>ids.has(block.id) && !inherited(block));
+      let changed=false;
+      targets.forEach(block=>{if(!!block[field]!==value){block[field]=value;changed=true;}});
+      if(changed)handlers.onCommit && handlers.onCommit();
+    }
+
     container.querySelectorAll('[data-layer]').forEach(/** Apply btn.setAttribute and btn.getAttribute to this entry. */ function (btn) {
       if (btn.dataset.layer === 'rename') return;
       btn.setAttribute && btn.setAttribute('aria-label', btn.title || btn.getAttribute('aria-label') || btn.dataset.layer);
@@ -580,14 +596,12 @@
         if (!b) return;
         const act = btn.dataset.layer;
         if (act === 'visible') {
-          b.layerHidden = !b.layerHidden;
-          handlers.onCommit && handlers.onCommit();
+          toggleLayers(b,'layerHidden',e);
         } else if (act === 'label') {
           b.layerLabel = nextLabel(b.layerLabel);
           handlers.onCommit && handlers.onCommit();
         } else if (act === 'lock') {
-          b.locked = !b.locked;
-          handlers.onCommit && handlers.onCommit();
+          toggleLayers(b,'locked',e);
         } else if (act === 'collapse') {
           b.layerCollapsed = !b.layerCollapsed;
           handlers.onCommit && handlers.onCommit();

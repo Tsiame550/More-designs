@@ -109,6 +109,55 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.keyboard.press('ArrowRight');await row('headline').waitFor();
     await row(gid).locator('.layer-label').click();
     console.log('Layer ranges: Shift click, shrinking anchors, Ctrl addition, keyboard extension, filtered/collapsed rows and unchanged document passed');
+    const waitSaved=()=>page.waitForFunction(()=>document.getElementById('save-status')?.textContent==='Saved');
+    const layerFlag=(id,key)=>savedDoc.pages[0].blocks.find(block=>block.id===id)[key];
+    await row('headline').locator('.layer-label').click();await row('deck').locator('.layer-label').click({modifiers:['Control']});
+    await row('headline').locator('[data-layer="visible"]').click({modifiers:['Shift']});await waitSaved();
+    assert.equal(layerFlag('headline','layerHidden'),true);assert.equal(layerFlag('deck','layerHidden'),true);assert.equal(!!layerFlag(gid,'layerHidden'),false);
+    await page.locator('#btn-undo').click();await waitSaved();assert.equal(layerFlag('headline','layerHidden'),false);assert.equal(layerFlag('deck','layerHidden'),false);
+    await page.locator('#btn-redo').click();await waitSaved();assert.equal(layerFlag('headline','layerHidden'),true);assert.equal(layerFlag('deck','layerHidden'),true);
+    await page.locator('#btn-undo').click();await waitSaved();
+    await row('headline').locator('[data-layer="lock"]').click();await waitSaved();
+    assert.equal(layerFlag('headline','locked'),true);assert.equal(layerFlag('deck','locked'),false,'normal clicks still affect one selected row');
+    await row('headline').locator('[data-layer="lock"]').click({modifiers:['Shift']});await waitSaved();
+    assert.equal(layerFlag('headline','locked'),false);assert.equal(layerFlag('deck','locked'),false,'bulk unlock uses the clicked row target for mixed states');
+    await row('headline').locator('[data-layer="lock"]').click({modifiers:['Shift']});await waitSaved();
+    assert.equal(layerFlag('headline','locked'),true);assert.equal(layerFlag('deck','locked'),true);
+    await row('headline').locator('[data-layer="visible"]').click({modifiers:['Shift']});await waitSaved();
+    assert.equal(layerFlag('headline','layerHidden'),true);assert.equal(layerFlag('deck','layerHidden'),true,'explicitly locked layers retain their visibility controls');
+    await page.locator('#btn-undo').click();await waitSaved();assert.equal(layerFlag('headline','layerHidden'),false);assert.equal(layerFlag('deck','layerHidden'),false);
+    await page.locator('#btn-undo').click();await waitSaved();assert.equal(layerFlag('headline','locked'),false);assert.equal(layerFlag('deck','locked'),false);
+    await page.locator('#btn-redo').click();await waitSaved();assert.equal(layerFlag('headline','locked'),true);assert.equal(layerFlag('deck','locked'),true);
+    await page.locator('#btn-undo').click();await waitSaved();
+    await row(gid).locator('.layer-label').click();await row(gid).locator('[data-layer="lock"]').click();await waitSaved();
+    await row('headline').locator('.layer-label').click();await row('deck').locator('.layer-label').click({modifiers:['Control']});
+    assert.equal(await row('headline').locator('[data-layer="lock"]').isDisabled(),true,'inherited locking stays protected');
+    await row('headline').locator('[data-layer="lock"]').dispatchEvent('click',{shiftKey:true});
+    assert.equal(await row('headline').locator('[data-layer="lock"]').isDisabled(),true,'synthetic child actions cannot bypass inherited protection');
+    assert.equal(layerFlag(gid,'locked'),true,'bulk actions on a child cannot unlock an unselected parent');
+    assert.equal(layerFlag('headline','locked'),false);assert.equal(layerFlag('deck','locked'),false);
+    await row(gid).locator('.layer-label').click();await row(gid).locator('[data-layer="lock"]').click();await waitSaved();
+    await row('headline').locator('.layer-label').click();await row('deck').locator('.layer-label').click({modifiers:['Control']});
+    await row(gid).locator('[data-layer="visible"]').click();await waitSaved();
+    assert.equal(await row('headline').locator('[data-layer="visible"]').isDisabled(),true);
+    await row('headline').locator('[data-layer="visible"]').dispatchEvent('click',{shiftKey:true});
+    assert.equal(await row('headline').locator('[data-layer="visible"]').isDisabled(),true,'inherited visibility remains protected after a synthetic child action');
+    assert.equal(layerFlag(gid,'layerHidden'),true,'a child action cannot reveal an unselected hidden parent');
+    assert.equal(layerFlag('headline','layerHidden'),false);assert.equal(layerFlag('deck','layerHidden'),false);
+    await row(gid).locator('[data-layer="visible"]').click();await waitSaved();
+    // Exercise parent-first data order too: eligibility cannot depend on mutation iteration order.
+    const parentFirst=await page.evaluate(()=>['locked','layerHidden'].map(field=>{
+      const testPage={blocks:[{id:'parent',type:'group',zIndex:1,[field]:false},{id:'child',type:'body',parentId:'parent',zIndex:2,[field]:false}]};
+      const selected=['parent','child'],host=document.createElement('div');let commits=0;
+      host.innerHTML=StudioLayers.renderLayerListHtml(testPage,{selectedIds:selected});document.body.appendChild(host);
+      StudioLayers.bindLayerList(host,testPage,{getSelectedIds:()=>selected,onCommit:()=>{commits++;}});
+      host.querySelector('[data-id="parent"] [data-layer="'+(field==='locked'?'lock':'visible')+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));
+      const result={flags:testPage.blocks.map(block=>block[field]),commits};host.remove();return result;
+    }));
+    assert.deepEqual(parentFirst,[{flags:[true,true],commits:1},{flags:[true,true],commits:1}],'selected parent and child receive a shared state in one commit regardless of ordering');
+    await row(gid).locator('.layer-label').click();
+    console.log('Bulk layers: shared visibility/lock state, one-step undo/redo, per-row behavior, inherited protection and parent-first ordering passed');
+
 
     await row(gid).locator('[data-layer="visible"]').click();
     assert.equal(await page.locator('#page-stage .block[data-id="headline"]').count(), 0, 'hiding a group hides children');

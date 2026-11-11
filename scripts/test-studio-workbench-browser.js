@@ -79,6 +79,56 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if(process.env.STUDIO_ZOOM_ONLY){
+      const selectionInView=async ids=>{
+        const state=await page.evaluate(ids=>{
+          const viewport=document.getElementById('canvas-scroll'),view=viewport.getBoundingClientRect();
+          const rects=ids.map(id=>[...document.querySelectorAll('#page-stage .block')].find(node=>node.dataset.id===id)).filter(Boolean).map(node=>(node.querySelector('.image-selection-bounds')||node).getBoundingClientRect());
+          return {left:Math.min(...rects.map(r=>r.left)),top:Math.min(...rects.map(r=>r.top)),right:Math.max(...rects.map(r=>r.right)),bottom:Math.max(...rects.map(r=>r.bottom)),vx:view.left+viewport.clientLeft,vy:view.top+viewport.clientTop,vw:viewport.clientWidth,vh:viewport.clientHeight};
+        },ids);
+        assert.ok(state.left>=state.vx-2 && state.top>=state.vy-2 && state.right<=state.vx+state.vw+2 && state.bottom<=state.vy+state.vh+2,'selected artwork is visible inside the viewport '+JSON.stringify(state));
+        assert.ok(Math.abs((state.left+state.right)/2-state.vx-state.vw/2)<3 && Math.abs((state.top+state.bottom)/2-state.vy-state.vh/2)<3,'selected artwork is centered '+JSON.stringify(state));
+      };
+      await selectLayer('a');await waitSaved();
+      const originalZoomDoc=JSON.stringify(files.get('project').data),undoBefore=await page.locator('#btn-undo').isDisabled();
+      await page.locator('#tool-zoom-selection').click();await selectionInView(['a']);
+      await page.locator('#btn-zoom-out').click();await page.locator('#page-stage').focus();await page.keyboard.press('Shift+Digit2');await selectionInView(['a']);
+      assert.equal(JSON.stringify(files.get('project').data),originalZoomDoc,'zoom does not alter or save the document');
+      assert.equal(await page.locator('#btn-undo').isDisabled(),undoBefore,'zoom is not a document undo step');
+      assert.ok(parseInt(await page.locator('#zoom-label').textContent(),10)<=400,'zoom respects the maximum');
+      await selectLayer('c',true);await page.locator('#tool-zoom-selection').click();await selectionInView(['a','c']);
+      await selectLayer('a');
+      for(const [key,value] of Object.entries({x:-260,y:-190,rotation:35})){
+        const input=page.locator('[data-prop="'+key+'"]');await input.evaluate(node=>{node.closest('details').open=true;});await input.fill(String(value));await input.dispatchEvent('change');
+      }
+      await waitSaved();const offPageDoc=JSON.stringify(files.get('project').data);
+      await page.locator('#tool-zoom-selection').click();await selectionInView(['a']);
+      assert.equal(JSON.stringify(files.get('project').data),offPageDoc,'rotated off-page artwork is framed without moving it');
+      const marginBefore=await page.locator('#stage-wrap').evaluate(node=>node.style.margin);
+      await page.locator('#btn-zoom-out').click();
+      assert.notEqual(await page.locator('#stage-wrap').evaluate(node=>node.style.margin),marginBefore,'view padding follows manual zoom');
+      await page.locator('#tool-zoom-selection').click();await selectionInView(['a']);
+      await page.locator('#tool-lock').click();await waitSaved();
+      assert.equal(await page.locator('#tool-zoom-selection').isEnabled(),true,'visible locked layers can still be inspected');
+      await page.locator('#tool-zoom-selection').click();await selectionInView(['a']);await page.locator('#btn-undo').click();await waitSaved();
+      await page.locator('#layer-list [data-id="a"] [data-layer="visible"]').click();await waitSaved();
+      assert.equal(await page.locator('#tool-zoom-selection').isDisabled(),true,'hidden-only selection cannot trigger empty framing');
+      const hiddenMargin=await page.locator('#stage-wrap').evaluate(node=>node.style.margin);
+      await page.locator('#page-stage').focus();await page.keyboard.press('Shift+Digit2');
+      assert.equal(await page.locator('#stage-wrap').evaluate(node=>node.style.margin),hiddenMargin);
+      await page.locator('#btn-undo').click();await waitSaved();
+      await page.locator('#btn-fit').click();assert.equal(await page.locator('#stage-wrap').evaluate(node=>node.style.margin),'','Fit page restores normal canvas space');
+      const wideSource=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=240;canvas.height=120;const ctx=canvas.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,240,120);return canvas.toDataURL();});
+      await page.locator('[data-tab="uploads"]').click();await page.locator('#image-upload').setInputFiles({name:'zoom-photo.png',mimeType:'image/png',buffer:Buffer.from(wideSource.split(',')[1],'base64')});
+      await page.locator('#studio-fit-page').waitFor();await page.locator('#studio-fit-page').click();await waitSaved();
+      const photo=files.get('project').data.pages[0].blocks.find(block=>block.type==='image'),fittedDoc=JSON.stringify(files.get('project').data);
+      await page.locator('#tool-zoom-selection').click();await selectionInView([photo.id]);
+      assert.ok(parseInt(await page.locator('#zoom-label').textContent(),10)>100,'photo framing uses visible bounds instead of letterbox margins');
+      assert.equal(JSON.stringify(files.get('project').data),fittedDoc);
+      await page.locator('#btn-add-page').click();await waitSaved();
+      assert.equal(await page.locator('#stage-wrap').evaluate(node=>node.style.margin),'','new pages do not inherit selection framing offsets');
+      assert.deepEqual(errors,[]);console.log('Zoom selection: single/multiple, rotated off-page bounds, locked/hidden layers, fitted photos, manual zoom, Fit/page reset and unchanged document passed');return;
+    }
     if(process.env.STUDIO_SHELL_ONLY){
       await selectLayer('a');
       assert.ok(await page.locator('#prop-text').isVisible(),'content is immediately editable');

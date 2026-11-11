@@ -10,6 +10,7 @@
   let history = [], historyIndex = -1, timer = null, saving = false, dirty = false, conflicted = false;
   let chosenFormat = 'square', chosenTemplate = 'blank', binding = null, publishedTemplates = [], templateListLoaded = false, openingDesign = false;
   let activeTab = 'templates', templateCategory = 'All', exporting = false, workbench = null, activeSave = null, draftStorageFailed = false;
+  let focusedCanvasPage = '', focusedCanvasBounds = null;
   const currentPage = /** Compute current page. */ () => doc && doc.pages.find(/** Match page.id to page id. */ page => page.id === pageId);
   const selectedBlock = /** Compute selected block. */ () => currentPage() && currentPage().blocks.find(/** Match block.id to selected. */ block => block.id === selected[0]);
   /** Compute status. */
@@ -144,9 +145,35 @@
   }
   /** Set zoom. */
   function setZoom(value) { zoom = Math.max(.1, Math.min(4, value)); renderCanvas(); }
+  /** Visible selection rectangles already account for rotation, crop framing and fitted photo bounds. */
+  function visibleSelectionRects() {
+    const page=currentPage();if(!page)return [];
+    const nodes=new Map([...$('page-stage').querySelectorAll('.block[data-id]')].map(node=>[node.dataset.id,node]));
+    return StudioLayers.descendants(page,selected).filter(block=>!StudioLayers.layerState(page,block).hidden).map(block=>{
+      const node=nodes.get(block.id);return node && (node.querySelector('.image-selection-bounds') || node).getBoundingClientRect();
+    }).filter(rect=>rect && rect.width>0 && rect.height>0);
+  }
+  /** Frame a selection using view offsets only; off-page artwork never has to be moved into the page. */
+  function zoomToSelection() {
+    const page=currentPage(),rects=visibleSelectionRects();if(!page || !rects.length)return;
+    const before=$('page-stage').getBoundingClientRect(),viewport=$('canvas-scroll');
+    const left=(Math.min(...rects.map(r=>r.left))-before.left)/zoom;
+    const top=(Math.min(...rects.map(r=>r.top))-before.top)/zoom;
+    const right=(Math.max(...rects.map(r=>r.right))-before.left)/zoom;
+    const bottom=(Math.max(...rects.map(r=>r.bottom))-before.top)/zoom;
+    zoom=Math.max(.1,Math.min(4,(viewport.clientWidth-96)/Math.max(1,right-left),(viewport.clientHeight-96)/Math.max(1,bottom-top)));
+    // Extra scroll space permits centering near the page edges and at negative coordinates.
+    focusedCanvasPage=fileId+':'+page.id;
+    focusedCanvasBounds={left,top,right,bottom};
+    renderCanvas();
+    const stage=$('page-stage').getBoundingClientRect(),view=viewport.getBoundingClientRect();
+    viewport.scrollLeft+=stage.left+(left+right)/2*zoom-view.left-viewport.clientLeft-viewport.clientWidth/2;
+    viewport.scrollTop+=stage.top+(top+bottom)/2*zoom-view.top-viewport.clientTop-viewport.clientHeight/2;
+  }
   /** Compute fit. */
   function fit() {
     const page = currentPage(); if (!page) return;
+    focusedCanvasPage='';focusedCanvasBounds=null;$('stage-wrap').style.margin='';
     zoom = Math.max(.1, Math.min(1, ($('canvas-scroll').clientWidth - 92) / page.width, ($('canvas-scroll').clientHeight - 92) / page.height)); renderCanvas();
   }
   /** Render canvas. */
@@ -154,9 +181,15 @@
     const page = currentPage();
     $('empty-canvas').hidden = !!page; $('stage-wrap').hidden = !page;
     if (!page) return;
+    if(focusedCanvasPage && focusedCanvasPage!==fileId+':'+page.id){focusedCanvasPage='';focusedCanvasBounds=null;$('stage-wrap').style.margin='';}
     $('page-stage').style.width = page.width + 'px'; $('page-stage').style.height = page.height + 'px';
     $('page-stage').style.transform = 'scale(' + zoom + ')';
     $('stage-wrap').style.width = page.width * zoom + 'px'; $('stage-wrap').style.height = page.height * zoom + 'px';
+    if(focusedCanvasBounds){
+      const viewport=$('canvas-scroll'),{left,top,right,bottom}=focusedCanvasBounds;
+      $('stage-wrap').style.margin=[viewport.clientHeight/2+Math.max(0,-top*zoom),viewport.clientWidth/2+Math.max(0,(right-page.width)*zoom),viewport.clientHeight/2+Math.max(0,(bottom-page.height)*zoom),viewport.clientWidth/2+Math.max(0,-left*zoom)].map(value=>value+'px').join(' ');
+    }
+
     $('page-stage').innerHTML = StudioEditor.renderPageInner(page, { doc, selectedIds: selected, selectedId: selected[0] });
     if (binding) binding.bindBlocks();
     $('zoom-label').textContent = Math.round(zoom * 100) + '%';
@@ -220,8 +253,10 @@
     } else if (type === 'image') {
       content = '<button id="tool-photo">' + icons.image + ' Edit photo</button><select id="tool-image-fit" aria-label="Image fit"><option value="cover">Fill frame</option><option value="contain">Fit image</option><option value="fill">Stretch</option></select>';
     } else content = '<span class="selection-type">' + esc(type === 'group' ? 'Group' : 'Selection') + '</span>';
-    toolbar.innerHTML = content + '<span class="tool-divider"></span><button data-arrange="up" aria-label="Bring forward" title="Bring forward">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
+    toolbar.innerHTML = content + '<span class="tool-divider"></span><button id="tool-zoom-selection" aria-label="Zoom to selection" title="Zoom to selection (Shift 2)">Zoom to selection</button><button data-arrange="up" aria-label="Bring forward" title="Bring forward">' + icons.up + '</button><button data-arrange="down" aria-label="Send backward" title="Send backward">' + icons.down + '</button><button id="tool-duplicate" aria-label="Duplicate selection" title="Duplicate">' + icons.copy + '</button><button id="tool-lock" aria-label="' + (block.locked ? 'Unlock selection' : 'Lock selection') + '" title="' + (block.locked ? 'Unlock' : 'Lock') + '">' + icons.lock + '</button><button id="tool-delete" aria-label="Delete selection" title="Delete">' + icons.trash + '</button>';
     toolbar.querySelectorAll('button,input,select').forEach(/** Update node.disabled from toolbar.querySelectorAll. */ node => { if (node.id !== 'tool-lock') node.disabled = locked; });
+    $('tool-zoom-selection').disabled=!visibleSelectionRects().length;
+    $('tool-zoom-selection').onclick=zoomToSelection;
     const font = $('tool-font');
     if (font) {
       if (![...font.options].some(/** Match option.value to block.font family. */ option => option.value === block.fontFamily)) font.add(new Option(block.fontFamily || 'Arial', block.fontFamily || 'Arial, sans-serif'));
@@ -560,6 +595,7 @@
     if (event.defaultPrevented || event.target.closest('[role=menu]') || event.target.closest('dialog') || document.querySelector('dialog[open]')) return;
     const typing = event.target.closest('input,textarea,select,[contenteditable=true]');
     if (typing) return;
+    if(event.shiftKey && !event.ctrlKey && !event.metaKey && event.code==='Digit2'){event.preventDefault();zoomToSelection();return;}
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(event.shiftKey ? 1 : -1); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') { event.preventDefault(); copy(); return; }
