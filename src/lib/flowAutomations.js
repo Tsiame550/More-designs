@@ -16,6 +16,7 @@ const flowNotion = require('./flowNotion');
 const apiCredentials = require('./flowApiCredentials');
 const admission = require('./flowAdmission');
 const calendar = require('./flowCalendar');
+const usage = require('./flowUsage');
 const revision = require('./flowRevision');
 const flowVersions = require('./flowVersions');
 const MAX_MINUTES = 60 * 24 * 30;
@@ -57,6 +58,7 @@ async function init() {
   // Existing databases need the same column, without recreating workflows.
   await db.exec('ALTER TABLE flow_automations ADD COLUMN IF NOT EXISTS schedule_rule JSONB;');
   await flowVersions.init();
+  await usage.init();
   await admission.init();
 }
 function validConfig(kind, minutes, rule) {
@@ -210,12 +212,13 @@ async function enqueueRun(row,input,tx=null,extra={}) {
   const payload={automationId:row.id,input,...extra};
   return admission.admit({
     automationId:row.id,kind:'manual',tx,
-    operation:connection=>insertJob(connection,row,payload)
+    operation:connection=>insertJob(connection,row,payload,
+      tx?'schedule':extra.retryOf?'retry':'manual')
   });
 }
 
 /** Insert only after admission has accepted the job. */
-async function insertJob(tx,row,payload) {
+async function insertJob(tx,row,payload,source) {
   // Admission already holds the automation row lock. Capture the definition
   // that actually exists at admission, including for an explicit retry.
   const saved=await tx.get('SELECT definition FROM flow_automations WHERE id=? AND user_id=?',[row.id,row.user_id]);
@@ -226,6 +229,9 @@ async function insertJob(tx,row,payload) {
     (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
     VALUES (?,'flow.run','queued',?,NULL,?,0,1,?,?,?)`,
     [id,row.user_id,JSON.stringify(payload),Date.now(),now,now]);
+  // The new job and its usage record commit atomically. A duplicate webhook
+  // exits admission before insertion and therefore is never counted twice.
+  await usage.record(tx,{jobId:id,userId:row.user_id,automationId:row.id,source});
   return {id};
 }
 
@@ -245,7 +251,7 @@ async function enqueueWebhook(row,input,idempotencyKey) {
   if(idempotencyKey != null)payload.idempotencyKey=idempotencyKey;
   const result=await admission.admit({
     automationId:row.id,kind:'webhook',duplicateKey:idempotencyKey,
-    operation:connection=>insertJob(connection,row,payload)
+    operation:connection=>insertJob(connection,row,payload,'webhook')
   });
   return {job_id:result.id,duplicate:result.duplicate===true};
 }
