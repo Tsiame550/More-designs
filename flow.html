@@ -326,6 +326,7 @@ input[type=file]{display:none}
 .simulation-layout{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:410px;max-height:calc(92vh - 100px)}
 .simulation-setup{border-right:1px solid #e9ecef;padding:18px 21px;overflow:auto}
 .simulation-setup label{display:block;font-size:10.5px;font-weight:700;color:#35444f;margin:12px 0 7px}
+.simulation-setup select{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid #d9dee3;border-radius:5px;font:11px inherit;color:#28333b;background:#fcfcfd}
 .simulation-setup textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;min-height:94px;border:1px solid #d9dee3;border-radius:5px;font:10.5px/1.55 ui-monospace,Consolas,monospace;padding:9px;color:#28333b;background:#fcfcfd}
 .simulation-setup p{font-size:10px;line-height:1.6;color:#75838d}
 .simulation-provider-list{margin:0;padding:0;list-style:none;font-size:10px;color:#596671;line-height:1.7}
@@ -337,7 +338,7 @@ input[type=file]{display:none}
 .simulation-warning{font-size:10.5px;line-height:1.6;border-top:1px solid #e9ecef;border-bottom:1px solid #e9ecef;padding:9px 0;color:#7b5f29;margin:10px 0}
 .simulation-list{list-style:none;margin:0;padding:0}
 .simulation-list li{border-bottom:1px solid #eaedf0}
-.simulation-list button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer;font:11px inherit;color:#35434d}
+.simulation-list button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer;font:inherit;font-size:11px;color:#35434d}
 .simulation-step-no{font:10px ui-monospace,Consolas,monospace;color:#98a1a8;min-width:20px}
 .simulation-step-label{min-width:0;flex:1;overflow-wrap:anywhere}
 .simulation-step-state{font-size:10px;color:#78858e;text-transform:capitalize}
@@ -509,6 +510,9 @@ input[type=file]{display:none}
     <label for="simulationMocks">Simulated provider responses (optional JSON)</label>
     <textarea id="simulationMocks" spellcheck="false" rows="6" placeholder='{"action_id":{"ok":true}}'>{}</textarea>
     <p>Use action node IDs as keys. Each value is a JSON object that substitutes for one provider response. Without a mock, a placeholder is used.</p>
+    <label for="simulationExpected">Expected final step (optional)</label>
+    <select id="simulationExpected"><option value="">No assertion</option></select>
+    <p>Passes only when the simulation completes and finishes on the selected node.</p>
     <div class="simulation-kicker">EXTERNAL ACTIONS IN THIS FLOW</div>
     <ul class="simulation-provider-list" id="simulationProviders"></ul>
     <button type="button" class="btn primary simulation-run" id="simulationRun">Run safe simulation</button>
@@ -1250,6 +1254,7 @@ function clearSimulation(){
  $('simulationInput').value='';
  $('simulationMocks').value='';
  $('simulationProviders').replaceChildren();
+ $('simulationExpected').replaceChildren(new Option('No assertion',''));
  $('simulationSteps').replaceChildren();
  $('simulationError').hidden=true;
  simulationText('simulationError','');
@@ -1264,6 +1269,10 @@ $('testFlow').onclick=()=>{
  $('simulationInput').value=window.flowInput||'{}';
  $('simulationMocks').value='{}';
  const effects=MoreFlowTestPlan.inspect(flow);
+ const expected=$('simulationExpected');
+ for(const node of flow.nodes){
+  expected.add(new Option((node.label||labels[node.type]||node.type)+' · '+node.id,node.id));
+ }
  const list=$('simulationProviders');
  if(!effects.length){
   const li=document.createElement('li');
@@ -1294,11 +1303,13 @@ $('simulationRun').onclick=async()=>{
   const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
    mockOutputs:mocks,onEvent:e=>applyTrace(e)});
   const report=MoreFlowSimulation.report(flow,result);
+  const expectation=MoreFlowSimulation.expectation(report,$('simulationExpected').value);
   simulationText('simulationSummary',
    (report.status==='completed'?'Simulation completed':'Simulation failed')+
    ' · '+report.visited+'/'+report.total+' steps visited · '+
    report.mocked+' mocked responses · '+report.placeholders+' placeholders · '+
-   report.branchCount+' conditional decisions.');
+   report.branchCount+' conditional decisions.'+
+   (expectation.checked?(expectation.passed?' · Expected final step: PASS':' · Expected final step: FAIL'):''));
   simulationText('simulationWarning',
    report.warning+(report.placeholders?
     ' Mock outputs are placeholders unless explicitly supplied; downstream branches may differ in real runs.':''));
@@ -1325,19 +1336,36 @@ $('simulationRun').onclick=async()=>{
    };
    li.appendChild(link);results.appendChild(li);
   }
+  for(const skipped of report.skipped){
+   const li=document.createElement('li');
+   const line=document.createElement('button');line.type='button';
+   line.title='Select unvisited step on the canvas';
+   const number=document.createElement('span');number.className='simulation-step-no';
+   number.textContent='–';
+   const label=document.createElement('span');label.className='simulation-step-label';
+   label.textContent=skipped.label+' · '+skipped.nodeId;
+   const state=document.createElement('span');state.className='simulation-step-state';
+   state.textContent='not visited';
+   line.append(number,label,state);
+   line.onclick=()=>{simulationDialog.close();select(skipped.nodeId);};
+   li.appendChild(line);results.appendChild(li);
+  }
   const fieldSummary=report.fields.map(x=>x.field+' ('+x.type+')').join(', ');
   $('console').textContent=[
    'SAFE SIMULATION — no external actions performed',
    'Result: '+report.status,
    'Visited: '+report.visited+'/'+report.total+' steps',
    'External steps: '+report.mocked+' mocked, '+report.placeholders+' placeholders',
+   ...(expectation.checked?['Expected final step: '+(expectation.passed?'PASS':'FAIL')]:[]),
    'Fields (names and types only): '+fieldSummary,
    'Test values and provider outputs are not shown or saved.'
   ].join('\\n');
   const summary=MoreFlowDebugView.summarize(result);
   history.unshift({at:Date.now(),status:result.status,dryRun:true,events:summary.events});
   history.length=Math.min(20,history.length);
-  notify(report.status==='completed'?
+  notify(expectation.checked&&!expectation.passed?
+   'Test assertion failed. Review the expected ending step.':
+   report.status==='completed'?
    'Safe simulation finished. Review individual steps in the Testing Lab.':
    'Simulation failed. Review the highlighted step.');
  }catch(error){
