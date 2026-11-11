@@ -59,8 +59,10 @@ response indicates `Monthly cloud-run allowance reached` and includes a
 `Retry-After` header approximating the next UTC month boundary.
 
 The variable is **opt-in and global**; it is not yet a plan-specific
-entitlement or per-account override. Do not interpret this as commercial
-pricing. If the variable is absent/empty, no monthly cap is imposed.
+entitlement or per-account override. All deployed API and worker replicas
+must use the **same value**, or requests could be accepted under inconsistent
+limits even though the database counter remains atomic. Do not interpret
+this as commercial pricing. If the variable is absent/empty, no monthly cap is imposed.
 Invalid settings throw a clear error on Flow initialization.
 
 A production billing implementation requires separate design decisions on
