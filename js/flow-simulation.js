@@ -77,5 +77,11 @@
     'This simulation uses local logic and sample input only.'
   };
  }
- return {parseInput,parseMocks,report};
+ function expectation(report,expectedNodeId=''){
+  if(!expectedNodeId)return {checked:false,passed:null};
+  const last=report.steps.length?report.steps[report.steps.length-1].nodeId:null;
+  return {checked:true,passed:report.status==='completed'&&last===expectedNodeId,
+   expected:expectedNodeId,actual:last};
+ }
+ return {parseInput,parseMocks,report,expectation};
 });
