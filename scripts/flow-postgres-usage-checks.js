@@ -40,6 +40,29 @@ module.exports=async function checkUsage({db,flow}){
    {sample:'CHANGED_SYNTHETIC'},'one-delivery');
   assert.equal(duplicate.duplicate,true,'Redelivery bypasses quota without another run');
   assert.equal((await usage.summary('test-owner-a',month)).total,baseline+4);
+  // Scheduler catches a 429 inside its transaction. The savepoint must
+  // roll back the inserted job AND its usage event before moving next_run_at.
+  const scheduled=await flow.create('test-owner-a',{
+   name:'Usage limited schedule',definition:simple,trigger_kind:'schedule',
+   schedule_minutes:5
+  });
+  await flow.setEnabled(scheduled.automation.id,'test-owner-a',true);
+  await db.run(`UPDATE flow_automations SET next_run_at=NOW()-INTERVAL '1 minute'
+   WHERE id=?`,[scheduled.automation.id]);
+  assert.equal(await flow.dispatchDue(),1);
+  const scheduleJobs=await db.get(`SELECT COUNT(*)::int AS count FROM jobs
+   WHERE user_id=? AND type='flow.run'
+    AND payload::jsonb->>'automationId'=?`,
+   ['test-owner-a',scheduled.automation.id]);
+  assert.equal(scheduleJobs.count,0,'Quota-rejected schedule must not queue a job');
+  const scheduleUsage=await db.get(`SELECT COUNT(*)::int AS count FROM flow_usage_events
+   WHERE user_id=? AND automation_id=?`,
+   ['test-owner-a',scheduled.automation.id]);
+  assert.equal(scheduleUsage.count,0,'Quota-rejected schedule must not create usage');
+  const advanced=await db.get(`SELECT next_run_at>NOW() AS advanced
+   FROM flow_automations WHERE id=?`,[scheduled.automation.id]);
+  assert.equal(advanced.advanced,true);
+  assert.equal((await usage.summary('test-owner-a',month)).total,baseline+4);
   // Failed over-quota transactions must leave neither the job nor the
   // metering event. Source details are metadata, not customer inputs.
   const orphans=await db.get(`SELECT COUNT(*)::int AS count
