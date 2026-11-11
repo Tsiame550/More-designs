@@ -81,7 +81,7 @@ async function main(){
   const port=docker(['port',name,'5432/tcp']).split(':').pop();
   assert(/^\d+$/.test(port));
   const child=spawnSync(process.execPath,[path.resolve(__filename),'--database-child'],{stdio:'inherit',timeout:120000,env:{...process.env,
-   DATABASE_URL:'postgresql://postgres:isolated-test-only@127.0.0.1:'+port+'/more_flow_test',DATABASE_SSL:'false',NODE_ENV:'test',MORE_FLOW_TEST_ISOLATED:'1',more_AUTH_DISABLED:'0',JWT_SECRET:crypto.randomBytes(48).toString('hex'),JWT_EXPIRES_IN:'1h',MORE_FLOW_HTTP_ALLOWED_HOSTS:'example.invalid'}});
+   DATABASE_URL:'postgresql://postgres:isolated-test-only@127.0.0.1:'+port+'/more_flow_test',DATABASE_SSL:'false',NODE_ENV:'test',MORE_FLOW_TEST_ISOLATED:'1',MORE_FLOW_MONTHLY_RUN_LIMIT:'',more_AUTH_DISABLED:'0',JWT_SECRET:crypto.randomBytes(48).toString('hex'),JWT_EXPIRES_IN:'1h',MORE_FLOW_HTTP_ALLOWED_HOSTS:'example.invalid'}});
   if(child.error)throw child.error;
   assert.equal(child.status,0,'PostgreSQL integration tests failed');
  }finally{if(started)docker(['rm','-f',name]);}
