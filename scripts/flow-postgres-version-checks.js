@@ -33,6 +33,7 @@ module.exports=async function checkFlowVersions({flow}){
  const forkOrigin=await flow.forkFamily('test-owner-a',forked.automation.id);
  assert.equal(forkOrigin.origin.source_id,id);
  assert.equal(forkOrigin.origin.source_name,'Version regression');
+ assert.equal(forkOrigin.origin.current_source_name,'Version regression');
  assert.equal(forkOrigin.origin.source_available,true);
  assert.equal(forkOrigin.origin.source_version_id,null);
  assert.deepEqual(forkOrigin.children,[]);
@@ -244,5 +245,6 @@ module.exports=async function checkFlowVersions({flow}){
  assert.equal(orphan.origin.source_id,null);
  assert.equal(orphan.origin.source_available,false);
  assert.equal(orphan.origin.source_name,'Temporary source');
+ assert.equal(orphan.origin.current_source_name,null);
  console.log('Real PostgreSQL: owner-scoped Flow versions and recoverable restores passed');
 };

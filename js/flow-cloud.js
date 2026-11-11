@@ -266,9 +266,14 @@
           const button=document.createElement('button');
           button.type='button';
           button.className='link-btn';
-          button.textContent=family.origin.source_name;
+          button.textContent=family.origin.current_source_name||family.origin.source_name;
           button.addEventListener('click',()=>navigateToRelatedFlow(family.origin.source_id));
           origin.append(button);
+          if(family.origin.current_source_name&&
+             family.origin.current_source_name!==family.origin.source_name){
+            origin.append(document.createTextNode(
+              ' (named '+family.origin.source_name+' when copied)'));
+          }
         }else{
           origin.append(document.createTextNode(family.origin.source_name+' (source deleted)'));
         }

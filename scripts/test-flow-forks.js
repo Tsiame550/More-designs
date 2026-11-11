@@ -136,7 +136,14 @@ async function main(){
  const origin=await flow.forkFamily('alice',historical.automation.id);
  assert.equal(origin.origin.source_id,'source');
  assert.equal(origin.origin.source_name,original.name);
+ assert.equal(origin.origin.current_source_name,original.name);
  assert.equal(origin.origin.source_version_id,'historical');
+ original.name='Renamed production';
+ const renamed=await flow.forkFamily('alice',historical.automation.id);
+ assert.equal(renamed.origin.source_name,'Production',
+  'Recorded provenance must not change when the source is renamed');
+ assert.equal(renamed.origin.current_source_name,'Renamed production');
+ original.name='Production';
  assert.deepEqual(origin.children,[]);
  const family=await flow.forkFamily('alice','source');
  assert.equal(family.origin,null);
@@ -164,6 +171,7 @@ async function main(){
  assert.equal(orphan.origin.source_id,null);
  assert.equal(orphan.origin.source_available,false);
  assert.equal(orphan.origin.source_name,'Production');
+ assert.equal(orphan.origin.current_source_name,null);
  assert.equal(await flow.forkFamily('alice','source'),null);
  const ui=fs.readFileSync(path.join(__dirname,'../js/flow-cloud.js'),'utf8');
  const html=fs.readFileSync(path.join(__dirname,'../flow.html'),'utf8');

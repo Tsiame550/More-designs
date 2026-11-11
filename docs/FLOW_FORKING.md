@@ -78,3 +78,12 @@ lineage recording are not backfilled; their family view may appear empty.
 The editor shows this information in a small plain-text Fork history section,
 with links back to saved source workflows and into direct forks. Switching a
 workflow still respects unsaved-editor-change confirmation.
+
+### Source rename behavior
+
+Fork provenance stores `source_name` at the moment the copy is made. The
+family API also returns `current_source_name` when the original still exists.
+The editor links to the current name and shows the name at copy time when it
+differs. Deleting the source clears the navigable ID and current name, but
+preserves the recorded copy-time name. This prevents a later rename from
+rewriting the historical record.

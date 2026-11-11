@@ -236,7 +236,9 @@ async function forkFamily(userId,id){
   ORDER BY l.created_at DESC,child.id DESC LIMIT 25`,[id,userId]);
  return {origin:origin?{
   source_id:origin.source_id||null,
-  source_name:origin.current_source_name||origin.source_name,
+  // Keep the name recorded at copy time; a later rename must not rewrite provenance.
+  source_name:origin.source_name,
+  current_source_name:origin.source_id?origin.current_source_name:null,
   source_version_id:origin.source_version_id||null,
   source_available:Boolean(origin.source_id),created_at:origin.created_at
  }:null,children,children_limit:25};
