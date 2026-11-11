@@ -116,6 +116,7 @@
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
     $('openFlowVersions').disabled = !current || busy;
+    $('forkPublishedFlow').disabled = !current || busy;
     $('openFlowUsage').disabled = busy;
     $('openRunHistory').disabled = !current || busy;
     $('openOperations').disabled = !current || busy;
@@ -363,6 +364,7 @@
   function resetVersionSelection(){
     selectedVersion=null;versionRequest++;
     $('flowVersionsRestore').disabled=true;
+    $('flowVersionsFork').disabled=true;
     $('flowCheckpointName').disabled=true;
     $('flowCheckpointName').value='';
     $('flowCheckpointSave').disabled=true;
@@ -408,6 +410,7 @@
       versionMetric('Schedule changed',diff.scheduleChanged?'Yes':'No');
       versionMetric('Workflow renamed',diff.renamed?'Yes':'No');
       $('flowVersionsRestore').disabled=false;
+      $('flowVersionsFork').disabled=false;
       $('flowCheckpointName').disabled=false;
       $('flowCheckpointName').value=data.version.checkpoint_label||'';
       $('flowCheckpointSave').disabled=false;
@@ -483,6 +486,51 @@
       unpin.disabled=!selectedVersion?.pinned;
     }
   }
+  async function forkPublished(versionId=null){
+    if(!current||busy)return;
+    const sourceId=current.id,startingContext=contextVersion;
+    const historical=versionId?selectedVersion:null;
+    if(versionId&&(!historical||historical.id!==versionId))return;
+    const sourceName=versionId?historical.snapshot?.name:current.name;
+    const name=prompt('Name for the separate, paused workflow:',
+      (String(sourceName||'Workflow')+' copy').slice(0,120));
+    if(name===null)return;
+    const trimmed=name.trim();
+    if(!trimmed||trimmed.length>120){
+      status('Fork name must be 1–120 characters.','error');
+      return;
+    }
+    const unsaved=editor.isDirty()||hasUnpublishedChanges();
+    if(!confirm((unsaved?'Your unpublished canvas edits will not be included. ':'')+
+      'Create a separate, paused copy from the '+
+      (versionId?'selected historical version':'latest published workflow')+
+      '? The original automation will stay unchanged.'))return;
+    await withBusy(async()=>{
+      // Obtain a live fingerprint before forking so concurrent writes reject.
+      const versions=await api('/flow/'+encodeURIComponent(sourceId)+'/versions');
+      if(!current||current.id!==sourceId||startingContext!==contextVersion)return;
+      const fork=await api('/flow/'+encodeURIComponent(sourceId)+'/forks',{
+        method:'POST',body:JSON.stringify({
+          name:trimmed,expected_fingerprint:versions.current_fingerprint,
+          ...(versionId?{version_id:versionId}:{})
+        })
+      });
+      if(!current||current.id!==sourceId||startingContext!==contextVersion)return;
+      if(versionsDialog.open)versionsDialog.close();
+      await load(fork.automation);
+      if(fork.webhook_secret){
+        webhookUrl=url('/flow/hooks/'+encodeURIComponent(fork.automation.id)+'/'+fork.webhook_secret);
+        render();
+      }
+      status(fork.webhook_secret?
+        'Paused fork created. Copy the new webhook URL now; it is shown only once.':
+        'Paused fork created. The original workflow was not changed.','good');
+    });
+  }
+  $('forkPublishedFlow').addEventListener('click',()=>forkPublished());
+  $('flowVersionsFork').addEventListener('click',()=>{
+    if(selectedVersion)forkPublished(selectedVersion.id);
+  });
   $('flowCheckpointSave').addEventListener('click',()=>updateCheckpoint(true));
   $('flowCheckpointUnpin').addEventListener('click',()=>updateCheckpoint(false));
   $('openFlowVersions').addEventListener('click',()=>openPublishedVersions().catch(error=>versionNotice(error.message)));

@@ -494,7 +494,7 @@ input[type=file]{display:none}
 </div></div>
 <p class="muted" id="nextScheduledRun" aria-live="polite"></p>
 <div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
-<div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
+<div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="forkPublishedFlow" disabled title="Create an independent paused copy of the last published workflow">Fork published</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
 <div id="webhookOptions" hidden>
 <label for="webhookUrl">Webhook URL · shown once at creation</label>
@@ -1696,7 +1696,8 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
         <p>Checkpoints survive the latest 30 saves. Unpinning an old version may permanently prune it.</p>
       </div>
       <p class="flow-versions-note">Restoring does not run any actions. It pauses this automation, and saves the current published version so it can be recovered.</p>
-      <button class="btn primary" type="button" id="flowVersionsRestore" disabled>Restore this version</button>
+      <div class="flow-checkpoint-buttons"><button class="btn" type="button" id="flowVersionsFork" disabled>Fork this version</button>
+        <button class="btn primary" type="button" id="flowVersionsRestore" disabled>Restore this version</button></div>
       <p id="flowVersionsStatus" role="status"></p>
     </section>
   </div>
