@@ -423,6 +423,42 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined,'cutout apply is one document undo step');
     await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
     console.log('Cutouts: keep inside rectangle/lasso/polygon/ellipse, automatic tool choice, clean visibility, restored settings, source preservation and undo passed');
+    await page.locator('#studio-photo-mask').selectOption('');await waitSaved();
+    for(const scenario of [
+      {tool:'rectangle',center:false},{tool:'ellipse',center:false},
+      {tool:'rectangle',center:true},{tool:'ellipse',center:true},
+      {tool:'ellipse',center:true,edge:true}
+    ]) {
+      await page.locator('#prop-img-selection').click();
+      await maskDialog.locator('[data-mask-action]').selectOption('keep');
+      await maskDialog.locator('[data-mask-tool]').selectOption(scenario.tool);
+      const shapeOverlay=page.locator('#page-stage .creative-mask-overlay');
+      const shapePoint=async (x,y)=>shapeOverlay.evaluate((node,p)=>{
+        const v=new DOMPoint(p[0]*1000,p[1]*1000).matrixTransform(node.getScreenCTM());return {x:v.x,y:v.y};
+      },[x,y]);
+      const center=scenario.edge ? .9 : .5;
+      const start=await shapePoint(center,center),end=await shapePoint(scenario.edge ? .99 : .65,scenario.edge ? .99 : (scenario.tool==='rectangle' && !scenario.center ? .5 : .55));
+      const shapeFrame=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id),shapeSize={width:shapeFrame.width,height:shapeFrame.height};
+      await shapeOverlay.focus();await page.keyboard.down('Shift');if(scenario.center)await page.keyboard.down('Alt');
+      await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:3});
+      assert.ok((await maskDialog.locator('[data-mask-status]').textContent()).includes(' px · '),'live selection measurements are available');
+      await page.mouse.up();await page.keyboard.up('Shift');if(scenario.center)await page.keyboard.up('Alt');
+      await maskDialog.locator('[data-mask-apply]').click();await waitSaved();
+      const shapePhoto=files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id),points=shapePhoto.layerMask.strokes[0].points;
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+      const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+      assert.ok(Math.abs((maxX-minX)*shapeSize.width-(maxY-minY)*shapeSize.height)<.1,'Shift produces equal document-pixel sides on a non-square photo');
+      if(scenario.center)assert.ok(Math.abs((minX+maxX)/2-center)<.0001 && Math.abs((minY+maxY)/2-center)<.0001,'Alt keeps the selection centered on its starting point');
+      else assert.ok(Math.abs(minX-center)<.0001 && Math.abs(minY-center)<.0001,'normal selection anchors at its starting corner');
+      assert.ok(points.every(p=>p.every(value=>value>=-1e-9 && value<=1+1e-9)),'constrained selection stays inside the image');
+      assert.equal(shapePhoto.src,creativePhoto.src);
+      await page.locator('#btn-undo').click();await waitSaved();
+      assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).layerMask,undefined,'each constrained cutout remains one undo step');
+    }
+    await page.locator('#btn-undo').click();await waitSaved();
+    assert.equal(files.get('project').data.pages[0].blocks.find(block=>block.id===photo.id).imageMask,'circle');
+    await page.locator('[data-edit-mask]').locator('..').evaluate(node=>{node.open=true;});
+    console.log('Precision selections: Shift squares/circles, Alt center drawing, non-square image coordinates, edge constraints, measurements and undo passed');
     if(process.env.STUDIO_SELECTION_ONLY){assert.deepEqual(errors,[]);return;}
     await page.locator('[data-edit-mask]').click();maskDialog=page.getByRole('region',{name:'Edit layer mask'});
     await maskDialog.locator('[data-mask-hidden]').click();

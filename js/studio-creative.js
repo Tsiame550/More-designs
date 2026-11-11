@@ -62,7 +62,7 @@
       }
       if(mask.subject) mask.revision=(mask.revision||0)+1;
       const valid = /** Compute valid. */ () => app.document() === targetDoc && app.page() === targetPage && available(b) && JSON.stringify(b) === signature;
-      const el = inlineMaskControls('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Trace an area with the lasso, or place polygon points and press Enter. Use Keep selected area for a cutout, then Hide or Reveal to refine it. Brush shortcuts: [ and ] resize, X swaps Hide / Reveal, Alt temporarily reverses the brush.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="lasso">Freehand lasso</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option><option value="keep">Keep selected area</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo edit</button><button data-mask-redo>Redo edit</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
+      const el = inlineMaskControls('Edit layer mask', '<p class="panel-note">Hide parts of this layer to reveal artwork underneath. Reveal restores them. Your original photo is preserved. Trace an area with the lasso, or place polygon points and press Enter. Use Keep selected area for a cutout, then Hide or Reveal to refine it. Brush shortcuts: [ and ] resize, X swaps Hide / Reveal, Alt temporarily reverses the brush. For rectangles and ellipses, hold Shift for equal sides or Alt to draw from the center.</p><div class="creative-mask-toolbar"><label class="field">Tool<select data-mask-tool><option value="brush">Brush</option><option value="polygon">Polygon</option><option value="lasso">Freehand lasso</option><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option></select></label><label class="field">Action<select data-mask-action><option value="hide">Hide</option><option value="reveal">Reveal</option><option value="keep">Keep selected area</option></select></label><label class="field">Brush size<input data-mask-size type="range" min="2" max="300" value="50"></label><label class="field">Brush hardness<input data-mask-hardness type="range" min="0" max="100" value="100"></label><label class="field">Brush opacity<input data-mask-opacity type="range" min="1" max="100" value="100"></label><label class="field">Zoom<input data-mask-zoom type="range" min="1" max="4" step=".25" value="1"></label><label class="field">Feather<input data-mask-feather type="number" min="0" max="100" value="' + mask.feather + '"></label></div><div class="creative-mask-stage" tabindex="0" aria-label="Mask canvas"><div class="creative-mask-art"></div><svg class="creative-mask-overlay" aria-label="Draw a mask" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg></div><div class="creative-mask-toolbar"><button data-mask-finish>Finish polygon</button><button data-mask-undo>Undo edit</button><button data-mask-redo>Redo edit</button><button data-mask-invert>Invert mask</button><button data-mask-visible>Reveal all</button><button data-mask-hidden>Hide all</button><label><input type="checkbox" data-mask-original> Show original</label></div><div class="creative-mask-toolbar"><label class="field">Mask density<input data-mask-density type="range" min="0" max="100" value="' + Math.round((mask.density==null?1:mask.density)*100) + '"></label><label class="field">Gradient fade<select data-mask-fade><option value="">None</option><option value="right">Fade to right</option><option value="left">Fade to left</option><option value="down">Fade to bottom</option><option value="up">Fade to top</option></select></label><label class="field">Preview<select data-mask-view><option value="photo">Photo on transparency</option><option value="mask">Black and white mask</option></select></label></div><p data-mask-status role="status"></p><div class="feature-dialog-actions"><button data-mask-apply class="primary">Apply mask</button></div>');
       el.classList.add('creative-mask-dialog');
       if(mask.subject){
         el.querySelector('.creative-mask-stage').insertAdjacentHTML('beforebegin','<details class="creative-edge-controls"><summary>Refine subject edges</summary><div class="creative-mask-toolbar"><label class="field">Edge radius<input data-edge-radius type="number" min="1" max="16" value="'+(mask.subject.radius||4)+'"></label><label class="field">Shrink / expand<input data-edge-shift type="range" min="-30" max="30" value="'+(mask.subject.shift||0)+'"></label><label class="field">Edge contrast<input data-edge-contrast type="number" min="0" max="100" value="'+(mask.subject.contrast||0)+'"></label><button data-edge-refine>Refine edges</button></div><p class="panel-note">Aligns soft alpha edges to photo detail. Use Hide / Reveal brushes to correct hair and fabric against the checkerboard.</p></details>');
@@ -136,7 +136,9 @@
         el.querySelector('[data-mask-apply]').disabled=refining;
         el.querySelector('[data-mask-undo]').disabled = refining || !!active || (!pending.length && !undoStates.length);
         el.querySelector('[data-mask-redo]').disabled = refining || !!active || (!pendingRedo.length && !redoStates.length);
-        el.querySelector('[data-mask-status]').textContent = mask.strokes.length + ' mask edits · '+(mask.inverted?'inverted · ':'')+(pending.length ? pending.length+' polygon points · Enter to finish · Backspace to remove a point · ' : '')+'original photo preserved';
+        const measure=active?.selection?selectionBounds(active):null;
+        const dimensions=measure?Math.round(Math.abs(measure.right-measure.x)*b.width)+' × '+Math.round(Math.abs(measure.bottom-measure.y)*b.height)+' px · ':'';
+        el.querySelector('[data-mask-status]').textContent = mask.strokes.length + ' mask edits · '+dimensions+(mask.inverted?'inverted · ':'')+(pending.length ? pending.length+' polygon points · Enter to finish · Backspace to remove a point · ' : '')+'original photo preserved';
       }
       /** Preview the nominal brush footprint in mask coordinates, including zoom and rotation. */
       function updateBrushCursor() {
@@ -162,8 +164,28 @@
       overlay.onpointerleave = () => {if(!active){brushPosition=null;updateBrushCursor();}};
       /** Compute point. Returns an array. */
       function point(e) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(overlay.getScreenCTM().inverse()); return [C.num(p.x/1000,0,1), C.num(p.y/1000,0,1)]; }
-      /** Compute selection points. Returns an array. */
-      function selectionPoints(s){const [x,y]=s.start,[xx,yy]=s.end;if(s.selection==='ellipse')return Array.from({length:64},/** Complete Array.from; build a result tuple. */ (_,i)=>{const a=i/64*Math.PI*2;return [(x+xx)/2+Math.cos(a)*Math.abs(xx-x)/2,(y+yy)/2+Math.sin(a)*Math.abs(yy-y)/2];});return [[x,y],[xx,y],[xx,yy],[x,yy]];}
+      /** Constrain in document pixels, not normalized coordinates, so circles also stay round in exports. */
+      function selectionBounds(s) {
+        const [x,y]=s.start, width=Math.max(1,b.width), height=Math.max(1,b.height);
+        let dx=s.end[0]-x, dy=s.end[1]-y;
+        if(s.constrain) {
+          const side=Math.max(Math.abs(dx)*width,Math.abs(dy)*height);
+          dx=(dx<0?-1:1)*side/width; dy=(dy<0?-1:1)*side/height;
+        }
+        const roomX=s.fromCenter?Math.min(x,1-x):(dx<0?x:1-x);
+        const roomY=s.fromCenter?Math.min(y,1-y):(dy<0?y:1-y);
+        const scale=Math.max(0,Math.min(1,dx?roomX/Math.abs(dx):1,dy?roomY/Math.abs(dy):1));
+        dx*=scale;dy*=scale;
+        return s.fromCenter?{x:x-Math.abs(dx),y:y-Math.abs(dy),right:x+Math.abs(dx),bottom:y+Math.abs(dy)}:{x,y,right:x+dx,bottom:y+dy};
+      }
+      function selectionPoints(s) {
+        const {x,y,right:xx,bottom:yy}=selectionBounds(s);
+        if(s.selection==='ellipse')return Array.from({length:64},(_,i)=>{
+          const angle=i/64*Math.PI*2;
+          return [(x+xx)/2+Math.cos(angle)*Math.abs(xx-x)/2,(y+yy)/2+Math.sin(angle)*Math.abs(yy-y)/2];
+        });
+        return [[x,y],[xx,y],[xx,yy],[x,yy]];
+      }
       overlay.setAttribute('tabindex', '0');
       overlay.setAttribute('aria-label', 'Draw on the image. Enter finishes a polygon; Backspace removes its last point.');
       const reveal = /** Find the DOM element matching the supplied selector. */ () => (el.querySelector('[data-mask-action]').value === 'reveal') !== !!mask.inverted;
@@ -177,12 +199,18 @@
         const tool=el.querySelector('[data-mask-tool]').value;
         if(tool==='brush' && el.querySelector('[data-mask-action]').value==='keep')return;
         if(tool==='lasso'){active={lasso:true,points:[point(e)],reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
-        if(tool==='rectangle'||tool==='ellipse'){active={selection:tool,start:point(e),end:point(e),reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
+        if(tool==='rectangle'||tool==='ellipse'){active={selection:tool,start:point(e),end:point(e),constrain:e.shiftKey,fromCenter:e.altKey,reveal:reveal(),action:el.querySelector('[data-mask-action]').value};overlay.setPointerCapture(e.pointerId);paint();return;}
         gestureBefore = snapshot();
         active = { points:[point(e)], size:Number(el.querySelector('[data-mask-size]').value), opacity:Number(el.querySelector('[data-mask-opacity]').value)/100, softness:(1-Number(el.querySelector('[data-mask-hardness]').value)/100)*Number(el.querySelector('[data-mask-size]').value)*.25, reveal:reveal()!==!!e.altKey };
         mask.strokes.push(active); overlay.setPointerCapture(e.pointerId); paint();
       };
-      overlay.onpointermove = /** Compute overlay.onpointermove. */ e => { brushPosition=point(e);alternateBrush=e.altKey;updateBrushCursor(); if (!active) return; if(active.selection)active.end=point(e);else {if(active.points.length>=4000)return;active.points.push(point(e));} if(!paintFrame)paintFrame=requestAnimationFrame(/** Defer paint until this scheduled callback. */ ()=>{paintFrame=0;paint();}); };
+      overlay.onpointermove = e => {
+        brushPosition=point(e);alternateBrush=e.altKey;updateBrushCursor();
+        if(!active)return;
+        if(active.selection) {active.end=point(e);active.constrain=e.shiftKey;active.fromCenter=e.altKey;}
+        else {if(active.points.length>=4000)return;active.points.push(point(e));}
+        if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;paint();});
+      };
       /** Close a freehand outline only when it encloses an area; clicks never erase pixels. */
       function finishLasso(points, revealArea, action=el.querySelector('[data-mask-action]').value) {
         if (points.length < 3) return;
@@ -200,11 +228,13 @@
         } else mask.strokes.push({polygon:true, points, reveal:revealArea});
       }
       overlay.onpointerup = e => {
+        if(active?.selection){active.end=point(e);active.constrain=e.shiftKey;active.fromCenter=e.altKey;}
         if (active?.lasso) {
           if (active.points.length < 4000) active.points.push(point(e));
           finishLasso(active.points, active.reveal, active.action);
-        } else if(active?.selection && Math.abs(active.end[0]-active.start[0])>.002 && Math.abs(active.end[1]-active.start[1])>.002) {
-          finishLasso(selectionPoints(active), active.reveal, active.action);
+        } else if(active?.selection) {
+          const bounds=selectionBounds(active);
+          if(Math.abs(bounds.right-bounds.x)>.002 && Math.abs(bounds.bottom-bounds.y)>.002)finishLasso(selectionPoints(active), active.reveal, active.action);
         }
         if(active && !active.selection && !active.lasso) remember(gestureBefore);
         gestureBefore=null;
@@ -231,6 +261,13 @@
       // Keep edit shortcuts local. Native text/number editing retains its own undo behavior.
       const editKeys = event => {
         if (event.target.closest('input,select,textarea') || !(el.contains(event.target) || stage.contains(event.target))) return;
+        if(active?.selection && (event.key==='Shift' || event.key==='Alt')) {
+          active.constrain=event.shiftKey;active.fromCenter=event.altKey;paint();
+          event.preventDefault();event.stopImmediatePropagation();return;
+        }
+        if(event.key==='Alt' && ['rectangle','ellipse'].includes(el.querySelector('[data-mask-tool]').value)) {
+          event.preventDefault();event.stopImmediatePropagation();return;
+        }
         if(el.querySelector('[data-mask-tool]').value==='brush' && !event.ctrlKey && !event.metaKey) {
           if(event.key==='Alt'){alternateBrush=true;updateBrushCursor();event.preventDefault();return;}
           if(!active && (event.key==='[' || event.key===']')) {
@@ -255,7 +292,10 @@
         event.preventDefault(); event.stopImmediatePropagation();
         if (!active) el.querySelector('[data-mask-'+action+']').click();
       };
-      const releaseAlternate = event => {if(event.key==='Alt'){alternateBrush=false;updateBrushCursor();}};
+      const releaseAlternate = event => {
+        if(event.key==='Alt'){alternateBrush=false;updateBrushCursor();}
+        if(active?.selection && (event.key==='Shift' || event.key==='Alt')){active.constrain=event.shiftKey;active.fromCenter=event.altKey;paint();}
+      };
       const loseBrushFocus = () => {alternateBrush=false;brushPosition=null;updateBrushCursor();};
       document.addEventListener('keyup',releaseAlternate,true);g.addEventListener('blur',loseBrushFocus);
       el.addEventListener('close',()=>{document.removeEventListener('keyup',releaseAlternate,true);g.removeEventListener('blur',loseBrushFocus);},{once:true});
