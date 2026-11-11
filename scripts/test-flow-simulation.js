@@ -90,6 +90,12 @@ async function main(){
  assert(!JSON.stringify(summary).includes('PRIVATE-MOCK-OUTPUT'));
  assert.equal(lab.suiteSummary(flow,[{...records[1],expected:'accepted'}]).failed,1);
  assert.equal(effects,0);
+ const generated=lab.exampleSuite(flow);
+ assert.equal(generated.length,2);
+ assert.equal(generated[0].mocks.request.approved,true);
+ assert.equal(generated[1].mocks.request.approved,false);
+ assert.equal(lab.parseSuite(JSON.stringify(generated),flow).length,2);
+ assert(!JSON.stringify(generated).includes('PRIVATE-TEST-VALUE'));
  const examples=lab.exampleMocks(flow);
  assert.equal(examples.request.ok,true);
  assert.deepEqual(Object.keys(examples),['request']);
@@ -124,6 +130,9 @@ async function main(){
  assert.match(editor,/id="simulationSteps"/);
  assert.match(editor,/id="simulationCases"/);
  assert.match(editor,/id="simulationRunSuite"/);
+ assert.match(editor,/MoreFlowSimulation\.exampleSuite\(flow\)/);
+ assert.match(editor,/MoreFlowSimulation\.suiteSummary\(flow,completed\)/);
+ assert.match(editor,/MoreFlowSimulation\.coverage\(flow,simulationRecords\)/);
  assert.match(editor,/MoreFlowSimulation\.parseMocks/);
  assert.match(editor,/MoreFlowEngine\.run\(flow,input,\{dryRun:true,snapshots:false/);
  assert.match(editor,/simulationDialog\.addEventListener\('close',clearSimulation\)/);
