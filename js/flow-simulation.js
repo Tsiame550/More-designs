@@ -77,11 +77,94 @@
     'This simulation uses local logic and sample input only.'
   };
  }
+ // Parse a small in-memory test suite. Raw scenario data never enters
+ // reports and is cleared when the Testing Lab closes.
+ function parseSuite(raw,flow){
+  if(typeof raw!=='string'||new TextEncoder().encode(raw).byteLength>256*1024)
+   throw Error('Test suite exceeds the 256 KB limit.');
+  let candidates;
+  try{candidates=JSON.parse(raw);}catch(_){throw Error('Test suite must be valid JSON.');}
+  if(!Array.isArray(candidates)||candidates.length<1||candidates.length>10)
+   throw Error('Test suite must contain between 1 and 10 cases.');
+  const ids=new Set((flow?.nodes||[]).map(node=>node.id));
+  const cases=[],names=new Set();
+  for(let i=0;i<candidates.length;i++){
+   const item=candidates[i];
+   if(!item||typeof item!=='object'||Array.isArray(item))
+    throw Error('Each test case must be a JSON object.');
+   const name=String(item.name||'').trim();
+   if(!name||name.length>40||/[\\u0000-\\u001f]/.test(name)||names.has(name))
+    throw Error('Each test case needs a unique name of 1–40 characters.');
+   names.add(name);
+   const input=parseInput(JSON.stringify(item.input===undefined?{}:item.input));
+   const mocks=parseMocks(JSON.stringify(item.mocks===undefined?{}:item.mocks),flow);
+   const expected=item.expected===undefined?'':item.expected;
+   if(typeof expected!=='string'||(expected!==''&&!ids.has(expected)))
+    throw Error('Expected final step must be a node ID in this workflow.');
+   cases.push({name,input,mocks,expected});
+  }
+  return cases;
+ }
+ // Coverage is observational, not proof of correctness: each scenario explores
+ // only a single execution path. Count each condition outcome separately.
+ function coverage(flow,records){
+  const steps=new Set(),branches=new Set();
+  for(const record of records){
+   for(const step of record?.report?.steps||[]){
+    steps.add(step.nodeId);
+    if(step.type==='condition'&&step.branch!==null)
+     branches.add(step.nodeId+':'+step.branch);
+   }
+  }
+  const branchDefinitions=[];
+  for(const node of flow.nodes||[]){
+   if(node.type!=='condition')continue;
+   for(const outcome of ['true','false']){
+    if(flow.edges.some(edge=>edge.from===node.id&&edge.branch===outcome))
+     branchDefinitions.push({nodeId:node.id,outcome,covered:branches.has(node.id+':'+outcome)});
+   }
+  }
+  return {nodesCovered:steps.size,nodesTotal:(flow.nodes||[]).length,
+   branchOutcomesCovered:branchDefinitions.filter(b=>b.covered).length,
+   branchOutcomesTotal:branchDefinitions.length,
+   untestedBranches:branchDefinitions.filter(b=>!b.covered)};
+ }
+ function suiteSummary(flow,records){
+  const cases=records.map(record=>{
+   const expected=expectation(record.report,record.expected);
+   return {name:record.name,
+    status:record.report.status,
+    checked:expected.checked,
+    passed:record.report.status==='completed'&&(!expected.checked||expected.passed),
+    expected:expected.checked?expected.expected:null,
+    finishedAt:record.report.steps.length?
+     record.report.steps[record.report.steps.length-1].nodeId:null,
+    mocked:record.report.mocked,
+    placeholders:record.report.placeholders};
+  });
+  return {count:cases.length,passed:cases.filter(c=>c.passed).length,
+   failed:cases.filter(c=>!c.passed).length,cases,
+   coverage:coverage(flow,records)};
+ }
+ function exampleMocks(flow){
+  const presets={
+   http:{ok:true,status:'example',approved:true},
+   slack_message:{ok:true,channel:'example-channel',ts:'example-timestamp'},
+   github_issue:{number:123,html_url:'https://example.invalid/issue/123'},
+   airtable_create:{id:'rec_example',created:true},
+   notion_page:{id:'example-page-id',created:true}
+  };
+  const result=Object.create(null);
+  for(const node of flow?.nodes||[]){
+   if(EXTERNAL.has(node.type))result[node.id]={...presets[node.type]};
+  }
+  return result;
+ }
  function expectation(report,expectedNodeId=''){
   if(!expectedNodeId)return {checked:false,passed:null};
   const last=report.steps.length?report.steps[report.steps.length-1].nodeId:null;
   return {checked:true,passed:report.status==='completed'&&last===expectedNodeId,
    expected:expectedNodeId,actual:last};
  }
- return {parseInput,parseMocks,report,expectation};
+ return {parseInput,parseMocks,parseSuite,report,expectation,coverage,suiteSummary,exampleMocks};
 });
