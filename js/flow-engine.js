@@ -96,6 +96,26 @@
     const simulatedActions=[];
     const actionNames={http:'HTTP request',slack_message:'Slack message',
       github_issue:'GitHub issue',airtable_create:'Airtable record',notion_page:'Notion page'};
+    // Engine-level enforcement also protects callers that do not use the
+    // Testing Lab form parser. Mock content must never become executable state.
+    function copyMock(value){
+      assert(value&&typeof value==='object'&&!Array.isArray(value),
+        'Mock response must be a JSON object');
+      assert(bytes(value)<=16*1024,'Mock response exceeds 16 KB');
+      const copy=JSON.parse(JSON.stringify(value));
+      const queue=[[copy,0]];
+      while(queue.length){
+        const [item,depth]=queue.pop();
+        assert(depth<=32,'Mock response nesting exceeds the safe limit');
+        if(!item||typeof item!=='object')continue;
+        for(const [key,next] of Object.entries(item)){
+          assert(!['__proto__','constructor','prototype'].includes(key),
+            'Mock response includes an unsafe field name');
+          queue.push([next,depth+1]);
+        }
+      }
+      return copy;
+    }
     let traceBytes = 0, logBytes = 0;
     function validateFields() {
       for (const n of flow.nodes) {
@@ -130,6 +150,11 @@
         checkDeadline();
         // Preflight every static output field before the first external effect.
         if (steps === 0) validateFields();
+        // Fail closed when a future provider action is introduced without a
+        // corresponding explicit dry-run interception path.
+        if(dryRun&&!['trigger','set','condition','log'].includes(node.type)&&
+           !actionNames[node.type])
+          throw Error('This action cannot yet be simulated safely');
         if (node.type === 'set') {
           const key = String(node.config?.key || '').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key), 'Set action needs a safe field name');
@@ -191,9 +216,7 @@
             Object.prototype.hasOwnProperty.call(mocks,node.id));
           if(usedMock){
             const supplied=mocks[node.id];
-            assert(supplied&&typeof supplied==='object'&&!Array.isArray(supplied),
-              'Mock response must be a JSON object');
-            data[key]=JSON.parse(JSON.stringify(supplied));
+            data[key]=copyMock(supplied);
           } else {
             data[key]={simulated:true,provider:node.type,status:'skipped'};
           }
