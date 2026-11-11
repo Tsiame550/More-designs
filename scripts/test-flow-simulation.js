@@ -63,6 +63,46 @@ async function main(){
  assert.equal(placeholder.data.response.simulated,true);
  assert.equal(lab.report(flow,placeholder).placeholders,1);
  assert.equal(effects,0);
+ const suite=lab.parseSuite(JSON.stringify([
+  {name:'Approved path',input:{secret:'PRIVATE-SUITE-INPUT'},
+   mocks:{request:{approved:true,token:'PRIVATE-MOCK-OUTPUT'}},expected:'accepted'},
+  {name:'Rejected path',input:{secret:'PRIVATE-SUITE-INPUT'},
+   mocks:{request:{approved:false}},expected:'rejected'}
+ ]),flow);
+ assert.equal(suite.length,2);
+ const records=[];
+ for(const scenario of suite){
+  const execution=await engine.run(flow,scenario.input,{dryRun:true,snapshots:false,
+   mockOutputs:scenario.mocks,...callbacks});
+  records.push({name:scenario.name,expected:scenario.expected,
+   report:lab.report(flow,execution)});
+ }
+ const summary=lab.suiteSummary(flow,records);
+ assert.equal(summary.count,2);
+ assert.equal(summary.passed,2);
+ assert.equal(summary.failed,0);
+ assert.equal(summary.coverage.nodesCovered,5);
+ assert.equal(summary.coverage.nodesTotal,5);
+ assert.equal(summary.coverage.branchOutcomesCovered,2);
+ assert.equal(summary.coverage.branchOutcomesTotal,2);
+ assert.deepEqual(summary.coverage.untestedBranches,[]);
+ assert(!JSON.stringify(summary).includes('PRIVATE-SUITE-INPUT'));
+ assert(!JSON.stringify(summary).includes('PRIVATE-MOCK-OUTPUT'));
+ assert.equal(lab.suiteSummary(flow,[{...records[1],expected:'accepted'}]).failed,1);
+ assert.equal(effects,0);
+ const examples=lab.exampleMocks(flow);
+ assert.equal(examples.request.ok,true);
+ assert.deepEqual(Object.keys(examples),['request']);
+ assert.equal(lab.parseMocks(JSON.stringify(examples),flow).request.approved,true);
+ for(const invalidSuite of [
+   '[]','{}','{invalid}',
+   JSON.stringify([{name:'',input:{}}]),
+   JSON.stringify([{name:'A',input:{}},{name:'A',input:{}}]),
+   JSON.stringify([{name:'A',input:[],mocks:{}}]),
+   JSON.stringify([{name:'A',input:{},mocks:{unknown:{a:1}}}]),
+   JSON.stringify([{name:'A',input:{},expected:'not-a-node'}]),
+   JSON.stringify(Array.from({length:11},(_,i)=>({name:'Scenario'+i})))
+ ])assert.throws(()=>lab.parseSuite(invalidSuite,flow));
  for(const invalid of [
   '{not-json}','[]','null','true','"string"'
  ])assert.throws(()=>lab.parseInput(invalid));
@@ -82,6 +122,8 @@ async function main(){
  assert.match(editor,/id="simulationMocks"/);
  assert.match(editor,/id="simulationInput"/);
  assert.match(editor,/id="simulationSteps"/);
+ assert.match(editor,/id="simulationCases"/);
+ assert.match(editor,/id="simulationRunSuite"/);
  assert.match(editor,/MoreFlowSimulation\.parseMocks/);
  assert.match(editor,/MoreFlowEngine\.run\(flow,input,\{dryRun:true,snapshots:false/);
  assert.match(editor,/simulationDialog\.addEventListener\('close',clearSimulation\)/);
