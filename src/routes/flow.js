@@ -105,7 +105,7 @@ router.post('/:id/versions/:versionId/restore',async(req,res)=>{
       ...(result.webhook_secret?{webhook_secret:result.webhook_secret}:{})});
   }catch(error){
     if(error.status===413)return res.status(413).json({error:error.message});
-    return res.status(422).json({error:'Unable to restore workflow version. Check the saved snapshot.'});
+    return res.status(500).json({error:'Unable to restore workflow version.'});
   }
 });
 router.put('/:id',async(req,res)=>{
