@@ -3,9 +3,15 @@
 const assert=require('node:assert/strict');
 const Module=require('node:module');
 const records=new Map();let completedSql='';
+const usageIds=new Set();let usageCount=0;
 const db={
  transaction:fn=>fn(db),
  async get(sql,params=[]){
+  if(sql.includes('INSERT INTO flow_usage_events')){
+   if(usageIds.has(params[0]))return null;
+   usageIds.add(params[0]);return {job_id:params[0]};
+  }
+  if(sql.includes('INSERT INTO flow_usage_monthly'))return {admitted:++usageCount};
   if(sql.includes('INSERT INTO flow_webhook_rate'))return {requests:1};
   if(sql.includes('FROM flow_automations'))return {id:params[0],definition:{nodes:[{id:'t',type:'trigger'}],edges:[]}};
   if(sql.includes('COUNT(*)'))return {pending:[...records.values()].filter(row=>['queued','running'].includes(row.status)).length};
@@ -46,5 +52,6 @@ try{flow=require('../src/lib/flowAutomations');jobs=require('../src/lib/jobs');}
  assert.equal(completedDuplicate.job_id,first.job_id);assert.equal(completedDuplicate.duplicate,true);
  const other=await flow.enqueueWebhook({id:'other-flow',user_id:owner.user_id},{},'synthetic-delivery');
  assert.notEqual(other.job_id,first.job_id);
+ assert.equal(usageCount,2,'Only new jobs should be counted by the usage meter');
  console.log('Flow webhook completion: delivery identity survives success, input is removed, retry lineage remains and other workflows are independent');
 })().catch(error=>{console.error(error);process.exitCode=1;});
