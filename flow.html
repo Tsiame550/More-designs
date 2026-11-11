@@ -352,6 +352,28 @@ input[type=file]{display:none}
 .simulation-foot{font-size:10px;line-height:1.65;color:#7b8992;margin:10px 0 0}
 .simulation-report[hidden]{display:none!important}
 @media(max-width:720px){.simulation-layout{grid-template-columns:1fr;max-height:calc(92vh - 86px)}.simulation-setup{border-right:0;border-bottom:1px solid #e9ecef}.simulation-head{padding:14px}}
+/* Published Flow version history: compact, read-only list and explicit restore. */
+.flow-versions-dialog{width:min(900px,95vw);max-height:88vh;padding:0;border:1px solid #e0e4e7;border-radius:8px;color:#2a323a;background:#fff;box-shadow:0 18px 52px #1a273027}
+.flow-versions-dialog::backdrop{background:#1a25337d}
+.flow-versions-head{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #eceff1;gap:15px}
+.flow-versions-head h2{font-size:18px;margin:4px 0 5px}
+.flow-versions-head p{font-size:11px;color:#73818c;margin:0}
+.flow-versions-kicker{font-size:9px;font-weight:700;letter-spacing:.14em;color:#82919d}
+.flow-versions-body{display:grid;grid-template-columns:48% minmax(0,1fr);height:min(580px,65vh)}
+.flow-versions-list{border-right:1px solid #eef0f2;padding:4px 0;overflow-y:auto}
+.flow-versions-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;gap:6px;padding:12px 21px;border:0;border-bottom:1px solid #edf0f2;background:transparent;color:#3d4953;text-align:left;cursor:pointer}
+.flow-versions-list button[aria-selected="true"]{background:#f1f4f3;border-left:2px solid #566b5c;padding-left:19px}
+.flow-versions-list strong{font-size:11px;font-weight:700}
+.flow-versions-list small{font-size:10px;color:#85909a}
+.flow-versions-detail{padding:21px 25px;overflow:auto}
+.flow-versions-detail h3{font-size:12px;margin:0 0 10px}
+.flow-versions-detail p{font-size:11px;line-height:1.7;color:#6d7a85}
+.flow-versions-detail dl{display:grid;grid-template-columns:1fr auto;gap:11px;font-size:11px;margin:19px 0}
+.flow-versions-detail dt{color:#798691}
+.flow-versions-detail dd{margin:0;color:#34404a;text-align:right;font-weight:650}
+.flow-versions-note{border-top:1px solid #e7eaed;margin:14px 0 10px;padding-top:12px;color:#8a6940!important}
+#flowVersionsStatus{margin-top:12px;min-height:20px}
+@media(max-width:680px){.flow-versions-body{grid-template-columns:1fr;height:min(670px,72vh)}.flow-versions-list{max-height:230px;border-right:0;border-bottom:1px solid #eee}}
 </style>
 </head>
 <body>
@@ -446,6 +468,7 @@ input[type=file]{display:none}
 </div></div>
 <p class="muted" id="nextScheduledRun" aria-live="polite"></p>
 <div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
+<div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
 <div id="webhookOptions" hidden>
 <label for="webhookUrl">Webhook URL · shown once at creation</label>
@@ -1592,6 +1615,25 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 });
 })();
 </script>
+<dialog id="flowVersionsDialog" class="flow-versions-dialog" aria-labelledby="flowVersionsTitle">
+  <div class="flow-versions-head">
+    <div><div class="flow-versions-kicker">MORE FLOW / PUBLISHED VERSIONS</div>
+      <h2 id="flowVersionsTitle">Workflow version history</h2>
+      <p id="flowVersionsName">Saved versions of the selected workflow</p></div>
+    <button id="flowVersionsClose" class="btn" type="button">Close</button>
+  </div>
+  <div class="flow-versions-body">
+    <div id="flowVersionsList" class="flow-versions-list" role="listbox" aria-label="Saved workflow versions"></div>
+    <section class="flow-versions-detail" aria-label="Selected version details">
+      <h3 id="flowVersionsSelected">Select a version</h3>
+      <p>Only published saves appear here. Unsaved local drafts are never stored in version history.</p>
+      <dl id="flowVersionsChanges"></dl>
+      <p class="flow-versions-note">Restoring does not run any actions. It pauses this automation, and saves the current published version so it can be recovered.</p>
+      <button class="btn primary" type="button" id="flowVersionsRestore" disabled>Restore this version</button>
+      <p id="flowVersionsStatus" role="status"></p>
+    </section>
+  </div>
+</dialog>
 <dialog id="runHistoryDialog" class="run-history-dialog" aria-labelledby="runHistoryTitle">
 <div class="run-history-shell">
   <div class="run-history-header">
@@ -1732,6 +1774,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 </dialog>
 <script src="/js/flow-webhook-guide.js"></script>
 <script src="/js/flow-recovery.js"></script>
+<script src="/js/flow-version-diff.js"></script>
 <script src="/js/flow-cloud.js"></script>
 <script src="/js/flow-api-credentials.js"></script>
 <script src="/js/flow-destination-check-ui.js"></script>
