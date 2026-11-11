@@ -115,6 +115,7 @@
     $('cloudSave').disabled = busy;
     $('cloudSave').textContent = current && current.trigger_kind !== 'webhook' && kind === 'webhook' ? 'Create webhook automation' : 'Save to cloud';
     $('cloudRefresh').disabled = busy;
+    $('openFlowVersions').disabled = !current || busy;
     $('openRunHistory').disabled = !current || busy;
     $('openOperations').disabled = !current || busy;
     $('workerHealthRefresh').disabled = !current || busy;
@@ -135,6 +136,7 @@
     clearOperations();
     showHealth(null);
     if ($('runHistoryDialog').open) $('runHistoryDialog').close();
+    if ($('flowVersionsDialog').open) $('flowVersionsDialog').close();
     status('Local draft. Save to cloud to create an automation.');
     render();
   }
@@ -278,6 +280,126 @@
     if (current) { await showRuns(); await refreshHealth(); }
     status('Cloud automations refreshed.');
   }));
+  // Published version history. Only owner-scoped metadata is listed; a
+  // selected snapshot is fetched separately for a structural comparison.
+  const versionsDialog=$('flowVersionsDialog');
+  let versionList=null,selectedVersion=null,versionRequest=0;
+  function versionNotice(message){
+    $('flowVersionsStatus').textContent=message;
+  }
+  function resetVersionSelection(){
+    selectedVersion=null;versionRequest++;
+    $('flowVersionsRestore').disabled=true;
+    $('flowVersionsChanges').replaceChildren();
+    $('flowVersionsSelected').textContent='Select a version';
+  }
+  function versionMetric(name,value){
+    const dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=name;dd.textContent=value;
+    $('flowVersionsChanges').append(dt,dd);
+  }
+  async function selectPublishedVersion(versionId){
+    if(!current||!versionList)return;
+    const id=current.id,request=++versionRequest,ctx=contextVersion;
+    resetVersionSelection();
+    // resetVersionSelection increments the counter, so capture anew.
+    const active=versionRequest;
+    versionNotice('Loading the selected version…');
+    try {
+      const data=await api('/flow/'+encodeURIComponent(id)+'/versions/'+encodeURIComponent(versionId));
+      if(!versionsDialog.open||!current||current.id!==id||ctx!==contextVersion||versionRequest!==active)return;
+      selectedVersion=data.version;
+      const item=data.version.snapshot;
+      const diff=window.MoreFlowVersionDiff.compare(current,item);
+      $('flowVersionsSelected').textContent='Saved '+displayDate(data.version.created_at);
+      $('flowVersionsChanges').replaceChildren();
+      versionMetric('Reason',String(data.version.reason).replaceAll('_',' '));
+      versionMetric('Nodes',diff.currentNodes+' current → '+diff.targetNodes+' historical');
+      versionMetric('Added by restore',String(diff.added));
+      versionMetric('Removed by restore',String(diff.removed));
+      versionMetric('Modified nodes',String(diff.modified));
+      versionMetric('Connections in snapshot',String(diff.targetEdges));
+      versionMetric('Connection count change',String(diff.edgeDelta));
+      versionMetric('Trigger changed',diff.triggerChanged?'Yes':'No');
+      versionMetric('Schedule changed',diff.scheduleChanged?'Yes':'No');
+      versionMetric('Workflow renamed',diff.renamed?'Yes':'No');
+      $('flowVersionsRestore').disabled=false;
+      versionNotice('Preview only. No workflow has changed.');
+      for(const button of $('flowVersionsList').querySelectorAll('button'))
+        button.setAttribute('aria-selected',String(button.dataset.versionId===versionId));
+    }catch(error){
+      if(versionRequest!==active)return;
+      versionNotice(error.message);
+    }
+  }
+  async function openPublishedVersions(){
+    if(!current)throw Error('Select a saved workflow to view its versions.');
+    const id=current.id,ctx=contextVersion;
+    resetVersionSelection();
+    versionNotice('Loading saved versions…');
+    $('flowVersionsName').textContent=current.name+' · latest 30 published versions';
+    $('flowVersionsList').replaceChildren();
+    versionsDialog.showModal();
+    try {
+      const result=await api('/flow/'+encodeURIComponent(id)+'/versions');
+      if(!versionsDialog.open||!current||current.id!==id||ctx!==contextVersion)return;
+      versionList=result;
+      const list=$('flowVersionsList');
+      for(const record of result.versions){
+        const button=document.createElement('button');
+        button.type='button';button.dataset.versionId=record.id;
+        button.setAttribute('role','option');button.setAttribute('aria-selected','false');
+        const name=document.createElement('strong'),time=document.createElement('small');
+        name.textContent=String(record.reason).replaceAll('_',' ');
+        time.textContent=displayDate(record.created_at);
+        button.append(name,time);
+        button.addEventListener('click',()=>selectPublishedVersion(record.id));
+        list.appendChild(button);
+      }
+      versionNotice(result.versions.length?
+        'Select a version to see the structural changes before restoring.':
+        'No published history is available for this workflow.');
+    }catch(error){versionNotice(error.message);}
+  }
+  $('openFlowVersions').addEventListener('click',()=>openPublishedVersions().catch(error=>versionNotice(error.message)));
+  $('flowVersionsClose').addEventListener('click',()=>versionsDialog.close());
+  versionsDialog.addEventListener('close',()=>{
+    versionList=null;
+    resetVersionSelection();
+    $('flowVersionsList').replaceChildren();
+    versionNotice('');
+  });
+  $('flowVersionsRestore').addEventListener('click',async()=>{
+    if(!current||!versionList||!selectedVersion||busy)return;
+    const id=current.id,versionId=selectedVersion.id,ctx=contextVersion;
+    const draftChanges=editor.isDirty()||hasUnpublishedChanges();
+    const confirmation=draftChanges?
+      'Restoring will discard unpublished editor changes, but published versions remain in history. This workflow will be paused. Continue?':
+      'Restore this previous published version? The current published version will be saved in history and the automation will be paused.';
+    if(!confirm(confirmation))return;
+    $('flowVersionsRestore').disabled=true;
+    versionNotice('Restoring the selected version…');
+    try {
+      const result=await api('/flow/'+encodeURIComponent(id)+'/versions/'+encodeURIComponent(versionId)+'/restore',{
+        method:'POST',body:JSON.stringify({expected_fingerprint:versionList.current_fingerprint})
+      });
+      if(!current||current.id!==id||ctx!==contextVersion)return;
+      versionsDialog.close();
+      await load(result.automation);
+      if(result.webhook_secret){
+        webhookUrl=url('/flow/hooks/'+encodeURIComponent(id)+'/'+result.webhook_secret);
+        render();
+      }
+      status(result.already_current?
+        'This version already matches the published workflow. No changes made.':
+        result.webhook_secret?
+        'Workflow restored and paused. A new webhook URL was created: copy it now before leaving this page.':
+        'Workflow restored and paused. Review it, then enable when ready.','good');
+    }catch(error){
+      versionNotice(error.message);
+      $('flowVersionsRestore').disabled=false;
+    }
+  });
   $('cloudSave').addEventListener('click', () => withBusy(async () => {
     const inspection=editor.validateDefinition();
     if(!inspection.ready)throw Error('Fix workflow validation errors before saving to cloud.');
