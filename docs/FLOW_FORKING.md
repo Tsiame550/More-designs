@@ -69,6 +69,10 @@ request does not create duplicate links.
 
 `GET /flow/:id/forks` requires an authenticated owner and returns `origin`
 (if the selected workflow is a fork) and up to 25 `children` (direct forks).
+The API fetches one extra row internally to return `children_has_more` accurately:
+exactly 25 forks does not display a misleading `+` marker, while 26 or more
+does. Only the first 25 child rows are returned; this is a capped preview,
+not a paginated history.
 The response contains only IDs, names, status and timestamps, never workflow
 snapshots, provider credentials, webhook secrets or run data. A cross-account
 workflow ID returns 404. If a source workflow is deleted, its fork keeps a

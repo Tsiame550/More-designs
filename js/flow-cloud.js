@@ -284,7 +284,7 @@
       const rows=Array.isArray(family.children)?family.children:[];
       if(rows.length){
         const label=document.createElement('p');
-        label.textContent='Direct forks ('+rows.length+(rows.length===family.children_limit?'+':'')+')';
+        label.textContent='Direct forks ('+rows.length+(family.children_has_more?'+':'')+')';
         children.append(label);
         for(const item of rows){
           const button=document.createElement('button');

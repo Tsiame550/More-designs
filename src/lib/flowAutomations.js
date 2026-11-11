@@ -233,7 +233,8 @@ async function forkFamily(userId,id){
   JOIN flow_automations child ON child.id=l.fork_id
    AND child.user_id=l.user_id
   WHERE l.source_id=? AND l.user_id=?
-  ORDER BY l.created_at DESC,child.id DESC LIMIT 25`,[id,userId]);
+  ORDER BY l.created_at DESC,child.id DESC LIMIT 26`,[id,userId]);
+ const hasMore=children.length>25;
  return {origin:origin?{
   source_id:origin.source_id||null,
   // Keep the name recorded at copy time; a later rename must not rewrite provenance.
@@ -241,7 +242,7 @@ async function forkFamily(userId,id){
   current_source_name:origin.source_id?origin.current_source_name:null,
   source_version_id:origin.source_version_id||null,
   source_available:Boolean(origin.source_id),created_at:origin.created_at
- }:null,children,children_limit:25};
+ }:null,children:children.slice(0,25),children_limit:25,children_has_more:hasMore};
 }
 
 async function update(id,userId,input) {

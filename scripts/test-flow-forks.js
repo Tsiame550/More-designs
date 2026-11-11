@@ -61,7 +61,7 @@ const fakeDb={
  all:async(sql,params=[])=>{
   if(!sql.includes('FROM flow_fork_lineage l'))throw Error('Unexpected select');
   return lineage.filter(link=>link.source_id===params[0]&&link.user_id===params[1])
-   .slice(0,25).map(link=>{
+   .slice(0,26).map(link=>{
     const child=written.find(row=>row.id===link.fork_id);
     return {id:child.id,name:child.name,enabled:child.enabled,
      source_version_id:link.source_version_id,created_at:link.created_at};
@@ -147,10 +147,25 @@ async function main(){
  assert.deepEqual(origin.children,[]);
  const family=await flow.forkFamily('alice','source');
  assert.equal(family.origin,null);
+ assert.equal(family.children_has_more,false,'Exactly two children are not truncated');
  assert.equal(family.children.length,2);
  assert(family.children.every(row=>row.enabled===false));
  assert.equal(await flow.forkFamily('bob','source'),null);
  assert.equal(await flow.forkFamily('alice','unknown'),null);
+ // A full page is not evidence of more children. The 26th row is.
+ const existingChildren=written.slice();
+ const existingLineage=lineage.slice();
+ for(let n=0;n<25;n++){
+  const id='extra-'+n;
+  written.push({id,name:id,enabled:false});
+  lineage.push({fork_id:id,user_id:'alice',source_id:'source',
+   source_version_id:null,created_at:'2026-11-11T00:00:00Z'});
+ }
+ const paged=await flow.forkFamily('alice','source');
+ assert.equal(paged.children.length,25);
+ assert.equal(paged.children_has_more,true);
+ written.splice(0,written.length,...existingChildren);
+ lineage.splice(0,lineage.length,...existingLineage);
  // A lost response cannot create a second copy or reveal its secret again.
  const options={version_id:'historical',name:'Retry test',idempotency_key:'request-1'};
  const first=await flow.fork('source','alice',options);
