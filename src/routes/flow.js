@@ -3,6 +3,7 @@ const express=require('express');
 const db=require('../lib/db');
 const flow=require('../lib/flowAutomations');
 const flowVersions=require('../lib/flowVersions');
+const flowUsage=require('../lib/flowUsage');
 const flowSafeErrors=require('../lib/flowSafeErrors');
 const workerHealth=require('../lib/flowWorkerHealth');
 const flowMetrics=require('../lib/flowMetrics');
@@ -70,6 +71,18 @@ router.delete('/credentials/:credentialId',async(req,res)=>{
     const removed=await apiCredentials.remove(req.user.id,req.params.credentialId);
     return removed?res.json({deleted:true}):res.status(404).json({error:'Connection not found'});
   }catch{return res.status(500).json({error:'Unable to delete API connection'});}
+});
+// All-cloud-run metering is read-only and restricted to the signed-in owner.
+router.get('/usage',async(req,res)=>{
+  try{
+    const result=await flowUsage.summary(req.user.id,req.query.month);
+    return result?res.json({usage:result}):
+      res.status(404).json({error:'Account not found'});
+  }catch(error){
+    return res.status(error.status===400?400:500).json({
+      error:error.status===400?error.message:'Unable to load cloud-run usage'
+    });
+  }
 });
 router.get('/',async(req,res)=>{
   try { const rows=await db.all('SELECT * FROM flow_automations WHERE user_id=? ORDER BY created_at DESC',[req.user.id]);res.json({automations:rows.map(flow.safe)}); }
