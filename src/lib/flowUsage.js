@@ -49,6 +49,7 @@ async function init(){
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     automation_id TEXT NOT NULL,
     month TEXT NOT NULL,
+    event_day DATE NOT NULL,
     source TEXT NOT NULL CHECK(source IN ('manual','schedule','webhook','retry')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
@@ -69,9 +70,9 @@ async function record(tx,{jobId,userId,automationId,source,now=new Date()}){
     !SOURCES.has(source))throw Error('Invalid cloud-run meter metadata');
  const month=monthOf(now),limit=configuredLimit();
  const event=await tx.get(`
-  INSERT INTO flow_usage_events(job_id,user_id,automation_id,month,source)
-  VALUES (?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING RETURNING job_id`,
-  [jobId,userId,automationId,month,source]);
+  INSERT INTO flow_usage_events(job_id,user_id,automation_id,month,event_day,source)
+  VALUES (?,?,?,?,?,?) ON CONFLICT(job_id) DO NOTHING RETURNING job_id`,
+  [jobId,userId,automationId,month,new Date(now).toISOString().slice(0,10),source]);
  if(!event)return {counted:false,month};
  const updated=await tx.get(`
   INSERT INTO flow_usage_monthly(user_id,month,admitted)
@@ -98,10 +99,10 @@ async function summary(userId,rawMonth,now=new Date()){
   SELECT source,COUNT(*)::int AS count FROM flow_usage_events
   WHERE user_id=? AND month=? GROUP BY source ORDER BY source ASC`,[userId,month]);
  const days=await db.all(`
-  SELECT TO_CHAR((created_at AT TIME ZONE 'UTC')::date,'YYYY-MM-DD') AS day,
+  SELECT TO_CHAR(event_day,'YYYY-MM-DD') AS day,
     COUNT(*)::int AS count FROM flow_usage_events
   WHERE user_id=? AND month=?
-  GROUP BY (created_at AT TIME ZONE 'UTC')::date ORDER BY day ASC`,[userId,month]);
+  GROUP BY event_day ORDER BY day ASC`,[userId,month]);
  const total=Number(monthly?.admitted||0);
  const limit=month===monthOf(now)?configuredLimit():null;
  return {month,timezone:'UTC',measure:'cloud_runs_queued',total,
