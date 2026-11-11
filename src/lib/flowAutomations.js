@@ -17,6 +17,7 @@ const apiCredentials = require('./flowApiCredentials');
 const admission = require('./flowAdmission');
 const calendar = require('./flowCalendar');
 const revision = require('./flowRevision');
+const flowVersions = require('./flowVersions');
 const MAX_MINUTES = 60 * 24 * 30;
 
 async function init() {
@@ -55,6 +56,7 @@ async function init() {
   `);
   // Existing databases need the same column, without recreating workflows.
   await db.exec('ALTER TABLE flow_automations ADD COLUMN IF NOT EXISTS schedule_rule JSONB;');
+  await flowVersions.init();
   await admission.init();
 }
 function validConfig(kind, minutes, rule) {
@@ -70,35 +72,115 @@ function safe(row) {
   return rest;
 }
 async function create(userId, input) {
-  const kind = input.trigger_kind || 'manual', minutes = input.schedule_minutes;
-  const rule=validConfig(kind, minutes, input.schedule_rule);
-  engine.validate(input.definition);
-  const id = uuid();
-  const secret = kind === 'webhook' ? crypto.randomBytes(32).toString('hex') : null;
-  await db.run(`INSERT INTO flow_automations
-    (id,user_id,name,definition,trigger_kind,schedule_minutes,schedule_rule,webhook_secret_hash,enabled,next_run_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    [id,userId,String(input.name||'Untitled workflow').slice(0,120),JSON.stringify(input.definition),kind,
-      kind==='schedule'&&!rule?minutes:null,rule?JSON.stringify(rule):null,
-      secret?crypto.createHash('sha256').update(secret).digest('hex'):null,false,null]);
-  return { automation: safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId])), webhook_secret:secret };
-}
-async function update(id,userId,input) {
-  const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
-  if(!row) return null;
-  const kind=input.trigger_kind || 'manual', minutes=input.schedule_minutes;
+  const kind=input.trigger_kind||'manual',minutes=input.schedule_minutes;
   const rule=validConfig(kind,minutes,input.schedule_rule);
   engine.validate(input.definition);
-  // Editing pauses an automation to prevent running an unexpected new definition.
-  // Webhook secrets survive an edit only when the trigger remains a webhook.
-  await db.run(`UPDATE flow_automations SET name=?,definition=?,
-    trigger_kind=?,schedule_minutes=?,schedule_rule=?,webhook_secret_hash=?,
-    enabled=FALSE,next_run_at=NULL,updated_at=NOW()
-    WHERE id=? AND user_id=?`,
-    [String(input.name||'Untitled workflow').slice(0,120),
-     JSON.stringify(input.definition),kind,kind==='schedule'&&!rule?minutes:null,
-     rule?JSON.stringify(rule):null,kind==='webhook' ? row.webhook_secret_hash : null,id,userId]);
-  return safe(await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]));
+  const id=uuid();
+  const secret=kind==='webhook'?crypto.randomBytes(32).toString('hex'):null;
+  return db.transaction(async tx=>{
+    await tx.run(`INSERT INTO flow_automations
+      (id,user_id,name,definition,trigger_kind,schedule_minutes,schedule_rule,webhook_secret_hash,enabled,next_run_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [id,userId,String(input.name||'Untitled workflow').slice(0,120),
+       JSON.stringify(input.definition),kind,kind==='schedule'&&!rule?minutes:null,
+       rule?JSON.stringify(rule):null,
+       secret?crypto.createHash('sha256').update(secret).digest('hex'):null,false,null]);
+    const row=await tx.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
+    await flowVersions.record(tx,row,'created');
+    return {automation:safe(row),webhook_secret:secret};
+  });
+}
+async function update(id,userId,input) {
+  return db.transaction(async tx=>{
+    const row=await tx.get(
+      'SELECT * FROM flow_automations WHERE id=? AND user_id=? FOR UPDATE',[id,userId]);
+    if(!row)return null;
+    const kind=input.trigger_kind||'manual',minutes=input.schedule_minutes;
+    const rule=validConfig(kind,minutes,input.schedule_rule);
+    engine.validate(input.definition);
+    const desired={
+      name:String(input.name||'Untitled workflow').slice(0,120),
+      definition:input.definition,trigger_kind:kind,
+      schedule_minutes:kind==='schedule'&&!rule?minutes:null,
+      schedule_rule:rule
+    };
+    // Do not pause a running automation for a no-op save.
+    if(flowVersions.fingerprint(desired)===flowVersions.fingerprint(row))
+      return safe(row);
+    // Edits are atomic with version snapshots, and always pause live triggers.
+    // A webhook secret survives only if the trigger remains a webhook.
+    await tx.run(`UPDATE flow_automations SET name=?,definition=?,
+      trigger_kind=?,schedule_minutes=?,schedule_rule=?,webhook_secret_hash=?,
+      enabled=FALSE,next_run_at=NULL,updated_at=NOW()
+      WHERE id=? AND user_id=?`,
+      [desired.name,JSON.stringify(desired.definition),kind,desired.schedule_minutes,
+       rule?JSON.stringify(rule):null,
+       kind==='webhook'?row.webhook_secret_hash:null,id,userId]);
+    const saved=await tx.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
+    await flowVersions.record(tx,saved,'saved');
+    return safe(saved);
+  });
+}
+/**
+ * Restore only a version owned by the account. The required expected
+ * fingerprint is an optimistic concurrency guard: a stale editor cannot
+ * overwrite somebody else's more recent save.
+ */
+async function restoreVersion(id,userId,versionId,expectedFingerprint) {
+  if(typeof expectedFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(expectedFingerprint))
+    return {status:400,error:'Reload version history before restoring.'};
+  return db.transaction(async tx=>{
+    const row=await tx.get(
+      'SELECT * FROM flow_automations WHERE id=? AND user_id=? FOR UPDATE',[id,userId]);
+    if(!row)return {status:404,error:'Automation not found'};
+    if(flowVersions.fingerprint(row)!==expectedFingerprint)
+      return {status:409,error:'Workflow changed. Refresh version history before restoring.'};
+    const version=await tx.get(`SELECT snapshot FROM flow_automation_versions
+      WHERE id=? AND automation_id=? AND user_id=?`,[versionId,id,userId]);
+    if(!version)return {status:404,error:'Workflow version not found'};
+    const snapshot=version.snapshot;
+    if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))
+      return {status:422,error:'Stored version is unavailable'};
+    const kind=snapshot.trigger_kind,minutes=snapshot.schedule_minutes;
+    const rule=validConfig(kind,minutes,snapshot.schedule_rule);
+    engine.validate(snapshot.definition);
+    const desired={
+      name:String(snapshot.name||'Untitled workflow').slice(0,120),
+      definition:snapshot.definition,trigger_kind:kind,
+      schedule_minutes:kind==='schedule'&&!rule?minutes:null,
+      schedule_rule:rule
+    };
+    if(flowVersions.fingerprint(desired)===flowVersions.fingerprint(row))
+      return {status:200,automation:safe(row),already_current:true};
+    // Capture current published state first, even if it already has a save
+    // entry, so the user can undo this specific restore.
+    await flowVersions.record(tx,row,'before_restore',{force:true});
+    let webhookSecret=null;
+    let secretHash=null;
+    if(kind==='webhook'){
+      if(row.trigger_kind==='webhook'&&row.webhook_secret_hash)
+        secretHash=row.webhook_secret_hash;
+      else{
+        // Never persist or expose webhook secrets in version history. When a
+        // historical webhook is restored from another trigger, rotate a new
+        // secret and show it only in this restore response.
+        webhookSecret=crypto.randomBytes(32).toString('hex');
+        secretHash=crypto.createHash('sha256').update(webhookSecret).digest('hex');
+      }
+    }
+    await tx.run(`UPDATE flow_automations SET name=?,definition=?,
+      trigger_kind=?,schedule_minutes=?,schedule_rule=?,webhook_secret_hash=?,
+      enabled=FALSE,next_run_at=NULL,updated_at=NOW()
+      WHERE id=? AND user_id=?`,
+      [desired.name,JSON.stringify(desired.definition),kind,desired.schedule_minutes,
+       rule?JSON.stringify(rule):null,secretHash,id,userId]);
+    const restored=await tx.get(
+      'SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
+    await flowVersions.record(tx,restored,'restored',{force:true,sourceVersionId:versionId});
+    return {status:200,automation:safe(restored),
+      ...(webhookSecret?{webhook_secret:webhookSecret}:{}),
+      restored_version_id:versionId};
+  });
 }
 async function setEnabled(id,userId,enabled) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
@@ -280,4 +362,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,update,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,update,restoreVersion,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};
