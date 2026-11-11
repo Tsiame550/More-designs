@@ -12,6 +12,7 @@ const express=require('express');
 const A='synthetic-user-a',B='synthetic-user-b';
 const flowA='synthetic-flow-a',flowB='synthetic-flow-b';
 const runB='synthetic-failed-run-b',credentialB='synthetic-credential-b';
+const versionB='synthetic-version-b',versionHash='a'.repeat(64);
 const secret='SECRET_TEST_ONLY_NEVER_EXPOSE';
 const users=new Map([[A,{id:A,suspended:false}],[B,{id:B,suspended:false}]]);
 const definitions={nodes:[{id:'start',type:'trigger',config:{}}],edges:[]};
@@ -44,6 +45,13 @@ const db={
   return [];
  }
 };
+const versionHistory={
+ list:async(userId,id)=>userId===B&&id===flowB?
+  {current_fingerprint:versionHash,versions:[{id:versionB,reason:'created'}]}:null,
+ get:async(userId,id,versionId)=>userId===B&&id===flowB&&versionId===versionB?
+  {id:versionB,reason:'created',snapshot:{name:'Private B',
+   definition:definitions,trigger_kind:'manual',schedule_rule:null,schedule_minutes:null}}:null
+};
 const credentials={
  list:async userId=>userId===B?[{id:credentialB,name:'B token',hostname:'example.invalid'}]:[],
  create:async()=>{throw Error('Credential creation deliberately disabled in isolation test');},
@@ -54,6 +62,11 @@ const flow={
  webhookMatches:()=>false,
  update:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
  setEnabled:async(id,userId)=>{const row=flows.get(id);return row?.user_id===userId?row:null;},
+ restoreVersion:async(id,userId,versionId,expected)=>userId===B&&id===flowB&&versionId===versionB
+  ?(expected===versionHash
+    ?{status:200,automation:{...flows.get(flowB),enabled:false},restored_version_id:versionId}
+    :{status:409,error:'Workflow changed'})
+  :{status:404,error:'Automation not found'},
  retryFailed:async(id,userId,runId)=>{
   return userId===B&&id===flowB&&runId===runB?
    {status:409,error:'Synthetic run not retryable'}:
@@ -64,6 +77,7 @@ const flow={
 const fakeModules={
  '../lib/db':db,
  '../lib/flowAutomations':flow,
+ '../lib/flowVersions':versionHistory,
  '../lib/flowSafeErrors':{safeRunResult:()=>null,genericError:()=> 'Execution failed'},
  '../lib/flowWorkerHealth':{health:async()=>null},
  '../lib/flowMetrics':{metrics:async()=>null},
@@ -131,6 +145,20 @@ async function main(){
   const b=await call('/flow','test-b');
   assert.equal(b.status,200);
   assert.deepEqual(b.data.automations.map(x=>x.id),[flowB]);
+  // Real authenticated routes must scope version listing and restore.
+  for(const suffix of ['/versions','/versions/'+versionB]){
+   const path='/flow/'+flowB+suffix;
+   assert.equal((await call(path)).status,401);
+   assert.equal((await call(path,'test-a')).status,404);
+   assert.equal((await call(path,'test-b')).status,200);
+  }
+  const restorePath='/flow/'+flowB+'/versions/'+versionB+'/restore';
+  assert.equal((await call(restorePath,null,'POST',{expected_fingerprint:versionHash})).status,401);
+  assert.equal((await call(restorePath,'test-a','POST',{expected_fingerprint:versionHash})).status,404);
+  assert.equal((await call(restorePath,'test-b','POST',{expected_fingerprint:'0'.repeat(64)})).status,409);
+  const restoredVersion=await call(restorePath,'test-b','POST',{expected_fingerprint:versionHash});
+  assert.equal(restoredVersion.status,200);
+  assert.equal(restoredVersion.data.automation.enabled,false);
   assert.equal((await call('/flow/'+flowB+'/runs','test-a')).status,404);
   assert.equal((await call('/flow/'+flowB+'/runs','test-b')).status,200);
   assert.equal((await call('/flow/'+flowB+'/run','test-a','POST',{})).status,404);
