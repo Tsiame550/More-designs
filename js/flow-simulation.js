@@ -93,7 +93,7 @@
    if(!item||typeof item!=='object'||Array.isArray(item))
     throw Error('Each test case must be a JSON object.');
    const name=String(item.name||'').trim();
-   if(!name||name.length>40||/[\\u0000-\\u001f]/.test(name)||names.has(name))
+   if(!name||name.length>40||/[\u0000-\u001f]/.test(name)||names.has(name))
     throw Error('Each test case needs a unique name of 1–40 characters.');
    names.add(name);
    const input=parseInput(JSON.stringify(item.input===undefined?{}:item.input));
