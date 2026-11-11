@@ -344,6 +344,11 @@ input[type=file]{display:none}
 .simulation-step-label{min-width:0;flex:1;overflow-wrap:anywhere}
 .simulation-step-state{font-size:10px;color:#78858e;text-transform:capitalize}
 .simulation-step-branch{font-size:10px;color:#58697b}
+.simulation-suite-details{border-top:1px solid #e8ebef;margin-top:16px;padding-top:12px}
+.simulation-suite-details summary{cursor:pointer;font-size:11px;font-weight:700;color:#414c56}
+.simulation-suite-details button{margin-top:9px}
+.simulation-coverage{margin:12px 0;padding:10px 0;border-top:1px solid #e9ecef;border-bottom:1px solid #e9ecef;font-size:10.5px;color:#50616c;line-height:1.65}
+.simulation-suite-label{font-weight:650}
 .simulation-foot{font-size:10px;line-height:1.65;color:#7b8992;margin:10px 0 0}
 .simulation-report[hidden]{display:none!important}
 @media(max-width:720px){.simulation-layout{grid-template-columns:1fr;max-height:calc(92vh - 86px)}.simulation-setup{border-right:0;border-bottom:1px solid #e9ecef}.simulation-head{padding:14px}}
@@ -516,13 +521,23 @@ input[type=file]{display:none}
     <p>Passes only when the simulation completes and finishes on the selected node.</p>
     <div class="simulation-kicker">EXTERNAL ACTIONS IN THIS FLOW</div>
     <ul class="simulation-provider-list" id="simulationProviders"></ul>
+    <button type="button" class="btn" id="simulationFillMocks">Insert example mock responses</button>
     <button type="button" class="btn primary simulation-run" id="simulationRun">Run safe simulation</button>
+    <details class="simulation-suite-details">
+      <summary>Multiple test cases and branch coverage</summary>
+      <label for="simulationCases">Test cases (JSON array, up to 10)</label>
+      <textarea id="simulationCases" rows="7" spellcheck="false" placeholder='[{"name":"Approval","input":{},"mocks":{"request":{"approved":true}},"expected":"accepted"}]'></textarea>
+      <p>Each case accepts name, input, mocks, and optional expected final node ID. This session is temporary, not saved or uploaded.</p>
+      <button type="button" class="btn" id="simulationRunSuite">Run all test cases</button>
+    </details>
     <p id="simulationError" role="alert" hidden></p>
   </section>
   <section class="simulation-report" aria-label="Simulation results">
     <h3>Step-by-step results</h3>
     <p class="simulation-summary" id="simulationSummary" aria-live="polite">Choose sample input, then run the simulation. Only step metadata will be shown.</p>
     <p class="simulation-warning" id="simulationWarning" hidden></p>
+    <div id="simulationCoverage" class="simulation-coverage" hidden aria-live="polite"></div>
+    <ol id="simulationSuiteResults" class="simulation-list" aria-label="Test case results"></ol>
     <ol class="simulation-list" id="simulationSteps"></ol>
     <p class="simulation-foot" id="simulationFooter">One scenario explores one path. Run again with different inputs or mock responses to explore other branches.</p>
   </section>
