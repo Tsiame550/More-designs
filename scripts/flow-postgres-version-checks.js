@@ -87,6 +87,10 @@ module.exports=async function checkFlowVersions({flow}){
    [oldId,'test-owner-a','Pre-history example',JSON.stringify(simple)]);
  assert.equal((await versions.list('test-owner-a',oldId)).versions.length,0);
  await flow.update(oldId,'test-owner-a',{
+  name:'Pre-history example',definition:simple,trigger_kind:'manual'
+ });
+ assert.equal((await versions.list('test-owner-a',oldId)).versions.length,1);
+ await flow.update(oldId,'test-owner-a',{
    name:'Post-upgrade edit',definition:changed,trigger_kind:'manual'
  });
  const upgraded=await versions.list('test-owner-a',oldId);
