@@ -63,6 +63,15 @@ async function main(){
  assert.equal(placeholder.data.response.simulated,true);
  assert.equal(lab.report(flow,placeholder).placeholders,1);
  assert.equal(effects,0);
+ // Engine validation must remain effective for direct callers that skip
+ // the Testing Lab parser entirely.
+ const nestedUnsafe=JSON.parse('{"__proto__":{"dangerous":true}}');
+ const directUnsafe=await engine.run(flow,input,{dryRun:true,snapshots:false,
+  mockOutputs:{request:nestedUnsafe},...callbacks});
+ assert.equal(directUnsafe.status,'failed');
+ assert.equal(effects,0);
+ assert.equal({}.dangerous,undefined);
+ assert.throws(()=>lab.parseInput('{"__proto__":{"polluted":true}}'));
  const suite=lab.parseSuite(JSON.stringify([
   {name:'Approved path',input:{secret:'PRIVATE-SUITE-INPUT'},
    mocks:{request:{approved:true,token:'PRIVATE-MOCK-OUTPUT'}},expected:'accepted'},
@@ -86,6 +95,13 @@ async function main(){
  assert.equal(summary.coverage.branchOutcomesCovered,2);
  assert.equal(summary.coverage.branchOutcomesTotal,2);
  assert.deepEqual(summary.coverage.untestedBranches,[]);
+ const incomplete=JSON.parse(JSON.stringify(flow));
+ incomplete.edges=incomplete.edges.filter(edge=>edge.branch!=='false');
+ const incompleteCoverage=lab.coverage(incomplete,records.slice(0,1));
+ assert.equal(incompleteCoverage.branchOutcomesTotal,2);
+ assert.equal(incompleteCoverage.branchOutcomesCovered,1);
+ assert.equal(incompleteCoverage.untestedBranches.length,1);
+ assert.equal(incompleteCoverage.untestedBranches[0].connected,false);
  assert(!JSON.stringify(summary).includes('PRIVATE-SUITE-INPUT'));
  assert(!JSON.stringify(summary).includes('PRIVATE-MOCK-OUTPUT'));
  assert.equal(lab.suiteSummary(flow,[{...records[1],expected:'accepted'}]).failed,1);
