@@ -47,6 +47,57 @@
     }
     return data;
   }
+  // Reusable component library: local draft edits only, never cloud execution.
+  const componentMessage=(message,error=false)=>{
+    $('componentStatus').textContent=message;
+    $('componentStatus').className='status'+(error?' error':'');
+  };
+  async function refreshComponents(){
+    const data=await api('/flow/components');
+    const picker=$('componentPicker'),previous=picker.value;
+    picker.replaceChildren(new Option('Select a saved component',''));
+    for(const item of data.components||[])picker.add(new Option(item.name,item.id));
+    picker.value=previous;
+  }
+  $('componentRefresh').addEventListener('click',()=>refreshComponents()
+    .then(()=>componentMessage('Library refreshed.'))
+    .catch(error=>componentMessage(error.message,true)));
+  $('componentSave').addEventListener('click',async()=>{
+    const button=$('componentSave');button.disabled=true;
+    try{
+      const selected=$('componentNodes').value.split(',').map(s=>s.trim()).filter(Boolean);
+      const component=window.MoreFlowComponents.extract(editor.getDefinition(),selected);
+      const response=await api('/flow/components',{method:'POST',body:JSON.stringify({
+        name:$('componentName').value,component
+      })});
+      await refreshComponents();
+      $('componentPicker').value=response.component.id;
+      componentMessage('Saved '+response.component.name+' to your private library.');
+    }catch(error){componentMessage(error.message,true);}
+    finally{button.disabled=false;}
+  });
+  $('componentInsert').addEventListener('click',async()=>{
+    const button=$('componentInsert');button.disabled=true;
+    try{
+      const id=$('componentPicker').value;
+      if(!id)throw Error('Select a saved component first.');
+      const response=await api('/flow/components/'+encodeURIComponent(id));
+      const original=editor.getDefinition();
+      // Only attach to an unambiguous terminal action. Branching workflows
+      // must be edited explicitly rather than silently changing their logic.
+      const terminals=original.nodes.filter(n=>!original.edges.some(e=>e.from===n.id));
+      if(terminals.length!==1||terminals[0].type==='condition')
+        throw Error('Insertion needs one terminal step. Simplify the workflow first.');
+      const prefix='part'+Date.now().toString(36);
+      const result=window.MoreFlowComponents.insert(original,response.component.definition,prefix);
+      result.flow.edges.push({from:terminals[0].id,to:result.entry});
+      window.MoreFlowEngine.validate(result.flow);
+      if(!confirm('Append '+response.component.name+' to this local draft? Review connections and settings before publishing.'))return;
+      editor.loadDefinition(result.flow);
+      componentMessage('Component inserted into draft. Review and save locally before publishing.');
+    }catch(error){componentMessage(error.message,true);}
+    finally{button.disabled=false;}
+  });
   function settings() {
     const kind=$('triggerMode').value;
     const calendarMode=kind==='schedule'&&$('scheduleStyle').value==='calendar';
