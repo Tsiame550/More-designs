@@ -517,6 +517,19 @@ input[type=file]{display:none}
 </details>
 <div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="forkPublishedFlow" disabled title="Create an independent paused copy of the last published workflow">Fork published</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
 <div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button></div>
+<section aria-label="Reusable components" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
+<h3 style="font-size:12px;margin:0 0 8px">Reusable components</h3>
+<div class="actions"><button class="btn" type="button" id="componentRefresh">Refresh library</button></div>
+<label for="componentName">Component name</label>
+<input id="componentName" maxlength="100" placeholder="e.g. Customer notification">
+<label for="componentNodes">Step IDs to save (comma-separated, no trigger)</label>
+<input id="componentNodes" placeholder="e.g. set_1, log_1">
+<button class="btn" type="button" id="componentSave">Save selected steps</button>
+<label for="componentPicker">Saved components</label>
+<select id="componentPicker"><option value="">Select a saved component</option></select>
+<div class="actions"><button class="btn" type="button" id="componentInsert">Insert into draft</button></div>
+<p id="componentStatus" role="status" class="status">Components are private to your account. Insertion does not publish or run a workflow.</p>
+</section>
 <div id="webhookOptions" hidden>
 <label for="webhookUrl">Webhook URL · shown once at creation</label>
 <input id="webhookUrl" readonly type="password" placeholder="Create a webhook automation first">
