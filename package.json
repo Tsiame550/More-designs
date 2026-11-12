@@ -126,6 +126,7 @@
     "test:flow-slack": "node scripts/test-flow-slack.js",
     "test:google-settings": "node scripts/test-google-settings.js",
     "test:flow-engine": "node scripts/test-flow-engine.js",
+    "test:flow-components": "node scripts/test-flow-components.js",
     "test:flow-credentials": "node scripts/test-flow-api-credentials.js",
     "test:flow-github": "node scripts/test-flow-github.js",
     "test:flow-airtable": "node scripts/test-flow-airtable.js",
