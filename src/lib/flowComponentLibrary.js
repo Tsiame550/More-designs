@@ -1,0 +1,63 @@
+'use strict';
+// Owner-scoped saved reusable workflow components. Never executes saved steps.
+const {randomUUID}=require('crypto');
+const db=require('./db');
+const components=require('./flowComponents');
+const MAX_BYTES=256*1024;
+function validName(value){
+ if(typeof value!=='string'||!value.trim()||value.trim().length>100||
+    /[\u0000-\u001f\u007f-\u009f]/.test(value))throw Error('Invalid component name');
+ return value.trim();
+}
+function validComponent(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid component');
+ const bytes=Buffer.byteLength(JSON.stringify(value),'utf8');
+ if(bytes>MAX_BYTES)throw Error('Component exceeds 256 KB');
+ // Revalidate the stored shape, topology, and supported node types.
+ const source={nodes:[{id:'library_start',type:'trigger',config:{}},...value.nodes],
+  edges:[{from:'library_start',to:value.entry},...value.edges]};
+ const normalized=components.extract(source,value.nodes.map(node=>node.id));
+ if(value.version!==1||value.entry!==normalized.entry||value.exit!==normalized.exit)
+  throw Error('Invalid component endpoints');
+ return normalized;
+}
+async function init(){
+ await db.exec(`CREATE TABLE IF NOT EXISTS flow_components (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  definition JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+ );
+ CREATE INDEX IF NOT EXISTS idx_flow_components_owner
+ ON flow_components(user_id,updated_at DESC,id DESC);`);
+}
+async function list(userId){
+ return db.all('SELECT id,name,created_at,updated_at FROM flow_components WHERE user_id=? ORDER BY updated_at DESC,id DESC LIMIT 100',[userId]);
+}
+async function get(userId,id){
+ return db.get('SELECT id,name,definition,created_at,updated_at FROM flow_components WHERE user_id=? AND id=?',[userId,id]);
+}
+async function create(userId,input){
+ if(!input||typeof input!=='object'||Array.isArray(input)||
+    Object.keys(input).some(key=>!['name','component'].includes(key)))
+  throw Error('Invalid component request');
+ const name=validName(input.name),definition=validComponent(input.component);
+ const id=randomUUID();
+ await db.run('INSERT INTO flow_components (id,user_id,name,definition) VALUES (?,?,?,?)',
+  [id,userId,name,JSON.stringify(definition)]);
+ return get(userId,id);
+}
+async function rename(userId,id,input){
+ if(!input||typeof input!=='object'||Array.isArray(input)||
+    Object.keys(input).some(key=>key!=='name'))throw Error('Invalid rename request');
+ const name=validName(input.name);
+ const result=await db.get('UPDATE flow_components SET name=?,updated_at=NOW() WHERE user_id=? AND id=? RETURNING id,name,created_at,updated_at',[name,userId,id]);
+ return result;
+}
+async function remove(userId,id){
+ const result=await db.get('DELETE FROM flow_components WHERE user_id=? AND id=? RETURNING id',[userId,id]);
+ return Boolean(result);
+}
+module.exports={init,list,get,create,rename,remove};
