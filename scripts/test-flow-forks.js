@@ -177,6 +177,12 @@ async function main(){
   assert.equal(paged.children_has_more,count>25,
    'Incorrect truncation flag for '+count+' forks');
   assert.equal(paged.children_limit,25);
+  // The API returns newest forks first, and never returns a 26th child.
+  const expectedIds=lineage.filter(link=>link.source_id==='source'&&link.user_id==='alice')
+   .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.fork_id.localeCompare(a.fork_id))
+   .slice(0,25).map(link=>link.fork_id);
+  assert.deepEqual(paged.children.map(child=>child.id),expectedIds,
+   'Incorrect fork history order or selected children for '+count+' forks');
  }
  written.splice(0,written.length,...existingChildren);
  lineage.splice(0,lineage.length,...existingLineage);
