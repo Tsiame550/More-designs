@@ -32,6 +32,31 @@ router.post('/hooks/:id/:secret',async(req,res)=>{
   }
 });
 router.use(requireAuth);
+// Saved reusable components are private and cannot execute workflows.
+const componentLibrary=require('../lib/flowComponentLibrary');
+router.get('/components',async(req,res)=>{
+ try{return res.json({components:await componentLibrary.list(req.user.id)});}
+ catch{return res.status(500).json({error:'Unable to list components'});}
+});
+router.post('/components',async(req,res)=>{
+ try{return res.status(201).json({component:await componentLibrary.create(req.user.id,req.body)});}
+ catch(error){return res.status(400).json({error:error.message});}
+});
+router.get('/components/:componentId',async(req,res)=>{
+ try{const component=await componentLibrary.get(req.user.id,req.params.componentId);
+ return component?res.json({component}):res.status(404).json({error:'Component not found'});}
+ catch{return res.status(500).json({error:'Unable to load component'});}
+});
+router.patch('/components/:componentId',async(req,res)=>{
+ try{const component=await componentLibrary.rename(req.user.id,req.params.componentId,req.body);
+ return component?res.json({component}):res.status(404).json({error:'Component not found'});}
+ catch(error){return res.status(400).json({error:error.message});}
+});
+router.delete('/components/:componentId',async(req,res)=>{
+ try{const removed=await componentLibrary.remove(req.user.id,req.params.componentId);
+ return removed?res.json({deleted:true}):res.status(404).json({error:'Component not found'});}
+ catch{return res.status(500).json({error:'Unable to delete component'});}
+});
 // Manage named encrypted API connections. Never return the credential value.
 router.get('/credentials',async(req,res)=>{
   try{return res.json({credentials:await apiCredentials.list(req.user.id)});}
