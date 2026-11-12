@@ -61,12 +61,15 @@ const fakeDb={
  all:async(sql,params=[])=>{
   if(!sql.includes('FROM flow_fork_lineage l'))throw Error('Unexpected select');
   return lineage.filter(link=>link.source_id===params[0]&&link.user_id===params[1])
-   .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.fork_id.localeCompare(a.fork_id))
-   .slice(0,26).map(link=>{
-    const child=written.find(row=>row.id===link.fork_id);
-    return {id:child.id,name:child.name,enabled:child.enabled,
-     source_version_id:link.source_version_id,created_at:link.created_at};
-   });
+   .map(link=>({link,child:written.find(row=>row.id===link.fork_id&&
+    (row.user_id||'alice')===link.user_id)}))
+   .filter(entry=>Boolean(entry.child)) // Match SQL's INNER JOIN before LIMIT.
+   .sort((a,b)=>b.link.created_at.localeCompare(a.link.created_at)||
+    b.child.id.localeCompare(a.child.id))
+   .slice(0,26).map(({link,child})=>({
+    id:child.id,name:child.name,enabled:child.enabled,
+    source_version_id:link.source_version_id,created_at:link.created_at
+   }));
  }
 };
 const mocks={
@@ -204,6 +207,9 @@ async function main(){
  written.push({id:'foreign-child',name:'Private fork',enabled:false});
  lineage.push({fork_id:'foreign-child',user_id:'bob',source_id:'source',
   source_version_id:null,created_at:'2026-11-13T00:00:00Z'});
+ // Missing children must not count toward the 26-row page or appear in it.
+ lineage.push({fork_id:'deleted-child',user_id:'alice',source_id:'source',
+  source_version_id:null,created_at:'2026-11-14T00:00:00Z'});
  const isolated=await flow.forkFamily('alice','source');
  assert.deepEqual(isolated.children.map(child=>child.id),
   existingLineage.map(link=>link.fork_id).sort().reverse());
