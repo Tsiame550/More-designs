@@ -78,6 +78,7 @@ async function init() {
   );
   CREATE INDEX IF NOT EXISTS idx_flow_fork_lineage_source
     ON flow_fork_lineage(user_id,source_id,created_at DESC);`);
+  await require('./flowComponentLibrary').init();
   await flowVersions.init();
   await usage.init();
   await admission.init();
