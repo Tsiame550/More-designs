@@ -10,7 +10,12 @@ function validName(value){
  return value.trim();
 }
 function validComponent(value){
- if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid component');
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+    !Array.isArray(value.nodes)||!Array.isArray(value.edges)||
+    !value.nodes.length||value.nodes.length>100||
+    value.nodes.some(node=>!node||typeof node.id!=='string')||
+    typeof value.entry!=='string'||typeof value.exit!=='string')
+  throw Error('Invalid component');
  const bytes=Buffer.byteLength(JSON.stringify(value),'utf8');
  if(bytes>MAX_BYTES)throw Error('Component exceeds 256 KB');
  // Revalidate the stored shape, topology, and supported node types.
