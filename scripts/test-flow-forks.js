@@ -199,6 +199,17 @@ async function main(){
   ['newer-a',...existingLineage.map(link=>link.fork_id).sort().reverse(),'older-z']);
  written.splice(0,written.length,...existingChildren);
  lineage.splice(0,lineage.length,...existingLineage);
+ // An unrelated account's lineage must not leak into the owner's history,
+ // even if it references the same source ID. Deleted child rows are excluded.
+ written.push({id:'foreign-child',name:'Private fork',enabled:false});
+ lineage.push({fork_id:'foreign-child',user_id:'bob',source_id:'source',
+  source_version_id:null,created_at:'2026-11-13T00:00:00Z'});
+ const isolated=await flow.forkFamily('alice','source');
+ assert.deepEqual(isolated.children.map(child=>child.id),
+  existingLineage.map(link=>link.fork_id).sort().reverse());
+ assert.equal(isolated.children_has_more,false);
+ written.splice(0,written.length,...existingChildren);
+ lineage.splice(0,lineage.length,...existingLineage);
  // A lost response cannot create a second copy or reveal its secret again.
  const options={version_id:'historical',name:'Retry test',idempotency_key:'request-1'};
  const first=await flow.fork('source','alice',options);
