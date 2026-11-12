@@ -186,6 +186,19 @@ async function main(){
  }
  written.splice(0,written.length,...existingChildren);
  lineage.splice(0,lineage.length,...existingLineage);
+ // Creation time takes precedence over lexicographic workflow ID.
+ // This catches regressions where the mock or query sorts only by ID.
+ written.push({id:'older-z',name:'Older',enabled:false});
+ lineage.push({fork_id:'older-z',user_id:'alice',source_id:'source',
+  source_version_id:null,created_at:'2026-11-10T00:00:00Z'});
+ written.push({id:'newer-a',name:'Newer',enabled:false});
+ lineage.push({fork_id:'newer-a',user_id:'alice',source_id:'source',
+  source_version_id:null,created_at:'2026-11-12T00:00:00Z'});
+ const chronological=await flow.forkFamily('alice','source');
+ assert.deepEqual(chronological.children.map(child=>child.id),
+  ['newer-a',...existingLineage.map(link=>link.fork_id).sort().reverse(),'older-z']);
+ written.splice(0,written.length,...existingChildren);
+ lineage.splice(0,lineage.length,...existingLineage);
  // A lost response cannot create a second copy or reveal its secret again.
  const options={version_id:'historical',name:'Retry test',idempotency_key:'request-1'};
  const first=await flow.fork('source','alice',options);
