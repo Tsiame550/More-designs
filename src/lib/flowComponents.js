@@ -1,6 +1,6 @@
 'use strict';
 // Pure, non-executing reusable workflow fragments. No DB or provider access.
-const engine=require('../../js/flow-engine');
+const engine=typeof module==='object'&&module.exports ? require('../../js/flow-engine') : globalThis.MoreFlowEngine;
 const ID=/^[A-Za-z0-9_-]{1,80}$/;
 function clone(value){return JSON.parse(JSON.stringify(value));}
 function extract(flow,selected){
@@ -64,4 +64,5 @@ function insert(flow,component,prefix){
  engine.validate(next,{allowDisconnected:true});
  return {flow:next,entry:mapping.get(component.entry),exit:mapping.get(component.exit)};
 }
-module.exports={extract,insert};
+if(typeof module==='object'&&module.exports)module.exports={extract,insert};
+else globalThis.MoreFlowComponents={extract,insert};
