@@ -508,7 +508,8 @@ async function execute(job) {
   const result=await engine.run(row.definition,input||{}, {
     snapshots: false,
     httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{
-      authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname)
+      authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname),
+      authorizationOutcome:(id,_hostname,authorization,status)=>apiCredentials.recordAccessOutcome(row.user_id,id,authorization,status)
     }),
     slackMessage: (node, data, interpolate) =>
       flowSlack.sendMessage(row.user_id, node, data, interpolate),

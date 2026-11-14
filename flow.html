@@ -288,7 +288,8 @@ input[type=file]{display:none}
 .api-credential-panel .btn{background:#f2f4f5;margin-top:9px;width:100%;font-size:10px}
 .api-credential-panel .status{font-size:10px;margin-top:8px;color:#717b85;line-height:1.5}
 .api-connection-list{margin:10px 0;font-size:10px;color:#87909a}
-.api-connection-row{padding:8px 0;border-bottom:1px solid #eff1f3;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.api-connection-row{padding:8px 0;border-bottom:1px solid #eff1f3;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;align-items:center}
+.api-connection-row>div{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
 .api-connection-row strong{color:#424b54;font-size:10px;display:block}
 .api-connection-row small{color:#929ca5;display:block;font-size:9px;margin-top:3px;overflow-wrap:anywhere}
 .api-connection-row button{border:0;background:none;color:#a24646;cursor:pointer;font-size:10px}
@@ -488,6 +489,10 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <strong>Slack needs attention</strong><p id="slackReconnectMessage"></p>
 <button class="btn" id="slackReviewConnection" type="button">Review connection</button>
 </div>
+<div id="airtableReconnectNotice" class="automation-panel" role="alert" hidden>
+<strong>Airtable needs attention</strong><p id="airtableReconnectMessage"></p>
+<button class="btn" id="airtableReviewConnection" type="button">Review Airtable connections</button>
+</div>
 <details class="left-menu primary-menu" id="menuBuild" open><summary>Build <span class="menu-hint">Steps & templates</span></summary><div class="menu-content"><div class="palette-search"><label for="nodeSearch">FIND A STEP</label><input id="nodeSearch" type="search" autocomplete="off" placeholder="Search nodes ( / )" aria-label="Search available workflow nodes"><div id="nodeSearchEmpty" hidden>No matching steps</div></div>
 <details class="left-submenu" open><summary>Core steps</summary><div class="palette-wrap"><h2>CORE</h2>
 <button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
@@ -594,8 +599,17 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <div class="run-list" id="cloudRuns">No cloud runs loaded.</div>
 </section>
 </div></details>
-<details class="left-menu primary-menu" id="menuConnect"><summary>Connections <span class="menu-hint">Accounts & services</span></summary><div class="menu-content"><details class="left-submenu"><summary>API connections</summary><section class="api-credential-panel" aria-label="API connections">
-<details id="apiConnectionDetails"><summary>API connections <span id="apiConnectionCount">0</span></summary>
+<details class="left-menu primary-menu" id="menuConnect"><summary>Connections <span class="menu-hint">Accounts & services</span></summary><div class="menu-content">
+<section class="automation-panel" aria-label="Airtable OAuth connection">
+<h3>Connect Airtable</h3>
+<p class="muted">Approve access in Airtable without copying a token. Allow record writes and base/table browsing for the bases you choose.</p>
+<label for="airtableConnectionName">Connection name</label>
+<input id="airtableConnectionName" maxlength="80" value="Airtable" autocomplete="off">
+<button class="btn" id="airtableConnect" type="button">Connect Airtable</button>
+<p id="airtableOAuthStatus" class="status" role="status"></p>
+</section>
+<details class="left-submenu" id="apiConnectionsMenu"><summary>Saved connections</summary><section class="api-credential-panel" aria-label="API connections">
+<details id="apiConnectionDetails"><summary>Saved connections <span id="apiConnectionCount">0</span></summary>
 <p>Stored securely on the server. Only approved HTTPS hosts can be connected.</p>
 <div class="api-connection-list" id="apiConnectionList">Sign in to load connections.</div>
 <form id="apiConnectionForm" autocomplete="off">

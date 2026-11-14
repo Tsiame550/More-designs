@@ -22,6 +22,7 @@ async function requestProbe(hostname,authorization,provider,deps={}){
   const response=await (deps.fetch||fetch)(url.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000),
    headers:{Authorization:authorization,Accept:'application/json','User-Agent':'MORE-Flow','Notion-Version':'2022-06-28'}});
   if(!response.ok){
+   if(deps.onResponse)await deps.onResponse(response.status);
    if(response.body)await response.body.cancel().catch(()=>{});
    if([401,403].includes(response.status))return result(false,'unauthorized','The service rejected this connection. Check the token and its permissions.');
    if(response.status===404)return result(false,'not_found','The destination was not found or is not visible to this connection.');
@@ -30,6 +31,7 @@ async function requestProbe(hostname,authorization,provider,deps={}){
   }
   const data=JSON.parse(await readText(response));
   if(!provider.valid(data))return result(false,'invalid_response','The service returned an unexpected response.');
+  if(deps.onResponse)await deps.onResponse(response.status);
   return result(true,'accepted',provider.message||'Connection accepted. Access to individual repositories, tables or pages still needs a workflow test.');
  }catch(_){return result(false,'check_failed','Connection check could not finish. Try again, or ask your administrator to check service access.');}
 }
@@ -59,17 +61,24 @@ async function probeDestination(hostname,authorization,input,deps={}){
  return requestProbe(hostname,authorization,provider,deps);
 }
 async function checkDestination(userId,id,input,deps={}){
- const row=await db.get('SELECT hostname FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);
+ const row=await db.get('SELECT hostname,auth_kind FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);
  if(!row)return null;
  if(!destination(row.hostname,input))return probeDestination(row.hostname,null,input,deps);
- const authorization=await credentials.bearerHeader(userId,id,row.hostname);
+ const authorization=await credentials.bearerHeader(userId,id,row.hostname,deps);
  return probeDestination(row.hostname,authorization,input,deps);
 }
 async function check(userId,id,deps={}){
- const row=await db.get('SELECT hostname FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);
+ const row=await db.get('SELECT hostname,auth_kind FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);
  if(!row)return null;
  if(!Object.hasOwn(endpoints,row.hostname))return probe(row.hostname,null,deps);
- const authorization=await credentials.bearerHeader(userId,id,row.hostname);
- return probe(row.hostname,authorization,deps);
+ try{
+  const authorization=await credentials.bearerHeader(userId,id,row.hostname,deps);
+  const observed=row.auth_kind==='airtable_oauth'?{...deps,onResponse:status=>credentials.recordAccessOutcome(userId,id,authorization,status)}:deps;
+  return probe(row.hostname,authorization,observed);
+ }catch(err){
+  if(row.auth_kind!=='airtable_oauth')throw err;
+  return result(false,err.status===401?'unauthorized':err.status===404?'not_connected':'unavailable',
+   err.status===401?'Reconnect Airtable to restore this connection.':'Airtable access could not be refreshed. Try again later.');
+ }
 }
 module.exports={check,probe,checkDestination,probeDestination};

@@ -41,6 +41,8 @@ const deployRoutes = require('./src/routes/deploy');
 const jobsRoutes = require('./src/routes/jobs');
 const flowRoutes = require('./src/routes/flow');
 const flowSlackRoutes = require('./src/routes/flowSlack');
+const flowAirtableRoutes = require('./src/routes/flowAirtable');
+const flowAirtableOAuth = require('./src/lib/flowAirtableOAuth');
 const flowSlack = require('./src/lib/flowSlack');
 const flowApiCredentials = require('./src/lib/flowApiCredentials');
 const flowAutomations = require('./src/lib/flowAutomations');
@@ -88,6 +90,7 @@ async function start() {
   await flowAlertNotifications.init();
   await flowSlack.init();
   await flowApiCredentials.init();
+  await flowAirtableOAuth.init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
   try {
     require('./src/lib/communityStorage').ensureDirs();
@@ -495,6 +498,7 @@ async function start() {
   app.use('/jobs', jobsRoutes);
   // OAuth callbacks cannot require MORE bearer authorization. Mount first.
   app.use('/flow/slack', flowSlackRoutes);
+  app.use('/flow/airtable', flowAirtableRoutes);
   app.use('/flow', flowRoutes);
   app.use('/ai', aiRoutes);
   app.use('/research', researchRoutes);

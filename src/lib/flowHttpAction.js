@@ -81,7 +81,12 @@ async function httpAction(node, data, interpolate, deps = {}) {
     method, headers,
     ...(body===undefined?{}:{body}), redirect: 'error', signal: AbortSignal.timeout(8000)
   });
-  if (!response.ok) throw Error('HTTP action returned status ' + response.status);
+  if(cfg.credential_id&&typeof deps.authorizationOutcome==='function')
+    await deps.authorizationOutcome(cfg.credential_id,endpoint.hostname,headers.authorization,response.status);
+  if (!response.ok) {
+    if(response.body)await response.body.cancel().catch(()=>{});
+    throw Error('HTTP action returned status ' + response.status);
+  }
   const text = await readText(response, 16384, 'HTTP response exceeds 16 KB');
   try { return JSON.parse(text); } catch { return { status: response.status, text }; }
 }

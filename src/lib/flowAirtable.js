@@ -51,18 +51,25 @@ async function createRecord(userId,node,data,interpolate,deps={}){
   if(!Array.isArray(addresses)||!addresses.length||addresses.some(a=>isPrivate(a.address)))
     throw Error('Airtable destination resolved to a blocked address');
   const bearer=deps.bearerHeader||credentials.bearerHeader;
-  const authorization=await bearer(userId,cfg.credential_id,'api.airtable.com');
+  const authorization=await bearer(userId,cfg.credential_id,'api.airtable.com',deps);
   const response=await (deps.fetch||fetch)(endpoint.href,{
     method:'POST',
     headers:{'authorization':authorization,'content-type':'application/json','accept':'application/json'},
     body:JSON.stringify({fields}),redirect:'error',signal:AbortSignal.timeout(10000)
   });
-  if(!response.ok)throw Error('Airtable record creation failed (HTTP '+response.status+')');
+  const observe=deps.recordAccessOutcome||(!deps.bearerHeader?credentials.recordAccessOutcome:async()=>{});
+  if(!response.ok){
+    if(response.body)await response.body.cancel().catch(()=>{});
+    await observe(userId,cfg.credential_id,authorization,response.status);
+    throw Error(response.status===401?'Connection authorization failed. Reconnect Airtable.':
+      'Airtable record creation failed (HTTP '+response.status+')');
+  }
   const raw = await readText(response, 16384, 'Airtable response exceeds size limit');
   let record;
   try{record=JSON.parse(raw);}catch{throw Error('Invalid Airtable response');}
   if(!record||typeof record.id!=='string'||!/^rec[A-Za-z0-9]{14}$/.test(record.id))
     throw Error('Airtable returned an unexpected record');
+  await observe(userId,cfg.credential_id,authorization,response.status);
   return {id:record.id,base_id:baseId,table_id:tableId};
 }
 module.exports={createRecord};

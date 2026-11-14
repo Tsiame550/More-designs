@@ -39,7 +39,7 @@ async function fetchDestinations(hostname,authorization,input={},deps={}){
  if(!addresses.length||addresses.some(item=>isPrivate(item.address)))throw failure('The service resolved to a blocked network address.');
  const response=await (deps.fetch||fetch)(url.href,{method:request.method,redirect:'error',signal:AbortSignal.timeout(8000),
   headers:{authorization:authorization,accept:'application/json','content-type':'application/json','user-agent':'MORE-Flow','notion-version':'2022-06-28'},...(request.body?{body:request.body}:{})});
- if(!response.ok){if(response.body)await response.body.cancel().catch(()=>{});throw failure('The service could not list destinations. Check connection permissions or enter an ID manually.');}
+ if(!response.ok){if(response.body)await response.body.cancel().catch(()=>{});if(deps.onResponse)await deps.onResponse(response.status);throw failure('The service could not list destinations. Check connection permissions or enter an ID manually.');}
  const data=JSON.parse(await readText(response,256*1024,'Destination response exceeds the size limit'));
  let items=[],nextCursor=null,truncated=false;
  if(hostname==='api.github.com'){
@@ -73,14 +73,16 @@ async function fetchDestinations(hostname,authorization,input={},deps={}){
   if(data.has_more){if(typeof data.next_cursor!=='string'||!opaque.test(data.next_cursor))throw failure('The service returned an invalid destination cursor.');nextCursor=data.next_cursor;}
  }
  items=items.filter((item,index)=>items.findIndex(other=>other.id===item.id)===index);
+ if(deps.onResponse)await deps.onResponse(response.status);
  return {supported:true,items,nextCursor,truncated,message:truncated?'Only the first 100 destinations are shown. Enter other IDs manually.':'Choose a destination. Visibility does not guarantee permission to create content; manual entry remains available.'};
 }
 async function list(userId,id,input,deps={}){
- const row=await db.get('SELECT hostname FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);
+ const row=await db.get('SELECT hostname,auth_kind FROM flow_api_credentials WHERE user_id=? AND id=?',[userId,id]);
  if(!row)return null;
  const request=plan(row.hostname,input);
  if(!request)return fetchDestinations(row.hostname,null,input,deps);
- const authorization=await credentials.bearerHeader(userId,id,row.hostname);
- return fetchDestinations(row.hostname,authorization,input,deps);
+ const authorization=await credentials.bearerHeader(userId,id,row.hostname,deps);
+ const observed=row.auth_kind==='airtable_oauth'?{...deps,onResponse:status=>credentials.recordAccessOutcome(userId,id,authorization,status)}:deps;
+ return fetchDestinations(row.hostname,authorization,input,observed);
 }
 module.exports={list,fetchDestinations};

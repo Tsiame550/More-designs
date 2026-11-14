@@ -19,6 +19,17 @@ async function init(){
     );
     CREATE INDEX IF NOT EXISTS idx_flow_api_credentials_owner
       ON flow_api_credentials(user_id,created_at DESC);
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS auth_kind TEXT NOT NULL DEFAULT 'bearer';
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS refresh_token_ciphertext TEXT;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS token_expires_at TIMESTAMPTZ;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS refresh_expires_at TIMESTAMPTZ;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS scopes TEXT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS connection_health TEXT NOT NULL DEFAULT 'unverified';
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS health_checked_at TIMESTAMPTZ;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS health_error_code TEXT;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS next_refresh_attempt_at TIMESTAMPTZ;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS oauth_generation TEXT;
+    ALTER TABLE flow_api_credentials ADD COLUMN IF NOT EXISTS oauth_access_hash TEXT;
   `);
 }
 function validate(hostname,token,name){
@@ -33,9 +44,16 @@ function validate(hostname,token,name){
   return host;
 }
 const metadata=r=>({id:r.id,name:r.name,hostname:r.hostname,
+  auth_type:r.auth_kind==='airtable_oauth'?'oauth':'bearer',
+  provider:r.auth_kind==='airtable_oauth'?'airtable':null,
+  health:r.connection_health||'unverified',reconnect_required:r.connection_health==='reconnect_required',
+  checked_at:r.health_checked_at||null,scopes:r.scopes||[],
+  token_expires_at:r.token_expires_at||null,refresh_expires_at:r.refresh_expires_at||null,
+  last_error:['authorization_required','permissions_required','refresh_unavailable','rate_limited','configuration_error'].includes(r.health_error_code)?r.health_error_code:null,
   created_at:r.created_at,updated_at:r.updated_at});
 async function list(userId){
-  const rows=await db.all(`SELECT id,name,hostname,created_at,updated_at
+  const rows=await db.all(`SELECT id,name,hostname,created_at,updated_at,auth_kind,connection_health,
+    health_checked_at,health_error_code,scopes,token_expires_at,refresh_expires_at
     FROM flow_api_credentials WHERE user_id=? ORDER BY created_at DESC`,[userId]);
   return rows.map(metadata);
 }
@@ -52,14 +70,29 @@ async function remove(userId,id){
     WHERE id=? AND user_id=? RETURNING id`,[id,userId]);
   return !!result;
 }
-async function bearerHeader(userId,id,targetHostname){
+async function bearerHeader(userId,id,targetHostname,deps={}){
   if(!id)return null;
   if(typeof id!=='string'||!(/^[a-zA-Z0-9-]{1,80}$/.test(id)))throw Error('Invalid API credential');
-  const row=await db.get(`SELECT hostname,token_ciphertext FROM flow_api_credentials
+  const row=await db.get(`SELECT hostname,token_ciphertext,auth_kind FROM flow_api_credentials
     WHERE user_id=? AND id=?`,[userId,id]);
   if(!row)throw Error('API connection not found. Connect it again.');
   if(row.hostname!==String(targetHostname).toLowerCase())
     throw Error('API connection hostname does not match request destination');
+  if(row.auth_kind==='airtable_oauth')return require('./flowAirtableOAuth').authorization(userId,id,deps);
   return 'Bearer '+decrypt(row.token_ciphertext);
 }
-module.exports={init,list,create,remove,bearerHeader};
+async function recordAccessOutcome(userId,id,authorization,status){
+  if(typeof authorization!=='string'||!authorization.startsWith('Bearer '))return;
+  if(![200,201,202,204,401,403].includes(status))return;
+  const hash=require('node:crypto').createHash('sha256').update(authorization.slice(7)).digest('hex');
+  // A resource-specific 403 does not revoke a connection to other bases.
+  const health=status===401?'reconnect_required':status===403?'degraded':'healthy';
+  const code=status===401?'authorization_required':status===403?'permissions_required':null;
+  await db.run(`UPDATE flow_api_credentials SET
+    connection_health=CASE WHEN ?='reconnect_required' AND token_expires_at<=NOW() THEN 'degraded' ELSE ? END,
+    health_error_code=CASE WHEN ?='reconnect_required' AND token_expires_at<=NOW() THEN 'refresh_unavailable' ELSE ? END,
+    health_checked_at=NOW() WHERE user_id=? AND id=? AND auth_kind='airtable_oauth'
+      AND oauth_access_hash=? AND (connection_health<>'reconnect_required' OR ?='reconnect_required')`,
+    [health,health,health,code,userId,id,hash,health]);
+}
+module.exports={init,list,create,remove,bearerHeader,recordAccessOutcome};

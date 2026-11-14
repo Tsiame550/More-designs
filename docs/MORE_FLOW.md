@@ -1083,6 +1083,11 @@ pagination and stale responses without contacting live providers.
 
 ### Airtable base and table selection
 
+Airtable can now be connected through OAuth without copying a personal access
+token. See [Airtable OAuth connections](FLOW_AIRTABLE_OAUTH.md) for deployment,
+scopes, refresh, reconnect behavior and verification. Existing bearer-token
+connections remain supported in the same pickers.
+
 Destination browsing now includes Airtable in manual and guided actions. With
 an Airtable connection selected, browse bases, choose one, then browse its tables.
 Selection fills the existing base/table ID fields. Changing a base clears the
