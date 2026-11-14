@@ -62,10 +62,58 @@
   $('componentRefresh').addEventListener('click',()=>refreshComponents()
     .then(()=>componentMessage('Library refreshed.'))
     .catch(error=>componentMessage(error.message,true)));
+  function showComponentSteps(){
+    const container=$('componentStepChoices');
+    const previous=new Set([...container.querySelectorAll('input:checked')].map(el=>el.value));
+    container.replaceChildren();
+    const steps=editor.getDefinition().nodes.filter(node=>node.type!=='trigger');
+    for(const step of steps){
+      const label=document.createElement('label');
+      label.style.display='flex';label.style.alignItems='center';label.style.gap='8px';
+      const input=document.createElement('input');input.type='checkbox';input.value=step.id;
+      input.checked=previous.has(step.id);
+      label.append(input,document.createTextNode((step.label||step.type)+' · '+step.id));
+      container.appendChild(label);
+    }
+    if(!steps.length)componentMessage('Add actions to the workflow before saving a component.');
+  }
+  $('componentSelectRefresh').addEventListener('click',showComponentSteps);
+  showComponentSteps();
+  $('componentPicker').addEventListener('change',()=>{
+    const picker=$('componentPicker');
+    if(picker.value)$('componentName').value=picker.selectedOptions[0].textContent;
+  });
+  async function selectedComponentId(){
+    const id=$('componentPicker').value;
+    if(!id)throw Error('Select a saved component first.');
+    return id;
+  }
+  $('componentRename').addEventListener('click',async()=>{
+    const button=$('componentRename');button.disabled=true;
+    try{
+      const id=await selectedComponentId();
+      const name=$('componentName').value.trim();
+      if(!name)throw Error('Enter a component name.');
+      await api('/flow/components/'+encodeURIComponent(id),{
+        method:'PATCH',body:JSON.stringify({name})});
+      await refreshComponents();componentMessage('Component renamed.');
+    }catch(error){componentMessage(error.message,true);}
+    finally{button.disabled=false;}
+  });
+  $('componentDelete').addEventListener('click',async()=>{
+    const button=$('componentDelete');button.disabled=true;
+    try{
+      const id=await selectedComponentId();
+      if(!confirm('Delete this saved component? Existing workflows will not change.'))return;
+      await api('/flow/components/'+encodeURIComponent(id),{method:'DELETE'});
+      await refreshComponents();componentMessage('Saved component deleted.');
+    }catch(error){componentMessage(error.message,true);}
+    finally{button.disabled=false;}
+  });
   $('componentSave').addEventListener('click',async()=>{
     const button=$('componentSave');button.disabled=true;
     try{
-      const selected=$('componentNodes').value.split(',').map(s=>s.trim()).filter(Boolean);
+      const selected=[...$('componentStepChoices').querySelectorAll('input:checked')].map(el=>el.value);
       const component=window.MoreFlowComponents.extract(editor.getDefinition(),selected);
       const response=await api('/flow/components',{method:'POST',body:JSON.stringify({
         name:$('componentName').value,component
