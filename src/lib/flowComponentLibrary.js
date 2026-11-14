@@ -16,6 +16,18 @@ function validComponent(value){
     value.nodes.some(node=>!node||typeof node.id!=='string')||
     typeof value.entry!=='string'||typeof value.exit!=='string')
   throw Error('Invalid component');
+ // Saved fragments are shared across workflows. Never persist inline credentials.
+ // Connection references may be reused, but raw secret-bearing config keys are rejected.
+ const secretKey=/(?:password|secret|token|api[_-]?key|authorization|cookie|private[_-]?key|client[_-]?secret)/i;
+ const inspect=(item,depth=0)=>{
+  if(depth>20)throw Error('Component configuration is too deeply nested');
+  if(!item||typeof item!=='object')return;
+  for(const [key,child] of Object.entries(item)){
+   if(secretKey.test(key))throw Error('Remove inline credentials before saving a component');
+   inspect(child,depth+1);
+  }
+ };
+ for(const node of value.nodes)inspect(node.config);
  const bytes=Buffer.byteLength(JSON.stringify(value),'utf8');
  if(bytes>MAX_BYTES)throw Error('Component exceeds 256 KB');
  // Revalidate the stored shape, topology, and supported node types.
