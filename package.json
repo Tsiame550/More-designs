@@ -162,7 +162,8 @@
     "test:flow-assertions-browser": "node scripts/test-flow-assertions-browser.js",
     "test:flow-version-history": "node scripts/test-flow-version-history.js",
     "test:flow-usage": "node scripts/test-flow-usage.js",
-    "test:flow-forks": "node scripts/test-flow-forks.js"
+    "test:flow-forks": "node scripts/test-flow-forks.js",
+    "test:flow-component-library": "node scripts/test-flow-component-library.js"
   },
   "keywords": [],
   "author": "",
