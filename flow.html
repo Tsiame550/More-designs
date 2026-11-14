@@ -424,6 +424,21 @@ aside.left .left-menu .palette-wrap{padding-top:3px}
 aside.left .left-menu .automation-panel{border-top:0;padding-top:3px}
 aside.left .left-menu .template-panel{border-top:0}
 @media(max-width:760px){aside.left .left-menu>summary{padding:12px 6px;justify-content:center;font-size:0}aside.left .left-menu>summary:before{font-size:20px}aside.left .menu-hint{display:none}aside.left .left-menu:not([open]){min-height:39px}}
+
+/* Three clear sidebar groups; advanced controls are nested and quiet. */
+aside.left .primary-menu>.menu-content{padding-bottom:7px}
+aside.left .left-submenu{margin:0 10px;border-bottom:1px solid #f0f1f2}
+aside.left .left-submenu:last-child{border-bottom:0}
+aside.left .left-submenu>summary{list-style:none;cursor:pointer;padding:10px 9px;font-size:10.5px;font-weight:600;color:#606973;display:flex;align-items:center;gap:7px}
+aside.left .left-submenu>summary::-webkit-details-marker{display:none}
+aside.left .left-submenu>summary:before{content:'›';font-size:15px;color:#9ca3ab;transition:transform .15s}
+aside.left .left-submenu[open]>summary:before{transform:rotate(90deg)}
+aside.left .left-submenu>summary:hover{background:#f7f8f9}
+aside.left .left-submenu>summary:focus-visible{outline:2px solid #6f88a1;outline-offset:-2px}
+aside.left .primary-menu .palette-search{padding:8px 15px 11px}
+aside.left .primary-menu .integration-entry{margin-top:7px}
+aside.left .primary-menu .automation-panel{padding:7px 14px 14px}
+aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 </style>
 </head>
 <body>
@@ -452,8 +467,23 @@ aside.left .left-menu .template-panel{border-top:0}
 </header>
 <div class="layout">
 <aside class="left">
-<div class="left-head"><strong>Node library</strong><small>Add steps to your workflow</small></div>
-<details class="left-menu" id="menuTemplates"><summary>Templates <span class="menu-hint">Start faster</span></summary><section class="template-panel" aria-label="Workflow templates">
+<div class="left-head"><strong>Workflow tools</strong><small>Build, automate and connect</small></div>
+<details class="left-menu primary-menu" id="menuBuild" open><summary>Build <span class="menu-hint">Steps & templates</span></summary><div class="menu-content"><div class="palette-search"><label for="nodeSearch">FIND A STEP</label><input id="nodeSearch" type="search" autocomplete="off" placeholder="Search nodes ( / )" aria-label="Search available workflow nodes"><div id="nodeSearchEmpty" hidden>No matching steps</div></div>
+<details class="left-submenu" open><summary>Core steps</summary><div class="palette-wrap"><h2>CORE</h2>
+<button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
+<button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
+<button class="palette" data-add="condition"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 8c0 5 12 3 12 8M6 15v3"/></svg></span><span><strong>Condition</strong><small>True / false routing</small></span></button>
+<button class="palette" data-add="log"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span><strong>Log message</strong><small>Write an execution event</small></span></button></div>
+</details>
+<details class="left-submenu"><summary>App actions</summary><div class="palette-wrap"><h2>INTEGRATIONS</h2>
+<button class="palette" data-add="http"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg></span><span><strong>HTTP request</strong><small>POST JSON to an approved API</small></span></button>
+<button class="palette" data-add="github_issue"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg></span><span><strong>GitHub issue</strong><small>Create a repository issue</small></span></button>
+<button class="palette" data-add="airtable_create"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></span><span><strong>Airtable record</strong><small>Create a table record</small></span></button>
+<button class="palette" data-add="notion_page"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg></span><span><strong>Notion page</strong><small>Create a child page</small></span></button>
+<button class="palette" data-add="slack_message"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg></span><span><strong>Slack message</strong><small>Send to a workspace channel</small></span></button>
+</div>
+</details>
+<details class="left-submenu"><summary>Workflow templates</summary><section class="template-panel" aria-label="Workflow templates">
 <button id="openGuided" type="button" style="border:0;background:none;padding:0 0 14px;text-align:left;font-weight:700;color:inherit">Help me build an automation</button>
 <label for="templatePicker">START FROM A TEMPLATE</label>
 <select id="templatePicker"><option value="">Choose a workflow...</option>
@@ -464,29 +494,9 @@ aside.left .left-menu .template-panel{border-top:0}
 <p id="templateDescription">Ready-made workflows you can edit before publishing.</p>
 <button id="useTemplate" class="btn" type="button" disabled>Use template</button>
 </section></details>
-<div class="palette-search"><label for="nodeSearch">FIND A STEP</label><input id="nodeSearch" type="search" autocomplete="off" placeholder="Search nodes ( / )" aria-label="Search available workflow nodes"><div id="nodeSearchEmpty" hidden>No matching steps</div></div>
-<details class="left-menu" id="menuSteps" open><summary>Steps <span class="menu-hint">Build workflow</span></summary><div class="palette-wrap"><h2>CORE</h2>
-<button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
-<button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
-<button class="palette" data-add="condition"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 8c0 5 12 3 12 8M6 15v3"/></svg></span><span><strong>Condition</strong><small>True / false routing</small></span></button>
-<button class="palette" data-add="log"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span><strong>Log message</strong><small>Write an execution event</small></span></button></div>
-</details>
 <section class="integration-entry"><button type="button" id="openIntegrationCatalog" class="integration-open"><span>Explore integrations</span><span aria-hidden="true">↗</span></button><p>Browse connected services and API setup options.</p></section>
-<details class="left-menu" id="menuConnections"><summary>Connections <span class="menu-hint">Accounts &amp; API</span></summary><section class="api-credential-panel" aria-label="API connections">
-<details id="apiConnectionDetails"><summary>API connections <span id="apiConnectionCount">0</span></summary>
-<p>Stored securely on the server. Only approved HTTPS hosts can be connected.</p>
-<div class="api-connection-list" id="apiConnectionList">Sign in to load connections.</div>
-<form id="apiConnectionForm" autocomplete="off">
-<label for="apiConnectionName">Connection name</label><input id="apiConnectionName" required maxlength="80" placeholder="My service">
-<label for="apiConnectionHost">Approved hostname</label><input id="apiConnectionHost" required placeholder="api.example.com" autocapitalize="none" spellcheck="false">
-<label for="apiConnectionToken">API bearer token</label><input id="apiConnectionToken" type="password" required autocomplete="new-password" placeholder="Token (never shown again)">
-<button class="btn" type="submit" id="apiConnectionCreate">Save connection</button>
-</form>
-<div class="status" id="apiConnectionStatus" role="status"></div>
-</details>
-</section>
-</details>
-<details class="left-menu" id="menuAutomation"><summary>Automation <span class="menu-hint">Save &amp; run</span></summary><section class="automation-panel" aria-label="Cloud automation">
+</div></details>
+<details class="left-menu primary-menu" id="menuManage"><summary>Automate <span class="menu-hint">Save & monitor</span></summary><div class="menu-content"><section class="automation-panel" aria-label="Cloud automation">
 <h3>Automation</h3>
 <label for="cloudFlows">Saved workflows</label>
 <select id="cloudFlows"><option value="">Local draft · not published</option></select>
@@ -563,21 +573,28 @@ aside.left .left-menu .template-panel{border-top:0}
 <div class="sep"></div><div class="run-section-heading"><h3>Recent runs</h3><button class="btn" id="openRunHistory" type="button" disabled>View all</button></div>
 <div class="run-list" id="cloudRuns">No cloud runs loaded.</div>
 </section>
+</div></details>
+<details class="left-menu primary-menu" id="menuConnect"><summary>Connections <span class="menu-hint">Accounts & services</span></summary><div class="menu-content"><details class="left-submenu"><summary>API connections</summary><section class="api-credential-panel" aria-label="API connections">
+<details id="apiConnectionDetails"><summary>API connections <span id="apiConnectionCount">0</span></summary>
+<p>Stored securely on the server. Only approved HTTPS hosts can be connected.</p>
+<div class="api-connection-list" id="apiConnectionList">Sign in to load connections.</div>
+<form id="apiConnectionForm" autocomplete="off">
+<label for="apiConnectionName">Connection name</label><input id="apiConnectionName" required maxlength="80" placeholder="My service">
+<label for="apiConnectionHost">Approved hostname</label><input id="apiConnectionHost" required placeholder="api.example.com" autocapitalize="none" spellcheck="false">
+<label for="apiConnectionToken">API bearer token</label><input id="apiConnectionToken" type="password" required autocomplete="new-password" placeholder="Token (never shown again)">
+<button class="btn" type="submit" id="apiConnectionCreate">Save connection</button>
+</form>
+<div class="status" id="apiConnectionStatus" role="status"></div>
 </details>
-<details class="left-menu" id="menuIntegrations"><summary>Actions <span class="menu-hint">Services</span></summary><div class="palette-wrap"><h2>INTEGRATIONS</h2>
-<button class="palette" data-add="http"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg></span><span><strong>HTTP request</strong><small>POST JSON to an approved API</small></span></button>
-<button class="palette" data-add="github_issue"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg></span><span><strong>GitHub issue</strong><small>Create a repository issue</small></span></button>
-<button class="palette" data-add="airtable_create"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></span><span><strong>Airtable record</strong><small>Create a table record</small></span></button>
-<button class="palette" data-add="notion_page"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg></span><span><strong>Notion page</strong><small>Create a child page</small></span></button>
-<button class="palette" data-add="slack_message"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg></span><span><strong>Slack message</strong><small>Send to a workspace channel</small></span></button>
-</div>
+</section>
 </details>
-<details class="left-menu" id="menuSlack"><summary>Slack <span class="menu-hint">Workspace</span></summary><section class="automation-panel" aria-label="Slack integration">
+<details class="left-submenu"><summary>Slack workspace</summary><section class="automation-panel" aria-label="Slack integration">
 <h3>Slack connection</h3>
 <p class="muted">Channel browsing shows public channels the bot has joined. Reconnect to allow browsing; private channel IDs can still be entered manually.</p>
 <div class="status" id="slackStatus" role="status">Checking workspace connection…</div>
 <div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button id="slackCheck" type="button" disabled style="border:0;background:none;padding:8px;color:inherit">Check access</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
 </section></details>
+</div></details>
 <p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
 </aside>
 <main>
