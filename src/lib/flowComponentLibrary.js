@@ -64,6 +64,8 @@ async function create(userId,input){
     Object.keys(input).some(key=>!['name','component'].includes(key)))
   throw Error('Invalid component request');
  const name=validName(input.name),definition=validComponent(input.component);
+ const count=await db.get('SELECT COUNT(*)::int AS total FROM flow_components WHERE user_id=?',[userId]);
+ if(Number(count?.total)>=100)throw Error('Component library limit reached (100)');
  const id=randomUUID();
  await db.run('INSERT INTO flow_components (id,user_id,name,definition) VALUES (?,?,?,?)',
   [id,userId,name,JSON.stringify(definition)]);
