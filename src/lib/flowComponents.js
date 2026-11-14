@@ -45,8 +45,10 @@ function insert(flow,component,prefix){
   ids.add(n.id);
  }
  if(!ids.has(component.entry)||!ids.has(component.exit))throw Error('Invalid component endpoints');
- const original={nodes:[{id:'component_start',type:'trigger',config:{}},...clone(component.nodes)],
-  edges:[{from:'component_start',to:component.entry},...clone(component.edges)]};
+ let syntheticId='component_start';
+ while(ids.has(syntheticId))syntheticId='_'+syntheticId;
+ const original={nodes:[{id:syntheticId,type:'trigger',config:{}},...clone(component.nodes)],
+  edges:[{from:syntheticId,to:component.entry},...clone(component.edges)]};
  const checked=extract(original,component.nodes.map(n=>n.id));
  if(checked.entry!==component.entry||checked.exit!==component.exit)
   throw Error('Invalid component endpoints');
