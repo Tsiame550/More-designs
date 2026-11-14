@@ -59,6 +59,7 @@
     for(const item of data.components||[])picker.add(new Option(item.name,item.id));
     picker.value=previous;
   }
+  refreshComponents().catch(error=>componentMessage('Library unavailable: '+error.message,true));
   $('componentRefresh').addEventListener('click',()=>refreshComponents()
     .then(()=>componentMessage('Library refreshed.'))
     .catch(error=>componentMessage(error.message,true)));
