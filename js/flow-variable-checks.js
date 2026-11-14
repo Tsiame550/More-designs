@@ -43,7 +43,9 @@
      outputs[node.type]?node.config?.output||outputs[node.type]:null;
     if(typeof key==='string'&&safe.test(key)&&!ignored.has(key))declared.add(key);
    }
-   const config=target.config||{};
+   const mappings=target.config?.field_mappings?.length?
+    (typeof module==='object'&&module.exports?require('./flow-mappings'):globalThis.MoreFlowMappings):null;
+   const config=mappings?mappings.unmappedConfig(target):target.config||{};
    const refs=[];
    for(const name of fields[target.type]||[]){
     if(typeof config[name]!=='string')continue;

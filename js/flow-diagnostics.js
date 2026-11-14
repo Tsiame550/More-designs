@@ -38,19 +38,20 @@
     visit(start.id);
     for(const node of flow.nodes){
       const config=node.config||{};
+      const supplied=field=>config.field_mappings?.some(rule=>rule.target?.field===field);
       if(!visited.has(node.id))add('error','disconnected','Connect this step to the trigger.',node.id);
       if(node.type==='condition'){
         const out=adjacency.get(node.id);
         for(const branch of ['true','false'])
           if(!out.some(edge=>edge.branch===branch))
             add('warning','missing_branch','Condition has no '+branch.toUpperCase()+' path.',node.id);
-        if(!String(config.field||'').trim())
+        if(!String(config.field||'').trim()&&!config.field_mappings?.some(rule=>rule.target?.field==='condition_input'))
           add('error','condition_field','Choose the field to evaluate.',node.id);
       }
       if(node.type==='set'&&!safeKey(config.key))
         add('error','set_field','Set value needs a valid field name.',node.id);
       if(node.type==='http'){
-        if(!/^https:\/\/[^\s/]+/i.test(String(config.url||'').trim()))
+        if(!supplied('url')&&!/^https:\/\/[^\s/]+/i.test(String(config.url||'').trim()))
           add('error','http_url','Enter an HTTPS endpoint URL.',node.id);
         if(config.headers){
           try{
@@ -68,13 +69,13 @@
           }
         }
       }
-      if(node.type==='github_issue'&&(!config.credential_id||!config.owner||!config.repository||!config.title))
+      if(node.type==='github_issue'&&(!config.credential_id||!config.owner&&!supplied('owner')||!config.repository&&!supplied('repository')||!config.title&&!supplied('title')))
         add('error','github_setup','Select a GitHub connection, repository and issue title.',node.id);
-      if(node.type==='airtable_create'&&(!config.credential_id||!config.base_id||!config.table_id))
+      if(node.type==='airtable_create'&&(!config.credential_id||!config.base_id&&!supplied('base_id')||!config.table_id&&!supplied('table_id')))
         add('error','airtable_setup','Select an Airtable connection, base and table.',node.id);
-      if(node.type==='notion_page'&&(!config.credential_id||!config.parent_page_id||!config.title))
+      if(node.type==='notion_page'&&(!config.credential_id||!config.parent_page_id&&!supplied('parent_page_id')||!config.title&&!supplied('title')))
         add('error','notion_setup','Select a Notion connection, parent page and title.',node.id);
-      if(node.type==='slack_message'&&(!config.channel||!config.message))
+      if(node.type==='slack_message'&&(!config.channel&&!supplied('channel')||!config.message&&!supplied('message')))
         add('error','slack_setup','Enter a Slack channel and message.',node.id);
       // Connection metadata is guidance only; the server still authorizes every run.
       const connectionLevel=context.cloud?'error':'warning';
@@ -87,7 +88,7 @@
           if(!credential)add(connectionLevel,'connection_missing','This API connection is unavailable. Choose a saved connection in this step.',node.id);
           else {
             let hostname=hosts[node.type];
-            if(node.type==='http'&&!String(config.url||'').includes('{{')){
+            if(node.type==='http'&&!supplied('url')&&!String(config.url||'').includes('{{')){
               try{hostname=new URL(config.url).hostname;}catch(_){}
             }
             if(hostname&&credential.hostname!==hostname)
@@ -111,6 +112,10 @@
       for(const issue of context.variableChecks.inspect(flow,context.input)){
         issues.push(issue);
       }
+    }
+    if(flow.nodes.some(node=>node.config?.field_mappings?.length)){
+      const mappings=typeof module==='object'&&module.exports?require('./flow-mappings'):globalThis.MoreFlowMappings;
+      if(mappings)issues.push(...mappings.inspect(flow,context.input));
     }
     return {ready:!issues.some(issue=>issue.level==='error'),issues};
   }

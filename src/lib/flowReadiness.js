@@ -48,6 +48,7 @@ async function inspect(userId,id,deps={}){
    if(!saved)return result('blocked','Saved connection is unavailable. Choose another connection.');
    let host=hosts[node.type];
    if(node.type==='http'){
+    if(config.field_mappings?.some(rule=>rule.target?.field==='url'))return result('review','The endpoint is mapped at runtime. Verify the connection host and the resolved destination in a reviewed test.');
     try{host=new URL(config.url).hostname;}catch(_){return result('review','Resolve the endpoint URL before checking its connection.');}
    }
    if(saved.hostname!==host)return result('blocked','Connection hostname does not match the destination.');

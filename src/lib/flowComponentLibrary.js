@@ -34,6 +34,10 @@ function validComponent(value){
  let syntheticId='library_start';
  const ids=new Set(value.nodes.map(node=>node.id));
  while(ids.has(syntheticId))syntheticId='_'+syntheticId;
+ if(value.trigger_id!==undefined){
+  if(typeof value.trigger_id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(value.trigger_id)||ids.has(value.trigger_id))throw Error('Invalid component trigger reference');
+  syntheticId=value.trigger_id;
+ }
  const source={nodes:[{id:syntheticId,type:'trigger',config:{}},...value.nodes],
   edges:[{from:syntheticId,to:value.entry},...value.edges]};
  const normalized=components.extract(source,value.nodes.map(node=>node.id));

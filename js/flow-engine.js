@@ -10,6 +10,7 @@
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
   function own(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function mappings(){return typeof module==='object'&&module.exports?require('./flow-mappings'):globalThis.MoreFlowMappings;}
   function validate(flow, options = {}) {
     assert(flow && typeof flow === 'object', 'Workflow must be an object');
     assert(Array.isArray(flow.nodes) && Array.isArray(flow.edges), 'Workflow needs nodes and edges');
@@ -58,6 +59,9 @@
     // Also validate disconnected draft components. A hidden cycle must not
     // survive in a draft just because it is not yet linked to the trigger.
     for (const n of flow.nodes) if (!seen.has(n.id)) walk(n.id);
+    if(flow.nodes.some(node=>node.config?.field_mappings!==undefined)){
+      assert(mappings(),'Field mapping support is unavailable');mappings().validate(flow);
+    }
     return { start: starts[0], adjacency };
   }
   function lookup(data, path) {
@@ -69,10 +73,10 @@
     return String(str == null ? '' : str).replace(/\{\{\s*([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*)\s*\}\}/g,
       (_, path) => { const v = lookup(data, path); return v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); });
   }
-  function evaluate(node, data) {
-    const left = lookup(data, node.config?.field || '');
+  function evaluate(node, data, mappedInput, render=interpolate) {
+    const left = mappedInput ? mappedInput.value : lookup(data, node.config?.field || '');
     const op = node.config?.operator || 'equals';
-    const right = interpolate(node.config?.value || '', data);
+    const right = render(node.config?.value ?? '', data);
     if (op === 'exists') return left !== undefined && left !== null && left !== '';
     if (op === 'not_exists') return left === undefined || left === null || left === '';
     if (op === 'contains') return String(left ?? '').includes(right);
@@ -90,6 +94,10 @@
     const stateLimit = 1024 * 1024, traceLimit = 2 * 1024 * 1024;
     assert(bytes(input) <= stateLimit, 'Workflow input exceeds 1 MB');
     const data = JSON.parse(JSON.stringify(input));
+    const hasMappings=flow.nodes.some(node=>node.config?.field_mappings?.length);
+    const mappedSources=new Set(hasMappings?flow.nodes.flatMap(node=>(node.config?.field_mappings||[]).map(rule=>rule.source.node_id)):[]);
+    const stepOutputs=new Map(mappedSources.has(start.id)?[[start.id,JSON.parse(JSON.stringify(input))]]:[]);
+    let mappedOutputBytes=stepOutputs.size?bytes(input):0;
     const dryRun=options.dryRun===true;
     // Simulation is enforced in the execution engine, not by callers:
     // connector callbacks are never invoked, even when supplied.
@@ -142,7 +150,7 @@
     let current = start.id;
     for (let steps = 0; current != null; steps++) {
       if (steps >= MAX_STEPS) throw new Error('Workflow exceeded execution step limit');
-      const node = flow.nodes.find(n => n.id === current);
+      let node = flow.nodes.find(n => n.id === current);
       const event = { nodeId: node.id, type: node.type, status: 'running', at: new Date().toISOString() };
       onEvent(event);
       try {
@@ -150,6 +158,9 @@
         checkDeadline();
         // Preflight every static output field before the first external effect.
         if (steps === 0) validateFields();
+        const mapped=hasMappings?mappings().apply(node,{data,outputs:stepOutputs},interpolate):{node,interpolate,mapped:new Set()};
+        node=mapped.node;
+        const render=mapped.interpolate;
         // Fail closed when a future provider action is introduced without a
         // corresponding explicit dry-run interception path.
         if(dryRun&&!['trigger','set','condition','log'].includes(node.type)&&
@@ -158,9 +169,9 @@
         if (node.type === 'set') {
           const key = String(node.config?.key || '').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key), 'Set action needs a safe field name');
-          data[key] = interpolate(node.config?.value || '', data);
+          data[key] = mapped.mapped.has('value') ? node.config.value : render(node.config?.value || '', data);
         } else if (node.type === 'log') {
-          const message = interpolate(node.config?.message || '', data);
+          const message = render(node.config?.message || '', data);
           logBytes += bytes(message);
           assert(logBytes <= 65536, 'Workflow logs exceed 64 KB');
           logs.push(message);
@@ -168,7 +179,7 @@
           assert(typeof options.httpAction === 'function', 'HTTP actions require cloud execution');
           const key = String(node.config?.output || 'http_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__','prototype','constructor'].includes(key), 'Invalid HTTP output field');
-          data[key] = await options.httpAction(node, data, interpolate);
+          data[key] = await options.httpAction(node, data, render);
         }
         else if (node.type === 'github_issue' && !dryRun) {
           // A provider action runs only through the authenticated worker.
@@ -176,7 +187,7 @@
           const key = String(node.config?.output || 'github_issue').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid GitHub output field');
-          const output = await options.githubIssue(node, data, interpolate);
+          const output = await options.githubIssue(node, data, render);
           data[key] = output;
         }
         else if (node.type === 'airtable_create' && !dryRun) {
@@ -185,7 +196,7 @@
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__','prototype','constructor'].includes(key), 'Invalid Airtable output field');
           // Validate the output key before invoking a provider write.
-          const output=await options.airtableCreate(node,data,interpolate);
+          const output=await options.airtableCreate(node,data,render);
           data[key]=output;
         }
         else if (node.type === 'notion_page' && !dryRun) {
@@ -194,7 +205,7 @@
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__','prototype','constructor'].includes(key), 'Invalid Notion output field');
           // Check before provider execution to avoid unintended page creation.
-          const output=await options.notionPage(node,data,interpolate);
+          const output=await options.notionPage(node,data,render);
           data[key]=output;
         }
         else if (node.type === 'slack_message' && !dryRun) {
@@ -203,7 +214,7 @@
           const key = String(node.config?.output || 'slack_result').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) &&
             !['__proto__', 'prototype', 'constructor'].includes(key), 'Invalid Slack output field');
-          data[key] = await options.slackMessage(node, data, interpolate);
+          data[key] = await options.slackMessage(node, data, render);
         }
         else if (dryRun && actionNames[node.type]) {
           const defaults={http:'http_result',slack_message:'slack_result',
@@ -235,7 +246,13 @@
           });
         }
         checkDeadline();
-        const branch = node.type === 'condition' ? String(evaluate(node, data)) : undefined;
+        const branch = node.type === 'condition' ? String(evaluate(node, data, mapped.conditionInput, render)) : undefined;
+        if(mappedSources.has(node.id)&&node.type!=='trigger'){
+          const key=mappings().output(node),value=data[key];
+          mappedOutputBytes+=bytes(value);
+          assert(mappedOutputBytes<=2*1024*1024,'Mapping source outputs exceed 2 MB');
+          stepOutputs.set(node.id,value);
+        }
         const size = bytes(data);
         assert(size <= stateLimit, 'Workflow state exceeds 1 MB');
         const done = { ...event, status: 'success', branch,

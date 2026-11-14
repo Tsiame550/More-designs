@@ -1133,3 +1133,12 @@ Mock-provider tests verify public/member filtering, scope errors and safe
 metadata projection. PostgreSQL tests verify authentication and isolation from
 another user's Slack install; browser tests cover guided/manual selection and
 confirm no run is queued. Live Slack permissions and credentials remain untested.
+
+## Visual field mapping
+
+Use **Map field** in the node inspector to select trigger fields or connected
+upstream outputs, apply a transform and choose missing-value behavior. JSON
+destinations preserve native value types. Preview is explicit; representative
+output examples stay in editor memory and are excluded from saved definitions.
+See [Visual field mapping](FLOW_FIELD_MAPPING.md) for setup, privacy, runtime
+limits and verification.

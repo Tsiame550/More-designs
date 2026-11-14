@@ -10,7 +10,7 @@ separately from automated synthetic tests.
 | 1a | Slack OAuth lifecycle | Rotation, health, browser binding and reconnect UX. Implemented; live Slack app verification remains. |
 | 1b | Airtable OAuth | PKCE linking, safe rotation, permissions, health, stable reconnect IDs and existing action/discovery integration implemented; live Airtable app verification remains. |
 | 2 | Useful event triggers | Airtable new-record polling implemented with durable cursors, receipts, leases, partial admission and trigger health. Live provider verification remains. Form, email, spreadsheet, CRM and file events remain future provider increments. |
-| 3 | Visual field mapping | Inspect representative trigger/step output, choose fields, preview transformations and flag missing/type-incompatible mappings. Keep sample data private and explicitly retained. |
+| 3 | Visual field mapping | Implemented: upstream field picker, typed JSON destinations, transforms, missing-value rules, explicit private previews, diagnostics and shared simulation/worker execution. See field-mapping guide; live provider verification remains. |
 | 4 | Bulk processing | Durable bounded loops, pagination, batching, provider rate limits, per-item progress and cancellation. Preserve successful items across recovery. |
 | 5 | Human approval and waits | Durable pause/resume, authorized approvers, deadlines, reminders and escalation. Resume once even after duplicate responses. |
 | 6 | Operations inbox | Account/team-scoped incidents with cause, affected workflows, safe recovery choices, acknowledgment and resolution. Include connection problems. |
@@ -30,6 +30,7 @@ Flow CI/browser regressions. Stage 1a details are in
 [Slack connection lifecycle](FLOW_SLACK_LIFECYCLE.md).
 Stage 1b details are in [Airtable OAuth connections](FLOW_AIRTABLE_OAUTH.md).
 The first stage 2 provider is described in [Airtable new-record trigger](FLOW_AIRTABLE_TRIGGER.md).
-The next development milestone is stage 3, visual mapping of trigger fields and
-previous-step outputs; additional event providers can adopt the same durable
-admission and recovery pattern as they are added.
+Stage 3 is described in [Visual field mapping](FLOW_FIELD_MAPPING.md).
+The next development milestone is stage 4: durable bounded bulk processing,
+with per-item progress, cancellation and recovery that preserves successful items.
+Additional event providers can adopt the existing durable admission pattern.

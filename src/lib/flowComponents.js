@@ -29,7 +29,11 @@ function extract(flow,selected){
   reachable.add(edge.to);cursor=edge.to;
  }
  if(reachable.size!==nodes.length)throw Error('Component must be connected');
- return clone({version:1,nodes,edges,entry:entries[0].id,exit:exits[0].id});
+ const triggerId=flow.nodes.find(node=>node.type==='trigger').id;
+ for(const node of nodes)for(const rule of node.config?.field_mappings||[])
+  if(rule.source.node_id!==triggerId&&!chosen.has(rule.source.node_id))throw Error('Include the source steps required by component mappings');
+ const needsTrigger=nodes.some(node=>node.config?.field_mappings?.some(rule=>rule.source.node_id===triggerId));
+ return clone({version:1,nodes,edges,entry:entries[0].id,exit:exits[0].id,...(needsTrigger?{trigger_id:triggerId}:{})});
 }
 function insert(flow,component,prefix){
  engine.validate(flow,{allowDisconnected:true});
@@ -47,6 +51,10 @@ function insert(flow,component,prefix){
  if(!ids.has(component.entry)||!ids.has(component.exit))throw Error('Invalid component endpoints');
  let syntheticId='component_start';
  while(ids.has(syntheticId))syntheticId='_'+syntheticId;
+ if(component.trigger_id!==undefined){
+  if(typeof component.trigger_id!=='string'||!ID.test(component.trigger_id)||ids.has(component.trigger_id))throw Error('Invalid component trigger reference');
+  syntheticId=component.trigger_id;
+ }
  const original={nodes:[{id:syntheticId,type:'trigger',config:{}},...clone(component.nodes)],
   edges:[{from:syntheticId,to:component.entry},...clone(component.edges)]};
  const checked=extract(original,component.nodes.map(n=>n.id));
@@ -61,7 +69,12 @@ function insert(flow,component,prefix){
  }
  if(flow.nodes.length+component.nodes.length>150)throw Error('Workflow exceeds node limit');
  const next=clone(flow);
- next.nodes.push(...component.nodes.map(n=>({...clone(n),id:mapping.get(n.id)})));
+ const triggerId=flow.nodes.find(node=>node.type==='trigger').id;
+ next.nodes.push(...component.nodes.map(n=>{
+  const copy={...clone(n),id:mapping.get(n.id)};
+  for(const rule of copy.config?.field_mappings||[])rule.source.node_id=rule.source.node_id===syntheticId?triggerId:mapping.get(rule.source.node_id);
+  return copy;
+ }));
  next.edges.push(...component.edges.map(e=>({...clone(e),from:mapping.get(e.from),to:mapping.get(e.to)})));
  engine.validate(next,{allowDisconnected:true});
  return {flow:next,entry:mapping.get(component.entry),exit:mapping.get(component.exit)};

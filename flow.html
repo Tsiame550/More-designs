@@ -88,6 +88,16 @@ svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:no
 .flow-variable-picker select{max-width:185px;width:auto;padding:5px 6px;font-size:10px;border:1px solid #dde3e7;background:#fff;border-radius:4px}
 .flow-variable-picker button{padding:5px 8px;font-size:10px;background:#f3f5f6;border:1px solid #e2e6e9;border-radius:4px;color:#33444e}
 .flow-variable-picker button:hover{background:#e6ecef}
+.flow-mapping-tools{margin:5px 0 12px;border-left:2px solid #dce5ec;padding-left:8px;overflow-wrap:anywhere}
+.flow-mapping-tools small{display:block;color:#687683;font-size:10px;line-height:1.6}
+.flow-mapping-tools .btn{font-size:10px;padding:5px 7px}
+.flow-mapping-dialog{width:min(850px,94vw);max-height:90vh;overflow:auto;border:1px solid #dce3e8;border-radius:12px;padding:22px;color:#29313a}
+.flow-mapping-dialog::backdrop{background:#1a25344d}
+.mapping-head{display:flex;justify-content:space-between;gap:16px}.mapping-head h2{font-size:17px;text-transform:none;color:#29313a;margin:0}
+.mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.mapping-grid section{min-width:0}
+.mapping-grid label{display:block;margin:14px 0 6px;font-weight:600}.mapping-grid input,.mapping-grid select,.mapping-grid textarea{width:100%;padding:9px;border:1px solid #dce3e8;border-radius:5px;background:#fff}
+.mapping-grid p{font-size:11px;line-height:1.6;color:#677583}.mapping-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;background:#f4f6f8;padding:10px}
+@media(max-width:650px){.mapping-grid{grid-template-columns:1fr}.flow-mapping-dialog{padding:15px}}
 
 .muted{font-size:11px;line-height:1.7;color:#939ba3}
 .actions{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.actions .btn{background:#f3f4f5;color:#4a535d}.actions .btn:hover{background:#e9ebed}
@@ -731,6 +741,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-draft-settings.js"></script>
 <script src="/js/flow-airtable-trigger.js"></script>
+<script src="/js/flow-mappings.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-simulation.js"></script>
 <script src="/js/flow-test-plan.js"></script>
@@ -1348,6 +1359,7 @@ $('connect')?.addEventListener('click',()=>{
 $('duplicateNode')?.addEventListener('click',duplicateSelectedNode);
 $('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
 $('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{const list=flow.edges.filter(x=>x.from===n.id);flow.edges=flow.edges.filter(e=>e!==list[Number(btn.dataset.remove)]);mark();draw()}));
+window.dispatchEvent(new Event('more-flow-inspector-rendered'));
 }
 
 function searchNodes(value) {
@@ -1733,6 +1745,18 @@ window.moreFlowEditor={
   },
   getDefinition(){const definition=JSON.parse(JSON.stringify(flow));definition.name=$('flowName').value.trim()||'Untitled workflow';return definition;},
   getEditGeneration(){return editGeneration;},
+  getSelectedNodeId(){return selected;},
+  refreshInspector(){inspector();},
+  setFieldMappings(id,list,generation){
+    requireAccount();if(generation!==editGeneration)throw Error('Workflow changed. Reopen field mapping.');
+    const next=JSON.parse(JSON.stringify(flow)),target=next.nodes.find(node=>node.id===id);
+    if(!target)throw Error('The selected step no longer exists.');
+    target.config={...(target.config||{})};
+    if(list.length)target.config.field_mappings=JSON.parse(JSON.stringify(list));else delete target.config.field_mappings;
+    const graph=JSON.parse(JSON.stringify(next));graph.nodes.forEach(node=>{if(node.config)delete node.config.field_mappings;});
+    MoreFlowEngine.validate(graph,{allowDisconnected:true});MoreFlowMappings.validate(next,id);
+    flow=next;mark();draw();
+  },
   hasLocalDraft(){return hasLocalDraft;},
   sampleInputReady(){return !sampleNeedsReview;},
   setAirtableTrigger(value){
@@ -2005,6 +2029,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <script src="/src/lib/flowComponents.js"></script>
 <script src="/js/flow-cloud.js"></script>
 <script src="/js/flow-airtable-trigger-ui.js"></script>
+<script src="/js/flow-mapping-ui.js"></script>
 <script src="/js/flow-api-credentials.js"></script>
 <script src="/js/flow-destination-check-ui.js"></script>
 <script src="/js/flow-integrations.js"></script>

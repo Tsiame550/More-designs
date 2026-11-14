@@ -15,6 +15,7 @@ on:
       - 'scripts/flow-postgres-slack-checks.js'
       - 'scripts/flow-postgres-airtable-checks.js'
       - 'scripts/flow-postgres-airtable-trigger-checks.js'
+      - 'scripts/flow-postgres-mapping-checks.js'
       - 'scripts/flow-postgres-worker-checks.js'
       - 'scripts/flow-postgres-crash-checks.js'
       - 'scripts/flow-postgres-revision-checks.js'
