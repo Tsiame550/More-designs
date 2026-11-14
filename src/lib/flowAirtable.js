@@ -52,12 +52,15 @@ async function createRecord(userId,node,data,interpolate,deps={}){
     throw Error('Airtable destination resolved to a blocked address');
   const bearer=deps.bearerHeader||credentials.bearerHeader;
   const authorization=await bearer(userId,cfg.credential_id,'api.airtable.com',deps);
+  const limiter=deps.rateLimiter||require('./flowProviderLimits');
+  await limiter.acquire(userId,baseId);
   const response=await (deps.fetch||fetch)(endpoint.href,{
     method:'POST',
     headers:{'authorization':authorization,'content-type':'application/json','accept':'application/json'},
     body:JSON.stringify({fields}),redirect:'error',signal:AbortSignal.timeout(10000)
   });
   const observe=deps.recordAccessOutcome||(!deps.bearerHeader?credentials.recordAccessOutcome:async()=>{});
+  if(response.status===429)await limiter.cooldown(userId,baseId,response.headers.get('retry-after'));
   if(!response.ok){
     if(response.body)await response.body.cancel().catch(()=>{});
     await observe(userId,cfg.credential_id,authorization,response.status);

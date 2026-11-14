@@ -9,7 +9,7 @@ const engine=require('../js/flow-engine');
 const base='app1234567890ABCD',table='tbl1234567890ABCD';
 async function main(){
   let calls=0,last;
-  const deps={
+  const deps={rateLimiter:{acquire:async()=>{},cooldown:async()=>{}},
     allowlist:'api.airtable.com',
     lookup:async()=>[{address:'8.8.8.8',family:4}],
     bearerHeader:async(user,id,hostname)=>{

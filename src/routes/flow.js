@@ -248,6 +248,7 @@ router.get('/:id/metrics',async(req,res)=>{
 for(const [suffix,operation] of [
  ['/bulk',req=>require('../lib/flowBulk').create(req.user.id,req.params.id,req.body)],
  ['/bulk/:batchId/pages',req=>require('../lib/flowBulk').append(req.user.id,req.params.id,req.params.batchId,req.body)],
+ ['/bulk/:batchId/source-control',req=>require('../lib/flowBulkSources').control(req.user.id,req.params.id,req.params.batchId,req.body?.action)],
  ['/bulk/:batchId/control',req=>require('../lib/flowBulk').control(req.user.id,req.params.id,req.params.batchId,req.body?.action,req.body?.acknowledge)]
 ])router.post('/:id'+suffix,async(req,res)=>{try{res.status(202).json(await operation(req));}catch(error){
  const status=[400,404,409,410,429].includes(error.status)?error.status:500;

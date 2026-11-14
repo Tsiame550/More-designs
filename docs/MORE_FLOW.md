@@ -1149,3 +1149,9 @@ Use **Automate → Bulk runs** to submit JSON objects as separate executions of
 the saved workflow. Paged intake, item progress, pause/cancel, pinned definitions
 and reviewed continuation preserve successful items across recovery. See
 [Durable bulk runs](FLOW_BULK_PROCESSING.md) for limits and API details.
+
+Bulk runs also import existing Airtable records automatically. Source leases,
+cursor checkpoints and record receipts preserve progress across worker recovery.
+Native Airtable reads/writes share an account/base rate budget and 429 cooldown;
+progress shows source health and recovery controls. See the bulk guide for exact
+coverage and limits.

@@ -72,9 +72,9 @@ All endpoints scope both the automation and batch to the authenticated owner.
 - `POST /flow/:id/bulk/:batchId/control`: `action` of `pause`, `resume`, `cancel`
   or `skip_failed`. The last requires `acknowledge: true`.
 
-This first stage-4 increment provides durable bulk workflow execution and paged
-intake. Automatic provider cursor fetching, nested in-workflow loops, provider
-batch APIs and shared provider rate-limit budgets remain follow-up increments.
+Stage 4 provides durable bulk workflow execution, paged intake and automatic
+Airtable imports with a shared native Airtable rate budget. Nested in-workflow
+loops, provider batch APIs and additional provider budgets remain increments.
 No arbitrary pagination URLs are fetched by the bulk API.
 
 ## Verification
@@ -84,3 +84,61 @@ No arbitrary pagination URLs are fetched by the bulk API.
 routes, concurrent intake/dispatch, pinned versions, pacing, privacy, failure
 continuation, cancellation and expiry. Provider responses in automated checks
 are synthetic; live account verification is separate.
+
+## Automatic Airtable imports
+
+Choose **Import existing Airtable records** in Bulk runs, select a connection,
+browse bases/tables and load field names. Select 1–20 fields, review the workflow's
+mappings and authorize the import. A trigger already configured for Airtable
+supplies defaults. Manual IDs remain available where schema discovery is not
+permitted. Browsing metadata does not import record values.
+
+The worker reads pages of up to 25 records from the fixed Airtable API. Each
+record becomes the same `airtable` trigger object used by Airtable event triggers:
+`record_id`, `base_id`, `table_id`, `created_time`, and selected `fields` keyed by
+field ID. Map destinations from `airtable.fields.<field ID>` before submission.
+The import includes records created on or before submission. This creation-time
+boundary excludes later records; it is not a snapshot of field values, deletions
+or changes made while the import is running.
+
+The private cursor, record receipts and newly collected input commit atomically.
+Only one worker holds a source lease. Expired leases can be reclaimed, and stale
+responses after takeover, pause or cancellation cannot commit. Record IDs are
+deduplicated within a batch, including after restarting an expired cursor. A new
+batch intentionally has a new receipt scope and can process those records again.
+New pages wait until the previous page's pending input has been admitted.
+
+Progress shows import health, committed pages and unique records. Read failures
+and 429 responses retry with bounded backoff; five consecutive failures pause
+the batch. Authorization, invalid/expired cursors, malformed responses and size
+limits pause immediately. **Restart source scan** resets the private cursor while
+preserving record receipts; **Finish with collected items** seals intake without
+fetching more records. Both preserve an existing pause, so review item failures
+and resume separately. A batch may stop at the existing 1000-item/2 MB bound or
+100 committed provider pages. Limits never silently discard the rest of a page.
+Provider batches do not accept pasted pages. Cancellation/expiry also clears the
+private cursor. The worker needs to run for import, retries and cleanup.
+
+The create API accepts an optional `source` with `provider: "airtable"`,
+`credential_id`, `base_id`, `table_id`, and `field_ids`, with an empty `items`
+array. Source imports always begin unsealed. The server validates connection
+ownership and record-read permission. Additional source controls use
+`POST /flow/:id/bulk/:batchId/source-control` with `action` of `restart_source`
+or `finish_source`. Progress exposes no source configuration, cursor or values.
+
+## Shared Airtable rate budget
+
+Flow's native Airtable record reads (polling/imports), schema field lookup and
+record writes share a durable account-and-base budget across connections,
+workflows and workers: one reservation per 250 ms. A 429 persists a shared
+cooldown, honoring numeric or HTTP-date Retry-After with a 30-second minimum and
+one-hour maximum. Brief contention waits up to two seconds; longer waits stop
+before the request. Read sources retry at the saved cursor. Writes remain
+non-replaying failures and follow existing batch review safeguards.
+
+This is an account/base limit, not coordination between different MORE accounts
+sharing an external base. Generic HTTP actions, destination-browsing APIs,
+provider token endpoints and other providers do not use this budget yet. Provider
+responses remain authoritative, and this increment does not add native write
+batching or nested workflow loops. Automated checks use synthetic Airtable
+responses; live-account verification remains separate.

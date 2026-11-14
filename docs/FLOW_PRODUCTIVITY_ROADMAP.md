@@ -11,7 +11,7 @@ separately from automated synthetic tests.
 | 1b | Airtable OAuth | PKCE linking, safe rotation, permissions, health, stable reconnect IDs and existing action/discovery integration implemented; live Airtable app verification remains. |
 | 2 | Useful event triggers | Airtable new-record polling implemented with durable cursors, receipts, leases, partial admission and trigger health. Live provider verification remains. Form, email, spreadsheet, CRM and file events remain future provider increments. |
 | 3 | Visual field mapping | Implemented: upstream field picker, typed JSON destinations, transforms, missing-value rules, explicit private previews, diagnostics and shared simulation/worker execution. See field-mapping guide; live provider verification remains. |
-| 4 | Bulk processing | First increment implemented: durable per-item jobs, pinned definitions, paged intake, pacing, progress, cancellation and reviewed continuation preserving successful items. Provider cursor fetching, nested loops, native batch APIs and shared provider rate budgets remain. |
+| 4 | Bulk processing | Implemented: durable per-item jobs, pinned definitions, paged intake, Airtable cursor imports with record receipts and shared account/base pacing/cooldown, progress, cancellation and reviewed continuation. Nested loops, native batch APIs and additional provider pagination/rate budgets remain. |
 | 5 | Human approval and waits | Durable pause/resume, authorized approvers, deadlines, reminders and escalation. Resume once even after duplicate responses. |
 | 6 | Operations inbox | Account/team-scoped incidents with cause, affected workflows, safe recovery choices, acknowledgment and resolution. Include connection problems. |
 | 7 | Execution reliability | Provider idempotency, uncertain-outcome handling, checkpoints and controlled resume without repeating completed external actions. Pin in-flight runs to published versions. |
@@ -32,5 +32,7 @@ Stage 1b details are in [Airtable OAuth connections](FLOW_AIRTABLE_OAUTH.md).
 The first stage 2 provider is described in [Airtable new-record trigger](FLOW_AIRTABLE_TRIGGER.md).
 Stage 3 is described in [Visual field mapping](FLOW_FIELD_MAPPING.md).
 Stage 4 has started with [Durable bulk runs](FLOW_BULK_PROCESSING.md).
-Next increments deepen provider pagination and rate limits before human approval/waits.
+Airtable provider pagination and its shared native rate budget are implemented;
+remaining stage-4 increments include nested loops, provider batching and additional
+providers before human approval/waits.
 Additional event providers can adopt the existing durable admission pattern.

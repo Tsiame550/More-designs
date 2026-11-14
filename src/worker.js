@@ -93,7 +93,7 @@ async function main() {
   pruneRateBuckets();
 
   let bulkPoll=null;
-  const pollBulk=()=>{if(_stopping||bulkPoll)return;bulkPoll=bulk.dispatchDue().catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
+  const pollBulk=()=>{if(_stopping||bulkPoll)return;bulkPoll=require('./lib/flowBulkSources').pollDue().then(()=>bulk.dispatchDue()).catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
   const bulkTimer=setInterval(pollBulk,1000);pollBulk();
 
   const scheduler = setInterval(() => {

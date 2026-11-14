@@ -34,7 +34,7 @@ module.exports=async function checks({db,flow,jobs}){
   await db.run("UPDATE flow_airtable_pollers SET baseline_at=NOW()-INTERVAL '10 minutes',cursor_at=NOW()-INTERVAL '10 minutes',next_poll_at=NOW() WHERE automation_id=?",[result.automation.id]);
   return result.automation.id;
  };
- const deps=fetch=>({lookup,allowlist:'api.airtable.com',fetch});
+ const deps=fetch=>({rateLimiter:{acquire:async()=>{},cooldown:async()=>{}},lookup,allowlist:'api.airtable.com',fetch});
  try{
   await triggers.init();
   for(const id of [owner,other])await db.run('INSERT INTO users(id,email) VALUES(?,?)',[id,id+'@example.invalid']);

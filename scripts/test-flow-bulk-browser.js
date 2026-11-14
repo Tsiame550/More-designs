@@ -8,6 +8,8 @@ const json=(res,data,status=200)=>{res.writeHead(status,{'content-type':'applica
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/auth/me')return json(res,{user:{id:'bulk-owner'}});
+ if(url.pathname==='/flow/credentials')return json(res,{credentials:[{id:'source-connection',name:'Sales connection',hostname:'api.airtable.com'}]});
+ if(url.pathname==='/flow/airtable/fields')return json(res,{fields:[{id:'fld1234567890ABCD',name:'Customer name'}]});
  if(url.pathname==='/flow'&&req.method==='GET')return json(res,{automations:automation?[automation]:[]});
  if(url.pathname==='/flow'&&req.method==='POST'){
   let raw='';for await(const chunk of req)raw+=chunk;automation={...JSON.parse(raw),id:'bulk-flow',enabled:false};return json(res,{automation},201);
@@ -16,6 +18,7 @@ const server=http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push(body);
   assert.equal(body.definition_fingerprint,revision.fingerprint(automation.definition));
   batches=[{id:'batch-one',status:'active',sealed:body.sealed,item_count:body.items.length,progress:{pending:body.items.length},items:body.items.map((_,position)=>({position,status:'pending'}))}];
+  if(body.source)batches[0].source={provider:'airtable',health:'rate_limited',pages:0,records:0};
   if(loseResponse){loseResponse=false;return json(res,{error:'Synthetic lost response'},503);}return json(res,{id:'batch-one'},202);
  }
  if(url.pathname==='/flow/bulk-flow/bulk'&&req.method==='GET')return json(res,{batches});
@@ -57,7 +60,20 @@ const server=http.createServer(async(req,res)=>{
   // Publication guard prevents launching a new batch from a modified draft.
   await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();
   await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Publish changes'));assert.equal(requests.filter(body=>body.items).length,2);
+  await page.locator('#bulkClose').click();await page.waitForFunction(()=>!document.querySelector('#flowBulkDialog').open);
+  await page.evaluate(value=>moreFlowEditor.loadDefinition(value),automation.definition);
+  await page.locator('#openFlowBulk').click();await page.locator('#bulkSourceMode').selectOption('airtable');
+  await page.waitForFunction(()=>document.querySelector('#bulkSourceConnection').options.length===2);
+  await page.locator('#bulkSourceConnection').selectOption('source-connection');await page.locator('#bulkSourceBase').fill('app1234567890ABCD');await page.locator('#bulkSourceTable').fill('tbl1234567890ABCD');
+  await page.locator('#bulkSourceLoadFields').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Field names loaded'));
+  await page.locator('#bulkSourceFieldChoices input').check();assert.equal(await page.locator('#bulkSourceFieldIds').inputValue(),'fld1234567890ABCD');
+  assert.equal(await page.locator('#bulkInput').isDisabled(),true);await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();
+  await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));
+  const imported=requests.filter(body=>body.source).at(-1);assert.deepEqual(imported.source,{provider:'airtable',credential_id:'source-connection',base_id:'app1234567890ABCD',table_id:'tbl1234567890ABCD',field_ids:['fld1234567890ABCD']});assert.deepEqual(imported.items,[]);assert.equal(imported.sealed,false);
+  assert((await page.locator('#bulkRows').textContent()).includes('Waiting for Airtable rate limit'));
+  assert.equal(await page.locator('#bulkDestination option').count(),1,'Provider imports cannot receive manual pages');
+  assert.equal(await page.getByRole('button',{name:'Restart source scan',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'Finish with collected items',exact:true}).count(),1);
   await page.locator('#bulkClose').click();assert.deepEqual(errors,[]);
-  console.log('Flow bulk browser: explicit authorization, stable retry keys, payload privacy, safe progress rendering, pause/resume/cancel and sample clearing passed');
+  console.log('Flow bulk browser: explicit authorization, stable retry keys, payload privacy, safe progress rendering, pause/resume/cancel sample clearing, Airtable source selection and rate-limit health passed');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

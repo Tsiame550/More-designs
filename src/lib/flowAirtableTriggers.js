@@ -94,6 +94,8 @@ async function provider(userId,value,path,params,deps={},limit=2*1024*1024,requi
  let authorization;
  try{authorization=await credentials.bearerHeader(userId,value.credential_id,'api.airtable.com',deps);}
  catch(err){throw failure(err.status===401||err.status===404?'authorization_required':'unavailable');}
+ const limiter=deps.rateLimiter||require('./flowProviderLimits');
+ await limiter.acquire(userId,value.base_id);
  let response;
  try{response=await (deps.fetch||fetch)(url.href,{method:'GET',headers:{authorization,accept:'application/json'},
   redirect:'error',signal:AbortSignal.timeout(8000)});}catch{throw failure('unavailable');}
@@ -102,7 +104,7 @@ async function provider(userId,value,path,params,deps={},limit=2*1024*1024,requi
   await credentials.recordAccessOutcome(userId,value.credential_id,authorization,response.status);
   if(response.status===401)throw failure('authorization_required');
   if(response.status===403)throw failure('permissions_required');
-  if(response.status===429)throw failure('rate_limited',Math.max(30,Math.min(3600,Number(response.headers.get('retry-after'))||30)));
+  if(response.status===429){await limiter.cooldown(userId,value.base_id,response.headers.get('retry-after'));throw failure('rate_limited',Math.ceil(require('./flowProviderLimits').retryAfter(response.headers.get('retry-after'))/1000));}
   if(response.status===422&&data?.error?.type==='LIST_RECORDS_ITERATOR_NOT_AVAILABLE')throw failure('iterator_expired');
   throw failure([404,422].includes(response.status)?'source_invalid':'unavailable');
  }
@@ -211,7 +213,7 @@ async function commitPage(work,page){
  });
 }
 async function failed(work,err){
- const code=err.status===429?'backpressure':Object.hasOwn(messages,err.triggerCode)?err.triggerCode:'unavailable';
+ const code=Object.hasOwn(messages,err.triggerCode)?err.triggerCode:err.status===429?'backpressure':'unavailable';
  const delay=code==='backpressure'?Math.min(3600,err.retryAfter||60):err.delay||60;
  await db.run(`UPDATE flow_airtable_pollers SET lease_token=NULL,lease_until=NULL,health=?,last_error=?,
    next_poll_at=?,last_polled_at=NOW(),page_offset=CASE WHEN ?='iterator_expired' THEN NULL ELSE page_offset END
@@ -248,4 +250,4 @@ async function status(userId,id){
   last_polled_at:state?.last_polled_at||null,last_success_at:state?.last_success_at||null,
   catching_up:!!state?.window_end,delivered:Number(state?.delivered||0)};
 }
-module.exports={init,validateDefinition,setEnabled,fields,pollDue,status,sourceHash};
+module.exports={init,validateDefinition,setEnabled,fields,pollDue,status,sourceHash,provider};

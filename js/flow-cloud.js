@@ -920,6 +920,8 @@
   bulkDialog.setAttribute('aria-labelledby','flowBulkTitle');
   bulkDialog.innerHTML='<h2 id="flowBulkTitle">Bulk runs</h2><p>Run the published workflow once for each JSON object. Each item can create real messages, records or pages. Items run sequentially. A failure pauses the batch; completed items are never replayed.</p>'+
    '<label for="bulkDestination">Add items to</label><select id="bulkDestination"><option value="">New bulk run</option></select>'+
+   '<label for="bulkSourceMode">Input source</label><select id="bulkSourceMode"><option value="manual">Pasted JSON pages</option><option value="airtable">Import existing Airtable records</option></select>'+
+   '<section id="bulkSourceFields" hidden><p>Read existing records created before submission. Up to 1000 records, using the original saved workflow. Review field mappings before starting.</p><label for="bulkSourceConnection">Airtable connection</label><select id="bulkSourceConnection"></select><label for="bulkSourceBase">Base ID</label><input id="bulkSourceBase" placeholder="app…" maxlength="17"><label for="bulkSourceTable">Table ID</label><input id="bulkSourceTable" placeholder="tbl…" maxlength="17"><div id="bulkSourceDestinations"></div><button type="button" id="bulkSourceLoadFields" class="btn">Load field names</button><div id="bulkSourceFieldChoices"></div><label for="bulkSourceFieldIds">Selected field IDs (1–20, comma separated)</label><input id="bulkSourceFieldIds" maxlength="400"></section>'+
    '<label for="bulkInput">JSON array · up to 100 items per page</label><textarea id="bulkInput" rows="6" style="width:100%" maxlength="262144" spellcheck="false"></textarea>'+
    '<label for="bulkInterval">Minimum interval between item starts (seconds)</label><input id="bulkInterval" type="number" min="1" max="60" value="1">'+
    '<label><input id="bulkSealed" type="checkbox" checked> This is the last page</label>'+
@@ -936,10 +938,16 @@
    const chooser=$('bulkDestination'),selected=chooser.value;chooser.replaceChildren(new Option('New bulk run',''));
    $('bulkRows').replaceChildren();
    for(const batch of data.batches||[]){
-    if(batch.status==='active'&&!batch.sealed)chooser.add(new Option(batch.id.slice(0,8)+' · awaiting pages',batch.id));
+    if(batch.status==='active'&&!batch.sealed&&!batch.source)chooser.add(new Option(batch.id.slice(0,8)+' · awaiting pages',batch.id));
     const section=document.createElement('section');section.style.cssText='border-top:1px solid #ddd;padding:12px 0';
     const title=document.createElement('h3');title.textContent=batch.id.slice(0,8)+' · '+batch.status;
     const detail=document.createElement('p');detail.textContent=Object.entries(batch.progress||{}).map(([state,count])=>count+' '+state).join(' · ')+(batch.sealed?' · Last page received':' · Accepting pages');section.append(title,detail);
+    if(batch.source){const source=document.createElement('p');const health={waiting:'Waiting to read',reading:'Reading records',finished:'Import finished',rate_limited:'Waiting for Airtable rate limit',authorization_required:'Reconnect the Airtable connection',permissions_required:'Record-reading permission needed',source_invalid:'Check base and table access',iterator_expired:'Airtable cursor expired: restart the source scan',source_limit:'Import limit reached: finish with collected items or cancel',pagination_stalled:'Airtable cursor stopped advancing',unavailable:'Airtable temporarily unavailable',invalid_response:'Unexpected Airtable response',input_too_large:'A record exceeds the input limit',response_too_large:'Response exceeds the input limit',cancelled:'Import cancelled'};source.textContent='Airtable import · '+(health[batch.source.health]||'Review source setup')+' · '+batch.source.pages+' pages · '+batch.source.records+' records. Input: airtable.fields.<field ID>. Writes are never automatically replayed.';section.append(source);
+     if(!batch.sealed&&['active','paused'].includes(batch.status))for(const [action,label] of [['restart_source','Restart source scan'],['finish_source','Finish with collected items']]){const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=label;button.addEventListener('click',()=>bulkOperation(async()=>{
+      if(!window.confirm(action==='restart_source'?'Re-read from the beginning? Saved record receipts prevent duplicate items. Paused batches stay paused.':'Stop importing additional records? Collected items remain available. Paused batches stay paused.'))return;
+      await api(bulkPath()+'/'+encodeURIComponent(batch.id)+'/source-control',{method:'POST',body:JSON.stringify({action})});bulkAssert();await bulkRefresh();
+     }));section.append(button);}
+    }
     if(['active','paused'].includes(batch.status))for(const [action,label] of [['pause','Pause'],['resume','Resume unstarted'],['skip_failed','Continue past failed items'],['cancel','Cancel remaining']]){
      if(action==='pause'&&batch.status!=='active'||['resume','skip_failed'].includes(action)&&batch.status!=='paused')continue;
      const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=label;
@@ -956,20 +964,38 @@
    if([...chooser.options].some(option=>option.value===selected))chooser.value=selected;
   }
   async function bulkOperation(operation){
-   if(bulkBusy)return;bulkBusy=true;$('bulkSubmit').disabled=true;
-   try{bulkAssert();await operation();}catch(error){bulkMessage(error.message);}finally{bulkBusy=false;$('bulkSubmit').disabled=false;}
+   if(bulkBusy)return;bulkBusy=true;for(const id of ['bulkSubmit','bulkSourceMode','bulkDestination','bulkSourceLoadFields'])$(id).disabled=true;
+   try{bulkAssert();await operation();}catch(error){bulkMessage(error.message);}finally{bulkBusy=false;for(const id of ['bulkSubmit','bulkDestination','bulkSourceLoadFields'])$(id).disabled=false;$('bulkSourceMode').disabled=!!$('bulkDestination').value;}
   }
   $('openFlowBulk').addEventListener('click',()=>{
-   if(bulkBusy)return;bulkContext={id:current.id};bulkRequest=null;$('bulkInput').value='';$('bulkConfirm').checked=false;$('bulkRows').replaceChildren();bulkMessage('');bulkDialog.showModal();bulkOperation(bulkRefresh);
+   if(bulkBusy)return;bulkContext={id:current.id};$('bulkSourceMode').disabled=false;bulkPicker.reset();$('bulkSourceFieldChoices').replaceChildren();$('bulkSourceMode').value='manual';$('bulkSourceFields').hidden=true;$('bulkInput').disabled=false;bulkRequest=null;$('bulkInput').value='';$('bulkConfirm').checked=false;$('bulkRows').replaceChildren();bulkMessage('');bulkDialog.showModal();bulkOperation(bulkRefresh);
   });
   window.addEventListener('pagehide',()=>{bulkDialog.close();$('bulkInput').value='';bulkRequest=null;});
   window.addEventListener('storage',event=>{if(event.key==='more_api_token'||event.key===null){bulkDialog.close();$('bulkInput').value='';bulkRequest=null;}});
   $('bulkClose').addEventListener('click',()=>bulkDialog.close());
-  bulkDialog.addEventListener('close',()=>{$('bulkInput').value='';$('bulkConfirm').checked=false;bulkRequest=null;});
+  bulkDialog.addEventListener('close',()=>{bulkPicker.reset();$('bulkSourceFieldChoices').replaceChildren();$('bulkInput').value='';$('bulkConfirm').checked=false;bulkRequest=null;});
+  const bulkSourceIdentity=()=>JSON.stringify([$('bulkSourceConnection').value,$('bulkSourceBase').value.trim(),$('bulkSourceTable').value.trim()]);
+  const bulkPicker=window.MoreFlowDestinationPicker.mount($('bulkSourceDestinations'),{getSelection:()=>({kind:'airtable_create',credentialId:$('bulkSourceConnection').value,baseId:$('bulkSourceBase').value.trim()}),onPick:item=>{bulkAssert();$('bulkSourceBase').value=item.base_id;$('bulkSourceTable').value=item.table_id||'';$('bulkSourceFieldIds').value='';$('bulkSourceFieldChoices').replaceChildren();}});
+  for(const id of ['bulkSourceConnection','bulkSourceBase','bulkSourceTable'])$(id).addEventListener('change',()=>{bulkPicker.reset();$('bulkSourceFieldChoices').replaceChildren();$('bulkSourceFieldIds').value='';if(id==='bulkSourceConnection'){$('bulkSourceBase').value='';$('bulkSourceTable').value='';}});
+  $('bulkSourceLoadFields').addEventListener('click',()=>bulkOperation(async()=>{
+   const identity=bulkSourceIdentity(),result=await api('/flow/airtable/fields',{method:'POST',body:JSON.stringify({credential_id:$('bulkSourceConnection').value,base_id:$('bulkSourceBase').value.trim(),table_id:$('bulkSourceTable').value.trim()})});bulkAssert();
+   if(identity!==bulkSourceIdentity())throw Error('Source changed. Load field names again.');const selected=new Set($('bulkSourceFieldIds').value.split(',').map(id=>id.trim()));const choices=$('bulkSourceFieldChoices');choices.replaceChildren();
+   for(const field of result.fields||[]){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=field.id;input.checked=selected.has(field.id);label.append(input,document.createTextNode(field.name));choices.append(label);
+    input.addEventListener('change',()=>{const selected=[...choices.querySelectorAll('input:checked')].map(input=>input.value);if(selected.length>20){input.checked=false;bulkMessage('Choose at most 20 fields.');return;}$('bulkSourceFieldIds').value=selected.join(',');});
+   }bulkMessage('Field names loaded. Only selected fields enter bulk items.');
+  }));
+  $('bulkDestination').addEventListener('change',()=>{const existing=!!$('bulkDestination').value;$('bulkSourceMode').disabled=existing;if(existing){$('bulkSourceMode').value='manual';$('bulkSourceFields').hidden=true;$('bulkInput').disabled=false;}});
+  $('bulkSourceMode').addEventListener('change',()=>bulkOperation(async()=>{
+   const provider=$('bulkSourceMode').value==='airtable';$('bulkSourceFields').hidden=!provider;$('bulkInput').disabled=provider;
+   if(!provider)return;const source=current.definition?.nodes?.find(node=>node.type==='trigger')?.config?.airtable_source||{};
+   $('bulkSourceBase').value=source.base_id||'';$('bulkSourceTable').value=source.table_id||'';$('bulkSourceFieldIds').value=(source.field_ids||[]).join(',');
+   const data=await api('/flow/credentials');bulkAssert();const chooser=$('bulkSourceConnection');chooser.replaceChildren(new Option('Choose connection',''));
+   for(const connection of data.credentials||[])if(connection.hostname==='api.airtable.com')chooser.add(new Option(connection.name,connection.id));if(source.credential_id)chooser.value=source.credential_id;
+  }));
   $('bulkRefresh').addEventListener('click',()=>bulkOperation(bulkRefresh));
   $('bulkSubmit').addEventListener('click',()=>bulkOperation(async()=>{
    if(!$('bulkConfirm').checked)throw Error('Review and authorize the real actions first.');
-   const destination=$('bulkDestination').value,items=JSON.parse($('bulkInput').value||'[]');
+   const destination=$('bulkDestination').value,provider=!destination&&$('bulkSourceMode').value==='airtable',items=provider?[]:JSON.parse($('bulkInput').value||'[]');
    if(!Array.isArray(items))throw Error('Enter a JSON array of objects.');
    if(!destination&&(hasUnpublishedChanges()||!editor.validateDefinition({cloud:true}).ready))throw Error('Publish changes and resolve workflow checks first.');
    const generation=editor.getEditGeneration();
@@ -978,6 +1004,7 @@
    if(generation!==editor.getEditGeneration())throw Error('Workflow changed. Review the items again.');
    const fingerprint=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,'0')).join('');
    const body={items,sealed:$('bulkSealed').checked,interval_ms:Number($('bulkInterval').value)*1000,definition_fingerprint:fingerprint};
+   if(provider){body.source={provider:'airtable',credential_id:$('bulkSourceConnection').value,base_id:$('bulkSourceBase').value.trim(),table_id:$('bulkSourceTable').value.trim(),field_ids:$('bulkSourceFieldIds').value.split(',').map(id=>id.trim()).filter(Boolean)};body.sealed=false;}
    const signature=JSON.stringify([bulkContext.id,destination,body]);
    if(bulkRequest?.signature!==signature)bulkRequest={signature,key:crypto.randomUUID(),page:crypto.randomUUID()};
    body.request_key=bulkRequest.key;body.page_key=bulkRequest.page;

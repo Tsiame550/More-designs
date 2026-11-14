@@ -37,7 +37,7 @@ const workflow={
 
 function integrationOptions(order,failAt=null){
   const setup=(host,responseData,step)=>({
-    allowlist:host,
+    rateLimiter:{acquire:async()=>{},cooldown:async()=>{}},allowlist:host,
     lookup:async()=>[{address:'8.8.8.8',family:4}],
     bearerHeader:async(userId,id,hostname)=>{
       assert.equal(userId,'user-1');assert.equal(hostname,host);

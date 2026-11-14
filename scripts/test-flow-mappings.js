@@ -76,7 +76,7 @@ const chain=nodes=>({nodes:[trigger,...nodes],edges:[trigger,...nodes].slice(1).
   field_mappings:[rule('fields',['Score'],'start',['score'],'number'),rule('fields',['Enabled'],'start',['enabled'],'boolean'),rule('fields',['Name'],'start',['name'])]}}]);
  let recordFields;
  const created=await engine.run(airtable,{score:0,enabled:false,name:'{{not_a_template}}'},{airtableCreate:(node,data,interpolate)=>createRecord('owner',node,data,interpolate,{
-  allowlist:'api.airtable.com',lookup:async()=>[{address:'8.8.8.8'}],bearerHeader:async()=>'Bearer synthetic',fetch:async(_url,options)=>{
+  rateLimiter:{acquire:async()=>{},cooldown:async()=>{}},allowlist:'api.airtable.com',lookup:async()=>[{address:'8.8.8.8'}],bearerHeader:async()=>'Bearer synthetic',fetch:async(_url,options)=>{
    recordFields=JSON.parse(options.body).fields;return new Response('{"id":"rec1234567890ABCD"}');
   }
  })});
