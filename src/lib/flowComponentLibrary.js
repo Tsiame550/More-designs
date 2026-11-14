@@ -31,8 +31,11 @@ function validComponent(value){
  const bytes=Buffer.byteLength(JSON.stringify(value),'utf8');
  if(bytes>MAX_BYTES)throw Error('Component exceeds 256 KB');
  // Revalidate the stored shape, topology, and supported node types.
- const source={nodes:[{id:'library_start',type:'trigger',config:{}},...value.nodes],
-  edges:[{from:'library_start',to:value.entry},...value.edges]};
+ let syntheticId='library_start';
+ const ids=new Set(value.nodes.map(node=>node.id));
+ while(ids.has(syntheticId))syntheticId='_'+syntheticId;
+ const source={nodes:[{id:syntheticId,type:'trigger',config:{}},...value.nodes],
+  edges:[{from:syntheticId,to:value.entry},...value.edges]};
  const normalized=components.extract(source,value.nodes.map(node=>node.id));
  if(value.version!==1||value.entry!==normalized.entry||value.exit!==normalized.exit)
   throw Error('Invalid component endpoints');
