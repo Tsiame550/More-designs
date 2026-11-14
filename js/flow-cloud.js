@@ -142,7 +142,7 @@
       result.flow.edges.push({from:terminals[0].id,to:result.entry});
       window.MoreFlowEngine.validate(result.flow);
       if(!confirm('Append '+response.component.name+' to this local draft? Review connections and settings before publishing.'))return;
-      editor.loadDefinition(result.flow);
+      editor.applyDraftDefinition(result.flow);
       showComponentSteps();
       componentMessage('Component inserted into draft. Review and save locally before publishing.');
     }catch(error){componentMessage(error.message,true);}

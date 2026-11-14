@@ -1698,6 +1698,12 @@ window.moreFlowEditor={
   getEditGeneration(){return editGeneration;},
   hasLocalDraft(){return hasLocalDraft;},
   sampleInputReady(){return !sampleNeedsReview;},
+  applyDraftDefinition(value){
+    requireAccount();MoreFlowEngine.validate(value);
+    flow=JSON.parse(JSON.stringify(value));selected=null;
+    $('flowName').value=flow.name||'Untitled workflow';
+    mark();draw();
+  },
   loadDefinition(value){requireAccount();MoreFlowEngine.validate(value);editGeneration++;hasLocalDraft=true;flow=JSON.parse(JSON.stringify(value));restoreGuidedSample();clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
   saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty},

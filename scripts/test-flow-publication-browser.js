@@ -8,6 +8,9 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const definition={name:'Cloud original',nodes:[{id:'t',type:'trigger',x:120,y:100,config:{}},{id:'s',type:'set',x:400,y:100,config:{key:'result',value:'Hello'}}],edges:[{from:'t',to:'s'}]};
 let automation={id:'flow-a',name:definition.name,user_id:'user-a',definition,enabled:false,trigger_kind:'manual'};
+const savedComponent={id:'saved-log',name:'Reusable log',definition:{version:1,
+ nodes:[{id:'message',type:'log',x:650,y:100,config:{message:'Saved log'}}],
+ edges:[],entry:'message',exit:'message'}};
 let showCheckCredential=false,connectionChecks=0,slackChecks=0,destinationChecks=0,destinationLists=0,holdDestinationList=false,releaseDestinationList;
 let runs=0,toggles=0,saveRequests=0,holdSave=false,releaseSave,saveCaptured,rejectSave=false;
 
@@ -19,6 +22,8 @@ const server=http.createServer(async(req,res)=>{
  if(url.pathname==='/auth/me')return json(res,owner?{user:{id:owner,name:owner}}:{error:'Unauthorized'},owner?200:401);
  if(url.pathname==='/flow'||url.pathname.startsWith('/flow/')){
   if(!owner)return json(res,{error:'Unauthorized'},401);
+  if(url.pathname==='/flow/components')return json(res,{components:[savedComponent]});
+  if(url.pathname==='/flow/components/saved-log')return json(res,{component:savedComponent});
   if(url.pathname==='/flow/slack/channels'&&req.method==='POST')return json(res,{items:[{id:'C12345678',kind:'slack_message',label:'#marketing',channel:'C12345678'}],nextCursor:null,message:'Choose a joined public channel.'});
   if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{connected:owner==='user-a',team_name:'Synthetic workspace'});
   if(url.pathname==='/flow/slack/connection/check'&&req.method==='POST'){slackChecks++;return json(res,{ok:true,status:'accepted',message:'Slack connection accepted. Channel permissions need a workflow test.'});}
@@ -64,7 +69,16 @@ const server=http.createServer(async(req,res)=>{
 });
 
 /** Let the real asynchronous identity/editor/cloud initialization settle. */
-async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEditorReady);await page.evaluate(()=>window.moreFlowEditorReady);}
+async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEditorReady);await page.evaluate(()=>window.moreFlowEditorReady);
+ // Exercise the visible menu navigation introduced by the sidebar redesign.
+ if(await page.evaluate(()=>!!window.moreFlowAccount)) {
+  await page.locator('#menuManage > summary').click();
+  await page.locator('#menuConnect > summary').click();
+  await page.locator('#menuBuild .left-submenu > summary').filter({hasText:'App actions'}).click();
+  await page.locator('#menuBuild .left-submenu > summary').filter({hasText:'Workflow templates'}).click();
+  for(const summary of await page.locator('#menuConnect .left-submenu > summary').all())await summary.click();
+ }
+}
 (async()=>{
  let browser;
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -84,6 +98,35 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.reload();await ready(page);await page.waitForFunction(()=>document.querySelector('#flowName').value==='Cloud original');
   assert.equal(await page.evaluate(()=>moreFlowAccount.id),'user-a','namespace must come from server identity, not cached user_id');
   assert.equal(await page.evaluate(()=>moreFlowAccount.storageKey),'more.flow.v2:user:user-a');
+
+  // Inserting a component is an ordinary draft edit: it must notify cloud
+  // controls, remain undoable and preserve earlier edits in the history.
+  const published=await page.evaluate(()=>moreFlowEditor.getDefinition());
+  await page.locator('#flowName').fill('Earlier draft edit');
+  await page.locator('#componentPicker').selectOption('saved-log');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#componentInsert').click();
+  await page.waitForFunction(()=>document.querySelector('#componentStatus').textContent.includes('inserted'));
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.length),3);
+  assert.equal(await page.evaluate(()=>moreFlowEditor.isDirty()),true);
+  assert.equal(await page.locator('#flowUndo').isDisabled(),false);
+  await page.locator('#flowUndo').click();
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.length),2);
+  assert.equal(await page.locator('#flowName').inputValue(),'Earlier draft edit');
+  await page.locator('#flowRedo').click();
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.length),3);
+  await page.locator('#flowUndo').click();await page.locator('#flowUndo').click();
+  assert.deepEqual(await page.evaluate(()=>moreFlowEditor.getDefinition()),published);
+  assert.equal(await page.locator('#cloudRun').isDisabled(),false);
+  // Also check insertion from a matching published draft disables Run itself.
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#componentInsert').click();
+  await page.waitForFunction(()=>moreFlowEditor.getDefinition().nodes.length===3);
+  assert.equal(await page.locator('#cloudRun').isDisabled(),true);
+  assert.match(await page.locator('#cloudStatus').textContent(),/not published/);
+  await page.locator('#flowUndo').click();
+  assert.equal(await page.locator('#cloudRun').isDisabled(),false);
+  assert.equal(runs,0);assert.equal(saveRequests,0);
 
   await page.locator('#flowName').fill('Local unpublished');await page.locator('#saveFlow').click();
   assert.equal(await page.evaluate(()=>moreFlowEditor.isDirty()),false,'local save may clear only local durability state');
@@ -238,7 +281,9 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).customer.name),'Alex','Guided sample structure must recover');
   assert.equal(await page.evaluate(()=>JSON.parse(window.flowInput).enquiry.body),'Please send more information.');
   await page.locator('#testFlow').click();
-  await page.waitForFunction(()=>document.querySelector('#console').textContent.includes('Simulation: success'));
+  await page.locator('#simulationRun').click();
+  await page.waitForFunction(()=>document.querySelector('#simulationSummary').textContent.includes('Simulation completed'));
+  await page.locator('#simulationClose').click();
   assert.equal(await page.locator('[data-node-id="action"] .node-run-status').textContent(),'Simulated');
   await page.locator('[data-node-id="action"]').dispatchEvent('pointerdown',{button:0,clientX:0,clientY:0});
   await page.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup')));
@@ -250,7 +295,8 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert.equal(await page.evaluate(()=>moreFlowEditor.sampleInputReady()),false);
   assert.equal(await page.evaluate(()=>window.flowInput),'{}');
   await page.locator('#testFlow').click();
-  assert(!/Simulation: success/.test(await page.locator('#console').textContent()));
+  assert.match(await page.locator('#simulationSummary').textContent(),/needs sample input/);
+  await page.locator('#simulationClose').click();
   await page.locator('[data-node-id="start"]').dispatchEvent('pointerdown',{button:0,clientX:0,clientY:0});
   await page.evaluate(()=>window.dispatchEvent(new PointerEvent('pointerup')));
   await page.locator('#inspector [data-prop="input"]').fill('{"customer":{"name":"PRIVATE_REVIEW_INPUT"},"enquiry":{"body":"information"}}');
@@ -346,7 +392,10 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   assert(sequence.edges.some(edge=>edge.from==='action_2'&&edge.to==='action_3'));
   assert.deepEqual(['action','action_2','action_3'].map(id=>sequence.nodes.find(step=>step.id===id).type),['notion_page','notion_page','slack_message']);
   await page.locator('#testFlow').click();
-  await page.waitForFunction(()=>document.querySelector('#console').textContent.includes('External actions skipped: 3'));
+  await page.locator('#simulationRun').click();
+  await page.waitForFunction(()=>document.querySelector('#simulationSummary').textContent.includes('Simulation completed'));
+  assert.match(await page.locator('#console').textContent(),/External steps: 0 mocked, 3 placeholders/);
+  await page.locator('#simulationClose').click();
   assert.equal(runs,beforeGuidedRuns);
   await page.reload();await ready(page);
   await page.waitForFunction(()=>document.querySelector('#cloudStatus').textContent.includes('Cloud connected'));

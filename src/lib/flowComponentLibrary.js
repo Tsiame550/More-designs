@@ -64,12 +64,18 @@ async function create(userId,input){
     Object.keys(input).some(key=>!['name','component'].includes(key)))
   throw Error('Invalid component request');
  const name=validName(input.name),definition=validComponent(input.component);
- const count=await db.get('SELECT COUNT(*)::int AS total FROM flow_components WHERE user_id=?',[userId]);
- if(Number(count?.total)>=100)throw Error('Component library limit reached (100)');
- const id=randomUUID();
- await db.run('INSERT INTO flow_components (id,user_id,name,definition) VALUES (?,?,?,?)',
-  [id,userId,name,JSON.stringify(definition)]);
- return get(userId,id);
+ return db.transaction(async tx=>{
+  // Lock a stable owner row, including when their component library is empty.
+  // All creates for this account must finish counting and inserting in order.
+  if(!await tx.get('SELECT id FROM users WHERE id=? FOR UPDATE',[userId]))
+   throw Error('Account not found');
+  const count=await tx.get('SELECT COUNT(*)::int AS total FROM flow_components WHERE user_id=?',[userId]);
+  if(Number(count?.total)>=100)throw Error('Component library limit reached (100)');
+  const id=randomUUID();
+  await tx.run('INSERT INTO flow_components (id,user_id,name,definition) VALUES (?,?,?,?)',
+   [id,userId,name,JSON.stringify(definition)]);
+  return tx.get('SELECT id,name,definition,created_at,updated_at FROM flow_components WHERE user_id=? AND id=?',[userId,id]);
+ });
 }
 async function rename(userId,id,input){
  if(!input||typeof input!=='object'||Array.isArray(input)||

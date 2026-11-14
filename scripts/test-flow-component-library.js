@@ -4,7 +4,26 @@ const assert=require('node:assert/strict');
 const dbPath=require.resolve('../src/lib/db');
 const libraryPath=require.resolve('../src/lib/flowComponentLibrary');
 const rows=new Map();
+let transactionTail=Promise.resolve();
 const fake={
+ async transaction(fn){
+  // Deterministic serialization for the owner-row lock used by create().
+  const previous=transactionTail;let release;
+  transactionTail=new Promise(resolve=>{release=resolve;});
+  await previous;
+  let lockedOwner=null;
+  const tx={
+   async get(sql,args){
+    if(sql==='SELECT id FROM users WHERE id=? FOR UPDATE'){
+     lockedOwner=args[0];return {id:lockedOwner};
+    }
+    assert.equal(args[0],lockedOwner,'Count/read must follow the owner lock');
+    return fake.get(sql,args);
+   },
+   async run(sql,args){assert.equal(args[1],lockedOwner);return fake.run(sql,args);}
+  };
+  try{return await fn(tx);}finally{release();}
+ },
  async exec(sql){assert.match(sql,/CREATE TABLE IF NOT EXISTS flow_components/);},
  async run(sql,args){
   assert.match(sql,/INSERT INTO flow_components/);
@@ -70,6 +89,16 @@ async function main(){
  await assert.rejects(()=>library.create('alice',{name:'Over limit',component}),/limit reached/);
  const other=await library.create('bob',{name:'Other account',component});
  assert.equal(other.name,'Other account');
+ // Concurrent creates contend for the final slot instead of exceeding quota.
+ const fixture=[...rows.values()].find(row=>row.user_id==='alice');
+ rows.delete(fixture.id);
+ const competing=await Promise.allSettled([
+  library.create('alice',{name:'Last slot A',component}),
+  library.create('alice',{name:'Last slot B',component})
+ ]);
+ assert.equal(competing.filter(result=>result.status==='fulfilled').length,1);
+ assert.match(competing.find(result=>result.status==='rejected').reason.message,/limit reached/);
+ assert.equal([...rows.values()].filter(row=>row.user_id==='alice').length,100);
 
  console.log('MORE Flow component library owner-isolation checks passed');
 }

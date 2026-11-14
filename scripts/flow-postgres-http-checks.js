@@ -29,6 +29,25 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
  }
  try{
   assert.equal((await request('/flow',{owner:null})).status,401);
+  assert.equal((await request('/flow/components',{owner:null})).status,401);
+  const component={version:1,nodes:[{id:'message',type:'log',config:{message:'Safe'}}],
+   edges:[],entry:'message',exit:'message'};
+  const library=require('../src/lib/flowComponentLibrary');
+  // Populate only this disposable account, then race for its final slot
+  // through independent HTTP requests and PostgreSQL pool connections.
+  for(let i=0;i<99;i++)await library.create('test-owner-a',{name:'Fixture '+i,component});
+  const saves=await Promise.all(Array.from({length:6},(_,i)=>request('/flow/components',{
+   method:'POST',body:{name:'Concurrent '+i,component}
+  })));
+  assert.equal(saves.filter(result=>result.status===201).length,1);
+  assert.equal(saves.filter(result=>result.status===400&&/limit reached/.test(result.data.error)).length,5);
+  assert.equal((await db.get('SELECT COUNT(*)::int AS total FROM flow_components WHERE user_id=?',['test-owner-a'])).total,100);
+  assert.equal((await request('/flow/components')).data.components.length,100);
+  assert.equal((await request('/flow/components',{owner:'test-owner-b'})).data.components.length,0);
+  const otherComponent=await request('/flow/components',{owner:'test-owner-b',method:'POST',body:{name:'Other owner',component}});
+  assert.equal(otherComponent.status,201);
+  const componentId=saves.find(result=>result.status===201).data.component.id;
+  assert.equal((await request('/flow/components/'+componentId,{owner:'test-owner-b'})).status,404);
   assert.equal((await request('/flow',{headers:{Authorization:'Bearer invalid-test-token'}})).status,401);
   assert.equal((await request('/flow/slack/connection/check',{owner:null,method:'POST'})).status,401);
   await db.run('INSERT INTO flow_slack_connections(user_id,team_id,team_name,token_ciphertext) VALUES(?,?,?,?)',

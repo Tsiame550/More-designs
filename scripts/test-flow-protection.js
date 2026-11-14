@@ -88,6 +88,7 @@ async function databaseProtection() {
     if(from.endsWith('/src/lib/flowAdmission.js') && request==='./db')return database;
     if(from.endsWith('/src/lib/flowUsage.js') && request==='./db')return database;
     if(from.endsWith('/src/lib/flowVersions.js') && request==='./db')return database;
+    if(from.endsWith('/src/lib/flowComponentLibrary.js') && request==='./db')return database;
     if(from.endsWith('/src/lib/jobs.js')) {
       if(request==='./db')return database;
       if(request==='uuid')return {v4:()=> 'claimed'};
@@ -99,11 +100,12 @@ async function databaseProtection() {
     flow=require('../src/lib/flowAutomations');
     jobs=require('../src/lib/jobs');
     admission=require('../src/lib/flowAdmission');
+    await flow.init();
   } finally { Module._load=original; }
 
-  await flow.init();
   assert.match(queries.find(q=>q.kind==='migration').sql,/idx_flow_one_running/);
   assert.ok(queries.some(q=>q.kind==='migration' && q.sql.includes('flow_webhook_rate')));
+  assert.ok(queries.some(q=>q.kind==='migration' && q.sql.includes('CREATE TABLE IF NOT EXISTS flow_components')));
   const account={id:'flow-A',user_id:'user-A'};
   const first=await flow.enqueueWebhook(account,{event:'one'},'delivery-123');
   const second=await flow.enqueueWebhook(account,{event:'one'},'delivery-123');
