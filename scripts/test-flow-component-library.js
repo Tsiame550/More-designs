@@ -44,6 +44,11 @@ async function main(){
   nodes:[{id:'action',type:'log',config:{message:'safe'}}],edges:[]};
  const created=await library.create('alice',{name:'Greeting',component});
  assert.equal(created.name,'Greeting');
+ const collision=await library.create('alice',{name:'Collision regression',component:{
+  version:1,entry:'library_start',exit:'library_start',
+  nodes:[{id:'library_start',type:'log',config:{message:'ok'}}],edges:[]
+ }});
+ assert.equal(collision.definition.entry,'library_start');
  assert.equal((await library.list('alice')).length,1);
  assert.equal((await library.list('bob')).length,0);
  assert.equal(await library.get('bob',created.id),null);
