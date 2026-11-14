@@ -30,7 +30,9 @@ async function authorizeAirtable(id){
   oauthBusy=true;$('airtableConnect').disabled=true;
   $('airtableOAuthStatus').textContent='Opening Airtable authorization…';
   try{
-    const result=await api('/flow/airtable/authorize',{method:'POST',body:JSON.stringify(id?{credential_id:id}:{name:$('airtableConnectionName').value.trim()})});
+    const input=id?{credential_id:id}:{name:$('airtableConnectionName').value.trim()};
+    if($('airtableAllowRecordReads')?.checked)input.allow_record_reads=true;
+    const result=await api('/flow/airtable/authorize',{method:'POST',body:JSON.stringify(input)});
     const destination=new URL(result.url);
     if(destination.origin!=='https://airtable.com'||destination.pathname!=='/oauth2/v1/authorize'||destination.username||destination.password||destination.hash)throw Error('Unexpected Airtable authorization URL');
     location.assign(destination.href);
@@ -46,7 +48,7 @@ function render(rows){
   lastCredentialSignature=signature;
   // Only safe metadata enters the page, never token ciphertext or plaintext.
   window.moreFlowCredentials=rows.map(c=>({id:c.id,name:c.name,hostname:c.hostname,
-    auth_type:c.auth_type,provider:c.provider,health:c.health,reconnect_required:c.reconnect_required}));
+    auth_type:c.auth_type,provider:c.provider,health:c.health,scopes:c.scopes||[],reconnect_required:c.reconnect_required}));
   const needsAttention=rows.filter(c=>c.provider==='airtable'&&(c.reconnect_required||c.health==='degraded'));
   if($('airtableReconnectNotice')){
     $('airtableReconnectNotice').hidden=!needsAttention.length;
@@ -68,6 +70,7 @@ function render(rows){
       text.appendChild(health);
       const permissions=document.createElement('small'),granted=[];
       if(c.scopes?.includes('data.records:write'))granted.push('write records');
+      if(c.scopes?.includes('data.records:read'))granted.push('read records for triggers');
       if(c.scopes?.includes('schema.bases:read'))granted.push('browse bases and tables');
       permissions.textContent=granted.length?'Permissions: '+granted.join(', '):'Permissions not reported';
       text.appendChild(permissions);

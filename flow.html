@@ -293,6 +293,7 @@ input[type=file]{display:none}
 .api-connection-row strong{color:#424b54;font-size:10px;display:block}
 .api-connection-row small{color:#929ca5;display:block;font-size:9px;margin-top:3px;overflow-wrap:anywhere}
 .api-connection-row button{border:0;background:none;color:#a24646;cursor:pointer;font-size:10px}
+#airtableTriggerFields{max-height:180px;overflow:auto;margin:8px 0}
 
 .integration-entry{padding:15px 16px;border-top:1px solid var(--line)}
 .integration-entry p{font-size:10px;color:#959da6;line-height:1.5;margin:7px 2px 0}
@@ -532,7 +533,22 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
   <button class="refresh-btn" type="button" id="flowForkRefresh">Refresh history</button>
 </details>
 <label for="triggerMode">Trigger</label>
-<select id="triggerMode"><option value="manual">Manual</option><option value="schedule">Schedule</option><option value="webhook">Webhook</option></select>
+<select id="triggerMode"><option value="manual">Manual</option><option value="schedule">Schedule</option><option value="webhook">Webhook</option><option value="airtable">New Airtable record</option></select>
+<section id="airtableTriggerOptions" hidden aria-label="Airtable record trigger">
+<p>Starts with records created after first activation. Pausing and changing selected fields keep the saved position. Changing the connection, base or table starts a new watch on re-enable.</p>
+<label for="airtableTriggerConnection">Airtable connection</label><select id="airtableTriggerConnection"><option value="">Choose a connection</option></select>
+<p>OAuth connections need record-reading permission. Enable it in Connections and reconnect if needed.</p>
+<label for="airtableTriggerBase">Base ID</label><input id="airtableTriggerBase" placeholder="app…" autocomplete="off">
+<label for="airtableTriggerTable">Table ID</label><input id="airtableTriggerTable" placeholder="tbl…" autocomplete="off">
+<div id="airtableTriggerDestinations"></div>
+<button class="btn" type="button" id="airtableTriggerLoadFields">Choose fields</button>
+<div id="airtableTriggerFields" role="group" aria-label="Fields included in Airtable triggers"></div>
+<label for="airtableTriggerMinutes">Check every (minutes)</label><input id="airtableTriggerMinutes" type="number" min="1" max="60" value="1">
+<button class="btn" type="button" id="airtableTriggerExample">Use example input for testing</button>
+<p id="airtableTriggerSetupStatus" role="status"></p>
+<p id="airtableTriggerHealth" role="status">Save to cloud, then enable to start watching.</p>
+<button class="btn" type="button" id="airtableTriggerRefresh">Refresh trigger health</button>
+</section>
 <div id="scheduleOptions" hidden>
 <label for="scheduleStyle">Scheduling type</label>
 <select id="scheduleStyle"><option value="interval">Every X minutes</option><option value="calendar">At a specific time</option></select>
@@ -605,6 +621,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <p class="muted">Approve access in Airtable without copying a token. Allow record writes and base/table browsing for the bases you choose.</p>
 <label for="airtableConnectionName">Connection name</label>
 <input id="airtableConnectionName" maxlength="80" value="Airtable" autocomplete="off">
+<label style="display:flex;align-items:center;gap:6px"><input id="airtableAllowRecordReads" type="checkbox" style="width:auto"> Allow record reading in approved bases (needed for triggers)</label>
 <button class="btn" id="airtableConnect" type="button">Connect Airtable</button>
 <p id="airtableOAuthStatus" class="status" role="status"></p>
 </section>
@@ -713,6 +730,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <script src="/js/flow-account.js"></script>
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-draft-settings.js"></script>
+<script src="/js/flow-airtable-trigger.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-simulation.js"></script>
 <script src="/js/flow-test-plan.js"></script>
@@ -1717,13 +1735,18 @@ window.moreFlowEditor={
   getEditGeneration(){return editGeneration;},
   hasLocalDraft(){return hasLocalDraft;},
   sampleInputReady(){return !sampleNeedsReview;},
+  setAirtableTrigger(value){
+    requireAccount();const start=flow.nodes.find(node=>node.type==='trigger');
+    start.config={...(start.config||{}),airtable_source:JSON.parse(JSON.stringify(value))};mark();draw();
+  },
+  setAirtableTriggerExample(value){requireAccount();window.flowInput=JSON.stringify(value,null,2);sampleNeedsReview=false;notify('Example trigger input is ready. Review the values before testing.');},
   applyDraftDefinition(value){
     requireAccount();MoreFlowEngine.validate(value);
     flow=JSON.parse(JSON.stringify(value));selected=null;
     $('flowName').value=flow.name||'Untitled workflow';
     mark();draw();
   },
-  loadDefinition(value){requireAccount();MoreFlowEngine.validate(value);editGeneration++;hasLocalDraft=true;flow=JSON.parse(JSON.stringify(value));restoreGuidedSample();clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';},
+  loadDefinition(value){requireAccount();MoreFlowEngine.validate(value);editGeneration++;hasLocalDraft=true;flow=JSON.parse(JSON.stringify(value));restoreGuidedSample();clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';window.dispatchEvent(new Event('more-flow-definition-loaded'));},
   saveLocal(silent=false){persist(silent)},
   isDirty(){return dirty},
   setPublicationGuard(guard){publicationGuard=guard;},
@@ -1981,6 +2004,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
 <script src="/js/flow-version-diff.js"></script>
 <script src="/src/lib/flowComponents.js"></script>
 <script src="/js/flow-cloud.js"></script>
+<script src="/js/flow-airtable-trigger-ui.js"></script>
 <script src="/js/flow-api-credentials.js"></script>
 <script src="/js/flow-destination-check-ui.js"></script>
 <script src="/js/flow-integrations.js"></script>

@@ -16,6 +16,7 @@ const jobs = require('./lib/jobs');
 const { runHandler } = require('./jobs/handlers');
 const flowAutomations = require('./lib/flowAutomations');
 const apiCredentials = require('./lib/flowApiCredentials');
+const airtableTriggers = require('./lib/flowAirtableTriggers');
 const workerHealth = require('./lib/flowWorkerHealth');
 const admission = require('./lib/flowAdmission');
 
@@ -64,6 +65,7 @@ async function main() {
   await db.init({ handleSignals: false });
   await flowAutomations.init();
   await apiCredentials.init();
+  await airtableTriggers.init();
   await workerHealth.init();
   await workerHealth.heartbeat(WORKER_ID,CONCURRENCY);
   console.log(`[worker] ready id=${WORKER_ID} concurrency=${CONCURRENCY} poll=${POLL_MS}ms`);
@@ -94,6 +96,16 @@ async function main() {
   }, 15000);
   flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
 
+  let triggerPoll=null;
+  const pollTriggers=()=>{
+    if(_stopping||triggerPoll)return;
+    triggerPoll=airtableTriggers.pollDue(3,{shouldStop:()=>_stopping})
+      .catch(()=>console.error('[flow trigger] Polling could not finish; saved positions are retained'))
+      .finally(()=>{triggerPoll=null;});
+  };
+  const triggerTimer=setInterval(pollTriggers,15000);
+  pollTriggers();
+
   const loop = setInterval(/** Defer tick.catch and tick until this scheduled callback. */ () => {
     tick().catch(/** Handle a rejected main operation. */ (err) => console.error('[worker] tick error:', err.message));
   }, POLL_MS);
@@ -105,12 +117,13 @@ async function main() {
     _stopping = true;
     clearInterval(loop);
     clearInterval(scheduler);
+    clearInterval(triggerTimer);
     clearInterval(healthTimer);
     clearInterval(recoveryTimer);
     clearInterval(rateCleanupTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
-    while (_active > 0 && Date.now() < waitUntil) {
+    while ((_active > 0||triggerPoll) && Date.now() < waitUntil) {
       await new Promise(/** Connect completion and rejection for the main promise. */ (r) => setTimeout(r, 200));
     }
     try { await workerHealth.markStopped(WORKER_ID); }

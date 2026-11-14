@@ -88,8 +88,9 @@ const server=http.createServer(async(req,res)=>{
   // The permitted redirect is fulfilled locally at its URL, never fetched externally.
   authorizeValid=true;
   await page.route('https://airtable.com/oauth2/v1/authorize?**',route=>route.fulfill({contentType:'text/html',body:'Synthetic Airtable consent'}));
+  await page.locator('#airtableAllowRecordReads').check();
   await page.locator('#airtableConnect').click();await page.waitForURL('https://airtable.com/oauth2/v1/authorize?**');
-  assert.deepEqual(authorizations.at(-1),{name:'New sales connection'});
+  assert.deepEqual(authorizations.at(-1),{name:'New sales connection',allow_record_reads:true});
   await page.goto(origin+'/flow.html?airtable=denied&keep=1#draft');
   await page.waitForFunction(()=>document.querySelector('#airtableOAuthStatus').textContent.includes('cancelled'));
   assert.equal(new URL(page.url()).searchParams.get('airtable'),null);

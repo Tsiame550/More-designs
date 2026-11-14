@@ -13,7 +13,7 @@ const fake={
  async exec(sql){assert.match(sql,/flow_airtable_oauth_states/);},
  async run(sql,p=[]){
   if(sql.includes('INSERT INTO flow_airtable_oauth_states')){
-   grants.set(p[0],{state_hash:p[0],user_id:p[1],verifier_ciphertext:p[2],name:p[3],credential_id:p[4],expected_generation:p[5],expires_at:p[6]});return;
+   grants.set(p[0],{state_hash:p[0],user_id:p[1],verifier_ciphertext:p[2],name:p[3],credential_id:p[4],expected_generation:p[5],expires_at:p[6],requested_scopes:p[7]});return;
   }
   if(sql.includes('DELETE FROM flow_airtable_oauth_states')){
    if(p.length)grants.delete(p[0]);
@@ -78,6 +78,15 @@ const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
   await assert.rejects(()=>oauth.finish({code:'invalid',state},{fetch:async()=>new Response(JSON.stringify(invalid))}),/required access/);
  }
  assert.equal(rows.size,1);
+ const readRequest=new URL(await oauth.begin('alice',{allow_record_reads:true}));
+ assert(readRequest.searchParams.get('scope').includes('data.records:read'));
+ await assert.rejects(()=>oauth.finish({code:'missing-read-consent',state:readRequest.searchParams.get('state')},
+  {fetch:async()=>new Response(JSON.stringify(tokens))}),/required access/);
+ const readState=new URL(await oauth.begin('alice',{allow_record_reads:true})).searchParams.get('state');
+ const readGrant=await oauth.finish({code:'read-consent',state:readState},{fetch:async()=>new Response(JSON.stringify({...tokens,scope:tokens.scope+' data.records:read'}))});
+ assert(rows.get(readGrant.id).scopes.includes('data.records:read'));
+ const reconnect=new URL(await oauth.begin('alice',{credential_id:readGrant.id}));
+ assert(reconnect.searchParams.get('scope').includes('data.records:read'),'Reconnect preserves previously approved read access');
  await assert.rejects(()=>oauth.begin('alice',{name:'  '}),/name/);
  await assert.rejects(()=>oauth.begin('alice',{redirect_uri:'https://untrusted.invalid'}),/Invalid/);
  delete process.env.MORE_AIRTABLE_CLIENT_SECRET;

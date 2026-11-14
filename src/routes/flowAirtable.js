@@ -19,6 +19,13 @@ router.get('/callback',async(req,res)=>{
  }catch{return res.redirect('/flow.html?airtable=failed');}
 });
 router.use(requireAuth);
+router.post('/fields',async(req,res)=>{
+ try{
+  const result=await require('../lib/flowAirtableTriggers').fields(req.user.id,req.body);
+  return result?res.json(result):res.status(404).json({error:'Airtable connection not found'});
+ }catch(err){return res.status(err.status===400?400:502).json({error:err.status===400?err.message:
+  'Unable to load Airtable fields. Check connection and base access.'});}
+});
 router.post('/authorize',async(req,res)=>{
  try{
   const url=await oauth.begin(req.user.id,req.body||{});

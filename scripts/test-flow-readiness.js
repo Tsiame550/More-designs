@@ -40,5 +40,10 @@ const row={id:'example',name:'Synthetic',trigger_kind:'manual',definition:{nodes
  assert.equal(probes-beforeProbes,6,'Only six actions may perform live checks');
  assert.equal(limited.checks.length,8);
  assert(limited.checks.slice(6).every(item=>item.status==='review'));
+ const watching={...row,trigger_kind:'airtable',definition:{nodes:[{...trigger,config:{airtable_source:{credential_id:'airtable',
+  base_id:'app1234567890ABCD',table_id:'tbl1234567890ABCD',field_ids:['fld1234567890ABCD'],poll_minutes:1}}}],edges:[]}};
+ const watchDeps={...deps,db:{get:async()=>watching},credentials:{list:async()=>[{id:'airtable',hostname:'api.airtable.com',auth_type:'oauth',scopes:[]}]}};
+ assert.equal((await inspect('owner','example',watchDeps)).blocked,true);
+ assert.equal((await inspect('owner','example',{...watchDeps,credentials:{list:async()=>[{id:'airtable',hostname:'api.airtable.com',auth_type:'oauth',scopes:['data.records:read']}]}})).blocked,false);
  console.log('Flow readiness owner isolation, shared probes, stale snapshots, bounded checks and privacy passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

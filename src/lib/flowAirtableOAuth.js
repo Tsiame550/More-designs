@@ -8,6 +8,7 @@ const {readText}=require('./flowResponse');
 const AUTHORIZE='https://airtable.com/oauth2/v1/authorize';
 const TOKEN='https://airtable.com/oauth2/v1/token';
 const SCOPES=['data.records:write','schema.bases:read'];
+const KNOWN_SCOPES=[...SCOPES,'data.records:read'];
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const validId=value=>typeof value==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(value);
 function error(message,status=400){return Object.assign(Error(message),{status});}
@@ -33,19 +34,22 @@ async function init(){
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
  );`);
+ await db.exec("ALTER TABLE flow_airtable_oauth_states ADD COLUMN IF NOT EXISTS requested_scopes TEXT[] NOT NULL DEFAULT '{}';");
 }
 async function begin(userId,input={}){
  const config=configuration();
- if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['name','credential_id'].includes(key)))
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['name','credential_id','allow_record_reads'].includes(key))||
+  input.allow_record_reads!==undefined&&typeof input.allow_record_reads!=='boolean')
   throw error('Invalid Airtable connection request');
  let target=null;
  if(input.credential_id!==undefined){
   if(!validId(input.credential_id))throw error('Invalid connection ID');
-  target=await db.get(`SELECT id,name,oauth_generation FROM flow_api_credentials
+  target=await db.get(`SELECT id,name,oauth_generation,scopes FROM flow_api_credentials
     WHERE user_id=? AND id=? AND auth_kind='airtable_oauth' AND hostname='api.airtable.com'`,[userId,input.credential_id]);
   if(!target)throw error('Airtable connection not found',404);
  }
  const name=target?.name??input.name??'Airtable';
+ const requested=input.allow_record_reads===true||target?.scopes?.includes('data.records:read')?KNOWN_SCOPES:SCOPES;
  if(typeof name!=='string'||!name.trim()||name.trim().length>80||/[\u0000-\u001f\u007f-\u009f]/.test(name))
   throw error('Connection name must be 1–80 characters');
  const state=crypto.randomBytes(32).toString('hex');
@@ -53,30 +57,30 @@ async function begin(userId,input={}){
  const challenge=crypto.createHash('sha256').update(verifier).digest('base64url');
  await db.run('DELETE FROM flow_airtable_oauth_states WHERE expires_at<=NOW()');
  await db.run(`INSERT INTO flow_airtable_oauth_states
-   (state_hash,user_id,verifier_ciphertext,name,credential_id,expected_generation,expires_at)
-   VALUES(?,?,?,?,?,?,?)`,[hash(state),userId,encrypt(verifier),name.trim(),target?.id||null,
-   target?.oauth_generation||null,new Date(Date.now()+600000).toISOString()]);
+   (state_hash,user_id,verifier_ciphertext,name,credential_id,expected_generation,expires_at,requested_scopes)
+   VALUES(?,?,?,?,?,?,?,?)`,[hash(state),userId,encrypt(verifier),name.trim(),target?.id||null,
+   target?.oauth_generation||null,new Date(Date.now()+600000).toISOString(),requested]);
  const url=new URL(AUTHORIZE);
  for(const [key,value] of Object.entries({client_id:config.clientId,redirect_uri:config.redirectUri,
-  response_type:'code',scope:SCOPES.join(' '),state,code_challenge:challenge,code_challenge_method:'S256'}))url.searchParams.set(key,value);
+  response_type:'code',scope:requested.join(' '),state,code_challenge:challenge,code_challenge_method:'S256'}))url.searchParams.set(key,value);
  return url.href;
 }
 async function cancel(state){
  if(typeof state==='string'&&/^[a-f0-9]{64}$/.test(state))
   await db.run('DELETE FROM flow_airtable_oauth_states WHERE state_hash=?',[hash(state)]);
 }
-function tokens(data,previousScopes=[]){
+function tokens(data,previousScopes=[],required=SCOPES){
  const opaque=value=>typeof value==='string'&&value.length>0&&value.length<=16384&&!/[\u0000-\u0020\u007f]/.test(value);
  const duration=value=>Number.isSafeInteger(value)&&value>0&&value<=31536000;
  const scopes=typeof data.scope==='string'?data.scope.trim().split(/\s+/):previousScopes;
  if(!opaque(data.access_token)||!opaque(data.refresh_token)||
     typeof data.token_type!=='string'||data.token_type.trim().toLowerCase()!=='bearer'||
     !duration(data.expires_in)||!duration(data.refresh_expires_in)||
-    !SCOPES.every(scope=>scopes.includes(scope)))throw error('Airtable did not return the required access and refresh permissions');
+    !required.every(scope=>scopes.includes(scope)))throw error('Airtable did not return the required access and refresh permissions');
  return {access:encrypt(data.access_token),refresh:encrypt(data.refresh_token),accessHash:hash(data.access_token),
   expires:new Date(Date.now()+data.expires_in*1000).toISOString(),
   refreshExpires:new Date(Date.now()+data.refresh_expires_in*1000).toISOString(),
-  scopes:SCOPES.filter(scope=>scopes.includes(scope))};
+  scopes:KNOWN_SCOPES.filter(scope=>scopes.includes(scope))};
 }
 async function exchange(config,values,deps={}){
  const body=new URLSearchParams(values);
@@ -99,7 +103,7 @@ async function finish({code,state},deps={}){
   const {response,data}=await exchange(config,{grant_type:'authorization_code',code,
    redirect_uri:config.redirectUri,code_verifier:decrypt(grant.verifier_ciphertext)},deps);
   if(!response.ok)throw error('Airtable authorization failed. Start the connection again.');
-  return tokens(data);
+  return tokens(data,[],grant.requested_scopes?.length?grant.requested_scopes:SCOPES);
  };
  const id=grant.credential_id||crypto.randomUUID(),generation=crypto.randomUUID();
  if(grant.credential_id){

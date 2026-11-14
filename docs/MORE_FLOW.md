@@ -1083,6 +1083,11 @@ pagination and stale responses without contacting live providers.
 
 ### Airtable base and table selection
 
+The [new Airtable record trigger](FLOW_AIRTABLE_TRIGGER.md) adds durable polling
+with selected fields, explicit read consent, catch-up cursors, deduplicated job
+admission and trigger health. First activation starts with new records rather
+than importing table history.
+
 Airtable can now be connected through OAuth without copying a personal access
 token. See [Airtable OAuth connections](FLOW_AIRTABLE_OAUTH.md) for deployment,
 scopes, refresh, reconnect behavior and verification. Existing bearer-token

@@ -6,7 +6,7 @@
  */
 const db=require('./db');
 const {AdmissionError}=require('./flowAdmission');
-const SOURCES=new Set(['manual','schedule','webhook','retry']);
+const SOURCES=new Set(['manual','schedule','webhook','retry','airtable']);
 const MAX_LIMIT=10000000;
 function configuredLimit(raw=process.env.MORE_FLOW_MONTHLY_RUN_LIMIT){
  if(raw==null||raw==='')return null;
@@ -50,12 +50,15 @@ async function init(){
     automation_id TEXT NOT NULL,
     month TEXT NOT NULL,
     event_day DATE NOT NULL,
-    source TEXT NOT NULL CHECK(source IN ('manual','schedule','webhook','retry')),
+    source TEXT NOT NULL CHECK(source IN ('manual','schedule','webhook','retry','airtable')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
   CREATE INDEX IF NOT EXISTS idx_flow_usage_events_owner_month
    ON flow_usage_events(user_id,month,created_at DESC);
  `);
+ await db.exec(`ALTER TABLE flow_usage_events DROP CONSTRAINT IF EXISTS flow_usage_events_source_check;
+  ALTER TABLE flow_usage_events ADD CONSTRAINT flow_usage_events_source_check
+  CHECK(source IN ('manual','schedule','webhook','retry','airtable'));`);
 }
 /**
  * Must be invoked after inserting the new job and before transaction commit.

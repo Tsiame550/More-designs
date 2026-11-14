@@ -22,6 +22,16 @@ async function inspect(userId,id,deps={}){
  const metadata=await (deps.credentials||credentials).list(userId);
  const actions=row.definition.nodes.filter(node=>external.has(node.type));
  const checks=[];
+ if(row.trigger_kind==='airtable'){
+  let source;
+  try{source=require('../../js/flow-airtable-trigger').config(row.definition);}catch{}
+  const saved=metadata.find(item=>item.id===source?.credential_id&&item.hostname==='api.airtable.com');
+  const blocked=!source||!saved||saved.reconnect_required||
+   saved.auth_type==='oauth'&&!saved.scopes?.includes('data.records:read');
+  checks.push({nodeId:row.definition.nodes.find(node=>node.type==='trigger').id,type:'trigger',
+   status:blocked?'blocked':'review',message:blocked?'Configure the Airtable trigger and allow record-reading access.':
+    'Trigger connection is configured. Polling will verify access to the chosen table; this check does not read records.'});
+ }
  const cached=new Map();
  const probe=(key,fn)=>{
   if(!cached.has(key))cached.set(key,Promise.resolve().then(fn).catch(()=>null));

@@ -299,7 +299,13 @@ router.patch('/:id/enabled',async(req,res)=>{
     const result=await flow.setEnabled(req.params.id,req.user.id,req.body.enabled);
     if(!result)return res.status(404).json({error:'Automation not found'});
     res.json({automation:result});
-  }catch{res.status(500).json({error:'Unable to update automation'});}
+  }catch(err){const known=[400,409].includes(err.status);res.status(known?err.status:500).json({error:known?err.message:'Unable to update automation'});}
+});
+router.get('/:id/trigger-status',async(req,res)=>{
+ try{
+  const result=await require('../lib/flowAirtableTriggers').status(req.user.id,req.params.id);
+  return result?res.json({trigger:result}):res.status(404).json({error:'Automation not found'});
+ }catch{return res.status(500).json({error:'Unable to load trigger health'});}
 });
 router.post('/:id/run',async(req,res)=>{
   try{

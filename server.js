@@ -43,6 +43,7 @@ const flowRoutes = require('./src/routes/flow');
 const flowSlackRoutes = require('./src/routes/flowSlack');
 const flowAirtableRoutes = require('./src/routes/flowAirtable');
 const flowAirtableOAuth = require('./src/lib/flowAirtableOAuth');
+const flowAirtableTriggers = require('./src/lib/flowAirtableTriggers');
 const flowSlack = require('./src/lib/flowSlack');
 const flowApiCredentials = require('./src/lib/flowApiCredentials');
 const flowAutomations = require('./src/lib/flowAutomations');
@@ -91,6 +92,7 @@ async function start() {
   await flowSlack.init();
   await flowApiCredentials.init();
   await flowAirtableOAuth.init();
+  await flowAirtableTriggers.init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
   try {
     require('./src/lib/communityStorage').ensureDirs();

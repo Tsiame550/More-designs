@@ -28,7 +28,7 @@ async function init() {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       definition JSONB NOT NULL,
-      trigger_kind TEXT NOT NULL CHECK(trigger_kind IN ('manual','schedule','webhook')),
+      trigger_kind TEXT NOT NULL CHECK(trigger_kind IN ('manual','schedule','webhook','airtable')),
       schedule_minutes INTEGER,
       schedule_rule JSONB,
       webhook_secret_hash TEXT,
@@ -57,6 +57,9 @@ async function init() {
   `);
   // Existing databases need the same column, without recreating workflows.
   await db.exec('ALTER TABLE flow_automations ADD COLUMN IF NOT EXISTS schedule_rule JSONB;');
+  await db.exec(`ALTER TABLE flow_automations DROP CONSTRAINT IF EXISTS flow_automations_trigger_kind_check;
+    ALTER TABLE flow_automations ADD CONSTRAINT flow_automations_trigger_kind_check
+    CHECK(trigger_kind IN ('manual','schedule','webhook','airtable'));`);
   // Request receipts contain no workflow data or recoverable webhook secrets.
   await db.exec(`CREATE TABLE IF NOT EXISTS flow_fork_requests (
     source_id TEXT NOT NULL REFERENCES flow_automations(id) ON DELETE CASCADE,
@@ -84,11 +87,15 @@ async function init() {
   await admission.init();
 }
 function validConfig(kind, minutes, rule) {
-  if (!['manual','schedule','webhook'].includes(kind)) throw Error('Invalid trigger');
+  if (!['manual','schedule','webhook','airtable'].includes(kind)) throw Error('Invalid trigger');
   if(kind==='schedule'&&rule!=null)return calendar.validate(rule);
   if (kind === 'schedule' && (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES))
     throw Error('Schedule interval must be 1–43200 minutes');
   return null;
+}
+function validateTrigger(kind,definition){
+ if(kind==='airtable')try{require('../../js/flow-airtable-trigger').config(definition);}
+ catch(err){err.status=400;throw err;}
 }
 function safe(row) {
   if (!row) return null;
@@ -99,6 +106,7 @@ async function create(userId, input) {
   const kind=input.trigger_kind||'manual',minutes=input.schedule_minutes;
   const rule=validConfig(kind,minutes,input.schedule_rule);
   engine.validate(input.definition);
+  validateTrigger(kind,input.definition);
   const id=uuid();
   const secret=kind==='webhook'?crypto.randomBytes(32).toString('hex'):null;
   return db.transaction(async tx=>{
@@ -185,6 +193,7 @@ async function fork(sourceId,userId,input){
   const kind=published.trigger_kind,minutes=published.schedule_minutes;
   const rule=validConfig(kind,minutes,published.schedule_rule);
   engine.validate(published.definition);
+  validateTrigger(kind,published.definition);
   const name=(request.name||
    (String(published.name||'Untitled workflow').slice(0,110)+' copy')).slice(0,120);
   const id=uuid();
@@ -254,6 +263,7 @@ async function update(id,userId,input) {
     const kind=input.trigger_kind||'manual',minutes=input.schedule_minutes;
     const rule=validConfig(kind,minutes,input.schedule_rule);
     engine.validate(input.definition);
+    validateTrigger(kind,input.definition);
     const desired={
       name:String(input.name||'Untitled workflow').slice(0,120),
       definition:input.definition,trigger_kind:kind,
@@ -307,6 +317,7 @@ async function restoreVersion(id,userId,versionId,expectedFingerprint) {
     const kind=snapshot.trigger_kind,minutes=snapshot.schedule_minutes;
     const rule=validConfig(kind,minutes,snapshot.schedule_rule);
     engine.validate(snapshot.definition);
+    validateTrigger(kind,snapshot.definition);
     const desired={
       name:String(snapshot.name||'Untitled workflow').slice(0,120),
       definition:snapshot.definition,trigger_kind:kind,
@@ -348,6 +359,7 @@ async function restoreVersion(id,userId,versionId,expectedFingerprint) {
 async function setEnabled(id,userId,enabled) {
   const row=await db.get('SELECT * FROM flow_automations WHERE id=? AND user_id=?',[id,userId]);
   if (!row) return null;
+  if(row.trigger_kind==='airtable')return safe(await require('./flowAirtableTriggers').setEnabled(id,userId,enabled));
   const next=enabled && row.trigger_kind==='schedule'
     ? row.schedule_rule
       ? calendar.nextOccurrence(row.schedule_rule)
@@ -369,6 +381,11 @@ async function enqueueRun(row,input,tx=null,extra={}) {
     operation:connection=>insertJob(connection,row,payload,
       tx?'schedule':extra.retryOf?'retry':'manual')
   });
+}
+async function enqueueEvent(row,input,eventKey,tx){
+  if(!tx)throw Error('Trigger admission requires the workflow transaction');
+  return admission.admit({automationId:row.id,kind:'airtable',duplicateKey:eventKey,tx,
+    operation:connection=>insertJob(connection,row,{automationId:row.id,input,idempotencyKey:eventKey},'airtable')});
 }
 
 /** Insert only after admission has accepted the job. */
@@ -537,4 +554,4 @@ function webhookMatches(row,secret) {
   const b=crypto.createHash('sha256').update(secret).digest();
   return a.length===b.length && crypto.timingSafeEqual(a,b);
 }
-module.exports={init,create,fork,forkFamily,validateForkInput,update,restoreVersion,setEnabled,enqueueRun,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};
+module.exports={init,create,fork,forkFamily,validateForkInput,update,restoreVersion,setEnabled,enqueueRun,enqueueEvent,enqueueWebhook,retryFailed,dispatchDue,execute,safe,webhookMatches};

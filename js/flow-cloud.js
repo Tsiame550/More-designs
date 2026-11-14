@@ -162,6 +162,7 @@
       }:null};
   }
   function showScheduleControls(){
+    $('airtableTriggerOptions').hidden=$('triggerMode').value!=='airtable';
     const show=$('triggerMode').value==='schedule';
     const calendarMode=$('scheduleStyle').value==='calendar';
     $('scheduleOptions').hidden=!show;
@@ -237,6 +238,7 @@
     $('webhookUrl').value = webhookUrl;
   }
   function reset(keepTrigger = false) {
+    $('airtableTriggerHealth').textContent='Save to cloud, then enable to start watching.';
     contextVersion++;
     clearReadiness();
     current = null; webhookUrl = '';
@@ -318,6 +320,7 @@
       saturation+webhookLoad;
   }
   async function refreshHealth() {
+    refreshTriggerHealth();
     if (!current) {showHealth(null);return;}
     const id=current.id;
     try {
@@ -331,6 +334,24 @@
       }
     }
   }
+  async function refreshTriggerHealth(){
+    if(!current||current.trigger_kind!=='airtable'){
+      $('airtableTriggerHealth').textContent='Save to cloud, then enable to start watching.';return;
+    }
+    const id=current.id,context=contextVersion;
+    try{
+      const data=await api('/flow/'+encodeURIComponent(id)+'/trigger-status');
+      if(current?.id!==id||contextVersion!==context)return;
+      const trigger=data.trigger;
+      $('airtableTriggerHealth').textContent=trigger?
+        (hasUnpublishedChanges()?'Published trigger: ':'')+trigger.status+' · '+trigger.message+
+          ' Jobs queued: '+trigger.delivered+(trigger.last_success_at?' · Last checked '+new Date(trigger.last_success_at).toLocaleString():'')+
+          (trigger.enabled&&trigger.next_poll_at?' · Next check '+new Date(trigger.next_poll_at).toLocaleString():''):
+        'Trigger health unavailable.';
+    }catch{if(current?.id===id&&contextVersion===context)$('airtableTriggerHealth').textContent='Trigger health unavailable. Try refreshing.';}
+  }
+  $('airtableTriggerRefresh').addEventListener('click',refreshTriggerHealth);
+  setInterval(()=>{if(!document.hidden&&current?.trigger_kind==='airtable')refreshTriggerHealth();},30000);
   $('workerHealthRefresh').addEventListener('click',refreshHealth);
   async function withBusy(fn) {
     if (busy) return;
@@ -546,7 +567,7 @@
         :usageCount(data.monthly_limit);
       $('flowUsageRemaining').textContent=data.remaining==null?
         '—':usageCount(data.remaining);
-      const labels={manual:'Manual',schedule:'Scheduled',webhook:'Webhook',retry:'Retry'};
+      const labels={manual:'Manual',schedule:'Scheduled',webhook:'Webhook',retry:'Retry',airtable:'Airtable trigger'};
       const sources=(data.sources||[]).filter(item=>
         Object.prototype.hasOwnProperty.call(labels,item.source))
         .map(item=>({name:labels[item.source],count:item.count}));
@@ -834,6 +855,7 @@
     const savingContext = contextVersion;
     window.MoreFlowEngine.validate(definition);
     const config = settings();
+    if(config.trigger_kind==='airtable')window.MoreFlowAirtableTrigger.config(definition);
     if(config.trigger_kind==='schedule'){
       if(config.schedule_rule){
         const rule=config.schedule_rule;

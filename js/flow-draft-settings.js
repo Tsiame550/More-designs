@@ -6,7 +6,7 @@
  'use strict';
  function restore(raw,automationId=''){
   let value;try{value=JSON.parse(raw);}catch(_){return null;}
-  if(!value||value.automationId!==automationId||!['manual','webhook','schedule'].includes(value.trigger_kind))return null;
+  if(!value||value.automationId!==automationId||!['manual','webhook','schedule','airtable'].includes(value.trigger_kind))return null;
   const rule=value.schedule_rule;
   if(value.trigger_kind==='schedule'){
    if(rule){

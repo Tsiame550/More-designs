@@ -26,8 +26,13 @@ Serve the editor and API from the same site for the secure callback cookie.
 Register scopes `data.records:write` and `schema.bases:read`. The user chooses
 which bases or workspaces to grant access to; resource permissions still apply.
 The application currently creates records and browses base/table structure.
-No record-content read permission is requested. A later record trigger will need
-its own read permission and renewed consent.
+Record-content read permission is requested only when the user selects
+**Allow record reading in approved bases (needed for triggers)**. Register the
+optional `data.records:read` scope in the Airtable app to support this choice.
+Reconnect an existing write-only connection with this option to activate the
+[new-record trigger](FLOW_AIRTABLE_TRIGGER.md); its credential ID stays the same.
+Previously granted read access is preserved on later reconnects. Existing
+write-only grants continue refreshing without being silently upgraded.
 
 Follow [Airtable's OAuth integration guide](https://airtable.com/developers/web/guides/oauth-integrations)
 for app registration and distribution. Configure the provider's required public

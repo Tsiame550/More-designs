@@ -193,6 +193,22 @@ module.exports=async function checks({db}){
   await assert.rejects(()=>oauth.finish({code:'removed',state:pending}),/expired or already used/);
   assert.equal(await row(id),null);
   assert.equal(await credentials.bearerHeader(owner,pat.id,'api.airtable.com'),'Bearer synthetic-existing-pat');
+  const readUrl=new URL(await oauth.begin(owner,{name:'Read-capable connection',allow_record_reads:true}));
+  assert(readUrl.searchParams.get('scope').includes('data.records:read'));
+  const readGrant=await oauth.finish({code:'read-consent',state:readUrl.searchParams.get('state')},
+   {fetch:async()=>reply({...nextTokens(),scope:'data.records:write schema.bases:read data.records:read'})});
+  assert((await row(readGrant.id)).scopes.includes('data.records:read'));
+  await credentials.remove(owner,readGrant.id);
+  const schemaState=new URL(await oauth.begin(owner,{name:'Schema-only setup'})).searchParams.get('state');
+  const schemaGrant=await oauth.finish({code:'schema-consent',state:schemaState},{fetch:async()=>reply(nextTokens())});
+  assert(!(await row(schemaGrant.id)).scopes.includes('data.records:read'));
+  const schema=await require('../src/lib/flowAirtableTriggers').fields(owner,{credential_id:schemaGrant.id,
+   base_id:'app1234567890ABCD',table_id:'tbl1234567890ABCD'},{lookup,fetch:async(endpoint)=>{
+    assert.equal(endpoint,'https://api.airtable.com/v0/meta/bases/app1234567890ABCD/tables');
+    return reply({tables:[{id:'tbl1234567890ABCD',fields:[{id:'fld1234567890ABCD',name:'Name',type:'singleLineText'}]}]});
+   }});
+  assert.equal(schema.fields.length,1,'Schema setup must not require record-read consent');
+  await credentials.remove(owner,schemaGrant.id);
   console.log('Real PostgreSQL Airtable: OAuth callbacks, stable reconnect IDs, PKCE, rotating refresh concurrency, backoff, health, discovery, record creation and owner isolation passed');
  }finally{
   global.fetch=nativeFetch;
