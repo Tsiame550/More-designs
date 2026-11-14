@@ -49,7 +49,7 @@ async function main(){
   nodes:[{id:'library_start',type:'log',config:{message:'ok'}}],edges:[]
  }});
  assert.equal(collision.definition.entry,'library_start');
- assert.equal((await library.list('alice')).length,1);
+ assert.equal((await library.list('alice')).length,2);
  assert.equal((await library.list('bob')).length,0);
  assert.equal(await library.get('bob',created.id),null);
  assert.equal(await library.rename('bob',created.id,{name:'Stolen'}),null);
