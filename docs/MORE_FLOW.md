@@ -1155,3 +1155,9 @@ cursor checkpoints and record receipts preserve progress across worker recovery.
 Native Airtable reads/writes share an account/base rate budget and 429 cooldown;
 progress shows source health and recovery controls. See the bulk guide for exact
 coverage and limits.
+
+Bulk collection loops now expand up to three nested arrays, preserve parent
+context and optionally group leaves into durable jobs. Airtable batch mode
+creates up to ten records per native request. See
+[Collection loops and batch writes](FLOW_COLLECTION_LOOPS.md) for setup and
+non-replaying recovery behavior.

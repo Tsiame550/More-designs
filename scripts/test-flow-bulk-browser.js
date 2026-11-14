@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const revision=require('../src/lib/flowRevision');
+const iteration=require('../js/flow-iteration');
 const root=path.resolve(__dirname,'..');let automation,batches=[],requests=[],loseResponse=true;
 const json=(res,data,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data));};
 const server=http.createServer(async(req,res)=>{
@@ -18,6 +19,7 @@ const server=http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);requests.push(body);
   assert.equal(body.definition_fingerprint,revision.fingerprint(automation.definition));
   batches=[{id:'batch-one',status:'active',sealed:body.sealed,item_count:body.items.length,progress:{pending:body.items.length},items:body.items.map((_,position)=>({position,status:'pending'}))}];
+  if(body.iteration){const expanded=iteration.expand(body.items,body.iteration);Object.assign(batches[0],{iteration:body.iteration,root_count:expanded.roots,leaf_count:expanded.leaves,skipped_count:expanded.skipped,item_count:expanded.items.length,progress:{pending:expanded.items.length},items:expanded.items.map((_,position)=>({position,status:'pending',iteration_paths:expanded.lineage[position],origin_page:body.page_key}))});}
   if(body.source)batches[0].source={provider:'airtable',health:'rate_limited',pages:0,records:0};
   if(loseResponse){loseResponse=false;return json(res,{error:'Synthetic lost response'},503);}return json(res,{id:'batch-one'},202);
  }
@@ -73,7 +75,26 @@ const server=http.createServer(async(req,res)=>{
   assert((await page.locator('#bulkRows').textContent()).includes('Waiting for Airtable rate limit'));
   assert.equal(await page.locator('#bulkDestination option').count(),1,'Provider imports cannot receive manual pages');
   assert.equal(await page.getByRole('button',{name:'Restart source scan',exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'Finish with collected items',exact:true}).count(),1);
-  await page.locator('#bulkClose').click();assert.deepEqual(errors,[]);
-  console.log('Flow bulk browser: explicit authorization, stable retry keys, payload privacy, safe progress rendering, pause/resume/cancel sample clearing, Airtable source selection and rate-limit health passed');
+  await page.locator('#bulkClose').click();await page.waitForFunction(()=>!document.querySelector('#flowBulkDialog').open);
+  await page.locator('#openFlowBulk').click();await page.locator('#bulkInput').fill('[{"customer":"PRIVATE_LOOP_ROOT","orders":[{"lines":[{"Name":"A"},{"Name":"B"}]},{"lines":[]},{"lines":[{"Name":"C"}]}]}]');
+  await page.locator('#bulkIterationPaths').evaluate(el=>{el.closest('details').open=true;});await page.locator('#bulkIterationPaths').fill('[["orders"],["lines"]]');await page.locator('#bulkIterationGroup').fill('2');
+  await page.locator('#bulkIterationPreview').click();assert.match(await page.locator('#bulkIterationSummary').textContent(),/1 roots · 3 leaves · 2 jobs · 1 empty/);assert(!(await page.locator('#bulkIterationSummary').textContent()).includes('PRIVATE'));
+  await page.locator('#bulkIterationPaths').fill('[["missing"]]');await page.locator('#bulkIterationPreview').click();assert.match(await page.locator('#bulkIterationSummary').textContent(),/path is missing/);
+  await page.locator('#bulkIterationPaths').fill('[["orders"],["lines"]]');await page.locator('#bulkSealed').uncheck();await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));
+  const loopRequest=requests.filter(body=>body.iteration).at(-1);assert.deepEqual(loopRequest.iteration,{paths:[['orders'],['lines']],group_size:2});
+  assert((await page.locator('#bulkRows').textContent()).includes('3 leaves'));assert((await page.locator('#bulkRows').textContent()).includes('1 › 1 › 2'));assert(!(await page.locator('#bulkRows').textContent()).includes('PRIVATE_LOOP_ROOT'));
+  await page.locator('#bulkDestination').selectOption('batch-one');assert.equal(await page.locator('#bulkIterationPaths').isDisabled(),true);assert.equal(await page.locator('#bulkIterationGroup').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('PRIVATE_LOOP_ROOT')||JSON.stringify(sessionStorage).includes('PRIVATE_LOOP_ROOT')),false);
+  await page.locator('#bulkClose').click();
+  // Airtable batch mode uses the regular inspector, mapping picker and undo history.
+  const batchDefinition={name:'Batch action',nodes:[{id:'t',type:'trigger',x:100,y:100,config:{}},{id:'batch',type:'airtable_create',x:400,y:100,config:{credential_id:'source-connection',base_id:'app1234567890ABCD',table_id:'tbl1234567890ABCD',fields:'{"Name":"old"}'}}],edges:[{from:'t',to:'batch'}]};
+  await page.evaluate(value=>{moreFlowEditor.loadDefinition(value);window.flowInput=JSON.stringify({loop:{items:[{Name:'PRIVATE_BATCH_NAME',Score:0},{Name:'second',Enabled:false}]}});moreFlowEditor.showCloudTrace([],'batch');},batchDefinition);
+  await page.locator('[data-prop="write_mode"]').selectOption('batch');await page.locator('[data-prop="records"]').waitFor();assert.equal(await page.locator('[data-prop="fields"]').count(),0);
+  await page.getByRole('button',{name:'Map records for batch',exact:true}).click();await page.locator('#mappingPath').selectOption(JSON.stringify(['loop','items']));await page.locator('#mappingTargetType').selectOption('array');await page.locator('#mappingPreview').click();assert.match(await page.locator('#mappingPreviewOutput').textContent(),/^array/);
+  await page.locator('#mappingApply').click();await page.locator('#flowMappingDialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='batch').config.field_mappings[0].target.field),'records');
+  await page.locator('#flowUndo').click();assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='batch').config.field_mappings?.length||0),0);
+  await page.locator('#flowRedo').click();assert.equal(await page.evaluate(()=>moreFlowEditor.getDefinition().nodes.find(node=>node.id==='batch').config.field_mappings[0].target.field),'records');assert.deepEqual(errors,[]);
+  console.log('Flow bulk browser: explicit authorization, stable retry keys, payload privacy, safe progress rendering, pause/resume/cancel sample clearing, Airtable source selection rate-limit health, collection previews, lineage, fixed loop settings and typed batch mapping undo/redo passed');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

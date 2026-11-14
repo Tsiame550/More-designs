@@ -7,8 +7,8 @@
  const outputs={http:'http_result',slack_message:'slack_result',github_issue:'github_issue',airtable_create:'airtable_record',notion_page:'notion_page'};
  const targets={set:['value'],log:['message'],condition:['condition_input','value'],
   http:['url','headers','body'],slack_message:['channel','message'],github_issue:['owner','repository','title','body'],
-  airtable_create:['base_id','table_id','fields'],notion_page:['parent_page_id','title','body']};
- const jsonFields=new Set(['body:http','headers:http','fields:airtable_create']);
+  airtable_create:['base_id','table_id','fields','records'],notion_page:['parent_page_id','title','body']};
+ const jsonFields=new Set(['body:http','headers:http','fields:airtable_create','records:airtable_create']);
  const transforms=['identity','text','number','boolean','trim','lowercase','uppercase','json','stringify','join'];
  const blocked=new Set(['__proto__','prototype','constructor']);
  const privateKey=/(?:token|secret|password|passphrase|authorization|api.?key|cookie|credential|private.?key|session|jwt|access.?key)/i;
@@ -33,6 +33,7 @@
    ['target','source','transform','required','fallback','separator'].includes(key)),'Invalid field mapping');
   assert(rule.target&&Object.keys(rule.target).every(key=>['field','path','expected_type'].includes(key))&&
    (targets[node.type]||[]).includes(rule.target.field)&&path(rule.target.path),'Invalid mapping destination');
+  if(node.type==='airtable_create'&&['fields','records'].includes(rule.target.field))assert(rule.target.field===(node.config?.write_mode==='batch'?'records':'fields'),'Mapping targets the inactive Airtable write mode');
   assert(isJson(node,rule.target.field)||rule.target.path.length===0,'Only JSON fields support nested mapping destinations');
   if(rule.target.expected_type!==undefined)assert(['string','number','boolean','array','object','any'].includes(rule.target.expected_type)&&
    (isJson(node,rule.target.field)||node.type==='set'||rule.target.field==='condition_input'),'Invalid destination mapping type');
@@ -151,6 +152,7 @@
   // Render legacy templates once before inserting typed values. Provider
   // callbacks receive an identity renderer so input containing {{...}} stays literal.
   for(const field of targets[node.type]||[]){
+   if(node.type==='airtable_create'&&['fields','records'].includes(field)&&field!==(node.config?.write_mode==='batch'?'records':'fields'))continue;
    if(field==='condition_input')continue;
    if(isJson(node,field)){
     let base;try{base=JSON.parse(config[field]||'{}');}catch{throw Error('Mapping destination needs valid JSON');}
@@ -168,6 +170,7 @@
   }
   for(const [field,value] of Object.entries(json)){
    if(field==='headers'||node.type==='airtable_create'&&field==='fields')assert(value&&typeof value==='object'&&!Array.isArray(value),'Mapping destination requires a JSON object');
+   if(node.type==='airtable_create'&&field==='records'&&mapped.has(field))assert(Array.isArray(value),'Batch mapping requires an array of record fields');
    config[field]=JSON.stringify(value);
   }
   assert(bytes(config)<=256*1024,'Resolved mapping configuration exceeds 256 KB');
@@ -182,8 +185,9 @@
  function preview(rule,sample,node){
   try{
    const value=destinationValue(node,rule.target.field,typed(rule,resolve(rule,{outputs:new Map([[rule.source.node_id,sample]])})));
-   if(node&&isJson(node,rule.target.field)&&!rule.target.path.length&&(rule.target.field==='headers'||node.type==='airtable_create'))
+   if(node&&isJson(node,rule.target.field)&&!rule.target.path.length&&(rule.target.field==='headers'||node.type==='airtable_create'&&rule.target.field==='fields'))
     assert(value&&typeof value==='object'&&!Array.isArray(value),'Mapping destination requires a JSON object');
+   if(node?.type==='airtable_create'&&rule.target.field==='records'&&!rule.target.path.length)assert(Array.isArray(value),'Batch mapping requires an array of record fields');
    // Previews are explicit and bounded; callers must render this as text only.
    return {ok:true,type:kind(value),value:JSON.stringify(value).slice(0,240)};
   }catch(error){return {ok:false,message:error.message};}
@@ -195,6 +199,7 @@
  }
  const providerSchemas={github_issue:[['number','number'],['url','string']],airtable_create:[['id','string'],['base_id','string'],['table_id','string']],
   notion_page:[['id','string'],['url','string']],slack_message:[['ok','boolean'],['channel','string'],['ts','string']]};
+ function schema(node){return node.type==='airtable_create'&&node.config?.write_mode==='batch'?[['records','array'],['count','number'],['base_id','string'],['table_id','string']]:providerSchemas[node.type]||[];}
  function catalog(flow,sourceId,sample,labels={}){
   const node=flow.nodes.find(item=>item.id===sourceId);if(!node)return [];
   const entries=new Map();
@@ -216,7 +221,7 @@
     const inferred=mapped?.target?.expected_type||({number:'number',boolean:'boolean',text:'string',trim:'string',lowercase:'string',uppercase:'string',stringify:'string',join:'string'}[mapped?.transform]);
     add([],node.type==='set'?(mapped?inferred||'unknown':'string'):'object','declared');
    }
-   for(const [field,type] of providerSchemas[node.type]||[])if(!entries.has(JSON.stringify([field])))add([field],type,'declared');
+   for(const [field,type] of schema(node))if(!entries.has(JSON.stringify([field])))add([field],type,'declared');
   }
   return [...entries.values()].slice(0,200);
  }
@@ -234,7 +239,7 @@
       (rule.transform==='identity'||!rule.transform?known?.type:null);
     if(rule.target.expected_type&&rule.target.expected_type!=='any'&&transformed&&transformed!=='unknown'&&transformed!==rule.target.expected_type)
      issues.push({level:'warning',code:'mapping_type',nodeId:node.id,message:'Mapping output type differs from the chosen destination type. Review its transform or fallback.'});
-    if(providerSchemas[source.type]&&rule.source.path.length&&!providerSchemas[source.type].some(([key])=>key===rule.source.path[0]))
+    if(providerSchemas[source.type]&&rule.source.path.length&&!schema(source).some(([key])=>key===rule.source.path[0]))
      issues.push({level:'warning',code:'mapping_output_field',nodeId:node.id,message:'Mapping source is not a declared output field for this action. Review the source or add a fallback.'});
    }
   }
@@ -242,6 +247,7 @@
  }
  function unmappedConfig(node){
   const config={...node.config};
+  if(node.type==='airtable_create')delete config[node.config?.write_mode==='batch'?'fields':'records'];
   for(const rule of rules(node)){
    const field=rule.target.field;
    if(field==='condition_input'){config.field='';continue;}

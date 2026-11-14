@@ -741,6 +741,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-draft-settings.js"></script>
 <script src="/js/flow-airtable-trigger.js"></script>
+<script src="/js/flow-iteration.js"></script>
 <script src="/js/flow-mappings.js"></script>
 <script src="/js/flow-engine.js"></script>
 <script src="/js/flow-simulation.js"></script>
@@ -1273,9 +1274,10 @@ if(n.type==='airtable_create')html+=
   field('Airtable API connection','credential_id',n.config.credential_id||'','airtable_credentials')+
   field('Base ID (app...)','base_id',n.config.base_id||'')+
   field('Table ID (tbl...)','table_id',n.config.table_id||'')+
-  field('Record fields (JSON)','fields',n.config.fields||'{"Name":"{{name}}"}','textarea')+
+  field('Write mode','write_mode',n.config.write_mode||'single','select',['single','batch'])+
+  (n.config.write_mode==='batch'?field('Batch record fields (JSON array, 1–10)','records',n.config.records||'[]','textarea'):field('Record fields (JSON)','fields',n.config.fields||'{"Name":"{{name}}"}','textarea'))+
   field('Result output field','output',n.config.output||'airtable_record')+
-  '<p class="muted">Cloud-only. Requires an api.airtable.com token with data.records:write and access to this base. Each run creates a new record, including manual retries.</p>';
+  '<p class="muted">Cloud-only. Requires an api.airtable.com token with data.records:write and access to this base. Single mode creates one record. Batch mode creates 1–10 records in one request and uses the shared Airtable rate budget. Failed or uncertain writes are never automatically replayed; review external records before retrying.</p>';
 if(n.type==='notion_page')html+=
   field('Notion API connection','credential_id',n.config.credential_id||'','notion_credentials')+
   field('Parent page ID','parent_page_id',n.config.parent_page_id||'')+
@@ -1345,7 +1347,7 @@ if(n){
    });
  }
 }
-$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(el.dataset.prop==='input'){window.flowInput=el.value;try{const input=JSON.parse(el.value);sampleNeedsReview=!input||typeof input!=='object'||Array.isArray(input);}catch(_){sampleNeedsReview=true;}return;}if(!n)return;const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
+$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(el.dataset.prop==='input'){window.flowInput=el.value;try{const input=JSON.parse(el.value);sampleNeedsReview=!input||typeof input!=='object'||Array.isArray(input);}catch(_){sampleNeedsReview=true;}return;}if(!n)return;const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();if(key==='write_mode')inspector();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
 $('connect')?.addEventListener('click',()=>{
  const target=$('target').value;
  if(!target)return notify('Choose a destination');

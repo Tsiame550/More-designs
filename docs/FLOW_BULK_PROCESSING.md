@@ -73,8 +73,9 @@ All endpoints scope both the automation and batch to the authenticated owner.
   or `skip_failed`. The last requires `acknowledge: true`.
 
 Stage 4 provides durable bulk workflow execution, paged intake and automatic
-Airtable imports with a shared native Airtable rate budget. Nested in-workflow
-loops, provider batch APIs and additional provider budgets remain increments.
+Airtable imports with a shared native Airtable rate budget. Nested collection iteration and native Airtable batch writes are described in
+[Collection loops and batch writes](FLOW_COLLECTION_LOOPS.md). Loops around
+selected canvas steps and additional provider budgets remain increments.
 No arbitrary pagination URLs are fetched by the bulk API.
 
 ## Verification
@@ -139,6 +140,14 @@ non-replaying failures and follow existing batch review safeguards.
 This is an account/base limit, not coordination between different MORE accounts
 sharing an external base. Generic HTTP actions, destination-browsing APIs,
 provider token endpoints and other providers do not use this budget yet. Provider
-responses remain authoritative, and this increment does not add native write
-batching or nested workflow loops. Automated checks use synthetic Airtable
+responses remain authoritative, and native Airtable write batching and nested collection iteration are described
+in the collection-loop guide. Loops around selected canvas steps remain separate. Automated checks use synthetic Airtable
 responses; live-account verification remains separate.
+
+## Nested collections and grouped requests
+
+Bulk runs can now expand nested arrays into durable leaf jobs and group up to
+ten leaves per job. The Airtable action supports native batch mode with typed
+record arrays and non-replaying failure handling. See
+[Collection loops and batch writes](FLOW_COLLECTION_LOOPS.md) for context fields,
+limits, progress and recovery semantics.

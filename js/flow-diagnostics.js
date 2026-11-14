@@ -73,6 +73,13 @@
         add('error','github_setup','Select a GitHub connection, repository and issue title.',node.id);
       if(node.type==='airtable_create'&&(!config.credential_id||!config.base_id&&!supplied('base_id')||!config.table_id&&!supplied('table_id')))
         add('error','airtable_setup','Select an Airtable connection, base and table.',node.id);
+      if(node.type==='airtable_create'){
+        if(config.write_mode!==undefined&&!['single','batch'].includes(config.write_mode))add('error','airtable_write_mode','Choose single or batch Airtable writes.',node.id);
+        if(config.write_mode==='batch'&&!supplied('records')){
+          let records;try{records=JSON.parse(config.records||'[]');}catch(_){}
+          if(!Array.isArray(records)||records.length<1||records.length>10||records.some(record=>!record||typeof record!=='object'||Array.isArray(record)||!Object.keys(record).length))add('error','airtable_batch','Provide 1–10 record field objects or map a record array.',node.id);
+        }
+      }
       if(node.type==='notion_page'&&(!config.credential_id||!config.parent_page_id&&!supplied('parent_page_id')||!config.title&&!supplied('title')))
         add('error','notion_setup','Select a Notion connection, parent page and title.',node.id);
       if(node.type==='slack_message'&&(!config.channel&&!supplied('channel')||!config.message&&!supplied('message')))

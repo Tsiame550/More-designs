@@ -95,3 +95,8 @@ undo/redo, persisted worker execution, version history, forks and component
 rebinding. Run `npm run test:flow-mappings`, `npm run test:flow`,
 `npm run test:flow-browser` and `npm run test:flow-postgres`. Automated provider
 responses are synthetic; live integration verification remains separate.
+
+Airtable batch mode adds a JSON-array `records` mapping destination and returns
+`records`/`count` instead of the single-mode `id`. Map an entire `loop.items`
+array for grouped bulk runs. Inactive single/batch mapping destinations are
+rejected. See [Collection loops and batch writes](FLOW_COLLECTION_LOOPS.md).

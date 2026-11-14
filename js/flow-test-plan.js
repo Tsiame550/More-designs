@@ -9,7 +9,7 @@
   github_issue:'Create a GitHub issue',airtable_create:'Create an Airtable record',notion_page:'Create a Notion page'};
  function inspect(flow){
   return (flow.nodes||[]).filter(node=>actions[node.type]).map(node=>({
-   id:node.id,label:node.label||actions[node.type],action:actions[node.type]
+   id:node.id,label:node.label||actions[node.type],action:node.type==='airtable_create'&&node.config?.write_mode==='batch'?'Create up to 10 Airtable records in one request':actions[node.type]
   }));
  }
  return {inspect};

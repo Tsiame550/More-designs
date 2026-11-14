@@ -67,10 +67,9 @@ async function commit(work,page){
    const receipt=await tx.get('SELECT record_id FROM flow_bulk_source_receipts WHERE batch_id=? AND record_id=?',[work.batch_id,record.id]);
    if(!receipt&&!records.some(item=>item.id===record.id))records.push(record);
   }
-  if(batch.item_count+records.length>1000||batch.input_bytes+Buffer.byteLength(JSON.stringify(records.map(record=>record.input)))>2097152)throw error('source_limit');
   // Page identity does not expose the private provider cursor to history.
   const pageKey='provider:'+source.pages+':'+crypto.createHash('sha256').update(work.page_offset||'first').digest('hex');
-  await require('./flowBulk').addPage(tx,batch,{page_key:pageKey,items:records.map(record=>record.input),sealed:!page.offset});
+  try{await require('./flowBulk').addPage(tx,batch,{page_key:pageKey,items:records.map(record=>record.input),sealed:!page.offset});}catch(err){if(err.status===400)throw error('iteration_invalid');throw err;}
   for(const record of records)await tx.run('INSERT INTO flow_bulk_source_receipts(batch_id,record_id) VALUES(?,?)',[work.batch_id,record.id]);
   await tx.run(`UPDATE flow_bulk_sources SET page_offset=?,health=?,pages=pages+1,records=records+?,failures=0,
    next_at=NOW()+INTERVAL '1 second',last_success_at=NOW(),lease_token=NULL,lease_until=NULL WHERE batch_id=?`,
@@ -79,7 +78,7 @@ async function commit(work,page){
 }
 async function failed(work,err){
  const code=err.sourceCode||err.triggerCode||'unavailable';
- const known=new Set(['source_invalid','authorization_required','permissions_required','rate_limited','iterator_expired','unavailable','response_too_large','pagination_stalled','invalid_response','input_too_large','source_limit']);
+ const known=new Set(['source_invalid','authorization_required','permissions_required','rate_limited','iterator_expired','unavailable','response_too_large','pagination_stalled','invalid_response','input_too_large','source_limit','iteration_invalid']);
  const safe=known.has(code)?code:'unavailable';
  await db.transaction(async tx=>{
   const batch=await tx.get('SELECT * FROM flow_bulk_runs WHERE id=? FOR UPDATE',[work.batch_id]);

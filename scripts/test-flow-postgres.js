@@ -63,6 +63,7 @@ async function databaseChecks(){
  await require('./flow-postgres-mapping-checks')({db,flow,jobs});
  await require('./flow-postgres-bulk-checks')({db,flow,jobs});
  await require('./flow-postgres-bulk-source-checks')({db,flow,jobs});
+ await require('./flow-postgres-iteration-checks')({db,flow,jobs});
  await require('./flow-postgres-version-checks')({flow});
  await require('./flow-postgres-usage-checks')({db,flow});
  console.log('Real PostgreSQL: concurrent webhook deduplication, terminal redelivery, input cleanup, owner isolation, worker claiming, queue capacity, retry uniqueness and scheduler locking passed');

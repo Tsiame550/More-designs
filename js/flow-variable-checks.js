@@ -17,7 +17,7 @@
   http:['url','headers','body'],
   slack_message:['channel','message'],
   github_issue:['owner','repository','title','body'],
-  airtable_create:['base_id','table_id','fields'],
+  airtable_create:['base_id','table_id','fields','records'],
   notion_page:['parent_page_id','title','body']
  };
  function inspect(flow,input){
@@ -48,6 +48,7 @@
    const config=mappings?mappings.unmappedConfig(target):target.config||{};
    const refs=[];
    for(const name of fields[target.type]||[]){
+    if(target.type==='airtable_create'&&['fields','records'].includes(name)&&name!==(target.config?.write_mode==='batch'?'records':'fields'))continue;
     if(typeof config[name]!=='string')continue;
     expression.lastIndex=0;
     for(const match of config[name].matchAll(expression)){
