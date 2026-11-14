@@ -244,6 +244,17 @@ router.get('/:id/metrics',async(req,res)=>{
     return res.status(500).json({error:'Unable to load automation metrics'});
   }
 });
+// Owner-scoped bulk intake accepts explicitly paginated JSON; never arbitrary fetch URLs.
+for(const [suffix,operation] of [
+ ['/bulk',req=>require('../lib/flowBulk').create(req.user.id,req.params.id,req.body)],
+ ['/bulk/:batchId/pages',req=>require('../lib/flowBulk').append(req.user.id,req.params.id,req.params.batchId,req.body)],
+ ['/bulk/:batchId/control',req=>require('../lib/flowBulk').control(req.user.id,req.params.id,req.params.batchId,req.body?.action,req.body?.acknowledge)]
+])router.post('/:id'+suffix,async(req,res)=>{try{res.status(202).json(await operation(req));}catch(error){
+ const status=[400,404,409,410,429].includes(error.status)?error.status:500;
+ if(status===429)res.set('Retry-After','60');res.status(status).json({error:status===500?'Unable to update bulk run':error.message});
+}});
+router.get('/:id/bulk',async(req,res)=>{try{res.json(await require('../lib/flowBulk').list(req.user.id,req.params.id));}
+ catch(error){res.status(error.status===404?404:500).json({error:error.status===404?'Automation not found':'Unable to load bulk runs'});}});
 router.get('/:id/runs',async(req,res)=>{
   try {
     const owned=await db.get('SELECT id FROM flow_automations WHERE id=? AND user_id=?',[req.params.id,req.user.id]);

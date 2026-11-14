@@ -1142,3 +1142,10 @@ destinations preserve native value types. Preview is explicit; representative
 output examples stay in editor memory and are excluded from saved definitions.
 See [Visual field mapping](FLOW_FIELD_MAPPING.md) for setup, privacy, runtime
 limits and verification.
+
+## Durable bulk runs
+
+Use **Automate → Bulk runs** to submit JSON objects as separate executions of
+the saved workflow. Paged intake, item progress, pause/cancel, pinned definitions
+and reviewed continuation preserve successful items across recovery. See
+[Durable bulk runs](FLOW_BULK_PROCESSING.md) for limits and API details.

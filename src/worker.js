@@ -17,6 +17,7 @@ const { runHandler } = require('./jobs/handlers');
 const flowAutomations = require('./lib/flowAutomations');
 const apiCredentials = require('./lib/flowApiCredentials');
 const airtableTriggers = require('./lib/flowAirtableTriggers');
+const bulk=require('./lib/flowBulk');
 const workerHealth = require('./lib/flowWorkerHealth');
 const admission = require('./lib/flowAdmission');
 
@@ -91,6 +92,10 @@ async function main() {
   const rateCleanupTimer = setInterval(pruneRateBuckets, 10 * 60 * 1000);
   pruneRateBuckets();
 
+  let bulkPoll=null;
+  const pollBulk=()=>{if(_stopping||bulkPoll)return;bulkPoll=bulk.dispatchDue().catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
+  const bulkTimer=setInterval(pollBulk,1000);pollBulk();
+
   const scheduler = setInterval(() => {
     flowAutomations.dispatchDue().catch(err => console.error('[flow scheduler]', err.message));
   }, 15000);
@@ -117,13 +122,14 @@ async function main() {
     _stopping = true;
     clearInterval(loop);
     clearInterval(scheduler);
+    clearInterval(bulkTimer);
     clearInterval(triggerTimer);
     clearInterval(healthTimer);
     clearInterval(recoveryTimer);
     clearInterval(rateCleanupTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
-    while ((_active > 0||triggerPoll) && Date.now() < waitUntil) {
+    while ((_active > 0||triggerPoll||bulkPoll) && Date.now() < waitUntil) {
       await new Promise(/** Connect completion and rejection for the main promise. */ (r) => setTimeout(r, 200));
     }
     try { await workerHealth.markStopped(WORKER_ID); }

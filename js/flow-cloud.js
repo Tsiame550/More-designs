@@ -222,6 +222,7 @@
     }
     $('cloudToggle').disabled = !current || busy;
     $('cloudRun').disabled = !current || busy || hasUnpublishedChanges();
+    $('openFlowBulk').disabled=!current||busy;
     $('cloudRun').title = current && hasUnpublishedChanges() ? 'Save editor changes to cloud before running.' : '';
     $('cloudToggle').textContent = current && current.enabled ? 'Pause automation' : 'Enable automation';
     $('cloudSave').disabled = busy;
@@ -238,6 +239,7 @@
     $('webhookUrl').value = webhookUrl;
   }
   function reset(keepTrigger = false) {
+    if($('flowBulkDialog')?.open)$('flowBulkDialog').close();
     $('airtableTriggerHealth').textContent='Save to cloud, then enable to start watching.';
     contextVersion++;
     clearReadiness();
@@ -460,6 +462,7 @@
     return response.automations;
   }
   async function load(item) {
+    if($('flowBulkDialog')?.open)$('flowBulkDialog').close();
     if ($('flowVersionsDialog').open) $('flowVersionsDialog').close();
     contextVersion++;
     clearReadiness();
@@ -910,6 +913,76 @@
     await refresh(current.id);
     status(enabled ? 'Automation enabled. Worker must be running for execution.' : 'Automation paused.',
       enabled ? 'good' : '');
+  }));
+  // Bulk intake uses durable pages; examples and request bodies never enter browser storage.
+  const bulkDialog=document.createElement('dialog');bulkDialog.id='flowBulkDialog';
+  bulkDialog.style.cssText='width:min(850px,94vw);max-height:90vh;overflow:auto';
+  bulkDialog.setAttribute('aria-labelledby','flowBulkTitle');
+  bulkDialog.innerHTML='<h2 id="flowBulkTitle">Bulk runs</h2><p>Run the published workflow once for each JSON object. Each item can create real messages, records or pages. Items run sequentially. A failure pauses the batch; completed items are never replayed.</p>'+
+   '<label for="bulkDestination">Add items to</label><select id="bulkDestination"><option value="">New bulk run</option></select>'+
+   '<label for="bulkInput">JSON array · up to 100 items per page</label><textarea id="bulkInput" rows="6" style="width:100%" maxlength="262144" spellcheck="false"></textarea>'+
+   '<label for="bulkInterval">Minimum interval between item starts (seconds)</label><input id="bulkInterval" type="number" min="1" max="60" value="1">'+
+   '<label><input id="bulkSealed" type="checkbox" checked> This is the last page</label>'+
+   '<label><input id="bulkConfirm" type="checkbox"> I reviewed the published workflow and authorize real actions for these items.</label>'+
+   '<p id="bulkMessage" role="status"></p><button type="button" class="btn primary" id="bulkSubmit">Submit items</button> '+
+   '<button type="button" class="btn" id="bulkRefresh">Refresh progress</button> <button type="button" class="btn" id="bulkClose">Close</button><div id="bulkRows"></div>';
+  document.body.appendChild(bulkDialog);
+  let bulkContext=null,bulkRequest=null,bulkBusy=false;
+  function bulkAssert(){window.moreFlowAccount.assertCurrent();if(!bulkDialog.open||!bulkContext||current?.id!==bulkContext.id)throw Error('Workflow changed. Reopen bulk runs.');}
+  const bulkPath=()=>'/flow/'+encodeURIComponent(bulkContext.id)+'/bulk';
+  const bulkMessage=message=>{$('bulkMessage').textContent=message;};
+  async function bulkRefresh(){
+   bulkAssert();const context=bulkContext,data=await api(bulkPath());bulkAssert();if(context!==bulkContext)return;
+   const chooser=$('bulkDestination'),selected=chooser.value;chooser.replaceChildren(new Option('New bulk run',''));
+   $('bulkRows').replaceChildren();
+   for(const batch of data.batches||[]){
+    if(batch.status==='active'&&!batch.sealed)chooser.add(new Option(batch.id.slice(0,8)+' · awaiting pages',batch.id));
+    const section=document.createElement('section');section.style.cssText='border-top:1px solid #ddd;padding:12px 0';
+    const title=document.createElement('h3');title.textContent=batch.id.slice(0,8)+' · '+batch.status;
+    const detail=document.createElement('p');detail.textContent=Object.entries(batch.progress||{}).map(([state,count])=>count+' '+state).join(' · ')+(batch.sealed?' · Last page received':' · Accepting pages');section.append(title,detail);
+    if(['active','paused'].includes(batch.status))for(const [action,label] of [['pause','Pause'],['resume','Resume unstarted'],['skip_failed','Continue past failed items'],['cancel','Cancel remaining']]){
+     if(action==='pause'&&batch.status!=='active'||['resume','skip_failed'].includes(action)&&batch.status!=='paused')continue;
+     const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=label;
+     button.addEventListener('click',()=>bulkOperation(async()=>{
+      if(action==='skip_failed'&&!window.confirm('Failed items may already have created external effects. Continue only never-started items, leaving failed items unchanged?'))return;
+      if(action==='cancel'&&!window.confirm('Cancel unstarted items? An action already running may finish.'))return;
+      await api(bulkPath()+'/'+encodeURIComponent(batch.id)+'/control',{method:'POST',body:JSON.stringify({action,acknowledge:action==='skip_failed'})});
+      bulkAssert();bulkMessage('Bulk run updated. Running items may finish.');await bulkRefresh();
+     }));section.appendChild(button);
+    }
+    const items=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Per-item progress';items.append(summary);
+    const list=document.createElement('ol');for(const item of batch.items||[]){const li=document.createElement('li');li.textContent='Item '+(item.position+1)+': '+item.status+(item.failure_acknowledged?' · skipped after review':'')+(item.job_id?' · Run '+item.job_id:'');list.appendChild(li);}items.append(list);section.append(items);$('bulkRows').append(section);
+   }
+   if([...chooser.options].some(option=>option.value===selected))chooser.value=selected;
+  }
+  async function bulkOperation(operation){
+   if(bulkBusy)return;bulkBusy=true;$('bulkSubmit').disabled=true;
+   try{bulkAssert();await operation();}catch(error){bulkMessage(error.message);}finally{bulkBusy=false;$('bulkSubmit').disabled=false;}
+  }
+  $('openFlowBulk').addEventListener('click',()=>{
+   if(bulkBusy)return;bulkContext={id:current.id};bulkRequest=null;$('bulkInput').value='';$('bulkConfirm').checked=false;$('bulkRows').replaceChildren();bulkMessage('');bulkDialog.showModal();bulkOperation(bulkRefresh);
+  });
+  window.addEventListener('pagehide',()=>{bulkDialog.close();$('bulkInput').value='';bulkRequest=null;});
+  window.addEventListener('storage',event=>{if(event.key==='more_api_token'||event.key===null){bulkDialog.close();$('bulkInput').value='';bulkRequest=null;}});
+  $('bulkClose').addEventListener('click',()=>bulkDialog.close());
+  bulkDialog.addEventListener('close',()=>{$('bulkInput').value='';$('bulkConfirm').checked=false;bulkRequest=null;});
+  $('bulkRefresh').addEventListener('click',()=>bulkOperation(bulkRefresh));
+  $('bulkSubmit').addEventListener('click',()=>bulkOperation(async()=>{
+   if(!$('bulkConfirm').checked)throw Error('Review and authorize the real actions first.');
+   const destination=$('bulkDestination').value,items=JSON.parse($('bulkInput').value||'[]');
+   if(!Array.isArray(items))throw Error('Enter a JSON array of objects.');
+   if(!destination&&(hasUnpublishedChanges()||!editor.validateDefinition({cloud:true}).ready))throw Error('Publish changes and resolve workflow checks first.');
+   const generation=editor.getEditGeneration();
+   const ordered=value=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(ordered(current.definition))));bulkAssert();
+   if(generation!==editor.getEditGeneration())throw Error('Workflow changed. Review the items again.');
+   const fingerprint=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,'0')).join('');
+   const body={items,sealed:$('bulkSealed').checked,interval_ms:Number($('bulkInterval').value)*1000,definition_fingerprint:fingerprint};
+   const signature=JSON.stringify([bulkContext.id,destination,body]);
+   if(bulkRequest?.signature!==signature)bulkRequest={signature,key:crypto.randomUUID(),page:crypto.randomUUID()};
+   body.request_key=bulkRequest.key;body.page_key=bulkRequest.page;
+   const result=await api(bulkPath()+(destination?'/'+encodeURIComponent(destination)+'/pages':''),{method:'POST',body:JSON.stringify(body)});
+   bulkAssert();$('bulkInput').value='';$('bulkConfirm').checked=false;bulkRequest=null;bulkMessage('Items accepted: '+result.id+'. Refresh to check progress.');await bulkRefresh();
   }));
   $('cloudRun').addEventListener('click', () => withBusy(async () => {
     if (!current) throw Error('Save a workflow to cloud first.');

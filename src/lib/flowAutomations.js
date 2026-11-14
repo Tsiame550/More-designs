@@ -85,6 +85,7 @@ async function init() {
   await flowVersions.init();
   await usage.init();
   await admission.init();
+  await require('./flowBulk').init(db);
 }
 function validConfig(kind, minutes, rule) {
   if (!['manual','schedule','webhook','airtable'].includes(kind)) throw Error('Invalid trigger');
@@ -379,7 +380,7 @@ async function enqueueRun(row,input,tx=null,extra={}) {
   return admission.admit({
     automationId:row.id,kind:'manual',tx,
     operation:connection=>insertJob(connection,row,payload,
-      tx?'schedule':extra.retryOf?'retry':'manual')
+      extra.bulkRunId?'manual':tx?'schedule':extra.retryOf?'retry':'manual')
   });
 }
 async function enqueueEvent(row,input,eventKey,tx){
@@ -394,7 +395,7 @@ async function insertJob(tx,row,payload,source) {
   // that actually exists at admission, including for an explicit retry.
   const saved=await tx.get('SELECT definition FROM flow_automations WHERE id=? AND user_id=?',[row.id,row.user_id]);
   if(!saved)throw Error('Automation not found');
-  payload={...payload,definitionFingerprint:revision.fingerprint(saved.definition)};
+  payload={...payload,definitionFingerprint:payload.bulkRunId?(await tx.get('SELECT fingerprint FROM flow_bulk_runs WHERE id=? AND automation_id=? AND user_id=?',[payload.bulkRunId,row.id,row.user_id]))?.fingerprint:revision.fingerprint(saved.definition)};
   const id=uuid(), now=new Date().toISOString();
   await tx.run(`INSERT INTO jobs
     (id,type,status,user_id,file_id,payload,attempts,max_attempts,available_at_ms,created_at,updated_at)
@@ -463,6 +464,7 @@ async function retryFailed(automationId, userId, runId) {
   } catch (_) {
     return {status:422,error:'Original run input is not available'};
   }
+  if(payload?.bulkRunId)return {status:409,error:'Bulk items cannot be replayed automatically. Review external effects before submitting a new item.'};
   if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
     return {status:422,error:'Original run input is not available'};
   }
@@ -520,9 +522,12 @@ async function execute(job) {
   if(!row) throw Error('Automation not found');
   // Legacy jobs without a fingerprint cannot establish their approved version.
   // Stop before all actions; never silently substitute a newly saved definition.
-  if(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==revision.fingerprint(row.definition))
+  const pinned=job.payload.bulkRunId?await require('./flowBulk').definitionFor(job):null;
+  if(job.payload.bulkRunId&&!pinned)throw Error('Bulk execution reference is invalid');
+  const definition=pinned?.definition||row.definition;
+  if(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==(pinned?.fingerprint||revision.fingerprint(definition)))
     throw Error('Workflow definition changed before execution. Review and explicitly retry.');
-  const result=await engine.run(row.definition,input||{}, {
+  const result=await engine.run(definition,input||{}, {
     snapshots: false,
     httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{
       authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname),
