@@ -13,6 +13,7 @@ const savedComponent={id:'saved-log',name:'Reusable log',definition:{version:1,
  edges:[],entry:'message',exit:'message'}};
 let showCheckCredential=false,connectionChecks=0,slackChecks=0,destinationChecks=0,destinationLists=0,holdDestinationList=false,releaseDestinationList;
 let runs=0,toggles=0,saveRequests=0,holdSave=false,releaseSave,saveCaptured,rejectSave=false;
+let slackNeedsReconnect=false;
 
 /** Return JSON with a meaningful status rather than reaching a provider or production database. */
 function json(res,data,status=200){res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));}
@@ -25,7 +26,10 @@ const server=http.createServer(async(req,res)=>{
   if(url.pathname==='/flow/components')return json(res,{components:[savedComponent]});
   if(url.pathname==='/flow/components/saved-log')return json(res,{component:savedComponent});
   if(url.pathname==='/flow/slack/channels'&&req.method==='POST')return json(res,{items:[{id:'C12345678',kind:'slack_message',label:'#marketing',channel:'C12345678'}],nextCursor:null,message:'Choose a joined public channel.'});
-  if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{connected:owner==='user-a',team_name:'Synthetic workspace'});
+  if(url.pathname==='/flow/slack/connection'&&req.method==='GET')return json(res,{
+   connected:owner==='user-a'&&!slackNeedsReconnect,installed:owner==='user-a',
+   health:slackNeedsReconnect?'reconnect_required':'healthy',reconnect_required:slackNeedsReconnect,
+   automatic_refresh:true,scopes:['chat:write','channels:read'],team_name:'Synthetic workspace'});
   if(url.pathname==='/flow/slack/connection/check'&&req.method==='POST'){slackChecks++;return json(res,{ok:true,status:'accepted',message:'Slack connection accepted. Channel permissions need a workflow test.'});}
   if(url.pathname==='/flow/credentials/test-airtable/destinations'&&req.method==='POST'){
    let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assert.equal(request.kind,'airtable_create');
@@ -127,6 +131,21 @@ async function ready(page){await page.waitForFunction(()=>!!window.moreFlowEdito
   await page.locator('#flowUndo').click();
   assert.equal(await page.locator('#cloudRun').isDisabled(),false);
   assert.equal(runs,0);assert.equal(saveRequests,0);
+
+  // Stored connection failures remain visible even with Connections collapsed.
+  slackNeedsReconnect=true;
+  await page.locator('#menuConnect > summary').click();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.locator('#slackReconnectNotice').waitFor({state:'visible'});
+  assert.match(await page.locator('#slackReconnectMessage').textContent(),/Reconnect Slack/);
+  assert.equal(await page.evaluate(()=>moreFlowSlackConnected),false);
+  await page.locator('#slackReviewConnection').click();
+  assert.equal(await page.locator('#slackConnect').isVisible(),true);
+  assert.match(await page.locator('#slackConnectionDetails').textContent(),/refreshes automatically/);
+  assert.match(await page.locator('#slackConnectionDetails').textContent(),/chat:write/);
+  slackNeedsReconnect=false;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.locator('#slackReconnectNotice').waitFor({state:'hidden'});
 
   await page.locator('#flowName').fill('Local unpublished');await page.locator('#saveFlow').click();
   assert.equal(await page.evaluate(()=>moreFlowEditor.isDirty()),false,'local save may clear only local durability state');

@@ -18,7 +18,7 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
   await db.run('INSERT INTO sessions(id,user_id,jwt_jti,expires_at) VALUES(?,?,?,?)',
    [crypto.randomUUID(),owner,signed.jti,signed.expiresAt]);
  }
- const app=express();app.use(express.json({limit:'10mb'}));app.use('/flow/slack',require('../src/routes/flowSlack'));app.use('/flow',require('../src/routes/flow'));
+ const app=express();app.use(require('cookie-parser')());app.use(express.json({limit:'10mb'}));app.use('/flow/slack',require('../src/routes/flowSlack'));app.use('/flow',require('../src/routes/flow'));
  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
  const base='http://127.0.0.1:'+server.address().port;
  async function request(path,{owner='test-owner-a',method='GET',body,headers={}}={}){
@@ -57,7 +57,7 @@ module.exports=async function checks({db,flow,jobs,cappedId}){
   const slackOther=await request('/flow/slack/connection/check',{owner:'test-owner-b',method:'POST'});
   assert.equal(slackOther.status,200);assert.equal(slackOther.data.status,'not_connected');
   const slackOwn=await request('/flow/slack/connection');
-  assert.equal(slackOwn.data.connected,true);assert(!JSON.stringify(slackOwn.data).includes('token'));
+  assert.equal(slackOwn.data.connected,true);assert(!JSON.stringify(slackOwn.data).includes('token_ciphertext'));assert(!JSON.stringify(slackOwn.data).includes('xoxb-synthetic-not-used'));
   const definition={nodes:[{id:'t',type:'trigger',config:{}}],edges:[]};
   const created=await request('/flow',{method:'POST',body:{name:'HTTP webhook',definition,trigger_kind:'webhook'}});
   assert.equal(created.status,201);

@@ -4,6 +4,9 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
 const slack = require('../lib/flowSlack');
+const crypto=require('node:crypto');
+const COOKIE='__Secure-more-flow-slack-oauth';
+const cookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/flow/slack/callback'};
 
 const router = express.Router();
 
@@ -12,21 +15,30 @@ const router = express.Router();
  * Ownership is recovered from the validated, single-use OAuth state.
  */
 router.get('/callback', async (req, res) => {
-  if (req.query.error) return res.redirect('/flow.html?slack=denied');
+  res.set('Cache-Control','no-store');
+  const state=req.query.state,binding=req.cookies?.[COOKIE];
+  if(typeof state!=='string'||!/^[a-f0-9]{64}$/.test(state)||
+     typeof binding!=='string'||!/^[a-f0-9]{64}$/.test(binding)||
+     !crypto.timingSafeEqual(Buffer.from(state),Buffer.from(binding)))
+    return res.redirect('/flow.html?slack=failed');
+  res.clearCookie(COOKIE,cookieOptions);
   try {
+    if(req.query.error){await slack.cancel(state);return res.redirect('/flow.html?slack=denied');}
     await slack.finish({ code: req.query.code, state: req.query.state });
     return res.redirect('/flow.html?slack=connected');
   } catch (err) {
-    console.warn('[flow/slack] OAuth callback failed:', err.message);
+    console.warn('[flow/slack] OAuth callback failed');
     return res.redirect('/flow.html?slack=failed');
   }
 });
 
 router.use(requireAuth);
+router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
 
 router.post('/authorize', async (req, res) => {
   try {
     const url = await slack.begin(req.user.id);
+    res.cookie(COOKIE,new URL(url).searchParams.get('state'),{...cookieOptions,maxAge:10*60*1000});
     return res.json({ url });
   } catch (err) {
     return res.status(503).json({ error: err.message });

@@ -484,6 +484,10 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <div class="layout">
 <aside class="left">
 <div class="left-head"><strong>Workflow tools</strong><small>Build, automate and connect</small></div>
+<div id="slackReconnectNotice" class="automation-panel" role="alert" hidden>
+<strong>Slack needs attention</strong><p id="slackReconnectMessage"></p>
+<button class="btn" id="slackReviewConnection" type="button">Review connection</button>
+</div>
 <details class="left-menu primary-menu" id="menuBuild" open><summary>Build <span class="menu-hint">Steps & templates</span></summary><div class="menu-content"><div class="palette-search"><label for="nodeSearch">FIND A STEP</label><input id="nodeSearch" type="search" autocomplete="off" placeholder="Search nodes ( / )" aria-label="Search available workflow nodes"><div id="nodeSearchEmpty" hidden>No matching steps</div></div>
 <details class="left-submenu" open><summary>Core steps</summary><div class="palette-wrap"><h2>CORE</h2>
 <button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
@@ -604,10 +608,11 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 </details>
 </section>
 </details>
-<details class="left-submenu"><summary>Slack workspace</summary><section class="automation-panel" aria-label="Slack integration">
+<details class="left-submenu" id="slackConnectionMenu"><summary>Slack workspace</summary><section class="automation-panel" aria-label="Slack integration">
 <h3>Slack connection</h3>
 <p class="muted">Channel browsing shows public channels the bot has joined. Reconnect to allow browsing; private channel IDs can still be entered manually.</p>
 <div class="status" id="slackStatus" role="status">Checking workspace connection…</div>
+<p class="muted" id="slackConnectionDetails"></p>
 <div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button id="slackCheck" type="button" disabled style="border:0;background:none;padding:8px;color:inherit">Check access</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
 </section></details>
 </div></details>

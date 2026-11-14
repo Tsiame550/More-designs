@@ -22,8 +22,12 @@ const db = {
       values.set('state', { hash: params[0], userId: params[1] });
     } else if (sql.includes('INSERT INTO flow_slack_connections')) {
       values.set('connection', {
-        userId: params[0], teamId: params[1], teamName: params[2], token: params[3]
+        userId: params[0], teamId: params[1], teamName: params[2], token: params[3],
+        refresh:params[4],expires:params[5],scopes:params[6],health:'healthy'
       });
+    } else if(sql.includes('UPDATE flow_slack_connections SET connection_health')){
+      const connection=values.get('connection');
+      if(connection?.userId===params[2]&&connection.token===params[3]){connection.health=params[0];connection.error=params[1];}
     } else if (sql.includes('DELETE FROM flow_slack_connections')) {
       values.delete('connection');
     }
@@ -35,15 +39,17 @@ const db = {
       values.delete('state');
       return { user_id: state.userId };
     }
-    if (sql.includes('SELECT token_ciphertext')) {
+    if (sql.includes('SELECT * FROM flow_slack_connections')||sql.includes('SELECT token_ciphertext')) {
       const connection = values.get('connection');
       return connection && connection.userId === params[0]
-        ? { token_ciphertext: connection.token } : null;
+        ? { token_ciphertext: connection.token,refresh_token_ciphertext:connection.refresh,
+          token_expires_at:connection.expires,scopes:connection.scopes,connection_health:connection.health } : null;
     }
     if (sql.includes('SELECT team_id')) {
       const connection = values.get('connection');
       return connection && connection.userId === params[0]
-        ? { team_id: connection.teamId, team_name: connection.teamName } : null;
+        ? { team_id: connection.teamId, team_name: connection.teamName,connection_health:connection.health,
+          health_error_code:connection.error,scopes:connection.scopes,automatic_refresh:!!connection.refresh } : null;
     }
     return null;
   }
@@ -136,8 +142,6 @@ async function main() {
   assert.equal(noConnection.status,'not_connected');
   const blocked = await slack.checkAccess('user-one',{lookup:async()=>[{address:'127.0.0.1'}],fetch:()=>{throw Error('must not send');}});
   assert.equal(blocked.status,'blocked');
-  const rejected = await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response(JSON.stringify({ok:false,error:'invalid_auth'}))});
-  assert.equal(rejected.status,'unauthorized');assert(!JSON.stringify(rejected).includes('PRIVATE_ERROR'));
   for(const [body,expected] of [[{ok:false,error:'ratelimited'},'rate_limited'],[{ok:false,error:'PRIVATE_PROVIDER_DETAIL'},'unavailable'],[{ok:true},'invalid_response']]){
     const outcome=await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response(JSON.stringify(body))});
     assert.equal(outcome.status,expected);assert(!JSON.stringify(outcome).includes('PRIVATE_PROVIDER_DETAIL'));
@@ -153,6 +157,9 @@ async function main() {
   assert.match(missingScope.message,/Reconnect Slack/);
   assert.equal((await slack.listChannels('another-user',null,{fetch:()=>{throw Error('must not send');}})).items.length,0);
   await assert.rejects(slack.listChannels('user-one','https://bad.invalid'),/cursor/);
+  const rejected = await slack.checkAccess('user-one',{lookup:async()=>[{address:'8.8.8.8'}],fetch:async()=>new Response(JSON.stringify({ok:false,error:'invalid_auth'}))});
+  assert.equal(rejected.status,'unauthorized');assert(!JSON.stringify(rejected).includes('PRIVATE_ERROR'));
+  assert.equal((await slack.status('user-one')).reconnect_required,true);
   await slack.disconnect('user-one');
   assert.equal((await slack.status('user-one')).connected, false);
   console.log('MORE Flow Slack connector tests passed.');

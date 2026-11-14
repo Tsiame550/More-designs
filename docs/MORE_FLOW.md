@@ -61,15 +61,15 @@ behavior but do not replace a live deployment/database test.
 
 MORE Flow now supports a **Slack message** node through Slack OAuth v2. The
 user connects one Slack workspace per MORE account. The app requests only
-the bot `chat:write` permission. A workflow sends a message to a
+the bot `chat:write` and `channels:read` permissions. A workflow sends a message to a
 Slack channel/conversation ID using the server-side encrypted bot token.
 
 1. Create a Slack app in Slack's developer dashboard and enable OAuth.
-2. Add the bot OAuth scope `chat:write`.
+2. Add bot OAuth scopes `chat:write` and `channels:read`.
 3. Register exactly `https://YOUR_MORE_HOST/flow/slack/callback` as a
    redirect URL. Use the HTTPS origin that hosts MORE's API.
 4. Configure the API server and the background worker with the same
-   `JWT_SECRET` and `DATABASE_URL`. Add these to the API server:
+   `JWT_SECRET` and `DATABASE_URL`. Add these to both API server and workers:
 
 ```env
 MORE_SLACK_CLIENT_ID=YOUR_SLACK_CLIENT_ID
@@ -88,11 +88,14 @@ module, not stored in localStorage or in workflow definitions. OAuth state
 expires after ten minutes and is single-use. Disconnect removes the token
 from MORE. You can also revoke the app in Slack workspace settings.
 
-**Limitations:** This initial connector supports one workspace per MORE
-account and sending text messages only. It does not browse channels,
-support token rotation, or automatically reauthorize revoked tokens.
-It has not been live-tested against a deployed Slack workspace here.
-Do not claim working production OAuth until end-to-end tests pass.
+Token rotation, durable connection health, public member-channel browsing,
+and reconnect notices are implemented. See [Slack connection lifecycle](FLOW_SLACK_LIFECYCLE.md)
+for setup, refresh behavior, failure handling and verification.
+
+**Limitations:** One workspace per MORE account and text messages only.
+Revoked access requires the user's approval through OAuth again. The
+implementation is covered by synthetic provider and real PostgreSQL tests;
+live authorization still requires configuring and testing your own Slack app.
 
 ```bash
 npm run test:flow

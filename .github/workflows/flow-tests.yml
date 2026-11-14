@@ -12,6 +12,7 @@ on:
       - 'src/routes/flow*'
       - 'scripts/test-flow-*'
       - 'scripts/flow-postgres-http-checks.js'
+      - 'scripts/flow-postgres-slack-checks.js'
       - 'scripts/flow-postgres-worker-checks.js'
       - 'scripts/flow-postgres-crash-checks.js'
       - 'scripts/flow-postgres-revision-checks.js'
