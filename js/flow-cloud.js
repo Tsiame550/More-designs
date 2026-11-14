@@ -107,7 +107,7 @@
       const id=await selectedComponentId();
       if(!confirm('Delete this saved component? Existing workflows will not change.'))return;
       await api('/flow/components/'+encodeURIComponent(id),{method:'DELETE'});
-      await refreshComponents();componentMessage('Saved component deleted.');
+      await refreshComponents();$('componentPicker').value='';componentMessage('Saved component deleted.');
     }catch(error){componentMessage(error.message,true);}
     finally{button.disabled=false;}
   });
@@ -143,6 +143,7 @@
       window.MoreFlowEngine.validate(result.flow);
       if(!confirm('Append '+response.component.name+' to this local draft? Review connections and settings before publishing.'))return;
       editor.loadDefinition(result.flow);
+      showComponentSteps();
       componentMessage('Component inserted into draft. Review and save locally before publishing.');
     }catch(error){componentMessage(error.message,true);}
     finally{button.disabled=false;}
