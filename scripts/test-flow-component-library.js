@@ -17,6 +17,7 @@ const fake={
  },
  async get(sql,args){
   assert.match(sql,/user_id=\?/);
+  if(sql.startsWith('SELECT COUNT('))return {total:[...rows.values()].filter(r=>r.user_id===args[0]).length};
   if(sql.startsWith('SELECT')){
    const row=rows.get(args[1]);
    return row&&row.user_id===args[0]?{...row}:null;
