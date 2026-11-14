@@ -522,12 +522,12 @@ input[type=file]{display:none}
 <div class="actions"><button class="btn" type="button" id="componentRefresh">Refresh library</button></div>
 <label for="componentName">Component name</label>
 <input id="componentName" maxlength="100" placeholder="e.g. Customer notification">
-<label for="componentNodes">Step IDs to save (comma-separated, no trigger)</label>
-<input id="componentNodes" placeholder="e.g. set_1, log_1">
+<div class="actions"><button class="btn" type="button" id="componentSelectRefresh">Choose steps from canvas</button></div>
+<div id="componentStepChoices" role="group" aria-label="Steps to save" style="max-height:180px;overflow:auto;margin:6px 0"></div>
 <button class="btn" type="button" id="componentSave">Save selected steps</button>
 <label for="componentPicker">Saved components</label>
 <select id="componentPicker"><option value="">Select a saved component</option></select>
-<div class="actions"><button class="btn" type="button" id="componentInsert">Insert into draft</button></div>
+<div class="actions"><button class="btn" type="button" id="componentInsert">Insert into draft</button><button class="btn" type="button" id="componentRename">Rename</button><button class="btn" type="button" id="componentDelete">Delete</button></div>
 <p id="componentStatus" role="status" class="status">Components are private to your account. Insertion does not publish or run a workflow.</p>
 </section>
 <div id="webhookOptions" hidden>
