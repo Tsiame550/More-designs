@@ -439,6 +439,22 @@ aside.left .primary-menu .palette-search{padding:8px 15px 11px}
 aside.left .primary-menu .integration-entry{margin-top:7px}
 aside.left .primary-menu .automation-panel{padding:7px 14px 14px}
 aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
+
+/* Keep sidebar controls usable at narrow viewport sizes. */
+@media(max-width:760px){
+ .layout{grid-template-columns:190px minmax(300px,1fr)}
+ aside.left .left-head{display:block;padding:14px 12px 9px}
+ aside.left .left-menu>summary{justify-content:flex-start;padding:12px;font-size:11.5px}
+ aside.left .left-menu>summary:before{font-size:17px}
+ aside.left .menu-hint{display:block;font-size:9px}
+ aside.left .palette strong,aside.left .palette small{display:block}
+ aside.left .palette{justify-content:flex-start;padding:8px}
+ aside.left .palette-search label{display:block}
+ aside.left .palette-search input{font-size:11px;padding:8px}
+ aside.left .palette-wrap{padding:6px 4px}
+ aside.left h2{display:block}
+ aside.left .helper{display:block;margin:12px}
+}
 </style>
 </head>
 <body>
@@ -1299,6 +1315,13 @@ $('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListen
 
 function searchNodes(value) {
   const query=String(value||'').trim().toLowerCase();
+  if(query){
+    const build=$('menuBuild');
+    if(build)build.open=true;
+    document.querySelectorAll('#menuBuild .left-submenu').forEach(group=>{
+      if(group.querySelector('.palette[data-add]'))group.open=true;
+    });
+  }
   let count=0;
   document.querySelectorAll('.palette[data-add]').forEach(button=>{
     const content=(button.textContent+' '+button.dataset.add).toLowerCase();
@@ -1312,7 +1335,7 @@ $('nodeSearch').addEventListener('input',e=>searchNodes(e.target.value));
 document.addEventListener('keydown',e=>{
   const editable=e.target.closest?.('input,textarea,select,[contenteditable="true"]');
   if(e.key==='/'&&!editable&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-    e.preventDefault();$('nodeSearch').focus();$('nodeSearch').select();return;
+    e.preventDefault();$('menuBuild').open=true;$('nodeSearch').focus();$('nodeSearch').select();return;
   }
   if(e.key==='Escape'&&document.activeElement===$('nodeSearch')){
     $('nodeSearch').value='';searchNodes('');$('nodeSearch').blur();return;
