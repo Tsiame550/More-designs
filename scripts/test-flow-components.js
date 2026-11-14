@@ -22,6 +22,13 @@ async function main(){
  const result=await engine.run(inserted.flow,{customer:'Alex'});
  assert.equal(result.status,'success');
  assert.deepEqual(result.logs,['Hi Alex']);
+ const reserved=extract({nodes:[
+  {id:'start',type:'trigger',config:{}},
+  {id:'component_start',type:'log',config:{message:'reserved'}}],
+  edges:[{from:'start',to:'component_start'}]},['component_start']);
+ const reservedResult=insert(target,reserved,'part');
+ assert.equal(reservedResult.entry,'part_component_start');
+ assert.equal(reservedResult.flow.nodes.length,2);
  assert.throws(()=>insert(target,component,'saved!'),/prefix/);
  assert.throws(()=>insert(inserted.flow,component,'saved'),/collision/);
  assert.throws(()=>extract(flow,['start','first']),/Trigger/);
