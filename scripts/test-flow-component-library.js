@@ -63,6 +63,14 @@ async function main(){
  }}),/credentials/);
  assert.equal(await library.remove('alice',created.id),true);
  assert.equal(await library.get('alice',created.id),null);
+ // Quota is owner-scoped; other accounts can still save components.
+ for(let i=rows.size;i<100;i++)rows.set('quota-'+i,{
+  id:'quota-'+i,user_id:'alice',name:'Fixture',definition:component
+ });
+ await assert.rejects(()=>library.create('alice',{name:'Over limit',component}),/limit reached/);
+ const other=await library.create('bob',{name:'Other account',component});
+ assert.equal(other.name,'Other account');
+
  console.log('MORE Flow component library owner-isolation checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{
