@@ -67,6 +67,8 @@ async function httpAction(node, data, interpolate, deps = {}) {
       throw Error('Authenticated API requests require cloud execution');
     headers.authorization=await deps.authorizationFor(cfg.credential_id,endpoint.hostname);
   }
+  if(cfg.idempotency_mode!==undefined&&!['off','key'].includes(cfg.idempotency_mode))throw Error('Choose a supported HTTP idempotency mode');
+  if(cfg.idempotency_mode==='key'){if(typeof deps.idempotencyKey!=='string'||!/^mflow_[a-f0-9]{64}$/.test(deps.idempotencyKey))throw Error('Idempotency keys require checkpoint-enabled cloud execution');headers['idempotency-key']=deps.idempotencyKey;}
   let body;
   if(method!=='GET'){
     const bodyText=interpolate(cfg.body || '{}',data);

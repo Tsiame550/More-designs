@@ -31,8 +31,9 @@ async function save(job,definition,node,continuation){
     CASE WHEN ?::integer IS NULL THEN NULL ELSE NOW()+(? * INTERVAL '1 second') END,?)`,
    [id,job.id,job.payload.automationId,job.user_id,node.id,settings.kind,settings.prompt,fingerprint,ciphertext,job.attempts,settings.seconds,settings.seconds,settings.reminder,settings.reminder,settings.reminder,JSON.stringify(settings.fields)]);
   const trace=safe.safeRunResult({status:'waiting',events:continuation.events.slice(0,-1).concat({nodeId:node.id,type:node.type,status:'running'})});
-  await tx.run(`UPDATE jobs SET status='waiting',payload=((payload::jsonb-'input')||jsonb_build_object('continuation',true))::text,
+  await tx.run(`UPDATE jobs SET status='waiting',payload=((payload::jsonb-'input'-'recovery')||jsonb_build_object('continuation',true))::text,
    result=?,locked_by=NULL,locked_at_ms=NULL,updated_at=? WHERE id=?`,[JSON.stringify(trace),new Date().toISOString(),job.id]);
+  await tx.run("UPDATE flow_run_checkpoints SET phase='suspended',checkpoint_ciphertext=NULL,version=version+1,updated_at=NOW() WHERE job_id=?",[job.id]);
   return {id};
  });
 }
@@ -47,6 +48,7 @@ async function load(job){
   if(new Date(row.expires_at)<=new Date())throw Error('Continuation expired before execution');
   const saved=JSON.parse(box.decrypt(row.checkpoint_ciphertext));
   if(saved.job_id!==job.id||saved.user_id!==job.user_id||saved.automation_id!==job.payload.automationId||saved.fingerprint!==row.fingerprint||revision.fingerprint(saved.definition)!==row.fingerprint)throw Error('Continuation binding is invalid');
+  await require('./flowRecovery').install(tx,job,saved.definition,saved.continuation);
   await tx.run('UPDATE flow_pauses SET checkpoint_ciphertext=NULL WHERE id=?',[row.id]);
   return saved;
  });

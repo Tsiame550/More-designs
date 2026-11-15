@@ -94,7 +94,7 @@ async function main() {
   pruneRateBuckets();
 
   let bulkPoll=null,pausePoll=null;
-  const pollPauses=()=>{if(_stopping||pausePoll)return;pausePoll=require('./lib/flowPauses').tick().catch(()=>console.error('[flow pauses] Timer check failed; continuations retained')).finally(()=>{pausePoll=null;});};
+  const pollPauses=()=>{if(_stopping||pausePoll)return;pausePoll=require('./lib/flowPauses').tick().then(()=>require('./lib/flowRecovery').cleanup()).catch(()=>console.error('[flow pauses] Timer check failed; continuations retained')).finally(()=>{pausePoll=null;});};
   const pauseTimer=setInterval(pollPauses,1000);pollPauses();
   const pollBulk=()=>{if(_stopping||bulkPoll||pausePoll)return;bulkPoll=require('./lib/flowBulkSources').pollDue().then(()=>bulk.dispatchDue()).catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
   const bulkTimer=setInterval(pollBulk,1000);pollBulk();

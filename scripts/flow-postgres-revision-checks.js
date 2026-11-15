@@ -19,7 +19,9 @@ module.exports=async function checks({db,flow,jobs}){
  const retry=await flow.retryFailed(id,'test-owner-a',job.id);assert.equal(retry.status,202);
  const retried=await jobs.getJob(retry.job_id);
  assert.notEqual(retried.payload.definitionFingerprint,job.payload.definitionFingerprint);
- const result=await flow.execute(retried);
+ await db.run("UPDATE jobs SET status='running',attempts=1 WHERE id=?",[retried.id]);
+ const result=await flow.execute(await jobs.getJob(retried.id));
+ await jobs.complete(retried.id,result);
  assert(result.fields.some(field=>field.field==='replacement'));
  assert(!result.fields.some(field=>field.field==='original'));
  // Historical pending jobs have no trustworthy revision; stop them before actions too.

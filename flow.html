@@ -1261,6 +1261,7 @@ if(n.type==='set')html+=field('Output field name','key',n.config.key||'')+field(
 if(n.type==='condition')html+=field('Input field','field',n.config.field||'')+field('Operator','operator',n.config.operator||'equals','select',['equals','not_equals','contains','exists','not_exists','greater','less'])+field('Compare with','value',n.config.value||'');
 if(n.type==='log')html+=field('Message','message',n.config.message||'','textarea');
 if(n.type==='http')html+=
+  field('Idempotency header (only for APIs that support it)','idempotency_mode',n.config.idempotency_mode||'off','select',['off','key'])+
   field('HTTP method','method',n.config.method||'POST','select',['GET','POST','PUT','PATCH'])+
   field('API connection','credential_id',n.config.credential_id||'','credentials')+
   field('Approved HTTPS URL','url',n.config.url||'')+

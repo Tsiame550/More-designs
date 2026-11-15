@@ -74,11 +74,15 @@ module.exports=async function crashChecks({db,request}){
   assert(!JSON.stringify(history.data).includes('PRIVATE_CRASH_INPUT'));
   assert(history.data.runs.some(run=>run.id===jobId&&run.error==='Worker execution interrupted'));
   const retry=await request('/flow/'+id+'/runs/'+jobId+'/retry',{method:'POST',body:{}});
-  assert.equal(retry.status,202);assert.notEqual(retry.data.job_id,jobId);
-  await waitStatus(retry.data.job_id,'succeeded',replacement);
-  assert.equal((await db.get('SELECT status FROM jobs WHERE id=?',[jobId])).status,'failed');
+  assert.equal(retry.status,409,'Whole-run replay must not repeat checkpointed actions');
+  const checkpoint=await request('/flow/'+id+'/runs/'+jobId+'/recovery');assert.equal(checkpoint.status,200);assert.equal(checkpoint.data.phase,'completed');
+  const decision={action:'finalize',expected_version:checkpoint.data.version,request_id:require('crypto').randomUUID()};
+  const finalize=await request('/flow/'+id+'/runs/'+jobId+'/recovery',{method:'POST',body:decision});assert.equal(finalize.status,202);assert.equal(finalize.data.job_id,jobId);
+  await waitStatus(jobId,'succeeded',replacement);assert.equal((await db.get('SELECT attempts FROM jobs WHERE id=?',[jobId])).attempts,2);
+  const duplicate=await request('/flow/'+id+'/runs/'+jobId+'/recovery',{method:'POST',body:decision});assert.equal(duplicate.status,202);assert.equal(duplicate.data.duplicate,true);
+  count=await db.get("SELECT COUNT(*)::int AS count FROM jobs WHERE payload::jsonb->>'automationId'=?",[id]);assert.equal(count.count,1);
   assert(workers.every(record=>!record.output.includes('PRIVATE_CRASH_INPUT')));
-  console.log('Real worker crash: SIGKILL, stale orphan failure without replay, safe history, deduplicated redelivery and explicit retry passed');
+  console.log('Real worker crash: SIGKILL, stale orphan failure without replay, safe history, deduplicated redelivery and explicit checkpoint finalization without replay passed');
  }finally{
   for(const {child} of workers)if(child.exitCode===null&&child.signalCode===null){const exited=new Promise(resolve=>child.once('exit',resolve));child.kill('SIGKILL');await exited;}
   fs.rmSync(cwd,{recursive:true,force:true});

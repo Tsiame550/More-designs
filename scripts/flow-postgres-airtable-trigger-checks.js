@@ -71,7 +71,7 @@ module.exports=async function checks({db,flow,jobs}){
   const firstJob=(await queued(id))[0],input=payload(firstJob).input;
   assert.equal(input.airtable.fields[field],'PRIVATE_RECORD_VALUE_1');assert.equal(input.airtable.fields[ignored],undefined);
   await db.run("UPDATE jobs SET status='running',attempts=1 WHERE id=?",[firstJob.id]);
-  const result=await flow.execute({...firstJob,payload:payload(firstJob)});
+  const result=await flow.execute(await jobs.getJob(firstJob.id));
   assert(!JSON.stringify(result).includes('PRIVATE_RECORD_VALUE'));
   await jobs.complete(firstJob.id,result);
   assert.equal('input' in payload(await db.get('SELECT payload FROM jobs WHERE id=?',[firstJob.id])),false);

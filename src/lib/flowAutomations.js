@@ -88,6 +88,7 @@ async function init() {
   await require('./flowBulk').init(db);
   await require('./flowPauses').init(db);
   await require('./flowOperations').init(db);
+  await require('./flowRecovery').init(db);
 }
 function validConfig(kind, minutes, rule) {
   if (!['manual','schedule','webhook','airtable'].includes(kind)) throw Error('Invalid trigger');
@@ -466,6 +467,7 @@ async function retryFailed(automationId, userId, runId) {
   } catch (_) {
     return {status:422,error:'Original run input is not available'};
   }
+  if(payload?.recoverable)return {status:409,error:'Use controlled checkpoint recovery to preserve completed actions.'};
   if(payload?.continuation)return {status:409,error:'This execution has a durable continuation. Review completed effects before creating a new run.'};
   if(payload?.bulkRunId)return {status:409,error:'Bulk items cannot be replayed automatically. Review external effects before submitting a new item.'};
   if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
@@ -527,15 +529,20 @@ async function execute(job) {
   // Stop before all actions; never silently substitute a newly saved definition.
   const pinned=job.payload.bulkRunId?await require('./flowBulk').definitionFor(job):null;
   if(job.payload.bulkRunId&&!pinned)throw Error('Bulk execution reference is invalid');
-  const resumed=job.payload.continuation?await require('./flowPauses').load(job):null;
-  const definition=resumed?.definition||pinned?.definition||row.definition;
-  if(!resumed&&(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==(pinned?.fingerprint||revision.fingerprint(definition))))
+  const recovery=require('./flowRecovery');
+  const recovered=job.payload.recovery?await recovery.load(job):null;
+  if(recovered?.finished)return recovered.result;
+  const resumed=!recovered&&job.payload.continuation?await require('./flowPauses').load(job):null;
+  const definition=recovered?.definition||resumed?.definition||pinned?.definition||row.definition;
+  if(!resumed&&!recovered&&(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==(pinned?.fingerprint||revision.fingerprint(definition))))
     throw Error('Workflow definition changed before execution. Review and explicitly retry.');
   const result=await engine.run(definition,input||{}, {
     snapshots: false,
-    continuation:resumed?.continuation,
+    continuation:recovered?.continuation||resumed?.continuation,
+    checkpoint:(phase,node,state)=>recovery.boundary(job,definition,phase,node,state),
     suspend:(node,continuation)=>require('./flowPauses').save(job,definition,node,continuation),
     httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{
+      idempotencyKey:recovery.requestKey(job.id,node.id),
       authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname),
       authorizationOutcome:(id,_hostname,authorization,status)=>apiCredentials.recordAccessOutcome(row.user_id,id,authorization,status)
     }),

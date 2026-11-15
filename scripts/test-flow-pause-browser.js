@@ -41,9 +41,9 @@ const server=http.createServer(async(req,res)=>{
   await page.getByRole('button',{name:'Review configured details',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pausesRows').textContent.includes('PRIVATE_REVIEW_VALUE'));
   await page.getByRole('button',{name:'Hide review details',exact:true}).click();assert(!(await page.locator('#pausesRows').textContent()).includes('PRIVATE_REVIEW_VALUE'));
   page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'Approve and resume',exact:true}).click();assert.equal(actions.length,0);
-  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Approve and resume',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pausesMessage').textContent.includes('approved'));assert.deepEqual(actions,['approve']);
+  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Approve and resume',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pausesMessage').textContent.includes('approved'));await page.waitForFunction(()=>!document.querySelector('#pausesRefresh').disabled);assert.deepEqual(actions,['approve']);
   assert.equal(await page.getByRole('button',{name:'Approve and resume',exact:true}).count(),0);
-  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Cancel remaining',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pausesMessage').textContent.includes('cancelled'));assert.deepEqual(actions,['approve','cancel']);
+  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Cancel remaining',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#pausesMessage').textContent.includes('cancelled'));await page.waitForFunction(()=>!document.querySelector('#pausesRefresh').disabled);assert.deepEqual(actions,['approve','cancel']);
   assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('PRIVATE')||JSON.stringify(sessionStorage).includes('PRIVATE')),false);
   await page.locator('#pausesClose').click();await page.locator('#openFlowPauses').click();await page.locator('#pausesRefresh').waitFor({state:'visible'});
   // Selecting a replacement cloud workflow cannot leave an old decision dialog open.

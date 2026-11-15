@@ -50,7 +50,7 @@ const server=http.createServer(async(req,res)=>{
   await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('authorize'));assert.equal(requests.length,0);
   await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('lost response'));
   assert.equal(requests.length,1);const original=JSON.parse(JSON.stringify(requests[0]));
-  await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));assert.equal(requests.length,2);assert.deepEqual(requests[1],original);
+  await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));await page.waitForFunction(()=>!document.querySelector('#bulkSubmit').disabled);assert.equal(requests.length,2);assert.deepEqual(requests[1],original);
   assert.equal(await page.locator('#bulkInput').inputValue(),'');assert.equal(await page.locator('#bulkConfirm').isChecked(),false);
   assert((await page.locator('#bulkRows').textContent()).includes('2 pending'));assert.equal(await page.locator('#bulkRows img').count(),0);
   assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('PRIVATE_BULK')||JSON.stringify(sessionStorage).includes('PRIVATE_BULK')),false);
@@ -70,7 +70,7 @@ const server=http.createServer(async(req,res)=>{
   await page.locator('#bulkSourceLoadFields').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Field names loaded'));
   await page.locator('#bulkSourceFieldChoices input').check();assert.equal(await page.locator('#bulkSourceFieldIds').inputValue(),'fld1234567890ABCD');
   assert.equal(await page.locator('#bulkInput').isDisabled(),true);await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();
-  await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));
+  await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));await page.waitForFunction(()=>!document.querySelector('#bulkSubmit').disabled);
   const imported=requests.filter(body=>body.source).at(-1);assert.deepEqual(imported.source,{provider:'airtable',credential_id:'source-connection',base_id:'app1234567890ABCD',table_id:'tbl1234567890ABCD',field_ids:['fld1234567890ABCD']});assert.deepEqual(imported.items,[]);assert.equal(imported.sealed,false);
   assert((await page.locator('#bulkRows').textContent()).includes('Waiting for Airtable rate limit'));
   assert.equal(await page.locator('#bulkDestination option').count(),1,'Provider imports cannot receive manual pages');
@@ -80,7 +80,7 @@ const server=http.createServer(async(req,res)=>{
   await page.locator('#bulkIterationPaths').evaluate(el=>{el.closest('details').open=true;});await page.locator('#bulkIterationPaths').fill('[["orders"],["lines"]]');await page.locator('#bulkIterationGroup').fill('2');
   await page.locator('#bulkIterationPreview').click();assert.match(await page.locator('#bulkIterationSummary').textContent(),/1 roots · 3 leaves · 2 jobs · 1 empty/);assert(!(await page.locator('#bulkIterationSummary').textContent()).includes('PRIVATE'));
   await page.locator('#bulkIterationPaths').fill('[["missing"]]');await page.locator('#bulkIterationPreview').click();assert.match(await page.locator('#bulkIterationSummary').textContent(),/path is missing/);
-  await page.locator('#bulkIterationPaths').fill('[["orders"],["lines"]]');await page.locator('#bulkSealed').uncheck();await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));
+  await page.locator('#bulkIterationPaths').fill('[["orders"],["lines"]]');await page.locator('#bulkSealed').uncheck();await page.locator('#bulkConfirm').check();await page.locator('#bulkSubmit').click();await page.waitForFunction(()=>document.querySelector('#bulkMessage').textContent.includes('Items accepted'));await page.waitForFunction(()=>!document.querySelector('#bulkSubmit').disabled);
   const loopRequest=requests.filter(body=>body.iteration).at(-1);assert.deepEqual(loopRequest.iteration,{paths:[['orders'],['lines']],group_size:2});
   assert((await page.locator('#bulkRows').textContent()).includes('3 leaves'));assert((await page.locator('#bulkRows').textContent()).includes('1 › 1 › 2'));assert(!(await page.locator('#bulkRows').textContent()).includes('PRIVATE_LOOP_ROOT'));
   await page.locator('#bulkDestination').selectOption('batch-one');assert.equal(await page.locator('#bulkIterationPaths').isDisabled(),true);assert.equal(await page.locator('#bulkIterationGroup').isDisabled(),true);

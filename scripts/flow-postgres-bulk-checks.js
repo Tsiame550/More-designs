@@ -31,7 +31,7 @@ module.exports=async({db,flow,jobs})=>{
  assert.equal((await db.get('SELECT input FROM flow_bulk_items WHERE batch_id=? AND position=0',[first.id])).input,null);
  await due();await bulk.dispatchDue();assert.equal((await bulk.list(row.user_id,row.id)).batches[0].progress.queued,1,'No second item while an earlier item is queued');
  await db.run("UPDATE jobs SET status='running',attempts=1 WHERE id=?",[firstJob.id]);
- const result=await flow.execute(firstJob);assert.equal(result.status,'success');await jobs.complete(firstJob.id,result);
+ const result=await flow.execute(await jobs.getJob(firstJob.id));assert.equal(result.status,'success');await jobs.complete(firstJob.id,result);
  assert.equal((await jobs.getJob(firstJob.id)).payload.input,undefined);
  await due();await bulk.dispatchDue();batch=(await bulk.list(row.user_id,row.id)).batches[0];assert.equal(batch.progress.succeeded,1);assert.equal(batch.progress.queued,1);
  const failedId=batch.items[1].job_id;

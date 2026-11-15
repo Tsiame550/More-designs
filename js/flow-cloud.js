@@ -944,7 +944,7 @@
    else if(['connections','slack'].includes(incident.recovery)){$('menuConnect').open=true;$('menuConnect').scrollIntoView({block:'start'});status('Review the saved connection and permissions, then refresh the operations inbox.');}
    else if(incident.recovery==='trigger'){$('menuManage').open=true;$('airtableTriggerHealth').scrollIntoView({block:'center'});await refreshHealth();}
    else if(incident.recovery==='health'){$('menuManage').open=true;await refreshHealth();$('workerState').scrollIntoView({block:'center'});}
-   else{selectedRunId=incident.source_id;await openOperationsDashboard();if(exactRun){if(!cachedRuns.some(run=>run.id===exactRun.id))cachedRuns.push(exactRun);$('historyStatusFilter').value='all';showDetails(exactRun);renderHistory();}}
+   else{selectedRunId=incident.source_id;await openOperationsDashboard();if(exactRun){if(!cachedRuns.some(run=>run.id===exactRun.id))cachedRuns.push(exactRun);$('historyStatusFilter').value='all';showDetails(exactRun);renderHistory();if(incident.source_attempt&&exactRun.attempts&&incident.source_attempt!==exactRun.attempts)$('historyDetail').append(node('p','trace-note','This incident records attempt '+incident.source_attempt+'. Showing current run state from attempt '+exactRun.attempts+'.'));}}
   }
   async function loadInbox(append=false){
    const generation=inboxGeneration;inboxAssert(generation);const query=new URLSearchParams({state:$('inboxState').value,kind:$('inboxKind').value,severity:$('inboxSeverity').value,automation_id:$('inboxWorkflow').value,limit:'25'});if(append&&inboxCursor)query.set('cursor',inboxCursor);
@@ -955,7 +955,7 @@
     const section=document.createElement('section');section.style.cssText='border-top:1px solid #ddd;padding:14px 0';section.dataset.incidentId=incident.id;
     const heading=document.createElement('h3');heading.textContent=incident.title+(incident.connection_name?' · '+incident.connection_name:'')+' · '+incident.severity+' · '+incident.state;
     const detail=document.createElement('p');detail.textContent=incident.detail;
-    const cause=document.createElement('p');cause.textContent='Cause: '+incident.cause+' · First seen '+new Date(incident.created_at).toLocaleString();section.append(heading,detail,cause);
+    const cause=document.createElement('p');cause.textContent='Cause: '+incident.cause+(incident.source_attempt?' · Recorded attempt '+incident.source_attempt:'')+' · First seen '+new Date(incident.created_at).toLocaleString();section.append(heading,detail,cause);
     const affected=document.createElement('p');affected.textContent='Affected workflows: '+(incident.workflows||[]).map(item=>item.name||'Deleted workflow').join(', ')+(incident.affected_count>(incident.workflows||[]).length?' · '+incident.affected_count+' total':'');section.append(affected);
     for(const workflow of incident.workflows||[])if(workflow.name){const recover=document.createElement('button');recover.type='button';recover.className='btn';recover.textContent='Review '+workflow.name;recover.addEventListener('click',()=>inboxOperation(()=>recoverIncident(incident,workflow.automation_id)));section.append(recover);}
     for(const [action,label] of incident.state==='resolved'?(incident.live?[]:[['reopen','Reopen']]):[['acknowledge','Acknowledge'],['resolve',incident.live?'Verify recovery':'Resolve after review']]){
@@ -1436,6 +1436,39 @@
         });
         target.appendChild(inspect);
       }
+      const recoveryPanel=node('section','checkpoint-recovery'),recoveryLoad=node('button','btn','Checkpoint recovery');
+      recoveryLoad.type='button';recoveryLoad.dataset.runRecovery=run.id;
+      const recoveryBody=node('div');recoveryPanel.append(recoveryLoad,recoveryBody);target.append(recoveryPanel);
+      recoveryLoad.addEventListener('click',async()=>{
+       const workflowId=current?.id;if(!workflowId)return;recoveryLoad.disabled=true;
+       const valid=()=>{window.moreFlowAccount.assertCurrent();if(!$('runHistoryDialog').open||current?.id!==workflowId||selectedRunId!==run.id||!recoveryPanel.isConnected)throw Error('Execution selection changed. Reopen its recovery details.');};
+       try{
+        const data=await api('/flow/'+encodeURIComponent(workflowId)+'/runs/'+encodeURIComponent(run.id)+'/recovery');valid();recoveryBody.replaceChildren();
+        if(!data.available){recoveryBody.textContent=data.reason||'No durable checkpoint is available. Review the legacy retry guidance.';return;}
+        retry.disabled=true;recoveryBody.append(node('p','', 'Saved version '+String(data.fingerprint).slice(0,8)+' · '+data.phase+' · Next step '+(data.node_id||'complete')));
+        recoveryBody.append(node('p','',data.phase==='in_flight'?'The request may already have reached the provider. Check its outcome before retrying or recording completion.':'Recovery uses the original saved version and skips completed actions. It does not apply current editor changes.'));
+        const receipts=node('ol');for(const receipt of data.receipts||[])receipts.append(node('li','',receipt.node_id+' · '+receipt.node_type+' · '+receipt.state));recoveryBody.append(receipts);if(data.decisions?.length){const history=node('ul');for(const decision of data.decisions)history.append(node('li','',(decision.node_id||'Run')+' · '+decision.action+' · '+new Date(decision.created_at).toLocaleString()));recoveryBody.append(history);}
+        const choices=node('select');choices.dataset.recoveryAction='';const names={resume:'Resume from saved boundary',finalize:'Finalize completed run',retry_uncertain:'Retry uncertain action (may duplicate effects)',confirm_completed:'Record confirmed completion and continue',cancel:'Cancel remaining work'};
+        for(const action of data.actions||[]){const option=document.createElement('option');option.value=action;option.textContent=names[action]||action;choices.append(option);}
+        if(!choices.options.length){recoveryBody.append(node('p','','No recovery decision is available in the current execution state.'));return;}
+        const confirmLabel=node('label'),check=document.createElement('input');check.type='checkbox';check.dataset.recoveryConfirm='';confirmLabel.append(check,document.createTextNode(' I checked the provider and explicitly accept this uncertain-outcome decision.'));
+        const outputLabel=node('label','','Normalized result JSON for the confirmed action'),output=document.createElement('textarea');output.rows=5;output.maxLength=16384;output.dataset.recoveryOutput='';
+        const message=node('p');message.setAttribute('role','status');message.dataset.recoveryMessage='';const apply=node('button','btn primary','Apply recovery decision');apply.type='button';apply.dataset.recoveryApply='';
+        let request=null;
+        const update=()=>{const uncertain=['retry_uncertain','confirm_completed'].includes(choices.value);confirmLabel.hidden=!uncertain;outputLabel.hidden=output.hidden=choices.value!=='confirm_completed';check.checked=false;output.value='';message.textContent='';};choices.addEventListener('change',update);update();
+        apply.addEventListener('click',async()=>{
+         apply.disabled=true;try{
+          valid();const uncertain=['retry_uncertain','confirm_completed'].includes(choices.value);if(uncertain&&!check.checked)throw Error('Check the provider and confirm the uncertain outcome first.');
+          let confirmedOutput;if(choices.value==='confirm_completed')try{confirmedOutput=JSON.parse(output.value||'null');}catch{throw Error('Enter valid JSON for the confirmed action output.');}
+          const body={action:choices.value,expected_version:data.version,...(uncertain?{confirm_uncertain:true}:{}),...(choices.value==='confirm_completed'?{output:confirmedOutput}:{})};
+          const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(body)));valid();const signature=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,'0')).join('');if(request?.signature!==signature)request={signature,id:crypto.randomUUID()};body.request_id=request.id;
+          if(body.action==='cancel'&&!window.confirm('Cancel remaining work? Completed external effects will be preserved.'))return;
+          const result=await api('/flow/'+encodeURIComponent(workflowId)+'/runs/'+encodeURIComponent(run.id)+'/recovery',{method:'POST',body:JSON.stringify(body)});valid();output.value='';check.checked=false;request=null;message.textContent=result.duplicate?'This recovery decision was already recorded.':'Recovery decision recorded. Refresh run history to check progress.';apply.hidden=true;
+         }catch(error){if(recoveryPanel.isConnected)message.textContent=error.message;}finally{apply.disabled=false;}
+        });
+        recoveryBody.append(choices,confirmLabel,outputLabel,output,apply,message);
+       }catch(error){if(recoveryPanel.isConnected)recoveryBody.textContent=error.message;}finally{recoveryLoad.disabled=false;}
+      });
       const actions = node('div', 'history-retry-actions');
       const retry = node('button', 'btn primary', 'Retry failed run');
       retry.type = 'button';
@@ -1559,6 +1592,7 @@
   $('openRunHistory').addEventListener('click',openOperationsDashboard);
   $('openOperations').addEventListener('click',openOperationsDashboard);
   $('historyClose').addEventListener('click',()=> $('runHistoryDialog').close());
+  $('runHistoryDialog').addEventListener('close',()=>{for(const field of $('historyDetail').querySelectorAll('[data-recovery-output]'))field.value='';for(const field of $('historyDetail').querySelectorAll('[data-recovery-confirm]'))field.checked=false;for(const field of $('historyDetail').querySelectorAll('[data-recovery-message]'))field.textContent='';});
   $('historyRefresh').addEventListener('click',async()=>{
     if (!current) return;
     $('historyRefresh').disabled=true;

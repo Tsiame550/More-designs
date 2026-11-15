@@ -269,6 +269,10 @@ router.get('/:id/pauses/:pauseId/review',async(req,res)=>{res.set('Cache-Control
  catch(error){const status=[404,409].includes(error.status)?error.status:500;res.status(status).json({error:status===500?'Unable to load review details':error.message});}});
 router.post('/:id/pauses/:pauseId/resolve',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowPauses').resolve(req.user.id,req.params.id,req.params.pauseId,req.body?.action));}
  catch(error){const status=[400,404,409].includes(error.status)?error.status:500;res.status(status).json({error:status===500?'Unable to update pause':error.message});}});
+router.get('/:id/runs/:runId/recovery',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowRecovery').inspect(req.user.id,req.params.id,req.params.runId));}
+ catch(error){res.status(error.status===404?404:500).json({error:error.status===404?'Execution not found':'Unable to load recovery checkpoint'});}});
+router.post('/:id/runs/:runId/recovery',async(req,res)=>{res.set('Cache-Control','no-store');try{res.status(202).json(await require('../lib/flowRecovery').act(req.user.id,req.params.id,req.params.runId,req.body));}
+ catch(error){const status=[400,404,409,410,429].includes(error.status)?error.status:500;if(status===429)res.set('Retry-After','60');res.status(status).json({error:status===500?'Unable to recover execution':error.message});}});
 router.get('/:id/runs',async(req,res)=>{
   try {
     const owned=await db.get('SELECT id FROM flow_automations WHERE id=? AND user_id=?',[req.params.id,req.user.id]);

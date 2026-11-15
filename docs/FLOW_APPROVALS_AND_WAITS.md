@@ -71,15 +71,17 @@ removing original input from the job payload. Waiting runs hold no worker lease,
 are excluded from orphan recovery, and count toward the 100-run pending queue
 bound. Resuming retains the same job and usage receipt; it adds no new monthly
 run charge. The job attempt counter advances for each worker segment. Claiming
-a continuation consumes its ciphertext in a locked transaction, before executing
-remaining steps. A stale worker's completion/failure cannot overwrite a newer
+a continuation atomically transfers its state into an encrypted per-action
+checkpoint before consuming the pause ciphertext. Remaining steps then execute
+under [controlled checkpoint recovery](FLOW_CHECKPOINT_RECOVERY.md). A stale worker's completion/failure cannot overwrite a newer
 attempt.
 
 If a worker crashes before committing a pause, existing orphan recovery fails
 the running job rather than replaying effects. If it crashes after a saved pause,
 that pending state survives. If it crashes during a resumed segment, orphan
 recovery again fails it without replay. Ordinary failed-run retry rejects runs
-that have used a continuation; review external effects before creating a new run.
+that have used a continuation; inspect checkpoint recovery to preserve completed
+actions and explicitly review uncertain effects before authorizing recovery.
 This preserves prior actions but does not claim exactly-once provider writes or
 automatic recovery from uncertain external outcomes.
 

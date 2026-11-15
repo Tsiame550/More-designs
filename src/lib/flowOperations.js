@@ -19,12 +19,15 @@ async function init(database=db){await database.exec(`CREATE TABLE IF NOT EXISTS
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS flow_operation_incidents(
  id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
- kind TEXT NOT NULL,source_id TEXT NOT NULL,dedupe_key TEXT NOT NULL,event_key TEXT,
+ kind TEXT NOT NULL,source_id TEXT NOT NULL,source_attempt INTEGER,dedupe_key TEXT NOT NULL,event_key TEXT,
  severity TEXT NOT NULL CHECK(severity IN ('info','warning','critical')),cause TEXT NOT NULL,
  live BOOLEAN NOT NULL,source_active BOOLEAN NOT NULL DEFAULT FALSE,
  state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','acknowledged','resolved')),
  version INTEGER NOT NULL DEFAULT 1,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
  acknowledged_at TIMESTAMPTZ,acknowledged_by TEXT,resolved_at TIMESTAMPTZ,resolved_by TEXT,resolution TEXT);
+ ALTER TABLE flow_operation_incidents ADD COLUMN IF NOT EXISTS source_attempt INTEGER;
+ UPDATE flow_operation_incidents i SET source_attempt=j.attempts FROM jobs j WHERE i.kind='run_failed' AND i.source_attempt IS NULL AND i.source_id=j.id AND i.user_id=j.user_id;
+ CREATE INDEX IF NOT EXISTS idx_flow_operation_attempt ON flow_operation_incidents(user_id,source_id,source_attempt) WHERE kind='run_failed';
  CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_operation_event ON flow_operation_incidents(user_id,event_key) WHERE event_key IS NOT NULL;
  CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_operation_active ON flow_operation_incidents(user_id,dedupe_key) WHERE state<>'resolved';
  CREATE INDEX IF NOT EXISTS idx_flow_operation_owner ON flow_operation_incidents(user_id,created_at DESC,id DESC);
@@ -42,7 +45,7 @@ async function workflows(tx,user,id,ids){
   SELECT ?,a.id FROM flow_automations a WHERE a.user_id=? AND a.id=ANY(?::text[]) ON CONFLICT DO NOTHING`,[id,user,[...new Set(ids)]]);
 }
 async function observe(tx,user,observation){
- const key=observation.kind+':'+observation.source_id;
+ const key=observation.event_key||observation.kind+':'+observation.source_id;
  const existing=await tx.get(`SELECT * FROM flow_operation_incidents WHERE user_id=? AND
   ${observation.live?"dedupe_key=? AND state<>'resolved'":"event_key=?"} FOR UPDATE`,[user,key]);
  if(existing){
@@ -55,8 +58,8 @@ async function observe(tx,user,observation){
   return existing.id;
  }
  const id=crypto.randomUUID();
- await tx.run(`INSERT INTO flow_operation_incidents(id,user_id,kind,source_id,dedupe_key,event_key,severity,cause,live,source_active)
-  VALUES(?,?,?,?,?,?,?,?,?,?)`,[id,user,observation.kind,observation.source_id,key,observation.live?null:key,observation.severity,observation.cause,observation.live,observation.live]);
+ await tx.run(`INSERT INTO flow_operation_incidents(id,user_id,kind,source_id,dedupe_key,event_key,severity,cause,live,source_active,source_attempt)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?)`,[id,user,observation.kind,observation.source_id,key,observation.live?null:key,observation.severity,observation.cause,observation.live,observation.live,observation.source_attempt??null]);
  await workflows(tx,user,id,observation.workflows);await audit(tx,id,'created');return id;
 }
 const HEALTH=new Set(['reconnect_required','degraded','authorization_required','permissions_required','refresh_unavailable','rate_limited','configuration_error','backpressure','unavailable','iterator_expired','response_too_large','source_invalid','pagination_stalled','iteration_invalid','input_too_large','source_limit']);
@@ -68,12 +71,12 @@ async function reconcile(user){
  return db.transaction(async tx=>{
   await tx.get('SELECT user_id FROM flow_operations_locks WHERE user_id=? FOR UPDATE',[user]);
   const cutoff=new Date(Date.now()-30*86400000).toISOString().slice(0,10),coverage={historical_more:false,incomplete_kinds:[]};
-  const failed=await tx.all(`SELECT j.id,j.error,a.id AS automation_id FROM jobs j JOIN flow_automations a ON a.id=j.payload::jsonb->>'automationId' AND a.user_id=j.user_id
+  const failed=await tx.all(`SELECT j.id,j.error,j.attempts,a.id AS automation_id FROM jobs j JOIN flow_automations a ON a.id=j.payload::jsonb->>'automationId' AND a.user_id=j.user_id
    WHERE j.user_id=? AND j.type='flow.run' AND j.status='failed' AND LEFT(COALESCE(j.finished_at,j.created_at),10)>=?
-   AND NOT EXISTS(SELECT 1 FROM flow_operation_incidents i WHERE i.user_id=j.user_id AND i.event_key='run_failed:'||j.id)
+   AND NOT EXISTS(SELECT 1 FROM flow_operation_incidents i WHERE i.user_id=j.user_id AND (i.event_key=('run_failed:'||j.id||CASE WHEN j.attempts>1 THEN ':'||j.attempts::text ELSE '' END) OR (i.kind='run_failed' AND i.source_id=j.id AND i.source_attempt=j.attempts)))
    ORDER BY j.created_at,j.id LIMIT 101`,[user,cutoff]);
   coverage.historical_more=failed.length>100;
-  for(const row of failed.slice(0,100))await observe(tx,user,{kind:'run_failed',source_id:row.id,live:false,severity:'warning',cause:safe.genericError(row.error),workflows:[row.automation_id]});
+  for(const row of failed.slice(0,100))await observe(tx,user,{kind:'run_failed',source_id:row.id,source_attempt:row.attempts,event_key:'run_failed:'+row.id+(row.attempts>1?':'+row.attempts:''),live:false,severity:'warning',cause:safe.genericError(row.error),workflows:[row.automation_id]});
   const expired=await tx.all(`SELECT p.id,p.automation_id FROM flow_pauses p JOIN flow_automations a ON a.id=p.automation_id AND a.user_id=p.user_id
    WHERE p.user_id=? AND p.state='expired' AND p.created_at>=?::date AND NOT EXISTS(
     SELECT 1 FROM flow_operation_incidents i WHERE i.user_id=p.user_id AND i.event_key='approval_expired:'||p.id)
@@ -142,7 +145,7 @@ async function list(user,input={}){
  for(const [field,value] of [['kind',filter.kind],['severity',filter.severity]])if(value){clauses.push('i.'+field+'=?');params.push(value);}
  if(filter.automation){clauses.push('EXISTS(SELECT 1 FROM flow_operation_workflows w WHERE w.incident_id=i.id AND w.automation_id=?)');params.push(filter.automation);}
  if(filter.cursor){clauses.push('(i.created_at,i.id)<(?::timestamptz,?)');params.push(filter.cursor.at,filter.cursor.id);}
- const rows=await db.all(`SELECT i.id,i.kind,i.source_id,i.severity,i.cause,i.live,i.source_active,i.state,i.version,i.created_at,i.last_seen_at,
+ const rows=await db.all(`SELECT i.id,i.kind,i.source_id,i.source_attempt,i.severity,i.cause,i.live,i.source_active,i.state,i.version,i.created_at,i.last_seen_at,
   i.acknowledged_at,i.acknowledged_by,i.resolved_at,i.resolved_by,i.resolution,c.name AS connection_name,c.hostname AS connection_host,to_char(i.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
   FROM flow_operation_incidents i LEFT JOIN flow_api_credentials c ON i.kind='connection' AND c.id=i.source_id AND c.user_id=i.user_id WHERE ${clauses.join(' AND ')} ORDER BY i.created_at DESC,i.id DESC LIMIT ?`,[...params,filter.limit+1]);
  const more=rows.length>filter.limit,result=rows.slice(0,filter.limit),last=result.at(-1);
@@ -155,11 +158,11 @@ async function list(user,input={}){
  return {incidents:result.map(({sort_at,...row})=>present(row)),next_cursor:next,counts:Object.fromEntries(counts.map(row=>[row.state,row.count])),coverage:{...coverage,lookback_days:30},checked_at:new Date().toISOString()};
 }
 async function detail(user,id){
- const incident=await db.get('SELECT id,kind,state,version,source_id FROM flow_operation_incidents WHERE id=? AND user_id=?',[id,user]);if(!incident)fail('Incident not found',404);
+ const incident=await db.get('SELECT id,kind,state,version,source_id,source_attempt FROM flow_operation_incidents WHERE id=? AND user_id=?',[id,user]);if(!incident)fail('Incident not found',404);
  const events=await db.all('SELECT id,action,actor_id,created_at FROM flow_operation_events WHERE incident_id=? ORDER BY created_at DESC,id DESC LIMIT 50',[id]);
  const workflows=await db.all(`SELECT w.automation_id,a.name FROM flow_operation_workflows w LEFT JOIN flow_automations a ON a.id=w.automation_id AND a.user_id=? WHERE w.incident_id=? ORDER BY w.automation_id LIMIT 100`,[user,id]);
  let run=null;
- if(incident.kind==='run_failed'){const row=await db.get("SELECT id,status,error,result,created_at,finished_at FROM jobs WHERE id=? AND user_id=? AND type='flow.run'",[incident.source_id,user]);if(row){let result=null;try{result=typeof row.result==='string'?JSON.parse(row.result):row.result;}catch{}run={id:row.id,status:row.status,error:row.error?safe.genericError(row.error):null,result:safe.safeRunResult(result),created_at:row.created_at,finished_at:row.finished_at};}}
+ if(incident.kind==='run_failed'){const row=await db.get("SELECT id,status,error,result,created_at,finished_at,attempts FROM jobs WHERE id=? AND user_id=? AND type='flow.run'",[incident.source_id,user]);if(row){let result=null;try{result=typeof row.result==='string'?JSON.parse(row.result):row.result;}catch{}run={id:row.id,status:row.status,attempts:row.attempts,error:row.error?safe.genericError(row.error):null,result:safe.safeRunResult(result),created_at:row.created_at,finished_at:row.finished_at};}}
  return {incident,events,workflows,run};
 }
 async function act(user,id,body={}){

@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict'),engine=require('../js/flow-engine'),recovery=require('../src/lib/flowRecovery');
+const {httpAction}=require('../src/lib/flowHttpAction');
+const flow={nodes:[{id:'t',type:'trigger',config:{}},{id:'one',type:'http',config:{url:'https://example.invalid/one',output:'response'}},{id:'two',type:'http',config:{url:'https://example.invalid/two',body:'{}',field_mappings:[{target:{field:'body',path:['previous']},source:{node_id:'one',path:['id']},transform:'identity'}]}}],edges:[{from:'t',to:'one'},{from:'one',to:'two'}]};
+(async()=>{
+ let saved,calls=[];const phases=[];
+ const options={snapshots:false,httpAction:async(node,data,render)=>{calls.push(node.id);if(node.id==='two')assert.deepEqual(JSON.parse(render(node.config.body,data)),{previous:'PRIVATE_VALUE'});return {id:'PRIVATE_VALUE'};},checkpoint:async(phase,node,state)=>{phases.push([phase,node.id]);if(phase==='after'&&node.id==='one'){saved=state;throw Error('Worker interrupted after committed completion');}}};
+ const failed=await engine.run(flow,{},options);assert.equal(failed.status,'failed');assert.deepEqual(calls,['one']);assert.equal(saved.current,'two');assert(!JSON.stringify(saved.events).includes('PRIVATE'));
+ const result=await engine.run(flow,{}, {...options,continuation:saved,checkpoint:async()=>{}});assert.equal(result.status,'success');assert.deepEqual(calls,['one','two']);assert.deepEqual(result.events.map(event=>event.nodeId),['t','one','two']);
+ const veto=await engine.run(flow,{}, {...options,checkpoint:async()=>{throw Error('Stale worker veto');}});assert.equal(veto.status,'failed');assert.deepEqual(calls,['one','two']);
+ const dry=await engine.run(flow,{}, {dryRun:true,checkpoint:()=>{throw Error('No checkpoint writes in simulation');},httpAction:()=>{throw Error('No network in simulation');},mockOutputs:{one:{id:'mock'},two:{id:'mock'}}});assert.equal(dry.status,'success');
+ const batchNode={id:'batch',type:'airtable_create',config:{write_mode:'batch',base_id:'app1234567890ABCD',table_id:'tbl1234567890ABCD',records:'[{"Name":"A"},{"Name":"B"}]'}};
+ const batchSnapshot=()=>({definition:{nodes:[batchNode],edges:[]},continuation:{data:{},outputs:[],events:[],steps:0,current:'batch'}});
+ const confirmed={base_id:batchNode.config.base_id,table_id:batchNode.config.table_id,count:2,records:[{id:'rec00000000000001',index:0},{id:'rec00000000000002',index:1}]};
+ assert.equal(recovery.confirmedContinuation(batchSnapshot(),batchNode,confirmed).current,null);
+ assert.throws(()=>recovery.confirmedContinuation(batchSnapshot(),batchNode,{...confirmed,records:confirmed.records.slice(0,1),count:1}),/every record/);
+ assert.throws(()=>recovery.confirmedContinuation(batchSnapshot(),batchNode,{...confirmed,base_id:'appABCDEFGHIJKLMN'}),/destination/);
+ const key=recovery.requestKey('run','one');assert.match(key,/^mflow_[a-f0-9]{64}$/);assert.equal(key,recovery.requestKey('run','one'));assert.notEqual(key,recovery.requestKey('other','one'));assert.notEqual(key,recovery.requestKey('run','two'));
+ let sent=0,headers=[];const deps={allowlist:'example.invalid',lookup:async()=>[{address:'8.8.8.8'}],idempotencyKey:key,fetch:async(_url,options)=>{sent++;headers.push(options.headers['idempotency-key']);return new Response('{"ok":true}');}};
+ const node={config:{url:'https://example.invalid/submit',body:'{}',idempotency_mode:'key'}};
+ await httpAction(node,{},engine.interpolate,deps);await httpAction(node,{},engine.interpolate,deps);assert.deepEqual(headers,[key,key]);
+ await assert.rejects(httpAction(node,{},engine.interpolate,{...deps,idempotencyKey:undefined}),/cloud execution/);assert.equal(sent,2);
+ await assert.rejects(httpAction({config:{...node.config,idempotency_mode:'unknown'}},{},engine.interpolate,deps),/mode/);assert.equal(sent,2);
+ console.log('Flow checkpoint recovery: durable boundary ordering, completed-source outputs, resume without replay, stale-worker veto, private safe traces, simulation isolation and stable HTTP idempotency keys passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});

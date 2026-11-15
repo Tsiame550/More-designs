@@ -97,4 +97,4 @@ async function cleanup() {
   ]);
 }
 
-module.exports = { init, admit, cleanup, AdmissionError, QUEUE_LIMIT, WEBHOOKS_PER_MINUTE };
+module.exports = { init, admit, checkCapacity, cleanup, AdmissionError, QUEUE_LIMIT, WEBHOOKS_PER_MINUTE };

@@ -1179,3 +1179,12 @@ or verify recovery with durable history; recovery links preserve draft guards
 and never execute workflows automatically. The original metrics view remains
 available. See [Operations inbox](FLOW_OPERATIONS_INBOX.md) for detection coverage,
 limits, audit behavior and APIs.
+
+## Controlled checkpoint recovery
+
+New cloud executions save per-action encrypted checkpoints and receipts. Failed
+runs offer **Checkpoint recovery** to resume after completed work, finalize a
+known completion, or explicitly reconcile an uncertain provider outcome. HTTP
+actions can send stable idempotency keys when the target supports them. See
+[Checkpoint recovery](FLOW_CHECKPOINT_RECOVERY.md) for limits, API and provider
+guarantees.

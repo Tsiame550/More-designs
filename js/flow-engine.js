@@ -169,6 +169,8 @@
         const mapped=hasMappings?mappings().apply(node,{data,outputs:stepOutputs},interpolate):{node,interpolate,mapped:new Set()};
         node=mapped.node;
         const render=mapped.interpolate;
+        const boundaryState=(next,stepCount,eventList)=>JSON.parse(JSON.stringify({current:next,steps:stepCount,data,outputs:[...stepOutputs],events:eventList.map(({nodeId,type,status,branch,at})=>({nodeId,type,status,...(branch?{branch}:{}),...(at?{at}:{})})),logs}));
+        if(!dryRun&&typeof options.checkpoint==='function')await options.checkpoint('before',node,boundaryState(current,steps,events));
         // Fail closed when a future provider action is introduced without a
         // corresponding explicit dry-run interception path.
         if(dryRun&&!['trigger','set','condition','log','approval','wait'].includes(node.type)&&
@@ -283,6 +285,7 @@
         }
         events.push(done); onEvent(done);
         const next = adjacency.get(current).find(e => branch === undefined || e.branch === branch);
+        if(!dryRun&&typeof options.checkpoint==='function')await options.checkpoint('after',node,boundaryState(next?.to??null,steps+1,events));
         current = next?.to ?? null;
       } catch (err) {
         const failed = { ...event, status: 'error', error: err.message,

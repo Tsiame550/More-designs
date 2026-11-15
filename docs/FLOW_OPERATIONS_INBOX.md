@@ -25,8 +25,11 @@ records or incident history. Malformed credential references are represented by
 an opaque hash rather than echoed as identifiers. Workflow and connection names
 are current owner-visible configuration, rendered as text.
 
-Newly recorded failed executions have a permanent event identity. Resolving one
-after review does not cause the same historical job to be imported again. Live
+Newly recorded failed attempts have a permanent event identity. Controlled
+recovery retains the run ID; a later failed worker attempt creates a distinct
+incident, so resolving an earlier failure cannot hide it. Resolving one
+after review does not cause the same failed attempt to be imported again. Recovery links show current run state
+and identify when the incident recorded an earlier attempt. Live
 conditions have one unresolved incident per resource/category. Observing recovery
 resolves that incident automatically. A later recurrence creates a new episode,
 preserving the old history. Increased severity reopens an acknowledged live

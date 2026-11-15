@@ -108,6 +108,7 @@ async function control(user,automation,id,action,acknowledge=false){
    await tx.run(`UPDATE jobs SET status='cancelled',payload=jsonb_build_object('automationId',payload::jsonb->>'automationId')::text,
     finished_at=?,updated_at=? WHERE status IN ('queued','waiting') AND id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)`,[new Date().toISOString(),new Date().toISOString(),id]);
    await tx.run("UPDATE flow_pauses SET state=CASE WHEN state='pending' THEN 'cancelled' ELSE state END,checkpoint_ciphertext=NULL,resolved_at=COALESCE(resolved_at,NOW()) WHERE job_id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[id]);
+   await tx.run("UPDATE flow_run_checkpoints SET checkpoint_ciphertext=NULL,phase='cancelled',version=version+1 WHERE job_id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[id]);
    await tx.run('UPDATE flow_bulk_items SET input=NULL WHERE batch_id=?',[id]);
   }
  });return {id};
@@ -137,6 +138,7 @@ async function dispatchDue(){
    await tx.run("UPDATE flow_bulk_sources SET page_offset=NULL,health='cancelled',lease_token=NULL,lease_until=NULL WHERE batch_id=?",[row.id]);
    await tx.run("UPDATE jobs SET status='cancelled',payload=jsonb_build_object('automationId',payload::jsonb->>'automationId')::text,finished_at=?,updated_at=? WHERE status IN ('queued','waiting') AND id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[new Date().toISOString(),new Date().toISOString(),row.id]);
    await tx.run("UPDATE flow_pauses SET state=CASE WHEN state='pending' THEN 'cancelled' ELSE state END,checkpoint_ciphertext=NULL,resolved_at=COALESCE(resolved_at,NOW()) WHERE job_id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[row.id]);
+   await tx.run("UPDATE flow_run_checkpoints SET checkpoint_ciphertext=NULL,phase='cancelled',version=version+1 WHERE job_id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[row.id]);
    await tx.run('UPDATE flow_bulk_items SET input=NULL WHERE batch_id=?',[row.id]);return;
   }
   const counts=await tx.get(`SELECT COUNT(*) FILTER(WHERE j.status IN ('queued','running','waiting'))::int AS active,
