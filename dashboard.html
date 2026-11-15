@@ -87,7 +87,7 @@
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M7 4v3l2 1.5"/></svg>
       Home
     </button>
-    <button class="sb-item" onclick="setSection('drafts',this)">
+    <button class="sb-item" id="workspace-all-work" onclick="setSection('drafts',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h8a1 1 0 011 1v9l-2.5-1.5-2 1.5-2-1.5L3 12V3a1 1 0 011-1z"/></svg>
       All work
       <span class="sb-count" id="count-drafts">—</span>
@@ -185,7 +185,7 @@
         <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="codebridge"><span class="workspace-action-icon">⌘</span><span><strong>Something interactive</strong><small>Build with Codebridge</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
       </div></section>
-      <div class="workspace-section-heading workspace-files-heading"><h2>Your work</h2><span>Pick up where you left off.</span></div>
+      <div class="workspace-section-heading workspace-files-heading"><h2 id="workspace-files-title">Recent files</h2><button type="button" class="workspace-text-link" id="workspace-view-more" hidden>View more <span aria-hidden="true">→</span></button></div>
       <div class="search-wrap">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4"/><path d="M10 10l2.5 2.5"/></svg>
         <input type="text" placeholder="Search all your work…" aria-label="Search all your work" id="search-input" oninput="handleSearch(this.value)">
@@ -193,9 +193,9 @@
 
       <div class="toolbar">
         <div class="filter-tabs">
-          <button class="filter-tab active" onclick="setFilter('all',this)">All files</button>
-          <button class="filter-tab" onclick="setFilter('recent',this)">Recent</button>
-          <button class="filter-tab" onclick="setFilter('mine',this)">Mine</button>
+          <button class="filter-tab" data-workspace-filter="all" onclick="setFilter('all',this)">All files</button>
+          <button class="filter-tab active" data-workspace-filter="recent" onclick="setFilter('recent',this)">Recent</button>
+          <button class="filter-tab" data-workspace-filter="mine" onclick="setFilter('mine',this)">Mine</button>
         </div>
         <div class="view-toggle">
           <button class="view-btn active" title="Grid" onclick="setView('grid',this)">
@@ -225,6 +225,15 @@
         </button>
       </div>
 
+      <section class="workspace-template-gallery" aria-labelledby="workspace-template-title">
+        <div class="workspace-section-heading"><div><p class="workspace-eyebrow">A LITTLE INSPIRATION</p><h2 id="workspace-template-title">Start with a template.</h2></div><a class="workspace-text-link" href="templates.html">Explore templates <span aria-hidden="true">→</span></a></div>
+        <p class="workspace-gallery-intro">Find a fresh direction for your next project.</p>
+        <div class="workspace-template-grid">
+          <a class="workspace-template-card" href="templates.html"><img src="/img/dashboard/editorial.webp" width="1536" height="1024" loading="lazy" alt="Form and Field editorial cover with sunlit limestone architecture"><div><span><strong>Considered stories</strong><small>Editorial &amp; publishing</small></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></div></a>
+          <a class="workspace-template-card" href="templates.html"><img src="/img/dashboard/campaign.webp" width="1536" height="1024" loading="lazy" alt="Make Waves campaign cover with a yellow sculptural ribbon on cobalt blue"><div><span><strong>Made to stand out</strong><small>Campaigns &amp; brand stories</small></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></div></a>
+          <a class="workspace-template-card" href="templates.html"><img src="/img/dashboard/portfolio.webp" width="1536" height="1024" loading="lazy" alt="Moss portfolio cover with green botanical photography and sage typography"><div><span><strong>Naturally different</strong><small>Websites &amp; portfolios</small></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></div></a>
+        </div>
+      </section>
       <!-- Templates (shown in templates section) -->
       <div id="tmpl-section" style="display:none">
         <div class="sec-header"><span class="sec-title">Start from a template</span></div>
@@ -403,6 +412,7 @@ function handleFetchError(e, fallback){
 }
 
 let USER=null, FILES=[], TEAM_FILES=[], CTX_ID=null, CTX_NAME='';
+let workspaceScope='recent';
 let FILES_READY=false;
 let FILES_FAIL=false;
 
@@ -628,7 +638,13 @@ function renderTeamFiles(files){
 
 /** Render files. */
 function renderFiles(files){
-    const workspaceFiles=(files||FILES);
+  const matchingFiles = [...(files || FILES)].sort((a,b) => (Date.parse(b.updated_at || b.created_at) || 0) - (Date.parse(a.updated_at || a.created_at) || 0));
+  const searching = !!document.getElementById('search-input').value.trim();
+  const recent = workspaceScope === 'recent' && !searching;
+  const workspaceFiles = recent ? matchingFiles.slice(0,4) : matchingFiles;
+  document.body.dataset.workspaceScope = recent ? 'recent' : 'all';
+  document.getElementById('workspace-files-title').textContent = searching ? 'Search results' : recent ? 'Recent files' : 'Your work';
+  document.getElementById('workspace-view-more').hidden = !recent || matchingFiles.length <= 4;
   document.getElementById('files-loading').style.display='none';
   const grid=document.getElementById('files-grid');
   const empty=document.getElementById('files-empty');
@@ -683,12 +699,15 @@ async function createFromTemplate(name){ await doCreate(name); }
 // ── SECTIONS ──
 /** Set section. May navigate the current page. */
 function setSection(sec,el){
+  workspaceScope = sec === 'recent' ? 'recent' : 'all';
+  document.querySelectorAll('[data-workspace-filter]').forEach(button => button.classList.toggle('active',button.dataset.workspaceFilter === workspaceScope));
+  document.getElementById('workspace-view-more').hidden = true;
   switchTool('design',document.querySelector('.tool-tabs .tool-tab'));
   document.querySelectorAll('.sb-item').forEach(/** Apply i.classList.remove to this entry. */ i=>i.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('tmpl-section').style.display='none';
   document.getElementById('files-empty').querySelector('button').style.display='';
-  if(sec==='recent'){ document.getElementById('section-label').textContent='Recent files'; renderFiles(FILES.slice(0,12)); }
+  if(sec==='recent'){ document.getElementById('section-label').textContent='Recent files'; renderFiles(FILES); }
   else if(sec==='drafts'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
   else if(sec==='shared'){ document.getElementById('section-label').textContent='Shared with me'; loadTeamFiles(); }
   else if(sec==='teams'){ window.location.href='team.html'; return; }
@@ -701,9 +720,10 @@ function setSection(sec,el){
 // ── FILTER / SEARCH / VIEW ──
 /** Set filter. */
 function setFilter(f,el){
+  workspaceScope = f === 'recent' ? 'recent' : 'all';
   document.querySelectorAll('.filter-tab').forEach(/** Apply t.classList.remove to this entry. */ t=>t.classList.remove('active')); el.classList.add('active');
   if(f==='all'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
-  else if(f==='recent'){ document.getElementById('section-label').textContent='Recent'; renderFiles(FILES.slice(0,6)); }
+  else if(f==='recent'){ document.getElementById('section-label').textContent='Recent'; renderFiles(FILES); }
   else{ document.getElementById('section-label').textContent='My files'; renderFiles(FILES); }
 }
 /** Handle search. */

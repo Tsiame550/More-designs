@@ -15,7 +15,7 @@ const files = ["design", "studio", "writer", "photolab", "codebridge"].map((kind
     "Portrait study",
     "Interactive experiment",
   ][index],
-  updated_at: new Date().toISOString(),
+  updated_at: new Date(Date.now() - index * 86400000).toISOString(),
 }));
 const server = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -34,6 +34,7 @@ const server = http.createServer((req, res) => {
         ".css": "text/css",
         ".js": "application/javascript",
         ".svg": "image/svg+xml",
+        ".webp": "image/webp",
       }[path.extname(file)] || "application/octet-stream",
     );
     res.end(fs.readFileSync(file));
@@ -43,7 +44,7 @@ const server = http.createServer((req, res) => {
   res.end(
     JSON.stringify({
       user: { id: "test", name: "Alex Morgan", email: "alex@example.com", plan: "free" },
-      files,
+      files: [...files].reverse(),
       items: [],
       assets: [],
       kits: [],
@@ -80,10 +81,33 @@ const server = http.createServer((req, res) => {
     await page.locator("#files-grid .file-card").first().waitFor();
     assert.equal(
       await page.locator("#files-grid .file-card").count(),
-      5,
-      "one workspace includes every app",
+      4,
+      "home shows only the latest four files",
     );
     assert.equal(await page.locator(".topbar .tool-tab").count(), 0);
+    assert.equal(
+      await page
+        .locator("#files-grid .file-card")
+        .filter({ hasText: "Interactive experiment" })
+        .count(),
+      0,
+      "oldest file is excluded",
+    );
+    await page.locator("#workspace-view-more").click();
+    assert.equal(
+      await page.locator("#files-grid .file-card").count(),
+      5,
+      "View more shows every file",
+    );
+    assert.equal(await page.locator("#workspace-view-more").isVisible(), false);
+    await page.locator(".sb-item").filter({ hasText: "Home" }).click();
+    assert.equal(await page.locator(".workspace-template-card").count(), 3);
+    for (const image of await page.locator(".workspace-template-card img").all()) {
+      await image.scrollIntoViewIfNeeded();
+      await image.evaluate((node) => node.decode());
+      assert(await image.evaluate((node) => node.naturalWidth > 0), "new template artwork loads");
+    }
+    await page.locator("#workspace-title").scrollIntoViewIfNeeded();
     await page.getByRole("textbox", { name: "Search all your work" }).fill("Field notes");
     assert.equal(await page.locator("#files-grid .file-card").count(), 1);
     await page.getByRole("textbox", { name: "Search all your work" }).fill("");
@@ -104,7 +128,7 @@ const server = http.createServer((req, res) => {
     assert(await page.locator("#sidebar").isVisible());
     await page.locator(".sb-item").filter({ hasText: "Home" }).click();
     assert(await page.locator("#view-design").isVisible());
-    assert.equal(await page.locator("#files-grid .file-card").count(), 5);
+    assert.equal(await page.locator("#files-grid .file-card").count(), 4);
     await page.locator(".workspace-apps summary").click();
     const output = process.env.DASHBOARD_SCREENSHOTS;
     for (const width of [1440, 1024, 390]) {

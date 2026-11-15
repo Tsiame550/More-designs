@@ -1,6 +1,9 @@
 /* Unified creation actions share the existing file creation workflows. */
 (function () {
   "use strict";
+  document.getElementById("workspace-view-more").addEventListener("click", () => {
+    setSection("drafts", document.getElementById("workspace-all-work"));
+  });
   const dialog = document.getElementById("workspace-create-dialog");
   const navToggle = document.getElementById("workspace-nav-toggle");
   function closeNavigation() {
