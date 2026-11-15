@@ -33,6 +33,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 .tool-tabs::-webkit-scrollbar{display:none}
 .tool-tab{display:flex;align-items:center;gap:7px;padding:0 14px;height:36px;border-radius:var(--radius-md);font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;border:none;background:none;white-space:nowrap;flex-shrink:0;font-family:var(--font);transition:background var(--transition),color var(--transition)}
 .tool-tab:hover{background:var(--surface-2);color:var(--text-primary)}
+.tool-tab:disabled,.tool-tab:disabled:hover{color:var(--text-secondary);background:none;opacity:.45;cursor:not-allowed}
 .tool-tab.active{background:var(--accent-dim);color:var(--accent-text)}
 .tool-tab-icon{width:15px;height:15px;flex-shrink:0}
 .tool-badge{font-size:9px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;background:var(--surface-3);color:var(--text-tertiary);padding:2px 5px;border-radius:20px}
@@ -252,10 +253,10 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
       Webworks
     </button>
-    <a class="tool-tab" href="flow.html" style="text-decoration:none" title="Open MORE Flow automation studio">
+    <button class="tool-tab" type="button" disabled aria-disabled="true" title="More Flow — coming soon" aria-label="More Flow — coming soon">
       <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="11" y="10" width="4" height="4" rx="1"/><path d="M5 4h4v8h2"/></svg>
-      Flow
-    </a>
+      Flow <span class="tool-badge">Coming soon</span>
+    </button>
   </nav>
 
   <div class="topbar-right">
