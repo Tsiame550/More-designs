@@ -38,6 +38,38 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_REACT_EXPORT_ONLY) {
+      const output=await page.evaluate(async()=>{
+        State.clearCanvasSilent();
+        const first=State.getActivePageId();
+        State.addElement({type:'text',label:'Headline',text:'Clean React export',x:40,y:40,width:400,height:80,fontSize:36,fontFamily:'Arial',textColor:'#173e30'});
+        State.addElement({type:'group',label:'Feature card',x:40,y:160,width:400,height:200,fill:'#e7eee8',children:[{id:'nested-group',type:'group',label:'Nested',x:20,y:20,width:300,height:100,children:[{id:'nested-copy',type:'text',label:'Nested copy',text:'Nested content preserved',x:0,y:0,width:260,height:40,fontSize:20}]}]});
+        State.addElement({type:'image',label:'Color block',src:'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="red"/></svg>'),x:500,y:50,width:100,height:100});
+        State.addElement({type:'arrow',label:'Arrow',x:500,y:200,width:120,height:20,fill:'#173e30'});
+        State.addElement({type:'svg',label:'Vector',x:500,y:300,width:40,height:40,svgContent:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="blue"/></svg>'});
+        const next=State.addPage('Second page');State.switchPage(next.id);
+        State.addElement({type:'text',label:'Second heading',text:'Second page works',x:40,y:40,width:400,height:80,fontSize:36,fontFamily:'Arial'});
+        const blank=State.addPage('Empty page');
+        State.getPages().find(page=>page.id===blank.id).slug='page_1';
+        State.switchPage(first);
+        const link=State.addElement({type:'rect',label:'Next page',text:'Next page',x:40,y:400,width:180,height:60,fill:'#173e30',textColor:'#ffffff'});
+        State.addProtoLink({sourceId:link.id,action:'navigate',targetPageId:next.id,trigger:'click'});
+        for (const patch of [{type:'form-input'},{type:'video'},{type:'rect',textSpans:[{text:'Styled',props:{italic:true}}]},{type:'rect',textSpans:[],motion:{tracks:[{id:'test'}]}}]) {
+          State.updateElementSilent(link.id,{type:'rect',textSpans:[],motion:null,...patch});
+          let refused=false;try { CodeGen.generatePage('react',{strict:true}); } catch(error) { refused=!!error.userMessage; }
+          if(!refused) throw Error('Unsupported React features must refuse export explicitly.');
+        }
+        State.updateElementSilent(link.id,{type:'rect',textSpans:[],motion:null});
+        const reference=CodeGen.generatePage('html');
+        const blob=await ExportZip.buildZipBlob('react',{scope:'full',flatRoot:true});
+        const supplement=await ExportZip.buildZipBlob('html',{scope:'full',flatRoot:true,includeReact:true});
+        return {zip:Array.from(new Uint8Array(await blob.arrayBuffer())),supplement:Array.from(new Uint8Array(await supplement.arrayBuffer())),html:reference};
+      });
+      fs.writeFileSync(process.env.WEBWORKS_REACT_ZIP_PATH,Buffer.from(output.zip));
+      fs.writeFileSync(process.env.WEBWORKS_REACT_ZIP_PATH+'.html',output.html);
+      fs.writeFileSync(process.env.WEBWORKS_REACT_ZIP_PATH+'.supplement.zip',Buffer.from(output.supplement));
+      assert.deepEqual(errors,[]);console.log('React ZIP fixture exported from the actual editor');return;
+    }
     if (process.env.WEBWORKS_CLEAN_EXPORT_ONLY) {
       const output = await page.evaluate(async () => {
         State.addElement({type:'rect',label:'Feature card',x:80,y:380,width:480,height:140,fill:'#e7eee8',borderRadius:20});

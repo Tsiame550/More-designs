@@ -336,7 +336,8 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   /** Element label → PascalCase React component name. */
   function pascal(el) {
     const c = camel(el);
-    return c.charAt(0).toUpperCase() + c.slice(1) || 'Component';
+    const name = c.charAt(0).toUpperCase() + c.slice(1) || 'Component';
+    return /^[a-zA-Z_$]/.test(name) ? name : 'Component' + name;
   }
 
   /** CSS background value from element fill/gradient. */
@@ -671,7 +672,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       if (p.code)        styles.push('font-family:monospace;background:rgba(0,0,0,0.06);padding:0 3px;border-radius:3px');
       if (p.sup)         styles.push('vertical-align:super;font-size:0.75em');
       if (p.sub)         styles.push('vertical-align:sub;font-size:0.75em');
-      const styleAttr = styles.length ? ` style="${styles.join(';')}"` : '';
+      const styleAttr = styles.length ? ` style="${_escHtml(styles.join(';'))}"` : '';
       if (p.link)  return `<a href="${_escHtml(p.link)}"${styleAttr}>${_escHtml(t)}</a>`;
       if (p.code)  return `<code${styleAttr}>${_escHtml(t)}</code>`;
       if (p.sup)   return `<sup${styleAttr}>${_escHtml(t)}</sup>`;
@@ -753,7 +754,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     if (el.strikethrough && !el.underline) styles.push(`text-decoration:line-through`);
     if (el.underline && el.strikethrough)  styles.push(`text-decoration:underline line-through`);
     if (el.textTransform && el.textTransform !== 'none') styles.push(`text-transform:${el.textTransform}`);
-    const styleAttr = ` style="${styles.join(';')}"`;
+    const styleAttr = ` style="${_escHtml(styles.join(';'))}"`;
     return `<span${styleAttr}>${_escHtml(el.text)}</span>`;
   }
 
@@ -893,7 +894,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
           }
           d += 'Z';
         }
-        return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
+        return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
       }
 
       case 'line':
@@ -912,8 +913,8 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
           if (arrowStart) defs += `<marker id=\"arrow-start-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"2\" refY=\"4\" orient=\"auto\"><polygon points=\"8,1 8,7 2,4\" fill=\"${stroke}\"/></marker>`;
           defs += `</defs>`;
         }
-        const markerAttrs = `${arrowStart ? `marker-start=\\"url(#arrow-start-${el.id})\\"` : ''} ${arrowEnd ? `marker-end=\\"url(#arrow-end-${el.id})\\"` : ''}`.trim();
-        return `<svg viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  ${defs}\n  <line x1=\"0\" y1=\"${h / 2}\" x2=\"${w}\" y2=\"${h / 2}\" stroke=\"${stroke}\" stroke-width=\"${strokeW}\" stroke-linecap=\"${el.lineCap || 'round'}\" ${markerAttrs} />\n</svg>`;
+        const markerAttrs = `${arrowStart ? `marker-start="url(#arrow-start-${el.id})"` : ''} ${arrowEnd ? `marker-end="url(#arrow-end-${el.id})"` : ''}`.trim();
+        return `<svg viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  ${defs}\n  <line x1=\"0\" y1=\"${h / 2}\" x2=\"${w}\" y2=\"${h / 2}\" stroke=\"${stroke}\" stroke-width=\"${strokeW}\" stroke-linecap=\"${el.lineCap || 'round'}\" ${markerAttrs} />\n</svg>`;
       }
       case 'group':
       case 'frame':
@@ -1145,6 +1146,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   // ── React generator ───────────────────────────
 
   let _reactGenerator = null;
+  let _reactPageCSS = '';
 
   /** Adapt shared canvas/style helpers to the isolated React renderer. */
   function generateReact(el, opts, forMultiExport = false) {
@@ -1157,6 +1159,9 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         svgMarkup: _exportSvgMarkup,
         linkProps: _generateReactLinkProps,
         fillCss: fillCSS,
+        childClass: groupChildClass,
+        labelMarkup: _textSpanHTML,
+        imageCSS: _imageFillRule,
       });
     }
     return _reactGenerator(el, opts, forMultiExport);
@@ -1203,7 +1208,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         }
         d += 'Z';
       }
-      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
+      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
       return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
         ? _wrapHTMLWithLink(el, base)
         : base;
@@ -1225,7 +1230,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         defs += `</defs>`;
       }
       const markerAttrs = `${arrowStart ? `marker-start=\"url(#arrow-start-${el.id})\"` : ''} ${arrowEnd ? `marker-end=\"url(#arrow-end-${el.id})\"` : ''}`.trim();
-      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  ${defs}\n  <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="${el.lineCap || 'round'}" ${markerAttrs} />\n</svg>`;
+      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  ${defs}\n  <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="${el.lineCap || 'round'}" ${markerAttrs} />\n</svg>`;
       return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
         ? _wrapHTMLWithLink(el, base)
         : base;
@@ -1719,7 +1724,7 @@ ${linkJS}` : base;
       const el = elements[id];
       return el && (el.visible !== false || Object.values(el.responsive||{}).some(/** Keep hidden base layers that are explicitly shown on a smaller device. */ override=>override.visible===true)) && !el._groupChild;
     });
-    if (!ids.length) return '';
+    if (!ids.length) { if (lang === 'react') _reactPageCSS = ''; return ''; }
 
     // Export the desktop base — narrower breakpoints ship as media queries.
     const deskFrame = _desktopFrameSize();
@@ -1919,17 +1924,37 @@ ${fitBoot}
       }
 
       case 'react': {
+        const validate = el => {
+          if (/^form-/.test(el.type) || ['video', 'lottie'].includes(el.type) || el.textSpans?.length || el.motion?.tracks?.length || el.motionPreset || Object.values(el.responsive || {}).some(override => override.text !== undefined)) {
+            throw Object.assign(new Error('React export cannot yet preserve this page’s forms, rich text, media or motion. Choose HTML export for this design.'), { userMessage: 'This design needs HTML export to preserve its forms, rich text, media or motion.' });
+          }
+          (el.children || []).forEach(validate);
+        };
+        ids.forEach(id => validate(elements[id]));
         const motionCSS = (typeof MotionCompile !== 'undefined')
           ? MotionCompile.collectPageCSS(elements, elementClass)
           : '';
-        const blocks = ids.map(/** Reuse raw or replace the supplied value. */ (id, i) => {
-          const raw = generateReact(elements[id], opts, i > 0);
-          return i === 0 ? raw : raw.replace(/^import React from 'react';\n\n/, '');
+        if (_reactGenerator) _reactGenerator.resetCSS();
+        const pageKey = String(State.get('exportPageId') || State.getActivePageId?.() || 'page').replace(/[^a-zA-Z0-9_-]/g, '-');
+        const pageClass = 'more-page-' + pageKey;
+        const classes = new Map(ids.map(id => [id, pageClass + '-' + elementClass(elements[id])]));
+        const names = ids.map((id, index) => pascal(elements[id]) + 'Layer' + (index + 1));
+        let originX = 0, originY = 0, canvasWidth = fw, canvasHeight = fh;
+        ids.forEach(id => {
+          const el = elements[id], x = el.x || 0, y = el.y || 0;
+          if (x > fw * 2 || y > Math.max(fh, 1) * 6) return;
+          originX = Math.min(originX, x); originY = Math.min(originY, y);
+          canvasWidth = Math.max(canvasWidth, x + (Number(el.width) || 0));
+          canvasHeight = Math.max(canvasHeight, y + (Number(el.height) || 0));
         });
-        const motionHeader = motionCSS
-          ? '/* more motion keyframes — add to a global stylesheet */\n/*\n' + motionCSS + '\n*/\n\n'
-          : '';
-        return motionHeader + blocks.join('\n\n');
+        if (originX < 0) originX -= 24;
+        if (originY < 0) originY -= 24;
+        canvasWidth = Math.round(canvasWidth - originX + 24);
+        canvasHeight = Math.round(canvasHeight - originY + 24);
+        const blocks = ids.map((id, index) => generateReact(elements[id], { ...opts, reactName: names[index], reactCSSClass: classes.get(id), reactPlacement: ['position: absolute;', 'left: ' + ((elements[id].x || 0) - originX) + 'px;', 'top: ' + ((elements[id].y || 0) - originY) + 'px;', 'z-index: ' + (index + 1) + ';'] }, true).replace(/^import React from 'react';\n\n/, ''));
+        _reactPageCSS = (_reactGenerator?.getCSS() || '') + '\n' + ids.flatMap(id => _isNestingContainer(elements[id]) ? _buildGroupChildCSS(elements[id].children, classes.get(id), _childAutoLayout(elements[id])) : []).join('\n') + '\n' + _generateBreakpointResponsiveCSS(elements, el => classes.get(el.id) || elementClass(el)) +
+          `\n.${pageClass} { position: relative; width: ${canvasWidth}px; height: ${canvasHeight}px; min-height: ${canvasHeight}px; overflow: visible; }\n` + _breakpointArtboardCSS('.' + pageClass) + (motionCSS ? '\n' + motionCSS : '') + `\n.${pageClass}--viewport { --more-page-id: ${pageKey}; transform-origin: top left; }\n.${pageClass}-host { --more-page-host: ${pageKey}; overflow: visible; }`;
+        return "import React from 'react';\nimport useArtboardFit from '../useArtboardFit.js';\n\n" + blocks.join('\n\n') + `\n\nexport default function Page() {\n  const artboard = useArtboardFit(${JSON.stringify(pageClass)});\n  return <div className=${JSON.stringify(pageClass + '-host')}><main ref={artboard} className=${JSON.stringify(pageClass + ' ' + pageClass + '--viewport')}>\n${names.map(name => '    <' + name + ' />').join('\n')}\n  </main></div>;\n}\n`;
       }
 
       case 'css': {
@@ -2097,7 +2122,7 @@ ${fitBoot}
         body = `  window.open(${JSON.stringify(safeLinkHref(link.url)||'#')}, ${JSON.stringify(link.externalTarget||'_blank')}, 'noopener');`;
         break;
       case 'scroll':
-        body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
+        body = `  document.querySelector(${JSON.stringify(link.anchor || '#section')})?.scrollIntoView({ behavior: ${JSON.stringify(link.scrollBehavior || 'smooth')} });`;
         break;
       case 'back':
         body = `  history.back();`;
@@ -2119,17 +2144,15 @@ ${fitBoot}
     let body = '';
     switch (link.action) {
       case 'navigate': {
-        const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
-        body = tgt
-          ? `  // Navigate to "${tgt.label}"\n  window.location.hash = 'screen-${link.targetFrameId}';`
-          : `  // Navigate to target frame\n  console.log('navigate');`;
+        if (link.targetPageId) body = `  window.moreNavigatePage?.(${JSON.stringify(link.targetPageId)});`;
+        else if (link.targetFrameId) body = `  document.querySelector('[data-more-id="' + CSS.escape(${JSON.stringify(link.targetFrameId)}) + '"]')?.scrollIntoView({ behavior: 'smooth' });`;
         break;
       }
       case 'url':
         body = `  window.open(${JSON.stringify(safeLinkHref(link.url)||'#')}, ${JSON.stringify(link.externalTarget||'_blank')}, 'noopener');`;
         break;
       case 'scroll':
-        body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
+        body = `  document.querySelector(${JSON.stringify(link.anchor || '#section')})?.scrollIntoView({ behavior: ${JSON.stringify(link.scrollBehavior || 'smooth')} });`;
         break;
       case 'back':
         body = `  window.history.back();`;
@@ -2138,7 +2161,7 @@ ${fitBoot}
 
     return {
       handlerCode: `\n  const ${fnName} = () => {\n${body}\n  };\n`,
-      props: `\n      ${evtProp}={${fnName}}\n      style={{ ...styles.root, cursor: 'pointer' }}`,
+      props: `\n      ${evtProp}={${fnName}}\n`,
       evtProp,
       fnName,
     };
@@ -2181,7 +2204,8 @@ ${fitBoot}
 
   return {
     /** Generate lang and element id. Returns raw. */ generate(lang, elementId) {
-      const raw = _getRaw(lang, elementId);
+      let raw;
+      try { raw = _getRaw(lang, elementId); } catch (error) { if (!error.userMessage) throw error; raw = '// ' + error.userMessage; }
       if (!raw) return '<span class="tok-cmt">// Select an element to generate code</span>';
       switch (lang) {
         case 'html': case 'tailwind': return Highlight.html(raw);
@@ -2193,7 +2217,8 @@ ${fitBoot}
     },
 
     /** Generate page highlighted. Returns raw. */ generatePageHighlighted(lang) {
-      const raw = generatePage(lang);
+      let raw;
+      try { raw = generatePage(lang); } catch (error) { if (!error.userMessage) throw error; raw = '// ' + error.userMessage; }
       if (!raw) return '<span class="tok-cmt">// No elements on canvas</span>';
       switch (lang) {
         case 'html': case 'tailwind': return Highlight.html(raw);
@@ -2205,8 +2230,16 @@ ${fitBoot}
     },
 
     safeLinkHref,
-    getRaw: _getRaw,
-    generatePage,
+    getRaw(lang, elementId) {
+      try { return _getRaw(lang, elementId); } catch (error) { if (!error.userMessage) throw error; return '// ' + error.userMessage; }
+    },
+    generatePage(lang, options = {}) {
+      try { return generatePage(lang); } catch (error) {
+        if (options.strict || !error.userMessage) throw error;
+        _reactPageCSS = ''; return '// ' + error.userMessage;
+      }
+    },
+    getReactCSS: () => _reactPageCSS,
     cls,
     elementClass,
 

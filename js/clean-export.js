@@ -177,7 +177,7 @@
     }
     const { prettier, plugins } = await formatter();
     for (const [path, bytes] of Object.entries(files)) {
-      const parser = /\.html?$/i.test(path) ? 'html' : /\.css$/i.test(path) ? 'css' : /\.js$/i.test(path) ? 'babel' : null;
+      const parser = /\.html?$/i.test(path) ? 'html' : /\.css$/i.test(path) ? 'css' : /\.tsx?$/i.test(path) ? 'babel-ts' : /\.(?:js|jsx)$/i.test(path) ? 'babel' : null;
       if (!parser) continue;
       files[path] = encoder.encode(await prettier.format(decoder.decode(bytes), { parser, plugins, tabWidth: 2, printWidth: 100, htmlWhitespaceSensitivity: 'strict' }));
     }

@@ -235,7 +235,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
           const comma = uri.indexOf(',');
           const mime  = uri.slice(5, semi);          // e.g. "image/png"
           const b64   = uri.slice(comma + 1);
-          const ext   = mime.split('/')[1] || 'png';
+          const ext   = mime === 'image/svg+xml' ? 'svg' : mime === 'image/jpeg' ? 'jpg' : (mime.split('/')[1] || 'png');
           const name  = `${_stem(el.label)}-${_shortHash(uri)}.${ext}`;
           const path  = `assets/${name}`;
 
@@ -272,7 +272,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
   }
 
   /** scope: 'current' | 'full' */
-  function _collectPageSnapshots(scope) {
+  function _collectPageSnapshots(scope, includeEmpty = false) {
     if (typeof State !== 'undefined' && State._flushActivePage) State._flushActivePage();
 
     const allPages = (typeof State !== 'undefined' && State.get && State.get('pages')) || [];
@@ -302,7 +302,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
       layerOrder: [...(pg.layerOrder || [])],
       frameWidth: pg.frameWidth || 1440,
       frameHeight: pg.frameHeight || 900,
-    })).filter(/** Check object.keys.length against 0. */ pg => Object.keys(pg.elements).length > 0);
+    })).filter(/** Check object.keys.length against 0. */ pg => includeEmpty || Object.keys(pg.elements).length > 0);
   }
 
   /**
@@ -572,6 +572,7 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
     State.getElement = /** Compute state.get element. */ id => cloned[id] || null;
     State.getLayerOrder = () => [...(pageSnap.layerOrder || [])];
     State.get = /** Compute state.get. Returns the result of orig.get.call. */ key => {
+      if (key === 'exportPageId') return pageSnap.id;
       if (key === 'frameWidth') return pageSnap.frameWidth || 1440;
       if (key === 'frameHeight') return pageSnap.frameHeight || 900;
       return orig.get.call(State, key);
@@ -897,8 +898,9 @@ ${scripts.join('\n')}
 
   /** Compute pascal from slug. */
   function _pascalFromSlug(slug) {
-    return String(slug || 'Page').split('-').filter(Boolean)
-      .map(/** Combine s.char at.to upper case and s.slice. */ s => s.charAt(0).toUpperCase() + s.slice(1)).join('') || 'Page';
+    const name = String(slug || 'Page').split(/[^a-zA-Z0-9]+/).filter(Boolean)
+      .map(s => s.charAt(0).toUpperCase() + s.slice(1)).join('') || 'Page';
+    return /^[a-zA-Z_$]/.test(name) ? name : 'Page' + name;
   }
 
   /** Generate page bundle. Returns an object containing cloned, imgAssets, parsed, jsRaw, reactRaw. */
@@ -908,6 +910,7 @@ ${scripts.join('\n')}
     let parsed = { elementCSS: '', bodyHTML: '' };
     let jsRaw = '';
     let reactRaw = '';
+    let reactCSS = '';
 
     _runWithPageState({ ...pageSnap, elements: cloned }, /** Complete _runWithPageState; run CodeGen.generatePage and _parseGeneratedHTML. */ () => {
       const fullHTML = (typeof CodeGen !== 'undefined' && CodeGen.generatePage('html')) || '';
@@ -915,11 +918,12 @@ ${scripts.join('\n')}
       parsed.bodyHTML = _rewriteAssetPaths(parsed.bodyHTML, '');
       if (typeof CodeGen !== 'undefined' && CodeGen.generatePage) {
         jsRaw = CodeGen.generatePage('js') || '';
-        reactRaw = CodeGen.generatePage('react') || '';
+        reactRaw = CodeGen.generatePage('react', {strict:true}) || '';
+        reactCSS = CodeGen.getReactCSS?.() || '';
       }
     });
 
-    return { cloned, imgAssets, parsed, jsRaw, reactRaw };
+    return { cloned, imgAssets, parsed, jsRaw, reactRaw, reactCSS };
   }
 
   /** Build html project. Returns files. */
@@ -1014,13 +1018,14 @@ ${scripts.join('\n')}
       name: slug,
       version: '0.1.0',
       private: true,
-      scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
+      scripts: { dev: 'vite', build: 'tsc --noEmit && vite build', preview: 'vite preview' },
       dependencies: { react: '^18.3.1', 'react-dom': '^18.3.1' },
       devDependencies: {
         '@types/react': '^18.3.1',
         '@types/react-dom': '^18.3.1',
         '@vitejs/plugin-react': '^4.3.1',
         vite: '^6.3.5',
+        typescript: '^5.7.3',
       },
     }, null, 2);
   }
@@ -1045,7 +1050,7 @@ export default defineConfig({ plugins: [react()] });
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/css/tokens.css">
 </head>
-<body style="margin:0;padding:0;">
+<body>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>
@@ -1072,13 +1077,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   function _reactAppJsx(pageSnapshots) {
     if (pageSnapshots.length <= 1) {
       const pg = pageSnapshots[0];
-      const comp = _pascalFromSlug(pg.slug);
+      const comp = pg.reactComponentName || _pascalFromSlug(pg.slug);
       return `import React from 'react';
-import ${comp} from './pages/${comp}.jsx';
+import ${comp} from './pages/${comp}.tsx';
 
 export default function App() {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #F5F4F0)' }}>
+    <div className="more-app">
       <${comp} />
     </div>
   );
@@ -1087,16 +1092,16 @@ export default function App() {
     }
 
     const imports = pageSnapshots.map(/** Build the formatted text. */ pg => {
-      const comp = _pascalFromSlug(pg.slug);
-      return `import ${comp} from './pages/${comp}.jsx';`;
+      const comp = pg.reactComponentName || _pascalFromSlug(pg.slug);
+      return `import ${comp} from './pages/${comp}.tsx';`;
     }).join('\n');
 
     const mapEntries = pageSnapshots.map(/** Build the formatted text. */ pg => {
-      const comp = _pascalFromSlug(pg.slug);
-      return `  '${pg.slug}': ${comp},\n  '${pg.id}': ${comp},`;
+      const comp = pg.reactComponentName || _pascalFromSlug(pg.slug);
+      return `  [${JSON.stringify(pg.slug)}]: ${comp},\n  [${JSON.stringify(pg.id)}]: ${comp},`;
     }).join('\n');
 
-    const first = _pascalFromSlug(pageSnapshots[0].slug);
+    const first = pageSnapshots[0].reactComponentName || _pascalFromSlug(pageSnapshots[0].slug);
 
     return `import React, { useState, useEffect } from 'react';
 ${imports}
@@ -1106,22 +1111,24 @@ ${mapEntries}
 };
 
 export default function App() {
-  const [page, setPage] = useState('${pageSnapshots[0].slug}');
+  const [page, setPage] = useState(${JSON.stringify(pageSnapshots[0].slug)});
 
   useEffect(() => {
-    window.moreNavigatePage = (key) => setPage(key);
+    window.moreNavigatePage = (key) => { if (Object.hasOwn(PAGES, key)) window.location.hash = 'page-' + encodeURIComponent(key); };
     const onHash = () => {
-      const slug = (window.location.hash || '').replace(/^#page-/, '');
-      if (slug && PAGES[slug]) setPage(slug);
+      let slug;
+      try { slug = decodeURIComponent((window.location.hash || '').replace(/^#page-/, '')); } catch { return; }
+      if (!slug) setPage(${JSON.stringify(pageSnapshots[0].slug)});
+      else if (Object.hasOwn(PAGES, slug)) setPage(slug);
     };
     window.addEventListener('hashchange', onHash);
     onHash();
-    return () => { delete window.moreNavigatePage; };
+    return () => { window.removeEventListener('hashchange', onHash); delete window.moreNavigatePage; };
   }, []);
 
   const Page = PAGES[page] || ${first};
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg, #F5F4F0)' }}>
+    <div className="more-app">
       <Page />
     </div>
   );
@@ -1131,7 +1138,7 @@ export default function App() {
 
   /** Normalize react component. Returns code. */
   function _normalizeReactComponent(raw, compName) {
-    let code = raw || `import React from 'react';\n\nexport default function ${compName}() {\n  return <div style={{padding:40}}>Empty page</div>;\n}\n`;
+    let code = raw || `import React from 'react';\n\nexport default function ${compName}() {\n  return <main className="more-empty-page" aria-label="Empty page" />;\n}\n`;
     code = code.replace(/export\s+default\s+function\s+\w+/g, `export default function ${compName}`);
     code = code.replace(
       /src=(['"`])assets\/([^'"`\s]+)\1/g,
@@ -1145,14 +1152,20 @@ export default function App() {
 
   /** Build react project. Returns files. */
   function _buildReactProject(projectName, pageSnapshots, options) {
+    const componentNames = new Set();
+    pageSnapshots = pageSnapshots.map(page => {
+      const base = _pascalFromSlug(page.slug); let name = base, index = 2;
+      while (componentNames.has(name)) name = base + index++;
+      componentNames.add(name); return { ...page, reactComponentName: name };
+    });
     const files = {};
     const assetSeen = new Map();
     const allAssets = [];
 
     pageSnapshots.forEach(/** Update files from pageSnapshots. */ pg => {
       const bundle = _generatePageBundle(pg);
-      const compName = _pascalFromSlug(pg.slug);
-      files[`src/pages/${compName}.jsx`] = _enc(_normalizeReactComponent(bundle.reactRaw, compName));
+      const compName = pg.reactComponentName || _pascalFromSlug(pg.slug);
+      files[`src/pages/${compName}.tsx`] = _enc(`import '../css/pages/${compName}.css';\n` + _normalizeReactComponent(bundle.reactRaw, compName));
       bundle.imgAssets.forEach(/** Collect this entry in assetSeen and allAssets. */ a => {
         if (!assetSeen.has(a.filename)) {
           assetSeen.set(a.filename, true);
@@ -1160,21 +1173,21 @@ export default function App() {
         }
       });
       if (options.includeJS && bundle.jsRaw) {
-        files[`src/js/${pg.slug}.js`] = _enc(bundle.jsRaw);
+        files[`src/js/${compName}.js`] = _enc(bundle.jsRaw);
       }
-      if (bundle.parsed.elementCSS) {
-        files[`src/css/pages/${pg.slug}.css`] = _enc(`/* ${pg.name} */\n\n${bundle.parsed.elementCSS}\n`);
-      }
-      files[`templates/${pg.slug}.html`] = _enc(`<!-- ${pg.name} HTML reference -->\n${bundle.parsed.bodyHTML}\n`);
+      files[`src/css/pages/${compName}.css`] = _enc(bundle.reactCSS);
+      files[`templates/${compName}.html`] = _enc(`<!-- ${pg.name} HTML reference -->\n${bundle.parsed.bodyHTML}\n`);
     });
 
     files['index.html'] = _enc(_indexHtml(projectName));
     files['src/main.jsx'] = _enc(_mainJsx());
+    files['src/useArtboardFit.js'] = _enc(ReactExportLayout.source());
     files['src/App.jsx'] = _enc(_reactAppJsx(pageSnapshots));
-    files['src/css/tokens.css'] = _enc(_buildTokensCSS());
+    files['src/css/tokens.css'] = _enc(_buildTokensCSS() + '\n*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }\nsvg, svg * { overflow: visible; }\nbody { margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }\n.more-export-document { overflow: hidden; }\n.more-export-document.more-export-scroll { overflow-x: hidden; overflow-y: auto; }\n.more-app { min-height: 100vh; background: white; }\n.more-empty-page { padding: 40px; }\n');
     files['package.json'] = _enc(_pkgJson(projectName));
     files['vite.config.js'] = _enc(_viteConfig());
-    files['js/interactions.js'] = _enc(_buildInteractionsJs(pageSnapshots, '../'));
+    files['src/vite-env.d.ts'] = _enc('/// <reference types="vite/client" />\ninterface Window { moreNavigatePage?: (key: string) => void; }\n');
+    files['tsconfig.json'] = _enc(JSON.stringify({ compilerOptions: { target: 'ES2022', lib: ['ES2022','DOM','DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', jsx: 'react-jsx', strict: true, allowJs: true, checkJs: false, skipLibCheck: true, noEmit: true }, include: ['src'] }, null, 2));
 
     allAssets.forEach(/** Update files from allAssets. */ a => {
       files[`assets/${a.filename}`] = a.bytes;
@@ -1186,7 +1199,7 @@ export default function App() {
       exportedAt: new Date().toISOString(),
       scope: options.scope || 'current',
       target: 'react',
-      pages: pageSnapshots.map(/** Build a result with id, slug, name, component. */ p => ({ id: p.id, slug: p.slug, name: p.name, component: _pascalFromSlug(p.slug) })),
+      pages: pageSnapshots.map(/** Build a result with id, slug, name, component. */ p => ({ id: p.id, slug: p.slug, name: p.name, component: p.reactComponentName })),
       protoLinks,
     }, null, 2));
 
@@ -1220,23 +1233,29 @@ npm run dev
 
 Open http://localhost:5173
 
+Run \`npm run build\` to type-check the components and produce a production site.
+Edit components in \`src/pages/*.tsx\` and their styles in \`src/css/pages/*.css\`.
+The \`useArtboardFit\` hook adjusts stylesheet rules on resize without adding inline style attributes.
+
 ## Folder structure
 
 \`\`\`
 ├── index.html          # Vite entry
 ├── package.json
 ├── vite.config.js
+├── tsconfig.json       # TypeScript checks
 ├── assets/             # Images extracted from canvas
 ├── templates/          # HTML body reference per page
 ├── meta/project.json   # Pages + proto links manifest
 └── src/
     ├── main.jsx
     ├── App.jsx         # Page router (multi-page)
+    ├── useArtboardFit.js # Stylesheet-based viewport fitting
     ├── css/
     │   ├── tokens.css
     │   └── pages/      # Per-page styles
     ├── js/             # Optional per-page vanilla JS
-    └── pages/          # React component per page
+    └── pages/          # Typed React component per page
 \`\`\`
 `;
 
@@ -1365,14 +1384,14 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
         try {
           files = _buildLiveHTMLSite(projectName, livePages);
           if (opts.includeReact) {
-            for (const snapshot of _collectPageSnapshots(opts.scope)) {
-              const bundle = _generatePageBundle(snapshot);
-              files['react/' + _pascalFromSlug(snapshot.slug) + '.jsx'] = _enc(bundle.reactRaw);
-              for (const asset of bundle.imgAssets) files['assets/' + asset.filename] = asset.bytes;
-            }
+            const snapshots = _collectPageSnapshots(opts.scope, true);
+            const project = _buildReactProject(projectName, snapshots, opts);
+            project['README.md'] = _enc(_readme(projectName, 'react', opts.scope, snapshots.length));
+            for (const [path, bytes] of Object.entries(project)) files['react/' + path] = bytes;
           }
         } catch (err) {
           console.error('[ExportZip] Live HTML export failed:', err);
+          if (err.userMessage) throw err;
           return Promise.resolve(null);
         }
         files['README.md'] = _enc(_readmeLiveHtml(projectName, livePages.length));
@@ -1391,7 +1410,8 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
       }
     }
 
-    const pageSnapshots = _collectPageSnapshots(opts.scope);
+    if (target === 'react' && _collectLiveHtmlPages(opts.scope).length) throw Object.assign(new Error('Live HTML pages require HTML export.'), { userMessage: 'Choose HTML export to preserve your live HTML pages.' });
+    const pageSnapshots = _collectPageSnapshots(opts.scope, target === 'react');
     if (!pageSnapshots.length) return Promise.resolve(null);
 
     const hasForms = _projectHasForms(pageSnapshots);
@@ -1403,6 +1423,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
         : _buildHTMLProject(projectName, pageSnapshots, opts);
     } catch (err) {
       console.error('[ExportZip] Code generation failed:', err);
+      if (err.userMessage) throw err;
       return Promise.resolve(null);
     }
 
@@ -1413,7 +1434,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
       if (hasForms && formRuntimeSrc) {
         files['js/form-runtime.js'] = _enc(formRuntimeSrc);
       }
-      if (target === 'html') files = await CleanExport.prepare(files);
+      files = await CleanExport.prepare(files);
       const zipEntries = {};
       Object.entries(files).forEach(/** Update zipEntries from Object.entries. */ ([name, data]) => {
         zipEntries[`${entryPrefix}${name}`] = data;
@@ -1471,7 +1492,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
         const pageN = livePages.length || pageSnapshots.length;
         const kind = livePages.length ? 'live HTML site' : 'project';
         _toast(`Exported ${pageN} page${pageN > 1 ? 's' : ''} (${kind}) → ${folderName}${scopeSuffix}.zip`);
-      }).catch(error => { console.error('[ExportZip] Export preparation failed:', error); _toast('Export could not finish. Please retry; no incomplete download was created.'); });
+      }).catch(error => { console.error('[ExportZip] Export preparation failed:', error); _toast(error.userMessage || 'Export could not finish. Please retry; no incomplete download was created.'); });
     };
 
     if (target === 'react' || opts.includeReact) {
