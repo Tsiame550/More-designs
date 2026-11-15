@@ -38,6 +38,22 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_STYLE_PANEL_ONLY) {
+      await page.locator('[data-inspector-group=style]').click();
+      assert(await page.locator('#prop-section-typography').isVisible());
+      assert.equal(await page.locator('#prop-section-fill').isVisible(),false);
+      const rect=await page.evaluate(()=>{const el=State.addElement({type:'rect',x:20,y:20,width:100,height:60});Canvas.selectElement(el.id);return el.id;});
+      assert.equal(await page.locator('#prop-section-typography').isVisible(),false);
+      assert(await page.locator('#prop-section-fill').isVisible());
+      for(const name of ['motion','border','shadow'])assert.equal(await page.locator('#prop-section-'+name+' .prop-section-body').isVisible(),false);
+      const toggle=page.locator('#prop-section-motion [aria-controls="prop-section-motion-body"]');
+      await toggle.focus();await page.keyboard.press('Enter');
+      assert(await page.locator('#motion-preset-panel').isVisible());
+      await page.evaluate(id=>{State.updateElement(id,{text:'Button'});Canvas.selectElement(id);},rect);
+      assert(await page.locator('#prop-section-typography').isVisible());
+      assert(await page.locator('#motion-preset-panel').isVisible());
+      assert.deepEqual(errors,[]);console.log('Style inspector: contextual fill/type, collapsed secondary controls, keyboard expansion and retained open sections passed');return;
+    }
     if (process.env.WEBWORKS_MOTION_PANEL_ONLY) {
       await page.evaluate(id => {const panel=document.createElement('div');panel.id='motion-panel-test';document.body.prepend(panel);MotionPresets.renderPanel(panel,id);},id);
       const panel=page.locator('#motion-panel-test');

@@ -75,3 +75,5 @@ Plain text and leaf button labels now carry an explicit line height and a font-m
 Canvas rendering preserves authored text colours. It no longer guesses contrast from overlapping layers or writes colour changes into the document during a paint. The preview regression moves a white-label button into and out of a light navbar and checks both its stored colour and rendered glyphs. Existing documents already recoloured by older builds need their intended colour selected again.
 
 Motion presets use one labelled select per category, preserving effects in other categories when changing or clearing a choice. Keyframe controls are collapsed under Edit keyframes. `npm run test:webworks-motion-panel` covers these controls in a browser.
+
+The Style inspector shows typography only for text or labelled layers, and omits shape fill for text layers. Motion, Border and Shadow start collapsed; explicit expansion remains in effect through property updates. Section headers support Enter/Space and expose expansion state. `npm run test:webworks-style-panel` verifies contextual visibility and expansion in the browser.

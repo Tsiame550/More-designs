@@ -1245,7 +1245,7 @@ REWRITE RULES:
     _showSection('prop-section-quickcode', !!el && !isGroup);
 
     // Fill: hidden for pen and group
-    _showSection('prop-section-fill',   !!el && type !== 'pen' && !isGroup);
+    _showSection('prop-section-fill',   !!el && type !== 'text' && type !== 'pen' && !isGroup);
 
     // Pen path section — only for pen elements
     _showSection('prop-section-pen', !!el && type === 'pen');
@@ -1258,7 +1258,7 @@ REWRITE RULES:
     _showSection('prop-section-shadow', !!el && type !== 'pen' && !isGroup);
 
     // Typography: not for group
-    _showSection('prop-section-typography', !!el && !isGroup);
+    _showSection('prop-section-typography', !!el && !isGroup && (type === 'text' || !!el.text || !!el.textSpans?.length));
 
     // Content textarea: not for group or form controls (use Form panel)
     _showSection('prop-section-content', !!el && !isGroup && !(window.Forms && Forms.isFormType(type)));
@@ -1997,7 +1997,7 @@ REWRITE RULES:
 
   // ── Collapsible section toggles ───────────────
   // Tracks which sections the user has collapsed (survives re-renders within a session).
-  const _collapsedSections = new Set();
+  const _collapsedSections = new Set(['prop-section-motion', 'prop-section-border', 'prop-section-shadow']);
 
   /** Read section body. Returns body. */
   function _getSectionBody(section) {
@@ -2069,11 +2069,22 @@ REWRITE RULES:
       const newLabel = labelEl.cloneNode(true);
       labelEl.parentNode.replaceChild(newLabel, labelEl);
 
+      if (body) {
+        body.id = sectionId + '-body';
+        newLabel.setAttribute('role', 'button');
+        newLabel.tabIndex = 0;
+        newLabel.setAttribute('aria-controls', body.id);
+        newLabel.setAttribute('aria-expanded', String(!section.classList.contains('collapsed')));
+        newLabel.addEventListener('keydown', e => {
+          if (e.target === newLabel && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); newLabel.click(); }
+        });
+      }
       newLabel.addEventListener('click', /** Handle click for newLabel; run e.target.closest and section.classList.toggle. */ e => {
         // Don't collapse if the click came from an interactive element
         // (toggle switch, button, input, select) inside the label row
         if (e.target.closest('[role="switch"], button, input, select, label')) return;
         const isNowCollapsed = section.classList.toggle('collapsed');
+        newLabel.setAttribute('aria-expanded', String(!isNowCollapsed));
         const b = _getSectionBody(section);
         if (b) b.style.display = isNowCollapsed ? 'none' : '';
         if (sectionId) {
