@@ -39,3 +39,15 @@ Full HTML export preserves mixed projects containing both live HTML and canvas-b
 React groups render child components recursively instead of flattening immediate children into placeholder divs. Nested text, images and groups retain their component rendering and positioning. Hidden children are omitted. This repairs nested-content loss; it does not establish full React/HTML feature parity.
 
 `node scripts/test-webworks-high-priority.js` exercises pre-capture navigation/account changes, same-ID stale responses, recursive TSX parsing and extracted ZIP contents for mixed sites. It runs as part of `npm run test:webworks-reliability`.
+
+## Clean HTML export contract
+
+HTML ZIP downloads and publishing now share full-page document generation and `CleanExport.prepare`. Both live HTML pages and canvas pages pass through source separation before packaging. This preserves the compiler's artboard fitting, forms and motion runtime instead of stripping generated scripts out of the document.
+
+The exported HTML source has no style attributes, style blocks, inline event handlers or inline executable scripts. Stylesheets and JavaScript keep their original document order. Non-executable data scripts, such as JSON-LD, remain data in HTML. Relative CSS image/import URLs and relative module imports are rebased when moved. Textarea and preformatted content retain their whitespace. Source documents are not modified.
+
+All HTML, CSS and JavaScript files are formatted with vendored Prettier 3.6.2 (MIT), loaded locally only when an export is requested. The formatter is not a dependency of the exported website. CSS extraction uses descriptive element classes and a documented specificity guard to preserve inline declaration priority without promoting normal declarations to `!important`. Existing important declarations retain their meaning. Unknown external stylesheet selectors and third-party runtime behavior still require project-specific checks.
+
+This is a source-file contract, not a ban on JavaScript changing computed geometry at runtime. Existing responsive artboard fitting and interactions can still update styles in the browser. React output remains a separate format with inline style objects; semantic refactoring of arbitrary imported markup is not performed automatically.
+
+`npm run test:clean-export` enforces source separation, formatting, path resolution, event behavior, module imports, invalid-source refusal, idempotency, and exact screenshot equality at 390, 768 and 1440 pixels for representative documents and a ZIP from the actual editor/compiler. These fixtures do not establish pixel equivalence for every possible design. Existing multi-page, mixed-page, deployment and recovery tests remain required.

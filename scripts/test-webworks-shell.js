@@ -29,7 +29,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
   await new Promise(/** Connect completion and rejection for the test webworks shell promise. */ resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
   let browser;
   try{
-    browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+    browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':chromium.executablePath()),args:['--no-sandbox']});
     const context=await browser.newContext({viewport:{width:1440,height:1000}});
     await context.addInitScript(/** Complete context.addInitScript; run localStorage.setItem. Updates browser storage. */ ()=>{try{localStorage.setItem('more_api_token','shell-test');}catch(_) {}});
     await context.route('**/*',/** Complete context.route; compute abort. Performs a network request. */ route=>{const u=new URL(route.request().url());if(u.hostname==='localhost'&&u.port==='3001')return route.continue({url:origin+u.pathname+u.search});if(u.origin===origin||['data:','blob:'].includes(u.protocol))return route.continue();return route.abort();});
@@ -38,6 +38,35 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_CLEAN_EXPORT_ONLY) {
+      const output = await page.evaluate(async () => {
+        State.addElement({type:'rect',label:'Feature card',x:80,y:380,width:480,height:140,fill:'#e7eee8',borderRadius:20});
+        State.addElement({type:'text',label:'Feature copy',text:'Design once. Export cleanly.',x:100,y:400,width:400,height:70,fontSize:26,fontFamily:'Arial',fill:'#173e30',responsive:{mobile:{fontSize:22,width:260}}});
+        const html = CodeGen.generatePage('html');
+        const zip = await ExportZip.buildZipBlob('html',{scope:'current',flatRoot:true});
+        return {html,zip:Array.from(new Uint8Array(await zip.arrayBuffer()))};
+      });
+      const zip = new (require('adm-zip'))(Buffer.from(output.zip));
+      for (const entry of zip.getEntries().filter(entry=>entry.entryName.endsWith('.html'))) {
+        const html=zip.readAsText(entry);assert(!/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i.test(html));
+        for(const script of html.matchAll(/<script\b([^>]*)>/gi))assert(/\bsrc=/.test(script[1]));
+      }
+      await context.route(origin+'/reference.html',route=>route.fulfill({contentType:'text/html',body:output.html}));
+      await context.route(origin+'/exported/**',route=>{
+        const name=new URL(route.request().url()).pathname.slice('/exported/'.length),entry=zip.getEntry(name);
+        return entry?route.fulfill({body:zip.readFile(entry),contentType:name.endsWith('.css')?'text/css':name.endsWith('.js')?'application/javascript':'text/html'}):route.fulfill({status:404,body:''});
+      });
+      const preview=await context.newPage();
+      for(const width of [390,768,1440]) {
+        await preview.setViewportSize({width,height:1000});
+        await preview.goto(origin+'/reference.html');await preview.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        const original=await preview.screenshot();
+        await preview.goto(origin+'/exported/index.html');await preview.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert(original.equals(await preview.screenshot()),'canvas compiler/export pixel mismatch at '+width);
+      }
+      await preview.close();assert.deepEqual(errors,[]);
+      console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
+    }
     if (process.env.WEBWORKS_RELIABILITY_ONLY) {
       const fixture = await page.evaluate(function createPageFixture() {
         const original = State.getActivePageId();

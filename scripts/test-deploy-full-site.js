@@ -85,6 +85,7 @@ const sandbox = {
     return { ok: true, json: /** Compute json. Returns an object containing url. */ async () => ({ url: 'https://example.more.host/site' }) };
   },
 };
+sandbox.CleanExport = require('../js/clean-export');
 sandbox.window = sandbox;
 sandbox.globalThis = sandbox;
 

@@ -1,0 +1,45 @@
+name: Webworks export contract
+on:
+  pull_request:
+    paths:
+      - 'js/clean-export.js'
+      - 'js/export-zip.js'
+      - 'js/codegen*.js'
+      - 'js/vendor/export-formatter/**'
+      - 'scripts/editor-scripts.js'
+      - 'scripts/test-clean-export*'
+      - 'scripts/test-webworks-*'
+      - 'scripts/test-export-live-html.js'
+      - 'scripts/test-deploy-full-site.js'
+      - 'package*.json'
+      - '.github/workflows/webworks-export-tests.yml'
+  push:
+    branches: [work]
+    paths:
+      - 'js/clean-export.js'
+      - 'js/export-zip.js'
+      - 'js/codegen*.js'
+      - 'js/vendor/export-formatter/**'
+      - 'scripts/editor-scripts.js'
+      - 'scripts/test-clean-export*'
+      - 'scripts/test-webworks-*'
+      - 'scripts/test-export-live-html.js'
+      - 'scripts/test-deploy-full-site.js'
+      - 'package*.json'
+      - '.github/workflows/webworks-export-tests.yml'
+  workflow_dispatch:
+jobs:
+  exports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+      - run: npm run test:scripts
+      - run: npm run test:clean-export
+      - run: npm run test:webworks-reliability

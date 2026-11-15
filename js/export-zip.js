@@ -511,7 +511,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
       }
     }
 
-    files['js/nav.js'] = _enc('/* more multi-page nav (also inlined per page) */\n' + _liveNavFallbackScript() + '\n');
+    files['js/nav.js'] = _enc('/* more multi-page navigation */\n' + _liveNavFallbackScript() + '\n');
     files['meta/project.json'] = _enc(JSON.stringify({
       name: projectName,
       exportedAt: new Date().toISOString(),
@@ -541,6 +541,8 @@ npx serve .
 
 Each page is a standalone HTML file in the zip root (\`index.html\` = home).
 Navigation uses \`data-more-nav\` (rewritten to real \`.html\` links).
+Keep the \`css\`, \`js\` and \`assets\` folders beside the HTML files.
+HTML markup, CSS declarations and executable JavaScript are separated into readable files.
 
 ## Folder structure
 
@@ -548,7 +550,9 @@ Navigation uses \`data-more-nav\` (rewritten to real \`.html\` links).
 ├── index.html       # Home (or first page)
 ├── *.html           # Other pages
 ├── assets/          # Images extracted from the site
-├── js/nav.js        # Nav helper (also inlined in each page)
+├── css/pages/       # Page styles
+├── js/pages/        # Page behavior
+├── js/nav.js        # Navigation helper
 └── meta/project.json
 \`\`\`
 `;
@@ -1319,7 +1323,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
    *   options { scope, includeJS, includeReact, flatRoot }
    *   flatRoot: true → files at zip root (required for /h/ hosting & static hosts)
    */
-  function buildZipBlob(target, options) {
+  async function buildZipBlob(target, options) {
     target = target || 'html';
     const opts = _normalizeOptions(options);
     const flatRoot = !!(options && options.flatRoot);
@@ -1330,37 +1334,49 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
     if (target === 'html') {
       const livePages = _collectLiveHtmlPages(opts.scope);
       const allPages = (typeof State !== 'undefined' && State.get && State.get('pages')) || [];
-      // Prefer live HTML whenever we collected pages (SiteTruth — ignore legacy dirty).
-      // Mixed projects must retain canvas-built pages alongside edited live HTML.
-      if (livePages.length && opts.scope === 'full') {
-        try {
-          const byId = new Map(livePages.map(page => [page.id, page]));
-          const snapshots = new Map(_collectPageSnapshots('full').map(page => [page.id, page]));
-          const complete = allPages.map((page, index) => {
+      // Use full documents for both canvas and live pages so layout/runtime are
+      // preserved before the shared source-separation step.
+      try {
+        const byId = new Map(livePages.map(page => [page.id, page]));
+        const snapshots = _collectPageSnapshots(opts.scope);
+        const bySnapshot = new Map(snapshots.map(page => [page.id, page]));
+        const selected = allPages.length
+          ? allPages.filter(page => opts.scope === 'full' || page.id === State.getActivePageId())
+          : snapshots;
+        if (selected.length) {
+          const complete = selected.map((page, index) => {
             if (byId.has(page.id)) return byId.get(page.id);
-            const snapshot = snapshots.get(page.id);
+            const snapshot = bySnapshot.get(page.id);
             const html = snapshot ? _runWithPageState(snapshot, () => CodeGen.generatePage('html')) : '';
             if (snapshot && !html) throw new Error('A canvas page could not be generated');
             return { id: page.id, name: page.name || 'Page ' + (index + 1),
-              slug: page.slug || _pageSlug(page.name, page.id, index),
-              generated: true, html: html || '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>' };
+              slug: page.slug || _pageSlug(page.name, page.id, index), generated: true,
+              html: html || '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>' };
           });
           livePages.splice(0, livePages.length, ...complete);
-        } catch (err) {
-          console.error('[ExportZip] Mixed-page export failed:', err);
-          return Promise.resolve(null);
         }
+      } catch (err) {
+        console.error('[ExportZip] Page export failed:', err);
+        return null;
       }
       const useLive = livePages.length > 0;
       if (useLive) {
         let files = {};
         try {
           files = _buildLiveHTMLSite(projectName, livePages);
+          if (opts.includeReact) {
+            for (const snapshot of _collectPageSnapshots(opts.scope)) {
+              const bundle = _generatePageBundle(snapshot);
+              files['react/' + _pascalFromSlug(snapshot.slug) + '.jsx'] = _enc(bundle.reactRaw);
+              for (const asset of bundle.imgAssets) files['assets/' + asset.filename] = asset.bytes;
+            }
+          }
         } catch (err) {
           console.error('[ExportZip] Live HTML export failed:', err);
           return Promise.resolve(null);
         }
         files['README.md'] = _enc(_readmeLiveHtml(projectName, livePages.length));
+        files = await CleanExport.prepare(files);
         const zipEntries = {};
         Object.entries(files).forEach(/** Update zipEntries from Object.entries. */ ([name, data]) => {
           zipEntries[`${entryPrefix}${name}`] = data;
@@ -1392,10 +1408,12 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
 
     files['README.md'] = _enc(_readme(projectName, target, opts.scope, pageSnapshots.length));
 
-    const finalize = /** Finalize form runtime src. */ (formRuntimeSrc) => {
+    const finalize = /** Finalize form runtime src. */ async (formRuntimeSrc) => {
+      if (hasForms && !formRuntimeSrc) throw new Error('The form runtime could not load. Retry the export.');
       if (hasForms && formRuntimeSrc) {
         files['js/form-runtime.js'] = _enc(formRuntimeSrc);
       }
+      if (target === 'html') files = await CleanExport.prepare(files);
       const zipEntries = {};
       Object.entries(files).forEach(/** Update zipEntries from Object.entries. */ ([name, data]) => {
         zipEntries[`${entryPrefix}${name}`] = data;
@@ -1453,7 +1471,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
         const pageN = livePages.length || pageSnapshots.length;
         const kind = livePages.length ? 'live HTML site' : 'project';
         _toast(`Exported ${pageN} page${pageN > 1 ? 's' : ''} (${kind}) → ${folderName}${scopeSuffix}.zip`);
-      });
+      }).catch(error => { console.error('[ExportZip] Export preparation failed:', error); _toast('Export could not finish. Please retry; no incomplete download was created.'); });
     };
 
     if (target === 'react' || opts.includeReact) {

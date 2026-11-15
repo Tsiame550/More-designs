@@ -41,6 +41,7 @@ module.exports = [
   'js/codegen-react.js',
   'js/codegen.js',
   'js/ship-power.js',
+  'js/clean-export.js',
   'js/export-zip.js',
   'js/deploy.js',
   'js/canvas-preview.js',

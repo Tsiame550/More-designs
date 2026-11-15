@@ -91,6 +91,7 @@ const sandbox = {
   location: { hostname: 'localhost', origin: 'http://localhost:3001' },
   window: {},
 };
+sandbox.CleanExport = require('../js/clean-export');
 sandbox.window = sandbox;
 
 vm.runInNewContext(code + '\nthis.ExportZip = ExportZip;', sandbox);
