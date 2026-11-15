@@ -249,8 +249,7 @@ assert.ok(center[0].delayMs > 0 && center[2].delayMs > 0);
 const horiz = MotionTimeline.staggerElements(sibs, 40, {
   order: 'position', axis: 'horizontal', template: 'fade-in',
 });
-assert.strictEqual(horiz[0].id, 'b'); // x=40,y=100 vs c x=40,y=40 — horizontal: x then y → b and c same x, c first by y
-assert.ok(horiz[0].id === 'c' || horiz[0].id === 'b');
+assert.strictEqual(horiz[0].id, 'c'); // Same x: the smaller y starts first.
 
 const force = MotionTimeline.staggerElements([
   Object.assign({}, sibs[0], { motion: MotionTimeline.expandPreset('fade-in') }),

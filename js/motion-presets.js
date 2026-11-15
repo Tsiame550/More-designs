@@ -492,12 +492,11 @@ const MotionPresets = (/** Initialize the motion presets module in its private s
     const el = elementId && typeof State !== 'undefined' ? State.getElement(elementId) : null;
     if (el && typeof MotionTimeline !== 'undefined') MotionTimeline.ensureMotion(el);
     const applied = resolveApplied(el);
-    const appliedSet = new Set(applied);
     const motion = el && el.motion && el.motion.tracks && el.motion.tracks.length ? el.motion : null;
     const cats = ['entrance', 'hover', 'exit'];
     let html = '';
 
-    html += '<p class="motion-hint">Presets expand into a timeline. Export as CSS (+ tiny runtime for click / in-view).</p>';
+    html += '<p class="motion-hint">Choose how this layer appears, reacts, and leaves.</p>';
 
     if (applied.length || motion) {
       const names = applied.length
@@ -510,26 +509,22 @@ const MotionPresets = (/** Initialize the motion presets module in its private s
         + (motion && !motion.fromPreset ? ' <em>(edited)</em>' : '') + '</div>';
     }
 
-    html += '<div class="motion-preset-grid">';
-    html += '<div class="motion-preset-row motion-preset-none-row">';
-    html += '<button type="button" class="motion-preset-btn motion-preset-none' + (!applied.length && !motion ? ' active' : '') + '" data-preset="" title="Remove motion">None</button>';
-    html += '</div>';
-    cats.forEach(/** Update html from cats. */ function (cat) {
-      const items = list(cat);
-      if (!items.length) return;
-      html += '<div class="motion-preset-cat">' + cat.charAt(0).toUpperCase() + cat.slice(1) + '</div>';
-      html += '<div class="motion-preset-row">';
-      items.forEach(/** Update html from items. */ function (p) {
-        const active = appliedSet.has(p.id) ? ' active' : '';
-        html += '<button type="button" class="motion-preset-btn' + active + '" data-preset="' + p.id + '" title="' + _esc(p.name) + '">' + _esc(p.name) + '</button>';
+    html += '<div class="motion-preset-selectors">';
+    cats.forEach(function (cat) {
+      const selected = applied.find(id => get(id)?.category === cat) || '';
+      const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+      html += '<label class="motion-preset-selector"><span>' + label + '</span><select data-motion-category="' + cat + '"' + (!el ? ' disabled' : '') + '>';
+      html += '<option value="">None</option>';
+      list(cat).forEach(function (preset) {
+        html += '<option value="' + preset.id + '"' + (selected === preset.id ? ' selected' : '') + '>' + _esc(preset.name) + '</option>';
       });
-      html += '</div>';
+      html += '</select></label>';
     });
     html += '</div>';
 
     if (el) {
       html += '<div class="motion-timeline">';
-      html += '<div class="motion-timeline-head"><span>Timeline</span>';
+      html += '<div class="motion-timeline-head"><span>Playback</span>';
       html += '<button type="button" class="motion-play-btn" id="motion-play-btn" title="Replay on canvas">Replay</button>';
       html += '<button type="button" class="motion-play-btn motion-play-lcr" id="motion-play-lcr" title="Open live preview">Preview</button></div>';
 
@@ -572,7 +567,7 @@ const MotionPresets = (/** Initialize the motion presets module in its private s
       const trigger = motion ? motion.trigger : 'load';
       html += '<label class="motion-field">Trigger <select id="motion-trigger-select">';
       ['load', 'hover', 'click', 'inView'].forEach(/** Update html from the current entry. */ function (t) {
-        html += '<option value="' + t + '"' + (trigger === t ? ' selected' : '') + '>' + t + '</option>';
+        html += '<option value="' + t + '"' + (trigger === t ? ' selected' : '') + '>' + ({load:'On page load',hover:'On hover',click:'On click',inView:'When visible'}[t] || t) + '</option>';
       });
       html += '</select></label>';
 
@@ -589,6 +584,7 @@ const MotionPresets = (/** Initialize the motion presets module in its private s
         ? MotionTimeline.primaryDuration(motion) : (el.motionDuration || 500);
       html += '<label class="motion-field">Duration (ms) <input type="number" id="motion-duration-input" min="50" max="8000" step="50" value="' + dur + '"/></label>';
 
+      html += '<details class="motion-advanced"><summary>Edit keyframes</summary>';
       if (motion && motion.tracks.length) {
         const scrubT = 0;
         const scrubLabel = (typeof MotionCompile !== 'undefined' && MotionCompile.scrubSummaryAbsolute)
@@ -639,7 +635,7 @@ const MotionPresets = (/** Initialize the motion presets module in its private s
       html += '</select>';
       html += '<button type="button" id="motion-add-track" class="motion-add-track">+ Track</button>';
       html += '</div>';
-      html += '</div>';
+      html += '</details></div>';
     }
 
     if (el && (applied.length || motion)) {
@@ -647,27 +643,15 @@ const MotionPresets = (/** Initialize the motion presets module in its private s
     }
     container.innerHTML = html;
 
-    container.querySelectorAll('.motion-preset-btn').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
-      btn.addEventListener('click', /** Handle click for btn; run clearElementMotion and UI.showToast. */ function () {
+    container.querySelectorAll('[data-motion-category]').forEach(function (select) {
+      select.addEventListener('change', function () {
         if (!elementId) return;
-        const presetId = btn.dataset.preset;
-        if (!presetId) {
-          clearElementMotion(elementId);
-          if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Motion cleared');
-          renderPanel(container, elementId);
-          return;
-        }
-        const current = State.getElement(elementId);
-        const on = resolveApplied(current);
-        if (on.indexOf(presetId) >= 0) {
-          // Toggle off only this preset — keep entrance/hover of other categories
-          removePresetFromElement(elementId, presetId);
-          if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Removed: ' + btn.textContent);
-        } else {
-          applyToElement(elementId, presetId);
-          if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Motion: ' + btn.textContent);
-        }
+        const category = select.dataset.motionCategory;
+        const current = resolveApplied(State.getElement(elementId));
+        if (select.value) applyToElement(elementId, select.value);
+        else current.filter(id => get(id)?.category === category).forEach(id => removePresetFromElement(elementId, id));
         renderPanel(container, elementId);
+        container.querySelector('[data-motion-category="' + category + '"]')?.focus();
       });
     });
 

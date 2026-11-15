@@ -73,3 +73,5 @@ Preview geometry uses the authored artboard width and the original (0, 0) origin
 Plain text and leaf button labels now carry an explicit line height and a font-metric baseline offset so CSS line boxes match the Canvas2D top baseline. React uses the same label declarations. The canvas preview regression checks rendered glyph bounds with a two-pixel tolerance for rasterization differences, alongside exact geometric bounds and sampled fill colours.
 
 Canvas rendering preserves authored text colours. It no longer guesses contrast from overlapping layers or writes colour changes into the document during a paint. The preview regression moves a white-label button into and out of a light navbar and checks both its stored colour and rendered glyphs. Existing documents already recoloured by older builds need their intended colour selected again.
+
+Motion presets use one labelled select per category, preserving effects in other categories when changing or clearing a choice. Keyframe controls are collapsed under Edit keyframes. `npm run test:webworks-motion-panel` covers these controls in a browser.

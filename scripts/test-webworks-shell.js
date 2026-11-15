@@ -38,6 +38,21 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_MOTION_PANEL_ONLY) {
+      await page.evaluate(id => {const panel=document.createElement('div');panel.id='motion-panel-test';document.body.prepend(panel);MotionPresets.renderPanel(panel,id);},id);
+      const panel=page.locator('#motion-panel-test');
+      assert.equal(await panel.locator('[data-motion-category]').count(),3);
+      assert.equal(await panel.locator('.motion-preset-btn').count(),0);
+      await panel.locator('[data-motion-category="entrance"]').selectOption('fade-in');
+      await panel.locator('[data-motion-category="hover"]').selectOption('hover-lift');
+      assert.equal(await panel.locator('[data-motion-category="entrance"]').inputValue(),'fade-in');
+      assert.equal(await panel.locator('.motion-advanced').getAttribute('open'),null);
+      await panel.locator('[data-motion-category="entrance"]').selectOption('');
+      assert.equal(await panel.locator('[data-motion-category="hover"]').inputValue(),'hover-lift');
+      await panel.locator('.motion-advanced summary').click();
+      await panel.locator('#motion-add-track').waitFor({state:'visible'});
+      assert.deepEqual(errors,[]);console.log('Motion panel: compact category selectors, independent presets, clearing and expandable keyframe controls passed');return;
+    }
     if (process.env.WEBWORKS_CANVAS_PREVIEW_ONLY) {
       await page.setViewportSize({ width: 2400, height: 1600 });
       const fixture = await page.evaluate(() => {
