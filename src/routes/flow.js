@@ -32,6 +32,13 @@ router.post('/hooks/:id/:secret',async(req,res)=>{
   }
 });
 router.use(requireAuth);
+// Account-wide inbox never invokes provider APIs or notification delivery.
+router.get('/operations',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowOperations').list(req.user.id,req.query));}
+ catch(error){const status=[400,404].includes(error.status)?error.status:500;res.status(status).json({error:status===500?'Unable to load operations inbox':error.message});}});
+router.get('/operations/:incidentId',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowOperations').detail(req.user.id,req.params.incidentId));}
+ catch(error){res.status(error.status===404?404:500).json({error:error.status===404?'Incident not found':'Unable to load incident history'});}});
+router.post('/operations/:incidentId/action',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowOperations').act(req.user.id,req.params.incidentId,req.body));}
+ catch(error){const status=[400,404,409].includes(error.status)?error.status:500;res.status(status).json({error:status===500?'Unable to update incident':error.message});}});
 // Saved reusable components are private and cannot execute workflows.
 const componentLibrary=require('../lib/flowComponentLibrary');
 router.get('/components',async(req,res)=>{

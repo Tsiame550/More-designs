@@ -595,7 +595,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <p id="flowReadinessStatus" role="status"></p><ul id="flowReadinessChecks"></ul>
 </details>
 <div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="forkPublishedFlow" disabled title="Create an independent paused copy of the last published workflow">Fork published</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
-<div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button><button class="btn" id="openFlowBulk" type="button" disabled>Bulk runs</button><button class="btn" id="openFlowPauses" type="button" disabled>Approvals &amp; waits</button></div>
+<div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button><button class="btn" id="openFlowBulk" type="button" disabled>Bulk runs</button><button class="btn" id="openFlowPauses" type="button" disabled>Approvals &amp; waits</button><button class="btn" id="openOperationsInbox" type="button">Operations inbox</button></div>
 <section aria-label="Reusable components" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
 <h3 style="font-size:12px;margin:0 0 8px">Reusable components</h3>
 <div class="actions"><button class="btn" type="button" id="componentRefresh">Refresh library</button></div>
@@ -618,7 +618,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <div class="status" id="cloudStatus" role="status">Save a workflow to use cloud triggers. The worker must be running.</div>
 <div class="sep"></div>
 <section class="worker-health-panel" aria-label="Background worker health">
-<div class="worker-health-header"><h3>Worker health</h3><div class="actions"><button class="btn" type="button" id="openOperations" disabled title="Select a saved cloud automation first">Operations</button><button class="btn" type="button" id="workerHealthRefresh">Check</button></div></div>
+<div class="worker-health-header"><h3>Worker health</h3><div class="actions"><button class="btn" type="button" id="openOperations" disabled title="Select a saved cloud automation first">Metrics</button><button class="btn" type="button" id="workerHealthRefresh">Check</button></div></div>
 <div class="worker-health-status"><span class="worker-dot" id="workerDot"></span><strong id="workerState">Not checked</strong><span id="workerSeen">Select a saved automation</span></div>
 <div class="worker-queue-stats"><span>Queued <b id="workerQueued">—</b></span><span>Running <b id="workerRunning">—</b></span><span>Stalled <b id="workerStalled">—</b></span></div>
 <p class="worker-health-help" id="workerHelp">Monitoring is read-only. Stalled jobs are not restarted automatically.</p>

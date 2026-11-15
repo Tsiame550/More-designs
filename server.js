@@ -93,6 +93,7 @@ async function start() {
   await flowApiCredentials.init();
   await flowAirtableOAuth.init();
   await flowAirtableTriggers.init();
+  await require('./src/lib/flowWorkerHealth').init();
   require('fs').mkdirSync(SITES_DIR, { recursive: true });
   try {
     require('./src/lib/communityStorage').ensureDirs();
@@ -708,6 +709,9 @@ async function start() {
     };
     setInterval(checkFlowAlerts, 60 * 1000).unref();
     checkFlowAlerts();
+    let operationsBusy=false;
+    const checkOperations=async()=>{if(operationsBusy)return;operationsBusy=true;try{await require('./src/lib/flowOperations').checkAll();}catch{console.error('[flow operations] Scan could not finish; existing incidents retained');}finally{operationsBusy=false;}};
+    setInterval(checkOperations,60000).unref();checkOperations();
     if (process.env.SEED_TEMPLATES === '1') {
       const { spawn } = require('child_process');
       const seed = spawn(process.execPath, ['src/scripts/seed-production-templates.js'], {

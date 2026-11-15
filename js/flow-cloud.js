@@ -916,6 +916,70 @@
     status(enabled ? 'Automation enabled. Worker must be running for execution.' : 'Automation paused.',
       enabled ? 'good' : '');
   }));
+  // Account-wide triage is independent of the selected workflow and local draft.
+  const operationsDialog=document.createElement('dialog');operationsDialog.id='flowOperationsInbox';operationsDialog.setAttribute('aria-labelledby','operationsInboxTitle');
+  operationsDialog.style.cssText='width:min(1050px,96vw);max-height:92vh;overflow:auto';
+  operationsDialog.innerHTML='<h2 id="operationsInboxTitle">Operations inbox</h2><p>Failures, connection problems and approvals across your account. Acknowledging records attention; it does not retry actions or repair a connection.</p>'+
+   '<label for="inboxState">State</label><select id="inboxState"><option value="active">Open and acknowledged</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option><option value="all">All</option></select>'+
+   '<label for="inboxWorkflow">Workflow</label><select id="inboxWorkflow"><option value="">All workflows</option></select>'+
+   '<label for="inboxKind">Category</label><select id="inboxKind"><option value="">All categories</option><option value="run_failed">Failed executions</option><option value="connection">API connections</option><option value="slack_connection">Slack connection</option><option value="bulk_paused">Paused bulk work</option><option value="trigger_attention">Triggers</option><option value="approval_pending">Pending approvals</option><option value="approval_expired">Expired approvals/continuations</option><option value="wait_overdue">Overdue waits</option><option value="worker_offline">Worker availability</option></select>'+
+   '<label for="inboxSeverity">Severity</label><select id="inboxSeverity"><option value="">All severities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Information</option></select>'+
+   '<p id="inboxCounts"></p><p id="inboxMessage" role="status"></p><button type="button" class="btn" id="inboxRefresh">Refresh</button> <button type="button" class="btn" id="inboxClose">Close</button><div id="inboxRows"></div><button type="button" class="btn" id="inboxMore" hidden>Load more incidents</button>';
+  document.body.appendChild(operationsDialog);let inboxBusy=false,inboxCursor=null,inboxGeneration=0;
+  const inboxMessage=message=>{$('inboxMessage').textContent=message;};
+  function inboxAssert(generation){window.moreFlowAccount.assertCurrent();if(!operationsDialog.open||generation!==inboxGeneration)throw Error('Inbox changed. Refresh and try again.');}
+  async function inboxOperation(operation){if(inboxBusy)return;inboxBusy=true;for(const button of $('inboxRows').querySelectorAll('button'))button.disabled=true;for(const id of ['inboxRefresh','inboxMore','inboxState','inboxWorkflow','inboxKind','inboxSeverity'])$(id).disabled=true;
+   try{await operation();}catch(error){if(operationsDialog.open)inboxMessage(error.message);}finally{inboxBusy=false;for(const button of $('inboxRows').querySelectorAll('button'))button.disabled=false;for(const id of ['inboxRefresh','inboxMore','inboxState','inboxWorkflow','inboxKind','inboxSeverity'])$(id).disabled=false;}
+  }
+  async function recoverIncident(incident,workflowId){
+   const generation=inboxGeneration;inboxAssert(generation);
+   let exactRun=null;if(incident.kind==='run_failed'){const detail=await api('/flow/operations/'+encodeURIComponent(incident.id));inboxAssert(generation);if(!detail.run){inboxMessage('This execution is no longer available. Its incident history is retained.');return;}exactRun=detail.run;}
+   if(current?.id!==workflowId){
+    if((editor.isDirty()||editor.hasLocalDraft()||current&&hasUnpublishedChanges())&&!window.confirm('Discard unpublished editor changes to review this saved workflow?'))return;
+    const result=await api('/flow');inboxAssert(generation);const target=result.automations.find(item=>item.id===workflowId);if(!target)throw Error('This workflow is no longer available. Refresh the inbox.');
+    operationsDialog.close();await load(target);
+   }else operationsDialog.close();
+   if(incident.recovery==='pauses')$('openFlowPauses').click();
+   else if(incident.recovery==='bulk')$('openFlowBulk').click();
+   else if(['connections','slack'].includes(incident.recovery)){$('menuConnect').open=true;$('menuConnect').scrollIntoView({block:'start'});status('Review the saved connection and permissions, then refresh the operations inbox.');}
+   else if(incident.recovery==='trigger'){$('menuManage').open=true;$('airtableTriggerHealth').scrollIntoView({block:'center'});await refreshHealth();}
+   else if(incident.recovery==='health'){$('menuManage').open=true;await refreshHealth();$('workerState').scrollIntoView({block:'center'});}
+   else{selectedRunId=incident.source_id;await openOperationsDashboard();if(exactRun){if(!cachedRuns.some(run=>run.id===exactRun.id))cachedRuns.push(exactRun);$('historyStatusFilter').value='all';showDetails(exactRun);renderHistory();}}
+  }
+  async function loadInbox(append=false){
+   const generation=inboxGeneration;inboxAssert(generation);const query=new URLSearchParams({state:$('inboxState').value,kind:$('inboxKind').value,severity:$('inboxSeverity').value,automation_id:$('inboxWorkflow').value,limit:'25'});if(append&&inboxCursor)query.set('cursor',inboxCursor);
+   const result=await api('/flow/operations?'+query);inboxAssert(generation);if(!append)$('inboxRows').replaceChildren();
+   $('inboxCounts').textContent=(result.counts?.open||0)+' open · '+(result.counts?.acknowledged||0)+' acknowledged · '+(result.counts?.resolved||0)+' resolved across your account';
+   inboxMessage(result.coverage?.historical_more?'Older recent failures are still being imported. Refresh for the next group.':result.coverage?.incomplete_kinds?.length?'Some source checks reached their scan limit. Existing incidents stay open until a complete check.':'Checked '+new Date(result.checked_at||Date.now()).toLocaleString()+' (your local time). Historical failures cover the last 30 days.');
+   for(const incident of result.incidents||[]){
+    const section=document.createElement('section');section.style.cssText='border-top:1px solid #ddd;padding:14px 0';section.dataset.incidentId=incident.id;
+    const heading=document.createElement('h3');heading.textContent=incident.title+(incident.connection_name?' · '+incident.connection_name:'')+' · '+incident.severity+' · '+incident.state;
+    const detail=document.createElement('p');detail.textContent=incident.detail;
+    const cause=document.createElement('p');cause.textContent='Cause: '+incident.cause+' · First seen '+new Date(incident.created_at).toLocaleString();section.append(heading,detail,cause);
+    const affected=document.createElement('p');affected.textContent='Affected workflows: '+(incident.workflows||[]).map(item=>item.name||'Deleted workflow').join(', ')+(incident.affected_count>(incident.workflows||[]).length?' · '+incident.affected_count+' total':'');section.append(affected);
+    for(const workflow of incident.workflows||[])if(workflow.name){const recover=document.createElement('button');recover.type='button';recover.className='btn';recover.textContent='Review '+workflow.name;recover.addEventListener('click',()=>inboxOperation(()=>recoverIncident(incident,workflow.automation_id)));section.append(recover);}
+    for(const [action,label] of incident.state==='resolved'?(incident.live?[]:[['reopen','Reopen']]):[['acknowledge','Acknowledge'],['resolve',incident.live?'Verify recovery':'Resolve after review']]){
+     if(action==='acknowledge'&&incident.state==='acknowledged')continue;
+     const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=label;
+     button.addEventListener('click',()=>inboxOperation(async()=>{
+      inboxAssert(generation);if(action==='resolve'&&!incident.live&&!window.confirm('Mark this incident reviewed? This does not retry the run or undo completed actions.'))return;
+      await api('/flow/operations/'+encodeURIComponent(incident.id)+'/action',{method:'POST',body:JSON.stringify({action,expected_version:incident.version})});inboxAssert(generation);inboxCursor=null;await loadInbox();
+     }));section.append(button);
+    }
+    const history=document.createElement('button'),historyRows=document.createElement('div');history.type='button';history.className='btn';history.textContent='Incident history';history.addEventListener('click',()=>inboxOperation(async()=>{
+     const result=await api('/flow/operations/'+encodeURIComponent(incident.id));inboxAssert(generation);historyRows.replaceChildren();for(const event of result.events||[]){const row=document.createElement('p');row.textContent=event.action+' · '+(event.actor_id?'Account owner':'System')+' · '+new Date(event.created_at).toLocaleString();historyRows.append(row);}
+     if(result.workflows?.length>(incident.workflows||[]).length){const list=document.createElement('p');list.textContent='Affected workflows (up to 100): '+result.workflows.map(item=>item.name||'Deleted workflow').join(', ');historyRows.append(list);}
+    }));section.append(history,historyRows);$('inboxRows').append(section);
+   }
+   if(!append&&!result.incidents?.length)$('inboxRows').textContent='No incidents match these filters.';
+   inboxCursor=result.next_cursor||null;$('inboxMore').hidden=!inboxCursor;
+  }
+  $('openOperationsInbox').addEventListener('click',()=>{if(inboxBusy)return;inboxGeneration++;inboxCursor=null;$('inboxRows').replaceChildren();$('inboxWorkflow').replaceChildren(new Option('All workflows',''));
+   for(const option of $('cloudFlows').options)if(option.value)$('inboxWorkflow').add(new Option(option.textContent,option.value));$('inboxState').value='active';$('inboxKind').value='';$('inboxSeverity').value='';operationsDialog.showModal();inboxOperation(()=>loadInbox());});
+  for(const id of ['inboxState','inboxWorkflow','inboxKind','inboxSeverity'])$(id).addEventListener('change',()=>{inboxGeneration++;inboxCursor=null;inboxOperation(()=>loadInbox());});
+  $('inboxRefresh').addEventListener('click',()=>{inboxCursor=null;inboxOperation(()=>loadInbox());});$('inboxMore').addEventListener('click',()=>inboxOperation(()=>loadInbox(true)));
+  $('inboxClose').addEventListener('click',()=>operationsDialog.close());operationsDialog.addEventListener('close',()=>{inboxGeneration++;$('inboxRows').replaceChildren();});
+  window.addEventListener('pagehide',()=>operationsDialog.close());window.addEventListener('storage',event=>{if(event.key==='more_api_token'||event.key===null)operationsDialog.close();});
   // Owner-only, metadata-only approval inbox. No checkpoint values enter the DOM.
   const pausesDialog=document.createElement('dialog');pausesDialog.id='flowPausesDialog';
   pausesDialog.style.cssText='width:min(820px,94vw);max-height:90vh;overflow:auto';pausesDialog.setAttribute('aria-labelledby','flowPausesTitle');

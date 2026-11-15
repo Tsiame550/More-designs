@@ -13,7 +13,7 @@ separately from automated synthetic tests.
 | 3 | Visual field mapping | Implemented: upstream field picker, typed JSON destinations, transforms, missing-value rules, explicit private previews, diagnostics and shared simulation/worker execution. See field-mapping guide; live provider verification remains. |
 | 4 | Bulk processing | Implemented: durable per-item jobs, pinned definitions, paged intake, Airtable cursor imports with record receipts and shared account/base pacing/cooldown, progress, cancellation and reviewed continuation. Nested collection loops and native Airtable batch writes implemented. Loops around selected canvas steps and additional provider pagination/rate budgets remain. |
 | 5 | Human approval and waits | Owner-only approvals and waits implemented with encrypted checkpoints, pinned continuations, explicit scalar review, idempotent decisions/timers, deadlines and in-app reminders/expiry. Delegated approvers and external reminder/escalation delivery remain follow-up work. |
-| 6 | Operations inbox | Account/team-scoped incidents with cause, affected workflows, safe recovery choices, acknowledgment and resolution. Include connection problems. |
+| 6 | Operations inbox | Account-scoped incident inbox implemented: failures, connections, bulk/trigger health, approvals and worker availability; affected workflows, versioned acknowledgment/resolution, recovery/recurrence audit and safe recovery links. Team assignment follows team roles in stage 8. |
 | 7 | Execution reliability | Provider idempotency, uncertain-outcome handling, checkpoints and controlled resume without repeating completed external actions. Pin in-flight runs to published versions. |
 | 8 | Team operations | Workflow owners, editor/operator permissions, shared connection controls and audit trails; support owner handover. |
 | 9 | Complete business templates | Lead intake, invoice approval and customer onboarding, including setup checks and failure recovery. |
@@ -36,5 +36,7 @@ Airtable provider pagination and its shared native rate budget are implemented;
 [Collection loops and native Airtable batching](FLOW_COLLECTION_LOOPS.md) are
 also implemented. Loops around selected canvas steps and additional providers
 remain. [Durable owner approvals and waits](FLOW_APPROVALS_AND_WAITS.md) now
-implement the first stage-5 increment. The next core stage is the operations inbox.
+implement the first stage-5 increment. The [operations inbox](FLOW_OPERATIONS_INBOX.md)
+now implements stage 6 for account owners. The next core stage is deeper execution
+reliability and controlled recovery.
 Additional event providers can adopt the existing durable admission pattern.

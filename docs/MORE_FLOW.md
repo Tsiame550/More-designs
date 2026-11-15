@@ -1170,3 +1170,12 @@ the original definition, preserving completed actions. **Automate → Approvals
 & waits** provides owner decisions, optional scalar review, in-app reminders
 and deadline outcomes. See [Approvals and waits](FLOW_APPROVALS_AND_WAITS.md)
 for authorization, retention, recovery and API details.
+
+## Account-wide operations inbox
+
+**Automate → Operations inbox** brings failed runs, connections, bulk/trigger
+health and approval/wait problems into one owner-scoped queue. Acknowledge, review
+or verify recovery with durable history; recovery links preserve draft guards
+and never execute workflows automatically. The original metrics view remains
+available. See [Operations inbox](FLOW_OPERATIONS_INBOX.md) for detection coverage,
+limits, audit behavior and APIs.
