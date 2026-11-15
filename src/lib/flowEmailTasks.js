@@ -21,7 +21,14 @@ async function init(database=db){await gmail.init(database);await database.exec(
  CREATE TABLE IF NOT EXISTS flow_email_task_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  automation_id TEXT NOT NULL,code TEXT NOT NULL,task_id TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());`);}
 async function event(tx,user,automation,code,task=null){await tx.run('INSERT INTO flow_email_task_events(id,user_id,automation_id,code,task_id) VALUES(?,?,?,?,?)',[crypto.randomUUID(),user,automation,code,task]);}
-async function status(user){const automation=await db.get(`SELECT id,config,enabled,version,health,last_checked_at,last_success_at,created_count,ignored_count FROM flow_email_task_automations WHERE user_id=?`,[user]);return {connection:await gmail.status(user),automation,limits:{monthly_tasks:1000,open_tasks:1000,resets_at:new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth()+1,1)).toISOString()}};}
+async function status(user){
+ const automation=await db.get(`SELECT id,config,enabled,version,health,last_checked_at,last_success_at,created_count,ignored_count FROM flow_email_task_automations WHERE user_id=?`,[user]);
+ const usage=await db.get(`SELECT
+  (SELECT COUNT(*)::int FROM flow_email_tasks WHERE user_id=? AND state='open') AS open_tasks,
+  (SELECT COUNT(*)::int FROM flow_email_tasks WHERE user_id=? AND state='done') AS completed_tasks,
+  COALESCE((SELECT count FROM flow_email_task_monthly WHERE user_id=? AND month=to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM')),0) AS monthly_tasks`,[user,user,user]);
+ return {connection:await gmail.status(user),automation,usage,limits:{monthly_tasks:1000,open_tasks:1000,resets_at:new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth()+1,1)).toISOString()}};
+}
 async function preview(user,body){
  const config=template.config(body?.config),connection=await db.get('SELECT generation,health FROM flow_gmail_connections WHERE user_id=?',[user]);if(!connection||connection.health==='reconnect')throw error('Connect Gmail before previewing your automation.',409);
  const sample=body?.example;if(!sample||typeof sample!=='object'||Array.isArray(sample)||['from','to','subject'].some(key=>sample[key]!==undefined&&typeof sample[key]!=='string')||Buffer.byteLength(JSON.stringify(sample))>8192)throw error('Use a short example email address and subject.');

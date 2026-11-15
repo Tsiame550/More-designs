@@ -53,6 +53,7 @@ module.exports=async({db})=>{
   await Promise.all([tasks.updateTask(owner,capacityTask.id,'open'),tasks.updateTask(owner,capacityTask.id,'open')]);
   assert.equal((await db.get("SELECT COUNT(*)::int AS count FROM flow_email_tasks WHERE user_id=? AND state='open'",[owner])).count,1000);
   await db.run("DELETE FROM flow_email_tasks WHERE user_id=? AND id LIKE 'capacity-%'",[owner]);
+  const progress=await tasks.status(owner);assert.equal(progress.usage.open_tasks,6);assert.equal(progress.usage.completed_tasks,0);assert.equal(progress.usage.monthly_tasks,7);assert.equal((await tasks.status(other)).usage.monthly_tasks,0);assert.equal((await tasks.status(other)).usage.open_tasks,0);
   // Re-reading a completed page cannot recreate deleted tasks.
   await db.run("UPDATE flow_email_task_automations SET cursor_id='100',window_id='102',page_token='next-page' WHERE user_id=?",[owner]);await due();await tasks.pollDue(1,{fetch:provider});assert.equal((await tasks.tasks(owner,{state:'all'})).tasks.length,6);
   // Pause fences an in-flight metadata response; no task or cursor moves after pausing.

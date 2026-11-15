@@ -17,6 +17,8 @@ Use HTTPS and a same-site frontend/API arrangement: the OAuth binding cookie is 
 
 The requested scope is `https://www.googleapis.com/auth/gmail.metadata`. Configure Google's consent screen and authorized test users, and complete Google's applicable restricted-scope verification/security requirements before public rollout. Automated tests use synthetic Google responses. Real consent, token refresh and inbox delivery still require live acceptance testing with the configured Google application.
 
+The activity panel shows open and completed tasks, this month’s creation count, the allowance reset date, and the last attempted and successful Gmail checks. A successful check with no matches explains which rules to review. Refresh updates these figures; completing and deleting tasks update them immediately.
+
 ## Behavior and limits
 
 One Gmail account and one email-to-task recipe are supported per MORE account. Tasks are stored inside MORE; external task destinations and automated replies are not implemented in this increment. The worker checks due recipes periodically, with bounded metadata reads per pass, durable history cursors, leases and duplicate receipts. Provider backoff can delay processing. This is periodic processing, not instant delivery.
