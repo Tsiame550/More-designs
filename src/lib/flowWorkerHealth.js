@@ -43,6 +43,7 @@ async function health(userId, automationId) {
   const stats = await db.get(`SELECT
     COUNT(*) FILTER (WHERE status='queued')::int AS queued,
     COUNT(*) FILTER (WHERE status='running')::int AS running,
+    COUNT(*) FILTER (WHERE status='waiting')::int AS waiting,
     COUNT(*) FILTER (WHERE status='failed')::int AS failed,
     COUNT(*) FILTER (WHERE status='succeeded')::int AS succeeded,
     COUNT(*) FILTER (WHERE status='running'
@@ -55,7 +56,7 @@ async function health(userId, automationId) {
   const rate = await db.get(`SELECT requests FROM flow_webhook_rate
     WHERE automation_id=? AND minute_bucket=?`,
     [automationId,Math.floor(Date.now()/60000)]);
-  const pending = Number(stats?.queued || 0) + Number(stats?.running || 0);
+  const pending = Number(stats?.queued || 0) + Number(stats?.running || 0)+Number(stats?.waiting||0);
   return {
     limits: {
       pending,queue_max:admission.QUEUE_LIMIT,
@@ -65,7 +66,7 @@ async function health(userId, automationId) {
     },
     worker:{status:online?'online':'offline',last_seen:heartbeat?.updated_at||null,
       concurrency:online?Number(heartbeat.concurrency):0},
-    queue:{queued:Number(stats?.queued||0),running:Number(stats?.running||0),
+    queue:{waiting:Number(stats?.waiting||0),queued:Number(stats?.queued||0),running:Number(stats?.running||0),
       failed:Number(stats?.failed||0),succeeded:Number(stats?.succeeded||0),
       stalled:Number(stats?.stalled||0)},
     stale_after_seconds:JOB_STALE_MS/1000

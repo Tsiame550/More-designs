@@ -106,7 +106,8 @@ async function control(user,automation,id,action,acknowledge=false){
    await tx.run("UPDATE flow_bulk_sources SET page_offset=NULL,health='cancelled' WHERE batch_id=?",[id]);
    // A running provider action may already have taken effect. Let it finish.
    await tx.run(`UPDATE jobs SET status='cancelled',payload=jsonb_build_object('automationId',payload::jsonb->>'automationId')::text,
-    finished_at=?,updated_at=? WHERE status='queued' AND id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)`,[new Date().toISOString(),new Date().toISOString(),id]);
+    finished_at=?,updated_at=? WHERE status IN ('queued','waiting') AND id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)`,[new Date().toISOString(),new Date().toISOString(),id]);
+   await tx.run("UPDATE flow_pauses SET state=CASE WHEN state='pending' THEN 'cancelled' ELSE state END,checkpoint_ciphertext=NULL,resolved_at=COALESCE(resolved_at,NOW()) WHERE job_id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[id]);
    await tx.run('UPDATE flow_bulk_items SET input=NULL WHERE batch_id=?',[id]);
   }
  });return {id};
@@ -134,10 +135,11 @@ async function dispatchDue(){
   if(new Date(row.expires_at)<=new Date()){
    await tx.run("UPDATE flow_bulk_runs SET status='cancelled' WHERE id=?",[row.id]);
    await tx.run("UPDATE flow_bulk_sources SET page_offset=NULL,health='cancelled',lease_token=NULL,lease_until=NULL WHERE batch_id=?",[row.id]);
-   await tx.run("UPDATE jobs SET status='cancelled',payload=jsonb_build_object('automationId',payload::jsonb->>'automationId')::text,finished_at=?,updated_at=? WHERE status='queued' AND id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[new Date().toISOString(),new Date().toISOString(),row.id]);
+   await tx.run("UPDATE jobs SET status='cancelled',payload=jsonb_build_object('automationId',payload::jsonb->>'automationId')::text,finished_at=?,updated_at=? WHERE status IN ('queued','waiting') AND id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[new Date().toISOString(),new Date().toISOString(),row.id]);
+   await tx.run("UPDATE flow_pauses SET state=CASE WHEN state='pending' THEN 'cancelled' ELSE state END,checkpoint_ciphertext=NULL,resolved_at=COALESCE(resolved_at,NOW()) WHERE job_id IN (SELECT job_id FROM flow_bulk_items WHERE batch_id=?)",[row.id]);
    await tx.run('UPDATE flow_bulk_items SET input=NULL WHERE batch_id=?',[row.id]);return;
   }
-  const counts=await tx.get(`SELECT COUNT(*) FILTER(WHERE j.status IN ('queued','running'))::int AS active,
+  const counts=await tx.get(`SELECT COUNT(*) FILTER(WHERE j.status IN ('queued','running','waiting'))::int AS active,
    MAX(j.finished_at) AS last_finished, COUNT(*) FILTER(WHERE j.status IN ('failed','cancelled') AND NOT i.failure_acknowledged)::int AS failed FROM flow_bulk_items i JOIN jobs j ON j.id=i.job_id WHERE i.batch_id=?`,[row.id]);
   if(counts.failed){await tx.run("UPDATE flow_bulk_runs SET status='paused' WHERE id=?",[row.id]);return;}
   if(counts.active)return;

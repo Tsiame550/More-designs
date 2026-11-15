@@ -509,6 +509,8 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
 <button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
 <button class="palette" data-add="condition"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 8c0 5 12 3 12 8M6 15v3"/></svg></span><span><strong>Condition</strong><small>True / false routing</small></span></button>
+<button class="palette" data-add="approval"><span class="glyph">✓</span><span><strong>Owner approval</strong><small>Pause for an authorized decision</small></span></button>
+<button class="palette" data-add="wait"><span class="glyph">◷</span><span><strong>Wait</strong><small>Resume after a durable delay</small></span></button>
 <button class="palette" data-add="log"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span><strong>Log message</strong><small>Write an execution event</small></span></button></div>
 </details>
 <details class="left-submenu"><summary>App actions</summary><div class="palette-wrap"><h2>INTEGRATIONS</h2>
@@ -593,7 +595,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <p id="flowReadinessStatus" role="status"></p><ul id="flowReadinessChecks"></ul>
 </details>
 <div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="forkPublishedFlow" disabled title="Create an independent paused copy of the last published workflow">Fork published</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
-<div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button><button class="btn" id="openFlowBulk" type="button" disabled>Bulk runs</button></div>
+<div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button><button class="btn" id="openFlowBulk" type="button" disabled>Bulk runs</button><button class="btn" id="openFlowPauses" type="button" disabled>Approvals &amp; waits</button></div>
 <section aria-label="Reusable components" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
 <h3 style="font-size:12px;margin:0 0 8px">Reusable components</h3>
 <div class="actions"><button class="btn" type="button" id="componentRefresh">Refresh library</button></div>
@@ -741,6 +743,7 @@ aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
 <script src="/js/flow-publication.js"></script>
 <script src="/js/flow-draft-settings.js"></script>
 <script src="/js/flow-airtable-trigger.js"></script>
+<script src="/js/flow-pause-config.js"></script>
 <script src="/js/flow-iteration.js"></script>
 <script src="/js/flow-mappings.js"></script>
 <script src="/js/flow-engine.js"></script>
@@ -763,7 +766,8 @@ icons.airtable_create='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><
 icons.notion_page='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>';
 icons.github_issue='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg>';
 icons.slack_message='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg>';
-const labels={notion_page:'Notion page',airtable_create:'Airtable record',github_issue:'GitHub issue',slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
+icons.approval='<svg class="ico" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>';icons.wait='<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
+const labels={approval:'Owner approval',wait:'Wait',notion_page:'Notion page',airtable_create:'Airtable record',github_issue:'GitHub issue',slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
 let store=null, account=null, hasLocalDraft=false, editGeneration=0, sampleNeedsReview=false;
 let publicationGuard=()=>false;
 function mustConfirmReplacement(){return dirty||publicationGuard();}
@@ -1173,7 +1177,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&connectFrom)cancelCanvasConnection();
 });
 function draw(){sizeStageToNodes();const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
-const summary=n.type==='notion_page'?'Create child page: '+(n.config.title||'Untitled'):n.type==='airtable_create'?'Create record in '+(n.config.table_id||'table'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
+const summary=n.type==='approval'?'Wait for workflow owner':n.type==='wait'?'Wait '+(n.config.duration_seconds||60)+' seconds':n.type==='notion_page'?'Create child page: '+(n.config.title||'Untitled'):n.type==='airtable_create'?'Create record in '+(n.config.table_id||'table'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
 const outputPorts=n.type==='condition'
  ? '<button type="button" class="port out" data-branch="true" aria-label="Connect True output" title="True"></button><button type="button" class="port out" data-branch="false" aria-label="Connect False output" title="False"></button>'
  : '<button type="button" class="port out" aria-label="Connect next step" title="Connect next step"></button>';
@@ -1250,6 +1254,8 @@ if(trace){
   html+='<p class="trace-note">Field names and types only. Workflow values are hidden.</p></section><div class="sep"></div>';
 }
 html+=field('Node name','label',n.label||labels[n.type]);
+if(n.type==='approval')html+=field('Approval prompt (static text)','prompt',n.config.prompt||'Review and approve this run')+field('Approver','approver','owner','select',['owner'])+field('Optional review fields (JSON paths)','review_fields',typeof n.config.review_fields==='string'?n.config.review_fields:JSON.stringify(n.config.review_fields||[]),'textarea')+field('Decision deadline (seconds, 1–604800)','deadline_seconds',n.config.deadline_seconds??86400)+field('In-app reminder interval (seconds, 60–604800)','reminder_seconds',n.config.reminder_seconds??3600)+'<p class="muted">Cloud-only. The workflow owner must approve. Rejection or expiry cancels remaining work. Reminders appear in Approvals &amp; waits; no messages are sent externally. The original workflow version resumes after this step.</p>';
+if(n.type==='wait')html+=field('Wait duration (seconds, 1–604800)','duration_seconds',n.config.duration_seconds??60)+'<p class="muted">Cloud-only. State is encrypted while waiting. The worker resumes after the delay, starting at the next step without repeating earlier actions.</p>';
 if(n.type==='trigger')html+=field('Test input (JSON)','input',window.flowInput||'{}','textarea')+'<p class="muted">Test values stay in memory. They are not backed up to browser storage.</p>';
 if(n.type==='set')html+=field('Output field name','key',n.config.key||'')+field('Value (supports {{field}})','value',n.config.value||'','textarea');
 if(n.type==='condition')html+=field('Input field','field',n.config.field||'')+field('Operator','operator',n.config.operator||'equals','select',['equals','not_equals','contains','exists','not_exists','greater','less'])+field('Compare with','value',n.config.value||'');
@@ -1347,7 +1353,7 @@ if(n){
    });
  }
 }
-$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(el.dataset.prop==='input'){window.flowInput=el.value;try{const input=JSON.parse(el.value);sampleNeedsReview=!input||typeof input!=='object'||Array.isArray(input);}catch(_){sampleNeedsReview=true;}return;}if(!n)return;const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();if(key==='write_mode')inspector();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
+$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(el.dataset.prop==='input'){window.flowInput=el.value;try{const input=JSON.parse(el.value);sampleNeedsReview=!input||typeof input!=='object'||Array.isArray(input);}catch(_){sampleNeedsReview=true;}return;}if(!n)return;const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();if(key==='write_mode')inspector();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='approval'?'Wait for workflow owner':n.type==='wait'?'Wait '+(n.config.duration_seconds||60)+' seconds':n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
 $('connect')?.addEventListener('click',()=>{
  const target=$('target').value;
  if(!target)return notify('Choose a destination');
@@ -1451,7 +1457,7 @@ function autoArrange(){
   notify('Workflow arranged.');
 }
 $('autoLayout').addEventListener('click',autoArrange);
-document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{method:'POST',url:'https://api.example.com/hook',headers:'{}',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:type==='github_issue'?{credential_id:'',owner:'',repository:'',title:'New task: {{name}}',body:'Created by MORE Flow',output:'github_issue'}:type==='airtable_create'?{credential_id:'',base_id:'',table_id:'',fields:'{"Name":"{{name}}"}',output:'airtable_record'}:type==='notion_page'?{credential_id:'',parent_page_id:'',title:'New page: {{name}}',body:'Created by MORE Flow',output:'notion_page'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
+document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='approval'?{approver:'owner',prompt:'Review and approve this run',deadline_seconds:86400,reminder_seconds:3600}:type==='wait'?{duration_seconds:60}:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{method:'POST',url:'https://api.example.com/hook',headers:'{}',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:type==='github_issue'?{credential_id:'',owner:'',repository:'',title:'New task: {{name}}',body:'Created by MORE Flow',output:'github_issue'}:type==='airtable_create'?{credential_id:'',base_id:'',table_id:'',fields:'{"Name":"{{name}}"}',output:'airtable_record'}:type==='notion_page'?{credential_id:'',parent_page_id:'',title:'New page: {{name}}',body:'Created by MORE Flow',output:'notion_page'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
 $('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
 $('saveFlow').onclick=persist;
 $('newFlow').onclick=()=>{if(mustConfirmReplacement()&&!confirm('Discard unsaved changes?'))return;window.dispatchEvent(new Event('more-flow-new'));flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
@@ -1932,7 +1938,7 @@ window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
   </details>
   <div class="run-history-body">
     <section class="history-runs">
-      <div class="history-toolbar"><label for="historyStatusFilter">Status</label><select id="historyStatusFilter"><option value="all">All runs</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option><option value="queued">Queued</option><option value="cancelled">Cancelled</option></select><span id="historyCount"></span></div>
+      <div class="history-toolbar"><label for="historyStatusFilter">Status</label><select id="historyStatusFilter"><option value="all">All runs</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option><option value="queued">Queued</option><option value="waiting">Waiting</option><option value="cancelled">Cancelled</option></select><span id="historyCount"></span></div>
       <div id="historyRunRows" class="history-run-rows" aria-label="Execution runs"></div>
     </section>
     <section class="history-detail" aria-label="Selected execution details">

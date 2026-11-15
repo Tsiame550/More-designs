@@ -33,7 +33,8 @@ async function processOne(job) {
   console.log(`[worker] start ${job.type} ${job.id} attempt=${job.attempts}`);
   try {
     const result = await runHandler(job);
-    await jobs.complete(job.id, result);
+    if(result?.status==='waiting'){console.log(`[worker] waiting flow ${job.id}`);return;}
+    await jobs.complete(job.id, result,{expectedAttempt:job.attempts});
     console.log(`[worker] ok ${job.type} ${job.id}`);
   } catch (err) {
     // Provider error strings can contain private data. Do not emit them to
@@ -42,7 +43,7 @@ async function processOne(job) {
       job.type === 'flow.run' ? 'Flow execution failed; inspect safe run history' : err.message);
     // Preserve the executed step sequence if this is a Flow failure; never
     // replay provider writes automatically after an ambiguous failure.
-    await jobs.fail(job.id, err.message, { retry: true, trace: err.flowTrace || null });
+    await jobs.fail(job.id, err.message, { retry: true, trace: err.flowTrace || null, expectedAttempt:job.attempts });
   }
 }
 
@@ -92,8 +93,10 @@ async function main() {
   const rateCleanupTimer = setInterval(pruneRateBuckets, 10 * 60 * 1000);
   pruneRateBuckets();
 
-  let bulkPoll=null;
-  const pollBulk=()=>{if(_stopping||bulkPoll)return;bulkPoll=require('./lib/flowBulkSources').pollDue().then(()=>bulk.dispatchDue()).catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
+  let bulkPoll=null,pausePoll=null;
+  const pollPauses=()=>{if(_stopping||pausePoll)return;pausePoll=require('./lib/flowPauses').tick().catch(()=>console.error('[flow pauses] Timer check failed; continuations retained')).finally(()=>{pausePoll=null;});};
+  const pauseTimer=setInterval(pollPauses,1000);pollPauses();
+  const pollBulk=()=>{if(_stopping||bulkPoll||pausePoll)return;bulkPoll=require('./lib/flowBulkSources').pollDue().then(()=>bulk.dispatchDue()).catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
   const bulkTimer=setInterval(pollBulk,1000);pollBulk();
 
   const scheduler = setInterval(() => {
@@ -123,13 +126,14 @@ async function main() {
     clearInterval(loop);
     clearInterval(scheduler);
     clearInterval(bulkTimer);
+    clearInterval(pauseTimer);
     clearInterval(triggerTimer);
     clearInterval(healthTimer);
     clearInterval(recoveryTimer);
     clearInterval(rateCleanupTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
-    while ((_active > 0||triggerPoll||bulkPoll) && Date.now() < waitUntil) {
+    while ((_active > 0||triggerPoll||bulkPoll||pausePoll) && Date.now() < waitUntil) {
       await new Promise(/** Connect completion and rejection for the main promise. */ (r) => setTimeout(r, 200));
     }
     try { await workerHealth.markStopped(WORKER_ID); }

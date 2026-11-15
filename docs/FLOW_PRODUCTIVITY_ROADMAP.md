@@ -12,7 +12,7 @@ separately from automated synthetic tests.
 | 2 | Useful event triggers | Airtable new-record polling implemented with durable cursors, receipts, leases, partial admission and trigger health. Live provider verification remains. Form, email, spreadsheet, CRM and file events remain future provider increments. |
 | 3 | Visual field mapping | Implemented: upstream field picker, typed JSON destinations, transforms, missing-value rules, explicit private previews, diagnostics and shared simulation/worker execution. See field-mapping guide; live provider verification remains. |
 | 4 | Bulk processing | Implemented: durable per-item jobs, pinned definitions, paged intake, Airtable cursor imports with record receipts and shared account/base pacing/cooldown, progress, cancellation and reviewed continuation. Nested collection loops and native Airtable batch writes implemented. Loops around selected canvas steps and additional provider pagination/rate budgets remain. |
-| 5 | Human approval and waits | Durable pause/resume, authorized approvers, deadlines, reminders and escalation. Resume once even after duplicate responses. |
+| 5 | Human approval and waits | Owner-only approvals and waits implemented with encrypted checkpoints, pinned continuations, explicit scalar review, idempotent decisions/timers, deadlines and in-app reminders/expiry. Delegated approvers and external reminder/escalation delivery remain follow-up work. |
 | 6 | Operations inbox | Account/team-scoped incidents with cause, affected workflows, safe recovery choices, acknowledgment and resolution. Include connection problems. |
 | 7 | Execution reliability | Provider idempotency, uncertain-outcome handling, checkpoints and controlled resume without repeating completed external actions. Pin in-flight runs to published versions. |
 | 8 | Team operations | Workflow owners, editor/operator permissions, shared connection controls and audit trails; support owner handover. |
@@ -35,5 +35,6 @@ Stage 4 has started with [Durable bulk runs](FLOW_BULK_PROCESSING.md).
 Airtable provider pagination and its shared native rate budget are implemented;
 [Collection loops and native Airtable batching](FLOW_COLLECTION_LOOPS.md) are
 also implemented. Loops around selected canvas steps and additional providers
-remain; durable human approval/waits are the next core roadmap stage.
+remain. [Durable owner approvals and waits](FLOW_APPROVALS_AND_WAITS.md) now
+implement the first stage-5 increment. The next core stage is the operations inbox.
 Additional event providers can adopt the existing durable admission pattern.

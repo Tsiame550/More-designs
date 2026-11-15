@@ -53,6 +53,6 @@ function safeRunResult(result){
   ...(ev?.status==='error'?{error:genericError(ev.error)}:{}),
   fields:safeFields(ev?.fields)
  }));
- return {status:'success',events,fields:safeFields(result.fields)};
+ return {status:result.status==='waiting'?'waiting':'success',events,fields:safeFields(result.fields)};
 }
 module.exports={genericError,safeTrace,safeRunResult};

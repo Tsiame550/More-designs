@@ -5,11 +5,12 @@
   root.MoreFlowEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue', 'airtable_create', 'notion_page'];
+  const TYPES = ['trigger', 'set', 'condition', 'log', 'http', 'slack_message', 'github_issue', 'airtable_create', 'notion_page', 'approval', 'wait'];
   const MAX_NODES = 150;
   const MAX_STEPS = 300;
   function assert(v, m) { if (!v) throw new Error(m); }
   function own(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function pauses(){return typeof module==='object'&&module.exports?require('./flow-pause-config'):globalThis.MoreFlowPauseConfig;}
   function mappings(){return typeof module==='object'&&module.exports?require('./flow-mappings'):globalThis.MoreFlowMappings;}
   function validate(flow, options = {}) {
     assert(flow && typeof flow === 'object', 'Workflow must be an object');
@@ -20,8 +21,10 @@
       assert(n && typeof n.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(n.id), 'Invalid node id');
       assert(!ids.has(n.id), 'Duplicate node id: ' + n.id);
       assert(TYPES.includes(n.type), 'Unknown node type: ' + n.type);
+      if(['approval','wait'].includes(n.type)){assert(pauses(),'Pause support is unavailable');pauses().config(n);}
       ids.add(n.id);
     }
+    if(flow.nodes.some(n=>['approval','wait'].includes(n.type)))assert(new TextEncoder().encode(JSON.stringify(flow)).byteLength<=262144,'Workflows with durable pauses must fit within 256 KB');
     const starts = flow.nodes.filter(n => n.type === 'trigger');
     assert(starts.length === 1, 'Workflow must contain exactly one trigger');
     const adjacency = new Map(flow.nodes.map(n => [n.id, []]));
@@ -93,11 +96,14 @@
     const bytes = value => new TextEncoder().encode(JSON.stringify(value)).byteLength;
     const stateLimit = 1024 * 1024, traceLimit = 2 * 1024 * 1024;
     assert(bytes(input) <= stateLimit, 'Workflow input exceeds 1 MB');
-    const data = JSON.parse(JSON.stringify(input));
+    const continuation=options.continuation;
+    if(continuation){assert(continuation&&typeof continuation==='object'&&Number.isInteger(continuation.steps)&&continuation.steps>=0&&continuation.steps<=MAX_STEPS,'Invalid continuation');assert(continuation.current===null||flow.nodes.some(node=>node.id===continuation.current),'Invalid continuation step');assert(continuation.data&&typeof continuation.data==='object'&&!Array.isArray(continuation.data)&&bytes(continuation.data)<=stateLimit,'Invalid continuation state');}
+    const data = JSON.parse(JSON.stringify(continuation?continuation.data:input));
     const hasMappings=flow.nodes.some(node=>node.config?.field_mappings?.length);
     const mappedSources=new Set(hasMappings?flow.nodes.flatMap(node=>(node.config?.field_mappings||[]).map(rule=>rule.source.node_id)):[]);
-    const stepOutputs=new Map(mappedSources.has(start.id)?[[start.id,JSON.parse(JSON.stringify(input))]]:[]);
-    let mappedOutputBytes=stepOutputs.size?bytes(input):0;
+    const stepOutputs=new Map(continuation?continuation.outputs:mappedSources.has(start.id)?[[start.id,JSON.parse(JSON.stringify(input))]]:[]);
+    let mappedOutputBytes=continuation?Array.from(stepOutputs.values()).reduce((sum,value)=>sum+bytes(value),0):stepOutputs.size?bytes(input):0;
+    assert(mappedOutputBytes<=2*1024*1024,'Mapping source outputs exceed 2 MB');
     const dryRun=options.dryRun===true;
     // Simulation is enforced in the execution engine, not by callers:
     // connector callbacks are never invoked, even when supplied.
@@ -135,7 +141,9 @@
           'Invalid ' + n.type + ' output field');
       }
     }
-    const events = [], logs = [];
+    const events = continuation?JSON.parse(JSON.stringify(continuation.events)):[], logs = continuation?JSON.parse(JSON.stringify(continuation.logs)):[];
+    assert(Array.isArray(events)&&events.length<=MAX_STEPS&&Array.isArray(logs)&&bytes(logs)<=70000,'Invalid continuation trace');
+    logBytes=logs.reduce((sum,value)=>sum+bytes(value),0);
     const onEvent = typeof options.onEvent === 'function' ? options.onEvent : () => {};
     // This is a cooperative deadline checked between actions. Each outbound
     // connector must also enforce its own network timeout; a promise cannot be
@@ -147,8 +155,8 @@
       if (Date.now() - startedAt > maxDurationMs)
         throw new Error('Workflow execution exceeded maximum duration of ' + maxDurationMs + ' ms');
     }
-    let current = start.id;
-    for (let steps = 0; current != null; steps++) {
+    let current = continuation?continuation.current:start.id;
+    for (let steps = continuation?continuation.steps:0; current != null; steps++) {
       if (steps >= MAX_STEPS) throw new Error('Workflow exceeded execution step limit');
       let node = flow.nodes.find(n => n.id === current);
       const event = { nodeId: node.id, type: node.type, status: 'running', at: new Date().toISOString() };
@@ -163,9 +171,18 @@
         const render=mapped.interpolate;
         // Fail closed when a future provider action is introduced without a
         // corresponding explicit dry-run interception path.
-        if(dryRun&&!['trigger','set','condition','log'].includes(node.type)&&
+        if(dryRun&&!['trigger','set','condition','log','approval','wait'].includes(node.type)&&
            !actionNames[node.type])
           throw Error('This action cannot yet be simulated safely');
+        if(['approval','wait'].includes(node.type)&&!dryRun){
+          assert(typeof options.suspend==='function','Approvals and waits require cloud execution or safe simulation');
+          const next=adjacency.get(current)[0]?.to??null;
+          const metadata=events.map(({nodeId,type,status,branch,at})=>({nodeId,type,status,...(branch?{branch}:{}),...(at?{at}:{})}));
+          const saved={current:next,steps:steps+1,data,outputs:[...stepOutputs],events:[...metadata,{...event,status:'success'}],logs};
+          await options.suspend(node,JSON.parse(JSON.stringify(saved)));
+          const waiting={...event,status:'running'};events.push(waiting);onEvent(waiting);
+          return {status:'waiting',events,logs:[],data:{}};
+        }
         if (node.type === 'set') {
           const key = String(node.config?.key || '').trim();
           assert(/^[a-zA-Z_]\w*$/.test(key) && !['__proto__', 'prototype', 'constructor'].includes(key), 'Set action needs a safe field name');

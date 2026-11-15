@@ -9,7 +9,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('./db');
 const flowSafeErrors = require('./flowSafeErrors');
 
-const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
+const STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'waiting'];
 
 /** Compute now iso. Returns the transformed text. */
 function nowIso() {
@@ -128,7 +128,8 @@ async function claimNext(workerId, { types = null } = {}) {
 }
 
 /** Complete job id and result. Returns the result of getJob. Accesses database state. */
-async function complete(jobId, result) {
+async function complete(jobId, result, {expectedAttempt}={}) {
+  if(result?.status==='waiting')return getJob(jobId);
   const ts = nowIso();
   await db.run(
     `UPDATE jobs SET status = 'succeeded', result = ?, error = NULL,
@@ -150,14 +151,14 @@ async function complete(jobId, result) {
              ELSE '{}'::jsonb END)::text
          ELSE payload END,
        locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?
-     WHERE id = ? AND status = 'running'`,
-    [JSON.stringify(result == null ? {} : result), ts, ts, jobId]
+     WHERE id = ? AND status = 'running'${expectedAttempt===undefined?'':' AND attempts = ?'}`,
+    [JSON.stringify(result == null ? {} : result), ts, ts, jobId,...(expectedAttempt===undefined?[]:[expectedAttempt])]
   );
   return getJob(jobId);
 }
 
 /** Compute fail. Returns the result of getJob. Accesses database state. */
-async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, trace = null } = {}) {
+async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, trace = null, expectedAttempt } = {}) {
   const job = await db.get(`SELECT * FROM jobs WHERE id = ?`, [jobId]);
   if (!job) return null;
 
@@ -171,8 +172,8 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, tr
     await db.run(
       `UPDATE jobs SET status = 'queued', error = ?, locked_by = NULL, locked_at_ms = NULL,
          available_at_ms = ?, updated_at = ?
-       WHERE id = ? AND status = 'running'`,
-      [msg, Date.now() + Math.max(0, retryDelayMs), ts, jobId]
+       WHERE id = ? AND status = 'running'${expectedAttempt===undefined?'':' AND attempts = ?'}`,
+      [msg, Date.now() + Math.max(0, retryDelayMs), ts, jobId,...(expectedAttempt===undefined?[]:[expectedAttempt])]
     );
   } else {
     // Store a bounded, payload-free diagnostic trace on terminal failures.
@@ -185,8 +186,8 @@ async function fail(jobId, errorMessage, { retry = true, retryDelayMs = 5000, tr
     await db.run(
       `UPDATE jobs SET status = 'failed', error = ?, result = ?,
          locked_by = NULL, locked_at_ms = NULL, finished_at = ?, updated_at = ?
-       WHERE id = ? AND status = 'running'`,
-      [msg, safeTrace, ts, ts, jobId]
+       WHERE id = ? AND status = 'running'${expectedAttempt===undefined?'':' AND attempts = ?'}`,
+      [msg, safeTrace, ts, ts, jobId,...(expectedAttempt===undefined?[]:[expectedAttempt])]
     );
   }
   return getJob(jobId);
@@ -245,7 +246,7 @@ async function summary() {
   const rows = await db.all(
     `SELECT status, COUNT(*)::int AS n FROM jobs GROUP BY status`
   );
-  const out = { queued: 0, running: 0, succeeded: 0, failed: 0, cancelled: 0 };
+  const out = { queued: 0, running: 0, succeeded: 0, failed: 0, cancelled: 0, waiting: 0 };
   for (const r of rows) {
     if (out[r.status] != null) out[r.status] = r.n;
   }

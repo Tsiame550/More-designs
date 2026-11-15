@@ -1161,3 +1161,12 @@ context and optionally group leaves into durable jobs. Airtable batch mode
 creates up to ten records per native request. See
 [Collection loops and batch writes](FLOW_COLLECTION_LOOPS.md) for setup and
 non-replaying recovery behavior.
+
+## Durable owner approvals and waits
+
+Core steps now include owner approval and timed wait boundaries. The cloud
+worker stores an encrypted continuation and resumes after the boundary using
+the original definition, preserving completed actions. **Automate → Approvals
+& waits** provides owner decisions, optional scalar review, in-app reminders
+and deadline outcomes. See [Approvals and waits](FLOW_APPROVALS_AND_WAITS.md)
+for authorization, retention, recovery and API details.

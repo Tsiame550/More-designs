@@ -17,22 +17,23 @@ function nowIso() {
 async function runJobById(jobId, workerId = 'inline') {
   const existing = await jobs.getJob(jobId);
   if (!existing) throw new Error('Job not found');
-  if (existing.status === 'succeeded' || existing.status === 'failed') return existing;
+  if (['succeeded','failed','waiting','cancelled'].includes(existing.status)) return existing;
 
   const row = await db.get(
     `UPDATE jobs SET status = 'running', locked_by = ?, locked_at_ms = ?,
-       attempts = CASE WHEN attempts < 1 THEN 1 ELSE attempts END, updated_at = ?
-     WHERE id = ? AND status IN ('queued', 'running')
+       attempts = attempts + 1, updated_at = ?
+     WHERE id = ? AND status='queued'
      RETURNING *`,
     [workerId, Date.now(), nowIso(), jobId]
   );
-  const job = jobs.formatJob(row) || existing;
+  if(!row)return jobs.getJob(jobId);
+  const job = jobs.formatJob(row);
 
   try {
     const result = await runHandler(job);
-    return jobs.complete(job.id, result);
+    return jobs.complete(job.id, result,{expectedAttempt:job.attempts});
   } catch (err) {
-    return jobs.fail(job.id, err.message, { retry: false });
+    return jobs.fail(job.id, err.message, { retry: false, expectedAttempt:job.attempts });
   }
 }
 

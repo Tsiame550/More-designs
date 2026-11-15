@@ -222,7 +222,7 @@
     }
     $('cloudToggle').disabled = !current || busy;
     $('cloudRun').disabled = !current || busy || hasUnpublishedChanges();
-    $('openFlowBulk').disabled=!current||busy;
+    $('openFlowBulk').disabled=!current||busy;$('openFlowPauses').disabled=!current||busy;
     $('cloudRun').title = current && hasUnpublishedChanges() ? 'Save editor changes to cloud before running.' : '';
     $('cloudToggle').textContent = current && current.enabled ? 'Pause automation' : 'Enable automation';
     $('cloudSave').disabled = busy;
@@ -240,6 +240,7 @@
   }
   function reset(keepTrigger = false) {
     if($('flowBulkDialog')?.open)$('flowBulkDialog').close();
+    if($('flowPausesDialog')?.open)$('flowPausesDialog').close();
     $('airtableTriggerHealth').textContent='Save to cloud, then enable to start watching.';
     contextVersion++;
     clearReadiness();
@@ -463,6 +464,7 @@
   }
   async function load(item) {
     if($('flowBulkDialog')?.open)$('flowBulkDialog').close();
+    if($('flowPausesDialog')?.open)$('flowPausesDialog').close();
     if ($('flowVersionsDialog').open) $('flowVersionsDialog').close();
     contextVersion++;
     clearReadiness();
@@ -914,6 +916,46 @@
     status(enabled ? 'Automation enabled. Worker must be running for execution.' : 'Automation paused.',
       enabled ? 'good' : '');
   }));
+  // Owner-only, metadata-only approval inbox. No checkpoint values enter the DOM.
+  const pausesDialog=document.createElement('dialog');pausesDialog.id='flowPausesDialog';
+  pausesDialog.style.cssText='width:min(820px,94vw);max-height:90vh;overflow:auto';pausesDialog.setAttribute('aria-labelledby','flowPausesTitle');
+  pausesDialog.innerHTML='<h2 id="flowPausesTitle">Approvals &amp; waits</h2><p>Only the workflow owner can decide. Approving resumes the saved workflow version after the paused step. Check earlier actions before cancelling or creating another run. Reminders stay in this inbox.</p><button class="btn" type="button" id="pausesRefresh">Refresh</button> <button class="btn" type="button" id="pausesClose">Close</button><p id="pausesMessage" role="status"></p><div id="pausesRows"></div>';
+  document.body.appendChild(pausesDialog);let pauseContext=null,pauseBusy=false;
+  const pauseMessage=message=>{$('pausesMessage').textContent=message;};
+  function assertPause(context){window.moreFlowAccount.assertCurrent();if(!pausesDialog.open||pauseContext!==context||current?.id!==context.id)throw Error('Workflow changed. Reopen approvals and waits.');}
+  async function loadPauses(){
+   const context=pauseContext;assertPause(context);const result=await api('/flow/'+encodeURIComponent(context.id)+'/pauses');assertPause(context);$('pausesRows').replaceChildren();
+   for(const pause of result.pauses||[]){
+    const section=document.createElement('section');section.style.cssText='border-top:1px solid #ddd;padding:12px 0';
+    const heading=document.createElement('h3');heading.textContent=(pause.kind==='approval'?pause.prompt||'Owner approval':'Timed wait')+' · '+pause.state;
+    const detail=document.createElement('p');detail.textContent='Run '+pause.job_id+' · Step '+pause.node_id+' · Version '+String(pause.fingerprint||'').slice(0,8)+' · '+(pause.kind==='approval'?'Decision due ':'Resumes after ')+new Date(pause.due_at).toLocaleString()+' (your local time) · Run '+pause.job_status;
+    section.append(heading,detail);
+    if(pause.kind==='approval'&&pause.state==='pending'&&pause.can_review){const review=document.createElement('button'),details=document.createElement('div');review.type='button';review.className='btn';review.textContent='Review configured details';review.addEventListener('click',()=>pauseOperation(async()=>{
+     assertPause(context);if(details.hasAttribute('data-pause-review-open')){details.replaceChildren();details.removeAttribute('data-pause-review-open');review.textContent='Review configured details';return;}
+     const result=await api('/flow/'+encodeURIComponent(context.id)+'/pauses/'+encodeURIComponent(pause.id)+'/review');assertPause(context);details.replaceChildren();for(const field of result.fields||[]){const value=document.createElement('p');value.textContent=field.label+': '+(field.available?JSON.stringify(field.value):'Missing or non-scalar');details.append(value);}details.setAttribute('data-pause-review-open','');review.textContent='Hide review details';
+    }));section.append(review,details);}
+    if(pause.reminders){const note=document.createElement('p');note.textContent=pause.reminders+' in-app reminder(s).'+(pause.needs_attention?' Owner attention needed.':'');section.append(note);}
+    if(pause.state==='expired'){const note=document.createElement('p');note.textContent='Deadline expired. Remaining actions were cancelled. Review this run before creating another.';section.append(note);}
+    if(pause.state==='pending'&&pause.job_status==='waiting')for(const action of pause.kind==='approval'?['approve','reject','cancel']:['cancel']){
+     const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=action==='approve'?'Approve and resume':action==='reject'?'Reject':'Cancel remaining';
+     button.addEventListener('click',()=>pauseOperation(async()=>{
+      assertPause(context);if(!window.confirm(action==='approve'?'Approve this saved run and resume its remaining actions?':'Cancel the remaining actions? Earlier effects are preserved.'))return;
+      const result=await api('/flow/'+encodeURIComponent(context.id)+'/pauses/'+encodeURIComponent(pause.id)+'/resolve',{method:'POST',body:JSON.stringify({action})});assertPause(context);
+      pauseMessage(result.expired?'The decision deadline has expired. Remaining work was cancelled.':result.duplicate?'This decision was already recorded.':'Decision recorded: '+result.state+'.');await loadPauses();await showRuns();
+     }));section.append(button);
+    }
+    $('pausesRows').append(section);
+   }
+   if(!result.pauses?.length)$('pausesRows').textContent='No approvals or waits for this workflow.';
+  }
+  async function pauseOperation(operation){if(pauseBusy)return;pauseBusy=true;$('pausesRefresh').disabled=true;
+   try{await operation();}catch(error){if(pausesDialog.open)pauseMessage(error.message);}finally{pauseBusy=false;$('pausesRefresh').disabled=false;}
+  }
+  $('openFlowPauses').addEventListener('click',()=>{if(pauseBusy)return;pauseContext={id:current.id};$('pausesRows').replaceChildren();pauseMessage('');pausesDialog.showModal();pauseOperation(loadPauses);});
+  $('pausesRefresh').addEventListener('click',()=>pauseOperation(loadPauses));$('pausesClose').addEventListener('click',()=>pausesDialog.close());pausesDialog.addEventListener('close',()=>{$('pausesRows').replaceChildren();});
+  setInterval(()=>{if(pausesDialog.open&&!pauseBusy&&!$('pausesRows').querySelector('[data-pause-review-open]'))pauseOperation(loadPauses);},5000);
+  window.addEventListener('pagehide',()=>pausesDialog.close());
+  window.addEventListener('storage',event=>{if(event.key==='more_api_token'||event.key===null)pausesDialog.close();});
   // Bulk intake uses durable pages; examples and request bodies never enter browser storage.
   const bulkDialog=document.createElement('dialog');bulkDialog.id='flowBulkDialog';
   bulkDialog.style.cssText='width:min(850px,94vw);max-height:90vh;overflow:auto';

@@ -256,6 +256,12 @@ for(const [suffix,operation] of [
 }});
 router.get('/:id/bulk',async(req,res)=>{try{res.json(await require('../lib/flowBulk').list(req.user.id,req.params.id));}
  catch(error){res.status(error.status===404?404:500).json({error:error.status===404?'Automation not found':'Unable to load bulk runs'});}});
+router.get('/:id/pauses',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowPauses').list(req.user.id,req.params.id));}
+ catch(error){res.status(error.status===404?404:500).json({error:error.status===404?'Automation not found':'Unable to load approvals and waits'});}});
+router.get('/:id/pauses/:pauseId/review',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowPauses').review(req.user.id,req.params.id,req.params.pauseId));}
+ catch(error){const status=[404,409].includes(error.status)?error.status:500;res.status(status).json({error:status===500?'Unable to load review details':error.message});}});
+router.post('/:id/pauses/:pauseId/resolve',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await require('../lib/flowPauses').resolve(req.user.id,req.params.id,req.params.pauseId,req.body?.action));}
+ catch(error){const status=[400,404,409].includes(error.status)?error.status:500;res.status(status).json({error:status===500?'Unable to update pause':error.message});}});
 router.get('/:id/runs',async(req,res)=>{
   try {
     const owned=await db.get('SELECT id FROM flow_automations WHERE id=? AND user_id=?',[req.params.id,req.user.id]);

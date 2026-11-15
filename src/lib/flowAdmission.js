@@ -44,7 +44,7 @@ async function lock(tx, automationId) {
 /** Count queued and running jobs, not completed history. */
 async function checkCapacity(tx, automationId) {
   const count = await tx.get(`SELECT COUNT(*)::int AS pending FROM jobs
-    WHERE type='flow.run' AND status IN ('queued','running')
+    WHERE type='flow.run' AND status IN ('queued','running','waiting')
       AND payload::jsonb->>'automationId'=?`, [automationId]);
   if (Number(count?.pending || 0) >= QUEUE_LIMIT) {
     throw new AdmissionError('Automation queue is full. Retry later.');

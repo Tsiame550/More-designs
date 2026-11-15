@@ -86,6 +86,7 @@ async function init() {
   await usage.init();
   await admission.init();
   await require('./flowBulk').init(db);
+  await require('./flowPauses').init(db);
 }
 function validConfig(kind, minutes, rule) {
   if (!['manual','schedule','webhook','airtable'].includes(kind)) throw Error('Invalid trigger');
@@ -464,6 +465,7 @@ async function retryFailed(automationId, userId, runId) {
   } catch (_) {
     return {status:422,error:'Original run input is not available'};
   }
+  if(payload?.continuation)return {status:409,error:'This execution has a durable continuation. Review completed effects before creating a new run.'};
   if(payload?.bulkRunId)return {status:409,error:'Bulk items cannot be replayed automatically. Review external effects before submitting a new item.'};
   if (!payload || !payload.input || typeof payload.input !== 'object' || Array.isArray(payload.input)) {
     return {status:422,error:'Original run input is not available'};
@@ -524,11 +526,14 @@ async function execute(job) {
   // Stop before all actions; never silently substitute a newly saved definition.
   const pinned=job.payload.bulkRunId?await require('./flowBulk').definitionFor(job):null;
   if(job.payload.bulkRunId&&!pinned)throw Error('Bulk execution reference is invalid');
-  const definition=pinned?.definition||row.definition;
-  if(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==(pinned?.fingerprint||revision.fingerprint(definition)))
+  const resumed=job.payload.continuation?await require('./flowPauses').load(job):null;
+  const definition=resumed?.definition||pinned?.definition||row.definition;
+  if(!resumed&&(!job.payload.definitionFingerprint||job.payload.definitionFingerprint!==(pinned?.fingerprint||revision.fingerprint(definition))))
     throw Error('Workflow definition changed before execution. Review and explicitly retry.');
   const result=await engine.run(definition,input||{}, {
     snapshots: false,
+    continuation:resumed?.continuation,
+    suspend:(node,continuation)=>require('./flowPauses').save(job,definition,node,continuation),
     httpAction: (node,data,interpolate) => httpAction(node,data,interpolate,{
       authorizationFor:(id,hostname)=>apiCredentials.bearerHeader(row.user_id,id,hostname),
       authorizationOutcome:(id,_hostname,authorization,status)=>apiCredentials.recordAccessOutcome(row.user_id,id,authorization,status)
@@ -542,6 +547,7 @@ async function execute(job) {
     notionPage: (node, data, interpolate) =>
       flowNotion.createPage(row.user_id,node,data,interpolate)
   });
+  if(result.status==='waiting')return {status:'waiting'};
   if (result.status !== 'success') {
     const error = new Error(safeErrors.genericError(result.error));
     // Persist only step metadata on failure. Snapshots and workflow inputs can
