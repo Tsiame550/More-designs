@@ -97,6 +97,7 @@
       const name = tag.match(/^<([a-z][\w:-]*)\b/i)?.[1]?.toLowerCase();
       if (!name) { output += tag; cursor = pattern.lastIndex; continue; }
       const attrs = attributes(tag);
+      if (attrs.some(attr => attr.name === 'data-sv-lottie')) throw Object.assign(new Error('Lottie playback writes inline styles.'), {userMessage:'Lottie playback is not available in stylesheet-only exports yet. Use a static image for this animation.'});
       let rawTail = '';
       if (['textarea', 'title'].includes(name)) {
         const close = new RegExp('</' + name + '\\s*>', 'gi'); close.lastIndex = pattern.lastIndex;
@@ -112,15 +113,16 @@
         if (!end) throw new Error('An HTML raw-text element was not closed.');
         const content = html.slice(pattern.lastIndex, end.index), whole = html.slice(match.index, close.lastIndex);
         if (name === 'style') {
-          const path = cssBase + '-styles-' + (++styleIndex) + '.css';
+          const runtime = attrs.some(attr => attr.name === 'data-more-style-runtime');
+          const path = runtime ? 'css/runtime-styles.css' : cssBase + '-styles-' + (++styleIndex) + '.css';
           files[path] = encoder.encode(rebaseCss(content, page, path));
           const media = attrs.find(attr => attr.name === 'media');
-          output += '<link rel="stylesheet" href="' + relative(page, path) + '"' + (media ? ' media="' + escapeAttribute(media.value) + '"' : '') + '>';
+          output += '<link rel="stylesheet" href="' + relative(page, path) + '"' + (media ? ' media="' + escapeAttribute(media.value) + '"' : '') + (runtime ? ' data-more-style-runtime' : '') + '>';
         } else if (name === 'script' && !attrs.some(attr => attr.name === 'src')) {
           const type = attrs.find(attr => attr.name === 'type')?.value || '';
           if (type && !/^(?:module|(?:text|application)\/(?:java|ecma)script)$/i.test(type)) output += whole;
           else {
-            const path = jsBase + '-script-' + (++scriptIndex) + '.js';
+            const path = attrs.some(attr => attr.name === 'data-more-style-runtime') ? 'js/runtime-styles.js' : jsBase + '-script-' + (++scriptIndex) + '.js';
             let code = content;
             if (type === 'module') code = code.replace(/(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])(\.{1,2}\/[^"']+)\2/g, (_, prefix, quote, value) => prefix + JSON.stringify((() => { const result = relative(path, resolvePath(page, value)); return result.startsWith('.') ? result : './' + result; })()));
             files[path] = encoder.encode(code);
@@ -146,7 +148,7 @@
           else if (attr === classes) tag = tag.slice(0, attr.start) + 'class="' + escapeAttribute(attr.value + ' ' + className) + '"' + tag.slice(attr.end);
         }
         if (!classes) tag = tag.replace(/\s*(\/?>)$/, ' class="' + className + '"$1');
-        if (inline) rules.push('.' + className + priority + ' {\n' + inline.value + '\n}');
+        if (inline) rules.push('.' + className + priority + ':not(.more-export-style-owned) {\n' + inline.value + '\n}');
         if (jsHref) {
           tag = tag.replace(/\s*(\/?>)$/, ' href="#"$1');
           events.push({ name: 'onclick', value: 'event.preventDefault();' + jsHref.value.replace(/^javascript:/i, '') });
@@ -170,6 +172,33 @@
     return output;
   }
 
+  function assertRuntimeStyles(code, path, parser, plugins) {
+    // Only these owned adapters manipulate CSSStyleRule.style. Every other
+    // emitted runtime must use the adapter instead of element.style.
+    if (/(?:^|\/)(?:runtime-styles|useArtboardFit)\.js$/.test(path)) return;
+    const babel = plugins.find(plugin => plugin.parsers?.babel);
+    const ast = babel.parsers[parser].parse(code, {parser});
+    const seen = new WeakSet();
+    function visit(node) {
+      if (!node || typeof node !== 'object' || seen.has(node)) return;
+      seen.add(node);
+      if (['MemberExpression','OptionalMemberExpression'].includes(node.type)) {
+        const name = node.computed ? node.property.value : node.property.name;
+        if (name === 'style' || name === 'attributeStyleMap') throw Object.assign(new Error('Inline style access in ' + path), {userMessage:'This design still needs inline styling at runtime. Its stylesheet-only export could not finish.'});
+      }
+      if (['CallExpression','OptionalCallExpression'].includes(node.type) && node.callee?.type === 'MemberExpression') {
+        const method = node.callee.computed ? node.callee.property.value : node.callee.property.name;
+        const attribute = node.arguments[method === 'setAttributeNS' ? 1 : 0]?.value;
+        if (['setAttribute','setAttributeNS'].includes(method) && typeof attribute === 'string' && attribute.toLowerCase() === 'style') throw new Error('An emitted runtime sets a style attribute in ' + path);
+      }
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach(visit);
+        else if (value && typeof value === 'object') visit(value);
+      }
+    }
+    visit(ast);
+  }
+
   async function prepare(input) {
     const files = { ...input };
     for (const [path, bytes] of Object.entries(input)) {
@@ -179,6 +208,7 @@
     for (const [path, bytes] of Object.entries(files)) {
       const parser = /\.html?$/i.test(path) ? 'html' : /\.css$/i.test(path) ? 'css' : /\.tsx?$/i.test(path) ? 'babel-ts' : /\.(?:js|jsx)$/i.test(path) ? 'babel' : null;
       if (!parser) continue;
+      if (['babel','babel-ts'].includes(parser)) assertRuntimeStyles(decoder.decode(bytes), path, parser, plugins);
       files[path] = encoder.encode(await prettier.format(decoder.decode(bytes), { parser, plugins, tabWidth: 2, printWidth: 100, htmlWhitespaceSensitivity: 'strict' }));
     }
     return files;

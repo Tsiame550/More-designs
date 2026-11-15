@@ -643,7 +643,7 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
     document.querySelectorAll('[data-more-page]').forEach(function (el) {
       var on = el.getAttribute('data-more-page') === pg.slug || el.id === 'page-' + pg.id;
       el.hidden = !on;
-      el.style.display = on ? '' : 'none';
+      MoreExportStyles.forElement(el).display = on ? '' : 'none';
     });
     document.title = pg.name + ' — more Export';
     if (location.hash !== '#page-' + pg.slug) {
@@ -751,12 +751,12 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
         }
         case 'show_validation': {
           const vel = link.validationTargetId ? elementById[link.validationTargetId] : null;
-          if (vel) body = `    var v=q(".${_svCls(vel)}"); if(v) v.style.display="flex";`;
+          if (vel) body = `    var v=q(".${_svCls(vel)}"); if(v) MoreExportStyles.forElement(v.querySelector(".sv-validation")||v).display="flex";`;
           break;
         }
         case 'hide_validation': {
           const vel = link.validationTargetId ? elementById[link.validationTargetId] : null;
-          if (vel) body = `    var v=q(".${_svCls(vel)}"); if(v) v.style.display="none";`;
+          if (vel) body = `    var v=q(".${_svCls(vel)}"); if(v) MoreExportStyles.forElement(v.querySelector(".sv-validation")||v).display="none";`;
           break;
         }
         case 'set_variable': {
@@ -795,7 +795,7 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
         '  (function () {',
         `    var el = q(".${srcCls}");`,
         '    if (!el) return;',
-        '    el.style.cursor = "pointer";',
+        '    MoreExportStyles.forElement(el).cursor = "pointer";',
         `    el.addEventListener(${JSON.stringify(evt)}, function (e) {`,
         '      e.preventDefault();',
         body,
@@ -1393,6 +1393,11 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
           console.error('[ExportZip] Live HTML export failed:', err);
           if (err.userMessage) throw err;
           return Promise.resolve(null);
+        }
+        if (Object.entries(files).some(([path, bytes]) => /\.html$/.test(path) && /data-more-form-runtime/.test(new TextDecoder().decode(bytes)))) {
+          const response = await fetch('js/form-runtime.js');
+          if (!response.ok) throw new Error('The form runtime could not load. Retry the export.');
+          files['js/form-runtime.js'] = _enc(await response.text());
         }
         files['README.md'] = _enc(_readmeLiveHtml(projectName, livePages.length));
         files = await CleanExport.prepare(files);

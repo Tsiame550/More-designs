@@ -173,6 +173,11 @@
   // Self-contained: this same function is embedded in standalone HTML exports.
   /** Compute submission runtime. */
   function submissionRuntime() {
+    function statusStyle(node) {
+      const host = node.ownerDocument.defaultView;
+      const api = host.MoreExportStyles || host.ExportStyleRuntime.install(host);
+      return api.forElement(node);
+    }
     document.querySelectorAll('form[data-more-form]').forEach(/** Update form.dataset.moreSubmitBound from document.querySelectorAll. */ function (form) {
       if (form.dataset.moreSubmitBound) return;
       form.dataset.moreSubmitBound = '1';
@@ -182,13 +187,13 @@
         let node = form.querySelector('.more-form-status');
         if (!node) {
           node = document.createElement('p'); node.className = 'more-form-status';
-          node.style.cssText = 'position:absolute;left:12px;right:12px;bottom:8px;margin:0;font:12px/1.4 system-ui,sans-serif;';
+          statusStyle(node).cssText = 'position:absolute;left:12px;right:12px;bottom:8px;margin:0;font:12px/1.4 system-ui,sans-serif;';
           form.appendChild(node);
         }
         node.setAttribute('role', state === 'error' ? 'alert' : 'status');
         node.setAttribute('aria-live', state === 'error' ? 'assertive' : 'polite');
         node.dataset.state = state; node.textContent = message;
-        node.style.color = state === 'error' ? '#b42318' : '#166534';
+        statusStyle(node).color = state === 'error' ? '#b42318' : '#166534';
       }
       form.addEventListener('submit', /** Handle submit for form; run form.checkValidity and event.preventDefault. Performs a network request. */ async function (event) {
         if (event.defaultPrevented) return;

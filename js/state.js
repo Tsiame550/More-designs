@@ -1129,6 +1129,7 @@ const State = (/** Initialize the state module in its private scope. */ function
         // In-page anchor
         anchor:         link.anchor         || '',
         scrollTargetId: link.scrollTargetId || null,
+        validationTargetId: link.validationTargetId || null,
         // Transition animation
         animation:      link.animation      || 'none',
         // Scroll-to behaviour

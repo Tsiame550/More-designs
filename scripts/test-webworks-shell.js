@@ -74,6 +74,11 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       const output = await page.evaluate(async () => {
         State.addElement({type:'rect',label:'Feature card',x:80,y:380,width:480,height:140,fill:'#e7eee8',borderRadius:20});
         State.addElement({type:'text',label:'Feature copy',text:'Design once. Export cleanly.',x:100,y:400,width:400,height:70,fontSize:26,fontFamily:'Arial',fill:'#173e30',responsive:{mobile:{fontSize:22,width:260}}});
+        const validation=State.addElement({type:'form-validation',label:'Validation',text:'Check your details',validationVisible:false,x:80,y:600,width:300,height:50});
+        const show=State.addElement({type:'rect',label:'Show validation',text:'Show validation',x:80,y:530,width:180,height:50});
+        const hide=State.addElement({type:'rect',label:'Hide validation',text:'Hide validation',x:300,y:530,width:180,height:50});
+        State.addProtoLink({sourceId:show.id,action:'show_validation',validationTargetId:validation.id,trigger:'click'});
+        State.addProtoLink({sourceId:hide.id,action:'hide_validation',validationTargetId:validation.id,trigger:'click'});
         const html = CodeGen.generatePage('html');
         const zip = await ExportZip.buildZipBlob('html',{scope:'current',flatRoot:true});
         return {html,zip:Array.from(new Uint8Array(await zip.arrayBuffer()))};
@@ -94,7 +99,12 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
         await preview.goto(origin+'/reference.html');await preview.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         const original=await preview.screenshot();
         await preview.goto(origin+'/exported/index.html');await preview.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.equal(await preview.locator('[style]').count(),0,'runtime must not add inline styles');
         assert(original.equals(await preview.screenshot()),'canvas compiler/export pixel mismatch at '+width);
+        assert.equal(await preview.getByText('Check your details',{exact:true}).isVisible(),false);
+        await preview.getByText('Show validation',{exact:true}).click();assert.equal(await preview.getByText('Check your details',{exact:true}).isVisible(),true);
+        await preview.getByText('Hide validation',{exact:true}).click();assert.equal(await preview.getByText('Check your details',{exact:true}).isVisible(),false);
+        assert.equal(await preview.locator('[style]').count(),0);
       }
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;

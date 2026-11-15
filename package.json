@@ -170,7 +170,7 @@
     "test:flow-forks": "node scripts/test-flow-forks.js",
     "test:flow-component-library": "node scripts/test-flow-component-library.js",
     "test:auth-origins": "node scripts/test-auth-frontend-origin.js && node scripts/test-auth-https-browser.js",
-    "test:clean-export": "node scripts/test-clean-export.js && node scripts/test-clean-export-browser.js && WEBWORKS_CLEAN_EXPORT_ONLY=1 node scripts/test-webworks-shell.js && node scripts/test-export-live-html.js && node scripts/test-deploy-full-site.js",
+    "test:clean-export": "node scripts/test-clean-export.js && node scripts/test-export-style-runtime.js && node scripts/test-clean-export-browser.js && WEBWORKS_CLEAN_EXPORT_ONLY=1 node scripts/test-webworks-shell.js && node scripts/test-export-live-html.js && node scripts/test-deploy-full-site.js",
     "test:react-export": "node scripts/test-react-export.js"
   },
   "keywords": [],

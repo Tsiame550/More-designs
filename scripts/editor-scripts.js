@@ -36,6 +36,7 @@ module.exports = [
   'js/pages.js',
   'js/lottie-player.js',
   'js/motion-timeline.js',
+  'js/export-style-runtime.js',
   'js/motion-compile.js',
   'js/motion-presets.js',
   'js/react-export-layout.js',

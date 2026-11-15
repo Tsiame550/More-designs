@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'js/clean-export.js'
+      - 'js/export-style-runtime.js'
+      - 'js/form-runtime.js'
+      - 'js/forms.js'
+      - 'js/motion-compile.js'
+      - 'js/state.js'
+      - 'scripts/test-export-style-runtime.js'
       - 'js/export-zip.js'
       - 'js/codegen*.js'
       - 'js/react-export-layout.js'
@@ -19,6 +25,12 @@ on:
     branches: [work]
     paths:
       - 'js/clean-export.js'
+      - 'js/export-style-runtime.js'
+      - 'js/form-runtime.js'
+      - 'js/forms.js'
+      - 'js/motion-compile.js'
+      - 'js/state.js'
+      - 'scripts/test-export-style-runtime.js'
       - 'js/export-zip.js'
       - 'js/codegen*.js'
       - 'js/react-export-layout.js'

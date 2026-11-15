@@ -1450,23 +1450,23 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     const snippets = {
       rect: /** Compute rect. */ () => `  // Hover lift
   ${ref}.addEventListener('mouseenter', () => {
-    ${ref}.style.transition = 'transform 0.18s ease, box-shadow 0.18s ease';
-    ${ref}.style.transform  = 'translateY(-2px)';
-    ${ref}.style.boxShadow  = '0 8px 24px rgba(0, 0, 0, 0.12)';
+    MoreExportStyles.forElement(${ref}).transition = 'transform 0.18s ease, box-shadow 0.18s ease';
+    MoreExportStyles.forElement(${ref}).transform  = 'translateY(-2px)';
+    MoreExportStyles.forElement(${ref}).boxShadow  = '0 8px 24px rgba(0, 0, 0, 0.12)';
   });
   ${ref}.addEventListener('mouseleave', () => {
-    ${ref}.style.transform = '';
-    ${ref}.style.boxShadow = '';
+    MoreExportStyles.forElement(${ref}).transform = '';
+    MoreExportStyles.forElement(${ref}).boxShadow = '';
   });`,
 
       component: /** Compute component. */ () => `  // Ripple click effect
-  ${ref}.style.position = 'relative';
-  ${ref}.style.overflow = 'hidden';
+  MoreExportStyles.forElement(${ref}).position = 'relative';
+  MoreExportStyles.forElement(${ref}).overflow = 'hidden';
   ${ref}.addEventListener('click', (e) => {
     const rect   = ${ref}.getBoundingClientRect();
     const size   = Math.max(rect.width, rect.height);
     const ripple = document.createElement('span');
-    Object.assign(ripple.style, {
+    Object.assign(MoreExportStyles.forElement(ripple), {
       position: 'absolute',
       width: size + 'px',
       height: size + 'px',
@@ -1479,7 +1479,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       pointerEvents: 'none',
     });
     ${ref}.appendChild(ripple);
-    ripple.addEventListener('animationend', () => ripple.remove());
+    ripple.addEventListener('animationend', () => { MoreExportStyles.release(ripple); ripple.remove(); });
   });`,
 
       text: /** Compute text. */ () => `  // Typewriter reveal on scroll
@@ -1503,52 +1503,52 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   observer.observe(${ref});`,
 
       image: /** Compute image. */ () => `  // Zoom on hover + lightbox
-  ${ref}.style.transition = 'transform 0.3s ease';
-  ${ref}.style.cursor     = 'zoom-in';
+  MoreExportStyles.forElement(${ref}).transition = 'transform 0.3s ease';
+  MoreExportStyles.forElement(${ref}).cursor     = 'zoom-in';
 
-  ${ref}.addEventListener('mouseenter', () => { ${ref}.style.transform = 'scale(1.04)'; });
-  ${ref}.addEventListener('mouseleave', () => { ${ref}.style.transform = ''; });
+  ${ref}.addEventListener('mouseenter', () => { MoreExportStyles.forElement(${ref}).transform = 'scale(1.04)'; });
+  ${ref}.addEventListener('mouseleave', () => { MoreExportStyles.forElement(${ref}).transform = ''; });
 
   ${ref}.addEventListener('click', () => {
     const overlay = document.createElement('div');
-    Object.assign(overlay.style, {
+    Object.assign(MoreExportStyles.forElement(overlay), {
       position: 'fixed', inset: '0',
       background: 'rgba(0, 0, 0, 0.88)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       zIndex: '9999', cursor: 'zoom-out',
     });
     const img = new Image();
-    img.src = ${ref}.src || ${ref}.style.backgroundImage.slice(5, -2);
-    Object.assign(img.style, {
+    img.src = ${ref}.src || MoreExportStyles.forElement(${ref}).backgroundImage.slice(5, -2);
+    Object.assign(MoreExportStyles.forElement(img), {
       maxWidth: '90vw', maxHeight: '90vh',
       borderRadius: '8px', objectFit: 'contain',
     });
     overlay.appendChild(img);
-    overlay.addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', () => { MoreExportStyles.release(img); MoreExportStyles.release(overlay); overlay.remove(); });
     document.body.appendChild(overlay);
   });`,
 
       ellipse: /** Compute ellipse. */ () => `  // Pulse on hover
-  ${ref}.style.transition = 'transform 0.2s ease, box-shadow 0.2s ease';
+  MoreExportStyles.forElement(${ref}).transition = 'transform 0.2s ease, box-shadow 0.2s ease';
   ${ref}.addEventListener('mouseenter', () => {
-    ${ref}.style.transform = 'scale(1.08)';
-    ${ref}.style.boxShadow = '0 0 0 6px ${el.fill || '#E5E7EB'}40';
+    MoreExportStyles.forElement(${ref}).transform = 'scale(1.08)';
+    MoreExportStyles.forElement(${ref}).boxShadow = '0 0 0 6px ${el.fill || '#E5E7EB'}40';
   });
   ${ref}.addEventListener('mouseleave', () => {
-    ${ref}.style.transform = '';
-    ${ref}.style.boxShadow = '';
+    MoreExportStyles.forElement(${ref}).transform = '';
+    MoreExportStyles.forElement(${ref}).boxShadow = '';
   });`,
 
       frame: /** Compute frame. */ () => `  // Fade-in on scroll
-  Object.assign(${ref}.style, {
+  Object.assign(MoreExportStyles.forElement(${ref}), {
     opacity: '0',
     transform: 'translateY(20px)',
     transition: 'opacity 0.5s ease, transform 0.5s ease',
   });
   const observer = new IntersectionObserver((entries) => {
     if (entries[0].isIntersecting) {
-      ${ref}.style.opacity   = '1';
-      ${ref}.style.transform = '';
+      MoreExportStyles.forElement(${ref}).opacity   = '1';
+      MoreExportStyles.forElement(${ref}).transform = '';
       observer.disconnect();
     }
   }, { threshold: 0.15 });
@@ -1668,30 +1668,31 @@ ${linkJS}` : base;
       'var art=document.querySelector(".more-freehand");' +
       'var host=document.querySelector(".more-freehand-host");' +
       'if(!art)return;' +
+      'var artStyle=MoreExportStyles.forElement(art),hostStyle=host?MoreExportStyles.forElement(host):null,documentStyle=MoreExportStyles.forElement(document.documentElement);' +
       'function vp(){var vv=window.visualViewport;return{' +
         'w:(vv&&vv.width)||document.documentElement.clientWidth||window.innerWidth||W,' +
         'h:(vv&&vv.height)||document.documentElement.clientHeight||window.innerHeight||H};}' +
       // Measure the artboard the active breakpoint produced (media queries
       // change its width and children), not the desktop constants.
-      'function box(){art.style.transform="";art.style.marginRight="";art.style.marginBottom="";art.style.minHeight="";' +
+      'function box(){artStyle.transform="";artStyle.marginRight="";artStyle.marginBottom="";artStyle.minHeight="";' +
         'var w=art.offsetWidth||W,h=art.offsetHeight||H,k=art.children,b=0;' +
         'for(var i=0;i<k.length;i++){if(!k[i].offsetWidth&&!k[i].offsetHeight)continue;var e=k[i].offsetTop+k[i].offsetHeight;if(e>b)b=e;}' +
-        'if(b>h){h=b;art.style.minHeight=b+"px";}return{w:w,h:h};}' +
+        'if(b>h){h=b;artStyle.minHeight=b+"px";}return{w:w,h:h};}' +
       'function fit(){var v=vp(),d=box(),aw=d.w,ah=d.h,tall=ah>aw*0.75,inset=tall?0:24,s;' +
-      'if(tall){s=v.w>0?Math.min(1,(v.w-inset)/aw):1;document.documentElement.style.overflowX="hidden";document.documentElement.style.overflowY="auto";}' +
-      'else{s=Math.min(1,(v.w-inset)/aw,(v.h-inset)/ah);if(!isFinite(s)||s<=0)s=1;document.documentElement.style.overflow="hidden";}' +
+      'if(tall){s=v.w>0?Math.min(1,(v.w-inset)/aw):1;documentStyle.overflowX="hidden";documentStyle.overflowY="auto";}' +
+      'else{s=Math.min(1,(v.w-inset)/aw,(v.h-inset)/ah);if(!isFinite(s)||s<=0)s=1;documentStyle.overflow="hidden";}' +
       'if(s<0.2)s=0.2;' +
-      'art.style.transformOrigin="top left";' +
+      'artStyle.transformOrigin="top left";' +
       'var ox=window.__svFrameOx||0,oy=window.__svFrameOy||0,fw=window.__svFrameW||aw,fh=window.__svFrameH||ah;' +
       'if(window.__svFrameW){s=Math.min(1,(v.w-inset)/fw,(v.h-inset)/fh);if(!isFinite(s)||s<=0)s=1;if(s<0.2)s=0.2;}' +
       'var shift=(ox||oy)?("translate("+(-ox)+"px,"+(-oy)+"px)"):"";' +
       'var zoom=s===1?"":("scale("+s+")");' +
-      'art.style.transform=(shift&&zoom)?(shift+" "+zoom):(shift||zoom);' +
+      'artStyle.transform=(shift&&zoom)?(shift+" "+zoom):(shift||zoom);' +
       'if(host){var hw=Math.floor((window.__svFrameW?fw:aw)*s),hh=Math.floor((window.__svFrameH?fh:ah)*s);' +
-      'host.style.width=hw+"px";host.style.height=hh+"px";host.style.overflow=window.__svFrameW?"hidden":"visible";' +
-      'host.style.marginLeft="auto";host.style.marginRight="auto";' +
-      'host.style.marginTop=tall?"0":(Math.max(0,Math.floor((v.h-hh)/2))+"px");}' +
-      'art.style.marginRight=(aw*(s-1))+"px";art.style.marginBottom=(ah*(s-1))+"px";}' +
+      'hostStyle.width=hw+"px";hostStyle.height=hh+"px";hostStyle.overflow=window.__svFrameW?"hidden":"visible";' +
+      'hostStyle.marginLeft="auto";hostStyle.marginRight="auto";' +
+      'hostStyle.marginTop=tall?"0":(Math.max(0,Math.floor((v.h-hh)/2))+"px");}' +
+      'artStyle.marginRight=(aw*(s-1))+"px";artStyle.marginBottom=(ah*(s-1))+"px";}' +
       'fit();window.__svRefit=fit;window.addEventListener("resize",fit);' +
       'if(window.visualViewport){window.visualViewport.addEventListener("resize",fit);window.visualViewport.addEventListener("scroll",fit);}' +
       '})();';
@@ -1897,6 +1898,7 @@ ${linkJS}` : base;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>more Export</title>
+  <style data-more-style-runtime>:root { --more-export-runtime: 1; }</style>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     svg, svg * { overflow: visible; }
@@ -1914,8 +1916,10 @@ ${linkJS}` : base;
     ${artboardBlocks.join('\n\n    ')}
   </div>
   </div>
+<script data-more-style-runtime>${ExportStyleRuntime.source()}<\/script>
 ${lottieBoot ? '<script>' + lottieBoot + '<\/script>' : ''}
 ${videoBoot}
+${hasForms ? '<script data-more-form-runtime src="js/form-runtime.js"><\/script>' : ''}
 ${formBoot}
 ${motionRuntime}
 ${fitBoot}
@@ -2104,12 +2108,12 @@ ${fitBoot}
         const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
         const tgtLabel = tgt ? cls(tgt) : 'target-screen';
         if (anim === 'fade') {
-          body = `  document.querySelector('.${tgtLabel}').style.opacity = '0';\n  document.querySelector('.${tgtLabel}').style.display = 'block';\n  requestAnimationFrame(() => {\n    document.querySelector('.${tgtLabel}').style.transition = 'opacity 0.25s ease';\n    document.querySelector('.${tgtLabel}').style.opacity = '1';\n  });`;
+          body = `  MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).opacity = '0';\n  MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).display = 'block';\n  requestAnimationFrame(() => {\n    MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).transition = 'opacity 0.25s ease';\n    MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).opacity = '1';\n  });`;
         } else if (anim && anim.startsWith('slide')) {
           const dir = anim.replace('slide-', '');
           const axisMap = { left: ['100%', '0', 'translateX'], right: ['-100%', '0', 'translateX'], up: ['100%', '0', 'translateY'], down: ['-100%', '0', 'translateY'] };
           const [from, to, fn] = axisMap[dir] || ['100%', '0', 'translateX'];
-          body = `  const target = document.querySelector('.${tgtLabel}');\n  target.style.transform = '${fn}(${from})';\n  target.style.display = 'block';\n  requestAnimationFrame(() => {\n    target.style.transition = 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)';\n    target.style.transform = '${fn}(${to})';\n  });`;
+          body = `  const target = document.querySelector('.${tgtLabel}');\n  MoreExportStyles.forElement(target).transform = '${fn}(${from})';\n  MoreExportStyles.forElement(target).display = 'block';\n  requestAnimationFrame(() => {\n    MoreExportStyles.forElement(target).transition = 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)';\n    MoreExportStyles.forElement(target).transform = '${fn}(${to})';\n  });`;
         } else {
           // Auto-layout frames are in document flow; freehand frames are inside
           // the .more-freehand artboard. In both cases, scrollIntoView is the
@@ -2129,7 +2133,7 @@ ${fitBoot}
         break;
     }
 
-    return `\n// ${el.label} — ${link.action} interaction\nconst ${ref} = document.querySelector('.${cls(el)}');\nif (${ref}) {\n  ${ref}.style.cursor = 'pointer';\n  ${ref}.addEventListener('${evt}', () => {\n${body}\n  });\n}`;
+    return `\n// ${el.label} — ${link.action} interaction\nconst ${ref} = document.querySelector('.${cls(el)}');\nif (${ref}) {\n  MoreExportStyles.forElement(${ref}).cursor = 'pointer';\n  ${ref}.addEventListener('${evt}', () => {\n${body}\n  });\n}`;
   }
 
   // Generate React onClick/handler for an element

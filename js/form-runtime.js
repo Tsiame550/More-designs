@@ -5,6 +5,14 @@
 (/** Initialize the form runtime module in its private scope. */ function (global) {
   'use strict';
 
+  function stateStyle(element) {
+    element = element.querySelector('.sv-validation') || element;
+    var host = element.ownerDocument.defaultView;
+    var api = host.MoreExportStyles || (global.ExportStyleRuntime && global.ExportStyleRuntime.install(host));
+    if (!api) throw new Error('The exported stylesheet runtime is missing.');
+    return api.forElement(element);
+  }
+
   var STORE_KEY = '__sv_form_vars';
 
   /** Read store. Returns an object. */
@@ -132,14 +140,14 @@
           e.preventDefault();
           var vid = link.validationTargetId;
           var vel = vid && elementById[vid] ? document.querySelector('.' + svCls(elementById[vid])) : null;
-          if (vel) vel.style.display = '';
+          if (vel) stateStyle(vel).display = 'flex';
           return;
         }
         if (link.action === 'hide_validation') {
           e.preventDefault();
           var hid = link.validationTargetId;
           var hel = hid && elementById[hid] ? document.querySelector('.' + svCls(elementById[hid])) : null;
-          if (hel) hel.style.display = 'none';
+          if (hel) stateStyle(hel).display = 'none';
           return;
         }
         if (link.action === 'set_variable') {
@@ -171,7 +179,7 @@
       formEl.reportValidity();
       if (link.validationTargetId && elementById[link.validationTargetId]) {
         var vel = document.querySelector('.' + svCls(elementById[link.validationTargetId]));
-        if (vel) vel.style.display = '';
+        if (vel) stateStyle(vel).display = 'flex';
       }
       return;
     }
@@ -183,7 +191,7 @@
     }
     if (link.action === 'show_validation' && link.validationTargetId && elementById[link.validationTargetId]) {
       var showEl = document.querySelector('.' + svCls(elementById[link.validationTargetId]));
-      if (showEl) showEl.style.display = '';
+      if (showEl) stateStyle(showEl).display = 'flex';
       return;
     }
     if (link.action === 'url' && link.url) {

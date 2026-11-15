@@ -50,6 +50,7 @@ function FakeBlob(parts) {
 const sandbox = {
   console,
   TextEncoder,
+  TextDecoder,
   Uint8Array,
   Uint32Array,
   Blob: FakeBlob,

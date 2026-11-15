@@ -13,5 +13,8 @@ const bytes=text=>new TextEncoder().encode(text),text=bytes=>new TextDecoder().d
  assert(text(input['pages/contact.html']).includes('style='),'source must not be mutated');
  assert.deepEqual(Object.keys(await prepare(files)).sort(),Object.keys(files).sort(),'repeated preparation must not create new assets');
  await assert.rejects(prepare({'index.html':bytes('<html><head><style>.broken {</style></head><body></body></html>')}),'invalid CSS must fail rather than emit broken files');
+ await assert.rejects(prepare({'bad.js':bytes('element.style.color = \"red\";')}),error=>!!error.userMessage);
+ await assert.rejects(prepare({'bad.js':bytes('element.setAttribute(\"style\", \"color:red\");')}));
+ await assert.rejects(prepare({'index.html':bytes('<div data-sv-lottie=\"animation.json\"></div>')}),error=>!!error.userMessage);
  console.log('Clean HTML export: source separation, readable formatting, CSS cascade/paths, events/modules, preformatted content, idempotency and invalid-source refusal passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
