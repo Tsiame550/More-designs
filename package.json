@@ -101,6 +101,7 @@
     "test:codebridge-ui": "CODEBRIDGE_UI_ONLY=1 node scripts/test-codebridge-save.js",
     "test:codebridge-drafts": "CODEBRIDGE_DRAFTS_ONLY=1 node scripts/test-codebridge-save.js",
     "test:codebridge-save": "node scripts/test-codebridge-save.js",
+    "test:dashboard-workspace": "node scripts/test-dashboard-workspace.js",
     "test:codebridge": "node scripts/test-codebridge.js",
     "test:writer": "node scripts/test-writer-document.js && node scripts/test-writer-engine.js",
     "test:brand-kits": "node scripts/test-brand-kits-ui.js",

@@ -8,202 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/loading.css" />
-<style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F5F5F5;--surface-3:#EEEEEE;
-  --surface-hover:#EBEBEB;--border:rgba(0,0,0,0.08);--border-md:rgba(0,0,0,0.22);
-  --text-primary:#000000;--text-secondary:#333333;--text-tertiary:#666666;
-  --accent:#000000;--accent-hover:#262626;--accent-dim:#F5F5F5;--accent-text:#000000;
-  --sidebar-w:220px;--topbar-h:54px;
-  --font:'Geist','Helvetica Neue',Arial,sans-serif;
-  --serif:'Fraunces',Georgia,serif;
-  --radius-sm:5px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;
-  --shadow-sm:0 1px 3px rgba(0,0,0,0.06);--shadow-md:0 2px 10px rgba(0,0,0,0.12);
-  --shadow-lg:0 4px 24px rgba(0,0,0,0.16);--transition:140ms ease;
-}
-html,body{height:100%;overflow:hidden}
-body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
-
-/* TOPBAR */
-.topbar{position:fixed;top:0;left:0;right:0;height:var(--topbar-h);z-index:100;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center}
-.topbar-brand{display:flex;align-items:center;gap:9px;padding:0 20px;height:100%;border-right:1px solid var(--border);flex-shrink:0;text-decoration:none;color:var(--text-primary)}
-.topbar-brand-name{font-size:14px;font-weight:600;letter-spacing:-0.01em}
-.tool-tabs{display:flex;align-items:center;height:100%;padding:0 8px;gap:2px;flex:1;overflow-x:auto}
-.tool-tabs::-webkit-scrollbar{display:none}
-.tool-tab{display:flex;align-items:center;gap:7px;padding:0 14px;height:36px;border-radius:var(--radius-md);font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;border:none;background:none;white-space:nowrap;flex-shrink:0;font-family:var(--font);transition:background var(--transition),color var(--transition)}
-.tool-tab:hover{background:var(--surface-2);color:var(--text-primary)}
-.tool-tab:disabled,.tool-tab:disabled:hover{color:var(--text-secondary);background:none;opacity:.45;cursor:not-allowed}
-.tool-tab.active{background:var(--accent-dim);color:var(--accent-text)}
-.tool-tab-icon{width:15px;height:15px;flex-shrink:0}
-.tool-badge{font-size:9px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;background:var(--surface-3);color:var(--text-tertiary);padding:2px 5px;border-radius:20px}
-.tool-tab.active .tool-badge{background:var(--accent-dim);color:var(--accent-text)}
-.topbar-right{display:flex;align-items:center;gap:8px;padding:0 16px;flex-shrink:0}
-.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;user-select:none}
-.btn-new{display:flex;align-items:center;gap:6px;padding:0 14px;height:32px;background:var(--text-primary);color:#fff;border:none;border-radius:var(--radius-md);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:opacity var(--transition)}
-.btn-new:hover{opacity:0.85}
-.icon-btn{width:32px;height:32px;border-radius:var(--radius-md);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:background var(--transition),color var(--transition)}
-.icon-btn:hover{background:var(--surface-2);color:var(--text-primary)}
-
-/* LAYOUT */
-.layout{display:flex;height:100vh;padding-top:var(--topbar-h)}
-
-/* SIDEBAR */
-.sidebar{width:var(--sidebar-w);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
-.sidebar::-webkit-scrollbar{width:4px}
-.sidebar::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
-.sidebar-user{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
-.sidebar-avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
-.sidebar-user-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sidebar-plan-badge{font-size:10px;font-weight:600;background:var(--accent-dim);color:var(--accent-text);padding:2px 7px;border-radius:20px}
-.sb-section{padding:16px 16px 4px;font-size:10px;font-weight:600;letter-spacing:0.08em;color:var(--text-tertiary);text-transform:uppercase}
-.sb-item{display:flex;align-items:center;gap:9px;padding:7px 16px;font-size:13px;color:var(--text-secondary);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-family:var(--font);transition:background var(--transition),color var(--transition)}
-.sb-item:hover{background:var(--surface-2);color:var(--text-primary)}
-.sb-item.active{background:var(--surface-2);color:var(--text-primary);font-weight:500}
-.sb-item svg{flex-shrink:0;opacity:0.55}
-.sb-item.active svg{opacity:1}
-.sb-count{margin-left:auto;font-size:11px;color:var(--text-tertiary);background:var(--surface-3);padding:1px 6px;border-radius:20px}
-.sb-divider{height:1px;background:var(--border);margin:6px 0}
-
-/* MAIN */
-.main{flex:1;overflow-y:auto;padding:28px 32px;background:var(--bg)}
-.main::-webkit-scrollbar{width:6px}
-.main::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
-
-/* TOOL PANELS */
-.tool-panel{display:none;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:14px;flex:1;text-align:center;padding:40px}
-.tool-panel.studio-workspace,.tool-panel.tool-workspace{align-items:stretch;justify-content:flex-start;text-align:left;padding:0;overflow-y:auto;background:var(--bg);display:none;flex:1;flex-direction:column}
-.studio-hero{padding:28px 32px 8px;border-bottom:1px solid var(--border);background:#FFFFFF}
-.studio-hero h1{font-family:var(--serif);font-size:28px;font-weight:300;letter-spacing:-.5px;margin-bottom:6px;color:var(--text-primary)}
-.studio-hero p{font-size:14px;color:var(--text-secondary);max-width:520px;line-height:1.6}
-.studio-body{padding:24px 32px 40px}
-
-/* Writer home — same black / purple / white shell */
-body.tool-writer .btn-new{background:var(--accent);color:#FFFFFF}
-body.tool-writer .btn-new:hover{opacity:1;background:var(--accent-hover)}
-body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accent)}
-#view-writer.tool-workspace{background:#FFFFFF}
-#view-writer .studio-hero{background:#FFFFFF;border-bottom-color:var(--border)}
-#view-writer .sec-title{color:var(--accent)}
-#view-writer .file-card{background:#FFFFFF;border-color:rgba(0,0,0,0.22)}
-#view-writer .file-card:hover{border-color:var(--accent);box-shadow:var(--shadow-md)}
-#view-writer .file-thumb{background:var(--accent-dim);border-bottom-color:var(--border)}
-#view-writer .file-ph{opacity:0.7;color:var(--accent)}
-#view-writer .card-new{border-color:var(--accent);background:#FFFFFF}
-#view-writer .card-new:hover{border-color:var(--accent-hover);background:var(--accent-dim)}
-#view-writer .card-new:hover .cn-label,#view-writer .card-new:hover .cn-icon{color:var(--accent-hover)}
-#view-writer .cn-icon,#view-writer .cn-label{color:var(--accent)}
-#files-loading,#studio-files-loading{margin-bottom:32px}
-
-.studio-tmpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:28px}
-.studio-tmpl{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition)}
-.studio-tmpl:hover{box-shadow:var(--shadow-md);border-color:#CCCCCC}
-.studio-tmpl h3{font-size:14px;font-weight:600;margin-bottom:4px}
-.studio-tmpl p{font-size:12px;color:var(--text-tertiary);line-height:1.5}
-.studio-tmpl-icon{width:40px;height:40px;border-radius:10px;background:#F3E5F5;display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:#000000}
-.studio-tmpl-cover{height:72px;border-radius:8px;background-size:cover;background-position:center;margin:-4px -4px 10px;background-color:#E5E7EB}
-.studio-card-thumb{width:100%;height:100%;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;background:#fff}
-.studio-thumb-inner{transform:scale(.16);transform-origin:top center;pointer-events:none;width:816px;height:1056px}
-.tp-icon{width:72px;height:72px;border-radius:20px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
-.tp-title{font-family:var(--serif);font-size:30px;font-weight:300;letter-spacing:-0.5px}
-.tp-sub{font-size:14px;color:var(--text-secondary);max-width:360px;line-height:1.7}
-.tp-badge{font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:5px 14px;border-radius:20px;background:var(--surface-3);color:var(--text-tertiary);margin-top:4px}
-
-/* SEARCH */
-.search-wrap{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);padding:0 12px;height:36px;margin-bottom:22px}
-.search-wrap input{flex:1;border:none;outline:none;background:none;font-family:var(--font);font-size:13px;color:var(--text-primary)}
-.search-wrap input::placeholder{color:var(--text-tertiary)}
-
-/* FILTER / VIEW */
-.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.filter-tabs{display:flex;gap:2px;background:var(--surface-2);padding:3px;border-radius:var(--radius-md);width:fit-content}
-.filter-tab{padding:5px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;color:var(--text-secondary);cursor:pointer;border:none;background:none;font-family:var(--font);transition:background var(--transition),color var(--transition)}
-.filter-tab.active{background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow-sm)}
-.view-toggle{display:flex;gap:2px}
-.view-btn{width:28px;height:28px;border-radius:var(--radius-sm);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);transition:background var(--transition),color var(--transition)}
-.view-btn:hover,.view-btn.active{background:var(--surface-2);color:var(--text-primary)}
-
-/* SECTION HEADER */
-.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.sec-title{font-size:13px;font-weight:600;color:var(--text-primary)}
-
-/* FILE GRID */
-.file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:32px}
-.file-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition),transform 120ms ease;position:relative}
-.file-card:hover{box-shadow:var(--shadow-md);border-color:var(--border-md);transform:translateY(-1px)}
-.file-thumb{height:138px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--border);position:relative;overflow:hidden}
-.file-ph{display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0.3}
-.file-menu-btn{position:absolute;top:7px;right:7px;width:26px;height:26px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.92);border:1px solid var(--border);display:none;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary)}
-.file-card:hover .file-menu-btn{display:flex}
-.file-info{padding:10px 12px}
-.file-name{font-size:13px;font-weight:500;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.file-meta{font-size:11px;color:var(--text-tertiary)}
-.card-new{border:2px dashed var(--border-md);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:195px;cursor:pointer;border-radius:var(--radius-lg);transition:border-color var(--transition),background var(--transition)}
-.card-new:hover{border-color:var(--accent);background:var(--accent-dim)}
-.card-new:hover .cn-label,.card-new:hover .cn-icon{color:var(--accent-text)}
-.cn-icon{color:var(--text-tertiary);transition:color var(--transition)}
-.cn-label{font-size:13px;font-weight:500;color:var(--text-tertiary);transition:color var(--transition)}
-
-/* TEMPLATE GRID */
-.tmpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:32px}
-.tmpl-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition)}
-.tmpl-card:hover{box-shadow:var(--shadow-md);border-color:var(--border-md)}
-.tmpl-thumb{height:108px;display:flex;align-items:center;justify-content:center}
-.tmpl-info{padding:9px 12px;border-top:1px solid var(--border)}
-.tmpl-name{font-size:12px;font-weight:500;margin-bottom:2px}
-.tmpl-cat{font-size:11px;color:var(--text-tertiary)}
-
-/* EMPTY */
-.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:60px 20px;text-align:center}
-.empty-icon{font-size:38px;opacity:0.35}
-.empty-title{font-size:15px;font-weight:500;color:var(--text-secondary)}
-.empty-sub{font-size:13px;color:var(--text-tertiary);max-width:280px;line-height:1.6}
-
-/* SKELETON */
-.skel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
-.skel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;animation:pulse 1.4s ease infinite}
-.skel-t{height:138px;background:var(--surface-3)}
-.skel-b{padding:10px 12px}
-.skel-l{height:12px;background:var(--surface-3);border-radius:4px;margin-bottom:6px}
-.skel-l.s{width:55%}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.55}}
-
-/* CONTEXT MENU */
-.ctx{position:fixed;z-index:500;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:4px;min-width:158px;display:none}
-.ctx.open{display:block}
-.ctx-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);cursor:pointer;transition:background var(--transition),color var(--transition);border:none;background:none;width:100%;text-align:left;font-family:var(--font)}
-.ctx-item:hover{background:var(--surface-2);color:var(--text-primary)}
-.ctx-item.danger{color:#B91C1C}
-.ctx-item.danger:hover{background:#FEF2F2;color:#B91C1C}
-.ctx-div{height:1px;background:var(--border);margin:3px 0}
-
-/* MODAL */
-.modal-bg{display:none;position:fixed;inset:0;z-index:400;background:rgba(24,24,15,0.4);backdrop-filter:blur(4px);align-items:center;justify-content:center}
-.modal-bg.open{display:flex}
-.modal{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);padding:28px;width:100%;max-width:376px;animation:slideUp 0.18s ease}
-@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.modal-title{font-size:16px;font-weight:600;margin-bottom:4px}
-.modal-sub{font-size:13px;color:var(--text-secondary);margin-bottom:18px}
-.modal-input{width:100%;height:38px;border:1px solid var(--border-md);border-radius:var(--radius-md);padding:0 12px;font-family:var(--font);font-size:13px;color:var(--text-primary);background:var(--surface-2);outline:none;margin-bottom:14px;transition:border-color var(--transition)}
-.modal-input:focus{border-color:var(--accent)}
-.modal-actions{display:flex;gap:8px;justify-content:flex-end}
-.btn-cancel{padding:0 16px;height:34px;border-radius:var(--radius-md);border:1px solid var(--border-md);background:var(--surface);font-family:var(--font);font-size:13px;color:var(--text-secondary);cursor:pointer;transition:background var(--transition)}
-.btn-cancel:hover{background:var(--surface-2)}
-.btn-confirm{padding:0 16px;height:34px;border-radius:var(--radius-md);border:none;background:var(--text-primary);color:#fff;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:opacity var(--transition)}
-.btn-confirm:hover{opacity:0.85}
-.btn-confirm:disabled{opacity:0.4;cursor:not-allowed}
-
-/* TOAST */
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text-primary);color:#fff;padding:10px 18px;border-radius:var(--radius-md);font-size:13px;font-weight:500;z-index:600;opacity:0;transition:opacity 0.2s ease,transform 0.2s ease;pointer-events:none;white-space:nowrap}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-@media(max-width:768px){
-  .sidebar{display:none}
-  .main{padding:20px 16px}
-  .tool-tab span.tool-badge{display:none}
-  .topbar-brand-name{display:none}
-}
-</style>
+<link rel="stylesheet" href="/css/dashboard.css">
 <link rel="stylesheet" href="/css/brand-logo.css">
 <link rel="stylesheet" href="/css/mobile-shell.css">
 <script>(/** Initialize the dashboard.html module in its private scope. */ function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
@@ -220,53 +25,20 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
 <!-- TOPBAR -->
 <header class="topbar">
-  <a class="topbar-brand" href="index.html">
+  <a class="topbar-brand" href="dashboard.html#design">
     <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
 
-  <nav class="tool-tabs">
-    <button class="tool-tab active" onclick="switchTool('design',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="12" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-      more
-    </button>
-    <button class="tool-tab" onclick="switchTool('photolab',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="4" width="14" height="10" rx="2"/><circle cx="8" cy="9" r="2.5"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
-      Photolab
-    </button>
-    <button class="tool-tab" onclick="switchTool('studio',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12L5 5l3.5 5 2.5-3.5L14 12"/></svg>
-      Studio
-    </button>
-    <button class="tool-tab" onclick="switchTool('writer',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3M5 8h6M5 11h4"/></svg>
-      Writer
-    </button>
-    <button class="tool-tab" onclick="switchTool('library',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-      Library
-    </button>
-    <button class="tool-tab" onclick="switchTool('codebridge',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4L2 8l3 4M11 4l3 4-3 4M9 3l-2 10"/></svg>
-      Codebridge
-    </button>
-    <button class="tool-tab" onclick="window.location.href='app.html'" title="Open Webworks — the design canvas">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
-      Webworks
-    </button>
-    <button class="tool-tab" type="button" disabled aria-disabled="true" title="More Flow — coming soon" aria-label="More Flow — coming soon">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="11" y="10" width="4" height="4" rx="1"/><path d="M5 4h4v8h2"/></svg>
-      Flow <span class="tool-badge">Coming soon</span>
-    </button>
-  </nav>
+<button type="button" id="workspace-nav-toggle" aria-label="Open workspace navigation" aria-controls="sidebar" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button><div class="workspace-breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>Home</strong></div>
 
   <div class="topbar-right">
     <a href="notifications.html" class="icon-btn" title="Notifications" id="notif-bell-btn" style="position:relative;text-decoration:none">
       <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.5 2a4.5 4.5 0 00-4.5 4.5v2L2 10h11l-1-1.5v-2A4.5 4.5 0 007.5 2z"/><path d="M6.5 12a1 1 0 002 0"/></svg>
       <span id="notif-bell-badge" style="display:none;position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--surface)"></span>
     </a>
-    <button class="btn-new" onclick="openNewFile()">
+    <button class="btn-new" type="button" data-workspace-create>
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
-      New file
+      Create
     </button>
     <div style="position:relative">
       <div class="avatar" id="topbar-avatar" onclick="toggleAvatarMenu(event)" title="Account" style="cursor:pointer">?</div>
@@ -313,11 +85,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
     <div class="sb-section">Workspace</div>
     <button class="sb-item active" onclick="setSection('recent',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M7 4v3l2 1.5"/></svg>
-      Recents
+      Home
     </button>
     <button class="sb-item" onclick="setSection('drafts',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h8a1 1 0 011 1v9l-2.5-1.5-2 1.5-2-1.5L3 12V3a1 1 0 011-1z"/></svg>
-      Drafts
+      All work
       <span class="sb-count" id="count-drafts">—</span>
     </button>
     <button class="sb-item" onclick="setSection('shared',this)">
@@ -330,6 +102,40 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
     </a>
 
     <div class="sb-divider"></div>
+<details class="workspace-apps"><summary>Apps <span aria-hidden="true">⌄</span></summary>  <nav class="tool-tabs" aria-label="MORE apps">
+    <button class="tool-tab active" onclick="switchTool('design',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="12" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+      Overview
+    </button>
+    <button class="tool-tab" onclick="switchTool('photolab',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="4" width="14" height="10" rx="2"/><circle cx="8" cy="9" r="2.5"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
+      Photolab
+    </button>
+    <button class="tool-tab" onclick="switchTool('studio',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12L5 5l3.5 5 2.5-3.5L14 12"/></svg>
+      Studio
+    </button>
+    <button class="tool-tab" onclick="switchTool('writer',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3M5 8h6M5 11h4"/></svg>
+      Writer
+    </button>
+    <button class="tool-tab" onclick="switchTool('library',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+      Library
+    </button>
+    <button class="tool-tab" onclick="switchTool('codebridge',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4L2 8l3 4M11 4l3 4-3 4M9 3l-2 10"/></svg>
+      Codebridge
+    </button>
+    <button class="tool-tab" onclick="window.location.href='app.html'" title="Open Webworks — the design canvas">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
+      Webworks
+    </button>
+    <button class="tool-tab" type="button" disabled aria-disabled="true" title="More Flow — coming soon" aria-label="More Flow — coming soon">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="11" y="10" width="4" height="4" rx="1"/><path d="M5 4h4v8h2"/></svg>
+      Flow <span class="tool-badge">Coming soon</span>
+    </button>
+  </nav></details>
     <div class="sb-section">Explore</div>
     <button class="sb-item" onclick="setSection('templates',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="12" height="12" rx="2"/><path d="M1 5h12M5 5v8"/></svg>
@@ -367,9 +173,22 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- DESIGN VIEW -->
     <div id="view-design">
+      <section class="workspace-welcome" aria-labelledby="workspace-title">
+        <div><p class="workspace-eyebrow">YOUR CREATIVE WORKSPACE</p><h1 id="workspace-title">A little more possibility.</h1><p class="workspace-intro">Design, write, and build. All your ideas, together in one place.</p><button class="workspace-primary" type="button" data-workspace-create>+ Create something new</button></div>
+        <div class="workspace-art" aria-hidden="true"><div class="art-paper art-paper-back"></div><div class="art-paper art-paper-front"><span class="art-sun"></span><span class="art-line"></span><span class="art-line art-line-short"></span></div><svg class="art-cursor" width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3v32l9-9 8 17 7-3-8-17h13z" fill="currentColor" stroke="white" stroke-width="2"/></svg><span class="art-caption">Room for your next idea.</span></div>
+      </section>
+      <section class="workspace-start" aria-label="Start creating"><div class="workspace-section-heading"><h2>What will you make?</h2><span>One idea. Every way to bring it to life.</span></div>
+      <div class="workspace-actions">
+        <button type="button" data-create-kind="design"><span class="workspace-action-icon">▤</span><span><strong>A website</strong><small>Design with Webworks</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="studio"><span class="workspace-action-icon">◈</span><span><strong>A visual story</strong><small>Create with Studio</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="photolab"><span class="workspace-action-icon">◐</span><span><strong>A new perspective</strong><small>Edit with Photolab</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="codebridge"><span class="workspace-action-icon">⌘</span><span><strong>Something interactive</strong><small>Build with Codebridge</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+      </div></section>
+      <div class="workspace-section-heading workspace-files-heading"><h2>Your work</h2><span>Pick up where you left off.</span></div>
       <div class="search-wrap">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4"/><path d="M10 10l2.5 2.5"/></svg>
-        <input type="text" placeholder="Search files…" id="search-input" oninput="handleSearch(this.value)">
+        <input type="text" placeholder="Search all your work…" aria-label="Search all your work" id="search-input" oninput="handleSearch(this.value)">
       </div>
 
       <div class="toolbar">
@@ -796,7 +615,7 @@ function renderTeamFiles(files){
       ?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
       :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
     const teamBadge=f._team?`<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 6px;border-radius:4px;background:var(--accent-dim);color:var(--accent-text);font-weight:500;margin-top:2px;"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 13c0-2.2 1.8-4 4-4h4c2.2 0 4 1.8 4 4"/><circle cx="8" cy="5" r="3"/></svg>${esc(f._team)}</span>`:'';
-    return `<div class="file-card" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
+    return `<div class="file-card" tabindex="0" role="button" onkeydown="if(event.key==='Enter')this.ondblclick()" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
       <div class="file-thumb">${thumb}
         <button class="file-menu-btn" onclick="event.stopPropagation();showCtx(event,'${f.id}','${esc(f.name)}')">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
@@ -809,19 +628,18 @@ function renderTeamFiles(files){
 
 /** Render files. */
 function renderFiles(files){
-    const designOnly=(files||FILES).filter(/** Exclude includes. */ f=>!['studio','photolab','codebridge','writer','formbuilder'].includes(f.kind||'design'));
+    const workspaceFiles=(files||FILES);
   document.getElementById('files-loading').style.display='none';
   const grid=document.getElementById('files-grid');
   const empty=document.getElementById('files-empty');
-  if(!designOnly.length){ grid.style.display='none'; empty.style.display='flex'; return; }
+  if(!workspaceFiles.length){ grid.style.display='none'; empty.style.display='flex'; return; }
   empty.style.display='none';
   grid.style.display='grid';
-  grid.innerHTML=`<div class="card-new" onclick="openNewFile()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New file</span></div>`
-    +designOnly.map(/** Build the formatted text. */ f=>{
+  grid.innerHTML=workspaceFiles.map(/** Build the formatted text. */ f=>{
       const ago=timeAgo(f.updated_at);
       const thumb=f.thumbnail?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`:`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
       return `<div class="file-card" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
-        <div class="file-thumb">${thumb}
+        <div class="file-thumb" data-kind="${esc(f.kind||'design')}">${thumb}<span class="workspace-file-kind">${esc(({design:'Webworks',studio:'Studio',photolab:'Photolab',writer:'Writer',codebridge:'Codebridge',formbuilder:'Form',flowmap:'Studio'})[f.kind||'design']||'Project')}</span>
           <button class="file-menu-btn" onclick="event.stopPropagation();showCtx(event,'${f.id}','${esc(f.name)}')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
           </button>
@@ -865,6 +683,7 @@ async function createFromTemplate(name){ await doCreate(name); }
 // ── SECTIONS ──
 /** Set section. May navigate the current page. */
 function setSection(sec,el){
+  switchTool('design',document.querySelector('.tool-tabs .tool-tab'));
   document.querySelectorAll('.sb-item').forEach(/** Apply i.classList.remove to this entry. */ i=>i.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('tmpl-section').style.display='none';
@@ -963,7 +782,8 @@ function switchTool(tool,el){
     const isActive=id===tool;
     v.style.display=isActive?(id==='design'?'block':'flex'):'none';
   });
-  document.getElementById('sidebar').style.display=tool==='design'?'':'none';
+  document.getElementById('sidebar').style.display='';
+  const crumb=document.querySelector('.workspace-breadcrumb strong');if(crumb)crumb.textContent=tool==='design'?'Home':tool.charAt(0).toUpperCase()+tool.slice(1);
   var mainArea=document.getElementById('main-area');
   if(mainArea){
     mainArea.style.padding='';
@@ -1492,5 +1312,7 @@ paintHubLoadings();
 if (!AUTH_FORWARDING) init();
 </script>
 <script src="/js/error-handler.js"></script>
+<dialog id="workspace-create-dialog" aria-labelledby="workspace-create-title"><div class="workspace-dialog-head"><div><p class="workspace-eyebrow">MAKE SOMETHING MORE</p><h2 id="workspace-create-title">Start with an idea.</h2></div><button type="button" id="workspace-create-close" aria-label="Close create menu">×</button></div><div id="workspace-create-options"></div></dialog>
+<script src="/js/dashboard-workspace.js"></script>
 </body>
 </html>
