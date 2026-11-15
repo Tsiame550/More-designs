@@ -33,7 +33,11 @@ const server=http.createServer(async(req,res)=>{
   await page.locator('#allowEmailTasks').check();assert.equal(await page.locator('#enableEmailTasks').isEnabled(),true);await page.locator('#emailSubject').fill('help');assert.equal(await page.locator('#enableEmailTasks').isDisabled(),true,'Changing rules requires a new preview');
   await page.locator('#previewEmailTask').click();await page.waitForFunction(()=>!document.querySelector('#previewEmailTask').disabled);await page.locator('#allowEmailTasks').check();await page.locator('#enableEmailTasks').click();await page.waitForFunction(()=>document.querySelector('#automationState').textContent.includes('Watching'));assert.equal(activateCalls,1);
   assert.equal(await page.evaluate(()=>JSON.stringify(localStorage).includes('PRIVATE_EXAMPLE_ORDER')||JSON.stringify(sessionStorage).includes('PRIVATE_EXAMPLE_ORDER')),false);
-  await page.getByRole('button',{name:'Mark complete',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#emailTasks').textContent.includes('No tasks'));assert.deepEqual(changed,['done']);
+  let releasePatch,patchStarted;const patchGate=new Promise(resolve=>{releasePatch=resolve;}),patchSeen=new Promise(resolve=>{patchStarted=resolve;});
+  await page.route('**/flow/ready/email-task/tasks/task-one',async route=>{if(route.request().method()==='PATCH'){patchStarted();await patchGate;}await route.continue();});
+  await page.getByRole('button',{name:'Mark complete',exact:true}).click();await patchSeen;
+  assert.equal(await page.getByRole('button',{name:'Mark complete',exact:true}).isDisabled(),true);
+  assert.equal(await page.getByRole('button',{name:'Delete',exact:true}).isDisabled(),true);releasePatch();await page.waitForFunction(()=>document.querySelector('#emailTasks').textContent.includes('No tasks'));assert.deepEqual(changed,['done']);
   await page.locator('#emailTaskFilter').selectOption('done');await page.getByRole('button',{name:'Reopen task',exact:true}).waitFor();
   page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Delete',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#emailTasks').textContent.includes('Completed tasks'));assert.deepEqual(deleted,['task-one']);
   await page.locator('#pauseEmailTasks').click();await page.waitForFunction(()=>!document.querySelector('#previewEmailTask').disabled);assert.equal(pauseCalls,1);assert.equal(await page.locator('#enableEmailTasks').isDisabled(),true);

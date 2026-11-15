@@ -21,7 +21,7 @@ The requested scope is `https://www.googleapis.com/auth/gmail.metadata`. Configu
 
 One Gmail account and one email-to-task recipe are supported per MORE account. Tasks are stored inside MORE; external task destinations and automated replies are not implemented in this increment. The worker checks due recipes periodically, with bounded metadata reads per pass, durable history cursors, leases and duplicate receipts. Provider backoff can delay processing. This is periodic processing, not instant delivery.
 
-The current limits are 1,000 created tasks per account per UTC calendar month and 1,000 open tasks. A blocked message keeps its place for a later retry. Closing tasks frees open-task capacity; monthly capacity resets next month. Deleting a task retains its duplicate receipt so the same message is not recreated.
+The current limits are 1,000 created tasks per account per UTC calendar month and 1,000 open tasks. A blocked message keeps its place for a later retry. Closing tasks frees open-task capacity; monthly capacity resets next month. Reopening a completed task also checks the open-task limit, serialized with worker intake. Repeating an already completed update is idempotent. Deleting a task retains its duplicate receipt so the same message is not recreated.
 
 Only selected headers and message identifiers are requested. Saved tasks contain subject, sender, list name and original message/account identifiers; message bodies, attachments and snippets are not stored. Example preview input is not saved. Grants and PKCE verifiers are encrypted; callbacks are single-use and bound to the browser and original owner. Activity is owner-scoped.
 

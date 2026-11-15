@@ -41,6 +41,18 @@ module.exports=async({db})=>{
   const list=await tasks.tasks(owner);assert.equal(list.tasks.length,7);assert.equal((await tasks.tasks(other)).tasks.length,0);assert(list.tasks.every(row=>row.title==='Please help with PRIVATE ORDER'));assert(list.tasks.every(row=>row.email_url.startsWith('https://mail.google.com/')));
   assert(!JSON.stringify(await db.all('SELECT * FROM flow_email_tasks WHERE user_id=?',[owner])).includes('PRIVATE_BODY'));assert(!JSON.stringify(await tasks.activity(owner)).includes('PRIVATE_SNIPPET'));
   const task=list.tasks[0];await assert.rejects(tasks.updateTask(other,task.id,'done'),error=>error.status===404);await assert.rejects(tasks.deleteTask(other,task.id),error=>error.status===404);await tasks.updateTask(owner,task.id,'done');assert.equal((await tasks.tasks(owner,{state:'done'})).tasks.length,1);await tasks.deleteTask(owner,task.id);
+  // Reopening shares the worker capacity lock and never bypasses the 1,000-open-task cap.
+  const capacityTask=(await tasks.tasks(owner)).tasks[0];await tasks.updateTask(owner,capacityTask.id,'done');
+  const countBefore=(await db.get("SELECT COUNT(*)::int AS count FROM flow_email_tasks WHERE user_id=? AND state='open'",[owner])).count;
+  await db.run(`INSERT INTO flow_email_tasks(id,user_id,automation_id,account_key,message_id,thread_id,source_email,title,sender,list_name)
+   SELECT 'capacity-'||n,?,?,'test','capacity-'||n,'thread','owner@example.com','Capacity fixture','sender@example.com','Test' FROM generate_series(1,?) n`,[owner,automation.id,1000-countBefore]);
+  await assert.rejects(tasks.updateTask(owner,capacityTask.id,'open'),error=>error.status===409);
+  assert.equal((await db.get('SELECT state FROM flow_email_tasks WHERE id=?',[capacityTask.id])).state,'done');
+  // Idempotent updates at capacity remain safe; completing another task frees a slot.
+  await tasks.updateTask(owner,'capacity-1','open');await tasks.updateTask(owner,'capacity-1','done');
+  await Promise.all([tasks.updateTask(owner,capacityTask.id,'open'),tasks.updateTask(owner,capacityTask.id,'open')]);
+  assert.equal((await db.get("SELECT COUNT(*)::int AS count FROM flow_email_tasks WHERE user_id=? AND state='open'",[owner])).count,1000);
+  await db.run("DELETE FROM flow_email_tasks WHERE user_id=? AND id LIKE 'capacity-%'",[owner]);
   // Re-reading a completed page cannot recreate deleted tasks.
   await db.run("UPDATE flow_email_task_automations SET cursor_id='100',window_id='102',page_token='next-page' WHERE user_id=?",[owner]);await due();await tasks.pollDue(1,{fetch:provider});assert.equal((await tasks.tasks(owner,{state:'all'})).tasks.length,6);
   // Pause fences an in-flight metadata response; no task or cursor moves after pausing.

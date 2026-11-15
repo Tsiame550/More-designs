@@ -97,7 +97,22 @@ async function tasks(user,input={}){
  const rows=await db.all(`SELECT id,title,sender,list_name,state,source_email,thread_id,created_at,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at FROM flow_email_tasks WHERE user_id=? ${state==='all'?'':'AND state=?'} ${cursor?'AND (created_at,id)<(?::timestamptz,?)':''} ORDER BY created_at DESC,id DESC LIMIT 51`,params);
  const visible=rows.slice(0,50),last=visible.at(-1);return {tasks:visible.map(({thread_id,source_email,sort_at,...row})=>({...row,email_url:'https://mail.google.com/mail/?authuser='+encodeURIComponent(source_email)+'#all/'+encodeURIComponent(thread_id)})),next_cursor:rows.length>50?Buffer.from(JSON.stringify({at:last.sort_at,id:last.id})).toString('base64url'):null};
 }
-async function updateTask(user,task,state){if(!['open','done'].includes(state))throw error('Choose open or completed.');const row=await db.get('UPDATE flow_email_tasks SET state=?,updated_at=NOW() WHERE id=? AND user_id=? RETURNING id',[state,task,user]);if(!row)throw error('Task not found.',404);return row;}
+async function updateTask(user,task,state){
+ if(!['open','done'].includes(state))throw error('Choose open or completed.');
+ return db.transaction(async tx=>{
+  // Serialize reopening against worker admission so neither can exceed open capacity.
+  await tx.get('SELECT id FROM flow_email_task_automations WHERE user_id=? FOR UPDATE',[user]);
+  const row=await tx.get('SELECT id,state FROM flow_email_tasks WHERE id=? AND user_id=? FOR UPDATE',[task,user]);
+  if(!row)throw error('Task not found.',404);
+  if(row.state===state)return {id:row.id};
+  if(state==='open'){
+   const open=await tx.get("SELECT COUNT(*)::int AS count FROM flow_email_tasks WHERE user_id=? AND state='open'",[user]);
+   if(open.count>=1000)throw error('Your task inbox has 1,000 open tasks. Complete or delete another task before reopening this one.',409);
+  }
+  await tx.run('UPDATE flow_email_tasks SET state=?,updated_at=NOW() WHERE id=? AND user_id=?',[state,task,user]);
+  return {id:row.id};
+ });
+}
 async function deleteTask(user,task){const row=await db.get('DELETE FROM flow_email_tasks WHERE id=? AND user_id=? RETURNING id',[task,user]);if(!row)throw error('Task not found.',404);return row;}
 async function activity(user){return {events:await db.all(`SELECT e.id,e.code,e.created_at,e.task_id,t.title FROM flow_email_task_events e LEFT JOIN flow_email_tasks t ON t.id=e.task_id AND t.user_id=e.user_id WHERE e.user_id=? ORDER BY e.created_at DESC,e.id DESC LIMIT 30`,[user])};}
 module.exports={init,status,preview,activate,pause,pollDue,tasks,updateTask,deleteTask,activity,decode};
