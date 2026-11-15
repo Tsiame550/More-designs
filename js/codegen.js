@@ -1657,9 +1657,8 @@ ${linkJS}` : base;
   }
 
   /**
-   * Fit the artboard inside a real browser window (View in Browser / Open with
-   * Chrome from Visual Studio). Corners clip when the 1440×900 frame is 1:1 in
-   * a slightly smaller window, or when a scrollbar eats the last pixels.
+   * Fill the browser width with the active artboard, preserving proportions.
+   * Pages start at the top and scroll vertically instead of being letterboxed.
    */
   function _artboardFitScript(artW, artH) {
     const w = Number(artW) || 1440;
@@ -1678,10 +1677,8 @@ ${linkJS}` : base;
         'var w=art.offsetWidth||W,h=art.offsetHeight||H,k=art.children,b=0;' +
         'for(var i=0;i<k.length;i++){if(!k[i].offsetWidth&&!k[i].offsetHeight)continue;var e=k[i].offsetTop+k[i].offsetHeight;if(e>b)b=e;}' +
         'if(b>h){h=b;artStyle.minHeight=b+"px";}return{w:w,h:h};}' +
-      'function fit(){var v=vp(),d=box(),aw=d.w,ah=d.h,tall=ah>aw*0.75,inset=tall?0:24,s;' +
-      'if(tall){s=v.w>0?Math.min(1,(v.w-inset)/aw):1;documentStyle.overflowX="hidden";documentStyle.overflowY="auto";}' +
-      'else{s=Math.min(1,(v.w-inset)/aw,(v.h-inset)/ah);if(!isFinite(s)||s<=0)s=1;documentStyle.overflow="hidden";}' +
-      'if(s<0.2)s=0.2;' +
+      'function fit(){var v=vp(),d=box(),aw=d.w,ah=d.h,inset=0,s=v.w/aw;' +
+      'if(!isFinite(s)||s<=0)s=1;documentStyle.overflowX="hidden";documentStyle.overflowY="auto";' +
       'artStyle.transformOrigin="top left";' +
       'var ox=window.__svFrameOx||0,oy=window.__svFrameOy||0,fw=window.__svFrameW||aw,fh=window.__svFrameH||ah;' +
       'if(window.__svFrameW){s=Math.min(1,(v.w-inset)/fw,(v.h-inset)/fh);if(!isFinite(s)||s<=0)s=1;if(s<0.2)s=0.2;}' +
@@ -1690,8 +1687,8 @@ ${linkJS}` : base;
       'artStyle.transform=(shift&&zoom)?(shift+" "+zoom):(shift||zoom);' +
       'if(host){var hw=Math.floor((window.__svFrameW?fw:aw)*s),hh=Math.floor((window.__svFrameH?fh:ah)*s);' +
       'hostStyle.width=hw+"px";hostStyle.height=hh+"px";hostStyle.overflow=window.__svFrameW?"hidden":"visible";' +
-      'hostStyle.marginLeft="auto";hostStyle.marginRight="auto";' +
-      'hostStyle.marginTop=tall?"0":(Math.max(0,Math.floor((v.h-hh)/2))+"px");}' +
+      'hostStyle.marginLeft="0";hostStyle.marginRight="0";' +
+      'hostStyle.marginTop="0";}' +
       'artStyle.marginRight=(aw*(s-1))+"px";artStyle.marginBottom=(ah*(s-1))+"px";}' +
       'fit();window.__svRefit=fit;window.addEventListener("resize",fit);' +
       'if(window.visualViewport){window.visualViewport.addEventListener("resize",fit);window.visualViewport.addEventListener("scroll",fit);}' +

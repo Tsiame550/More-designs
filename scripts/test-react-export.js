@@ -127,9 +127,12 @@ function command(binary, args, cwd, env = {}) {
     await page.goBack();
     await heading.waitFor();
     assert.equal(await page.locator('[style]').count(), 0);
-    for (const width of [390, 768, 1440]) {
+    for (const width of [390, 768, 1440, 1920]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.waitForTimeout(100);
+      const artboard = await page.locator('[class$="--viewport"]').boundingBox();
+      assert(Math.abs(artboard.x) < 1 && Math.abs(artboard.y) < 1, 'React page starts at viewport origin');
+      assert(Math.abs(artboard.width - width) < 1, 'React artboard fills viewport width');
       const production = await page.screenshot(),
         url = page.url();
       await page.goto('http://127.0.0.1:' + server.address().port + '/reference.html');

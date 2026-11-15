@@ -26,7 +26,6 @@ export default function useArtboardFit(pageClass) {
     const fit = () => {
       const view = window.visualViewport;
       const width = view?.width || document.documentElement.clientWidth;
-      const height = view?.height || document.documentElement.clientHeight;
       artboardRule.style.removeProperty('transform');
       artboardRule.style.removeProperty('margin-right');
       artboardRule.style.removeProperty('margin-bottom');
@@ -37,20 +36,17 @@ export default function useArtboardFit(pageClass) {
         if (child.offsetWidth || child.offsetHeight) artHeight = Math.max(artHeight, child.offsetTop + child.offsetHeight);
       }
       artboardRule.style.setProperty('min-height', artHeight + 'px');
-      const tall = artHeight > artWidth * 0.75;
-      const inset = tall ? 0 : 24;
-      let scale = tall ? Math.min(1, (width - inset) / artWidth) : Math.min(1, (width - inset) / artWidth, (height - inset) / artHeight);
+      let scale = width / artWidth;
       if (!Number.isFinite(scale) || scale <= 0) scale = 1;
-      scale = Math.max(0.2, scale);
       artboardRule.style.setProperty('transform', scale === 1 ? 'none' : 'scale(' + scale + ')');
       artboardRule.style.setProperty('margin-right', artWidth * (scale - 1) + 'px');
       artboardRule.style.setProperty('margin-bottom', artHeight * (scale - 1) + 'px');
       const hostWidth = Math.floor(artWidth * scale), hostHeight = Math.floor(artHeight * scale);
       hostRule.style.setProperty('width', hostWidth + 'px');
       hostRule.style.setProperty('height', hostHeight + 'px');
-      hostRule.style.setProperty('margin', (tall ? 0 : Math.max(0, Math.floor((height - hostHeight) / 2))) + 'px auto 0');
+      hostRule.style.setProperty('margin', '0');
       document.documentElement.classList.add('more-export-document');
-      document.documentElement.classList.toggle('more-export-scroll', tall);
+      document.documentElement.classList.add('more-export-scroll');
     };
     fit();
     window.addEventListener('resize', fit);

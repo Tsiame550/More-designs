@@ -94,12 +94,15 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
         return entry?route.fulfill({body:zip.readFile(entry),contentType:name.endsWith('.css')?'text/css':name.endsWith('.js')?'application/javascript':'text/html'}):route.fulfill({status:404,body:''});
       });
       const preview=await context.newPage();
-      for(const width of [390,768,1440]) {
+      for(const width of [390,768,1440,1920]) {
         await preview.setViewportSize({width,height:1000});
         await preview.goto(origin+'/reference.html');await preview.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         const original=await preview.screenshot();
         await preview.goto(origin+'/exported/index.html');await preview.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         assert.equal(await preview.locator('[style]').count(),0,'runtime must not add inline styles');
+        const artboard = await preview.locator('.more-freehand').boundingBox();
+        assert(Math.abs(artboard.x) < 1 && Math.abs(artboard.y) < 1, 'page starts at the viewport origin');
+        assert(Math.abs(artboard.width - width) < 1, 'artboard fills the viewport even above desktop width');
         assert(original.equals(await preview.screenshot()),'canvas compiler/export pixel mismatch at '+width);
         assert.equal(await preview.getByText('Check your details',{exact:true}).isVisible(),false);
         await preview.getByText('Show validation',{exact:true}).click();assert.equal(await preview.getByText('Check your details',{exact:true}).isVisible(),true);
