@@ -437,13 +437,13 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
   }
 
   /** Normalize live document. Returns doc. */
-  function _normalizeLiveDocument(html, pageName, htmlResponsive) {
+  function _normalizeLiveDocument(html, pageName, htmlResponsive, generated = false) {
     var doc = html || '';
     // Publish keeps real links and form actions. The editor sanitizer
     // turns those into "#" so the canvas iframe cannot navigate away.
     doc = doc.replace(/<base\b[^>]*>/gi, '');
     doc = doc.replace(/\s+on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    doc = doc.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    if (!generated) doc = doc.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
     doc = _rewriteLiveNavLinks(doc);
 
     var title = pageName || 'Page';
@@ -482,7 +482,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
     const pagesMeta = [];
 
     livePages.forEach(/** Update prepared, files.fileName, files from livePages. */ function (pg) {
-      var prepared = _normalizeLiveDocument(pg.html, pg.name, pg.htmlResponsive);
+      var prepared = _normalizeLiveDocument(pg.html, pg.name, pg.htmlResponsive, pg.generated);
       var extracted = _extractDataUrisFromHtml(prepared);
       prepared = extracted.html;
       extracted.assets.forEach(/** Update files from extracted.assets. */ function (a) {
@@ -560,11 +560,13 @@ Navigation uses \`data-more-nav\` (rewritten to real \`.html\` links).
     const orig = {
       getAllElements: State.getAllElements,
       getElement: State.getElement,
+      getLayerOrder: State.getLayerOrder,
       get: State.get,
     };
     const cloned = pageSnap.elements;
     State.getAllElements = /** Compute state.get all elements. Returns cloned. */ () => cloned;
     State.getElement = /** Compute state.get element. */ id => cloned[id] || null;
+    State.getLayerOrder = () => [...(pageSnap.layerOrder || [])];
     State.get = /** Compute state.get. Returns the result of orig.get.call. */ key => {
       if (key === 'frameWidth') return pageSnap.frameWidth || 1440;
       if (key === 'frameHeight') return pageSnap.frameHeight || 900;
@@ -575,6 +577,7 @@ Navigation uses \`data-more-nav\` (rewritten to real \`.html\` links).
     } finally {
       State.getAllElements = orig.getAllElements;
       State.getElement = orig.getElement;
+      State.getLayerOrder = orig.getLayerOrder;
       State.get = orig.get;
     }
   }
@@ -1328,14 +1331,27 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
       const livePages = _collectLiveHtmlPages(opts.scope);
       const allPages = (typeof State !== 'undefined' && State.get && State.get('pages')) || [];
       // Prefer live HTML whenever we collected pages (SiteTruth — ignore legacy dirty).
-      const useLive = livePages.length > 0 && (
-        opts.scope === 'current'
-        || livePages.length === allPages.length
-        || (allPages.length <= 1 && livePages.length >= 1)
-        || (opts.scope === 'full' && livePages.length >= Math.max(1, allPages.filter(/** Complete allPages.filter; run SiteTruth.getLiveHtml. */ function (p) {
-          return p && (p.rawPageHtml || (typeof SiteTruth !== 'undefined' && SiteTruth.getLiveHtml(p)));
-        }).length))
-      );
+      // Mixed projects must retain canvas-built pages alongside edited live HTML.
+      if (livePages.length && opts.scope === 'full') {
+        try {
+          const byId = new Map(livePages.map(page => [page.id, page]));
+          const snapshots = new Map(_collectPageSnapshots('full').map(page => [page.id, page]));
+          const complete = allPages.map((page, index) => {
+            if (byId.has(page.id)) return byId.get(page.id);
+            const snapshot = snapshots.get(page.id);
+            const html = snapshot ? _runWithPageState(snapshot, () => CodeGen.generatePage('html')) : '';
+            if (snapshot && !html) throw new Error('A canvas page could not be generated');
+            return { id: page.id, name: page.name || 'Page ' + (index + 1),
+              slug: page.slug || _pageSlug(page.name, page.id, index),
+              generated: true, html: html || '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>' };
+          });
+          livePages.splice(0, livePages.length, ...complete);
+        } catch (err) {
+          console.error('[ExportZip] Mixed-page export failed:', err);
+          return Promise.resolve(null);
+        }
+      }
+      const useLive = livePages.length > 0;
       if (useLive) {
         let files = {};
         try {

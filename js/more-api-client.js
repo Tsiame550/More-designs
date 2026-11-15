@@ -252,6 +252,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
     _revision: null,
     _lastConflict: null,
     _generation: 0,
+    _context: 0,
     _retryCount: 0,
     _needsSave: false,
 
@@ -268,6 +269,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
     },
 
     /** Initialize file id and revision. */ init(fileId, revision) {
+      cloudSave._context++;
       clearTimeout(cloudSave._timer); cloudSave._generation++; cloudSave._needsSave=false;
       cloudSave._fileId  = fileId;
       cloudSave._lastConflict = null; cloudSave._retryCount = 0;
@@ -286,6 +288,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
     },
 
     /** Compute disable. */ disable() {
+      cloudSave._context++;
       clearTimeout(cloudSave._timer);
       cloudSave._needsSave = false;
       cloudSave._enabled = false;
@@ -318,12 +321,16 @@ const API = (/** Initialize the more api client module in its private scope. */ 
       clearTimeout(cloudSave._timer);
       cloudSave._pending = true;
       const fileId = cloudSave._fileId;
+      const context = cloudSave._context, token = _token, base = _base;
+      const current = () => cloudSave._enabled && cloudSave._fileId === fileId && cloudSave._context === context && _token === token && _base === base;
       let generation, documentGeneration;
       _setSyncUi('syncing');
       const saveBatchId = _newBatchId();
       try {
         // Yield before captureDocument so clicks aren't stuck behind cloud serialize.
         await new Promise(/** Connect completion and rejection for the more api client promise. */ function (r) { setTimeout(r, 0); });
+        // Recheck before capturing or sending: navigation may happen during the yield.
+        if (!current()) return null;
         const data = _gatherState();
         generation = cloudSave._generation;
         documentGeneration = typeof State !== 'undefined' ? State.getEditGeneration?.() : null;
@@ -334,7 +341,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
           clientId: _clientId(),
           thumbnail: false,
         });
-        if (cloudSave._fileId !== fileId || !cloudSave._enabled) return null;
+        if (!current()) return null;
         if (result && result.revision != null) {
           cloudSave._revision = Number(result.revision);
         }
@@ -345,7 +352,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
         if (cloudSave._needsSave) cloudSave.schedulePush(shareToken);
         return result.file?.updated_at || result.updated_at || true;
       } catch (err) {
-        if (cloudSave._fileId !== fileId || !cloudSave._enabled) return null;
+        if (!current()) return null;
         cloudSave._needsSave = true;
         if (err.status === 409 && err.code === 'revision_conflict') {
           cloudSave._lastConflict = err;
@@ -364,6 +371,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
         return null;
       } finally {
         cloudSave._pending = false;
+        if (!current() && cloudSave._enabled && cloudSave._needsSave && !cloudSave._lastConflict) cloudSave.schedulePush();
       }
     },
   };

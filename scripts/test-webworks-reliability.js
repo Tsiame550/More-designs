@@ -143,7 +143,10 @@ function testReactExports() {
   for (const layer of layers) {
     const result = generate(layer, { a11y: true });
     parse(result, { sourceType: 'module', plugins: ['typescript', 'jsx'] });
-    if (layer.type !== 'image') assert.equal(result.includes('aria-label={alt'), false);
+    if (layer.type !== 'image') {
+      const rootComponent = result.split('interface ExampleChild')[0];
+      assert.equal(rootComponent.includes('aria-label={alt'), false, 'non-image root cannot reference an unbound alt prop');
+    }
   }
 }
 

@@ -15,9 +15,10 @@
     } = helpers;
 
   /** Render a layer as a React component with safe TSX literals. */
-  function generateReact(el, opts, forMultiExport = false) {
+  function generateReact(el, opts, forMultiExport = false, nestedName = null) {
     el=_resolveExport(el);
-    const name    = pascal(el);
+    const name    = nestedName || pascal(el);
+    const nestedComponents = [];
     const exportKw = forMultiExport ? 'export function' : 'export default function';
 
     // Build inline style object lines
@@ -33,6 +34,8 @@
       return `    ${jsKey}: ${numericOnly ? jsVal : JSON.stringify(jsVal)},`;
     }).filter(Boolean);
 
+    if (el.type === 'group') styleLines.push("    position: 'relative',");
+
     // Props interface
     const propLines = [];
     const argLines  = [];
@@ -47,6 +50,8 @@
       propLines.push(`  children?: React.ReactNode;`);
       argLines.push(`children`);
     }
+    propLines.push(`  style?: React.CSSProperties;`);
+    argLines.push(`style = {}`);
     propLines.push(`  className?: string;`);
     argLines.push(`className = ''`);
 
@@ -58,18 +63,15 @@
       jsxContent = `<img\n      src={src}\n      alt={alt}\n      style={styles.img}\n    />`;
     } else if (el.type === 'group' && el.children && el.children.length) {
       const groupAL = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
-      const childLines = el.children.map(child => {
-        const ctag  = child.type === 'text' ? 'span' : child.type === 'image' ? 'img' : 'div';
-        let cStyle;
-        if (groupAL) {
-          const sizing = child.alSizing || 'fixed';
-          const flexProp = sizing === 'fill' ? `flex: '1', minWidth: 0` : '';
-          cStyle = `{{ width: ${sizing === 'fill' ? "'100%'" : child.width}, height: ${child.height}, background: ${JSON.stringify(fillCSS(child))}, boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''}${flexProp ? `, ${flexProp}` : ''} }}`;
-        } else {
-          cStyle = `{{ position: 'absolute', left: ${child.x}, top: ${child.y}, width: ${child.width}, height: ${child.height}, background: ${JSON.stringify(fillCSS(child))}, boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''} }}`;
-        }
-        if (ctag === 'img') return `      <img style=${cStyle} src={${JSON.stringify(child.src || '')}} alt={${JSON.stringify(child.label || '')}} />`;
-        return `      <${ctag} style=${cStyle}>{${JSON.stringify(child.text || '')}}</${ctag}>`;
+      const childLines = el.children.filter(child => child.visible !== false).map((child, index) => {
+        child = _resolveExport(child);
+        const childName = name + 'Child' + (index + 1);
+        nestedComponents.push(generateReact(child, opts, true, childName)
+          .replace(/^import React from 'react';\n\n/, '').replace(/^export function /m, 'function '));
+        const placement = groupAL
+          ? { position: 'relative', ...(child.alSizing === 'fill' ? { flex: '1', minWidth: 0, width: '100%' } : {}) }
+          : { position: 'absolute', left: child.x || 0, top: child.y || 0 };
+        return `      <${childName} style={${JSON.stringify(placement)}} />`;
       }).join('\n');
       jsxContent = childLines;
     } else {
@@ -177,13 +179,15 @@ ${styleLines.join('\n')}
 ${reactLinkHandler}
   return (
     <div
-      style={styles.root}
+      style={{ ...styles.root, ...style }}
       className={className}${reactLinkProps}${ariaAttr}
     >
       ${jsxContent}
     </div>
   );
-}`;
+}
+
+${nestedComponents.join('\n\n')}`;
   }
 
     return generateReact;

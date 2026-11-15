@@ -29,3 +29,13 @@ The preview bridge accepts messages only from the current preview iframe. Sandbo
 `npm run test:webworks-reliability` covers controlled storage races and failures, account/file changes, page duplication and deletion, TSX parsing, preview message trust, and browser confirmation/undo/export workflows. Existing clipboard, component, history, cloud-save recovery, image-autosave and responsive appearance checks cover nearby behavior.
 
 These are focused repairs and shared-logic cleanup. They do not claim parity between HTML and framework exports or a repository-wide module rewrite.
+
+## File-switch save fencing and complete exports
+
+Cloud saves now capture a save-context identity before yielding. File navigation, reopening the same file, disabling saves, or changing the API token/base prevents a stale operation from capturing or sending the current document. The same check guards success/error handling after a request. A stale response cannot advance the revision of a reopened document; pending edits in a new context schedule another save.
+
+Full HTML export preserves mixed projects containing both live HTML and canvas-built pages, including empty pages, in project order. Canvas pages use their own layer order and retain generated runtime scripts. The ZIP metadata enumerates every included page; current-page exports remain scoped to the selected page.
+
+React groups render child components recursively instead of flattening immediate children into placeholder divs. Nested text, images and groups retain their component rendering and positioning. Hidden children are omitted. This repairs nested-content loss; it does not establish full React/HTML feature parity.
+
+`node scripts/test-webworks-high-priority.js` exercises pre-capture navigation/account changes, same-ID stale responses, recursive TSX parsing and extracted ZIP contents for mixed sites. It runs as part of `npm run test:webworks-reliability`.

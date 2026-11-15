@@ -76,7 +76,7 @@
     "test:manual-components": "WEBWORKS_COMPONENTS_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-nesting": "WEBWORKS_NESTING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-layout": "node scripts/test-manual-layout.js && WEBWORKS_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
-    "test:webworks-reliability": "node scripts/test-webworks-reliability.js && WEBWORKS_RELIABILITY_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:webworks-reliability": "node scripts/test-webworks-reliability.js && node scripts/test-webworks-high-priority.js && WEBWORKS_RELIABILITY_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-appearance": "WEBWORKS_APPEARANCE_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-rotate": "WEBWORKS_ROTATE_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-drag": "WEBWORKS_DRAG_ONLY=1 node scripts/test-webworks-shell.js",
