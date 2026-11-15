@@ -63,7 +63,6 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
           height: 46,
           fill: "#e6b3b3",
           textColor: "#ffffff",
-          preserveTextColor: true,
           fontSize: 14,
           fontFamily: "Arial",
           textAlign: "center",
@@ -123,6 +122,13 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
         Canvas.suspendViewportCulling(5000);
         CanvasOverlay.render();
       });
+      // A button's own ink must survive moving over differently coloured layers.
+      const buttonId = await page.evaluate(() => Object.values(State.peekElements()).find(el => el.label === 'Sign in').id);
+      for (const y of [300,12,250,12]) {
+        await page.evaluate(({id,y}) => {State.updateElementSilent(id,{y});Canvas.renderAll();CanvasOverlay.render();}, {id:buttonId,y});
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.equal(await page.evaluate(id => State.getElement(id).textColor, buttonId),'#ffffff','moving a button must preserve authored white text');
+      }
       const canvasLayout = await page.evaluate((ids) => {
         const surface = document.querySelector("#canvas-surface").getBoundingClientRect();
         const zoom = Canvas.getZoom() / 100;

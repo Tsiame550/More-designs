@@ -207,85 +207,6 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   /** Compute col. Returns the value selected by the condition. */
   function _col(c) { return (!c || c === 'transparent') ? 'rgba(0,0,0,0)' : c; }
 
-  /** Compute norm hex. */
-  function _normHex(c) {
-    if (!c) return null;
-    const s = String(c).trim().toLowerCase();
-    if (s === 'white') return '#ffffff';
-    if (s === 'black') return '#000000';
-    const m6 = s.match(/^#([0-9a-f]{6})$/);
-    if (m6) return '#' + m6[1];
-    const m3 = s.match(/^#([0-9a-f]{3})$/);
-    if (m3) return '#' + m3[1][0] + m3[1][0] + m3[1][1] + m3[1][1] + m3[1][2] + m3[1][2];
-    return null;
-  }
-
-  /** Compute rel l. */
-  function _relL(hex) {
-    const n = parseInt(String(hex).slice(1), 16);
-    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(/** Choose the value for the matching condition. */ function (v) {
-      const c = v / 255;
-      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    });
-    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-  }
-
-  /** Compute contrast. */
-  function _contrast(a, b) {
-    const ha = _normHex(a);
-    const hb = _normHex(b);
-    if (!ha || !hb) return 21;
-    const hi = Math.max(_relL(ha), _relL(hb));
-    const lo = Math.min(_relL(ha), _relL(hb));
-    return (hi + 0.05) / (lo + 0.05);
-  }
-
-  /** Compute ink. Returns the value selected by the condition. */
-  function _ink(bg) {
-    const hex = _normHex(bg) || '#ffffff';
-    return _relL(hex) > 0.4 ? '#111827' : '#F7F4EF';
-  }
-
-  const _contrastFixes = [];
-  let _behindCache = null;
-
-  /** Compute fill behind. Returns bg. */
-  function _fillBehind(el) {
-    const S = _S();
-    if (!S || !S.getLayerOrder || !S.peekElements) return '#ffffff';
-    const order = S.getLayerOrder();
-    const elements = S.peekElements();
-    const cx = (el.x || 0) + (el.width || 0) / 2;
-    const cy = (el.y || 0) + (el.height || 0) / 2;
-    let bg = '#ffffff';
-    for (let i = 0; i < order.length; i++) {
-      const id = order[i];
-      if (id === el.id) break;
-      const raw = elements[id];
-      if (!raw || raw.type === 'text') continue;
-      if (!_behindCache) _behindCache = new Map();
-      let other = _behindCache.get(raw);
-      if (!other) { other = _resolveEl(raw); _behindCache.set(raw, other); }
-      if (!other || other.visible === false) continue;
-      if (cx < other.x || cy < other.y || cx > other.x + other.width || cy > other.y + other.height) continue;
-      const fill = _normHex(_resolveFill(other.fill));
-      if (fill) bg = fill;
-    }
-    return bg;
-  }
-
-  /** Compute readable text color. Returns next. */
-  function _readableTextColor(el) {
-    const current = el.textColor || '#111827';
-    // Explicit tool edits preserve the requested ink; do not silently recolor them.
-    if (el.preserveTextColor) return current;
-    const bg = _fillBehind(el);
-    if (_contrast(current, bg) >= 1.6) return current;
-    const next = _ink(bg);
-    if (el.id && current !== next) _contrastFixes.push({ id: el.id, textColor: next });
-    return next;
-  }
-
   // ── CSS variable resolution ──────────────────────────────────────────
   // Handles fill values like '--color-accent' → resolved CSS var
   /** Resolve fill. Returns fill. */
@@ -489,7 +410,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     const fontFamily    = el.fontFamily || 'Inter, system-ui, sans-serif';
     const fontWeight    = el.fontWeight || 400;
     const italic        = el.italic ? 'italic ' : '';
-    const textColor     = _readableTextColor(el);
+    const textColor     = el.textColor || '#111827';
     const textAlign     = el.textAlign || 'left';
     const lineHeight    = (el.lineHeight || 1.5) * fontSize;
     const letterSpacing = el.letterSpacing || 0;
@@ -1432,34 +1353,6 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     _lastPaint = { full: true, drawn: drawn, skipped: Math.max(0, nextDrawn.size - drawn) };
 
     _ctx.restore();
-    _flushContrastFixes();
-  }
-
-  /** Flush contrast fixes. Marks the document as changed. */
-  function _flushContrastFixes() {
-    _behindCache = null;
-    if (!_contrastFixes.length) return;
-    const fixes = _contrastFixes.splice(0, _contrastFixes.length);
-    const S = _S();
-    if (!S || !S.updateElementSilent || !S.peekElements) return;
-    const elements = S.peekElements();
-    const bp = S.get ? S.get('activeBreakpointId') : null;
-    let changed = false;
-    fixes.forEach(/** Update override.textColor, changed from fixes. */ function (fix) {
-      const el = elements[fix.id];
-      if (!el || el.preserveTextColor) return;
-      const override = bp && bp !== 'desktop' && el.responsive && el.responsive[bp];
-      if (override && override.textColor) {
-        if (override.textColor === fix.textColor) return;
-        override.textColor = fix.textColor;
-        changed = true;
-        return;
-      }
-      if (el.textColor === fix.textColor) return;
-      S.updateElementSilent(fix.id, { textColor: fix.textColor });
-      changed = true;
-    });
-    if (changed && S.markDirty) S.markDirty();
   }
 
   /** Render dirty. */
@@ -1551,7 +1444,6 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     ids.forEach(/** Apply _drawn.delete to this entry. */ id => { if (!elements[id]) _drawn.delete(id); });
     _lastPaint = { full: false, drawn: drawn, skipped: skipped };
     _ctx.restore();
-    _flushContrastFixes();
   }
 
   // ── Public API ────────────────────────────────────────────────────────
