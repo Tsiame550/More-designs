@@ -47,6 +47,17 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
     const errors=[];page.on('pageerror',/** Handle pageerror for page. */ e=>errors.push(e.message));
     await page.goto(origin+'/codebridge.html#file=codebridge-test');
     const editor=page.locator('.ce-input').first(),status=page.locator('#save-status');await editor.waitFor();
+    if(process.env.CODEBRIDGE_DRAGON_ONLY){
+      await page.locator('#btn-template').click();
+      await page.locator('.template-card').filter({hasText:'Binary dragon'}).click();
+      const preview=page.frameLocator('#preview-frame');
+      const canvas=preview.locator('#c');await canvas.waitFor();
+      await canvas.evaluate(node=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert(await canvas.evaluate(node=>{const pixels=node.getContext('2d').getImageData(0,0,node.width,node.height).data;for(let i=0;i<pixels.length;i+=4)if(pixels[i]>80&&pixels[i+1]>40)return true;return false;}),'dragon paints coloured pixels');
+      await canvas.hover();assert.equal(await preview.locator('#hint').evaluate(node=>node.style.opacity),'0');
+      await page.mouse.down();await page.mouse.up();
+      assert.deepEqual(errors,[]);console.log('Binary dragon: real template picker, rendered canvas and pointer interaction passed');return;
+    }
     if(process.env.CODEBRIDGE_HISTORY_ONLY){
       hold=false;fail=false;await page.locator('#btn-files').click();await page.locator('#project-file-actions summary').click();
       assert.equal(await page.locator('#project-undo').isDisabled(),true);
@@ -169,7 +180,7 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       assert.equal(await page.locator('#spine-cb-bar').isVisible(),false);
       assert.equal(await page.locator('#btn-find').isVisible(),false);
       assert.equal(await page.locator('#btn-template').isVisible(),true);assert.equal(await page.locator('#btn-run').isVisible(),true);assert.equal(await page.locator('#btn-export').isVisible(),true);
-      await page.locator('#btn-template').click();assert.equal(await page.locator('#btn-template').getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#template-grid .template-card').count(),12);
+      await page.locator('#btn-template').click();assert.equal(await page.locator('#btn-template').getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#template-grid .template-card').count(),require('../js/codebridge-templates').length);
       assert.equal(await page.locator('#template-grid').evaluate(/** Templates should form a single text column. */ node=>getComputedStyle(node).flexDirection),'column');assert.equal(await page.locator('#template-grid .template-card').first().evaluate(/** Starter options must not regain card outlines. */ node=>getComputedStyle(node).borderTopWidth),'0px');
       await page.keyboard.press('Escape');assert.equal(await page.locator('#template-modal').isVisible(),false);assert.equal(await page.locator('#btn-template').evaluate(/** Escape should restore focus to the dropdown trigger. */ node=>document.activeElement===node),true);
       await page.locator('#btn-template').click();await page.locator('#doc-title').click();assert.equal(await page.locator('#template-modal').isVisible(),false);

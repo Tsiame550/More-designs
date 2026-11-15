@@ -367,7 +367,7 @@
     'overflow-y overscroll-behavior overscroll-behavior-x overscroll-behavior-y padding padding-block padding-bottom ' +
     'padding-inline padding-left padding-right padding-top page-break-after page-break-before page-break-inside ' +
     'paint-order perspective perspective-origin place-content place-items place-self pointer-events position quotes ' +
-    'resize right rotate row-gap scale scroll-behavior scroll-margin scroll-padding scroll-snap-align scroll-snap-type ' +
+    'resize right rotate row-gap scale scroll-behavior scroll-margin scroll-padding scroll-padding-top scroll-snap-align scroll-snap-type ' +
     'scrollbar-color scrollbar-gutter scrollbar-width shape-outside tab-size table-layout text-align text-align-last ' +
     'text-decoration text-decoration-color text-decoration-line text-decoration-style text-decoration-thickness ' +
     'text-emphasis text-indent text-justify text-orientation text-overflow text-rendering text-shadow text-transform ' +
