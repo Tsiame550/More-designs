@@ -382,10 +382,18 @@ const API_BASE = (/** Initialize the login.html module in its private scope. Upd
   if(p.get('auth_token')) window.location.replace('verify.html?' + p.toString());
 })();
 
+// Keep post-login navigation on the origin that owns this browser session.
+function postLoginDestination(){
+  const raw=new URLSearchParams(location.search).get('redirect');
+  if(!raw)return 'dashboard.html';
+  try{const url=new URL(raw,location.href);if(url.origin===location.origin&&!url.username&&!url.password)return url.pathname+url.search+url.hash;}catch{}
+  return 'dashboard.html';
+}
+
 // ── AUTH BYPASS (temporary) — skip login when more_AUTH_DISABLED=1 ──
 (/** Initialize the login.html module in its private scope. */ async function(){
   const params = new URLSearchParams(window.location.search);
-  const destFallback = params.get('redirect') || 'dashboard.html';
+  const destFallback = postLoginDestination();
   try {
     if (window.moreAuthBypass && typeof window.moreAuthBypass.ensure === 'function') {
       const d = await window.moreAuthBypass.ensure();
@@ -401,7 +409,7 @@ const API_BASE = (/** Initialize the login.html module in its private scope. Upd
   const token = localStorage.getItem('more_api_token');
   if(!token || token === 'dev-bypass-pending') return;
   const params = new URLSearchParams(window.location.search);
-  const destFallback = params.get('redirect') || 'dashboard.html';
+  const destFallback = postLoginDestination();
   try{
     const r = await fetch(`${API_BASE}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -581,7 +589,7 @@ async function handleSignin(){
       const needsOnboarding = !localStorage.getItem('more_onboarded') && !(d.user && d.user.name);
       const dest = needsOnboarding
         ? 'onboarding.html'
-        : (params.get('redirect') || 'dashboard.html');
+        : (postLoginDestination());
       setStatus('signin-status','Signed in — opening workspace…','success');
       try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
       if (window.moreBoot) moreBoot.show();

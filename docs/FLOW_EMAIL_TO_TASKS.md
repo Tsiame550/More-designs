@@ -13,6 +13,8 @@ Run the usual API and worker processes against the same PostgreSQL database. Sta
 - `MORE_GOOGLE_RETURN_ORIGIN`: optional HTTPS frontend origin when the frontend and API have different origins. The callback returns to `/automations.html` there.
 - The existing stable `JWT_SECRET` used to encrypt stored connection credentials.
 
+For local HTTPS tunnels, add the exact tunnel origin to `CORS_ORIGINS` and sign in on that origin. Auth email links and callback fallback destinations preserve an allowlisted browser/proxy origin; unapproved hosts use the configured `MAGIC_LINK_BASE_URL`. The automation sign-in link returns to the automation page.
+
 Use HTTPS and a same-site frontend/API arrangement: the OAuth binding cookie is Secure, HttpOnly and SameSite=Lax. Browser API requests include credentials; configure existing CORS settings for the frontend origin when necessary.
 
 The requested scope is `https://www.googleapis.com/auth/gmail.metadata`. Configure Google's consent screen and authorized test users, and complete Google's applicable restricted-scope verification/security requirements before public rollout. Automated tests use synthetic Google responses. Real consent, token refresh and inbox delivery still require live acceptance testing with the configured Google application.

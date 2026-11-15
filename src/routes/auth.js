@@ -12,6 +12,7 @@
  */
 
 const express = require('express');
+const authFrontendOrigin = require('../lib/authFrontendOrigin');
 const crypto  = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 
@@ -162,7 +163,7 @@ router.post('/register', /** Handle POST /register requests. Accesses database s
     [tokenId, id, hash2, expires, now()]
   );
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   const link = `${base}/auth/verify-email?token=${raw}&id=${tokenId}`;
 
   try {
@@ -191,7 +192,7 @@ router.get('/verify-email', /** Handle GET /verify-email requests. Accesses data
   );
 
   if (!record) {
-    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    const base = authFrontendOrigin(req);
     return res.redirect(`${base}/error.html?code=401`);
   }
 
@@ -201,7 +202,7 @@ router.get('/verify-email', /** Handle GET /verify-email requests. Accesses data
   const user  = await db.get(`SELECT * FROM users WHERE id = ?`, [record.user_id]);
   const token = await createSession(user.id);
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   return res.redirect(`${base}/verify.html?auth_token=${token}&new_user=1`);
 });
 
@@ -229,7 +230,7 @@ router.post('/resend-verification', magicRateLimit, /** Handle POST /resend-veri
     [tokenId, user.id, hash, expires, now()]
   );
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   const link = `${base}/auth/verify-email?token=${raw}&id=${tokenId}`;
   await sendVerificationEmail(normalised, link);
 
@@ -298,7 +299,7 @@ router.post('/password/reset-request', magicRateLimit, /** Handle POST /password
     [tokenId, user.id, hash, expires, now()]
   );
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   const link = `${base}/reset-password.html?token=${raw}&id=${tokenId}`;
 
   await sendMagicLink(normalised, link);
@@ -366,7 +367,7 @@ router.post('/magic/request', magicRateLimit, /** Handle POST /magic/request req
   [tokenId, user.id, hash, expires, now()]
   );
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   const link = `${base}/auth/magic/verify?token=${raw}&id=${tokenId}`;
 
   await sendMagicLink(normalised, link);
@@ -400,7 +401,7 @@ router.get('/magic/verify', /** Handle GET /magic/verify requests. Accesses data
   // Redirect to frontend with token, or return JSON
   const accept = req.headers['accept'] || '';
   if (accept.includes('text/html')) {
-    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    const base = authFrontendOrigin(req);
     return res.redirect(`${base}/?auth_token=${token}${isNewUser ? '&new_user=1' : ''}`);
   }
 
@@ -729,12 +730,12 @@ router.get('/google/callback', /** Handle GET /google/callback requests. Perform
     if (!existingUser) {
       const domainCheck = await validateSignupEmail(email);
       if (!domainCheck.ok) {
-        const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+        const base = authFrontendOrigin(req);
         return res.redirect(`${base}/error.html?code=403&message=${encodeURIComponent(domainCheck.error)}`);
       }
       const inviteCheck = await validateInviteForSignup(null);
       if (!inviteCheck.ok) {
-        const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+        const base = authFrontendOrigin(req);
         return res.redirect(`${base}/error.html?code=403&message=${encodeURIComponent(inviteCheck.error)}`);
       }
     }
@@ -746,7 +747,7 @@ router.get('/google/callback', /** Handle GET /google/callback requests. Perform
       country: detectCountry(req),
     });
     if (user.suspended) {
-      const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+      const base = authFrontendOrigin(req);
       return res.redirect(`${base}/error.html?code=403&message=Account+suspended`);
     }
     // Keep the provider's immutable subject, not access tokens or a browser flag.
@@ -758,7 +759,7 @@ router.get('/google/callback', /** Handle GET /google/callback requests. Perform
     await db.run('UPDATE users SET google_sub = ? WHERE id = ?', [profile.sub, user.id]);
     const token = await createSession(user.id);
 
-    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    const base = authFrontendOrigin(req);
     let dest = `${base}/?auth_token=${token}${isNew ? '&new_user=1' : ''}`;
     if (stateRow.return_to && allowedOAuthReturnTo(stateRow.return_to)) {
       const ret = new URL(stateRow.return_to);

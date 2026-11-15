@@ -168,7 +168,8 @@
     "test:flow-version-history": "node scripts/test-flow-version-history.js",
     "test:flow-usage": "node scripts/test-flow-usage.js",
     "test:flow-forks": "node scripts/test-flow-forks.js",
-    "test:flow-component-library": "node scripts/test-flow-component-library.js"
+    "test:flow-component-library": "node scripts/test-flow-component-library.js",
+    "test:auth-origins": "node scripts/test-auth-frontend-origin.js && node scripts/test-auth-https-browser.js"
   },
   "keywords": [],
   "author": "",
