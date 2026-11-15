@@ -5,7 +5,12 @@ on:
     branches: [work]
     paths:
       - 'js/flow-*'
+      - 'js/email-task-template.js'
+      - 'js/ready-email-tasks.js'
+      - 'scripts/test-email-task-template.js'
+      - 'scripts/test-ready-email-browser.js'
       - 'flow.html'
+      - 'automations.html'
       - 'src/lib/flow*'
       - 'src/lib/jobs.js'
       - 'src/lib/db.js'
@@ -22,6 +27,7 @@ on:
       - 'scripts/flow-postgres-pause-checks.js'
       - 'scripts/flow-postgres-operations-checks.js'
       - 'scripts/flow-postgres-recovery-checks.js'
+      - 'scripts/flow-postgres-email-task-checks.js'
       - 'scripts/flow-postgres-worker-checks.js'
       - 'scripts/flow-postgres-crash-checks.js'
       - 'scripts/flow-postgres-revision-checks.js'

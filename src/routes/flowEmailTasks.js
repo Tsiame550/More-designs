@@ -1,0 +1,13 @@
+'use strict';
+const express=require('express'),{requireAuth}=require('../middleware/auth'),service=require('../lib/flowEmailTasks');
+const router=express.Router();router.use(requireAuth);router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+const handle=operation=>async(req,res)=>{try{res.json(await operation(req));}catch(err){const status=[400,404,409,503].includes(err.status)?err.status:500;res.status(status).json({error:status===500?'We could not finish that. Try again.':err.message});}};
+router.get('/status',handle(req=>service.status(req.user.id)));
+router.post('/preview',handle(req=>service.preview(req.user.id,req.body)));
+router.post('/activate',handle(req=>service.activate(req.user.id,req.body)));
+router.post('/pause',handle(req=>service.pause(req.user.id)));
+router.get('/tasks',handle(req=>service.tasks(req.user.id,req.query)));
+router.patch('/tasks/:id',handle(req=>service.updateTask(req.user.id,req.params.id,req.body?.state)));
+router.delete('/tasks/:id',handle(req=>service.deleteTask(req.user.id,req.params.id)));
+router.get('/activity',handle(req=>service.activity(req.user.id)));
+module.exports=router;

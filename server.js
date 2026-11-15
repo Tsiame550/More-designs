@@ -502,6 +502,8 @@ async function start() {
   // OAuth callbacks cannot require MORE bearer authorization. Mount first.
   app.use('/flow/slack', flowSlackRoutes);
   app.use('/flow/airtable', flowAirtableRoutes);
+  app.use('/flow/gmail',require('./src/routes/flowGmail'));
+  app.use('/flow/ready/email-task',require('./src/routes/flowEmailTasks'));
   app.use('/flow', flowRoutes);
   app.use('/ai', aiRoutes);
   app.use('/research', researchRoutes);

@@ -89,6 +89,7 @@ async function init() {
   await require('./flowPauses').init(db);
   await require('./flowOperations').init(db);
   await require('./flowRecovery').init(db);
+  await require('./flowEmailTasks').init(db);
 }
 function validConfig(kind, minutes, rule) {
   if (!['manual','schedule','webhook','airtable'].includes(kind)) throw Error('Invalid trigger');

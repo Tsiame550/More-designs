@@ -1188,3 +1188,7 @@ known completion, or explicitly reconcile an uncertain provider outcome. HTTP
 actions can send stable idempotency keys when the target supports them. See
 [Checkpoint recovery](FLOW_CHECKPOINT_RECOVERY.md) for limits, API and provider
 guarantees.
+
+## Ready-made automations
+
+The guided Gmail → task inbox is available at `/automations.html`. See [Email-to-task setup, limits and rollout requirements](FLOW_EMAIL_TO_TASKS.md).

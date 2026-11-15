@@ -93,10 +93,13 @@ async function main() {
   const rateCleanupTimer = setInterval(pruneRateBuckets, 10 * 60 * 1000);
   pruneRateBuckets();
 
+  let emailPoll=null;
+  const pollEmail=()=>{if(_stopping||emailPoll)return;emailPoll=require('./lib/flowEmailTasks').pollDue(3,{shouldStop:()=>_stopping}).catch(()=>console.error('[email automation] Check could not finish; saved progress retained')).finally(()=>{emailPoll=null;});};
+  const emailTimer=setInterval(pollEmail,15000);pollEmail();
   let bulkPoll=null,pausePoll=null;
-  const pollPauses=()=>{if(_stopping||pausePoll)return;pausePoll=require('./lib/flowPauses').tick().then(()=>require('./lib/flowRecovery').cleanup()).catch(()=>console.error('[flow pauses] Timer check failed; continuations retained')).finally(()=>{pausePoll=null;});};
+  const pollPauses=()=>{if(_stopping||pausePoll||emailPoll)return;pausePoll=require('./lib/flowPauses').tick().then(()=>require('./lib/flowRecovery').cleanup()).catch(()=>console.error('[flow pauses] Timer check failed; continuations retained')).finally(()=>{pausePoll=null;});};
   const pauseTimer=setInterval(pollPauses,1000);pollPauses();
-  const pollBulk=()=>{if(_stopping||bulkPoll||pausePoll)return;bulkPoll=require('./lib/flowBulkSources').pollDue().then(()=>bulk.dispatchDue()).catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
+  const pollBulk=()=>{if(_stopping||bulkPoll||pausePoll||emailPoll)return;bulkPoll=require('./lib/flowBulkSources').pollDue().then(()=>bulk.dispatchDue()).catch(()=>console.error('[flow bulk] Dispatch failed; pending items retained')).finally(()=>{bulkPoll=null;});};
   const bulkTimer=setInterval(pollBulk,1000);pollBulk();
 
   const scheduler = setInterval(() => {
@@ -127,13 +130,14 @@ async function main() {
     clearInterval(scheduler);
     clearInterval(bulkTimer);
     clearInterval(pauseTimer);
+    clearInterval(emailTimer);
     clearInterval(triggerTimer);
     clearInterval(healthTimer);
     clearInterval(recoveryTimer);
     clearInterval(rateCleanupTimer);
     console.log('[worker] shutting down…');
     const waitUntil = Date.now() + 30000;
-    while ((_active > 0||triggerPoll||bulkPoll||pausePoll) && Date.now() < waitUntil) {
+    while ((_active > 0||triggerPoll||bulkPoll||pausePoll||emailPoll) && Date.now() < waitUntil) {
       await new Promise(/** Connect completion and rejection for the main promise. */ (r) => setTimeout(r, 200));
     }
     try { await workerHealth.markStopped(WORKER_ID); }

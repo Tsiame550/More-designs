@@ -1,3 +1,9 @@
+## Current priority: ready-made automations
+
+Users should be able to choose an outcome and complete a short guided setup. The first implemented increment is **Turn customer emails into tasks**, available at `/automations.html`: Gmail connection, plain-language rules, example preview, explicit activation, and a built-in task inbox. See [setup and rollout requirements](FLOW_EMAIL_TO_TASKS.md). Google application configuration and live acceptance testing remain necessary before rollout.
+
+Next, validate this complete journey with nontechnical users, then add the next requested ready-made outcome and external task destinations. Email replies should require a separate preview and approval design. Keep the advanced workflow editor available for users who need it.
+
 # MORE Flow productivity implementation sequence
 
 Each milestone must include working product behavior, recovery handling,
