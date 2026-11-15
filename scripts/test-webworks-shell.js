@@ -38,6 +38,245 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_CANVAS_PREVIEW_ONLY) {
+      await page.setViewportSize({ width: 2400, height: 1600 });
+      const fixture = await page.evaluate(() => {
+        State.clearCanvasSilent();
+        State.set("frameWidth", 1440);
+        State.set("frameHeight", 900);
+        State.addElement({
+          type: "rect",
+          label: "Header",
+          x: 0,
+          y: 0,
+          width: 1440,
+          height: 72,
+          fill: "#dcc3c3",
+        });
+        State.addElement({
+          type: "rect",
+          label: "Sign in",
+          text: "Sign in",
+          x: 1260,
+          y: 12,
+          width: 140,
+          height: 46,
+          fill: "#e6b3b3",
+          textColor: "#ffffff",
+          preserveTextColor: true,
+          fontSize: 14,
+          fontFamily: "Arial",
+          textAlign: "center",
+          borderRadius: 8,
+        });
+        State.addElement({
+          type: "text",
+          label: "Page copy",
+          text: "Canvas copy",
+          x: 40,
+          y: 260,
+          width: 400,
+          height: 80,
+          fontSize: 24,
+          fontFamily: "Arial",
+          textColor: "#111827",
+          preserveTextColor: true,
+        });
+        State.addElement({
+          type: "form-button",
+          label: "Continue",
+          x: 1140,
+          y: 100,
+          width: 260,
+          height: 50,
+          fill: "#173e30",
+          color: "#ffffff",
+          fontSize: 16,
+          fontFamily: "Arial",
+          cornerRadius: 8,
+        });
+        State.addElement({
+          type: "rect",
+          label: "Crossing right edge",
+          x: 1420,
+          y: 200,
+          width: 80,
+          height: 40,
+          fill: "#227755",
+        });
+        State.addElement({
+          type: "rect",
+          label: "Crossing top left",
+          x: -12,
+          y: -8,
+          width: 20,
+          height: 20,
+          fill: "#7788aa",
+        });
+        State.setSelectedIds([]);
+        Canvas.renderAll();
+        Canvas.setZoom(100);
+        return State.getLayerOrder();
+      });
+      await page.locator("#canvas-zoom-shell").scrollIntoViewIfNeeded();
+      await page.evaluate(() => {
+        Canvas.suspendViewportCulling(5000);
+        CanvasOverlay.render();
+      });
+      const canvasLayout = await page.evaluate((ids) => {
+        const surface = document.querySelector("#canvas-surface").getBoundingClientRect();
+        const zoom = Canvas.getZoom() / 100;
+        return ids.map((id) => {
+          const node = document.querySelector('[data-element-id="' + id + '"]');
+          const bounds = node.getBoundingClientRect();
+          const button = node.querySelector("button");
+          const css = button && getComputedStyle(button);
+          return {
+            id,
+            x: (bounds.x - surface.x) / zoom,
+            y: (bounds.y - surface.y) / zoom,
+            width: bounds.width / zoom,
+            height: bounds.height / zoom,
+            button: button
+              ? {
+                  text: button.textContent,
+                  background: css.backgroundColor,
+                  color: css.color,
+                  fontSize: css.fontSize,
+                  borderRadius: css.borderRadius,
+                }
+              : null,
+          };
+        });
+      }, fixture);
+      const surface = await page.locator("#canvas-surface").boundingBox();
+      const canvasImage = await page.screenshot({
+        clip: { x: surface.x, y: surface.y, width: 1440, height: 900 },
+      });
+      const popupPromise = page.waitForEvent("popup");
+      await page.evaluate(() => CanvasPreview.openInTab());
+      const preview = await popupPromise;
+      await preview.waitForLoadState("load");
+      for (const width of [1440, 1920]) {
+        await preview.setViewportSize({ width, height: 1000 });
+        await preview.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+        for (const expected of canvasLayout) {
+          const actual = await preview.locator('[data-more-id="' + expected.id + '"]').boundingBox();
+          const scale = width / 1440;
+          for (const property of ["x", "y", "width", "height"])
+            assert(
+              Math.abs(actual[property] / scale - expected[property]) < 1,
+              "canvas/preview " + property + " differs for " + expected.id,
+            );
+          if (expected.button) {
+            const actualButton = await preview
+              .locator('[data-more-id="' + expected.id + '"] button')
+              .evaluate((button) => {
+                const css = getComputedStyle(button);
+                return {
+                  text: button.textContent,
+                  background: css.backgroundColor,
+                  color: css.color,
+                  fontSize: css.fontSize,
+                  borderRadius: css.borderRadius,
+                };
+              });
+            assert.deepEqual(actualButton, expected.button, "canvas and preview button appearance");
+          }
+        }
+      }
+      await preview.setViewportSize({ width: 1440, height: 900 });
+      await preview.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      const previewImage = await preview.screenshot();
+      // Sample real canvas-rendered fills as well as geometry. Antialiased text
+      // is deliberately not compared byte-for-byte between Canvas2D and DOM.
+      async function samplePixels(buffer) {
+        return page.evaluate(
+          async (source) => {
+            const image = new Image();
+            image.src = source;
+            await image.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(image, 0, 0);
+            return [
+              [30, 30],
+              [1000, 30],
+              [1280, 22],
+              [50, 80],
+              [1430, 220],
+            ].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data));
+          },
+          "data:image/png;base64," + buffer.toString("base64"),
+        );
+      }
+      assert.deepEqual(
+        await samplePixels(previewImage),
+        await samplePixels(canvasImage),
+        "real canvas and preview fill colours",
+      );
+      async function labelInkBounds(buffer, plain = false) {
+        return page.evaluate(
+          async ({ source, plain }) => {
+            const image = new Image();
+            image.src = source;
+            await image.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(image, 0, 0);
+            const [ox, oy, width, height] = plain ? [40, 260, 400, 80] : [1260, 12, 140, 46];
+            const pixels = ctx.getImageData(ox, oy, width, height).data;
+            let left = width,
+              top = height,
+              right = -1,
+              bottom = -1;
+            for (let y = 0; y < height; y++)
+              for (let x = 0; x < width; x++) {
+                const offset = (y * width + x) * 4;
+                if (
+                  plain
+                    ? pixels[offset] < 60 && pixels[offset + 1] < 60 && pixels[offset + 2] < 60
+                    : pixels[offset] > 245 && pixels[offset + 1] > 245 && pixels[offset + 2] > 245
+                ) {
+                  left = Math.min(left, x);
+                  top = Math.min(top, y);
+                  right = Math.max(right, x);
+                  bottom = Math.max(bottom, y);
+                }
+              }
+            return { left, top, right, bottom };
+          },
+          { source: "data:image/png;base64," + buffer.toString("base64"), plain },
+        );
+      }
+      for (const plain of [false, true]) {
+        const previewInk = await labelInkBounds(previewImage, plain),
+          canvasInk = await labelInkBounds(canvasImage, plain);
+        assert(previewInk.right > previewInk.left, "button label remains visible");
+        for (const edge of ["left", "top", "right", "bottom"])
+          assert(
+            Math.abs(previewInk[edge] - canvasInk[edge]) <= 2,
+            "canvas/preview label alignment " +
+              edge +
+              " " +
+              JSON.stringify({ previewInk, canvasInk }),
+          );
+      }
+      await preview.close();
+      assert.deepEqual(errors, []);
+      console.log(
+        "Canvas/preview parity: actual canvas coordinates, full-width header, off-artboard layers, fills, form button copy/colours/type, and real browser-tab preview at 1440/1920 passed",
+      );
+      return;
+    }
     if (process.env.WEBWORKS_REACT_EXPORT_ONLY) {
       const output=await page.evaluate(async()=>{
         State.clearCanvasSilent();

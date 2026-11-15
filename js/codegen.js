@@ -538,7 +538,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') lines.push(`font-family: ${el.fontFamily};`);
         if (el.fontSize   && el.fontSize   !== 14)  lines.push(`font-size: ${px(el.fontSize)};`);
         if (el.fontWeight && el.fontWeight !== 400)  lines.push(`font-weight: ${el.fontWeight};`);
-        if (el.lineHeight && el.lineHeight !== 1.5)  lines.push(`line-height: ${el.lineHeight};`);
+        lines.push(`line-height: ${el.lineHeight || 1.5};`);
         if (el.letterSpacing)                        lines.push(`letter-spacing: ${el.letterSpacing}px;`);
         lines.push(`color: ${el.textColor || '#111827'};`);
         if (elementTextAlign(el) !== 'left') lines.push(`text-align: ${elementTextAlign(el)};`);
@@ -735,6 +735,28 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     return `<svg viewBox="0 0 ${w} ${h}" fill="none" style={{ width: '100%', height: '100%' }}>\n      <path d="${d}" fill="${fill}" fillRule="${fillRule}" />\n    </svg>`;
   }
 
+  /** Match Canvas2D's top baseline within a CSS line box without moving the layer. */
+  function _labelBaselineOffset(el) {
+    if (typeof document === 'undefined') return 0;
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return 0;
+    const size = el.fontSize || 14;
+    context.font = `${el.italic ? 'italic ' : ''}${el.fontWeight || 400} ${size}px ${el.fontFamily || 'Inter, system-ui, sans-serif'}`;
+    context.textBaseline = 'alphabetic';
+    const font = context.measureText('Mg');
+    context.textBaseline = 'top';
+    const top = context.measureText('Mg');
+    const offset = -top.fontBoundingBoxAscent - ((el.lineHeight || 1.5) * size - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2;
+    return Number.isFinite(offset) ? Math.round(offset * 1000) / 1000 : 0;
+  }
+
+  /** Keep plain copy inherited so responsive typography also moves its baseline. */
+  function _plainTextHTML(el) {
+    const offset = Math.round(_labelBaselineOffset(el) / (el.fontSize || 14) * 1000000) / 1000000;
+    const style = 'display:block;width:100%' + (offset ? ';position:relative;top:' + offset + 'em' : '');
+    return '<span style="' + style + '">' + _richTextHTML(el) + '</span>';
+  }
+
   /** Compute text span html. */
   function _textSpanHTML(el) {
     const styles = [];
@@ -743,7 +765,9 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') styles.push(`font-family:${el.fontFamily}`);
     if (el.fontSize)   styles.push(`font-size:${el.fontSize}px`);
     if (el.fontWeight && el.fontWeight !== 400) styles.push(`font-weight:${el.fontWeight}`);
-    if (el.lineHeight && el.lineHeight !== 1.5) styles.push(`line-height:${el.lineHeight}`);
+    styles.push(`line-height:${el.lineHeight || 1.5}`);
+    const baselineOffset = _labelBaselineOffset(el);
+    if (baselineOffset) styles.push(`position:relative`, `top:${baselineOffset}px`);
     if (el.letterSpacing) styles.push(`letter-spacing:${el.letterSpacing}px`);
     styles.push(`color:${el.textColor || '#111827'}`);
     styles.push(`text-align:${elementTextAlign(el)}`);
@@ -818,7 +842,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     if(opts?._deviceCopy&&!opts._skipDeviceCopy&&_hasDeviceCopy(el))return _deviceCopyHTML(el,name,opts);
     switch (el.type) {
       case 'text':
-        return _richTextHTML(el);
+        return el.textSpans?.length ? _richTextHTML(el) : _plainTextHTML(el);
       case 'image': {
         const lazy = opts.a11y ? ' loading="lazy"' : '';
         return `<img src="${_escHtml(_absAssetUrl(el.src))}" alt="${_escHtml(el.label || '')}"${lazy}>`;
@@ -1160,7 +1184,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         linkProps: _generateReactLinkProps,
         fillCss: fillCSS,
         childClass: groupChildClass,
-        labelMarkup: _textSpanHTML,
+        labelMarkup: el => el.type === 'text' ? _plainTextHTML(el) : _textSpanHTML(el),
         imageCSS: _imageFillRule,
       });
     }
@@ -1743,34 +1767,16 @@ ${linkJS}` : base;
         // flex children — never page placement. (Earlier bbox "containment"
         // reparented freehand into AL frames in document flow; that matched
         // neither the canvas DOM nor handmade layouts, and clipped overlays.)
-        const numW = /** Compute num w. Returns the value selected by the condition. */ el => (typeof el.width  === 'number' ? el.width  : 0);
-        const numH = /** Compute num h. Returns the value selected by the condition. */ el => (typeof el.height === 'number' ? el.height : 0);
-
-        const topEls = ids.map(/** Select elements.id. */ id => elements[id]);
-        // Include corner layers that sit on / slightly past the frame edge.
-        // Do not skip them: VS / iframe panes clip anything outside the page box.
-        const pad = 24;
-        let originX = 0;
-        let originY = 0;
-        let canvasW = fw;
+        // The artboard defines the page width and origin. Off-artboard layers
+        // must not zoom out or shift the visible design. Content below the
+        // desktop frame may extend the page vertically, as it does in canvas.
+        const originX = 0, originY = 0, canvasW = fw;
         let canvasH = fh;
-        topEls.forEach(/** Update originX, originY, canvasW from topEls. */ el => {
-          const x = el.x || 0;
-          const y = el.y || 0;
-          const r = x + numW(el);
-          const b = y + numH(el);
-          if (x > fw * 2 || y > Math.max(fh, 1) * 6) return;
-          if (x < originX) originX = x;
-          if (y < originY) originY = y;
-          if (r > canvasW) canvasW = r;
-          if (b > canvasH) canvasH = b;
+        ids.forEach(id => {
+          const el = elements[id];
+          if ((el.y || 0) > Math.max(fh, 1) * 6) return;
+          canvasH = Math.max(canvasH, (el.y || 0) + (Number(el.height) || 0));
         });
-        if (originX < 0) originX -= pad;
-        else originX = 0;
-        if (originY < 0) originY -= pad;
-        else originY = 0;
-        canvasW = Math.round(canvasW - originX + pad);
-        canvasH = Math.round(canvasH - originY + pad);
 
         const cssBlocks = ids.map(/** Reuse block. */ id => {
           const el   = elements[id];
@@ -1940,18 +1946,13 @@ ${fitBoot}
         const pageClass = 'more-page-' + pageKey;
         const classes = new Map(ids.map(id => [id, pageClass + '-' + elementClass(elements[id])]));
         const names = ids.map((id, index) => pascal(elements[id]) + 'Layer' + (index + 1));
-        let originX = 0, originY = 0, canvasWidth = fw, canvasHeight = fh;
+        const originX = 0, originY = 0, canvasWidth = fw;
+        let canvasHeight = fh;
         ids.forEach(id => {
-          const el = elements[id], x = el.x || 0, y = el.y || 0;
-          if (x > fw * 2 || y > Math.max(fh, 1) * 6) return;
-          originX = Math.min(originX, x); originY = Math.min(originY, y);
-          canvasWidth = Math.max(canvasWidth, x + (Number(el.width) || 0));
-          canvasHeight = Math.max(canvasHeight, y + (Number(el.height) || 0));
+          const el = elements[id];
+          if ((el.y || 0) > Math.max(fh, 1) * 6) return;
+          canvasHeight = Math.max(canvasHeight, (el.y || 0) + (Number(el.height) || 0));
         });
-        if (originX < 0) originX -= 24;
-        if (originY < 0) originY -= 24;
-        canvasWidth = Math.round(canvasWidth - originX + 24);
-        canvasHeight = Math.round(canvasHeight - originY + 24);
         const blocks = ids.map((id, index) => generateReact(elements[id], { ...opts, reactName: names[index], reactCSSClass: classes.get(id), reactPlacement: ['position: absolute;', 'left: ' + ((elements[id].x || 0) - originX) + 'px;', 'top: ' + ((elements[id].y || 0) - originY) + 'px;', 'z-index: ' + (index + 1) + ';'] }, true).replace(/^import React from 'react';\n\n/, ''));
         _reactPageCSS = (_reactGenerator?.getCSS() || '') + '\n' + ids.flatMap(id => _isNestingContainer(elements[id]) ? _buildGroupChildCSS(elements[id].children, classes.get(id), _childAutoLayout(elements[id])) : []).join('\n') + '\n' + _generateBreakpointResponsiveCSS(elements, el => classes.get(el.id) || elementClass(el)) +
           `\n.${pageClass} { position: relative; width: ${canvasWidth}px; height: ${canvasHeight}px; min-height: ${canvasHeight}px; overflow: visible; }\n` + _breakpointArtboardCSS('.' + pageClass) + (motionCSS ? '\n' + motionCSS : '') + `\n.${pageClass}--viewport { --more-page-id: ${pageKey}; transform-origin: top left; }\n.${pageClass}-host { --more-page-host: ${pageKey}; overflow: visible; }`;

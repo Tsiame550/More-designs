@@ -101,7 +101,7 @@
           .join('\n');
         jsxContent = childLines;
       } else if (el.text || el.type === 'text') {
-        if (el.type !== 'text' && helpers.labelMarkup) {
+        if (helpers.labelMarkup) {
           const markup = helpers.labelMarkup(el);
           const declarations = (markup.match(/style="([^"]*)"/) || [])[1] || '';
           stylesheets.set(

@@ -8,6 +8,7 @@ on:
       - 'js/forms.js'
       - 'js/motion-compile.js'
       - 'js/state.js'
+      - 'js/text-engine.js'
       - 'scripts/test-export-style-runtime.js'
       - 'js/export-zip.js'
       - 'js/codegen*.js'
@@ -30,6 +31,7 @@ on:
       - 'js/forms.js'
       - 'js/motion-compile.js'
       - 'js/state.js'
+      - 'js/text-engine.js'
       - 'scripts/test-export-style-runtime.js'
       - 'js/export-zip.js'
       - 'js/codegen*.js'
@@ -58,5 +60,6 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - run: npm run test:scripts
       - run: npm run test:react-export
+      - run: npm run test:webworks-preview
       - run: npm run test:clean-export
       - run: npm run test:webworks-reliability

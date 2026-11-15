@@ -119,7 +119,7 @@ function command(binary, args, cwd, env = {}) {
     assert.equal(await page.locator('svg').count(), 2);
     const heading = page.getByText('Clean React export', { exact: true });
     assert.equal(await heading.evaluate((node) => getComputedStyle(node).fontSize), '36px');
-    assert.equal(await heading.evaluate((node) => getComputedStyle(node).left), '40px');
+    assert.equal(await heading.evaluate((node) => getComputedStyle(node.parentElement).left), '40px');
     const next = page.getByText('Next page', { exact: true });
     await next.click();
     await page.getByText('Second page works', { exact: true }).waitFor();

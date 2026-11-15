@@ -408,7 +408,7 @@
     lines.push(`font-family: ${el.fontFamily || 'Inter, system-ui'}`);
     lines.push(`font-size: ${el.fontSize || 14}px`);
     lines.push(`font-weight: ${el.fontWeight || 400}`);
-    if (el.lineHeight && el.lineHeight !== 1.5) lines.push(`line-height: ${el.lineHeight}`);
+    lines.push(`line-height: ${el.lineHeight || 1.5}`);
     if (el.letterSpacing) lines.push(`letter-spacing: ${el.letterSpacing}px`);
     if (el.textColor)     lines.push(`color: ${el.textColor}`);
     if (el.textAlign && el.textAlign !== 'left') lines.push(`text-align: ${el.textAlign}`);

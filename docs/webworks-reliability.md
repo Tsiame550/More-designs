@@ -67,3 +67,7 @@ HTML and React share typography, nested-group, image and responsive CSS helpers.
 ## Full-width page preview
 
 Full-page browser previews and HTML/React exports scale the active artboard to the viewport width, including widths above the desktop artboard. They start at the top-left with no preview inset or vertical centering. Taller content scrolls vertically rather than shrinking to fit the window height. Explicit selected-frame previews retain their bounded frame view. Browser regressions cover origin and width at 390, 768, 1440 and 1920 pixels as well as exact HTML/React visual equivalence.
+
+Preview geometry uses the authored artboard width and the original (0, 0) origin. Layers crossing the top/left/right edges no longer expand the page or add synthetic padding; vertical content may extend the page below its initial frame. `npm run test:webworks-preview` opens the real browser-tab preview and compares it with the actual editor canvas: layer bounds, sampled Canvas2D fill colours, button label placement, and live form-button text/colours/type at 1440 and 1920 pixels. This checks the canvas itself rather than using generated HTML as its sole reference.
+
+Plain text and leaf button labels now carry an explicit line height and a font-metric baseline offset so CSS line boxes match the Canvas2D top baseline. React uses the same label declarations. The canvas preview regression checks rendered glyph bounds with a two-pixel tolerance for rasterization differences, alongside exact geometric bounds and sampled fill colours.
