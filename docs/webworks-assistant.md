@@ -31,8 +31,14 @@ The gateway is preferred when both configurations are present. Providers are sel
 
 ## Direct Gemini connection
 
-Set `GEMINI_API_KEY` in the backend `.env` and restart the server. `GEMINI_MODEL` is optional and defaults to `gemini-3.8-flash`; set it to an enabled Gemini model ID when needed. Requests use Google’s OpenAI-compatible endpoint with JSON output and `max_tokens`. Neon configuration takes precedence, followed by an explicit `WEBWORKS_AI_API_KEY`, then Gemini. The default OpenAI base URL in `.env.example` does not redirect Gemini credentials to OpenAI. Keys remain server-side and are never returned by the status endpoint.
+Set `GEMINI_API_KEY` in the backend `.env` and restart the server. `GEMINI_MODEL` is optional and defaults to `gemini-3.8-flash`; set it to an enabled Gemini model ID when needed. Gemini requests use Google’s native Interactions API with JSON output, `store: false`, and low thinking effort. The protocol follows https://aistudio.google.com/api-reference/interactions-api. Generic OpenAI-compatible providers retain their own request format. Neon configuration takes precedence, followed by an explicit `WEBWORKS_AI_API_KEY`, then Gemini. The default OpenAI base URL in `.env.example` does not redirect Gemini credentials to OpenAI. Keys remain server-side and are never returned by the status endpoint.
 
 Connection status starts as Configured when credentials exist and becomes Connected after a successful provider response. Provider failures distinguish rejected keys, denied permissions, unavailable models, quota/rate limits and unsupported request settings without returning raw provider messages or keys. A local greeting does not verify provider access.
 
 Short social greetings (such as “how are you”) reply locally without a model call and do not verify provider access. Gemini requests use low reasoning effort. Ask replies have a 1,024-token output budget, reviews 2,048, and design plans 8,192; the 60-second deadline and proposal validation still apply. Actual provider response times depend on Google and project quota.
+
+## Live connection check
+
+Run `npm run ai:check` from the project root. This opt-in check reads that project’s `.env`, makes two real provider requests (a reply and a design edit), and validates the edit against a disposable document. It prints timings and redacted errors, never the key. It does not save or alter an existing project. Provider token usage applies. A local greeting cannot pass this check. This check requires a working local provider credential; the ordinary unit/browser suite uses controlled responses and is not evidence of live connectivity.
+
+Direct Gemini uses `GEMINI_MODEL`, accepts the older `GEMINI_AI_MODEL` alias, and defaults to `gemini-3.8-flash`. It no longer inherits a model name from a separately configured OpenAI provider. The native API request pins `Api-Revision: 2026-05-20`, reads final `model_output` text only, and rejects incomplete interactions. An explicit HTTP 502/503/504 is retried once under the original cancellation deadline, using the same model/provider.

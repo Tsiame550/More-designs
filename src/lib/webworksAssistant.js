@@ -6,9 +6,9 @@ function config() {
   const explicit = read('WEBWORKS_AI_API_KEY');
   const gemini = !neon && !explicit && !!read('GEMINI_API_KEY');
   return {
-    base: (neon ? read('NEON_AI_GATEWAY_BASE_URL').replace(/\/$/, '') + '/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta/openai' : read('WEBWORKS_AI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/$/, ''),
+    base: (neon ? read('NEON_AI_GATEWAY_BASE_URL').replace(/\/$/, '') + '/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta' : read('WEBWORKS_AI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/$/, ''),
     token: neon ? read('NEON_AI_GATEWAY_TOKEN') : gemini ? read('GEMINI_API_KEY') : explicit,
-    model: gemini ? read('GEMINI_MODEL') || read('WEBWORKS_AI_MODEL') || 'gemini-3.8-flash' : read('WEBWORKS_AI_MODEL'),
+    model: gemini ? read('GEMINI_MODEL') || read('GEMINI_AI_MODEL') || 'gemini-3.8-flash' : read('WEBWORKS_AI_MODEL'),
     neon: !!neon, gemini,
   };
 }
@@ -29,9 +29,9 @@ function providerError(status, data, cfg) {
   else if (status === 403) message = provider + ' denied access. Check API permissions, project access and key restrictions.';
   else if (status === 404) message = provider + ' could not find the configured model. Check ' + (cfg.gemini ? 'GEMINI_MODEL' : 'WEBWORKS_AI_MODEL') + ' against the models enabled for your key.';
   else if (status === 429) message = provider + ' has reached a quota or rate limit. Check the API project allowance and try again later.';
-  else if (status === 400 || status === 422) message = provider + ' rejected the request settings. Check the configured model supports chat completions and JSON output.';
+  else if (status === 400 || status === 422) message = provider + ' rejected the request settings. Check the configured model supports this API and JSON output.';
   else message = provider + ' is temporarily unavailable. Please try again shortly.';
-  return Object.assign(new Error(message + ' Your design is unchanged.'), {status: status === 429 ? 429 : 502});
+  return Object.assign(new Error(message + ' (Provider HTTP ' + status + '.) Your design is unchanged.'), {status: status === 429 ? 429 : 502, providerStatus: status});
 }
 async function complete(input, signal) {
   // Explicit social greetings have no design intent and need no provider call.
@@ -42,17 +42,46 @@ async function complete(input, signal) {
   if (!cfg.token || !cfg.model) { const e = Error('AI is not connected yet. Your design is unchanged.'); e.status = 503; throw e; }
   const task = input.context?.scope?.task;
   const outputBudget = task === 'ask' ? 1024 : task === 'review' ? 2048 : 8192;
-  const response = await fetch(cfg.base + '/chat/completions', {
-    method: 'POST', signal,
-    headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' }, ...((cfg.neon || cfg.gemini) ? { max_tokens: outputBudget } : { max_completion_tokens: outputBudget }), ...(cfg.gemini ? { reasoning_effort: 'low' } : {}), messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: JSON.stringify({ request: input.message, context: input.context }) }] }),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw providerError(response.status, data, cfg);
-  const choice = data.choices?.[0];
-  if (!choice || choice.finish_reason === 'length') throw publicError('The design reply was incomplete. Try a smaller section or a shorter request.');
+  const payload = cfg.gemini ? {
+    model: cfg.model.replace(/^models\//, ''),
+    system_instruction: instructions,
+    input: JSON.stringify({ history: input.history, request: input.message, context: input.context }),
+    store: false,
+    response_format: { type: 'text', mime_type: 'application/json' },
+    generation_config: { max_output_tokens: outputBudget, thinking_level: 'low' },
+  } : {
+    model: cfg.model, response_format: { type: 'json_object' },
+    ...(cfg.neon ? { max_tokens: outputBudget } : { max_completion_tokens: outputBudget }),
+    messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: JSON.stringify({ request: input.message, context: input.context }) }],
+  };
+  let data;
+  // Retry one explicit transient failure; never change provider or model.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(cfg.base + (cfg.gemini ? '/interactions' : '/chat/completions'), {
+      method: 'POST', signal,
+      headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, 'Api-Revision': '2026-05-20', 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    data = await response.json().catch(() => ({}));
+    if (response.ok) break;
+    if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+      await require('node:timers/promises').setTimeout(300, undefined, { signal });
+      continue;
+    }
+    throw providerError(response.status, data, cfg);
+  }
+  let text;
+  if (cfg.gemini) {
+    if (data.status !== 'completed') throw publicError('Google did not complete the design reply. Try a smaller section or a shorter request.');
+    // Thought steps are never rendered or treated as output.
+    text = (data.steps || []).filter(step => step.type === 'model_output').flatMap(step => step.content || []).filter(part => part.type === 'text').map(part => part.text || '').join('');
+  } else {
+    const choice = data.choices?.[0];
+    if (!choice || choice.finish_reason === 'length') throw publicError('The design reply was incomplete. Try a smaller section or a shorter request.');
+    text = choice.message?.content;
+  }
   let plan;
-  try { plan = JSON.parse(choice.message.content); } catch (_) { throw publicError('The AI reply could not be read. Please try again.'); }
+  try { plan = JSON.parse(text); } catch (_) { throw publicError('The AI reply could not be read. Please try again.'); }
   if (!plan || !['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string' || !plan.message.trim() || plan.message.length > 8000) throw publicError('The AI reply did not contain a usable response.');
   if (['ask', 'review'].includes(input.context.scope.task) && plan.kind !== 'reply') throw publicError('AI proposed an edit to a read-only request. No changes were made.');
   delete plan.local;

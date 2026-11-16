@@ -27,7 +27,7 @@ assert.throws(() => plans.prepare(composition, original, scope, 'test'), /Whole 
 assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stringify(original))));
 (async () => {
   const service = require('../src/lib/webworksAssistant');
-  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'GEMINI_API_KEY', 'GEMINI_MODEL'];
+  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_AI_MODEL'];
   const saved = Object.fromEntries(keys.map(k => [k, process.env[k]])); const fetchBefore = global.fetch;
   try {
     keys.forEach(k => delete process.env[k]);
@@ -38,15 +38,20 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     process.env.GEMINI_API_KEY = 'gemini-test-key';
     process.env.WEBWORKS_AI_BASE_URL = 'https://api.openai.com/v1';
     assert.equal(service.config().model, 'gemini-3.8-flash');
+    process.env.WEBWORKS_AI_MODEL='different-provider-model';
+    assert.equal(service.config().model,'gemini-3.8-flash','Gemini must not inherit another provider model');
+    process.env.GEMINI_AI_MODEL='legacy-gemini-fixture';assert.equal(service.config().model,'legacy-gemini-fixture');delete process.env.GEMINI_AI_MODEL;
     global.fetch = async (url, opts) => {
-      assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
-      assert.equal(opts.headers.Authorization, 'Bearer gemini-test-key');
+      assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/interactions');
+      assert.equal(opts.headers['x-goog-api-key'], 'gemini-test-key');
+      assert.equal(opts.headers['Api-Revision'], '2026-05-20');
       const body = JSON.parse(opts.body);
-      assert.equal(body.max_tokens, 2048);
-      assert.equal(body.reasoning_effort, 'low');
+      assert.equal(body.generation_config.max_output_tokens, 2048);
+      assert.equal(body.store, false);
+      assert.equal(body.generation_config.thinking_level, 'low');
       assert.equal(body.max_completion_tokens, undefined);
       assert.equal(body.model, 'gemini-3.8-flash');
-      return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","message":"Gemini is configured."}'}}]})};
+      return {ok:true,json:async()=>({status:'completed',steps:[{type:'thought',content:[{type:'text',text:'not output'}]},{type:'model_output',content:[{type:'text',text:'{"kind":"reply","message":"Gemini is configured."}'}]}]})};
     };
     assert.equal((await service.complete({history:[],message:'Review',context:{scope:{task:'review'}}})).kind,'reply');
     const input = {history:[],message:'Review',context:{scope:{task:'review'}}};
@@ -62,9 +67,14 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       await assert.rejects(service.complete(input), e=>{assert.match(e.message,expected);assert(!e.message.includes('secret-never-expose'));assert.equal(e.status,status===429?429:502);return true;});
     }
     for(const [task,budget] of [['ask',1024],['review',2048],['edit',8192],['create',8192]]) {
-      global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.max_tokens,budget);return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","message":"A provider reply.","local":true}'}}]})};};
+      global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.generation_config.max_output_tokens,budget);return {ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"kind":"reply","message":"A provider reply.","local":true}'}]}]})};};
       assert.equal((await service.complete({history:[],message:'Please help',context:{scope:{task}}})).local,undefined);
     }
+    global.fetch=async()=>({ok:true,json:async()=>({status:'incomplete',steps:[]})});
+    await assert.rejects(service.complete(input),/did not complete/);
+    let retries=0;
+    global.fetch=async()=>++retries===1?{ok:false,status:503,json:async()=>[{error:{status:'UNAVAILABLE'}}]}:{ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"kind":"reply","message":"Recovered."}'}]}]})};
+    assert.equal((await service.complete(input)).message,'Recovered.');assert.equal(retries,2);
     process.env.GEMINI_MODEL = 'enabled-gemini-fixture';
     assert.equal(service.config().model,'enabled-gemini-fixture');
     process.env.WEBWORKS_AI_API_KEY = 'explicit-test-key';

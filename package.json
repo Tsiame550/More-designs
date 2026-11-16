@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "ai:check": "node scripts/check-webworks-ai.js",
     "test:webworks-assistant-plan": "node scripts/test-webworks-assistant.js",
     "test:webworks-assistant": "node scripts/test-webworks-assistant.js && WEBWORKS_ASSISTANT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:settings-reliability": "node scripts/test-settings-reliability.js",
