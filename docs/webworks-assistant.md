@@ -23,8 +23,12 @@ For an existing Neon AI Gateway, set its bare branch host in `NEON_AI_GATEWAY_BA
 
 Alternatively, set `WEBWORKS_AI_API_KEY`, `WEBWORKS_AI_BASE_URL` (defaults to `https://api.openai.com/v1`) and `WEBWORKS_AI_MODEL` for an OpenAI-compatible provider supporting JSON output. Restart the backend after configuration. The UI reports Not connected when the server lacks credentials/model configuration; it does not invent an operational status. Connected means configured, not a provider health guarantee.
 
-The gateway is preferred when both configurations are present. There is no fallback provider or hardcoded model ID. The model receives the bounded conversation, request scope, dimensions, and at most 180 native layers. No document content is sent for local greeting replies.
+The gateway is preferred when both configurations are present. Providers are selected once from configuration; failed requests never fall back to a different provider. The model receives the bounded conversation, request scope, dimensions, and at most 180 native layers. No document content is sent for local greeting replies.
 
 ## Verification
 
 `npm run test:webworks-assistant` runs pure proposal/provider tests and a browser flow against controlled responses: scope and lock enforcement, greeting routing, preview/apply/undo, discard, review, stale previews, unavailable connection, cancellation, conversation restoration and desktop/phone layout. These validate execution and UI behavior; they do not assess live-model design quality.
+
+## Direct Gemini connection
+
+Set `GEMINI_API_KEY` in the backend `.env` and restart the server. `GEMINI_MODEL` is optional and defaults to `gemini-2.5-flash`; set it to an enabled Gemini model ID when needed. Requests use Google’s OpenAI-compatible endpoint with JSON output and `max_tokens`. Neon configuration takes precedence, followed by an explicit `WEBWORKS_AI_API_KEY`, then Gemini. The default OpenAI base URL in `.env.example` does not redirect Gemini credentials to OpenAI. Keys remain server-side and are never returned by the status endpoint.

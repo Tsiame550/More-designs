@@ -27,11 +27,29 @@ assert.throws(() => plans.prepare(composition, original, scope, 'test'), /Whole 
 assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stringify(original))));
 (async () => {
   const service = require('../src/lib/webworksAssistant');
-  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN'];
+  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'GEMINI_API_KEY', 'GEMINI_MODEL'];
   const saved = Object.fromEntries(keys.map(k => [k, process.env[k]])); const fetchBefore = global.fetch;
   try {
     keys.forEach(k => delete process.env[k]);
     await assert.rejects(service.complete({}), /not connected/);
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+    process.env.WEBWORKS_AI_BASE_URL = 'https://api.openai.com/v1';
+    assert.equal(service.config().model, 'gemini-2.5-flash');
+    global.fetch = async (url, opts) => {
+      assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+      assert.equal(opts.headers.Authorization, 'Bearer gemini-test-key');
+      const body = JSON.parse(opts.body);
+      assert.equal(body.max_tokens, 8192);
+      assert.equal(body.max_completion_tokens, undefined);
+      assert.equal(body.model, 'gemini-2.5-flash');
+      return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","message":"Gemini is configured."}'}}]})};
+    };
+    assert.equal((await service.complete({history:[],message:'Review',context:{scope:{task:'review'}}})).kind,'reply');
+    process.env.GEMINI_MODEL = 'enabled-gemini-fixture';
+    assert.equal(service.config().model,'enabled-gemini-fixture');
+    process.env.WEBWORKS_AI_API_KEY = 'explicit-test-key';
+    assert.equal(service.config().gemini,false,'explicit provider settings retain precedence');
+    delete process.env.WEBWORKS_AI_API_KEY;
     process.env.NEON_AI_GATEWAY_BASE_URL = 'https://branch-api.ai.test'; process.env.NEON_AI_GATEWAY_TOKEN = 'fixture'; process.env.WEBWORKS_AI_MODEL = 'enabled-fixture';
     global.fetch = async (url, opts) => { assert.equal(url, 'https://branch-api.ai.test/v1/chat/completions'); const body = JSON.parse(opts.body); assert.equal(body.messages[0].role, 'system'); assert.equal(body.model, 'enabled-fixture'); return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"kind":"reply","message":"Consider more space around the heading."}' } }] }) }; };
     assert.equal((await service.complete({ history: [], message: 'Review', context: { scope: { task: 'review' } } })).kind, 'reply');
