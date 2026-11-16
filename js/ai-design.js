@@ -4507,27 +4507,9 @@ const AIDesign = (/** Initialize the ai design module in its private scope. */ f
     return 'http://localhost:3001';
   }
 
-  let quotaOutUntil = 0;
-
-  /** Compute quota error. Returns err. */
-  function quotaError() {
-    const err = new Error('Cloudflare’s free daily AI allowance is used up. It resets at 00:00 UTC, or upgrade to Workers Paid.');
-    err.status = 429;
-    err.code = 'AI_QUOTA';
-    return err;
-  }
-
-  /** Compute note quota. */
-  function noteQuota(code) {
-    if (code !== 'AI_QUOTA') return;
-    const reset = new Date();
-    reset.setUTCHours(24, 0, 0, 0);
-    quotaOutUntil = reset.getTime();
-  }
-
   /** Compute ai reason. */
   function aiReason(err) {
-    if (err && err.code === 'AI_QUOTA') return 'Cloudflare’s free daily AI allowance is used up (it resets at 00:00 UTC)';
+    if (err && err.code === 'AI_QUOTA') return String(err.message || 'the AI provider quota was reached');
     if (err && err.status === 429) return 'the hourly AI limit was reached';
     if (err && err.status) return 'the AI service returned an error (' + String(err.message || err.status).slice(0, 120) + ')';
     if (err && /fetch|network|abort/i.test(err.message || '')) return 'the AI service could not be reached';
@@ -4537,7 +4519,6 @@ const AIDesign = (/** Initialize the ai design module in its private scope. */ f
   /** Compute ask. Performs a network request and writes the HTTP response. */
   async function ask(system, user, opts) {
     opts = opts || {};
-    if (Date.now() < quotaOutUntil) throw quotaError();
     const headers = { 'Content-Type': 'application/json' };
     try {
       const token = localStorage.getItem('more_api_token');
@@ -4558,7 +4539,6 @@ const AIDesign = (/** Initialize the ai design module in its private scope. */ f
     });
     const data = await res.json().catch(/** Handle a rejected ask operation. */ function () { return {}; });
     if (!res.ok) {
-      noteQuota(data.code);
       const err = new Error(data.error || ('AI API error ' + res.status));
       err.status = res.status;
       err.code = data.code;
@@ -4663,7 +4643,6 @@ const AIDesign = (/** Initialize the ai design module in its private scope. */ f
 
   /** Compute ask image. Returns the result of fitImage. Performs a network request and writes the HTTP response. */
   async function askImage(prompt, width, height, ms) {
-    if (Date.now() < quotaOutUntil) throw quotaError();
     const headers = { 'Content-Type': 'application/json' };
     try {
       const token = localStorage.getItem('more_api_token');
@@ -4681,7 +4660,6 @@ const AIDesign = (/** Initialize the ai design module in its private scope. */ f
       });
       const data = await res.json().catch(/** Handle a rejected ask image operation. */ function () { return {}; });
       if (!res.ok || !data.image) {
-        noteQuota(data.code);
         const err = new Error(data.error || ('Image error ' + res.status));
         err.status = res.status;
         err.code = data.code;
