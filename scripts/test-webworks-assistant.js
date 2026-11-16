@@ -1,0 +1,44 @@
+'use strict';
+const assert = require('node:assert/strict');
+const plans = require('../js/webworks-assistant-plan');
+const original = { page: 'home', width: 1440, height: 900, html: null, breakpoint: 'desktop', order: ['title', 'frame'], elements: { title: { id: 'title', type: 'text', text: 'Original', width: 400, height: 100, x: 80, y: 80 }, frame: { id: 'frame', type: 'frame', locked: true, children: [{ id: 'child', type: 'text', text: 'Locked child' }] } } };
+const scope = { task: 'edit', ids: ['title'], replace: false };
+const edit = (id, props) => ({ kind: 'proposal', operation: 'edit', updates: [{ id, props }] });
+const prepared = plans.prepare(edit('title', { text: 'Proposed', fontSize: 56 }), original, scope, 'test');
+assert.equal(original.elements.title.text, 'Original', 'preview cannot mutate its source');
+assert.equal(prepared.draft.elements.title.text, 'Proposed');
+assert.equal(prepared.changes.length, 1);
+assert.throws(() => plans.prepare(edit('child', { text: 'Changed' }), original, { ...scope, ids: [] }, 'test'), /locked/);
+assert.throws(() => plans.prepare(edit('frame', { x: 10 }), original, scope, 'test'), /outside/);
+assert.throws(() => plans.prepare(edit('title', { onclick: 'alert(1)' }), original, scope, 'test'), /unsupported/);
+assert.throws(() => plans.prepare(edit('title', { fontSize: Infinity }), original, scope, 'test'), /range/);
+assert.throws(() => plans.prepare(edit('title', { fill: 'url(https://example.com)' }), original, scope, 'test'), /color/);
+assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), original, { ...scope, task: 'review' }, 'test'), /read-only/);
+assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), { ...original, html: '<h1>Imported</h1>' }, scope, 'test'), /imported HTML/);
+assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), { ...original, breakpoint: 'mobile' }, scope, 'test'), /Desktop/);
+const composition = { kind: 'proposal', operation: 'insert', elements: [{ type: 'frame', props: { x: 0, y: 900, width: 1440, height: 400, label: 'New section' }, children: [{ type: 'text', props: { x: 40, y: 40, width: 500, height: 100, text: 'A new idea' } }] }], height: 1300 };
+const created = plans.prepare(composition, original, { task: 'create', ids: [], replace: false }, 'new');
+assert.equal(created.draft.elements.title.text, 'Original');
+assert.equal(created.draft.elements['new-1'].children[0].text, 'A new idea');
+assert.equal(created.draft.height, 1300);
+assert.throws(() => plans.prepare({ ...composition, operation: 'replace' }, original, { task: 'create', ids: [], replace: false }, 'test'), /explicit permission/);
+assert.throws(() => plans.prepare({ ...composition, operation: 'replace' }, original, { task: 'create', ids: [], replace: true }, 'test'), /locked/);
+assert.throws(() => plans.prepare(composition, original, scope, 'test'), /Whole page/);
+assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stringify(original))));
+(async () => {
+  const service = require('../src/lib/webworksAssistant');
+  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]])); const fetchBefore = global.fetch;
+  try {
+    keys.forEach(k => delete process.env[k]);
+    await assert.rejects(service.complete({}), /not connected/);
+    process.env.NEON_AI_GATEWAY_BASE_URL = 'https://branch-api.ai.test'; process.env.NEON_AI_GATEWAY_TOKEN = 'fixture'; process.env.WEBWORKS_AI_MODEL = 'enabled-fixture';
+    global.fetch = async (url, opts) => { assert.equal(url, 'https://branch-api.ai.test/v1/chat/completions'); const body = JSON.parse(opts.body); assert.equal(body.messages[0].role, 'system'); assert.equal(body.model, 'enabled-fixture'); return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"kind":"reply","message":"Consider more space around the heading."}' } }] }) }; };
+    assert.equal((await service.complete({ history: [], message: 'Review', context: { scope: { task: 'review' } } })).kind, 'reply');
+    global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'length', message: { content: '{"kind":' } }] }) });
+    await assert.rejects(service.complete({ history: [], context: { scope: {} } }), /incomplete/);
+    global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"kind":"proposal","message":"Change"}' } }] }) });
+    await assert.rejects(service.complete({ history: [], context: { scope: { task: 'review' } } }), /read-only/);
+  } finally { global.fetch = fetchBefore; keys.forEach(k => saved[k] == null ? delete process.env[k] : process.env[k] = saved[k]); }
+  console.log('Webworks AI: immutable preview, scope/lock/read-only guards, native creation, explicit replacement, provider connection and incomplete-output checks passed');
+})().catch(e => { console.error(e); process.exitCode = 1; });

@@ -54,6 +54,7 @@ const adminContentRoutes = require('./src/routes/adminContent');
 const adminDeployRoutes = require('./src/routes/adminDeploy');
 const adminSecurityRoutes = require('./src/routes/adminSecurity');
 const researchRoutes = require('./src/routes/research');
+const webworksAssistantRoutes = require('./src/routes/webworks-assistant');
   const formsRoutes = require('./src/routes/forms');
 const supportRoutes = require('./src/routes/support');
 const readlyReaderRoutes = require('./src/routes/readly-reader');
@@ -495,6 +496,7 @@ async function start() {
   app.use('/flow/slack', flowSlackRoutes);
   app.use('/flow', flowRoutes);
   app.use('/research', researchRoutes);
+  app.use('/webworks/assistant', webworksAssistantRoutes);
   app.use('/forms', formsRoutes.publicRouter);
   app.use('/files/:id/form-responses', formsRoutes.fileRouter);
   app.use('/analytics', trackRouter);
@@ -600,6 +602,7 @@ async function start() {
       || req.path.startsWith('/library')
       || req.path.startsWith('/templates')
       || req.path.startsWith('/research')
+      || req.path.startsWith('/webworks/assistant')
       || req.path.startsWith('/assets')
       || req.path.startsWith('/media')
       || req.path.startsWith('/comments')
@@ -632,6 +635,7 @@ async function start() {
       || req.path.startsWith('/library')
       || req.path.startsWith('/templates')
       || req.path.startsWith('/research')
+      || req.path.startsWith('/webworks/assistant')
       || req.path.startsWith('/assets')
       || req.path.startsWith('/media')
       || req.path.startsWith('/comments')

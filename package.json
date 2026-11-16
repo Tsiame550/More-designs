@@ -4,6 +4,8 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "test:webworks-assistant-plan": "node scripts/test-webworks-assistant.js",
+    "test:webworks-assistant": "node scripts/test-webworks-assistant.js && WEBWORKS_ASSISTANT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:settings-reliability": "node scripts/test-settings-reliability.js",
     "test:author": "node scripts/test-writer-author.js",
     "test:imports": "node scripts/test-writer-import.js",
@@ -103,7 +105,7 @@
     "test:image-autosave": "node scripts/test-image-autosave.js",
     "test:community": "node scripts/test-community.js",
     "test:media": "node scripts/test-media-library.js",
-    "test:ci": "npm run test:geometry && npm run test:scripts && npm run test:billing && npm run test:schema && npm run test:api-contract && npm run test:marketing && npm run test:template-nav && npm run test:features && npm run test:auto-responsive && npm run test:canvas && npm run test:canvas-zoom && npm run test:spine && npm run test:codebridge && npm run test:writer && npm run test:brand-kits && npm run test:studio && npm run test:studio-chrome && npm run test:canvas-topbar && npm run test:history-perf && npm run test:sel-chrome && npm run test:image-autosave && npm run test:community && npm run test:media && npm run test:e2e",
+    "test:ci": "npm run test:geometry && npm run test:scripts && npm run test:webworks-assistant-plan && npm run test:billing && npm run test:schema && npm run test:api-contract && npm run test:marketing && npm run test:template-nav && npm run test:features && npm run test:auto-responsive && npm run test:canvas && npm run test:canvas-zoom && npm run test:spine && npm run test:codebridge && npm run test:writer && npm run test:brand-kits && npm run test:studio && npm run test:studio-chrome && npm run test:canvas-topbar && npm run test:history-perf && npm run test:sel-chrome && npm run test:image-autosave && npm run test:community && npm run test:media && npm run test:e2e",
     "test:ci:full": "npm run test:ci && npm run test:e2e:install && node scripts/test-boolean-e2e.js --required",
     "test:studio-text-materials": "node scripts/test-studio-text-materials.js",
     "test:studio-compositing": "node scripts/test-studio-compositing.js",

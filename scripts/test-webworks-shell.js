@@ -6,11 +6,25 @@ const http = require('node:http');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
 const formSubmissions=[];
+const assistantRequests=[];
 let formStatus=200;
 const server = http.createServer(/** Complete http.createServer; run URL and res.setHeader. Accesses filesystem data and writes the HTTP response. */ async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
+  if(url.pathname==='/webworks/assistant/status'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({connected:true}));return;}
+  if(url.pathname==='/webworks/assistant/messages'){
+    let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
+    res.setHeader('Content-Type','application/json');
+    if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
+    const reply=request.context.scope.task==='create'
+      ?{kind:'proposal',title:'A new section',message:'A new native section, preserving the existing page.',operation:'insert',height:1400,elements:[{type:'frame',props:{label:'New section',x:0,y:900,width:1440,height:400,fill:'#f4f0fa'},children:[{type:'text',props:{label:'Section heading',text:'An intentional new section',x:64,y:64,width:800,height:100,fontSize:56,textColor:'#24202e'}}]}]}
+      :request.context.scope.task==='review'||request.context.scope.task==='ask'
+      ?{kind:'reply',message:'Give the heading more breathing room, strengthen its hierarchy, and align the call to action.'}
+      :{kind:'proposal',title:'A clearer first impression',message:'I propose a stronger heading with more confident typography.',operation:'edit',updates:[{id:request.context.scope.ids[0]||request.context.elements[0].id,props:{text:'A thoughtful new direction.',fontSize:56}}]};
+    if(request.message==='slow'){setTimeout(()=>res.end(JSON.stringify(reply)),2000);return;}
+    res.end(JSON.stringify(reply));return;
+  }
   if(url.pathname==='/form-submit-test'){let body='';for await(const chunk of req)body+=chunk;formSubmissions.push(body);res.statusCode=formStatus;res.end('{}');return;}
   if(url.pathname==='/media/items'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{name:'Library subject',src:'/scripts/fixtures/studio-subject-astronaut.png',meta:{license:'cc0',creator:'Test artist'}}]}));return;}
   if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{}}));return;}
@@ -39,6 +53,75 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(await page.locator('[data-rail-tab=ai], #btn-ai-enhance, #ai-assistant-panel').count(), 0, 'retired AI controls are absent');
     assert.equal(await page.evaluate(() => typeof globalThis.AI), 'undefined', 'retired AI module is not loaded');
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_ASSISTANT_ONLY) {
+      const panel=page.locator('#webworks-assistant');
+      await page.locator('.wa-header-trigger').click();await panel.waitFor();
+      assert.equal(await page.locator('#panel-right').isVisible(),false);
+      const canvas=await page.locator('#canvas-wrapper').boundingBox(),dock=await panel.boundingBox();
+      assert.ok(canvas.x+canvas.width<=dock.x+1,'assistant is docked beside the canvas');
+      assert.ok(dock.width>=360&&dock.width<=460);
+      await page.evaluate(()=>State.selectElement(null));
+      await page.screenshot({path:'/workspace/work/webworks-ai-desktop.png'});
+      const prompt=panel.locator('#wa-prompt'),send=panel.locator('[data-send]');
+      async function message(text){await prompt.fill(text);await send.click();await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);}
+      await message('hi');assert.equal(assistantRequests.length,0);assert.match(await panel.textContent(),/What would you like to make/);
+      await page.evaluate(id=>State.selectElement(id),id);
+      await panel.locator('#wa-scope-select').selectOption('selection');
+      const original=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      await message('Make this heading stronger');
+      await panel.locator('.wa-proposal').waitFor();
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original,'preview preserves live canvas');
+      assert.equal(await page.locator('.wa-preview').count(),1);
+      await page.screenshot({path:'/workspace/work/webworks-ai-preview.png'});
+      await panel.getByRole('button',{name:'Apply changes',exact:true}).click();
+      assert.equal(await page.evaluate(id=>State.getElement(id).text,id),'A thoughtful new direction.');
+      await page.locator('#btn-undo').click();
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original,'one Undo restores the entire proposal');
+      await message('Try another heading');
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original);
+      await panel.locator('#wa-task').selectOption('review');await message('Review this section');
+      assert.equal(assistantRequests.at(-1).context.scope.task,'review');
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original);
+      await panel.locator('#wa-task').selectOption('edit');await message('Try a new heading');
+      await page.evaluate(id=>{State.updateElement(id,{text:'My manual edit'});Canvas.renderAll();},id);
+      assert.ok(await panel.getByRole('button',{name:'Apply changes',exact:true}).isDisabled(),'stale preview cannot overwrite manual edits');
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      const beforeCreation=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      await panel.locator('#wa-task').selectOption('create');await panel.locator('#wa-scope-select').selectOption('page');
+      await message('Create an editable section');
+      assert.equal(assistantRequests.at(-1).context.scope.replace,false);
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeCreation);
+      await panel.getByRole('button',{name:'Apply changes',exact:true}).click();
+      assert.equal(await page.evaluate(()=>State.get('frameHeight')),1400);
+      assert.ok(await page.evaluate(()=>CodeGen.generatePage('html').includes('An intentional new section')),'created native content exports');
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeCreation);
+      await panel.locator('#wa-task').selectOption('edit');
+      await message('fail');assert.match(await panel.textContent(),/not connected/);
+      await panel.getByRole('button',{name:'Edit and try again'}).last().click();assert.equal(await prompt.inputValue(),'fail');
+      await prompt.fill('slow');await send.click();await panel.locator('[data-stop]').click();
+      await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);
+      assert.match(await panel.textContent(),/Request stopped/);
+      await page.reload();await page.waitForFunction(()=>typeof WebworksAssistant!=='undefined');
+      await page.locator('.wa-header-trigger').click();assert.match(await panel.textContent(),/Make this heading stronger/,'conversation survives reload');
+      for(const width of [1100,800,390]){
+        await page.setViewportSize({width,height:900});
+        const fits=await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1);assert.ok(fits,'panel fits at '+width);
+        if(width<=800)assert.equal(await page.locator('#canvas-wrapper').isVisible(),false);
+        else assert.equal(await page.locator('#canvas-wrapper').isVisible(),true);
+      }
+      await page.screenshot({path:'/workspace/work/webworks-ai-mobile.png'});
+      await page.evaluate(()=>{const el=State.addElement({type:'text',text:'Mobile test',label:'Mobile heading',x:40,y:40,width:400,height:100});State.selectElement(el.id);Canvas.renderAll();});
+      await panel.locator('#wa-task').selectOption('edit');await panel.locator('#wa-scope-select').selectOption('selection');
+      await message('Refine the selected heading');
+      await page.locator('.wa-preview').waitFor();assert.equal(await panel.isVisible(),false,'phone preview has its own canvas view');
+      await page.getByRole('button',{name:'Back to chat',exact:true}).click();assert.equal(await panel.isVisible(),true);
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      await panel.getByRole('button',{name:'Close AI panel'}).click();assert.equal(await panel.isVisible(),false);
+      await page.setViewportSize({width:1440,height:1000});assert.equal(await page.locator('#canvas-wrapper').isVisible(),true);
+      assert.deepEqual(errors,[]);
+      console.log('Webworks AI browser: docked layout, greeting routing, immutable preview, apply/undo, discard, review, stale guards, honest errors, stop, persistence and responsive layouts passed');return;
+    }
     if (process.env.WEBWORKS_RELIABILITY_ONLY) {
       const fixture = await page.evaluate(function createPageFixture() {
         const original = State.getActivePageId();

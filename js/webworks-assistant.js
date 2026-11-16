@@ -1,0 +1,222 @@
+/* Webworks' docked design partner. Replies and previews never mutate the canvas. */
+(function (global) {
+  'use strict';
+  let panel, form, input, thread, welcome, scopeSelect, taskSelect, replaceCheck, connection;
+  let pending = null, controller = null, messages = [], identityKey = '', open = false, applying = false, connected = null;
+  let previewOverlay, previewResize;
+  const $ = selector => panel.querySelector(selector);
+  const icons = {
+    sparkles: '<path d="m12 3 2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1Z"/><path d="m20 2 .7 2.3L23 5l-2.3.7L20 8l-.7-2.3L17 5l2.3-.7Z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="m6 6 12 12M6 18 18 6"/>',
+    arrow: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+    layout: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+    scan: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+    review: '<path d="m9 11 2 2 4-4"/><circle cx="12" cy="11" r="8"/><path d="m17 17 4 4"/>',
+    chat: '<path d="M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0Z"/><path d="M7 9h9M7 13h6"/>',
+    chevron: '<path d="m9 5 7 7-7 7"/>', check: '<path d="m5 12 4 4L19 6"/>',
+    eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  };
+  function icon(name) { return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>'; }
+  function node(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function button(text, cls, action) { const b = node('button', cls, text); b.type = 'button'; if (action) b.addEventListener('click', action); return b; }
+  function base() { return typeof moreApiBase === 'function' ? moreApiBase() : global._more_API_BASE || location.origin; }
+  function headers() { const h = { 'Content-Type': 'application/json' }; try { const token = localStorage.getItem('more_api_token'); if (token) h.Authorization = 'Bearer ' + token; } catch (_) {} return h; }
+  function identity() {
+    let token = ''; try { token = localStorage.getItem('more_api_token') || ''; } catch (_) {}
+    let hash = 2166136261; for (let i = 0; i < token.length; i++) hash = Math.imul(hash ^ token.charCodeAt(i), 16777619);
+    return 'webworks:assistant:v1:' + (hash >>> 0) + ':' + (new URLSearchParams(location.hash.slice(1)).get('file') || 'local');
+  }
+  function save() { try { sessionStorage.setItem(identityKey, JSON.stringify(messages.slice(-40))); } catch (_) {} }
+  function syncIdentity() {
+    const key = identity(); if (identityKey === key) return;
+    controller?.abort(); hidePreview(); pending = null; identityKey = key; messages = [];
+    try { const rows = JSON.parse(sessionStorage.getItem(key) || '[]'); if (Array.isArray(rows)) messages = rows.filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.text === 'string').slice(-40); } catch (_) {}
+    if (thread) { thread.replaceChildren(); messages.forEach(m => renderMessage(m.role, m.text + (m.preview ? '\n\nThis preview expired after reopening. Ask for a fresh preview.' : ''))); welcome.hidden = !!messages.length; }
+  }
+  function snapshot() {
+    return JSON.parse(JSON.stringify({ page: State.getActivePageId(), elements: State.peekElements(), order: State.getLayerOrder(), width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, html: State.get('rawPageHtml') || null, links: State.getProtoLinks(), breakpoint: State.get('activeBreakpointId') || 'desktop' }));
+  }
+  function scope() { return { task: taskSelect.value, ids: scopeSelect.value === 'selection' ? State.getSelectedIds().slice() : [], replace: replaceCheck.checked && scopeSelect.value === 'page' && taskSelect.value === 'create' }; }
+  function context(snap, currentScope) {
+    let count = 0;
+    const slim = el => {
+      if (++count > 180) return null;
+      const out = {};
+      for (const key of ['id', 'type', 'label', 'text', 'x', 'y', 'width', 'height', 'fill', 'textColor', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textAlign', 'borderRadius', 'borderColor', 'borderWidth', 'opacity', 'locked', 'mainId', '_isMain']) if (el[key] != null) out[key] = typeof el[key] === 'string' ? el[key].slice(0, 3000) : el[key];
+      if (el.children) out.children = el.children.map(slim).filter(Boolean); return out;
+    };
+    return { page: { id: snap.page, name: State.getActivePage()?.name || 'Page', width: snap.width, height: snap.height, importedHtml: !!snap.html, breakpoint: snap.breakpoint }, scope: currentScope, elements: snap.order.map(id => snap.elements[id]).filter(Boolean).map(slim).filter(Boolean), truncated: count > 180 };
+  }
+  function refreshScope() {
+    if (!panel) return;
+    syncIdentity();
+    const ids = State.getSelectedIds(), current = scopeSelect.value;
+    const selected = ids.map(id => State.getElement(id)).filter(Boolean);
+    const option = scopeSelect.querySelector('[value="selection"]');
+    option.disabled = !ids.length; option.textContent = ids.length === 1 ? selected[0]?.label || 'Selected element' : ids.length + ' selected elements';
+    if (!ids.length) scopeSelect.value = 'page'; else if (scopeSelect.dataset.auto !== 'false' && current !== 'selection') scopeSelect.value = 'selection';
+    $('[data-scope-page]').textContent = (State.getActivePage()?.name || 'Page') + ' · ' + (State.get('activeBreakpointId') || 'desktop').replace(/^./, c => c.toUpperCase());
+    $('[data-replace-row]').hidden = taskSelect.value !== 'create' || scopeSelect.value !== 'page' || !Object.keys(State.peekElements()).length;
+    if ($('[data-replace-row]').hidden) replaceCheck.checked = false;
+    if (pending && !applying && (WebworksAssistantPlan.fingerprint(snapshot()) !== pending.fingerprint || JSON.stringify(scope()) !== JSON.stringify(pending.scope))) {
+      pending.stale = true; pending.apply.disabled = true; pending.view.disabled = true;
+      pending.note.textContent = 'The canvas or scope changed. Request a fresh preview before applying.';
+      hidePreview();
+    }
+  }
+  function scroll() { const scroller = $('[data-scroll]'); scroller.scrollTop = scroller.scrollHeight; }
+  function renderMessage(role, text) {
+    const row = node('article', 'wa-message wa-message--' + role);
+    if (role === 'assistant') { const label = node('div', 'wa-message-author'); label.innerHTML = icon('sparkles'); label.append(node('span', '', 'Webworks AI')); row.append(label); }
+    const copy = node('div', 'wa-message-copy', text); row.append(copy); thread.append(row); welcome.hidden = true; return row;
+  }
+  function remember(role, text) { messages.push({ role, text }); messages = messages.slice(-40); save(); return renderMessage(role, text); }
+  function dismissProposal(message) {
+    if (!pending) return; hidePreview();
+    pending.card.replaceChildren(node('div', 'wa-proposal-receipt', message));
+    if (messages.at(-1)?.preview) { messages.at(-1).preview = false; save(); }
+    pending = null; updateSend();
+  }
+  function hidePreview() { document.body.classList.remove('wa-mobile-preview'); previewResize?.disconnect(); previewResize = null; previewOverlay?.remove(); previewOverlay = null; }
+  function showPreview() {
+    if (!pending || pending.stale) return;
+    hidePreview();
+    if (matchMedia('(max-width:800px)').matches) document.body.classList.add('wa-mobile-preview');
+    const overlay = node('section', 'wa-preview'); overlay.setAttribute('aria-label', 'Design preview');
+    const toolbar = node('header', 'wa-preview-toolbar');
+    const info = node('div'); info.append(node('strong', '', 'Design preview'), node('span', '', 'Not applied to your canvas'));
+    const controls = node('div', 'wa-preview-switch');
+    const before = button('Current', '', () => draw(false)), after = button('Proposed', '', () => draw(true));
+    const close = button(matchMedia('(max-width:800px)').matches ? 'Back to chat' : 'Close preview', 'wa-link', hidePreview); controls.append(before, after, close); toolbar.append(info, controls);
+    const stage = node('div', 'wa-preview-stage'); overlay.append(toolbar, stage); document.getElementById('canvas-wrapper').append(overlay); previewOverlay = overlay;
+    let showAfter = true;
+    function draw(proposed) {
+      showAfter = proposed; stage.replaceChildren(); before.setAttribute('aria-pressed', String(!proposed)); after.setAttribute('aria-pressed', String(proposed));
+      if (!pending) return;
+      const snap = proposed ? pending.prepared.draft : pending.snap;
+      const scale = Math.min((stage.clientWidth - 48) / snap.width, Math.max(160, stage.clientHeight - 40) / Math.min(snap.height, 1600), 1);
+      const holder = node('div', 'wa-preview-holder'); holder.style.width = snap.width * scale + 'px'; holder.style.height = snap.height * scale + 'px';
+      const page = node('div', 'wa-preview-page'); Object.assign(page.style, { width: snap.width + 'px', height: snap.height + 'px', transform: 'scale(' + scale + ')' });
+      function paint(el, host) {
+        const d = node('div', 'wa-preview-layer');
+        Object.assign(d.style, { left: (el.x || 0) + 'px', top: (el.y || 0) + 'px', width: (el.width || 100) + 'px', height: (el.height || 40) + 'px', opacity: el.opacity == null ? 1 : el.opacity / 100, transform: 'rotate(' + (el.rotation || 0) + 'deg)', borderRadius: (el.type === 'ellipse' ? '50%' : (el.borderRadius || 0) + 'px'), backgroundColor: el.type === 'text' ? 'transparent' : el.fill || 'transparent', borderStyle: 'solid', borderWidth: (el.borderWidth || 0) + 'px', borderColor: el.borderColor || 'transparent', color: el.textColor || (el.type === 'text' ? el.fill : '#252330'), fontFamily: el.fontFamily || 'Inter, system-ui', fontSize: (el.fontSize || 16) + 'px', fontWeight: el.fontWeight || 400, lineHeight: el.lineHeight || 1.4, letterSpacing: (el.letterSpacing || 0) + 'px', textAlign: el.textAlign || 'left', overflow: el.clipContent ? 'hidden' : 'visible' });
+        if (el.text) d.append(document.createTextNode(el.text));
+        if (el.type === 'image' && /^(https?:|data:image\/)/i.test(el.src || el.imageSrc || '')) { const img = document.createElement('img'); img.src = el.src || el.imageSrc; img.alt = el.label || ''; Object.assign(img.style, { width: '100%', height: '100%', objectFit: 'cover' }); d.append(img); }
+        host.append(d); (el.children || []).forEach(child => paint(child, d));
+      }
+      snap.order.map(id => snap.elements[id]).filter(Boolean).forEach(el => paint(el, page)); holder.append(page); stage.append(holder);
+    }
+    previewResize = new ResizeObserver(() => draw(showAfter)); previewResize.observe(stage); requestAnimationFrame(() => draw(true));
+  }
+  function proposal(plan, snap, frozenScope, row) {
+    const prepared = WebworksAssistantPlan.prepare(plan, snap, frozenScope, 'wa-' + Date.now().toString(36));
+    const card = node('section', 'wa-proposal'); card.setAttribute('aria-label', 'Proposed changes');
+    const heading = node('div', 'wa-proposal-heading'); heading.append(node('span', 'wa-eyebrow', 'READY TO REVIEW'), node('span', 'wa-preview-tag', 'Preview'));
+    card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : 'A new direction'));
+    const list = node('ul', 'wa-change-list'); prepared.changes.slice(0, 6).forEach(change => { const li = node('li'); li.innerHTML = icon('check'); const text = node('span', '', change.label); const small = node('small', '', change.detail); text.append(small); li.append(text); list.append(li); });
+    const note = node('p', 'wa-proposal-note', prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
+    const actions = node('div', 'wa-proposal-actions');
+    const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
+    const apply = button('Apply changes', 'wa-primary', applyProposal), discard = button('Discard', 'wa-link', () => { dismissProposal('Preview discarded. Your design is unchanged.'); remember('assistant', 'Preview discarded.'); scroll(); });
+    actions.append(apply, discard); card.append(list, view, note, actions); row.append(card);
+    pending = { prepared, snap, fingerprint: WebworksAssistantPlan.fingerprint(snap), scope: frozenScope, card, apply, view, note, stale: false };
+    messages.at(-1).preview = true; save(); updateSend();
+    showPreview();
+  }
+  function applyProposal() {
+    if (!pending || pending.stale) return;
+    if (WebworksAssistantPlan.fingerprint(snapshot()) !== pending.fingerprint) { refreshScope(); return; }
+    // Revalidate against the current immutable snapshot immediately before the commit.
+    const draft = pending.prepared.draft;
+    applying = true;
+    State.pushHistory({ includeProtoLinks: true });
+    try {
+      State.runWithoutHistory(() => { State.set('elements', draft.elements); State.set('layerOrder', draft.order); State.set('frameHeight', draft.height); if (pending.prepared.operation === 'replace') { State.setProtoLinks(draft.links || []); State.selectElement(null); } State.markDirty(); });
+      Canvas.renderAll(); if (typeof Panel !== 'undefined') Panel.rebuildLayers();
+      dismissProposal('Applied · one step in your undo history');
+      remember('assistant', 'Changes applied. Use Undo in the editor to restore the previous design.');
+    } catch (_) { State.undo(); if (State.get('history')?.future) State.get('history').future.length = 0; dismissProposal('The edit could not be applied. Your previous design was restored.'); }
+    finally { applying = false; refreshScope(); scroll(); }
+  }
+  function busy(active) {
+    input.disabled = active; taskSelect.disabled = active; scopeSelect.disabled = active;
+    $('[data-new-chat]').disabled = active; $('[data-send]').hidden = active; $('[data-stop]').hidden = !active;
+    $('[data-working]').hidden = !active; $('[data-request-status]').textContent = active ? 'Thinking about your request…' : '';
+    updateSend();
+  }
+  function updateSend() { $('[data-send]').disabled = !input.value.trim() || !!controller || !!pending; }
+  async function send(text) {
+    if (controller || pending) return;
+    syncIdentity(); text = String(text || input.value).trim(); if (!text) return;
+    if (text.length > 6000) { input.setCustomValidity('Keep the request under 6,000 characters.'); input.reportValidity(); return; } input.setCustomValidity('');
+    const history = messages.slice(-14).map(m => ({ role: m.role, content: m.text.slice(0, 8000) }));
+    const snap = snapshot(), frozenScope = scope(), requestIdentity = identityKey;
+    remember('user', text); input.value = ''; input.style.height = ''; updateSend();
+    if (/^(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s.!?]*$/i.test(text)) { remember('assistant', 'Hi! What would you like to make or improve today?'); scroll(); return; }
+    controller = new AbortController(); const ownController = controller; let timedOut = false;
+    const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, 65000);
+    busy(true); scroll();
+    try {
+      const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context: context(snap, frozenScope) }) });
+      const plan = await response.json().catch(() => ({}));
+      if (ownController.signal.aborted || requestIdentity !== identity()) return;
+      if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
+      if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
+      const row = remember('assistant', plan.message);
+      if (plan.kind === 'proposal') {
+        if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap)) throw Error('Your canvas changed during the request. Ask for a fresh preview.');
+        proposal(plan, snap, frozenScope, row);
+      }
+    } catch (error) {
+      if (requestIdentity !== identity()) return;
+      const text = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
+      const row = renderMessage('assistant', text); row.classList.add('wa-message--error');
+      row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
+    } finally { clearTimeout(timeout); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }
+  }
+  async function newChat() {
+    if (controller) return;
+    if (messages.length && !(await MoreDialog.confirm('Start a new conversation? Your canvas stays as it is. Any unapplied preview will be discarded.'))) return;
+    dismissProposal('Preview discarded.'); messages = []; save(); thread.replaceChildren(); welcome.hidden = false; updateSend(); input.focus();
+  }
+  async function checkConnection() {
+    try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; }
+    catch (_) { connected = false; }
+    connection.textContent = connected ? 'Connected' : 'Not connected'; connection.classList.toggle('is-connected', connected);
+  }
+  function setOpen(value) {
+    open = !!value;
+    if (open && ['code', 'split'].includes(State.get('viewMode'))) Panel.setViewMode('design');
+    document.body.classList.toggle('wa-open', open); panel.hidden = !open;
+    document.querySelectorAll('[data-wa-toggle]').forEach(b => { b.setAttribute('aria-expanded', String(open)); b.classList.toggle('active', open); });
+    if (!open) hidePreview(); else { refreshScope(); checkConnection(); requestAnimationFrame(() => input.focus()); }
+    window.dispatchEvent(new Event('resize'));
+  }
+  function mount() {
+    if (!document.getElementById('app-body') || global.WebworksAssistant) return;
+    panel = node('aside', 'wa-panel'); panel.id = 'webworks-assistant'; panel.hidden = true; panel.setAttribute('aria-label', 'Webworks AI design partner');
+    panel.innerHTML = `<header class="wa-header"><div class="wa-brand-mark">${icon('sparkles')}</div><div class="wa-header-title"><h2>Webworks AI</h2><span data-connection class="wa-connection">Checking connection</span></div><div class="wa-header-actions"><button type="button" class="wa-icon-button" data-new-chat aria-label="New conversation" title="New conversation">${icon('plus')}</button><button type="button" class="wa-icon-button" data-close aria-label="Close AI panel" title="Close AI panel">${icon('close')}</button></div></header>
+      <div class="wa-scroll" data-scroll><section class="wa-welcome" data-welcome><span class="wa-welcome-orbit">${icon('sparkles')}</span><p class="wa-eyebrow">YOUR DESIGN PARTNER</p><h3>Good ideas.<br>Thoughtfully made.</h3><p class="wa-welcome-copy">A starting point, a sharper detail, or a completely new direction. Let’s make it yours.</p><div class="wa-starters"><button type="button" data-starter="create">${icon('layout')}<span><strong>Start with an idea</strong><small>Turn a brief into an editable design</small></span>${icon('chevron')}</button><button type="button" data-starter="edit">${icon('scan')}<span><strong>Refine your design</strong><small>Work on a detail or the whole page</small></span>${icon('chevron')}</button><button type="button" data-starter="review">${icon('review')}<span><strong>Get a fresh perspective</strong><small>Find opportunities before making changes</small></span>${icon('chevron')}</button></div></section><div class="wa-thread" data-thread role="log" aria-label="Design conversation" aria-live="polite" aria-relevant="additions"></div><div class="wa-working" data-working hidden><span class="wa-thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Thinking about your request</span></div></div>
+      <footer class="wa-footer"><div class="wa-scope"><span class="wa-scope-icon">${icon('scan')}</span><div><label for="wa-scope-select">Working on</label><select id="wa-scope-select" aria-label="Editing scope"><option value="selection" disabled>Selected elements</option><option value="page" selected>Whole page</option></select></div><span data-scope-page class="wa-scope-page"></span></div><form class="wa-composer"><label class="wa-sr" for="wa-prompt">Describe what you want to create or change</label><textarea id="wa-prompt" maxlength="6000" rows="3" placeholder="Describe what you’d like to make…"></textarea><div class="wa-composer-tools"><label class="wa-task-label" for="wa-task">${icon('sparkles')}<select id="wa-task" aria-label="Request type"><option value="edit">Design & edit</option><option value="create">Create a design</option><option value="review">Review only</option><option value="ask">Ask a question</option></select></label><button type="submit" class="wa-send" data-send disabled aria-label="Send message">${icon('arrow')}</button><button type="button" class="wa-send wa-stop" data-stop hidden aria-label="Stop request">${icon('stop')}</button></div></form><label class="wa-replace-row" data-replace-row hidden><input type="checkbox" data-replace> Allow replacing the current page</label><div class="wa-footer-note"><span>Preview first. You’re in control.</span><span>↵ Send · ⇧↵ New line</span></div><p class="wa-sr" data-request-status role="status"></p></footer>`;
+    document.getElementById('app-body').append(panel);
+    form = $('.wa-composer'); input = $('#wa-prompt'); thread = $('[data-thread]'); welcome = $('[data-welcome]'); scopeSelect = $('#wa-scope-select'); taskSelect = $('#wa-task'); replaceCheck = $('[data-replace]'); connection = $('[data-connection]');
+    const trigger = button('AI', 'rail-btn'); trigger.id = 'wa-rail-trigger'; trigger.dataset.waToggle = ''; trigger.setAttribute('aria-label', 'Open Webworks AI'); trigger.setAttribute('aria-expanded', 'false'); trigger.innerHTML = icon('sparkles') + '<span>AI</span>'; trigger.addEventListener('click', () => setOpen(!open)); document.querySelector('.rail-top').append(trigger);
+    const headerTrigger = button('Ask AI', 'wa-header-trigger'); headerTrigger.dataset.waToggle = ''; headerTrigger.setAttribute('aria-expanded', 'false'); headerTrigger.prepend(node('span', '')); headerTrigger.firstChild.innerHTML = icon('sparkles'); headerTrigger.addEventListener('click', () => setOpen(!open)); document.querySelector('.ww-header-actions')?.prepend(headerTrigger);
+    $('[data-close]').addEventListener('click', () => { setOpen(false); headerTrigger.focus(); }); $('[data-new-chat]').addEventListener('click', newChat); $('[data-stop]').addEventListener('click', () => controller?.abort());
+    form.addEventListener('submit', e => { e.preventDefault(); send(); });
+    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; updateSend(); });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); headerTrigger.focus(); } });
+    scopeSelect.addEventListener('change', () => { scopeSelect.dataset.auto = 'false'; refreshScope(); }); taskSelect.addEventListener('change', refreshScope); replaceCheck.addEventListener('change', refreshScope);
+    $('[data-starter="create"]').addEventListener('click', () => { taskSelect.value = 'create'; scopeSelect.value = 'page'; scopeSelect.dataset.auto = 'false'; refreshScope(); input.value = ''; input.placeholder = 'Tell me about your page: the audience, purpose, and feel…'; input.focus(); });
+    $('[data-starter="edit"]').addEventListener('click', () => { taskSelect.value = 'edit'; input.placeholder = 'What would you like to refine?'; input.focus(); });
+    $('[data-starter="review"]').addEventListener('click', () => { taskSelect.value = 'review'; refreshScope(); send('Review this design. Suggest three specific improvements to its hierarchy, spacing and typography. Do not change anything.'); });
+    for (const event of ['selectedElementId', 'elements', 'activePageId', 'activeBreakpointId', 'rawPageHtml', 'frameWidth', 'frameHeight']) State.on(event, refreshScope);
+    State.on('viewMode', () => { if (['code', 'split'].includes(State.get('viewMode'))) setOpen(false); });
+    window.addEventListener('hashchange', refreshScope);
+    syncIdentity(); refreshScope();
+    global.WebworksAssistant = { open: () => setOpen(true), close: () => setOpen(false) };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})(globalThis);
