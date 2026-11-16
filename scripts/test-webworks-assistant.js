@@ -48,6 +48,9 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       const body = JSON.parse(opts.body);
       assert.equal(body.generation_config.max_output_tokens, 2048);
       assert.equal(body.store, false);
+      assert.deepEqual(body.response_format.schema.required,['kind','message']);
+      assert.deepEqual(body.response_format.schema.properties.kind.enum,['reply']);
+      assert.equal(body.response_format.schema.additionalProperties,false);
       assert.equal(body.generation_config.thinking_level, 'low');
       assert.equal(body.max_completion_tokens, undefined);
       assert.equal(body.model, 'gemini-3.8-flash');
@@ -70,6 +73,21 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.generation_config.max_output_tokens,budget);return {ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"kind":"reply","message":"A provider reply.","local":true}'}]}]})};};
       assert.equal((await service.complete({history:[],message:'Please help',context:{scope:{task}}})).local,undefined);
     }
+    const nativeResponse = text => ({ok:true,json:async()=>({status:'completed',steps:[{type:'thought',content:[{type:'text',text:'Ignore thought content'}]},{type:'model_output',content:[{type:'text',text:text.slice(0,12)},{type:'text',text:text.slice(12)}]}]})});
+    const validEdit = JSON.stringify({kind:'proposal',message:'Update the selected text.',operation:'edit',updates:[{id:'title',props:{text:'login'}}]});
+    for(const output of [validEdit, '\uFEFF'+validEdit, '```json\n'+validEdit+'\n```']) {
+      global.fetch=async()=>nativeResponse(output);
+      const proposal=await service.complete({history:[],message:'Change text to login',context:{scope}});
+      assert.equal(plans.prepare(proposal,original,scope,'parsed').draft.elements.title.text,'login');
+      assert.equal(original.elements.title.text,'Original');
+    }
+    for(const output of [validEdit.slice(0,-2),'Here is the edit: '+validEdit,'```json\n'+validEdit+'\n``` trailing prose']) {
+      global.fetch=async()=>nativeResponse(output);
+      await assert.rejects(service.complete({history:[],message:'Change text to login',context:{scope}}),/invalid JSON/);
+    }
+    global.fetch=async()=>({ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'Intermediate output'}]},{type:'model_output',content:[{type:'text',text:validEdit}]}]})});
+    assert.equal((await service.complete({history:[],message:'Change text',context:{scope}})).kind,'proposal');
+    global.fetch=async()=>nativeResponse('');await assert.rejects(service.complete(input),/empty reply/);
     global.fetch=async()=>({ok:true,json:async()=>({status:'incomplete',steps:[]})});
     await assert.rejects(service.complete(input),/did not complete/);
     let retries=0;

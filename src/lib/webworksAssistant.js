@@ -33,6 +33,34 @@ function providerError(status, data, cfg) {
   else message = provider + ' is temporarily unavailable. Please try again shortly.';
   return Object.assign(new Error(message + ' (Provider HTTP ' + status + '.) Your design is unchanged.'), {status: status === 429 ? 429 : 502, providerStatus: status});
 }
+function responseSchema(task) {
+  const properties = {};
+  for (const key of ['x','y','width','height','fontSize','fontWeight','lineHeight','letterSpacing','borderRadius','borderWidth','opacity','rotation']) properties[key] = {type:'number'};
+  for (const key of ['label','text','fill','textColor','borderColor','fontFamily']) properties[key] = {type:'string'};
+  properties.textAlign = {type:'string',enum:['left','center','right']};
+  const props = {type:'object',properties,additionalProperties:false};
+  function element(depth) {
+    const fields = {type:{type:'string',enum:['frame','rect','text','ellipse']},props};
+    if (depth < 4) fields.children = {type:'array',items:element(depth+1)};
+    return {type:'object',properties:fields,required:['type','props'],additionalProperties:false};
+  }
+  return {type:'object',properties:{
+    kind:{type:'string',enum:['ask','review'].includes(task)?['reply']:['reply','proposal']},
+    message:{type:'string'},title:{type:'string'},operation:{type:'string',enum:['edit','insert','replace']},
+    updates:{type:'array',items:{type:'object',properties:{id:{type:'string'},props},required:['id','props'],additionalProperties:false}},
+    elements:{type:'array',items:element(0)},height:{type:'number'},
+  },required:['kind','message'],additionalProperties:false};
+}
+function parsePlan(text) {
+  if (typeof text !== 'string' || !text.trim()) throw publicError('The AI returned an empty reply. Please try again.');
+  let json = text.replace(/^\uFEFF/, '').trim();
+  // Accept only a single, complete JSON fence; never extract arbitrary prose
+  // or repair truncated JSON into an executable edit.
+  const fenced = json.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i);
+  if (fenced) json = fenced[1].trim();
+  try { return JSON.parse(json); }
+  catch (_) { throw publicError('The AI returned invalid JSON. Please try again; no design changes were made.'); }
+}
 async function complete(input, signal) {
   // Explicit social greetings have no design intent and need no provider call.
   if (/^(?:how are you(?: doing)?|how's it going|how is it going)[\s.!?]*$/i.test(String(input.message || '').trim())) {
@@ -47,7 +75,7 @@ async function complete(input, signal) {
     system_instruction: instructions,
     input: JSON.stringify({ history: input.history, request: input.message, context: input.context }),
     store: false,
-    response_format: { type: 'text', mime_type: 'application/json' },
+    response_format: { type: 'text', mime_type: 'application/json', schema: responseSchema(task) },
     generation_config: { max_output_tokens: outputBudget, thinking_level: 'low' },
   } : {
     model: cfg.model, response_format: { type: 'json_object' },
@@ -74,14 +102,14 @@ async function complete(input, signal) {
   if (cfg.gemini) {
     if (data.status !== 'completed') throw publicError('Google did not complete the design reply. Try a smaller section or a shorter request.');
     // Thought steps are never rendered or treated as output.
-    text = (data.steps || []).filter(step => step.type === 'model_output').flatMap(step => step.content || []).filter(part => part.type === 'text').map(part => part.text || '').join('');
+    const output = (data.steps || []).filter(step => step.type === 'model_output').at(-1);
+    text = (output?.content || []).filter(part => part.type === 'text').map(part => part.text || '').join('');
   } else {
     const choice = data.choices?.[0];
     if (!choice || choice.finish_reason === 'length') throw publicError('The design reply was incomplete. Try a smaller section or a shorter request.');
     text = choice.message?.content;
   }
-  let plan;
-  try { plan = JSON.parse(text); } catch (_) { throw publicError('The AI reply could not be read. Please try again.'); }
+  const plan = parsePlan(text);
   if (!plan || !['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string' || !plan.message.trim() || plan.message.length > 8000) throw publicError('The AI reply did not contain a usable response.');
   if (['ask', 'review'].includes(input.context.scope.task) && plan.kind !== 'reply') throw publicError('AI proposed an edit to a read-only request. No changes were made.');
   delete plan.local;
