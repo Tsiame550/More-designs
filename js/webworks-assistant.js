@@ -163,6 +163,7 @@
       if (ownController.signal.aborted || requestIdentity !== identity()) return;
       if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
+      connection.textContent = 'Connected'; connection.title = 'The AI provider completed a request.'; connection.classList.add('is-connected');
       const row = remember('assistant', plan.message);
       if (plan.kind === 'proposal') {
         if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap)) throw Error('Your canvas changed during the request. Ask for a fresh preview.');
@@ -170,6 +171,7 @@
       }
     } catch (error) {
       if (requestIdentity !== identity()) return;
+      if (!ownController.signal.aborted) { connection.textContent = 'Request failed'; connection.classList.remove('is-connected'); }
       const text = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
       const row = renderMessage('assistant', text); row.classList.add('wa-message--error');
       row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
@@ -183,7 +185,7 @@
   async function checkConnection() {
     try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; }
     catch (_) { connected = false; }
-    connection.textContent = connected ? 'Connected' : 'Not connected'; connection.classList.toggle('is-connected', connected);
+    connection.textContent = connected ? 'Configured' : 'Not connected'; connection.title = connected ? 'Credentials are configured. A successful request confirms provider access.' : 'The server needs AI credentials.'; connection.classList.remove('is-connected');
   }
   function setOpen(value) {
     open = !!value;

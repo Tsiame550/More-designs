@@ -45,6 +45,18 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","message":"Gemini is configured."}'}}]})};
     };
     assert.equal((await service.complete({history:[],message:'Review',context:{scope:{task:'review'}}})).kind,'reply');
+    const input = {history:[],message:'Review',context:{scope:{task:'review'}}};
+    for(const [status,error,expected] of [
+      [400,{details:[{reason:'API_KEY_INVALID',metadata:{key:'secret-never-expose'}}]},/rejected the API key/],
+      [403,{message:'secret-never-expose'},/denied access/],
+      [404,{message:'secret-never-expose'},/GEMINI_MODEL/],
+      [429,{message:'secret-never-expose'},/quota or rate limit/],
+      [400,{message:'secret-never-expose'},/rejected the request settings/],
+      [503,{message:'secret-never-expose'},/temporarily unavailable/],
+    ]) {
+      global.fetch=async()=>({ok:false,status,json:async()=>({error})});
+      await assert.rejects(service.complete(input), e=>{assert.match(e.message,expected);assert(!e.message.includes('secret-never-expose'));assert.equal(e.status,status===429?429:502);return true;});
+    }
     process.env.GEMINI_MODEL = 'enabled-gemini-fixture';
     assert.equal(service.config().model,'enabled-gemini-fixture');
     process.env.WEBWORKS_AI_API_KEY = 'explicit-test-key';

@@ -19,6 +19,20 @@ For a design proposal: {"kind":"proposal","title":"short title","message":"short
 EDIT updates existing layers only. INSERT adds new layers while preserving everything else. REPLACE is allowed only if context.scope.replace is explicitly true and scope.ids is empty. Never delete other pages. Keep updates and elements mutually exclusive. Scope.ids restrict edits to those layers and descendants; never insert or replace in selected scope. Locked and linked layers must be preserved. Review and Ask tasks always return reply, never proposal. Imported HTML supports conversation/review only. If context.truncated is true, explain that a review is limited to the supplied layers. Base design changes require the desktop breakpoint; explain when needed.
 Supported props: label,text,x,y,width,height,fill,textColor,borderColor,borderWidth,borderRadius,opacity (0-100),rotation,fontFamily,fontSize,fontWeight,lineHeight,letterSpacing,textAlign. Colors must be hex or transparent. Children require a frame and coordinates relative to that frame. Include x,y,width,height on every new layer. Use native editable text, typography, shapes and frames. No scripts, HTML, external media, links or unsupported properties. Use finished copy from supplied facts. Build a coherent composition specific to the brief, with hierarchy and space; do not recycle one template. A nonempty existing page must be preserved unless replacement is explicitly permitted. Avoid overlapping existing content when inserting. Limit plans to 100 layers, finish the JSON, and keep text concise.`;
 function publicError(message) { return Object.assign(new Error(message), { status: 502 }); }
+function providerError(status, data, cfg) {
+  // Classify provider responses without exposing raw messages or credentials.
+  const error = (Array.isArray(data) ? data[0]?.error : data?.error) || {};
+  const reason = JSON.stringify(error.details || []) + ' ' + String(error.status || '');
+  const provider = cfg.gemini ? 'Google Gemini' : 'The AI provider';
+  let message;
+  if (status === 401 || /API_KEY_(INVALID|EXPIRED)/i.test(reason)) message = provider + ' rejected the API key. Check the server API key and restart the backend.';
+  else if (status === 403) message = provider + ' denied access. Check API permissions, project access and key restrictions.';
+  else if (status === 404) message = provider + ' could not find the configured model. Check ' + (cfg.gemini ? 'GEMINI_MODEL' : 'WEBWORKS_AI_MODEL') + ' against the models enabled for your key.';
+  else if (status === 429) message = provider + ' has reached a quota or rate limit. Check the API project allowance and try again later.';
+  else if (status === 400 || status === 422) message = provider + ' rejected the request settings. Check the configured model supports chat completions and JSON output.';
+  else message = provider + ' is temporarily unavailable. Please try again shortly.';
+  return Object.assign(new Error(message + ' Your design is unchanged.'), {status: status === 429 ? 429 : 502});
+}
 async function complete(input, signal) {
   const cfg = config();
   if (!cfg.token || !cfg.model) { const e = Error('AI is not connected yet. Your design is unchanged.'); e.status = 503; throw e; }
@@ -28,7 +42,7 @@ async function complete(input, signal) {
     body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' }, ...((cfg.neon || cfg.gemini) ? { max_tokens: 8192 } : { max_completion_tokens: 8192 }), messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: JSON.stringify({ request: input.message, context: input.context }) }] }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const e = Error(response.status === 429 ? 'AI is busy or its allowance has been reached. Please try again shortly.' : 'AI could not complete this request. Your design is unchanged.'); e.status = response.status === 429 ? 429 : 502; throw e; }
+  if (!response.ok) throw providerError(response.status, data, cfg);
   const choice = data.choices?.[0];
   if (!choice || choice.finish_reason === 'length') throw publicError('The design reply was incomplete. Try a smaller section or a shorter request.');
   let plan;
