@@ -825,8 +825,12 @@ Design guidelines to follow:
   } catch (_) {}
 
   /** Compute chat. Returns an object containing action, message. Performs a network request and writes the HTTP response. */
+  function _isGreeting(text) {
+    return /^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[.!?,\s]*$/i.test(text);
+  }
+
   async function chat(userMessage, options = {}) {
-    if (/^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[.!?,\s]*$/i.test(userMessage)) {
+    if (_isGreeting(userMessage)) {
       const message = 'Hi! What would you like to work on?';
       _remember('user', userMessage);
       _remember('assistant', message);
@@ -1034,6 +1038,12 @@ Design guidelines to follow:
       sendBtn.disabled = true;
       clearBtn.disabled = true;
       try {
+        if (!workflow && !_media.length && _isGreeting(text)) {
+          const result = await chat(text, { readOnly: true });
+          thinking.remove();
+          _appendMessage(result.message, 'assistant');
+          return;
+        }
         if (typeof AICanvasAgent !== 'undefined' && !(typeof AIDesign !== 'undefined' && AIDesign.screenshotIntent && AIDesign.screenshotIntent(text, images.length))) {
           // A follow-up adopts the visible preview; do not revert it after the new edit.
           _liveBuild = null; _showProposal(null);
