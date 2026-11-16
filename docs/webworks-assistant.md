@@ -31,6 +31,8 @@ The gateway is preferred when both configurations are present. Providers are sel
 
 ## Direct Gemini connection
 
-Set `GEMINI_API_KEY` in the backend `.env` and restart the server. `GEMINI_MODEL` is optional and defaults to `gemini-2.5-flash`; set it to an enabled Gemini model ID when needed. Requests use Google’s OpenAI-compatible endpoint with JSON output and `max_tokens`. Neon configuration takes precedence, followed by an explicit `WEBWORKS_AI_API_KEY`, then Gemini. The default OpenAI base URL in `.env.example` does not redirect Gemini credentials to OpenAI. Keys remain server-side and are never returned by the status endpoint.
+Set `GEMINI_API_KEY` in the backend `.env` and restart the server. `GEMINI_MODEL` is optional and defaults to `gemini-3.8-flash`; set it to an enabled Gemini model ID when needed. Requests use Google’s OpenAI-compatible endpoint with JSON output and `max_tokens`. Neon configuration takes precedence, followed by an explicit `WEBWORKS_AI_API_KEY`, then Gemini. The default OpenAI base URL in `.env.example` does not redirect Gemini credentials to OpenAI. Keys remain server-side and are never returned by the status endpoint.
 
 Connection status starts as Configured when credentials exist and becomes Connected after a successful provider response. Provider failures distinguish rejected keys, denied permissions, unavailable models, quota/rate limits and unsupported request settings without returning raw provider messages or keys. A local greeting does not verify provider access.
+
+Short social greetings (such as “how are you”) reply locally without a model call and do not verify provider access. Gemini requests use low reasoning effort. Ask replies have a 1,024-token output budget, reviews 2,048, and design plans 8,192; the 60-second deadline and proposal validation still apply. Actual provider response times depend on Google and project quota.

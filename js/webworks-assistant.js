@@ -163,7 +163,7 @@
       if (ownController.signal.aborted || requestIdentity !== identity()) return;
       if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
-      connection.textContent = 'Connected'; connection.title = 'The AI provider completed a request.'; connection.classList.add('is-connected');
+      if (!plan.local) { connection.textContent = 'Connected'; connection.title = 'The AI provider completed a request.'; connection.classList.add('is-connected'); }
       const row = remember('assistant', plan.message);
       if (plan.kind === 'proposal') {
         if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap)) throw Error('Your canvas changed during the request. Ask for a fresh preview.');

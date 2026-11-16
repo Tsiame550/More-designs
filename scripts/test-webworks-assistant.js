@@ -32,16 +32,20 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
   try {
     keys.forEach(k => delete process.env[k]);
     await assert.rejects(service.complete({}), /not connected/);
+    global.fetch = async()=>{throw Error('Social greetings must not request a model');};
+    assert.equal((await service.complete({message:'how are you?'})).local,true);
+    assert.equal((await service.complete({message:'How are you doing'})).kind,'reply');
     process.env.GEMINI_API_KEY = 'gemini-test-key';
     process.env.WEBWORKS_AI_BASE_URL = 'https://api.openai.com/v1';
-    assert.equal(service.config().model, 'gemini-2.5-flash');
+    assert.equal(service.config().model, 'gemini-3.8-flash');
     global.fetch = async (url, opts) => {
       assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
       assert.equal(opts.headers.Authorization, 'Bearer gemini-test-key');
       const body = JSON.parse(opts.body);
-      assert.equal(body.max_tokens, 8192);
+      assert.equal(body.max_tokens, 2048);
+      assert.equal(body.reasoning_effort, 'low');
       assert.equal(body.max_completion_tokens, undefined);
-      assert.equal(body.model, 'gemini-2.5-flash');
+      assert.equal(body.model, 'gemini-3.8-flash');
       return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","message":"Gemini is configured."}'}}]})};
     };
     assert.equal((await service.complete({history:[],message:'Review',context:{scope:{task:'review'}}})).kind,'reply');
@@ -56,6 +60,10 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     ]) {
       global.fetch=async()=>({ok:false,status,json:async()=>({error})});
       await assert.rejects(service.complete(input), e=>{assert.match(e.message,expected);assert(!e.message.includes('secret-never-expose'));assert.equal(e.status,status===429?429:502);return true;});
+    }
+    for(const [task,budget] of [['ask',1024],['review',2048],['edit',8192],['create',8192]]) {
+      global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.max_tokens,budget);return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","message":"A provider reply.","local":true}'}}]})};};
+      assert.equal((await service.complete({history:[],message:'Please help',context:{scope:{task}}})).local,undefined);
     }
     process.env.GEMINI_MODEL = 'enabled-gemini-fixture';
     assert.equal(service.config().model,'enabled-gemini-fixture');

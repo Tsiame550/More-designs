@@ -8,7 +8,7 @@ function config() {
   return {
     base: (neon ? read('NEON_AI_GATEWAY_BASE_URL').replace(/\/$/, '') + '/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta/openai' : read('WEBWORKS_AI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/$/, ''),
     token: neon ? read('NEON_AI_GATEWAY_TOKEN') : gemini ? read('GEMINI_API_KEY') : explicit,
-    model: gemini ? read('GEMINI_MODEL') || read('WEBWORKS_AI_MODEL') || 'gemini-2.5-flash' : read('WEBWORKS_AI_MODEL'),
+    model: gemini ? read('GEMINI_MODEL') || read('WEBWORKS_AI_MODEL') || 'gemini-3.8-flash' : read('WEBWORKS_AI_MODEL'),
     neon: !!neon, gemini,
   };
 }
@@ -34,12 +34,18 @@ function providerError(status, data, cfg) {
   return Object.assign(new Error(message + ' Your design is unchanged.'), {status: status === 429 ? 429 : 502});
 }
 async function complete(input, signal) {
+  // Explicit social greetings have no design intent and need no provider call.
+  if (/^(?:how are you(?: doing)?|how's it going|how is it going)[\s.!?]*$/i.test(String(input.message || '').trim())) {
+    return {kind:'reply', local:true, message:'Ready to help with your design. What would you like to create or improve?'};
+  }
   const cfg = config();
   if (!cfg.token || !cfg.model) { const e = Error('AI is not connected yet. Your design is unchanged.'); e.status = 503; throw e; }
+  const task = input.context?.scope?.task;
+  const outputBudget = task === 'ask' ? 1024 : task === 'review' ? 2048 : 8192;
   const response = await fetch(cfg.base + '/chat/completions', {
     method: 'POST', signal,
     headers: { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' }, ...((cfg.neon || cfg.gemini) ? { max_tokens: 8192 } : { max_completion_tokens: 8192 }), messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: JSON.stringify({ request: input.message, context: input.context }) }] }),
+    body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' }, ...((cfg.neon || cfg.gemini) ? { max_tokens: outputBudget } : { max_completion_tokens: outputBudget }), ...(cfg.gemini ? { reasoning_effort: 'low' } : {}), messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: JSON.stringify({ request: input.message, context: input.context }) }] }),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw providerError(response.status, data, cfg);
@@ -49,6 +55,7 @@ async function complete(input, signal) {
   try { plan = JSON.parse(choice.message.content); } catch (_) { throw publicError('The AI reply could not be read. Please try again.'); }
   if (!plan || !['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string' || !plan.message.trim() || plan.message.length > 8000) throw publicError('The AI reply did not contain a usable response.');
   if (['ask', 'review'].includes(input.context.scope.task) && plan.kind !== 'reply') throw publicError('AI proposed an edit to a read-only request. No changes were made.');
+  delete plan.local;
   return plan;
 }
 module.exports = { config, complete };
