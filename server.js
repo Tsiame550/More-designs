@@ -53,9 +53,7 @@ const adminTeamsRoutes = require('./src/routes/adminTeams');
 const adminContentRoutes = require('./src/routes/adminContent');
 const adminDeployRoutes = require('./src/routes/adminDeploy');
 const adminSecurityRoutes = require('./src/routes/adminSecurity');
-const aiRoutes = require('./src/routes/ai');
 const researchRoutes = require('./src/routes/research');
-  const writerRoutes = require('./src/routes/writer');
   const formsRoutes = require('./src/routes/forms');
 const supportRoutes = require('./src/routes/support');
 const readlyReaderRoutes = require('./src/routes/readly-reader');
@@ -496,9 +494,7 @@ async function start() {
   // OAuth callbacks cannot require MORE bearer authorization. Mount first.
   app.use('/flow/slack', flowSlackRoutes);
   app.use('/flow', flowRoutes);
-  app.use('/ai', aiRoutes);
   app.use('/research', researchRoutes);
-  app.use('/writer', writerRoutes);
   app.use('/forms', formsRoutes.publicRouter);
   app.use('/files/:id/form-responses', formsRoutes.fileRouter);
   app.use('/analytics', trackRouter);
@@ -533,7 +529,7 @@ async function start() {
       res.json({ users, files, announcements, advertisements });
     } catch { res.json({ users:0, files:0, announcements:0, advertisements:0 }); }
   });
- 
+
 
   // ── Plugin registry ───────────────────────────────────────────────────────
   // GET /plugins/registry.json  — returns the list of installable plugins.
@@ -603,9 +599,7 @@ async function start() {
       || req.path.startsWith('/support')
       || req.path.startsWith('/library')
       || req.path.startsWith('/templates')
-      || req.path.startsWith('/ai')
       || req.path.startsWith('/research')
-      || req.path.startsWith('/writer')
       || req.path.startsWith('/assets')
       || req.path.startsWith('/media')
       || req.path.startsWith('/comments')
@@ -637,9 +631,7 @@ async function start() {
       || req.path.startsWith('/support')
       || req.path.startsWith('/library')
       || req.path.startsWith('/templates')
-      || req.path.startsWith('/ai')
       || req.path.startsWith('/research')
-      || req.path.startsWith('/writer')
       || req.path.startsWith('/assets')
       || req.path.startsWith('/media')
       || req.path.startsWith('/comments')

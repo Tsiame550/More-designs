@@ -338,11 +338,6 @@ const WriterShip = (/** Initialize the ship module in its private scope. */ () =
       });
     }
 
-    if (typeof WriterIntel !== 'undefined' && WriterIntel.consistencyPlan) {
-      const plan = WriterIntel.consistencyPlan(next);
-      const cleaned = WriterIntel.applyPlan(next, plan);
-      next.content = cleaned.content;
-    }
     if (typeof WriterToc !== 'undefined' && WriterToc.refresh) {
       next.content.forEach(/** Apply WriterToc.refresh to this entry. */ function (b) {
         if (b && b.type === 'toc') WriterToc.refresh(b, next);

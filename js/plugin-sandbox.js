@@ -673,18 +673,11 @@ const PluginSandbox = (/** Initialize the plugin sandbox module in its private s
         // ── Network (proxied + domain-gated) ──────────────────────────
         case 'fetch': {
           const [url, opts] = args;
-          let target = url;
-          let sameOriginAi = false;
-          try {
-            const parsed = new URL(url, location.origin);
-            sameOriginAi = parsed.origin === location.origin && parsed.pathname.indexOf('/ai/') === 0;
-            if (sameOriginAi) target = parsed.href;
-          } catch (e) {
-            replyErr('Invalid URL: ' + url);
-            return;
-          }
+          let target;
+          try { target = new URL(url, location.origin).href; }
+          catch (e) { replyErr('Invalid URL: ' + url); return; }
           const allowed = pluginRecord.allowedDomains || [];
-          if (!sameOriginAi && allowed.length) {
+          if (allowed.length) {
             try {
               const hostname = new URL(target).hostname;
               if (!allowed.some(/** Match hostname to d or compute ends with. */ d => hostname === d || hostname.endsWith('.' + d))) {
@@ -693,7 +686,7 @@ const PluginSandbox = (/** Initialize the plugin sandbox module in its private s
               }
             } catch(e) { replyErr('Invalid URL: ' + url); return; }
           }
-          // Strip credentials. Same-origin /ai calls get the signed-in session.
+          // Strip credentials before forwarding plugin requests.
           const safeOpts = { ...opts };
           delete safeOpts.credentials;
           if (safeOpts.headers) {
@@ -702,14 +695,7 @@ const PluginSandbox = (/** Initialize the plugin sandbox module in its private s
             delete h['Authorization']; delete h['authorization'];
             safeOpts.headers = h;
           }
-          if (sameOriginAi) {
-            safeOpts.credentials = 'include';
-            safeOpts.headers = safeOpts.headers || {};
-            try {
-              const token = localStorage.getItem('more_api_token');
-              if (token) safeOpts.headers.Authorization = 'Bearer ' + token;
-            } catch (e) { /* private mode */ }
-          }
+
           fetch(target, safeOpts)
             .then(/** Compute then. */ r => r.text().then(/** Build a result with ok, status, body. */ text => ({ ok: r.ok, status: r.status, body: text })))
             .then(reply)

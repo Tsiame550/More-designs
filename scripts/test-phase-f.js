@@ -25,7 +25,6 @@ const loadDoc = fs.readFileSync(path.join(root, 'docs/LOAD_TEST.md'), 'utf8');
 const costDoc = fs.readFileSync(path.join(root, 'docs/COST_CAPS.md'), 'utf8');
 const harness = fs.readFileSync(path.join(root, 'scripts/load-smoke-phase-f.js'), 'utf8');
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-const ai = fs.readFileSync(path.join(root, 'src/routes/ai.js'), 'utf8');
 const metrics = fs.readFileSync(path.join(root, 'src/lib/saveMetrics.js'), 'utf8');
 const caps = fs.readFileSync(path.join(root, 'src/lib/costCaps.js'), 'utf8');
 const pkg = fs.readFileSync(path.join(root, 'package.json'), 'utf8');
@@ -38,7 +37,6 @@ test('load-smoke harness exists', /** Verify load-smoke harness exists. */ () =>
 test('npm test:load-smoke script', /** Verify npm test:load-smoke script. */ () => pkg.includes('test:load-smoke'));
 test('/ready includes cost_caps', /** Verify /ready includes cost_caps. */ () => server.includes('cost_caps') && server.includes('costCaps'));
 test('saveMetrics exposes p95', /** Verify saveMetrics exposes p95. */ () => metrics.includes('p95Ms'));
-test('AI rate limit wired', /** Verify AI rate limit wired. */ () => ai.includes('AI_RATE_MAX') && ai.includes('AI_RATE_LIMITED'));
 test('costCaps.snapshot exported', /** Verify costCaps.snapshot exported. */ () => caps.includes('function snapshot'));
 
 const saveMetrics = require(path.join(root, 'src/lib/saveMetrics'));

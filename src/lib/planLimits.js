@@ -20,7 +20,7 @@ const PLAN_META = {
     label: 'Pro',
     files: null,
     default_quota_bytes: 5 * 1024 * 1024 * 1024,
-    features: ['Unlimited projects', 'React export', 'AI assistant', 'Version history'],
+    features: ['Unlimited projects', 'React export', 'Version history'],
   },
   team: {
     label: 'Team',

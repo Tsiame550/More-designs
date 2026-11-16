@@ -14,7 +14,6 @@ import '../css/tokens.css';
 import '../css/layout.css';
 import '../css/topbar.css';
 import '../css/settings.css';
-import '../css/ai.css';
 import '../css/sidebar.css';
 import '../css/canvas.css';
 import '../css/panel.css';

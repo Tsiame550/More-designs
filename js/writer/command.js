@@ -34,7 +34,6 @@ const WriterCommand = (/** Initialize the command module in its private scope. *
     { id: 'proof', title: 'Proof spacing', group: 'Review', slash: 'proof' },
     { id: 'track-mode', title: 'Track changes', group: 'Review', slash: 'track' },
     { id: 'comments-panel', title: 'Comments', group: 'Review', slash: 'comments' },
-    { id: 'coach', title: 'Writing coach', group: 'AI', slash: 'coach' },
     { id: 'ship', title: 'Ship desk', group: 'Ship', keys: 'Ctrl+.', slash: 'ship' },
     { id: 'publish', title: 'Publish live URL', group: 'Ship', slash: 'publish' },
     { id: 'export-html', title: 'Export HTML', group: 'Ship', slash: 'html' },

@@ -51,7 +51,6 @@ function handleFetchError(e, fallback){
   <link rel="stylesheet" href="/css/layout.css" />
   <link rel="stylesheet" href="/css/topbar.css" />
   <link rel="stylesheet" href="/css/settings.css" />
-  <link rel="stylesheet" href="/css/ai.css" />
   <link rel="stylesheet" href="/css/sidebar.css" />
   <link rel="stylesheet" href="/css/canvas.css" />
   <link rel="stylesheet" href="/css/canvas-chrome.css" />
@@ -505,13 +504,6 @@ function handleFetchError(e, fallback){
     .tpl-empty svg { width: 22px; height: 22px; stroke: var(--border-strong); fill: none; stroke-width: 1.4; }
     .tpl-empty p { font-size: 10px; line-height: 1.5; color: var(--text-tertiary); }
 
-    .tpl-ai-banner { margin: 6px 10px 14px; padding: 10px 12px; border-radius: var(--radius-md); background: linear-gradient(135deg, #000000 0%, #999999 60%, #FFFFFF 100%); display: flex; align-items: center; gap: 8px; }
-    .tpl-ai-icon { font-size: 18px; color: #FFFFFF; flex-shrink: 0; }
-    .tpl-ai-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    .tpl-ai-title { font-size: 10px; font-weight: 600; color: #fff; font-family: var(--font-ui); }
-    .tpl-ai-sub { font-size: 9px; color: #FFFFFF; line-height: 1.4; }
-    .tpl-ai-btn { flex-shrink: 0; padding: 4px 10px; border-radius: var(--radius-sm); background: #FFFFFF; color: #000000; font-size: 9px; font-weight: 600; font-family: var(--font-ui); cursor: pointer; transition: background var(--transition-fast); white-space: nowrap; }
-    .tpl-ai-btn:hover { background: #F5F5F5; }
   </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
 <link rel="stylesheet" href="/css/webworks-shell.css" />
@@ -527,7 +519,7 @@ function handleFetchError(e, fallback){
     <!-- LEFT: Dashboard + menus + draw tools -->
     <div class="tb-left">
     <a href="dashboard.html#design" class="tb-dashboard" id="tb-dashboard" title="Back to dashboard">← Dashboard</a>
-    
+
 
     <!-- File Menu -->
     <nav class="tb-group" aria-label="File">
@@ -848,10 +840,6 @@ function handleFetchError(e, fallback){
             <i data-lucide="panel-top"></i>
             <span>Templates</span>
           </button>
-          <button class="rail-btn" data-rail-tab="ai" title="AI">
-            <i data-lucide="wand-2"></i>
-            <span>AI</span>
-          </button>
           <button class="rail-btn" data-rail-tab="assets" title="Assets">
             <i data-lucide="images"></i>
             <span>Assets</span>
@@ -985,15 +973,6 @@ function handleFetchError(e, fallback){
             </div>
           </div>
 
-          <!-- Design with AI banner -->
-          <div class="tpl-ai-banner" id="tpl-ai-banner">
-            <div class="tpl-ai-icon">✦</div>
-            <div class="tpl-ai-text">
-              <span class="tpl-ai-title">Design faster with AI</span>
-              <span class="tpl-ai-sub">Generate headings, sections or full pages in seconds.</span>
-            </div>
-            <button class="tpl-ai-btn" id="btn-tpl-try-ai">Try AI →</button>
-          </div>
 
         </div>
       </section>
@@ -1369,7 +1348,7 @@ function handleFetchError(e, fallback){
         </span>
       </div>
 
-      
+
       <div id="canvas-workspace" class="rulers-on grid-on">
         <div class="canvas-ruler-corner" id="canvas-ruler-corner" aria-hidden="true"></div>
         <div class="ruler ruler-h" id="ruler-h" aria-hidden="true"><div class="ruler-inner" id="ruler-h-inner"></div></div>
@@ -2075,9 +2054,6 @@ function handleFetchError(e, fallback){
             <button class="code-action-btn" id="btn-format" title="Format code">
               <i data-lucide="align-left"></i>
             </button>
-            <button class="code-action-btn code-ai-btn" id="btn-ai-enhance" title="Enhance with AI — rewrites to production quality">
-              <i data-lucide="sparkles"></i>
-            </button>
             <button class="code-action-btn" id="btn-copy-code" title="Copy code">
               <i data-lucide="copy"></i>
             </button>
@@ -2095,11 +2071,6 @@ function handleFetchError(e, fallback){
           <span class="code-lines" id="code-line-count">47 lines</span>
         </div>
 
-        <div class="code-ai-bar" id="code-ai-bar">
-          <span class="code-ai-dot" id="code-ai-dot"></span>
-          <span id="code-ai-label">Enhancing with AI…</span>
-          <span class="code-ai-badge" id="code-ai-badge">AI</span>
-        </div>
 
         <div class="code-edit-bar" id="code-edit-bar">
           <span class="code-edit-dot"></span>
@@ -2777,30 +2748,9 @@ function handleFetchError(e, fallback){
   }
   window.moreSwitchRailTab = switchRailTab;
 
-  /** Open design ai. */
-  function openDesignAi(btn) {
-    /** Compute reveal. */
-    function reveal(ai) {
-      if (!ai || typeof ai.toggleAssistant !== 'function') return;
-      ai.toggleAssistant();
-      var panel = document.getElementById('ai-assistant-panel');
-      var open = !!(panel && !panel.classList.contains('hidden'));
-      btn.classList.toggle('active', open);
-    }
-    if (typeof AI !== 'undefined' && AI._lazyInited) {
-      reveal(AI);
-      return;
-    }
-    if (typeof LazyLoader !== 'undefined') LazyLoader.ai().then(reveal);
-  }
-
   document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
     btn.addEventListener('click', /** Handle click for btn; run openDesignAi and btn.classList.contains. */ function () {
       var tab = btn.dataset.railTab;
-      if (tab === 'ai') {
-        openDesignAi(btn);
-        return;
-      }
       if (btn.classList.contains('active') && PANEL_MAP[tab]) {
         btn.classList.remove('active');
         setPanelsOpen(false);
@@ -3067,18 +3017,6 @@ function handleFetchError(e, fallback){
     });
   }
 
-  // AI button → trigger AI panel if available
-  var aiBtn = document.getElementById('btn-tpl-try-ai');
-  if (aiBtn) {
-    aiBtn.addEventListener('click', /** Handle click for aiBtn; run LazyLoader.ai.then and LazyLoader.ai. */ function () {
-      if (typeof LazyLoader !== 'undefined') {
-        LazyLoader.ai().then(/** Continue the app.html workflow after completion. */ function (ai) { ai?.toggleAssistant?.(); });
-        return;
-      }
-      var aiToggle = document.getElementById('btn-ai') || document.querySelector('[data-panel="ai"]');
-      if (aiToggle) aiToggle.click();
-    });
-  }
 })();
 
 // ── Watch for sign-out from any tab/page ──

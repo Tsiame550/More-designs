@@ -1,4 +1,4 @@
-/* studio-typography.js — Magazine typography: fonts, spacing, wrap, AI rewrite */
+/* studio-typography.js — Magazine typography: fonts, spacing, wrap */
 (/** Initialize the studio typography module in its private scope. */ function (global) {
   'use strict';
 
@@ -47,20 +47,8 @@
   }
 
   /** Resolve the API base URL used by this module’s requests. Returns the value selected by the condition. */
-  function apiBase() {
-    const h = global.location && global.location.hostname;
-    if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
-    const m = global.document && global.document.querySelector('meta[name="more-api"]');
-    return m ? m.content : 'http://localhost:3001';
-  }
 
   /** Compute auth headers. Returns headers. */
-  function authHeaders() {
-    const headers = { 'Content-Type': 'application/json' };
-    const token = global.localStorage && global.localStorage.getItem('more_api_token');
-    if (token) headers.Authorization = 'Bearer ' + token;
-    return headers;
-  }
 
   /** Check whether text block. */
   function isTextBlock(b) {
@@ -360,33 +348,6 @@
     return 'M 8,' + (h * 0.7) + ' Q ' + (w / 2) + ',8 ' + (w - 8) + ',' + (h * 0.7);
   }
 
-  /** Compute ai rewrite. Returns the result of trim. Performs a network request and writes the HTTP response. */
-  async function aiRewrite(text, mode) {
-    const instruction = mode === 'shorten'
-      ? 'Shorten this magazine copy while keeping the tone and key facts.'
-      : mode === 'expand'
-        ? 'Expand this magazine copy with vivid detail suitable for a feature article.'
-        : mode === 'headline'
-          ? 'Rewrite as a compelling magazine headline (max 12 words). Return only the headline.'
-          : 'Rewrite this magazine/editorial text for clarity and flow. Return only the rewritten text.';
-    const res = await fetch(apiBase() + '/ai/messages', {
-      method: 'POST',
-      headers: authHeaders(),
-      credentials: 'include',
-      body: JSON.stringify({
-        max_tokens: 2048,
-        system: 'You are an expert magazine editor. Return only the rewritten text — no quotes, labels, or markdown.',
-        messages: [{ role: 'user', content: instruction + '\n\n---\n' + text }],
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(/** Handle a rejected ai rewrite operation. */ function () { return {}; });
-      throw new Error(err.error || 'AI rewrite failed');
-    }
-    const data = await res.json();
-    return (data.text || '').trim();
-  }
-
   /** Open spell modal. */
   function openSpellModal(text, onApply) {
     const overlay = global.document.createElement('div');
@@ -649,29 +610,7 @@
           });
         },
       },
-      {
-        id: 'typo-ai-rewrite',
-        label: 'AI rewrite assistant',
-        category: 'Typography',
-        desc: 'Rewrite selected text with AI (clarity, shorten, expand, headline).',
-        run: /** Compute run. */ async function (ctx) {
-          const b = ctx.selectedBlock();
-          if (!b || !isTextBlock(b)) { ctx.toast('Select a text block.'); return; }
-          if (!b.text || !b.text.trim()) { ctx.toast('Add text first.'); return; }
-          const mode = await ctx.prompt('Mode: rewrite | shorten | expand | headline', 'rewrite');
-          if (!mode) return;
-          ctx.toast('Rewriting with AI…');
-          aiRewrite(b.text, mode.toLowerCase())
-            .then(/** Continue the typography tools workflow after completion. */ function (next) {
-              b.text = next;
-              ctx.commit();
-              ctx.toast('AI rewrite applied.');
-            })
-            .catch(/** Handle a rejected typography tools operation; run ctx.toast. */ function (err) {
-              ctx.toast(err.message || 'AI failed');
-            });
-        },
-      },
+
       {
         id: 'typo-font-upload',
         label: 'Upload font',
@@ -722,7 +661,6 @@
     wrapExclusionsHtml: wrapExclusionsHtml,
     applyFontPairing: applyFontPairing,
     pathFromShape: pathFromShape,
-    aiRewrite: aiRewrite,
     openSpellModal: openSpellModal,
     typographyTools: typographyTools,
     formatParagraphs: formatParagraphs,

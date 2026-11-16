@@ -618,7 +618,7 @@ const WriterProject = (/** Initialize the project module in its private scope. *
     for (const entry of project.trash || []) { entry.id = uid('deleted'); entry.rootId = mapping.get(entry.rootId); entry.beforeId = mapping.get(entry.beforeId) || null; }
     [...project.nodes, ...deletedNodes].forEach(/** Update n.id, n.parentId from the current entry. */ n => { n.id = mapping.get(n.id); n.parentId = mapping.get(n.parentId) || null; });
     project.historyUndo = []; project.historyRedo = [];
-    project.id = id; project.revision = 0; project.updatedAt = Date.now(); project.aiAssistOptIn = false;
+    project.id = id; project.revision = 0; project.updatedAt = Date.now();
     for (const entry of project.bible || []) if (entry.imageAttachmentId) entry.imageAttachmentId = attachmentIds.get(entry.imageAttachmentId) || '';
     for (const entry of [...(project.bible || []), ...(project.notes || [])]) if (entry.sceneIds) entry.sceneIds = entry.sceneIds.map(/** Read the supplied value. */ key => mapping.get(key)).filter(Boolean);
     await transaction(['projects', 'scenes', 'snapshots', 'attachments', 'drafts'], 'readwrite', /** Complete transaction; run req and stores.projects.add. */ async stores => {

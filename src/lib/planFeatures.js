@@ -10,7 +10,6 @@ const { isBillingDisabled, bypassPlan } = require('./billingBypass');
 /** Features available per plan tier */
 const PLAN_FEATURES = {
   free: {
-    ai: false,
     version_history: false,
     react_export: false,
     deploy: true,
@@ -20,7 +19,6 @@ const PLAN_FEATURES = {
     unlimited_files: false,
   },
   pro: {
-    ai: true,
     version_history: true,
     react_export: true,
     deploy: true,
@@ -30,7 +28,6 @@ const PLAN_FEATURES = {
     unlimited_files: true,
   },
   team: {
-    ai: true,
     version_history: true,
     react_export: true,
     deploy: true,
@@ -42,7 +39,6 @@ const PLAN_FEATURES = {
 };
 
 const FEATURE_LABELS = {
-  ai: 'AI assistant',
   version_history: 'Version history',
   react_export: 'React export',
   external_deploy: 'External deploy (Vercel, Netlify, etc.)',

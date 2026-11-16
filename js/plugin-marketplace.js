@@ -52,7 +52,6 @@ const PluginMarketplace = (/** Initialize the plugin marketplace module in its p
     { id: 'content',    label: 'Content & Data'  },
     { id: 'export',     label: 'Export & Dev'    },
     { id: 'utilities',  label: 'Utilities'       },
-    { id: 'ai',         label: 'AI-Powered'      },
   ];
 
   // ── Registry state ────────────────────────────────────────────────────────

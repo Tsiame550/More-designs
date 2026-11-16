@@ -29,8 +29,7 @@
       '<strong>' + (ok ? 'All systems operational' : 'Degraded performance') + '</strong></div>' +
       '<div class="checkout-line"><span>API</span><span>' + (d.ok ? 'Up' : 'Down') + '</span></div>' +
       '<div class="checkout-line"><span>Database</span><span>' + (d.database || '—') + '</span></div>' +
-      '<div class="checkout-line"><span>Payments</span><span>' + (d.payments ? 'Configured' : 'Preview') + '</span></div>' +
-      '<div class="checkout-line"><span>AI proxy</span><span>' + (d.ai ? 'Configured' : 'Off') + '</span></div>';
+      '<div class="checkout-line"><span>Payments</span><span>' + (d.payments ? 'Configured' : 'Preview') + '</span></div>';
     document.getElementById('updated').textContent = 'Updated ' + new Date(d.ts || Date.now()).toLocaleString();
   } catch (e) {
     el.textContent = 'Could not reach status API.';

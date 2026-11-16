@@ -125,24 +125,6 @@ Book checks: `node scripts/test-writer-book.js` and
 (omit `CHROMIUM_PATH` to use installed Playwright Chromium).
 Run the complete book regression target with `CHROMIUM_PATH=/usr/bin/chromium npm run test:books`.
 
-Webworks AI keeps a bounded conversation for each user and design file in the
-current browser tab, including across reloads. Chat and design requests share
-that context so follow-ups retain earlier specifications. **Clear chat** or a
-fresh design brief starts a new conversation. This memory does not sync across
-devices. Run its regression checks with `node scripts/test-ai-memory.js`.
-
-AI text requests allow 15 seconds per provider and 45 seconds across providers.
-Overloaded or timed-out providers are skipped for 60 seconds before retrying.
-These limits can be adjusted on the server with `AI_PROVIDER_TIMEOUT_MS`,
-`AI_REQUEST_TIMEOUT_MS`, and `AI_PROVIDER_COOLDOWN_MS`. The browser stops waiting
-for an individual text request after 50 seconds. A design may use several text
-requests. Run timeout/fallback checks with `node scripts/test-ai-timeouts.js`.
-
-“Different design” remembers recent compositions per conversation and changes
-the page structure and section order before changing copy or photos. Safe mode
-uses a smaller layout vocabulary. Run repeated-generation regression checks
-with `node scripts/test-design-diversity.js`.
-
 ```bash
 # Geometry / boolean unit tests (no server)
 npm run test:geometry

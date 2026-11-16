@@ -190,13 +190,10 @@ const need = [
   '/js/writer/outline.js',
   '/js/writer/sections.js',
   '/js/writer/edition.js',
-  '/js/writer/intel.js',
   '/js/writer/research.js',
   '/js/writer/forms.js',
   '/js/writer/merge.js',
   '/js/writer/chart.js',
-  '/js/writer/ocr.js',
-  '/js/writer/translate.js',
   '/js/writer/brand.js',
   '/js/writer/versions.js',
   '/js/writer/comments.js',
@@ -458,89 +455,15 @@ assert.ok(shipJs.indexOf('stripMergeTokens') >= 0 || shipJs.indexOf('{{') >= 0);
 const invoice = WriterTemplates.build('invoice');
 assert.ok(invoice.content.some(/** Check b.type against table. */ function (b) { return b.type === 'table'; }));
 assert.ok(WriterTemplates.list().length >= 6);
-assert.ok(html.indexOf('data-intel="summarize"') >= 0);
-assert.ok(html.indexOf('id="intel-studio"') >= 0);
+assert.ok(html.indexOf('data-intel="summarize"') < 0);
+assert.ok(html.indexOf('id="intel-studio"') < 0);
 assert.ok(html.indexOf('id="research-studio"') >= 0);
-assert.ok(html.indexOf('id="btn-research"') >= 0);
+assert.ok(html.indexOf('id="nav-research"') >= 0);
 assert.ok(html.indexOf('data-cmd="cite"') >= 0);
 assert.ok(html.indexOf('data-cmd="field"') >= 0);
 assert.ok(html.indexOf('data-cmd="chart"') >= 0);
-assert.ok(html.indexOf('id="ocr-studio"') >= 0);
-assert.ok(html.indexOf('id="btn-translate"') >= 0);
-console.log('   OK');
-
-console.log('8) document intelligence…');
-require('../js/writer/toc.js');
-const WriterIntel = require('../js/writer/intel.js');
-const dAi = emptyWriterDocument({ paragraphId: 'ai1', sectionId: 'sai' });
-WriterModel.ensureDoc(dAi);
-dAi.content[0].text = 'Hello   world , there.';
-WriterModel.insertAfter(dAi, dAi.content[0].id, WriterModel.headingBlock(1, 'Launch'));
-WriterModel.insertAfter(dAi, dAi.content[0].id, WriterModel.headingBlock(2, 'Scope'));
-const toc = WriterIntel.tocPlan(dAi);
-assert.strictEqual(toc.kind, 'insertToc');
-assert.ok(toc.blocks[0].type === 'toc');
-assert.ok((toc.blocks[0].entries || []).some(/** Check e.text against Launch. */ function (e) { return e.text === 'Launch'; }));
-const withToc = WriterIntel.applyPlan(dAi, toc);
-assert.strictEqual(withToc.content[0].type, 'toc');
-const again = WriterIntel.applyPlan(withToc, toc);
-assert.strictEqual(again.content.filter(/** Check b.type against toc. */ function (b) { return b.type === 'toc'; }).length, 1);
-const clean = WriterIntel.consistencyPlan(dAi);
-assert.ok(clean.fixes.some(/** Check f.id against ai1. */ function (f) { return f.id === 'ai1'; }));
-const cleaned = WriterIntel.applyPlan(dAi, clean);
-const para = cleaned.content.find(/** Check b.id against ai1. */ function (b) { return b.id === 'ai1'; });
-assert.strictEqual(para.text, 'Hello world, there.');
-assert.ok(dAi.content.find(/** Check b.id against ai1. */ function (b) { return b.id === 'ai1'; }).text.indexOf('  ') >= 0);
-assert.strictEqual(WriterIntel.isWriteRequest('write a qa composition'), true);
-assert.strictEqual(WriterIntel.isWriteRequest('what is this about?'), false);
-assert.strictEqual(WriterIntel.continuesWriting('add a conclusion', dAi, [{ role: 'user', content: 'write a qa composition' }, { role: 'user', content: 'add a conclusion' }]), true);
-assert.strictEqual(WriterIntel.isRevision('make it shorter'), true);
-assert.strictEqual(WriterIntel.isRevision('add a conclusion'), false);
-assert.strictEqual(typeof WriterIntel.ask, 'function');
-const tahoma = WriterIntel.formatRequest('use tahoma font');
-assert.ok(tahoma && tahoma.family.toLowerCase() === 'tahoma');
-assert.strictEqual(WriterIntel.formatRequest('use tahoma').family.toLowerCase(), 'tahoma');
-assert.strictEqual(WriterIntel.formatRequest('font size to 20').family, null);
-assert.strictEqual(WriterIntel.formatRequest('font size to 20').size, 20);
-assert.strictEqual(WriterIntel.formatRequest('increase font to 20').family, null);
-assert.strictEqual(WriterIntel.formatRequest('increase font to 20').size, 20);
-assert.strictEqual(WriterIntel.formatRequest('what is this letter about?'), null);
-assert.strictEqual(WriterIntel.pageRequest('delete the last page').which, 'last');
-assert.strictEqual(WriterIntel.pageRequest('delete the last paragraph'), null);
-const formatted = WriterIntel.applyFormat(dAi, { family: 'Tahoma, sans-serif' });
-assert.ok(formatted.content.every(/** Complete formatted.content.every. */ function (b) { return typeof b.text !== 'string' || b.fontFamily === 'Tahoma, sans-serif'; }));
-assert.ok(formatted.styles.every(/** Check st.font family against Tahoma, sans-serif. */ function (st) { return st.fontFamily === 'Tahoma, sans-serif'; }));
-assert.ok(!dAi.content.some(/** Check b.font family against Tahoma, sans-serif. */ function (b) { return b.fontFamily === 'Tahoma, sans-serif'; }));
-assert.strictEqual(WriterIntel.commandRequest('justify').align, 'justify');
-assert.strictEqual(WriterIntel.commandRequest('make it justified').align, 'justify');
-assert.strictEqual(WriterIntel.commandRequest('make it justified').op, 'align');
-assert.strictEqual(WriterIntel.commandRequest("don't justify"), null);
-assert.strictEqual(WriterIntel.commandRequest('write a story about justice'), null);
-assert.strictEqual(WriterIntel.commandRequest('make it shorter'), null);
-assert.strictEqual(WriterIntel.commandRequest('center the title').scope, 'heading');
-assert.strictEqual(WriterIntel.commandRequest('delete all text on page 1').op, 'clear');
-assert.strictEqual(WriterIntel.commandRequest('delete all text on page 1').index, 0);
-const justified = WriterIntel.applyAlign(dAi, 'justify');
-assert.ok(justified.content.filter(/** Complete justified.content.filter. */ function (b) { return typeof b.text === 'string'; }).every(/** Check b.align against justify. */ function (b) { return b.align === 'justify'; }));
-assert.ok(!dAi.content.some(/** Check b.align against justify. */ function (b) { return b.align === 'justify'; }));
-const headingsOnly = WriterIntel.applyAlign(dAi, 'center', 'heading');
-assert.ok(headingsOnly.content.filter(/** Check b.type against heading. */ function (b) { return b.type === 'heading'; }).every(/** Check b.align against center. */ function (b) { return b.align === 'center'; }));
-assert.ok(headingsOnly.content.filter(/** Complete headingsOnly.content.filter. */ function (b) { return b.type !== 'heading' && typeof b.text === 'string'; }).every(/** Exclude b.align against center. */ function (b) { return b.align !== 'center'; }));
-assert.strictEqual(WriterIntel.normalizeAction({ op: 'answer', text: 'The text is now justified.' }, 'flush both edges').text.indexOf('did not change the page') >= 0, true);
-assert.strictEqual(WriterIntel.normalizeAction({ op: 'answer', text: 'The text is now justified.' }, 'justify').align, 'justify');
-const drafted = WriterIntel.blocksFromDraft('# Questions\n\nA paragraph stays visible.\n\n- First point\n- Second point');
-assert.strictEqual(drafted[0].type, 'heading');
-assert.strictEqual(drafted[0].text, 'Questions');
-assert.strictEqual(drafted[1].type, 'paragraph');
-assert.strictEqual(drafted[2].type, 'listItem');
-const blank = emptyWriterDocument({ paragraphId: 'blank1', sectionId: 'sblank' });
-WriterModel.ensureDoc(blank);
-blank.content[0].text = '';
-const written = WriterIntel.applyPlan(blank, { kind: 'insertBlocks', blocks: drafted });
-assert.strictEqual(written.content[0].text, 'Questions');
-assert.strictEqual(written.content[0].color, '#111827');
-assert.ok(written.content.some(/** Check b.text against A paragraph stays visible. */ function (b) { return b.text === 'A paragraph stays visible.'; }));
-assert.ok(fs.readFileSync(path.join(__dirname, '../js/writer.js'), 'utf8').indexOf('typeBlocks') >= 0);
+assert.ok(html.indexOf('id="ocr-studio"') < 0);
+assert.ok(html.indexOf('id="btn-translate"') < 0);
 console.log('   OK');
 
 console.log('9) research citations…');
@@ -558,7 +481,7 @@ const hit = WriterResearch.fromCrossrefWork(work);
 assert.strictEqual(hit.verified, false);
 assert.strictEqual(hit.doi, '10.1038/nature12373');
 assert.ok(WriterResearch.canInsert(hit) === false);
-assert.strictEqual(WriterResearch.upsertSource(dAi, hit), false);
+assert.strictEqual(WriterResearch.upsertSource(emptyWriterDocument({ paragraphId: "research", sectionId: "research-section" }), hit), false);
 const verified = WriterResearch.markVerified(hit);
 assert.ok(verified.verified);
 assert.ok(WriterResearch.canInsert(verified));
@@ -605,31 +528,9 @@ assert.ok(html.indexOf('id="res-scan-claims"') >= 0);
 assert.ok(html.indexOf('/js/writer/research.js') >= 0);
 console.log('   OK');
 
-console.log('10) ocr reconstruct, translate, fields, charts…');
+console.log('10) fields and charts…');
 const WriterForms = require('../js/writer/forms.js');
 const WriterChart = require('../js/writer/chart.js');
-const WriterOcr = require('../js/writer/ocr.js');
-const WriterTranslate = require('../js/writer/translate.js');
-const d6 = emptyWriterDocument({ paragraphId: 'p6', sectionId: 's6' });
-WriterModel.ensureDoc(d6);
-const built = WriterOcr.reconstruct({
-  notes: 'One column',
-  blocks: [
-    { type: 'heading', level: 1, text: 'Invoice' },
-    { type: 'paragraph', text: 'Pay on receipt' },
-    { type: 'listItem', ordered: false, text: 'Net 30' },
-    { type: 'table', rows: [['Item', 'Qty'], ['Paper', '2']] },
-    { type: 'field', kind: 'checkbox', label: 'Approved' },
-  ],
-});
-assert.ok(built.blocks.length >= 5);
-assert.ok(built.preview.indexOf('Invoice') >= 0);
-const applied = WriterOcr.apply(d6, { src: 'data:image/png;base64,xx', alt: 'Scan', blocks: built.blocks });
-assert.ok(applied.content.some(/** Check b.type against figure and select b.ocr. */ function (b) { return b.type === 'figure' && b.ocr; }));
-assert.ok(applied.content.some(/** Check b.type against heading and check b.text against Invoice. */ function (b) { return b.type === 'heading' && b.text === 'Invoice'; }));
-assert.ok(applied.content.some(/** Check b.type against field. */ function (b) { return b.type === 'field'; }));
-assert.ok(d6.content.every(/** Exclude b.type against figure. */ function (b) { return b.type !== 'figure'; }));
-
 const fld = WriterModel.fieldBlock({ kind: 'select', label: 'Department', options: ['Sales', 'Support'] });
 assert.strictEqual(fld.type, 'field');
 assert.strictEqual(WriterForms.plain({ kind: 'checkbox', label: 'Approved', value: true }).indexOf('[x]'), 0);
@@ -672,18 +573,6 @@ assert.ok(svgLive.indexOf('4800') >= 0 || svgLive.indexOf('4,800') >= 0);
 assert.ok(WriterChart.plain(cht, docChart).indexOf('Design and ship') >= 0);
 assert.ok(WriterChart.tableLabel(tbl6, 0).indexOf('Professional') >= 0);
 
-d6.content[0].text = 'Hello world';
-const items = WriterTranslate.collect(d6);
-assert.ok(items.some(/** Check it.text against Hello world. */ function (it) { return it.text === 'Hello world'; }));
-const tr = WriterTranslate.applyItems(d6, items.map(/** Compute assign. */ function (it) {
-  return Object.assign({}, it, { text: it.id === d6.content[0].id ? 'Hola mundo' : it.text });
-}));
-assert.strictEqual(tr.content[0].text, 'Hola mundo');
-assert.ok(WriterTranslate.LOCALES.length >= 8);
-assert.ok(WriterTranslate.LOCALES.every(/** Select loc.id and select loc.label. */ function (loc) { return loc.id && loc.label; }));
-assert.ok(WriterTranslate.LOCALES.some(/** Check loc.id against fr and check loc.label against French. */ function (loc) { return loc.id === 'fr' && loc.label === 'French'; }));
-assert.strictEqual(d6.content[0].text, 'Hello world');
-assert.ok(html.indexOf('/js/writer/ocr.js') >= 0);
 assert.ok(html.indexOf('/js/writer/brand.js') >= 0);
 assert.ok(html.indexOf('id="brand-studio"') >= 0);
 assert.ok(html.indexOf('id="assets-studio"') >= 0);
@@ -945,7 +834,6 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     console.log('   OK');
     console.log('16) table of contents…');
     const WriterToc = require('../js/writer/toc.js');
-    const WriterIntel2 = require('../js/writer/intel.js');
     const dToc = emptyWriterDocument({ paragraphId: 'pt', sectionId: 'st' });
     WriterModel.ensureDoc(dToc);
     dToc.content[0].text = 'Intro';
@@ -965,10 +853,6 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     assert.ok(tocHtml.indexOf('class="toc"') >= 0 || tocHtml.indexOf('<nav') >= 0);
     assert.ok(tocHtml.indexOf('Scope') >= 0);
     assert.ok(tocHtml.indexOf('id="') >= 0);
-    const plan = WriterIntel2.tocPlan(dToc);
-    assert.strictEqual(plan.kind, 'insertToc');
-    const applied = WriterIntel2.applyPlan(dToc, plan);
-    assert.ok(applied.content.some(/** Check b.type against toc. */ function (b) { return b.type === 'toc'; }));
     assert.ok(html.indexOf('data-cmd="toc"') >= 0);
     assert.ok(html.indexOf('/js/writer/toc.js') >= 0);
     console.log('   OK');
@@ -1117,7 +1001,7 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     assert.ok(keepPlan.pages[0].blockIds.indexOf('h') < 0);
     assert.ok(keepPlan.pages[1].blockIds.indexOf('h') >= 0);
     assert.ok(keepPlan.pages[1].blockIds.indexOf('n') >= 0);
-    const refsPane = html.slice(html.indexOf('data-pane="references"'), html.indexOf('data-pane="ai"'));
+    const refsPane = html.slice(html.indexOf('data-pane="references"'), html.indexOf('data-pane="design"'));
     assert.ok(refsPane.indexOf('data-cmd="toc"') >= 0);
     assert.ok(refsPane.indexOf('data-cmd="cite"') >= 0);
     const dS = emptyWriterDocument({ paragraphId: 'ps', sectionId: 'ss' });
@@ -1181,7 +1065,7 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     const homePane = html.slice(html.indexOf('data-pane="home"'), html.indexOf('data-pane="insert"'));
     assert.ok(homePane.indexOf('data-cmd="find"') < 0, 'find belongs under Review');
     assert.ok(homePane.indexOf('data-cmd="comment-mode"') < 0, 'comment mode belongs under Review');
-    const revPane = html.slice(html.indexOf('data-pane="review"'), html.indexOf('data-pane="ai"'));
+    const revPane = html.slice(html.indexOf('data-pane="review"'), html.indexOf('data-pane="design"'));
     assert.ok(revPane.indexOf('data-cmd="find"') >= 0);
     assert.ok(revPane.indexOf('data-cmd="comment-mode"') >= 0);
     const dR = emptyWriterDocument({ paragraphId: 'pr', sectionId: 'sr' });
@@ -1283,7 +1167,7 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     assert.ok(html.indexOf('id="sug-rail"') >= 0);
     assert.ok(html.indexOf('data-cmd="lock-section"') >= 0);
     assert.ok(html.indexOf('data-cmd="proof-fix"') >= 0);
-    const revPane2 = html.slice(html.indexOf('data-pane="review"'), html.indexOf('data-pane="ai"'));
+    const revPane2 = html.slice(html.indexOf('data-pane="review"'), html.indexOf('data-pane="design"'));
     assert.ok(revPane2.indexOf('data-cmd="track-mode"') >= 0);
     const dT = emptyWriterDocument({ paragraphId: 'ptc', sectionId: 'stc' });
     WriterModel.ensureDoc(dT);
@@ -1404,10 +1288,10 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     assert.ok(html.indexOf('wr-rlabel">Styles') >= 0);
     assert.ok(html.indexOf('wr-rlabel">Insert') >= 0);
     assert.ok(html.indexOf('wr-rlabel">Tools') >= 0);
-    assert.ok(html.indexOf('id="btn-command"') < 0, 'only one AI Assistant entry in the right rail');
+    assert.ok(html.indexOf('id="btn-command"') < 0, 'command palette has no redundant entry');
     assert.ok(html.indexOf('id="recent-files"') >= 0);
     assert.ok(html.indexOf('id="rail-templates"') >= 0);
-    assert.ok(html.indexOf('data-prop="ai"') >= 0);
+    assert.ok(html.indexOf('data-prop="ai"') < 0);
     assert.ok(html.indexOf('id="btn-ship"') >= 0);
     assert.ok(html.indexOf('id="ship-dialog"') >= 0);
     assert.ok(html.indexOf('data-export="markdown"') >= 0);
@@ -1415,7 +1299,7 @@ return WriterDocxImport.fromArrayBuffer(docxBytes.buffer.slice(docxBytes.byteOff
     assert.ok(html.indexOf('data-cmd="strike"') >= 0);
     assert.ok(html.indexOf('id="find-word"') >= 0);
     assert.ok(html.indexOf('/js/writer/command.js') >= 0);
-    assert.ok(html.indexOf('data-intel="coach"') >= 0);
+    assert.ok(html.indexOf('data-intel="coach"') < 0);
     const mdOut = WriterExport.toMarkdown(back);
     assert.ok(mdOut.indexOf('Launch') >= 0);
     console.log('   OK');

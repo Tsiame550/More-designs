@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
     await page.locator('[data-block][contenteditable=true]').first().fill('This manuscript survives an offline reload.');
     await page.waitForFunction(/** Complete page.waitForFunction; compute some. */ async () => (await WriterProject.all('projects'))[0].nodes.some(/** Check n.words against 6. */ n => n.words === 6));
     await page.waitForFunction(/** Complete page.waitForFunction; exclude. */ () => !!navigator.serviceWorker.controller);
-    const cached = await page.evaluate(/** Complete page.evaluate; transform the collection into result values. */ async () => (await (await caches.open('more-book-shell-v6')).keys()).map(/** Select r.url. */ r => r.url));
+    const cached = await page.evaluate(/** Complete page.evaluate; transform the collection into result values. */ async () => (await (await caches.open('more-book-shell-v7')).keys()).map(/** Select r.url. */ r => r.url));
     assert.ok(cached.some(/** Compute ends with. */ url => url.endsWith('/writer.html')));
     assert.ok(cached.every(/** Exclude test. */ url => !/\/files\/|\/auth\/|token=/.test(url)), 'private API requests are never cached');
     await context.setOffline(true);
