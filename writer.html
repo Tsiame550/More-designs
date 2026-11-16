@@ -56,7 +56,7 @@
   <span id="save-status" class="status wr-sr">Saved</span>
   <a id="live-chip" class="wr-live" href="#" target="_blank" rel="noopener" hidden title="Open live site">Live</a>
   <span class="wr-top-spacer"></span>
-  <button type="button" id="ai-reopen" class="wr-ai-reopen" title="Open writing companion">Writing companion</button>
+
   <button type="button" id="btn-share" class="wr-share">Share</button>
   <button type="button" id="btn-forms" class="wr-link">Forms</button>
   <button type="button" id="btn-ship" class="wr-link wr-link-strong" title="Manuscript checks">Review book</button>
@@ -91,7 +91,7 @@
         <button type="button" data-tab="mailings">Mailings</button>
         <button type="button" data-tab="review">Review</button>
         <button type="button" data-tab="view">View</button>
-        <button type="button" data-tab="ai">AI / Research</button>
+
         <a href="support.html" class="tablike">Help</a>
       </div>
       <div class="toolbar wr-ribbon-home" data-pane="home" role="toolbar" aria-label="Home">
@@ -210,9 +210,7 @@
         </div>
         <div class="wr-rgroup">
           <div class="wr-rgroup-body wr-ricons">
-            <button type="button" data-intel="rewrite" title="Rewrite">Rewrite</button>
-            <button type="button" data-intel="summarize" title="Summarize">Summarize</button>
-            <button type="button" id="home-translate" title="Translate">Translate</button>
+
             <button type="button" id="home-templates" title="Templates">Templates</button>
             <button type="button" id="home-commands" title="Command palette (Ctrl+K)">Commands</button>
           </div>
@@ -263,7 +261,7 @@
         </div>
         <div class="wr-rgroup">
           <div class="wr-rgroup-body wr-ricons">
-            <label class="file-btn">OCR<input type="file" id="ocr-file" accept="image/*" hidden></label>
+
             <label class="file-btn">Import DOCX<input type="file" id="docx-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
             <label class="file-btn">Import MD<input type="file" id="md-file" accept=".md,.markdown,text/markdown,text/plain" hidden></label>
           </div>
@@ -364,34 +362,7 @@
           <span class="wr-rlabel">Protect</span>
         </div>
       </div>
-      <div class="toolbar" data-pane="ai" hidden role="toolbar" aria-label="AI / Research">
-        <div class="wr-rgroup">
-          <div class="wr-rgroup-body wr-ricons">
-            <button type="button" data-intel="summarize">Summarize</button>
-            <button type="button" data-intel="rewrite">Rewrite</button>
-            <button type="button" data-intel="shorten">Shorten</button>
-            <button type="button" data-intel="expand">Expand</button>
-          </div>
-          <span class="wr-rlabel">Rewrite</span>
-        </div>
-        <div class="wr-rgroup">
-          <div class="wr-rgroup-body wr-ricons">
-            <button type="button" data-intel="toc">Table of contents</button>
-            <button type="button" data-intel="clean">Clean spacing</button>
-            <button type="button" data-intel="improve">Improve writing</button>
-            <button type="button" data-intel="coach">Writing coach</button>
-          </div>
-          <span class="wr-rlabel">Assist</span>
-        </div>
-        <div class="wr-rgroup">
-          <div class="wr-rgroup-body wr-ricons">
-            <button type="button" id="btn-research">Search sources</button>
-            <button type="button" id="btn-translate">Translate</button>
-          </div>
-          <span class="wr-rlabel">Research</span>
-        </div>
-        <span id="intel-hint" class="wr-hint">Select text to rewrite. Nothing is written until you apply a preview. Citations never come from AI.</span>
-      </div>
+
       <div class="toolbar" data-pane="design" hidden role="toolbar" aria-label="Design">
         <div class="wr-rgroup">
           <div class="wr-rgroup-body wr-ricons">
@@ -519,7 +490,7 @@
       <span id="stat-read">0 min</span>
       <span id="stat-ship">Ship —</span>
       <span id="stat-outputs" title="Manuscript export formats">PDF · DOCX</span>
-      <button type="button" id="stat-locale" class="wr-locale" title="Document language — open Translate to change">English</button>
+
       <span class="wr-status-spacer"></span>
       <button type="button" id="zoom-out">−</button>
       <span id="zoom-label">75%</span>
@@ -527,9 +498,9 @@
     </footer>
   </div>
 
-  <aside class="wr-props wr-props-ai wr-props-closed">
+  <aside class="wr-props wr-props-closed">
     <div class="wr-prop-tabs">
-      <button type="button" class="on" data-prop="ai">AI Assistant</button>
+
       <button type="button" data-prop="templates">Templates</button>
       <button type="button" data-prop="assets">Assets</button>
       <button type="button" data-prop="comments">Comments</button>
@@ -537,60 +508,7 @@
       <button type="button" data-prop="page" class="wr-sr">Page</button>
       <button type="button" data-prop="trash" id="prop-trash">Trash</button>
     </div>
-    <button type="button" id="ai-back" class="wr-ai-back" data-prop="ai" hidden>Back to assistant</button>
-    <div data-prop-pane="ai" class="wr-ai">
-      <header class="wr-ai-top">
-        <span class="wr-ai-spark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l1.2 6.2L19 9.5l-5.8 1.3L12 17l-1.2-6.2L5 9.5l5.8-1.3L12 2z"/><path d="M18 14l.6 2.4L21 17l-2.4.6L18 20l-.6-2.4L15 17l2.4-.6L18 14z"/></svg></span>
-        <div>
-          <h3>Writing companion</h3>
-          <p>Shape your chapters. Keep your voice.</p>
-        </div>
-        <div class="wr-ai-win">
-          <button type="button" id="ai-min" title="Minimize" aria-label="Minimize">–</button>
-          <button type="button" id="ai-expand" title="Expand" aria-label="Expand">□</button>
-          <button type="button" id="ai-close" title="Close" aria-label="Close">×</button>
-        </div>
-      </header>
-      <div class="wr-ai-scroll">
-        <div class="wr-ai-hello">
-          <span class="wr-ai-bot" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="6" y="8" width="20" height="16" rx="8"/><circle cx="12" cy="16" r="1.6"/><circle cx="20" cy="16" r="1.6"/><path d="M12 20h8"/></svg></span>
-          <div>
-            <strong>Your next chapter starts here.</strong>
-            <p id="rail-intel-copy">Select a passage to revise, improve clarity, or explore an idea. You decide what makes it into your book.</p>
-          </div>
-        </div>
-        <div id="ai-thread" class="wr-ai-thread" hidden></div>
-        <form id="ai-ask" class="wr-ai-ask">
-          <input id="ai-ask-input" type="text" maxlength="240" placeholder="Ask me anything..." aria-label="Ask me anything" />
-          <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h12M13 6l6 6-6 6"/></svg></button>
-        </form>
-        <div class="wr-ai-chips">
-          <button type="button" data-intel="summarize">Write a summary</button>
-          <button type="button" data-intel="improve">Fix grammar</button>
-          <button type="button" data-intel="shorten">Make it shorter</button>
-        </div>
-        <div class="wr-ai-tools-head">
-          <h4><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.1-2.1a4 4 0 0 1-5.3 5.3L8.2 19a2 2 0 0 1-2.8 0 2 2 0 0 1 0-2.8l6.3-6.3a4 4 0 0 1 5.3-5.3l-2.3 2.7z"/></svg> Quick Tools</h4>
-          <button type="button" id="ai-view-all">View all</button>
-        </div>
-        <div class="wr-ai-grid" id="ai-tool-grid">
-          <button type="button" class="wr-ai-card" data-intel="improve"><span class="wr-ai-ico blue"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span><span class="wr-ai-copy"><b>Improve Writing</b><small>Make your text clearer and more professional.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="rewrite"><span class="wr-ai-ico purple"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.5-5.8L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.5 5.8L4 16"/><path d="M4 20v-4h4"/></svg></span><span class="wr-ai-copy"><b>Rewrite</b><small>Try a different style or tone.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="summarize"><span class="wr-ai-ico green"><svg viewBox="0 0 24 24"><path d="M6 4h9l3 3v13H6z"/><path d="M9 12h6M9 16h4"/></svg></span><span class="wr-ai-copy"><b>Summarize</b><small>Get the key points in seconds.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="shorten"><span class="wr-ai-ico orange"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h10M5 16h6"/></svg></span><span class="wr-ai-copy"><b>Shorten</b><small>Make it more concise and focused.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="expand"><span class="wr-ai-ico teal"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg></span><span class="wr-ai-copy"><b>Expand</b><small>Add more detail and depth.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="clean"><span class="wr-ai-ico pink"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span class="wr-ai-copy"><b>Clean spacing</b><small>Fix spacing and formatting issues.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="coach"><span class="wr-ai-ico violet"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg></span><span class="wr-ai-copy"><b>Writing Coach</b><small>Get tips to improve your writing.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card" data-intel="toc"><span class="wr-ai-ico blue"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span><span class="wr-ai-copy"><b>Table of contents</b><small>Generate a clickable TOC for your document.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card wr-ai-card-wide" id="rail-translate"><span class="wr-ai-ico cyan"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.2 2.4 3.2 5.2 3.2 8s-1 5.6-3.2 8c-2.2-2.4-3.2-5.2-3.2-8s1-5.6 3.2-8z"/></svg></span><span class="wr-ai-copy"><b>Translate</b><small>Translate your document to any language.</small></span><span class="wr-ai-chev" aria-hidden="true">›</span></button>
-          <button type="button" class="wr-ai-card wr-sr" id="rail-research">Search sources</button>
-        </div>
-      </div>
-      <footer class="wr-ai-foot">
-        <span><i class="wr-ai-dot" aria-hidden="true"></i> Powered by More AI</span>
-        <span>GPT-5</span>
-      </footer>
-    </div>
+
     <div data-prop-pane="templates" hidden>
       <h3>Templates</h3>
       <p class="hint">Real Writer starters. Using one replaces this document.</p>
@@ -912,25 +830,6 @@
   </header>
   <div class="tpl-grid" id="tpl-grid"></div>
 </section>
-<section id="intel-studio" class="stamp-studio" hidden>
-  <header class="stamp-studio-bar">
-    <button type="button" id="intel-back" class="wr-link">Discard</button>
-    <h2 id="intel-title">Preview</h2>
-    <button type="button" id="intel-apply" class="wr-link wr-link-strong">Apply</button>
-  </header>
-  <p id="intel-status" class="intel-status">Nothing is written until you apply. You can undo after apply.</p>
-  <div class="intel-split">
-    <section>
-      <h3>Current</h3>
-      <pre id="intel-before"></pre>
-    </section>
-    <section>
-      <h3>Proposed</h3>
-      <pre id="intel-after"></pre>
-    </section>
-  </div>
-  <div id="intel-fixes" class="intel-fixes" hidden></div>
-</section>
 <section id="merge-studio" class="stamp-studio" hidden>
   <header class="stamp-studio-bar">
     <button type="button" id="merge-back" class="wr-link">Back</button>
@@ -965,7 +864,7 @@
     <h2>Research</h2>
     <button type="button" id="res-bib" class="wr-link wr-link-strong">Insert references</button>
   </header>
-  <p class="intel-status" id="res-note">Search Crossref and OpenAlex. Verify a DOI on the server before insert. Unverified hits cannot be cited. AI is never asked for references.</p>
+  <p class="intel-status" id="res-note">Search Crossref and OpenAlex. Verify a DOI on the server before insert. Unverified hits cannot be cited.</p>
   <div class="res-body">
     <aside class="res-search">
       <h3>Search</h3>
@@ -994,24 +893,7 @@
     </aside>
   </div>
 </section>
-<section id="ocr-studio" class="stamp-studio" hidden>
-  <header class="stamp-studio-bar">
-    <button type="button" id="ocr-back" class="wr-link">Discard</button>
-    <h2>Extract text</h2>
-    <button type="button" id="ocr-apply" class="wr-link wr-link-strong" disabled>Apply</button>
-  </header>
-  <p class="intel-status" id="ocr-status">Upload a scan. The document stays unchanged until you apply a reconstruction.</p>
-  <div class="intel-split">
-    <section>
-      <h3>Source</h3>
-      <img id="ocr-img" alt="" hidden />
-    </section>
-    <section>
-      <h3>Proposed blocks</h3>
-      <pre id="ocr-after"></pre>
-    </section>
-  </div>
-</section>
+
 <section id="brand-studio" class="stamp-studio" hidden>
   <header class="stamp-studio-bar">
     <button type="button" id="brand-back" class="wr-link">Back</button>
@@ -1192,20 +1074,7 @@
     </div>
   </form>
 </dialog>
-<dialog id="translate-dialog" class="w-dialog">
-  <form method="dialog" id="translate-form">
-    <h3>Translate</h3>
-    <p class="hint">Choose a language. The document text is replaced in place. Undo brings the original back.</p>
-    <label>Language
-      <select id="tr-locale"></select>
-    </label>
-    <label class="wr-check"><input type="checkbox" id="tr-selection" /> Selection only, if one is active</label>
-    <div class="w-dialog-actions">
-      <button type="submit" value="cancel">Cancel</button>
-      <button type="submit" value="ok" class="primary">Translate</button>
-    </div>
-  </form>
-</dialog>
+
 <div id="cmd-palette" class="cmd-palette" hidden>
   <input id="cmd-q" type="search" placeholder="Type a command or /h1 Title" autocomplete="off" />
   <div id="cmd-list" class="cmd-list" role="listbox"></div>
@@ -1230,7 +1099,7 @@
 <dialog id="coach-dialog" class="w-dialog w-dialog-wide">
   <form method="dialog" id="coach-form">
     <h3>Writing coach</h3>
-    <p class="hint" id="coach-line">Local checks only. No AI, no invented citations.</p>
+    <p class="hint" id="coach-line">Local writing checks.</p>
     <ul id="coach-issues" class="ship-issues coach-issues"></ul>
     <div class="w-dialog-actions">
       <button type="button" id="coach-apply-proof">Fix proof issues</button>
@@ -1284,13 +1153,12 @@
 <script src="/js/writer/outline.js"></script>
 <script src="/js/writer/sections.js"></script>
 <script src="/js/writer/edition.js"></script>
-<script src="/js/writer/intel.js"></script>
+
 <script src="/js/writer/research.js"></script>
 <script src="/js/writer/forms.js"></script>
 <script src="/js/writer/merge.js"></script>
 <script src="/js/writer/chart.js"></script>
-<script src="/js/writer/ocr.js"></script>
-<script src="/js/writer/translate.js"></script>
+
 <script src="/js/writer/brand.js"></script>
 <script src="/js/writer/versions.js"></script>
 <script src="/js/writer/comments.js"></script>

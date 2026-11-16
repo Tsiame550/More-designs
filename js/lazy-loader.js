@@ -3,7 +3,7 @@
  */
 const LazyLoader = (/** Initialize the lazy loader module in its private scope. */ () => {
   const _cache = new Map();
-  // One bust token per full page load so AI fixes are not stuck behind a cached script.
+  // One bust token per full page load so updates are not stuck behind a cached script.
   const _assetV = String(Date.now());
 
   /** Load script. Returns p. */
@@ -30,24 +30,6 @@ const LazyLoader = (/** Initialize the lazy loader module in its private scope. 
     return p;
   }
 
-  /** Compute ai. Returns ai from globalThis. */
-  async function ai() {
-    if (typeof PlanGate !== 'undefined') {
-      const ok = await PlanGate.require('ai');
-      if (!ok) return null;
-    }
-    await loadScript('js/ai-design.js');
-    await loadScript('js/ai-design-normalize.js');
-    await loadScript('js/ai-design-ir.js');
-    await loadScript('js/ai-canvas-agent.js');
-    await loadScript('js/ai.js');
-    if (typeof AI !== 'undefined' && !AI._lazyInited) {
-      AI.init();
-      AI._lazyInited = true;
-    }
-    return globalThis.AI;
-  }
-
   /** Compute version history. Returns version history from globalThis. */
   async function versionHistory() {
     if (typeof PlanGate !== 'undefined') {
@@ -62,7 +44,7 @@ const LazyLoader = (/** Initialize the lazy loader module in its private scope. 
     return globalThis.VersionHistory;
   }
 
-  return { loadScript, ai, versionHistory };
+  return { loadScript, versionHistory };
 })();
 
 globalThis.LazyLoader = LazyLoader;

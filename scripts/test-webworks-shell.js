@@ -5,16 +5,29 @@ const path = require('node:path');
 const http = require('node:http');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
-const agentPlans=[],agentRequests=[],formSubmissions=[];
+const formSubmissions=[];
+const assistantRequests=[];
 let formStatus=200;
 const server = http.createServer(/** Complete http.createServer; run URL and res.setHeader. Accesses filesystem data and writes the HTTP response. */ async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
+  if(url.pathname==='/webworks/assistant/status'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({connected:true}));return;}
+  if(url.pathname==='/webworks/assistant/messages'){
+    let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
+    res.setHeader('Content-Type','application/json');
+    if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
+    const reply=request.context.scope.task==='create'
+      ?{kind:'proposal',title:'A new section',message:'A new native section, preserving the existing page.',operation:'insert',height:1400,elements:[{type:'frame',props:{label:'New section',x:0,y:900,width:1440,height:400,fill:'#f4f0fa'},children:[{type:'text',props:{label:'Section heading',text:'An intentional new section',x:64,y:64,width:800,height:100,fontSize:56,textColor:'#24202e'}}]}]}
+      :request.context.scope.task==='review'||request.context.scope.task==='ask'
+      ?{kind:'reply',message:'Give the heading more breathing room, strengthen its hierarchy, and align the call to action.'}
+      :{kind:'proposal',title:'A clearer first impression',message:'I propose a stronger heading with more confident typography.',operation:'edit',updates:[{id:request.context.scope.ids[0]||request.context.elements[0].id,props:{text:'A thoughtful new direction.',fontSize:56}}]};
+    if(request.message==='slow'){setTimeout(()=>res.end(JSON.stringify(reply)),2000);return;}
+    res.end(JSON.stringify(reply));return;
+  }
   if(url.pathname==='/form-submit-test'){let body='';for await(const chunk of req)body+=chunk;formSubmissions.push(body);res.statusCode=formStatus;res.end('{}');return;}
   if(url.pathname==='/media/items'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{name:'Library subject',src:'/scripts/fixtures/studio-subject-astronaut.png',meta:{license:'cc0',creator:'Test artist'}}]}));return;}
-  if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{ai:true}}));return;}
-  if(url.pathname==='/ai/messages'){let input='';for await(const chunk of req)input+=chunk;const request=JSON.parse(input||'{}');agentRequests.push(request);const response=agentPlans.shift()||{mode:'chat',message:'Try a clearer headline and more breathing room around the main section.',actions:[]};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({text:JSON.stringify(response)}));return;}
+  if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{}}));return;}
 
   const filename = path.resolve(root,'.'+decodeURIComponent(url.pathname));
   if(filename.startsWith(root+path.sep)&&fs.existsSync(filename)&&fs.statSync(filename).isFile()){
@@ -37,6 +50,8 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.goto(origin+'/app.html',{waitUntil:'domcontentloaded'});
     await page.locator('#ww-device-slot #breakpoint-bar').waitFor();
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
+    assert.equal(await page.locator('[data-rail-tab=ai], #btn-ai-enhance, #ai-assistant-panel').count(), 0, 'retired AI controls are absent');
+    assert.equal(await page.evaluate(() => typeof globalThis.AI), 'undefined', 'retired AI module is not loaded');
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
     if (process.env.WEBWORKS_STYLE_PANEL_ONLY) {
       await page.locator('[data-inspector-group=style]').click();
@@ -387,6 +402,75 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       }
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
+    }
+    if (process.env.WEBWORKS_ASSISTANT_ONLY) {
+      const panel=page.locator('#webworks-assistant');
+      await page.locator('.wa-header-trigger').click();await panel.waitFor();
+      assert.equal(await page.locator('#panel-right').isVisible(),false);
+      const canvas=await page.locator('#canvas-wrapper').boundingBox(),dock=await panel.boundingBox();
+      assert.ok(canvas.x+canvas.width<=dock.x+1,'assistant is docked beside the canvas');
+      assert.ok(dock.width>=360&&dock.width<=460);
+      await page.evaluate(()=>State.selectElement(null));
+      await page.screenshot({path:'/workspace/work/webworks-ai-desktop.png'});
+      const prompt=panel.locator('#wa-prompt'),send=panel.locator('[data-send]');
+      async function message(text){await prompt.fill(text);await send.click();await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);}
+      await message('hi');assert.equal(assistantRequests.length,0);assert.match(await panel.textContent(),/What would you like to make/);
+      await page.evaluate(id=>State.selectElement(id),id);
+      await panel.locator('#wa-scope-select').selectOption('selection');
+      const original=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      await message('Make this heading stronger');
+      await panel.locator('.wa-proposal').waitFor();
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original,'preview preserves live canvas');
+      assert.equal(await page.locator('.wa-preview').count(),1);
+      await page.screenshot({path:'/workspace/work/webworks-ai-preview.png'});
+      await panel.getByRole('button',{name:'Apply changes',exact:true}).click();
+      assert.equal(await page.evaluate(id=>State.getElement(id).text,id),'A thoughtful new direction.');
+      await page.locator('#btn-undo').click();
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original,'one Undo restores the entire proposal');
+      await message('Try another heading');
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original);
+      await panel.locator('#wa-task').selectOption('review');await message('Review this section');
+      assert.equal(assistantRequests.at(-1).context.scope.task,'review');
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original);
+      await panel.locator('#wa-task').selectOption('edit');await message('Try a new heading');
+      await page.evaluate(id=>{State.updateElement(id,{text:'My manual edit'});Canvas.renderAll();},id);
+      assert.ok(await panel.getByRole('button',{name:'Apply changes',exact:true}).isDisabled(),'stale preview cannot overwrite manual edits');
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      const beforeCreation=await page.evaluate(()=>JSON.stringify(State.peekElements()));
+      await panel.locator('#wa-task').selectOption('create');await panel.locator('#wa-scope-select').selectOption('page');
+      await message('Create an editable section');
+      assert.equal(assistantRequests.at(-1).context.scope.replace,false);
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeCreation);
+      await panel.getByRole('button',{name:'Apply changes',exact:true}).click();
+      assert.equal(await page.evaluate(()=>State.get('frameHeight')),1400);
+      assert.ok(await page.evaluate(()=>CodeGen.generatePage('html').includes('An intentional new section')),'created native content exports');
+      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeCreation);
+      await panel.locator('#wa-task').selectOption('edit');
+      await message('fail');assert.match(await panel.textContent(),/not connected/);
+      await panel.getByRole('button',{name:'Edit and try again'}).last().click();assert.equal(await prompt.inputValue(),'fail');
+      await prompt.fill('slow');await send.click();await panel.locator('[data-stop]').click();
+      await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);
+      assert.match(await panel.textContent(),/Request stopped/);
+      await page.reload();await page.waitForFunction(()=>typeof WebworksAssistant!=='undefined');
+      await page.locator('.wa-header-trigger').click();assert.match(await panel.textContent(),/Make this heading stronger/,'conversation survives reload');
+      for(const width of [1100,800,390]){
+        await page.setViewportSize({width,height:900});
+        const fits=await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1);assert.ok(fits,'panel fits at '+width);
+        if(width<=800)assert.equal(await page.locator('#canvas-wrapper').isVisible(),false);
+        else assert.equal(await page.locator('#canvas-wrapper').isVisible(),true);
+      }
+      await page.screenshot({path:'/workspace/work/webworks-ai-mobile.png'});
+      await page.evaluate(()=>{const el=State.addElement({type:'text',text:'Mobile test',label:'Mobile heading',x:40,y:40,width:400,height:100});State.selectElement(el.id);Canvas.renderAll();});
+      await panel.locator('#wa-task').selectOption('edit');await panel.locator('#wa-scope-select').selectOption('selection');
+      await message('Refine the selected heading');
+      await page.locator('.wa-preview').waitFor();assert.equal(await panel.isVisible(),false,'phone preview has its own canvas view');
+      await page.getByRole('button',{name:'Back to chat',exact:true}).click();assert.equal(await panel.isVisible(),true);
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      await panel.getByRole('button',{name:'Close AI panel'}).click();assert.equal(await panel.isVisible(),false);
+      await page.setViewportSize({width:1440,height:1000});assert.equal(await page.locator('#canvas-wrapper').isVisible(),true);
+      assert.deepEqual(errors,[]);
+      console.log('Webworks AI browser: docked layout, greeting routing, immutable preview, apply/undo, discard, review, stale guards, honest errors, stop, persistence and responsive layouts passed');return;
     }
     if (process.env.WEBWORKS_RELIABILITY_ONLY) {
       const fixture = await page.evaluate(function createPageFixture() {
@@ -998,109 +1082,6 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       });
       assert.ok(Math.max(...result.lefts)-Math.min(...result.lefts)<1,'rotated visible edges align');assert.equal(result.lockedX,950);assert.equal(result.dirty,true);assert.equal(result.alignmentUndo,true);assert.ok(Math.abs(result.gaps[0]-result.gaps[1])<1.5,'rotated visible gaps match');assert.equal(result.distributionDirty,true);assert.equal(result.distributionUndo,true);assert.ok(Math.abs(result.singleLeft)<1,'single rotated object aligns visually to artboard');assert.ok(result.notices>=3);assert.deepEqual(errors,[]);
       console.log('Precision: rotated alignment and distribution, locked layers, autosave dirty notifications and one-step undo passed');return;
-    }
-    if(process.env.WEBWORKS_AGENT_ONLY){
-      await page.locator('.rail-btn[data-rail-tab=ai]').click();await page.waitForFunction(/** Complete page.waitForFunction; check whether. */ ()=>document.body.classList.contains('ai-workspace-open'));await page.evaluate(/** Complete page.evaluate; select element. */ ()=>State.selectElement(null));
-      const send=/** Send text and plan. Returns the result of page.locator.last.textContent. */ async(text,plan)=>{agentPlans.push(plan);await page.locator('#ai-input').fill(text);await page.locator('#ai-send-btn').click();await page.waitForFunction(/** Complete page.waitForFunction; exclude document.get element by id.disabled. */ ()=>!document.getElementById('ai-send-btn').disabled);return page.locator('.ai-message--assistant').last().textContent();};
-      const edit=/** Compute edit. Returns an object containing mode, actions. */ actions=>({mode:'edit',actions});
-      const baseline=await page.evaluate(/** Complete page.evaluate; build a result with elements, order. */ ()=>({elements:State.peekElements(),order:State.getLayerOrder()}));
-      await page.evaluate(/** Complete page.evaluate; run Canvas.renderAll. */ ()=>{State.set('elements',{});State.set('layerOrder',[]);Canvas.renderAll();});
-      agentPlans.push(edit([{tool:'update_element',target:{id:'missing-hero'},props:{text:'Treehouse stays'}}]));
-      assert.match(await send('A booking page for a treehouse hotel',{mode:'design',elements:[{ref:'heading',type:'text',x:80,y:100,width:600,height:100,text:'Treehouse stays',fontSize:40}]}),/new editable composition/);
-      assert.equal(await page.evaluate(/** Complete page.evaluate; compute some. */ ()=>Object.values(State.peekElements()).some(/** Check n.text against Treehouse stays. */ n=>n.text==='Treehouse stays')),true,'empty-page creation recovers from invented edit targets');
-      await page.evaluate(/** Complete page.evaluate; run Canvas.renderAll. */ ({elements,order})=>{State.set('elements',elements);State.set('layerOrder',order);Canvas.renderAll();},baseline);
-      assert.match(await send('Change the background to green',edit([{tool:'set_page_background',color:'#008000'}])),/Done/);
-      assert.equal(await page.evaluate(/** Complete page.evaluate; select object.values.find.fill. */ ()=>Object.values(State.peekElements()).find(/** Check n.label against Page background. */ n=>n.label==='Page background').fill),'#008000');
-      await send('Put a green button in the bottom-left corner',edit([{tool:'create_element',ref:'button',type:'button',props:{label:'Green button',text:'Shop now',fill:'#008000',width:160,height:48},anchor:'bottom-left',margin:24}]));
-      let button=await page.evaluate(/** Complete page.evaluate; find the supplied value. */ ()=>Object.values(State.peekElements()).find(/** Check n.label against Green button. */ n=>n.label==='Green button'));assert.equal(button.x,24);assert.equal(button.y,828);assert.equal(button.children[0].text,'Shop now');
-      await send('Move that button to the top-right corner',edit([{tool:'move_element',target:{last:true},anchor:'top-right',margin:24}]));
-      button=await page.evaluate(/** Complete page.evaluate; find the supplied value. */ ()=>Object.values(State.peekElements()).find(/** Check n.label against Green button. */ n=>n.label==='Green button'));assert.equal(button.x,1256);assert.equal(button.y,24);
-      await send('Add a big rectangle with a small one inside',edit([{tool:'create_element',ref:'outer',type:'rect',props:{label:'Outer',x:100,y:100,width:400,height:300,fill:'#ded4f0'}},{tool:'create_element',ref:'inner',type:'rect',props:{label:'Inner',x:30,y:30,width:80,height:60,fill:'#7253c9'},parent:'outer'}]));
-      let outer=await page.evaluate(/** Complete page.evaluate; find the supplied value. */ ()=>Object.values(State.peekElements()).find(/** Check n.label against Outer. */ n=>n.label==='Outer'));assert.equal(outer.type,'frame');assert.equal(outer.children[0].label,'Inner');
-      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(/** Complete page.evaluate; compute some. */ ()=>Object.values(State.peekElements()).some(/** Check n.label against Outer. */ n=>n.label==='Outer')),false,'nested request is one actual editor undo');
-      await page.locator('#btn-redo').click();assert.ok(await page.evaluate(/** Complete page.evaluate; check object.values.find.children.length against 1. */ ()=>Object.values(State.peekElements()).find(/** Check n.label against Outer. */ n=>n.label==='Outer').children.length===1));
-      await send('Make the background white',edit([{tool:'set_page_background',color:'#ffffff'}]));
-      await send('Make the heading green',edit([{tool:'update_element',target:{id},props:{fill:'#008000'}}]));
-      assert.equal(await page.evaluate(/** Complete page.evaluate; select state.get element.text color. */ id=>State.getElement(id).textColor,id),'#008000','requested text ink survives the actual renderer');
-      const greenPixels=await page.evaluate(/** Complete page.evaluate; reuse count. */ id=>{const el=document.querySelector('#canvas-surface [data-element-id="'+id+'"]'),canvas=document.getElementById('canvas-overlay'),a=el.getBoundingClientRect(),b=canvas.getBoundingClientRect(),scale=canvas.width/b.width,x=Math.max(0,Math.floor((a.x-b.x)*scale)),y=Math.max(0,Math.floor((a.y-b.y)*scale)),w=Math.min(canvas.width-x,Math.ceil(a.width*scale)),h=Math.min(canvas.height-y,Math.ceil(a.height*scale));if(w<=0||h<=0)return 0;const pixels=canvas.getContext('2d').getImageData(x,y,w,h).data;let count=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>100&&pixels[i+1]>80&&pixels[i+1]>pixels[i]*2&&pixels[i+1]>pixels[i+2]*2)count++;return count;},id);assert.ok(greenPixels>10,'the canvas paints green text pixels');
-      agentPlans.push(edit([{tool:'search_assets',query:'astronaut'}]));
-      await send('Add a photo from our online library',edit([{tool:'create_element',ref:'library-photo',type:'image',props:{label:'Library photo',src:'/scripts/fixtures/studio-subject-astronaut.png',x:600,y:200,width:180,height:240}}]));
-      assert.equal(await page.evaluate(/** Complete page.evaluate; select object.values.find.asset credit.meta.creator. */ ()=>Object.values(State.peekElements()).find(/** Check n.label against Library photo. */ n=>n.label==='Library photo').assetCredit.meta.creator),'Test artist');
-      const original=await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements()));
-      const question=await send('Put it at the left right corner',{mode:'clarify',message:'Do you mean the bottom-left or bottom-right corner?',actions:[]});assert.match(question,/bottom-left/);assert.equal(await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements())),original);
-      const design=/** Compute design. Returns an object containing mode, actions. */ n=>({mode:'design',actions:[{tool:'replace_page',width:1440,height:1200,background:'#ffffff',elements:Array.from({length:9},/** Complete Array.from; build a result with ref, type, props. */ (_,i)=>({ref:'p'+i,type:i%2?'rect':'text',props:{label:'Part '+i,text:'Direction '+n,x:(i*137+n*97)%1100,y:(i*113+n*61)%950,width:100+n*25,height:40+n*14,fill:i%2?'#ece5f8':'#27232d'}}))}]});
-      for(let i=1;i<=3;i++)assert.match(await send('Freestyle another website design',design(i)),/new editable composition/);
-      agentPlans.push(design(1));assert.match(await send('Another one, different from before',design(4)),/new editable composition/);
-      assert.ok(agentRequests.some(/** Report a negative match. */ r=>{try{return JSON.parse(r.messages.at(-1).content).retry?.includes('repeats');}catch(_){return false;}}),'repeated fourth design is retried');
-      await page.evaluate(/** Complete page.evaluate; run State.selectElement. */ ()=>{State.set('rawPageHtml','<!doctype html><html><body><h1 id="title">Original</h1></body></html>');State.selectElement(null);});
-      await send('Make the page background green',edit([{tool:'set_page_background',color:'#008000'}]));assert.match(await page.evaluate(/** Complete page.evaluate; read the supplied value. */ ()=>State.get('rawPageHtml')),/background(?:-color)?: rgb\(0, 128, 0\)/);
-      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(/** Complete page.evaluate; read the supplied value. */ ()=>State.get('rawPageHtml')),'<!doctype html><html><body><h1 id="title">Original</h1></body></html>');
-      agentPlans.push({mode:'design',message:'Creating a login page',actions:[]});
-      const login={mode:'design',width:1440,height:900,background:'#f7f5fb',elements:[{id:'login-card',type:'frame',x:470,y:140,width:500,height:620,fill:'#ffffff',borderRadius:16},{id:'login-title',type:'text',parentId:'login-card',x:40,y:40,width:420,height:50,text:'Welcome back',fontSize:32,color:'#14532d'},{id:'login-email',type:'input',parentId:'login-card',x:40,y:170,width:420,height:48,inputType:'email',placeholder:'Email address',name:'email',required:true},{id:'login-password',type:'input',parentId:'login-card',x:40,y:260,width:420,height:48,inputType:'password',placeholder:'Password',name:'password'},{id:'login-submit',type:'button',parentId:'login-card',x:40,y:360,width:420,height:48,text:'Sign in',fill:'#7253c9'}]};
-      assert.match(await send('create a login page',login),/new editable composition/);
-      assert.equal(await page.evaluate(/** Complete page.evaluate; select object.values.flat map.find.text color. */ ()=>Object.values(State.peekElements()).flatMap(/** Complete Object.values.flatMap; select n.children or build a result tuple. */ n=>n.children||[]).find(/** Check n.text against Welcome back. */ n=>n.text==='Welcome back').textColor),'#14532d','flat CSS color alias reaches native heading');
-      await page.locator('#canvas-surface input[type=email]').waitFor();assert.equal(await page.locator('#canvas-surface input[type=password]').count(),1);assert.equal(await page.locator('#canvas-surface input[type=email]').getAttribute('placeholder'),'Email address');
-      const exported=await page.evaluate(/** Complete page.evaluate; generate page. */ ()=>CodeGen.generatePage('html'));assert.match(exported,/type="email"/);assert.match(exported,/type="password"/);
-      const accessibleExport=await context.newPage();await accessibleExport.setContent(exported);
-      const emailControl=accessibleExport.getByRole('textbox',{name:'Email address'});assert.equal(await emailControl.count(),1);assert.equal(await emailControl.getAttribute('required'),'');
-      const signIn=accessibleExport.getByRole('button',{name:'Sign in'});assert.equal(await signIn.count(),1,'editable AI button exports native semantics');
-      await accessibleExport.keyboard.press('Tab');assert.equal(await emailControl.evaluate(/** Complete emailControl.evaluate; match document.active element to el. */ el=>document.activeElement===el),true);
-      await accessibleExport.keyboard.press('Tab');assert.equal(await accessibleExport.locator('input[type=password]').evaluate(/** Complete accessibleExport.locator.evaluate; match document.active element to el. */ el=>document.activeElement===el),true);
-      await accessibleExport.keyboard.press('Tab');assert.equal(await signIn.evaluate(/** Complete signIn.evaluate; match document.active element to el. */ el=>document.activeElement===el),true);assert.notEqual(await signIn.evaluate(/** Complete signIn.evaluate; select get computed style.outline style. */ el=>getComputedStyle(el).outlineStyle),'none');
-      await signIn.evaluate(/** Complete signIn.evaluate; add event listener. */ el=>el.addEventListener('click',/** Handle click for el; update el.dataset.activated. */ ()=>el.dataset.activated='yes'));await accessibleExport.keyboard.press('Enter');assert.equal(await signIn.getAttribute('data-activated'),'yes');await accessibleExport.close();
-
-      const beforeSections=await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements()));
-      const sectionPlan=/** Compute section plan. Returns an object containing mode, elements. */ text=>({mode:'design',elements:[{ref:'title',type:'text',x:40,y:40,width:600,height:60,fontSize:32,text}]});
-      agentPlans.push({mode:'compose',width:1440,background:'#ffffff',sections:[{name:'Introduction',height:500,goal:'Introduce the brand'},{name:'Projects',height:600,goal:'Show projects'}]},sectionPlan('A fresh perspective'));
-      assert.match(await send('Build a complete portfolio page',sectionPlan('Selected projects')),/new editable composition/);
-      const sectionState=await page.evaluate(/** Complete page.evaluate; build a result with height, frames, html. */ ()=>({height:State.get('frameHeight'),frames:Object.values(State.peekElements()).filter(/** Check n.type against frame. */ n=>n.type==='frame').map(/** Build a result with y, children. */ n=>({y:n.y,children:n.children.map(/** Select c.text. */ c=>c.text)})),html:CodeGen.generatePage('html')}));
-      assert.equal(sectionState.height,1100);assert.equal(sectionState.frames[1].y,500);assert.match(sectionState.html,/A fresh perspective/);assert.match(sectionState.html,/Selected projects/);
-      const parity=await page.evaluate(/** Complete page.evaluate; build a result with id, expected. */ ()=>{const frame=Object.values(State.peekElements()).find(/** Check n.type against frame. */ n=>n.type==='frame');const map=CanvasFeatures.getAutoLayoutMap('mobile');return {id:frame.children[0].id,expected:map[frame.id].children[0]};});
-      const exportedPage=await context.newPage();await exportedPage.setViewportSize({width:390,height:844});await exportedPage.setContent(sectionState.html);
-      const exportedGeometry=await exportedPage.evaluate(/** Complete exportedPage.evaluate; build a result with width, height, x, y. */ id=>{const n=document.querySelector('[data-more-id="'+id+'"]');if(!n)return null;const css=getComputedStyle(n);return {width:parseFloat(css.width),height:parseFloat(css.height),x:parseFloat(css.left),y:parseFloat(css.top)};},parity.id);
-      assert.ok(exportedGeometry,'export retains nested element IDs');for(const key of ['width','height','x','y'])assert.ok(Math.abs(exportedGeometry[key]-parity.expected[key])<1,'exported nested '+key+' matches mobile canvas');await exportedPage.close();
-      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements())),beforeSections,'whole page generation is one real undo step');
-      await page.locator('.ai-tools-disclosure').evaluate(/** Complete page.locator.evaluate. */ el=>el.open=true);
-      const beforeReview=await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements()));
-      agentPlans.push({mode:'chat',message:'Align the heading and button to establish a consistent left edge.',actions:[]});
-      await page.locator('[data-ai-action="review-page"]').click();await page.waitForFunction(/** Complete page.waitForFunction; exclude document.get element by id.disabled. */ ()=>!document.getElementById('ai-send-btn').disabled);
-      assert.equal(await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements())),beforeReview,'review button leaves design untouched');
-      agentPlans.push(edit([{tool:'create_element',ref:'contact',type:'text',props:{x:40,y:820,width:600,height:50,text:'Let us build something together',fill:'#7253c9'}},{tool:'set_page_height',height:1000}]));
-      await page.locator('[data-ai-action="finish-page"]').click();await page.waitForFunction(/** Complete page.waitForFunction; exclude document.get element by id.disabled. */ ()=>!document.getElementById('ai-send-btn').disabled);
-      assert.match(await page.locator('.ai-message--assistant').last().textContent(),/added/);assert.equal(await page.evaluate(/** Complete page.evaluate; read the supplied value. */ ()=>State.get('frameHeight')),1000);
-      await page.locator('#btn-undo').click();assert.equal(await page.evaluate(/** Complete page.evaluate; compute stringify. */ ()=>JSON.stringify(State.peekElements())),beforeReview,'completion can be undone as one edit');
-      assert.deepEqual(errors,[]);console.log('Canvas agent browser: live chat actions without selection, button placement/follow-up, true nesting, actual undo/redo, clarification without mutation, four freestyle designs with retry, live HTML background and undo passed');return;
-    }
-    if(process.env.WEBWORKS_AI_ONLY){
-      await page.locator('.rail-btn[data-rail-tab=ai]').click();
-      await page.waitForFunction(/** Complete page.waitForFunction; check whether. */ ()=>document.body.classList.contains('ai-workspace-open'));
-      const canvas=await page.locator('#canvas-wrapper').boundingBox(),chat=await page.locator('#ai-assistant-panel').boundingBox();
-      assert.ok(canvas.x+canvas.width<=chat.x+1,'canvas and chat occupy separate columns');
-      assert.ok(chat.width>=340&&canvas.width>600);assert.ok(Math.abs(canvas.height-chat.height)<2);
-      assert.equal(await page.locator('#sidebar-left').isVisible(),false);assert.equal(await page.locator('#panel-right').isVisible(),false);
-      assert.equal(await page.locator('#ai-actions').isVisible(),false,'advanced actions are disclosed on demand');
-      await page.locator('.ai-tools-disclosure summary').click();assert.ok(await page.locator('#ai-actions').isVisible());
-      await page.locator('.ai-tools-disclosure summary').click();
-      await page.locator('#ai-input').fill('How can I improve the visual hierarchy?');await page.locator('#ai-send-btn').click();
-      await page.locator('.ai-message--assistant').filter({hasText:'Try a clearer headline'}).waitFor();
-      assert.equal(await page.locator('#ai-input').isEnabled(),true);
-      const messageCount=await page.locator('.ai-message').count();
-      await page.locator('#ai-close-btn').click();assert.ok(await page.locator('#sidebar-left').isVisible());assert.ok(await page.locator('#panel-right').isVisible());
-      await page.locator('.rail-btn[data-rail-tab=ai]').click();assert.equal(await page.locator('.ai-message').count(),messageCount,'conversation persists after leaving AI workspace');
-      await page.locator('#ai-clear-btn').click();assert.equal(await page.locator('.ai-message').count(),1);
-      if(process.env.WEBWORKS_SCREENSHOTS){fs.mkdirSync(process.env.WEBWORKS_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.WEBWORKS_SCREENSHOTS,'ai-workspace-desktop.png')});}
-      await page.setViewportSize({width:390,height:844});
-      assert.ok(await page.locator('#ai-workspace-views').isVisible());assert.ok(await page.locator('#ai-assistant-panel').isVisible());assert.equal(await page.locator('#canvas-wrapper').isVisible(),false);
-      await page.locator('[data-ai-view=canvas]').click();assert.ok(await page.locator('#canvas-wrapper').isVisible());assert.equal(await page.locator('#ai-assistant-panel').isVisible(),false);
-      await page.locator('[data-ai-view=chat]').click();assert.ok(await page.locator('#ai-input').isVisible());
-      assert.equal(await page.evaluate(/** Complete page.evaluate. */ ()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-      const input=await page.locator('#ai-input').boundingBox();assert.ok(input.y+input.height<=844,'composer remains visible on phones');
-      if(process.env.WEBWORKS_SCREENSHOTS)await page.screenshot({path:path.join(process.env.WEBWORKS_SCREENSHOTS,'ai-workspace-mobile.png')});
-      await page.locator('#ai-close-btn').click();await page.setViewportSize({width:1440,height:1000});
-      await page.locator('#view-code').click();await page.locator('.rail-btn[data-rail-tab=ai]').click();
-      assert.equal(await page.evaluate(/** Complete page.evaluate; read the supplied value. */ ()=>State.get('viewMode')),'design','AI opens alongside a visible canvas even from Code view');
-      await page.locator('#view-code').click();assert.equal(await page.locator('#ai-assistant-panel').isVisible(),false,'switching to Code exits AI workspace');
-      assert.deepEqual(errors,[]);console.log('AI workspace: two separate columns, contextual tools, real send/response, persistent chat, clear/close, phone views, pinned composer and Code transitions passed');return;
     }
     await page.locator('#ww-inspector-toggle[aria-expanded="true"]').waitFor();
     assert.ok(await page.locator('#panel-right').isVisible());

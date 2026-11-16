@@ -20,15 +20,14 @@
 
 const UI = (/** Initialize the ui module in its private scope. */ function () {
   // Lazy getters for sibling modules (to avoid redeclaration errors in concatenated bundle)
-  let State, Canvas, Panel, Sync, AI, Pages, Topbar;
-  
+  let State, Canvas, Panel, Sync, Pages, Topbar;
+
   const _initModules = /** Initialize modules. */ () => {
     if (!State) {
       State = globalThis.State;
       Canvas = globalThis.Canvas;
       Panel = globalThis.Panel;
       Sync = globalThis.Sync;
-      AI = globalThis.AI;
       Pages = globalThis.Pages;
       Topbar = globalThis.Topbar;
     }
@@ -496,7 +495,7 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
   function _getExportFilename(baseFile, lang) {
     const cssFormat = document.querySelector('input[name="css-format"]:checked')?.value || 'vanilla';
     const name = (baseFile || 'more-export').replace(/\.sv$/, '');
-    
+
     if (lang === 'tailwind') return { name: `${name}-tailwind`, ext: EXPORT_CONFIG.extMap.tailwind };
     if (lang === 'modules') return { name: `${name}.module`, ext: EXPORT_CONFIG.extMap.modules };
     return { name, ext: EXPORT_CONFIG.extMap[lang] || 'txt' };
@@ -940,11 +939,6 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
     ],
     help: [
       { label: 'Keyboard shortcuts', shortcut: '?',            action: /** Compute action. Returns the result of KeyboardShortcuts.open. */ () => KeyboardShortcuts.open() },
-      { label: 'AI assistant',       shortcut: '',             action: /** Compute action. */ () => {
-        if (typeof LazyLoader !== 'undefined') LazyLoader.ai().then(/** Toggle assistant. */ a => a?.toggleAssistant?.());
-        else if (typeof AI !== 'undefined') AI.toggleAssistant();
-        else showToast('AI not available');
-      }},
       { label: 'Documentation',      shortcut: '',             action: /** Compute action. Returns the result of window.open. */ () => window.open('/docs.html', '_blank') },
       { sep: true },
       { label: 'Release notes',      shortcut: '',             action: /** Compute action. Returns the result of window.open. */ () => window.open('/release-notes.html', '_blank') },

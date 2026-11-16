@@ -90,4 +90,6 @@ module.exports = [
   'js/canvas-features.js',
   'js/library-publish.js',
   'js/webworks-shell.js',
+  'js/webworks-assistant-plan.js',
+  'js/webworks-assistant.js',
 ];

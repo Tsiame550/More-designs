@@ -1,5 +1,5 @@
 /**
- * routes/readly-reader.js — Readly reader API (feed, library, search, AI)
+ * routes/readly-reader.js — Readly reader API (feed, library, search)
  *
  * GET  /reader/feed
  * GET  /reader/search
@@ -18,8 +18,6 @@
  * POST /reader/searches
  * GET  /reader/prefs
  * PUT  /reader/prefs
- * POST /reader/ai/summary
- * POST /reader/ai/ask
  */
 
 'use strict';
@@ -27,24 +25,8 @@
 const express = require('express');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const reader = require('../lib/readlyReader');
-const cloudflareAi = require('../lib/cloudflareAi');
 
 const router = express.Router();
-
-/** Compute ai ready. Returns the result of cloudflareAi.configured. */
-function aiReady() {
-  return cloudflareAi.configured();
-}
-
-/** Compute call ai. Returns text from out. */
-async function callAi(system, userMessage, maxTokens) {
-  const out = await cloudflareAi.complete({
-    system: system,
-    messages: [{ role: 'user', content: userMessage }],
-    max_tokens: maxTokens || 800,
-  });
-  return out.text;
-}
 
 router.get('/feed', optionalAuth, /** Handle GET /feed requests. Writes the HTTP response. */ async (req, res) => {
   try {
@@ -250,47 +232,6 @@ router.get('/favorites', requireAuth, /** Handle GET /favorites requests. Writes
     res.json({ favorites: result.items, taste: result.taste });
   } catch (err) {
     res.status(500).json({ error: err.message });
-  }
-});
-
-router.post('/ai/summary', requireAuth, /** Handle POST /ai/summary requests. Writes the HTTP response. */ async (req, res) => {
-  if (!aiReady()) return res.status(503).json({ error: cloudflareAi.missingConfigError() });
-  try {
-    const pub = req.body?.publication_slug;
-    const edition = req.body?.edition_slug;
-    if (!pub || !edition) return res.status(400).json({ error: 'publication_slug and edition_slug required' });
-    const data = await reader.getEditionPlainText(pub, edition);
-    if (!data || !data.text) return res.status(404).json({ error: 'No readable text in this edition' });
-    const summary = await callAi(
-      'You summarize magazine and newspaper editions for busy readers. Write 3-5 bullet points, under 120 words total. Be factual.',
-      'Summarize this edition:\n\n' + data.text.slice(0, 10000),
-      500
-    );
-    res.json({ summary, edition: data.edition });
-  } catch (err) {
-    res.status(502).json({ error: err.message });
-  }
-});
-
-router.post('/ai/ask', requireAuth, /** Handle POST /ai/ask requests. Writes the HTTP response. */ async (req, res) => {
-  if (!aiReady()) return res.status(503).json({ error: cloudflareAi.missingConfigError() });
-  try {
-    const pub = req.body?.publication_slug;
-    const edition = req.body?.edition_slug;
-    const question = String(req.body?.question || '').trim();
-    if (!pub || !edition || !question) {
-      return res.status(400).json({ error: 'publication_slug, edition_slug, and question required' });
-    }
-    const data = await reader.getEditionPlainText(pub, edition);
-    if (!data || !data.text) return res.status(404).json({ error: 'No readable text in this edition' });
-    const answer = await callAi(
-      'You help readers understand magazine and newspaper content. Answer clearly and concisely using only the provided text.',
-      'Edition text:\n' + data.text.slice(0, 10000) + '\n\nQuestion: ' + question,
-      900
-    );
-    res.json({ answer, edition: data.edition });
-  } catch (err) {
-    res.status(502).json({ error: err.message });
   }
 });
 

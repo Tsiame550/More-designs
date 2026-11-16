@@ -150,7 +150,6 @@ Select a photo and open **Compositing**:
 
 Subject-mask refinement adds edge contrast and black, white and warm-neutral review backgrounds. Model selection remains U²-NetP; these controls improve manual review and alpha cleanup without claiming a new high-resolution segmentation model.
 
-**Text effects → Generate photographic lettering** uses the existing authenticated `/ai/status` and `/ai/image` service. It checks image-provider availability, requests a material image, uploads the result into account asset storage and requires a preview before placement. Words, material and generated-image provenance are stored on the resulting image; the original text is retained separately and may be hidden by an explicit checkbox. The image pixels themselves are not live editable text. Generation can misspell words or include a background, so quality review is necessary. Closing the dialog cancels the active fetch and stale designs/previews cannot be placed. This environment has no configured image provider, so live generation quality remains unverified; fixture tests validate the workflow only.
 
 Guided campaigns offer **Preserve composition** and **Reflow** adaptation, both with previews. Clipping references, adjustment targets and linked-copy identities survive fresh template/page IDs. Review masks and overlaps after reflow before export.
 

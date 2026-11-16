@@ -236,7 +236,7 @@
     });
     // Prefer Pages, Insert, Assets, then advanced navigation, without duplicating buttons.
     const rail = document.querySelector('.rail-top');
-    ['pages','templates','assets','layers','components','styles','ai','plugins'].forEach(/** Apply rail.querySelector and rail.appendChild to this entry. */ tab => { const button = rail.querySelector('[data-rail-tab="' + tab + '"]'); if (button) rail.appendChild(button); });
+    ['pages','templates','assets','layers','components','styles','plugins'].forEach(/** Apply rail.querySelector and rail.appendChild to this entry. */ tab => { const button = rail.querySelector('[data-rail-tab="' + tab + '"]'); if (button) rail.appendChild(button); });
     document.addEventListener('click', /** Handle click for document; run document.querySelectorAll. */ event => {
       document.querySelectorAll('.ww-disclosure[open]').forEach(/** Update menu.open from document.querySelectorAll. */ menu => { if (!menu.contains(event.target)) menu.open = false; });
     });

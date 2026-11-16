@@ -14,7 +14,6 @@ import '../css/tokens.css';
 import '../css/layout.css';
 import '../css/topbar.css';
 import '../css/settings.css';
-import '../css/ai.css';
 import '../css/sidebar.css';
 import '../css/canvas.css';
 import '../css/panel.css';
@@ -28,6 +27,7 @@ import '../css/ui-clean.css';
 import '../css/canvas-features.css';
 import '../css/canvas-preview.css';
 import '../css/webworks-shell.css';
+import '../css/webworks-assistant.css';
 
 // ─── JS (all files concatenated into one shared scope) ───────────
 import 'virtual:more-scripts';

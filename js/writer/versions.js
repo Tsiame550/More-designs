@@ -77,9 +77,7 @@ const WriterVersions = (/** Initialize the versions module in its private scope.
 
   /** Compute plain lines. Returns lines. */
   function plainLines(doc) {
-    if (typeof WriterIntel !== 'undefined' && WriterIntel.plainText) {
-      return String(WriterIntel.plainText(doc) || '').split(/\r?\n/);
-    }
+
     const lines = [];
     ((doc && doc.content) || []).forEach(/** Apply String to this entry. */ function (b) {
       if (!b) return;

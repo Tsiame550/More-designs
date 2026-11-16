@@ -25,14 +25,6 @@ function test(name, fn) {
 
 console.log('\nBilling / plan tests:\n');
 
-test('free plan has no AI', /** Verify free plan has no AI. */ () => {
-  assert.strictEqual(planHasFeature('free', 'ai'), false);
-});
-
-test('pro plan has AI', /** Verify pro plan has AI. */ () => {
-  assert.strictEqual(planHasFeature('pro', 'ai'), true);
-});
-
 test('free plan has no external_deploy', /** Verify free plan has no external_deploy. */ () => {
   assert.strictEqual(planHasFeature('free', 'external_deploy'), false);
 });

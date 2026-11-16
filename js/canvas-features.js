@@ -594,7 +594,6 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
       { label: 'Breakpoint: Mobile', section: 'Breakpoints', action: /** Compute action. Returns the result of setActiveBreakpoint. */ () => setActiveBreakpoint('mobile') },
       { label: 'Toggle auto-fit for breakpoints', section: 'Breakpoints', action: /** Compute action. Returns the result of setAutoFit. */ () => setAutoFit(!isAutoFitEnabled()) },
       { label: 'Reset selection to auto-fit', section: 'Breakpoints', action: /** Compute action. Returns the result of resetToAuto. */ () => resetToAuto() },
-      { label: 'AI layout from description…', section: 'AI', action: /** Compute action. Returns the result of aiGenerateLayout. */ () => aiGenerateLayout() },
       { label: 'Edit path points (pen)', section: 'Tools', shortcut: 'Dbl-click path', action: /** Compute action. */ () => {
         const id = State.get('selectedElementId');
         const el = id && State.getElement(id);
@@ -1153,47 +1152,6 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     const childOx = ['FRAME', 'COMPONENT', 'INSTANCE'].includes(node.type) ? box.x : ox;
     const childOy = ['FRAME', 'COMPONENT', 'INSTANCE'].includes(node.type) ? box.y : oy;
     (node.children || []).forEach(/** Apply _moreToElements to this entry. */ c => _moreToElements(c, childOx, childOy, out, order));
-  }
-
-  /** Compute ai generate layout. */
-  async function aiGenerateLayout() {
-    const brief = await MoreDialog.prompt('Describe the layout to generate', 'Hero with nav, headline, subtext, and primary CTA button');
-    if (!brief || !brief.trim()) return;
-    if (!globalThis.AI || !AI.generateLayout) {
-      _toast('AI layout requires the AI module');
-      return;
-    }
-    try {
-      _toast('Generating layout…');
-      if (globalThis.AICanvasAgent) { const result = await AICanvasAgent.execute('Create an original editable layout: ' + brief.trim(), { history: AI.conversationMessages ? AI.conversationMessages(brief.trim()) : [] }); _toast(result.message); return; }
-      const elements = await AI.generateLayout(brief.trim());
-      if (!elements || !elements.length) { _toast('No layout returned'); return; }
-      State.pushHistory?.();
-      let n = 0;
-      elements.forEach(/** Apply State.addElement and Number to this entry. */ el => {
-        try {
-          State.addElement({
-            type: el.type || 'rect',
-            label: el.label || 'Block',
-            x: Number(el.x) || 0,
-            y: Number(el.y) || 0,
-            width: Number(el.width) || 120,
-            height: Number(el.height) || 48,
-            fill: el.fill || '#E5E7EB',
-            borderRadius: Number(el.borderRadius) || 0,
-            text: el.text || '',
-            fontSize: Number(el.fontSize) || 14,
-            textColor: el.textColor || '#111827',
-          });
-          n++;
-        } catch (_) {}
-      });
-      Canvas?.renderAll?.();
-      Panel?.rebuildLayers?.();
-      _toast(`Placed ${n} elements from AI layout`);
-    } catch (err) {
-      _toast(err.message || 'AI layout failed', true);
-    }
   }
 
   /** Import figma file. */
@@ -2298,7 +2256,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
     resetToAuto, setDeviceVisibility, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, getResponsiveWidthFit, fitResponsiveWidth, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
-    cycleBreakpoint, openImportMenu, runDomChecks, aiGenerateLayout,
+    cycleBreakpoint, openImportMenu, runDomChecks,
     showVersionDiff, diffSnapshots, importHtmlFile, importHtmlContent, importFigmaFile, importTokens, importTokensFile,
     checkPatchConflicts, applyPatchWithConflictGuard, refreshFingerprints,
     buildExtendedSyncState, applyExtendedSyncState,

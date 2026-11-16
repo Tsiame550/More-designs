@@ -154,7 +154,6 @@
     if (el.getAttribute('data-customize')) return 'customize';
     if (el.getAttribute('data-icon')) return el.getAttribute('data-icon');
     if (el.getAttribute('data-cmd')) return el.getAttribute('data-cmd');
-    if (el.getAttribute('data-intel')) return el.getAttribute('data-intel');
     if (el.id && ID_MAP[el.id]) return ID_MAP[el.id];
     if (el.id) return el.id;
     var input = el.querySelector && el.querySelector('input[type="file"],input[type="checkbox"],select,input[type="color"]');

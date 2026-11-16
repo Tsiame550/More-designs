@@ -48,4 +48,4 @@ JOBS_WORKER_ID=        # optional stable id
 
 ## Not queued yet
 
-AI `/ai/messages`, Writer OCR, EPUB/site-zip, billing webhooks, canvas sync.
+EPUB/site-zip, billing webhooks, canvas sync.

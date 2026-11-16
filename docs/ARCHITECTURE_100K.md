@@ -38,7 +38,7 @@ Browser (app.html / writer / studio / …)
 
 Express
   ├── Auth (JWT + sessions + magic link)
-  ├── REST: /files /assets /teams /ai /deploy /community …
+  ├── REST: /files /assets /teams /deploy /community …
   ├── Static: /uploads (local disk, unauthenticated)
   └── Hosted sites: /h/:slug (local disk)
 
@@ -173,7 +173,7 @@ Edit → immediate UI
 
 Modular Express routers under one process — **excellent modular-monolith starting point.**
 
-Major prefixes: `/auth`, `/files`, `/assets`, `/teams`, `/billing`, `/deploy`, `/ai`, `/writer`, `/community`, `/library`, `/templates`, `/admin/*`, `/shared`, `/reader`, `/h/:slug`, …
+Major prefixes: `/auth`, `/files`, `/assets`, `/teams`, `/billing`, `/deploy`, `/community`, `/library`, `/templates`, `/admin/*`, `/shared`, `/reader`, `/h/:slug`, …
 
 Body limit: **10mb** JSON — matches full-doc saves; becomes a liability at scale.
 
@@ -467,7 +467,6 @@ Persistence should remain versioned and batch-oriented so a collaboration layer 
 2. Ramp plan + checklist: [`docs/LOAD_TEST.md`](LOAD_TEST.md)
 3. Cost/blast-radius map: [`docs/COST_CAPS.md`](COST_CAPS.md)
 4. Save p50/p95/p99 on `/ready` + `/health/saves`
-5. Soft AI request cap (`AI_RATE_MAX`)
 
 **Explicit:** do **not** claim 100k concurrent until G6 soak in `LOAD_TEST.md` passes.
 
@@ -548,7 +547,6 @@ Persistence should remain versioned and batch-oriented so a collaboration layer 
 | Ramp docs | `docs/LOAD_TEST.md` |
 | Cost caps docs | `docs/COST_CAPS.md` |
 | Percentiles | `src/lib/saveMetrics.js` |
-| AI soft cap | `AI_RATE_MAX` in `src/routes/ai.js` |
 | Snapshot | `src/lib/costCaps.js` on `/ready` |
 | Static smoke | `scripts/test-phase-f.js` |
 

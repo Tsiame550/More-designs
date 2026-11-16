@@ -508,205 +508,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     });
   }
 
-  // ══════════════════════════════════════════════
-  // ══════════════════════════════════════════════════
-  // AI ENHANCEMENT ENGINE
-  // Sends element + component tree context to Claude
-  // and streams back production-quality rewritten code.
-  // ══════════════════════════════════════════════════
-  // ══════════════════════════════════════════════
-
-  let _lastRawCode    = '';   // for diff tracking
-  let _isAIEnhancing  = false;
-
-  // Build rich context about the element and its relationships
-  /** Build element context. Returns ctx. */
-  function _buildElementContext(el) {
-    if (!el) return null;
-    const elements   = State.peekElements();
-    const layerOrder = State.getLayerOrder();
-
-    // Full page structure — every element summarised for layout awareness
-    const pageStructure = layerOrder
-      .map(/** Select elements.id. */ id => elements[id])
-      .filter(/** Reuse e and exclude e. group child. */ e => e && !e._groupChild)
-      .map(/** Build a result with id, label, type, x, y, w. */ e => ({
-        id:       e.id,
-        label:    e.label,
-        type:     e.type,
-        x: e.x, y: e.y,
-        w: e.width, h: e.height,
-        text:     e.text || undefined,
-        isTarget: e.id === el.id,
-      }));
-
-    // Spatial neighbours — elements within 300px of the target
-    const neighbours = pageStructure
-      .filter(/** Exclude e.is target. */ e => !e.isTarget)
-      .filter(/** Check math.abs against 300 and check math.abs against 300. */ e => Math.abs((e.x + e.w / 2) - (el.x + el.width / 2)) < 300 &&
-                   Math.abs((e.y + e.h / 2) - (el.y + el.height / 2)) < 300)
-      .slice(0, 6)
-      .map(/** Build a result with label, type, w, h, text. */ ({ label, type, w, h, text }) => ({ label, type, w, h, text }));
-
-    // Design tokens currently in use
-    const tokens = State.get('tokens') || {};
-
-    // Build rich element summary
-    const ctx = {
-      // Target element
-      label:        el.label,
-      type:         el.type,
-      dimensions:   `${el.width}×${el.height}px`,
-      position:     `x:${el.x} y:${el.y}`,
-      fill:         el.fill || 'transparent',
-      fillType:     el.fillType || 'solid',
-      gradient:     el.gradient || undefined,
-      borderRadius: el.borderRadius || 0,
-      borderWidth:  el.borderWidth  || 0,
-      borderColor:  el.borderColor  || undefined,
-      shadow:       el.shadow       || undefined,
-      opacity:      el.opacity !== 100 ? el.opacity : undefined,
-      fontSize:     el.fontSize,
-      fontWeight:   el.fontWeight,
-      fontFamily:   el.fontFamily   || undefined,
-      textAlign:    el.textAlign    || undefined,
-      textColor:    el.textColor    || undefined,
-      text:         el.text         || null,
-      autoLayout:   el.autoLayout?.enabled ? el.autoLayout : undefined,
-      children:     (el.children || []).map(/** Build a result with type, label, text, fill, w, h. */ c => ({
-        type: c.type, label: c.label,
-        text: c.text || undefined,
-        fill: c.fill, w: c.width, h: c.height,
-      })),
-      // Relationships
-      neighbours,
-      protoLinks: State.getProtoLinksFrom(el.id).map(/** Build a result with trigger, action. */ l => ({ trigger: l.trigger, action: l.action })),
-      isComponent: el._isMain || !!el.mainId,
-      // Page-wide context
-      frameSize:   `${State.get('frameWidth')}×${State.get('frameHeight')}`,
-      totalElements: pageStructure.length,
-      pageStructure: pageStructure.slice(0, 20), // cap to avoid huge prompts
-      designTokens: Object.keys(tokens).length ? tokens : undefined,
-    };
-    return ctx;
-  }
-
-  // AI prompt builder — different per language for best results
-  /** Build ai prompt. */
-  function _buildAIPrompt(lang, rawCode, elContext) {
-    const ctx = elContext ? JSON.stringify(elContext, null, 2) : 'No context';
-
-    const langGuide = {
-      html:     'Semantic HTML5 + companion CSS. Use meaningful class names, proper aria attributes, real comments that explain purpose not just structure.',
-      css:      'Production CSS. Group related properties, add a clear comment header, use custom properties for repeated values, add transition for interactive states.',
-      react:    'React functional component with TypeScript. Use descriptive prop names, add JSDoc comments, handle edge cases, make it actually reusable.',
-      tailwind: 'Tailwind utility classes. Prefer semantic groupings, add responsive variants where sensible, use arbitrary values sparingly.',
-      js:       'Vanilla JS. Use const/let correctly, add error handling, descriptive variable names, comments explaining WHY not just what.',
-      modules:  'CSS Modules. Clean class names in camelCase, group by concern, add responsive variants.',
-    };
-
-    return `You are a senior frontend developer reviewing auto-generated code from a design tool.
-The context below includes the full page structure so you can infer purpose from layout relationships.
-
-ELEMENT CONTEXT:
-${ctx}
-
-LANGUAGE TARGET: ${lang.toUpperCase()}
-GUIDE: ${langGuide[lang] || langGuide.html}
-
-AUTO-GENERATED CODE (rewrite this):
-\`\`\`
-${rawCode}
-\`\`\`
-
-REWRITE RULES:
-1. Keep ALL the same visual properties — same dimensions, colors, spacing, typography
-2. Use the pageStructure and neighbours to infer the element's real purpose (e.g. if it sits above a list of cards it's likely a page header)
-3. Replace generic class names with names that reflect inferred real purpose
-4. Add 2–4 inline comments explaining intent, not syntax
-5. If there are children or neighbours, structure the code to reflect that relationship
-6. Add interaction states (hover, focus, active) appropriate for the element type and purpose
-7. If designTokens are present, reference them as CSS custom properties
-8. Make it look like a senior dev wrote it from scratch — not generated
-9. Output ONLY the code, no explanation, no markdown fences`;
-  }
-
-  /** Compute stream ai enhancement. Performs a network request. */
-  async function _streamAIEnhancement(lang, rawCode, elContext) {
-    const btn      = document.getElementById('btn-ai-enhance');
-    const aiBar    = document.getElementById('code-ai-bar');
-    const aiLabel  = document.getElementById('code-ai-label');
-    const aiDot    = document.getElementById('code-ai-dot');
-    const aiBadge  = document.getElementById('code-ai-badge');
-    const pre      = document.getElementById('code-pre');
-    const block    = document.getElementById('code-block');
-
-    if (_isAIEnhancing || !pre) return;
-    _isAIEnhancing = true;
-    _cancelStream();
-
-    // UI: loading state
-    if (btn)    { btn.classList.add('loading'); btn.title = 'AI enhancing…'; }
-    if (aiBar)  { aiBar.classList.remove('done'); aiBar.classList.add('visible'); }
-    if (aiLabel) aiLabel.textContent = 'Enhancing with AI…';
-
-    const prompt = _buildAIPrompt(lang, rawCode, elContext);
-
-    try {
-      const apiBase = window._more_API_BASE || 'http://localhost:3001';
-      const headers = { 'Content-Type': 'application/json' };
-      const token = localStorage.getItem('more_api_token');
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const response = await fetch(`${apiBase}/ai/messages`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify({
-          max_tokens: 1000,
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json().catch(/** Handle a rejected stream ai enhancement operation. */ () => ({}));
-        throw new Error(err.error || `API error ${response.status}`);
-      }
-
-      const data = await response.json();
-      const aiRaw = data.text || '';
-
-      // Clean and highlight the result
-      const cleaned     = _stripCodeFences(aiRaw).trim();
-      const highlighted = _highlightCode(lang, cleaned);
-
-      // Show diff vs previous code then stream in
-      _streamCodeWithDiff(highlighted, cleaned, _lastRawCode, /** Complete _streamCodeWithDiff; run aiBar.classList.add and block.classList.remove. */ () => {
-        _lastRawCode = cleaned;
-        if (aiBar)  { aiBar.classList.add('done'); }
-        if (aiLabel) aiLabel.textContent = `AI enhanced — ${cleaned.split('\n').length} lines, production ready`;
-        if (block)  { block.classList.remove('ai-enhanced'); void block.offsetWidth; block.classList.add('ai-enhanced'); }
-        setTimeout(/** Defer aiBar.classList.remove until this scheduled callback. */ () => { if (aiBar) aiBar.classList.remove('visible', 'done'); }, 4000);
-      });
-
-    } catch (err) {
-      console.error('AI enhance error:', err);
-      if (aiLabel) aiLabel.textContent = `Enhancement failed — ${err.message}`;
-      if (aiBar)   { aiBar.style.background = '#fef2f2'; aiBar.style.color = '#991b1b'; aiBar.style.borderBottomColor = '#fca5a5'; }
-      setTimeout(/** Defer aiBar.classList.remove until this scheduled callback. */ () => { if (aiBar) { aiBar.classList.remove('visible'); aiBar.style.cssText = ''; } }, 3000);
-    } finally {
-      _isAIEnhancing = false;
-      if (btn) { btn.classList.remove('loading', 'enhanced'); btn.title = 'Enhance with AI'; }
-    }
-  }
-
-  /** Compute strip code fences. Returns the result of text.replace.replace.trim. */
-  function _stripCodeFences(text) {
-    return text
-      .replace(/^```[\w]*\n?/m, '')
-      .replace(/\n?```$/m, '')
-      .trim();
-  }
+  let _lastRawCode = ''; // for diff tracking
 
   // Route to the right syntax highlighter
   /** Compute highlight code. Returns raw. */
@@ -780,7 +582,7 @@ REWRITE RULES:
 
     pre.innerHTML = '';
     pre.classList.add('streaming');
-    if (block) block.classList.remove('code-updated', 'ai-enhanced');
+    if (block) block.classList.remove('code-updated');
 
     let lineIdx = 0;
     const startTs = performance.now();
@@ -5017,18 +4819,9 @@ REWRITE RULES:
     const copyBtn   = document.getElementById('btn-copy-code');
     const dlBtn     = document.getElementById('btn-download-code');
     const fmtBtn    = document.getElementById('btn-format');
-    const aiBtn     = document.getElementById('btn-ai-enhance');
     if (copyBtn) copyBtn.addEventListener('click', copyCode);
     if (dlBtn)   dlBtn  .addEventListener('click', downloadCode);
     if (fmtBtn)  fmtBtn .addEventListener('click', formatCode);
-    if (aiBtn)   aiBtn  .addEventListener('click', /** Handle click for aiBtn; run _getRawCode and State.getElement. */ () => {
-      const raw       = _getRawCode();
-      const id        = State.get('selectedElementId');
-      const el        = id ? State.getElement(id) : null;
-      const elContext = _buildElementContext(el);
-      _streamAIEnhancement(currentLang, raw, elContext);
-    });
-
     // ── Two-way code editor ────────────────────
     _initCodeEditor();
 

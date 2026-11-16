@@ -1,0 +1,97 @@
+/* Shared, pure validation for Webworks AI proposals. Never executes model code. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.WebworksAssistantPlan = api;
+})(typeof globalThis === 'object' ? globalThis : this, function () {
+  'use strict';
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const types = new Set(['text', 'rect', 'frame', 'ellipse']);
+  const numbers = { x: [-20000, 20000], y: [-20000, 20000], width: [1, 20000], height: [1, 20000], fontSize: [8, 240], fontWeight: [100, 900], lineHeight: [0.8, 3], letterSpacing: [-10, 40], borderRadius: [0, 1000], borderWidth: [0, 64], opacity: [0, 100], rotation: [-360, 360] };
+  function props(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('The proposed properties could not be read.');
+    const out = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (numbers[key]) {
+        const [min, max] = numbers[key];
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw Error('The proposed ' + key + ' is outside the supported range.');
+      } else if (['fill', 'textColor', 'borderColor'].includes(key)) {
+        if (typeof value !== 'string' || !/^(#[\da-f]{3,8}|transparent)$/i.test(value) || (value !== 'transparent' && ![4, 5, 7, 9].includes(value.length))) throw Error('The proposal contains an unsupported color.');
+      } else if (['text', 'label'].includes(key)) {
+        if (typeof value !== 'string' || value.length > (key === 'text' ? 12000 : 160)) throw Error('The proposed text is too long.');
+      } else if (key === 'fontFamily') {
+        if (typeof value !== 'string' || !/^[\w ,'-]{1,160}$/.test(value)) throw Error('The proposed font could not be used.');
+      } else if (key === 'textAlign') {
+        if (!['left', 'center', 'right', 'justify'].includes(value)) throw Error('The proposed text alignment could not be used.');
+      } else throw Error('The proposal includes an unsupported change: ' + key + '.');
+      out[key] = value;
+    }
+    return out;
+  }
+  function fingerprint(snap) { return JSON.stringify(snap); }
+  function prepare(plan, snap, scope, prefix) {
+    if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
+    if (snap.html) throw Error('This page uses imported HTML. You can ask for a review; native design edits are not available for this page yet.');
+    if (snap.breakpoint && snap.breakpoint !== 'desktop') throw Error('Switch to Desktop to make changes to the base design.');
+    if (!['edit', 'insert', 'replace'].includes(plan.operation)) throw Error('The proposed operation could not be read.');
+    if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
+    if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
+    const draft = copy(snap), index = new Map(), permitted = new Set();
+    function walk(nodes, locked, selected) {
+      for (const node of nodes) {
+        const inScope = selected || scope.ids.includes(node.id);
+        index.set(node.id, { node, locked: locked || !!node.locked || !!node.mainId || !!node._isMain });
+        if (inScope) permitted.add(node.id);
+        walk(node.children || [], locked || !!node.locked || !!node.mainId || !!node._isMain, inScope);
+      }
+    }
+    walk(Object.values(draft.elements), false, false);
+    if (scope.ids.some(id => !index.has(id))) throw Error('Your selection changed. Ask for a fresh preview.');
+    const changes = [];
+    if (plan.operation === 'edit') {
+      if (!Array.isArray(plan.updates) || !plan.updates.length || plan.updates.length > 120 || plan.elements?.length) throw Error('The edit plan is incomplete. Ask for another preview.');
+      const seen = new Set();
+      for (const update of plan.updates) {
+        const entry = index.get(update.id);
+        if (!entry || seen.has(update.id)) throw Error('A target in this preview could not be identified.');
+        if (scope.ids.length && !permitted.has(update.id)) throw Error('The proposal goes outside your selected scope.');
+        if (entry.locked || entry.node._groupChild || entry.node.mainId || entry.node._isMain) throw Error('The preview includes a locked or linked layer. Unlock or detach it first.');
+        const patch = props(update.props), changed = Object.keys(patch).filter(key => JSON.stringify(entry.node[key]) !== JSON.stringify(patch[key]));
+        if (changed.length) { Object.assign(entry.node, patch); changes.push({ label: entry.node.label || entry.node.type, detail: changed.map(key => ({ text: 'Copy', fontSize: 'Type size', fontWeight: 'Type weight', lineHeight: 'Line spacing', letterSpacing: 'Letter spacing', fontFamily: 'Typeface', textColor: 'Text color', fill: 'Fill color', x: 'Horizontal position', y: 'Vertical position', width: 'Width', height: 'Height', borderRadius: 'Corners', borderWidth: 'Border width', borderColor: 'Border color', textAlign: 'Alignment', rotation: 'Rotation', opacity: 'Opacity', label: 'Layer name' }[key] || key)).join(', ') }); }
+        seen.add(update.id);
+      }
+    } else {
+      if (scope.ids.length) throw Error('Choose Whole page to add a new composition. Selected-element scope supports edits only.');
+      if (!Array.isArray(plan.elements) || !plan.elements.length || plan.elements.length > 120 || plan.updates?.length) throw Error('The composition is incomplete. Ask for another preview.');
+      if (plan.operation === 'replace') {
+        if ([...index.values()].some(entry => entry.locked)) throw Error('The page contains locked layers. Unlock them before replacing it.');
+        draft.elements = {}; draft.order = []; draft.links = [];
+      }
+      let count = 0;
+      function build(raw, depth) {
+        if (++count > 120 || depth > 6 || !raw || !types.has(raw.type)) throw Error('This composition contains unsupported or too many layers.');
+        const p = props(raw.props);
+        for (const key of ['x', 'y', 'width', 'height']) if (p[key] == null) throw Error('The composition is missing layer dimensions.');
+        const node = Object.assign({ id: prefix + '-' + count, type: raw.type, label: raw.type, fill: raw.type === 'text' ? 'transparent' : '#f4f3f7', textColor: '#252330', opacity: 100, rotation: 0, borderWidth: 0, fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400, lineHeight: 1.4, textWrap: true, clipContent: false }, p);
+        if (raw.children) {
+          if (raw.type !== 'frame' || !Array.isArray(raw.children)) throw Error('Only frames can contain new child layers.');
+          node.children = raw.children.map(child => build(child, depth + 1));
+        }
+        return node;
+      }
+      const roots = plan.elements.map(raw => build(raw, 0));
+      for (const node of roots) {
+        if (draft.elements[node.id]) throw Error('This preview has an invalid layer identifier.');
+        draft.elements[node.id] = node; draft.order.push(node.id);
+      }
+      changes.push({ label: (plan.operation === 'replace' ? 'Replace page with ' : 'Add ') + count + ' editable layers', detail: roots.map(n => n.label).slice(0, 4).join(', ') });
+    }
+    if (plan.height != null) {
+      if (scope.ids.length || typeof plan.height !== 'number' || !Number.isFinite(plan.height) || plan.height < 100 || plan.height > 20000 || (plan.operation !== 'replace' && plan.height < snap.height)) throw Error('The proposed page height does not fit this request.');
+      if (draft.height !== plan.height) { draft.height = plan.height; changes.push({ label: 'Page height', detail: plan.height + ' px' }); }
+    }
+    if (!changes.length) throw Error('This proposal does not change the current design.');
+    return { draft, changes, operation: plan.operation };
+  }
+  return { prepare, fingerprint };
+});

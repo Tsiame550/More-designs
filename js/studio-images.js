@@ -1,4 +1,4 @@
-/* studio-images.js — Magazine image tools: filters, crop, mask, AI enhance */
+/* studio-images.js — Magazine image tools: filters, crop, mask, image enhancement */
 (/** Initialize the studio images module in its private scope. */ function (global) {
   'use strict';
 
@@ -741,8 +741,8 @@
         },
       },
       {
-        id: 'img-ai-upscale',
-        label: 'AI upscale',
+        id: 'img-upscale',
+        label: 'Upscale 2×',
         category: 'Images',
         desc: 'Upscale image 2× with high-quality resampling.',
         run: /** Compute run. */ async function (ctx) {

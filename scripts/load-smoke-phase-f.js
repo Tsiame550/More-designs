@@ -231,7 +231,6 @@ async function main() {
     console.log(`  server /ready.saves p50=${after.data.saves.p50Ms} p95=${after.data.saves.p95Ms} count=${after.data.saves.count}`);
   }
   if (after.data?.cost_caps) {
-    console.log(`  cost_caps.ai_requests_per_user_hour=${after.data.cost_caps.ai_requests_per_user_hour}`);
   }
 
   // Smoke pass criteria (local gate — not a 100k claim)
