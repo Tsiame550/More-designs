@@ -31,7 +31,13 @@
   function fingerprint(snap) { return JSON.stringify(snap); }
   function validateShape(plan) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
-    if (!['edit', 'insert', 'replace'].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be edit, insert or replace.');
+    if (!['edit', 'delete', 'insert', 'replace'].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be edit, delete, insert or replace.');
+    for (const key of ['updates','elements','deleteIds']) if (plan[key] !== undefined && !Array.isArray(plan[key])) throw Error('The proposal contains an unreadable ' + key + ' list.');
+    if (plan.operation === 'delete') {
+      if (!plan.deleteIds?.length || plan.deleteIds.length > 120 || plan.deleteIds.some(id => typeof id !== 'string' || !id.trim()) || new Set(plan.deleteIds).size !== plan.deleteIds.length || plan.updates?.length || plan.elements?.length || plan.height != null) throw Error('The deletion plan is incomplete. Specify only the exact layer IDs to remove.');
+      return;
+    }
+    if (plan.deleteIds?.length) throw Error('Use the delete operation to remove layers.');
     if (plan.operation === 'edit') {
       if (!Array.isArray(plan.updates) || !plan.updates.length || plan.updates.length > 120 || plan.elements?.length) throw Error('The edit plan is incomplete. Ask for another preview.');
     } else if (!Array.isArray(plan.elements) || !plan.elements.length || plan.elements.length > 120 || plan.updates?.length) {
@@ -58,23 +64,78 @@
     validateShape(plan);
     if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
     if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
-    const draft = copy(snap), index = new Map(), permitted = new Set();
-    function walk(nodes, locked, selected) {
-      for (const node of nodes) {
+    const draft = copy(snap), index = new Map(), permitted = new Set(), visits = new WeakMap();
+    function walk(nodes, locked, selected, path = new Set(), parentId = null) {
+      for (const raw of nodes) {
+        const node = typeof raw === 'string' ? draft.elements[raw] : raw;
+        if (!node || typeof node.id !== 'string') continue;
+        if (path.has(node.id)) throw Error('The layer hierarchy contains a cycle. Request a fresh preview.');
         const inScope = selected || scope.ids.includes(node.id);
-        index.set(node.id, { node, locked: locked || !!node.locked || !!node.mainId || !!node._isMain });
+        const protectedLayer = locked || !!node.locked || !!node.mainId || !!node._isMain || !!node._groupChild;
+        let entry = index.get(node.id);
+        if (!entry) { entry = {node,locked:false,parents:new Set()}; index.set(node.id,entry); }
+        if (entry.node !== node) entry.ambiguous = true;
+        entry.locked = entry.locked || protectedLayer;
+        if (parentId) entry.parents.add(parentId);
         if (inScope) permitted.add(node.id);
-        walk(node.children || [], locked || !!node.locked || !!node.mainId || !!node._isMain, inScope);
+        const mode = 1 << ((protectedLayer ? 1 : 0) | (inScope ? 2 : 0));
+        if ((visits.get(node) || 0) & mode) continue;
+        visits.set(node,(visits.get(node) || 0) | mode);
+        walk(node.children || [], protectedLayer, inScope, new Set([...path,node.id]), node.id);
       }
     }
     walk(Object.values(draft.elements), false, false);
     if (scope.ids.some(id => !index.has(id))) throw Error('Your selection changed. Ask for a fresh preview.');
-    const changes = [];
-    if (plan.operation === 'edit') {
+    const changes = [], removedIds = new Set();
+    if (plan.operation === 'delete') {
+      const activeOriginals = new Set([...index.values()].filter(entry => entry.node._groupChild).map(entry => entry.node._origChildId));
+      function editingGroup(id, seen = new Set()) {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        const entry = index.get(id);
+        return activeOriginals.has(id) || entry.node._editing || entry.node._groupChild || [...entry.parents].some(parent => editingGroup(parent,seen));
+      }
+      function collect(id) {
+        if (removedIds.has(id)) return;
+        const entry = index.get(id);
+        if (!entry || entry.ambiguous) throw Error('A deletion target could not be identified. Request a fresh preview.');
+        if (scope.ids.length && !permitted.has(id)) throw Error('The deletion goes outside your selected scope.');
+        if (editingGroup(id)) throw Error('Exit group editing before deleting these layers.');
+        if (entry.locked) throw Error('The deletion includes a locked or linked layer. Unlock or detach it first.');
+        removedIds.add(id);
+        for (const child of entry.node.children || []) collect(typeof child === 'string' ? child : child.id);
+      }
+      plan.deleteIds.forEach(collect);
+      const targets = new Set(plan.deleteIds);
+      function covered(id, seen = new Set()) {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return [...index.get(id).parents].some(parent => targets.has(parent) || covered(parent,seen));
+      }
+      for (const id of plan.deleteIds.filter(id => !covered(id))) {
+        const node = index.get(id).node;
+        changes.push({label:'Remove ' + (node.label || node.type),detail:'Delete layer' + (node.children?.length ? ' and its descendants' : '')});
+      }
+      const cleaned = new WeakSet();
+      function prune(node) {
+        if (cleaned.has(node)) return;
+        cleaned.add(node);
+        if (Array.isArray(node.children)) {
+          node.children = node.children.filter(child => !removedIds.has(typeof child === 'string' ? child : child.id));
+          node.children.filter(child => child && typeof child === 'object').forEach(prune);
+        }
+      }
+      for (const [id,node] of Object.entries(draft.elements)) {
+        if (removedIds.has(id) || removedIds.has(node.id)) delete draft.elements[id];
+        else prune(node);
+      }
+      draft.order = draft.order.filter(id => !removedIds.has(id));
+      if (Array.isArray(draft.links)) draft.links = draft.links.filter(link => !['sourceId','targetFrameId','scrollTargetId','validationTargetId'].some(key => removedIds.has(link[key])));
+    } else if (plan.operation === 'edit') {
       const seen = new Set();
       for (const update of plan.updates) {
         const entry = index.get(update.id);
-        if (!entry || seen.has(update.id)) throw Error('A target in this preview could not be identified.');
+        if (!entry || entry.ambiguous || seen.has(update.id)) throw Error('A target in this preview could not be identified.');
         if (scope.ids.length && !permitted.has(update.id)) throw Error('The proposal goes outside your selected scope.');
         if (entry.locked || entry.node._groupChild || entry.node.mainId || entry.node._isMain) throw Error('The preview includes a locked or linked layer. Unlock or detach it first.');
         const patch = props(update.props), changed = Object.keys(patch).filter(key => JSON.stringify(entry.node[key]) !== JSON.stringify(patch[key]));
@@ -109,7 +170,7 @@
       if (draft.height !== plan.height) { draft.height = plan.height; changes.push({ label: 'Page height', detail: plan.height + ' px' }); }
     }
     if (!changes.length) throw Error('This proposal does not change the current design.');
-    return { draft, changes, operation: plan.operation };
+    return { draft, changes, operation: plan.operation, removedIds:[...removedIds] };
   }
   return { prepare, fingerprint, validateShape };
 });

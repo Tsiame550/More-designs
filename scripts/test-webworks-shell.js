@@ -17,7 +17,9 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
-    const reply=request.message==='hi'
+    const reply=request.message==='Remove unused navigation labels'
+      ?{kind:'proposal',title:'Remove unused labels',message:'Preview removing the unused labels.',operation:'delete',deleteIds:request.context.elements.filter(el=>['Unused top label','Unused navigation label'].includes(el.label)).map(el=>el.id),updates:[],elements:[]}
+      :request.message==='hi'
       ?{kind:'reply',message:'Hi! What would you like to make or improve today?'}
       :request.context.scope.task==='create'
       ?{kind:'proposal',title:'A new section',message:'A new native section, preserving the existing page.',operation:'insert',height:1400,elements:[{type:'frame',props:{label:'New section',x:0,y:900,width:1440,height:400,fill:'#f4f0fa'},children:[{type:'text',props:{label:'Section heading',text:'An intentional new section',x:64,y:64,width:800,height:100,fontSize:56,textColor:'#24202e'},children:[]}]}]}
@@ -471,6 +473,35 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.ok(await page.evaluate(()=>CodeGen.generatePage('html').includes('An intentional new section')),'created native content exports');
       await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),beforeCreation);
       await panel.locator('#wa-task').selectOption('edit');
+      const deletionFixture=await page.evaluate(heroId=>{
+        const label=State.addElement({type:'text',label:'Unused top label',text:'[REMOVE]',x:400,y:20,width:70,height:30});
+        const frame=State.addElement({type:'frame',label:'Navigation fixture',x:0,y:0,width:1440,height:80,fill:'#ffdd00',children:[{id:'ai-delete-nested',type:'text',label:'Unused navigation label',text:'[REMOVE]',x:500,y:20,width:70,height:30},{id:'ai-delete-keep',type:'text',label:'Account link',text:'Accounts',x:600,y:20,width:90,height:30}]});
+        const originalLinks=State.getProtoLinks();
+        State.setProtoLinks([...originalLinks,{id:'delete-source',sourceId:label.id,targetFrameId:frame.id},{id:'delete-target',sourceId:heroId,scrollTargetId:'ai-delete-nested'},{id:'delete-keep-link',sourceId:heroId,targetFrameId:frame.id}]);
+        State.setSelectedIds([label.id]);Canvas.renderAll();
+        return {labelId:label.id,frameId:frame.id,originalLinks};
+      },id);
+      await panel.locator('#wa-scope-select').selectOption('page');
+      async function deletionState(){return page.evaluate(()=>JSON.stringify({elements:State.peekElements(),order:State.getLayerOrder(),links:State.getProtoLinks(),selection:State.getSelectedIds(),height:State.get('frameHeight')}));}
+      const beforeDelete=await deletionState();
+      await message('Remove unused navigation labels');
+      assert.equal(await deletionState(),beforeDelete,'deletion preview preserves all live state');
+      assert.match(await panel.locator('.wa-proposal-note').last().textContent(),/removes 2 layers/);
+      assert(!await page.locator('.wa-preview-page').textContent().then(text=>text.includes('[REMOVE]')),'the proposed view must remove labels rather than print deletion markers');
+      await panel.getByRole('button',{name:'Discard',exact:true}).click();
+      assert.equal(await deletionState(),beforeDelete,'discard cancels node deletion');
+      await message('Remove unused navigation labels');
+      await panel.getByRole('button',{name:'Apply changes',exact:true}).click();
+      assert.equal(await page.evaluate(id=>!!State.getElement(id),deletionFixture.labelId),false);
+      assert.deepEqual(await page.evaluate(id=>State.getElement(id).children.map(child=>child.id),deletionFixture.frameId),['ai-delete-keep']);
+      assert.deepEqual(await page.evaluate(()=>State.getProtoLinks().map(link=>link.id)),[...deletionFixture.originalLinks.map(link=>link.id),'delete-keep-link']);
+      assert.deepEqual(await page.evaluate(()=>State.getSelectedIds()),[],'clear deleted selections');
+      assert.equal(await page.evaluate(()=>CodeGen.generatePage('html').includes('[REMOVE]')),false,'deleted labels must disappear from exported HTML');
+      const afterDelete=await deletionState();
+      await page.locator('#btn-undo').click();assert.equal(await deletionState(),beforeDelete,'one Undo restores nodes, links, order and selection');
+      await page.evaluate(()=>State.redo());assert.equal(await deletionState(),afterDelete,'Redo reapplies the whole deletion');
+      await page.locator('#btn-undo').click();
+      await page.evaluate(fixture=>{State.deleteElement(fixture.labelId);State.deleteElement(fixture.frameId);State.setProtoLinks(fixture.originalLinks);State.selectElement(null);Canvas.renderAll();},deletionFixture);
       await message('fail');assert.match(await panel.textContent(),/not connected/);
       await panel.getByRole('button',{name:'Edit and try again'}).last().click();assert.equal(await prompt.inputValue(),'fail');
       await prompt.fill('slow');await send.click();await panel.locator('[data-stop]').click();

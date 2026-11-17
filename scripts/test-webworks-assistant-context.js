@@ -28,6 +28,8 @@ const resolved=scene.build(source,{scope:{task:'review',ids:[],replace:false},se
 assert.equal(resolved.elements[0].fontSize,32,'use active breakpoint appearance');
 const linked=scene.build({page:'linked',width:500,height:500,order:['instance'],elements:{instance:{id:'instance',type:'rect',mainId:'component',x:0,y:0,width:100,height:50}}},{scope:{task:'edit',ids:['instance'],replace:false},resolve:el=>({id:el.id,type:el.type,x:0,y:0,width:100,height:50})});
 assert.equal(linked.elements[0].locked,true,'resolving appearance must not discard source component protection');
+const editing=JSON.parse(JSON.stringify(source));editing.elements['layer-259'].locked=false;editing.elements['layer-259']._editing=true;
+assert.equal(scene.build(editing,{scope:{task:'edit',ids:['nested-title'],replace:false}}).elements[0].locked,true,'active group-edit protection reaches descendants in context');
 const referenced={page:'refs',width:500,height:500,order:['child','parent'],elements:{child:{id:'child',type:'text',x:140,y:160,width:50,height:30},parent:{id:'parent',type:'frame',x:100,y:100,width:200,height:200,children:['child']}}};
 const refs=scene.build(referenced,{scope:{task:'edit',ids:['child'],replace:false}});
 assert.equal(refs.elements[0].parentId,'parent');

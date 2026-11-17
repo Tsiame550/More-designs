@@ -114,9 +114,10 @@
     const prepared = WebworksAssistantPlan.prepare(plan, snap, frozenScope, 'wa-' + Date.now().toString(36));
     const card = node('section', 'wa-proposal'); card.setAttribute('aria-label', 'Proposed changes');
     const heading = node('div', 'wa-proposal-heading'); heading.append(node('span', 'wa-eyebrow', 'READY TO REVIEW'), node('span', 'wa-preview-tag', 'Preview'));
-    card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : 'A new direction'));
+    card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : prepared.operation === 'delete' ? 'Remove layers' : 'A new direction'));
     const list = node('ul', 'wa-change-list'); prepared.changes.slice(0, 6).forEach(change => { const li = node('li'); li.innerHTML = icon('check'); const text = node('span', '', change.label); const small = node('small', '', change.detail); text.append(small); li.append(text); list.append(li); });
-    const note = node('p', 'wa-proposal-note', prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
+    if (prepared.changes.length > 6) list.append(node('li','','+' + (prepared.changes.length-6) + ' more changes'));
+    const note = node('p', 'wa-proposal-note', prepared.operation === 'delete' ? 'Applying removes ' + prepared.removedIds.length + ' layer' + (prepared.removedIds.length===1?'':'s') + '. Undo restores them. Nothing changes until you apply.' : prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
     const actions = node('div', 'wa-proposal-actions');
     const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
     const apply = button('Apply changes', 'wa-primary', applyProposal), discard = button('Discard', 'wa-link', () => { dismissProposal('Preview discarded. Your design is unchanged.'); remember('assistant', 'Preview discarded.'); scroll(); });
@@ -133,7 +134,16 @@
     applying = true;
     State.pushHistory({ includeProtoLinks: true });
     try {
-      State.runWithoutHistory(() => { State.set('elements', draft.elements); State.set('layerOrder', draft.order); State.set('frameHeight', draft.height); if (pending.prepared.operation === 'replace') { State.setProtoLinks(draft.links || []); State.selectElement(null); } State.markDirty(); });
+      State.runWithoutHistory(() => {
+        State.set('elements', draft.elements); State.set('layerOrder', draft.order); State.set('frameHeight', draft.height);
+        if (pending.prepared.operation === 'replace') { State.setProtoLinks(draft.links || []); State.selectElement(null); }
+        if (pending.prepared.operation === 'delete') {
+          State.setProtoLinks(draft.links || []);
+          const removed = new Set(pending.prepared.removedIds);
+          State.setSelectedIds(State.getSelectedIds().filter(id => !removed.has(id)));
+        }
+        State.markDirty();
+      });
       Canvas.renderAll(); if (typeof Panel !== 'undefined') Panel.rebuildLayers();
       dismissProposal('Applied · one step in your undo history');
       remember('assistant', 'Changes applied. Use Undo in the editor to restore the previous design.');

@@ -10,7 +10,7 @@
   const fields = [
     'id','type','label','text','x','y','width','height','rotation','fill','textColor',
     'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign',
-    'borderRadius','borderColor','borderWidth','opacity','visible','locked','mainId','_isMain','_groupChild',
+    'borderRadius','borderColor','borderWidth','opacity','visible','locked','mainId','_isMain','_groupChild','_editing',
     'layout','direction','gap','padding','alignItems','justifyContent','clipContent','imageFit',
     'placeholder','fieldLabel','helperText','inputType','required','disabled',
   ];
@@ -51,7 +51,7 @@
         y: number(el.y) + (relative ? parentBounds.y : 0),
         width: Math.max(0, number(el.width)), height: Math.max(0, number(el.height)),
       };
-      row.locked = !!(inheritedLock || raw.locked || raw.mainId || raw._isMain || raw._groupChild || el.locked || el.mainId || el._isMain || el._groupChild);
+      row.locked = !!(inheritedLock || raw.locked || raw.mainId || raw._isMain || raw._groupChild || raw._editing || el.locked || el.mainId || el._isMain || el._groupChild || el._editing);
       row.zIndex = rows.length;
       row.childIds = (el.children || []).map(child => typeof child === 'string' ? child : child.id).filter(Boolean);
       rows.push(row);

@@ -41,6 +41,19 @@ async function check() {
   assert.equal(JSON.stringify(source),before,'preview must preserve the original design');
   console.log('LIVE EDIT PREVIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): native proposal validated; original design unchanged.');
   started = Date.now();
+  const deletionContext = context('edit');
+  deletionContext.scope.ids = ['headline'];
+  const deletion = await service.complete({message:'Delete only the selected heading layer with exact id "headline". Remove the node using a delete proposal; keep the button and everything else unchanged.',history:[],context:deletionContext},AbortSignal.timeout(60000));
+  assert.equal(deletion.kind,'proposal');
+  assert.equal(deletion.operation,'delete','a property patch cannot pass a real deletion check');
+  const deletedPreview = plans.prepare(deletion,source,deletionContext.scope,'live-delete');
+  const expectedDeletion = JSON.parse(before);
+  delete expectedDeletion.elements.headline;
+  expectedDeletion.order = expectedDeletion.order.filter(id => id !== 'headline');
+  assert.deepEqual(deletedPreview.draft,expectedDeletion,'delete exactly the requested node and retain every other property');
+  assert.equal(JSON.stringify(source),before,'deletion preview must preserve the original design');
+  console.log('LIVE DELETE PREVIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): target node removed from the draft; original design unchanged.');
+  started = Date.now();
   const compositionContext = context('edit');
   compositionContext.scope.ids = [];
   const composition = await service.complete({message:'Create a compact landing page for a fictional bank, with a hero and two features. Insert a new frame with editable text children below the existing design, starting at y=900. Preserve all existing layers. Include x, y, width and height on every new frame and child. Extend the page height to contain the new section. Do not invent interest rates, guarantees or testimonials.',history:[],context:compositionContext},AbortSignal.timeout(60000));
@@ -52,7 +65,7 @@ async function check() {
   for (const [id,node] of Object.entries(source.elements)) assert.deepEqual(compositionPreview.draft.elements[id],node,'existing layers must be preserved');
   assert.equal(JSON.stringify(source),before,'composition preview must preserve the original design');
   console.log('LIVE COMPOSITION PREVIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): new layer dimensions validated; original design unchanged.');
-  console.log('PASS: real provider reply, text edit and composition validated. No project files were changed.');
+  console.log('PASS: real provider reply, text edit, deletion and composition validated. No project files were changed.');
 }
 check().catch(error => {
   console.error('LIVE CHECK FAILED:', redact(error.name==='TimeoutError'||error.name==='AbortError'?'Provider did not complete the request within 60 seconds.':error.message));

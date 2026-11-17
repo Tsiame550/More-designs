@@ -137,8 +137,9 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
         const schema=JSON.parse(opts.body).response_format.schema;
         assert.equal(schema.type,'object');
         assert.equal(schema.additionalProperties,false);
-        assert.deepEqual(schema.properties.operation.enum,requestScope.ids.length?['reply','edit']:requestScope.replace?['reply','edit','insert','replace']:['reply','edit','insert']);
-        assert.deepEqual(schema.required,requestScope.ids.length?['kind','message','operation','updates']:['kind','message','operation','updates','elements']);
+        assert.deepEqual(schema.properties.operation.enum,requestScope.ids.length?['reply','edit','delete']:requestScope.replace?['reply','edit','delete','insert','replace']:['reply','edit','delete','insert']);
+        assert.deepEqual(schema.required,requestScope.ids.length?['kind','message','operation','updates','deleteIds']:['kind','message','operation','updates','deleteIds','elements']);
+        assert.equal(schema.properties.deleteIds.items.type,'string');
         assert.equal(schema.properties.updates.items.properties.props.required,undefined,'existing-layer patches must allow text-only edits');
         if (requestScope.ids.length) {
           assert.equal(schema.properties.elements,undefined);
@@ -163,6 +164,18 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       assert.equal((await service.complete({history:[],message:'Help with wording',context:{scope:requestScope}})).kind,'reply','clarification must remain available for edit requests');
     }
     const wholePageScope={task:'edit',ids:[],replace:false};
+    const deletion={kind:'proposal',operation:'delete',message:'Preview removing the requested layer.',deleteIds:['title'],updates:[],elements:[]};
+    global.fetch=async(_url,opts)=>{
+      const request=JSON.parse(JSON.parse(opts.body).input);
+      assert.deepEqual(request.context.capabilities.operations,['edit','delete']);
+      return nativeResponse(JSON.stringify(deletion));
+    };
+    const deletionReply=await service.complete({history:[],message:'Remove the selected layer',context:{scope}});
+    const deletionDraft=plans.prepare(deletionReply,original,scope,'delete').draft;
+    assert.equal(deletionDraft.elements.title,undefined,'deletion must remove the node, not change its text');
+    assert.equal(original.elements.title.text,'Original');
+    global.fetch=async()=>nativeResponse(JSON.stringify(deletion));
+    await assert.rejects(service.complete({history:[],message:'Review the selected layer',context:{scope:{...scope,task:'review'}}}),/read-only/);
     for (const nested of [false,true]) {
       for (const key of ['x','y','width','height']) {
         const incomplete=JSON.parse(JSON.stringify({...composition,message:'Preview a bank landing page.'}));
