@@ -35,5 +35,6 @@ async function check() {
 }
 check().catch(error => {
   console.error('LIVE CHECK FAILED:', redact(error.name==='TimeoutError'||error.name==='AbortError'?'Provider did not complete the request within 60 seconds.':error.message));
+  if (error.providerDiagnostic) console.error('Provider detail (local check only):', redact(error.providerDiagnostic));
   process.exitCode=1;
 });

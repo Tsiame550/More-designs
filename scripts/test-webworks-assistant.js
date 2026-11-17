@@ -48,8 +48,9 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       const body = JSON.parse(opts.body);
       assert.equal(body.generation_config.max_output_tokens, 2048);
       assert.equal(body.store, false);
-      assert.deepEqual(body.response_format.schema.required,['kind','message']);
+      assert.deepEqual(body.response_format.schema.required,['kind','message','operation']);
       assert.deepEqual(body.response_format.schema.properties.kind.enum,['reply']);
+      assert.deepEqual(body.response_format.schema.properties.operation.enum,['reply']);
       assert.equal(body.response_format.schema.additionalProperties,false);
       assert.equal(body.generation_config.thinking_level, 'low');
       assert.equal(body.max_completion_tokens, undefined);
@@ -69,30 +70,47 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       global.fetch=async()=>({ok:false,status,json:async()=>({error})});
       await assert.rejects(service.complete(input), e=>{assert.match(e.message,expected);assert(!e.message.includes('secret-never-expose'));assert.equal(e.status,status===429?429:502);return true;});
     }
+    for (const arrayResponse of [false,true]) {
+      global.fetch=async()=>({ok:false,status:400,json:async()=>{
+        const data={error:{status:'INVALID_ARGUMENT',message:'response_format.schema is too complex. Key: gemini-test-key\n'}};
+        return arrayResponse?[data]:data;
+      }});
+      await assert.rejects(service.complete(input),e=>{
+        assert.match(e.providerDiagnostic,/schema is too complex/);
+        assert(!e.providerDiagnostic.includes('gemini-test-key'));
+        assert(!e.providerDiagnostic.includes('\n'));
+        assert(!e.message.includes('too complex'),'provider detail must not reach the editor');
+        assert(!JSON.stringify(e).includes('too complex'),'provider detail must not be serialized into HTTP responses');
+        return true;
+      });
+    }
     for(const [task,budget] of [['ask',1024],['review',2048],['edit',8192],['create',8192]]) {
       global.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);assert.equal(body.generation_config.max_output_tokens,budget);return {ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"kind":"reply","message":"A provider reply.","local":true}'}]}]})};};
       assert.equal((await service.complete({history:[],message:'Please help',context:{scope:{task}}})).local,undefined);
     }
     const nativeResponse = text => ({ok:true,json:async()=>({status:'completed',steps:[{type:'thought',content:[{type:'text',text:'Ignore thought content'}]},{type:'model_output',content:[{type:'text',text:text.slice(0,12)},{type:'text',text:text.slice(12)}]}]})});
     const validEdit = JSON.stringify({kind:'proposal',message:'Update the selected text.',operation:'edit',updates:[{id:'title',props:{text:'login'}}]});
-    // The provider contract must require the operation and its matching payload.
+    // Keep Google's grammar small; enforce conditional payload rules locally.
     for (const requestScope of [scope, {task:'create',ids:[],replace:false}, {task:'create',ids:[],replace:true}]) {
       global.fetch=async (_url, opts)=>{
         const schema=JSON.parse(opts.body).response_format.schema;
         assert.equal(schema.type,'object');
-        const [reply,...proposals]=schema.anyOf;
-        assert.deepEqual(reply.properties.kind.enum,['reply']);
-        assert.equal(reply.additionalProperties,false);
-        assert.deepEqual(proposals.map(p=>p.properties.operation.enum[0]),requestScope.ids.length?['edit']:requestScope.replace?['edit','insert','replace']:['edit','insert']);
-        for (const proposal of proposals) {
-          const editing=proposal.properties.operation.enum[0]==='edit';
-          assert.deepEqual(proposal.required,['kind','message','operation',editing?'updates':'elements']);
-          assert.equal(proposal.additionalProperties,false);
-          assert.equal(proposal.properties[editing?'elements':'updates'],undefined);
-          assert.equal(proposal.properties[editing?'updates':'elements'].minItems,1);
-          if (requestScope.ids.length) assert.equal(proposal.properties.height,undefined);
+        assert.equal(schema.additionalProperties,false);
+        assert.deepEqual(schema.properties.operation.enum,requestScope.ids.length?['reply','edit']:requestScope.replace?['reply','edit','insert','replace']:['reply','edit','insert']);
+        assert.deepEqual(schema.required,requestScope.ids.length?['kind','message','operation','updates']:['kind','message','operation','updates','elements']);
+        if (requestScope.ids.length) {
+          assert.equal(schema.properties.elements,undefined);
+          assert.equal(schema.properties.height,undefined);
         }
-        return nativeResponse('{"kind":"reply","message":"Which wording would you prefer?"}');
+        function checkGrammar(value) {
+          if (!value || typeof value!=='object') return;
+          for (const [key,child] of Object.entries(value)) {
+            assert(!['anyOf','oneOf','allOf','minItems','maxItems'].includes(key),'avoid branching/counting constraints rejected by Google');
+            checkGrammar(child);
+          }
+        }
+        checkGrammar(schema);
+        return nativeResponse(JSON.stringify({kind:'reply',message:'Which wording would you prefer?',operation:'reply',updates:[],...(!requestScope.ids.length?{elements:[]}: {})}));
       };
       assert.equal((await service.complete({history:[],message:'Help with wording',context:{scope:requestScope}})).kind,'reply','clarification must remain available for edit requests');
     }
@@ -103,6 +121,8 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       assert.equal(original.elements.title.text,'Original');
     }
     assert.throws(()=>plans.prepare(proposalBase,original,scope,'missing-operation'),/operation must be/,'never infer a missing operation from the payload');
+    assert.throws(()=>plans.validateShape({...proposalBase,operation:'edit',updates:Array.from({length:121},()=>proposalBase.updates[0])}),/incomplete/,'layer limits remain enforced outside the provider schema');
+    assert.throws(()=>plans.validateShape({kind:'proposal',operation:'insert',elements:[],updates:[]}),/incomplete/,'an empty unused array must never pass as a composition');
     const buttonSource={page:'home',width:1440,height:900,breakpoint:'desktop',order:['button'],elements:{button:{id:'button',type:'rect',text:'signin',fill:'#b54a4a',textColor:'#ffffff',x:1260,y:12,width:140,height:46}}};
     global.fetch=async()=>nativeResponse(JSON.stringify({...proposalBase,operation:'edit',updates:[{id:'button',props:{text:'login'}}]}));
     const buttonScope={task:'edit',ids:['button'],replace:false};
