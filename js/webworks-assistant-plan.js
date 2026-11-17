@@ -29,11 +29,20 @@
     return out;
   }
   function fingerprint(snap) { return JSON.stringify(snap); }
+  function validateShape(plan) {
+    if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
+    if (!['edit', 'insert', 'replace'].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be edit, insert or replace.');
+    if (plan.operation === 'edit') {
+      if (!Array.isArray(plan.updates) || !plan.updates.length || plan.updates.length > 120 || plan.elements?.length) throw Error('The edit plan is incomplete. Ask for another preview.');
+    } else if (!Array.isArray(plan.elements) || !plan.elements.length || plan.elements.length > 120 || plan.updates?.length) {
+      throw Error('The composition is incomplete. Ask for another preview.');
+    }
+  }
   function prepare(plan, snap, scope, prefix) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
     if (snap.html) throw Error('This page uses imported HTML. You can ask for a review; native design edits are not available for this page yet.');
     if (snap.breakpoint && snap.breakpoint !== 'desktop') throw Error('Switch to Desktop to make changes to the base design.');
-    if (!['edit', 'insert', 'replace'].includes(plan.operation)) throw Error('The proposed operation could not be read.');
+    validateShape(plan);
     if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
     if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
     const draft = copy(snap), index = new Map(), permitted = new Set();
@@ -49,7 +58,6 @@
     if (scope.ids.some(id => !index.has(id))) throw Error('Your selection changed. Ask for a fresh preview.');
     const changes = [];
     if (plan.operation === 'edit') {
-      if (!Array.isArray(plan.updates) || !plan.updates.length || plan.updates.length > 120 || plan.elements?.length) throw Error('The edit plan is incomplete. Ask for another preview.');
       const seen = new Set();
       for (const update of plan.updates) {
         const entry = index.get(update.id);
@@ -62,7 +70,6 @@
       }
     } else {
       if (scope.ids.length) throw Error('Choose Whole page to add a new composition. Selected-element scope supports edits only.');
-      if (!Array.isArray(plan.elements) || !plan.elements.length || plan.elements.length > 120 || plan.updates?.length) throw Error('The composition is incomplete. Ask for another preview.');
       if (plan.operation === 'replace') {
         if ([...index.values()].some(entry => entry.locked)) throw Error('The page contains locked layers. Unlock them before replacing it.');
         draft.elements = {}; draft.order = []; draft.links = [];
@@ -93,5 +100,5 @@
     if (!changes.length) throw Error('This proposal does not change the current design.');
     return { draft, changes, operation: plan.operation };
   }
-  return { prepare, fingerprint };
+  return { prepare, fingerprint, validateShape };
 });

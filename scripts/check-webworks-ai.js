@@ -26,7 +26,9 @@ async function check() {
   const proposal = await service.complete({message:'Change only the selected button text to exactly "login". Return an edit proposal updating id "button"; preserve its other properties.',history:[],context:context('edit')},AbortSignal.timeout(60000));
   assert.equal(proposal.kind,'proposal','provider must return an editable proposal');
   const preview = plans.prepare(proposal, source, context('edit').scope, 'live-check');
-  assert.equal(preview.draft.elements.button.text,'login');
+  const expected = JSON.parse(before);
+  expected.elements.button.text = 'login';
+  assert.deepEqual(preview.draft,expected,'the proposal must change only the selected button text');
   assert.equal(JSON.stringify(source),before,'preview must preserve the original design');
   console.log('LIVE EDIT PREVIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): native proposal validated; original design unchanged.');
   console.log('PASS: real provider reply and validated design proposal. No project files were changed.');

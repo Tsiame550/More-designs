@@ -75,6 +75,41 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     }
     const nativeResponse = text => ({ok:true,json:async()=>({status:'completed',steps:[{type:'thought',content:[{type:'text',text:'Ignore thought content'}]},{type:'model_output',content:[{type:'text',text:text.slice(0,12)},{type:'text',text:text.slice(12)}]}]})});
     const validEdit = JSON.stringify({kind:'proposal',message:'Update the selected text.',operation:'edit',updates:[{id:'title',props:{text:'login'}}]});
+    // The provider contract must require the operation and its matching payload.
+    for (const requestScope of [scope, {task:'create',ids:[],replace:false}, {task:'create',ids:[],replace:true}]) {
+      global.fetch=async (_url, opts)=>{
+        const schema=JSON.parse(opts.body).response_format.schema;
+        assert.equal(schema.type,'object');
+        const [reply,...proposals]=schema.anyOf;
+        assert.deepEqual(reply.properties.kind.enum,['reply']);
+        assert.equal(reply.additionalProperties,false);
+        assert.deepEqual(proposals.map(p=>p.properties.operation.enum[0]),requestScope.ids.length?['edit']:requestScope.replace?['edit','insert','replace']:['edit','insert']);
+        for (const proposal of proposals) {
+          const editing=proposal.properties.operation.enum[0]==='edit';
+          assert.deepEqual(proposal.required,['kind','message','operation',editing?'updates':'elements']);
+          assert.equal(proposal.additionalProperties,false);
+          assert.equal(proposal.properties[editing?'elements':'updates'],undefined);
+          assert.equal(proposal.properties[editing?'updates':'elements'].minItems,1);
+          if (requestScope.ids.length) assert.equal(proposal.properties.height,undefined);
+        }
+        return nativeResponse('{"kind":"reply","message":"Which wording would you prefer?"}');
+      };
+      assert.equal((await service.complete({history:[],message:'Help with wording',context:{scope:requestScope}})).kind,'reply','clarification must remain available for edit requests');
+    }
+    const proposalBase={kind:'proposal',message:'Preview login text.',updates:[{id:'title',props:{text:'login'}}]};
+    for (const malformed of [proposalBase,{...proposalBase,operation:'update'},{...proposalBase,operation:null},{...proposalBase,operation:'edit',updates:[]},{...proposalBase,operation:'edit',updates:undefined},{...proposalBase,operation:'edit',elements:composition.elements},{...proposalBase,operation:'insert',elements:composition.elements}]) {
+      global.fetch=async()=>nativeResponse(JSON.stringify(malformed));
+      await assert.rejects(service.complete({history:[],message:'Change text to login',context:{scope}}),/incomplete/);
+      assert.equal(original.elements.title.text,'Original');
+    }
+    assert.throws(()=>plans.prepare(proposalBase,original,scope,'missing-operation'),/operation must be/,'never infer a missing operation from the payload');
+    const buttonSource={page:'home',width:1440,height:900,breakpoint:'desktop',order:['button'],elements:{button:{id:'button',type:'rect',text:'signin',fill:'#b54a4a',textColor:'#ffffff',x:1260,y:12,width:140,height:46}}};
+    global.fetch=async()=>nativeResponse(JSON.stringify({...proposalBase,operation:'edit',updates:[{id:'button',props:{text:'login'}}]}));
+    const buttonScope={task:'edit',ids:['button'],replace:false};
+    const buttonProposal=await service.complete({history:[],message:'Change text to login',context:{scope:buttonScope}});
+    const buttonDraft=plans.prepare(buttonProposal,buttonSource,buttonScope,'button-preview').draft;
+    assert.deepEqual(buttonDraft,{...buttonSource,elements:{button:{...buttonSource.elements.button,text:'login'}}});
+    assert.equal(buttonSource.elements.button.text,'signin');
     for(const output of [validEdit, '\uFEFF'+validEdit, '```json\n'+validEdit+'\n```']) {
       global.fetch=async()=>nativeResponse(output);
       const proposal=await service.complete({history:[],message:'Change text to login',context:{scope}});
