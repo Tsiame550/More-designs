@@ -18,7 +18,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
     const reply=request.context.scope.task==='create'
-      ?{kind:'proposal',title:'A new section',message:'A new native section, preserving the existing page.',operation:'insert',height:1400,elements:[{type:'frame',props:{label:'New section',x:0,y:900,width:1440,height:400,fill:'#f4f0fa'},children:[{type:'text',props:{label:'Section heading',text:'An intentional new section',x:64,y:64,width:800,height:100,fontSize:56,textColor:'#24202e'}}]}]}
+      ?{kind:'proposal',title:'A new section',message:'A new native section, preserving the existing page.',operation:'insert',height:1400,elements:[{type:'frame',props:{label:'New section',x:0,y:900,width:1440,height:400,fill:'#f4f0fa'},children:[{type:'text',props:{label:'Section heading',text:'An intentional new section',x:64,y:64,width:800,height:100,fontSize:56,textColor:'#24202e'},children:[]}]}]}
       :request.context.scope.task==='review'||request.context.scope.task==='ask'
       ?{kind:'reply',message:'Give the heading more breathing room, strengthen its hierarchy, and align the call to action.'}
       :{kind:'proposal',title:'A clearer first impression',message:'I propose a stronger heading with more confident typography.',operation:'edit',updates:[{id:request.context.scope.ids[0]||request.context.elements[0].id,props:{text:'A thoughtful new direction.',fontSize:56}}]};

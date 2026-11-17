@@ -44,7 +44,7 @@
         const p = props(raw.props);
         for (const key of ['x','y','width','height']) if (p[key] == null) throw Error('The composition is missing layer dimensions.');
         if (raw.children !== undefined) {
-          if (raw.type !== 'frame' || !Array.isArray(raw.children)) throw Error('Only frames can contain new child layers.');
+          if (!Array.isArray(raw.children) || (raw.children.length && raw.type !== 'frame')) throw Error('Only frames can contain new child layers.');
           raw.children.forEach(child => validateLayer(child, depth + 1));
         }
       }
@@ -92,7 +92,7 @@
         ++count;
         const p = raw.props; // validateShape has checked every layer before copying.
         const node = Object.assign({ id: prefix + '-' + count, type: raw.type, label: raw.type, fill: raw.type === 'text' ? 'transparent' : '#f4f3f7', textColor: '#252330', opacity: 100, rotation: 0, borderWidth: 0, fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400, lineHeight: 1.4, textWrap: true, clipContent: false }, p);
-        if (raw.children) {
+        if (raw.children?.length) {
           node.children = raw.children.map(build);
         }
         return node;

@@ -21,6 +21,15 @@ const created = plans.prepare(composition, original, { task: 'create', ids: [], 
 assert.equal(created.draft.elements.title.text, 'Original');
 assert.equal(created.draft.elements['new-1'].children[0].text, 'A new idea');
 assert.equal(created.draft.height, 1300);
+for (const type of ['text','rect','ellipse']) {
+  const leafPlan={kind:'proposal',operation:'insert',elements:[{type,props:{x:0,y:0,width:200,height:80,text:'Banking'},children:[]}]};
+  const before=JSON.stringify(leafPlan);
+  const leafDraft=plans.prepare(leafPlan,original,{task:'create',ids:[],replace:false},'leaf').draft;
+  assert.equal(leafDraft.elements['leaf-1'].type,type);
+  assert.equal(leafDraft.elements['leaf-1'].children,undefined,'an empty child list adds no container semantics');
+  assert.equal(JSON.stringify(leafPlan),before,'accepting an empty list must not mutate the provider plan');
+  for (const children of [null,{},'invalid']) assert.throws(()=>plans.validateShape({...leafPlan,elements:[{...leafPlan.elements[0],children}]}),/Only frames/);
+}
 assert.throws(() => plans.prepare({ ...composition, operation: 'replace' }, original, { task: 'create', ids: [], replace: false }, 'test'), /explicit permission/);
 assert.throws(() => plans.prepare({ ...composition, operation: 'replace' }, original, { task: 'create', ids: [], replace: true }, 'test'), /locked/);
 assert.throws(() => plans.prepare(composition, original, scope, 'test'), /Whole page/);
@@ -155,6 +164,43 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     const invalidNesting=JSON.parse(JSON.stringify(completeComposition));
     invalidNesting.elements[0].type='rect';
     assert.throws(()=>plans.validateShape(invalidNesting),/Only frames/,'composition children still require a frame');
+    const correctedComposition=JSON.parse(JSON.stringify(completeComposition));
+    correctedComposition.elements[0].children[0].children=[];
+    const repairInput={history:[],message:'Finish this bank landing page',context:{scope:wholePageScope}};
+    const correctionController=new AbortController();
+    let repairCalls=0;
+    global.fetch=async(url,opts)=>{
+      repairCalls++;
+      const body=JSON.parse(opts.body),request=JSON.parse(body.input);
+      assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');
+      assert.equal(opts.signal,correctionController.signal,'correction must use the original cancellation deadline');
+      assert.equal(body.model,service.config().model);
+      assert.deepEqual(request.context,repairInput.context,'correction cannot broaden the scope');
+      assert.equal(request.request,repairInput.message);
+      if (repairCalls===2) {
+        assert.match(request.validation_feedback,/Only frames/);
+        assert.deepEqual(request.rejected_proposal,invalidNesting);
+      }
+      return nativeResponse(JSON.stringify(repairCalls===1?invalidNesting:correctedComposition));
+    };
+    const corrected=await service.complete(repairInput,correctionController.signal);
+    assert.equal(repairCalls,2);
+    const correctedDraft=plans.prepare(corrected,original,wholePageScope,'corrected').draft;
+    assert.equal(correctedDraft.elements['corrected-1'].type,'frame');
+    assert.equal(correctedDraft.elements['corrected-1'].children[0].text,completeComposition.elements[0].children[0].props.text,'keep real child layers intact');
+    assert.deepEqual(correctedDraft.elements.title,original.elements.title);
+    let rejectedCalls=0;
+    global.fetch=async()=>{rejectedCalls++;return nativeResponse(JSON.stringify(invalidNesting));};
+    await assert.rejects(service.complete(repairInput),/Only frames/);
+    assert.equal(rejectedCalls,2,'never loop beyond one corrective generation');
+    const stopController=new AbortController();let stopCalls=0;
+    global.fetch=async()=>{stopCalls++;stopController.abort();return nativeResponse(JSON.stringify(invalidNesting));};
+    await assert.rejects(service.complete(repairInput,stopController.signal),e=>e.name==='AbortError');
+    assert.equal(stopCalls,1,'stopping a request prevents a corrective provider call');
+    let readOnlyCalls=0;
+    global.fetch=async()=>{readOnlyCalls++;return nativeResponse(JSON.stringify(invalidNesting));};
+    await assert.rejects(service.complete({...repairInput,context:{scope:{task:'review',ids:[],replace:false}}}),/read-only/);
+    assert.equal(readOnlyCalls,1,'read-only violations must never trigger an edit correction');
     const proposalBase={kind:'proposal',message:'Preview login text.',updates:[{id:'title',props:{text:'login'}}]};
     for (const malformed of [proposalBase,{...proposalBase,operation:'update'},{...proposalBase,operation:null},{...proposalBase,operation:'edit',updates:[]},{...proposalBase,operation:'edit',updates:undefined},{...proposalBase,operation:'edit',elements:composition.elements},{...proposalBase,operation:'insert',elements:composition.elements}]) {
       global.fetch=async()=>nativeResponse(JSON.stringify(malformed));
@@ -197,6 +243,21 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     process.env.NEON_AI_GATEWAY_BASE_URL = 'https://branch-api.ai.test'; process.env.NEON_AI_GATEWAY_TOKEN = 'fixture'; process.env.WEBWORKS_AI_MODEL = 'enabled-fixture';
     global.fetch = async (url, opts) => { assert.equal(url, 'https://branch-api.ai.test/v1/chat/completions'); const body = JSON.parse(opts.body); assert.equal(body.messages[0].role, 'system'); assert.equal(body.model, 'enabled-fixture'); return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"kind":"reply","message":"Consider more space around the heading."}' } }] }) }; };
     assert.equal((await service.complete({ history: [], message: 'Review', context: { scope: { task: 'review' } } })).kind, 'reply');
+    let compatibleCalls=0;
+    global.fetch=async(url,opts)=>{
+      compatibleCalls++;
+      assert.equal(url,'https://branch-api.ai.test/v1/chat/completions');
+      const body=JSON.parse(opts.body);
+      assert.equal(body.model,'enabled-fixture');
+      if (compatibleCalls===2) {
+        const feedback=JSON.parse(body.messages.at(-1).content);
+        assert.match(feedback.validation_feedback,/Only frames/);
+        assert.deepEqual(feedback.context,repairInput.context);
+      }
+      return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:JSON.stringify(compatibleCalls===1?invalidNesting:correctedComposition)}}]})};
+    };
+    assert.equal((await service.complete(repairInput)).operation,'insert');
+    assert.equal(compatibleCalls,2,'compatible providers use the same bounded validation correction');
     global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'length', message: { content: '{"kind":' } }] }) });
     await assert.rejects(service.complete({ history: [], context: { scope: {} } }), /incomplete/);
     global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"kind":"proposal","message":"Change"}' } }] }) });
