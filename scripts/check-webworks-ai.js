@@ -1,5 +1,5 @@
 'use strict';
-// Opt-in live check: real reply, text edit and composition requests against a disposable design.
+// Opt-in live checks against disposable designs, including dedicated actions with --actions.
 // It does not save a file or change an existing project.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true });
@@ -17,6 +17,7 @@ async function check() {
   if (!cfg.token || !cfg.model) throw Error('AI credentials/model are missing from this project’s .env.');
   console.log('Live provider:', cfg.gemini ? 'Google Gemini Interactions' : cfg.neon ? 'Neon gateway' : 'Configured AI provider');
   console.log('Model:', cfg.model);
+  if (process.argv.includes('--actions')) return require('./check-webworks-ai-actions')();
   const before = JSON.stringify(source);
   let started = Date.now();
   const reply = await service.complete({message:'In one short sentence, say you can read this disposable connection test. Return a reply, not a proposal.',history:[],context:context('ask')},AbortSignal.timeout(60000));

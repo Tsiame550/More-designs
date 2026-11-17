@@ -99,19 +99,29 @@
       const scale = Math.min((stage.clientWidth - 48) / snap.width, Math.max(160, stage.clientHeight - 40) / Math.min(snap.height, 1600), 1);
       const holder = node('div', 'wa-preview-holder'); holder.style.width = snap.width * scale + 'px'; holder.style.height = snap.height * scale + 'px';
       const page = node('div', 'wa-preview-page'); Object.assign(page.style, { width: snap.width + 'px', height: snap.height + 'px', transform: 'scale(' + scale + ')' });
-      function paint(el, host) {
-        const d = node('div', 'wa-preview-layer');
-        Object.assign(d.style, { left: (el.x || 0) + 'px', top: (el.y || 0) + 'px', width: (el.width || 100) + 'px', height: (el.height || 40) + 'px', opacity: el.opacity == null ? 1 : el.opacity / 100, transform: 'rotate(' + (el.rotation || 0) + 'deg)', borderRadius: (el.type === 'ellipse' ? '50%' : (el.borderRadius || 0) + 'px'), backgroundColor: el.type === 'text' ? 'transparent' : el.fill || 'transparent', borderStyle: 'solid', borderWidth: (el.borderWidth || 0) + 'px', borderColor: el.borderColor || 'transparent', color: el.textColor || (el.type === 'text' ? el.fill : '#252330'), fontFamily: el.fontFamily || 'Inter, system-ui', fontSize: (el.fontSize || 16) + 'px', fontWeight: el.fontWeight || 400, lineHeight: el.lineHeight || 1.4, letterSpacing: (el.letterSpacing || 0) + 'px', textAlign: el.textAlign || 'left', overflow: el.clipContent ? 'hidden' : 'visible' });
-        if (el.text) d.append(document.createTextNode(el.text));
-        if (el.type === 'image' && /^(https?:|data:image\/)/i.test(el.src || el.imageSrc || '')) { const img = document.createElement('img'); img.src = el.src || el.imageSrc; img.alt = el.label || ''; Object.assign(img.style, { width: '100%', height: '100%', objectFit: 'cover' }); d.append(img); }
-        host.append(d); (el.children || []).forEach(child => paint(child, d));
+      // Draw the draft with the same renderer as the live canvas, without
+      // swapping live State. Images, SVGs, typography and groups retain fidelity.
+      const bitmap = CanvasOverlay.capture({x:0,y:0,width:snap.width,height:snap.height}, 4096, snap);
+      bitmap.className = 'wa-preview-bitmap'; bitmap.setAttribute('aria-hidden', 'true');
+      page.append(bitmap);
+      const accessible = node('div', 'wa-preview-text');
+      function mount(el, host) {
+        if (!el || el.visible === false) return;
+        const wrapper = node('div', 'wa-preview-layer');
+        Object.assign(wrapper.style, {left:(el.x || 0)+'px',top:(el.y || 0)+'px',width:el.width+'px',height:el.height+'px',transform:'rotate('+(el.rotation || 0)+'deg)',opacity:(el.opacity ?? 100)/100,overflow:el.clipContent?'hidden':'visible'});
+        host.append(wrapper);
+        if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) { wrapper.inert = true; Forms.renderFormElement(wrapper, el); }
+        if (el.text) accessible.append(node('p', '', el.text));
+        for (const child of el.children || []) mount(typeof child === 'string' ? snap.elements[child] : child, typeof child === 'string' ? page : wrapper);
       }
-      snap.order.map(id => snap.elements[id]).filter(Boolean).forEach(el => paint(el, page)); holder.append(page); stage.append(holder);
+      snap.order.map(id => snap.elements[id]).filter(Boolean).forEach(el => mount(el, page));
+      page.append(accessible); holder.append(page); stage.append(holder);
     }
     previewResize = new ResizeObserver(() => draw(showAfter)); previewResize.observe(stage); requestAnimationFrame(() => draw(true));
   }
   function proposal(plan, snap, frozenScope, row) {
-    const prepared = WebworksAssistantPlan.prepare(plan, snap, frozenScope, 'wa-' + Date.now().toString(36));
+    const prefix = 'wa-' + Date.now().toString(36);
+    const prepared = WebworksAssistantPlan.prepare(plan, snap, frozenScope, prefix);
     const card = node('section', 'wa-proposal'); card.setAttribute('aria-label', 'Proposed changes');
     const heading = node('div', 'wa-proposal-heading'); heading.append(node('span', 'wa-eyebrow', 'READY TO REVIEW'), node('span', 'wa-preview-tag', 'Preview'));
     card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : prepared.operation === 'delete' ? 'Remove layers' : 'A new direction'));
@@ -122,25 +132,37 @@
     const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
     const apply = button('Apply changes', 'wa-primary', applyProposal), discard = button('Discard', 'wa-link', () => { dismissProposal('Preview discarded. Your design is unchanged.'); remember('assistant', 'Preview discarded.'); scroll(); });
     actions.append(apply, discard); card.append(list, view, note, actions); row.append(card);
-    pending = { prepared, snap, fingerprint: WebworksAssistantPlan.fingerprint(snap), scope: frozenScope, card, apply, view, note, stale: false };
+    pending = { prepared, plan:JSON.parse(JSON.stringify(plan)), prefix, snap, fingerprint: WebworksAssistantPlan.fingerprint(snap), scope: frozenScope, card, apply, view, note, stale: false };
     messages.at(-1).preview = true; save(); updateSend();
     showPreview();
   }
   function applyProposal() {
     if (!pending || pending.stale) return;
-    if (WebworksAssistantPlan.fingerprint(snapshot()) !== pending.fingerprint) { refreshScope(); return; }
+    if (WebworksAssistantPlan.fingerprint(snapshot()) !== pending.fingerprint || JSON.stringify(scope()) !== JSON.stringify(pending.scope)) { refreshScope(); return; }
     // Revalidate against the current immutable snapshot immediately before the commit.
-    const draft = pending.prepared.draft;
+    let prepared;
+    try { prepared = WebworksAssistantPlan.prepare(pending.plan, snapshot(), pending.scope, pending.prefix); }
+    catch (error) { dismissProposal(error.message + ' Your design is unchanged.'); return; }
+    const draft = prepared.draft;
     applying = true;
     State.pushHistory({ includeProtoLinks: true });
     try {
       State.runWithoutHistory(() => {
         State.set('elements', draft.elements); State.set('layerOrder', draft.order); State.set('frameHeight', draft.height);
+        if (Array.isArray(draft.links)) State.setProtoLinks(draft.links);
         if (pending.prepared.operation === 'replace') { State.setProtoLinks(draft.links || []); State.selectElement(null); }
         if (pending.prepared.operation === 'delete') {
           State.setProtoLinks(draft.links || []);
           const removed = new Set(pending.prepared.removedIds);
           State.setSelectedIds(State.getSelectedIds().filter(id => !removed.has(id)));
+        }
+        if (pending.prepared.selectionIds) {
+          // Nested layers are selected through their editable root container.
+          const desired = new Set(pending.prepared.selectionIds);
+          const contains = el => desired.has(el.id) || (el.children || []).some(child => typeof child === 'string' ? desired.has(child) : contains(child));
+          State.setSelectedIds(draft.order.filter(id => draft.elements[id] && contains(draft.elements[id])));
+        } else if (!['delete', 'replace'].includes(pending.prepared.operation)) {
+          State.setSelectedIds(State.getSelectedIds().filter(id => draft.elements[id]));
         }
         State.markDirty();
       });

@@ -1,87 +1,34 @@
-# Webworks AI editing action audit
+# Webworks AI action coverage
 
-Audited 17 November 2026 against the deletion-support baseline `8dd7c2e`.
-This audits the general editing toolkit. It does not add new operations or change saved designs.
+Updated 17 November 2026. The gaps recorded in the original audit at `3bd07bb` are now connected through dedicated operations, an isolated draft engine, the provider schema/capability manifest, and the editor's Apply/Undo flow.
 
-## Finding
+| Action | Current support |
+| --- | --- |
+| Move | Page-space translation with local-coordinate conversion through rotated and mirrored containers. |
+| Resize / scale | Separate box-resize and subtree-scale actions; scaling can include typography and appearance. |
+| Align | Deterministic visual-bounds alignment against selection or artboard. |
+| Distribute | Equal visual gaps across three or more targets. |
+| Duplicate | Full existing layer data, media and metadata; new IDs and remapped internal references/links. |
+| Group / ungroup | Stable child IDs and preserved world pose; undoable hierarchy changes. |
+| Reorder | Front/back/one-step changes for root or nested siblings. |
+| Reparent | Move into/out of containers; preserve world pose or use destination auto layout. |
+| Add background | `insert` with `placement: "back"` puts new content behind existing layers. |
 
-The editor has a richer editing engine than the AI can access. The AI currently emits property patches, deletions, primitive insertions and explicitly permitted page replacement. It cannot call the editor's duplication, grouping, stacking or reparenting commands. Better canvas context alone cannot close those gaps.
+The model chooses the action and exact targets. Deterministic code calculates the result; it does not rely on the model rewriting an image, fabricating a duplicate or calculating all geometry as individual patches.
 
-The server advertises `edit`, `delete`, `insert` in whole-page scope; selected scope advertises `edit`, `delete`. Whole-page replacement is added only with explicit replacement permission. The Gemini response schema agrees with that operation list.
+## Verification
 
-| Action | AI support | Observed limitation | Existing editor implementation |
-| --- | --- | --- | --- |
-| Move | Partial | Selected-layer `x`/`y` edits work. The planner applies exact patches; it does not calculate a shared translation or resolve world/local geometry for the model. | `Canvas.nudgeSelection` |
-| Resize / scale | Partial | Width/height patches work. Doubling a frame's size leaves its child's width and font size unchanged. Ordinary resizing is supported; proportional subtree scaling needs separate calculations. | `Canvas.scaleSelection`, canvas resize handlers |
-| Align | Partial | Multiple layers can receive equal coordinates. The model must calculate coordinates itself, including rotation, reference bounds and parent coordinate spaces. | `Canvas.align` |
-| Distribute | Partial | Equal spacing can be expressed as numeric edits, but there is no deterministic gap/distribution command. | `Canvas.distribute` |
-| Duplicate | Unavailable as an operation | `duplicate` is rejected. Rebuilding primitives through insertion cannot duplicate arbitrary images, interactions, forms or metadata; inserting an image is rejected. Selected scope cannot insert. | `State.duplicateElements`, `State.insertCopies` |
-| Group / ungroup | Unavailable as operations | Both operation names are rejected. Creating a new frame cannot wrap existing layers. Deleting a container removes its descendants, so deletion cannot implement ungrouping. | `State.groupElements`, `State.ungroupElements` |
-| Reorder | Unavailable as an operation | A `zIndex` patch is rejected. New roots always append to the front of the stack. There is no insertion-position or send-back command. | `State.reorderLayer`, `State.moveToFront`, `State.moveToBack`, `AutoLayout.reorderChild` |
-| Reparent | Unavailable as an operation | A `parentId` patch is rejected. Neither the schema nor planner provides a way to move an existing layer into or out of a container. | `AutoLayout.reparent` |
+- `npm run ai:audit`: exercises actual advertised schema/capabilities and disposable action drafts without network calls or `.env`.
+- `npm run test:webworks-assistant-plan`: existing edit/context/delete regressions plus new geometry, hierarchy, copying, reference-remapping, scope/lock, auto-layout and browser/server parity checks.
+- `npm run test:webworks-actions`: additionally exercises all ten actions through actual browser proposals, native preview pixels, Apply, Discard, stale-preview protection and one-step Undo/Redo.
+- Existing native layout/copy/scale/nesting browser checks guard the shared layout extraction and editor behavior.
 
-“Partial” means an action can be expressed through numeric edits in simple cases. It does not mean the model reliably performs the equivalent native command for every hierarchy or rotation.
+The new preview uses the live canvas drawing code with a supplied snapshot, without swapping State. Forms use their existing DOM renderer. Apply reruns validation against the original fingerprint and scope before committing.
 
-## Concrete reproductions
+The audit exits 0 for verified drafts, 2 for missing operations, 1 for a probe error. It is an offline capability check, not evidence that a live provider generated a valid proposal. To test the real configured model locally, run `npm run ai:check:actions`; it sends ten requests against a disposable scene and never saves a project.
 
-The offline audit uses the actual provider-request builder and shared proposal planner, with a stubbed provider and disposable layer snapshots:
+## Boundaries
 
-1. Move selected heading from `(40, 40)` to `(120, 90)`: accepted, source snapshot preserved.
-2. Resize frame from `400 × 240` to `800 × 480`: accepted. Nested text remains `200` pixels wide with a `24` pixel font; this is resizing, not proportional scaling.
-3. Align heading and image by supplying `x: 100` for each: accepted.
-4. Supply three positions calculated to produce equal 40 pixel gaps: accepted. The audit supplies the arithmetic; the planner does not solve it.
-5. Request `duplicate`, `group` or `ungroup`: rejected as an unsupported operation.
-6. Patch `zIndex` or `parentId`: rejected as an unsupported property.
-7. Insert an opaque page-size rectangle labelled Background: accepted, but its ID is last in the order array, in front of the existing heading, frame and image. The planner has no way to request insertion behind them. The array-order result is verified; this audit does not claim a live model produced that exact proposal.
-8. Attempt to reconstruct an image through `insert`: rejected as an unsupported layer type.
+Changes require Preview and Apply. Locks, linked content, group-edit sessions, selected scope and stale snapshots remain protected. A selected action cannot modify unrelated auto-layout siblings or an out-of-scope destination; choose Whole page for those requests. Auto-layout controls managed child positions, so reorder/reparent are supported there while direct move/align/distribute are refused. Resize changes box dimensions; scale changes subtree geometry. Desktop base edits only; imported HTML remains review-only. One operation per proposal; combined actions and external asset tools remain separate work.
 
-The background case is the most immediate visible consequence: adding a background can obscure existing work. Whole-page replacement would require permission and rebuilding content; it is not a proper substitute for changing stacking order.
-
-## Native engine verification
-
-Existing isolated browser checks passed for:
-
-- Alignment and distribution: artboard reference, effective mobile geometry, rotation, locks, no-op history and Undo/Redo.
-- Copying: multiple roots, nested IDs and metadata, form/interaction reference remapping, repeated offsets and Undo/Redo.
-- Scaling: rotated geometry, nested content, optional appearance scaling, locked layers, dirty state and Undo/Redo.
-- Reparenting: actual layer drag, rotated world-position/style preservation, Move out, locks, cycle prevention, stack layout and atomic Undo.
-
-The isolated State history check also passed grouping and duplication selection restoration. These checks establish that native implementations are available to build on; they do not establish that the AI can invoke them.
-
-## Recommended implementation order
-
-1. Expose deterministic reorder and reparent operations, with explicit target IDs, parent IDs and insertion positions. Preserve world pose when moving between containers; validate cycles, scope and locks.
-2. Expose duplication and group/ungroup using full native layer graphs. Remap internal IDs and references; preserve metadata and interactions. Never approximate duplication by asking the model to rewrite the original content.
-3. Add translate, resize/scale, alignment and distribution operations with explicit reference/axis/options. Let the editor's geometry code calculate results instead of requiring model arithmetic.
-
-Use the same operation semantics in preview and Apply. Native commands currently mutate live State and history; calling them directly during preview would break preview isolation. Extract or adapt them to work on a disposable draft, then commit a validated result as one undoable change. Keep current permission, scope, lock and stale-snapshot checks.
-
-## Reproduce locally
-
-```sh
-npm run ai:audit
-```
-
-No key, server or `.env` is needed. The audit prints observed coverage and returns **2 while the documented gaps remain**, **1 for a probe error**. It is deliberately separate from normal regression tests and is not a live provider readiness check. Reassess the probes when adding new protocol operations; unsupported-operation checks alone do not validate a future command's behavior.
-
-Native checks used:
-
-```sh
-WEBWORKS_ALIGNMENT_ONLY=1 node scripts/test-webworks-shell.js
-WEBWORKS_COPY_ONLY=1 node scripts/test-webworks-shell.js
-WEBWORKS_SCALE_ONLY=1 node scripts/test-webworks-shell.js
-WEBWORKS_NESTING_ONLY=1 node scripts/test-webworks-shell.js
-node scripts/test-history-selection.js
-```
-
-No live Gemini requests were made during this audit. Desktop-only base editing and imported-HTML read-only behavior are existing restrictions, not failures reproduced here. Combined proposals and external asset tools remain separate follow-up work.
-
-## Sources
-
-- [Proposal validation and draft preparation](../js/webworks-assistant-plan.js)
-- [Provider schema, instructions and capability manifest](../src/lib/webworksAssistant.js)
-- [Preview and Apply lifecycle](../js/webworks-assistant.js)
-- [Native geometry commands](../js/canvas.js)
-- [Native copying, grouping and stacking](../js/state.js)
-- [Native reparenting and layout](../js/autolayout.js)
-- [Repeatable offline probes](../scripts/audit-webworks-ai-actions.js)
+See [the action protocol and options](webworks-assistant.md#general-layer-actions).

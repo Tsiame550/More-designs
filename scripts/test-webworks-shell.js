@@ -7,6 +7,7 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
 const formSubmissions=[];
 const assistantRequests=[];
+let assistantActionReply;
 let formStatus=200;
 const server = http.createServer(/** Complete http.createServer; run URL and res.setHeader. Accesses filesystem data and writes the HTTP response. */ async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
@@ -17,7 +18,9 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
-    const reply=request.message==='Remove unused navigation labels'
+    const reply=request.message.startsWith('Action fixture:')
+      ?assistantActionReply
+      :request.message==='Remove unused navigation labels'
       ?{kind:'proposal',title:'Remove unused labels',message:'Preview removing the unused labels.',operation:'delete',deleteIds:request.context.elements.filter(el=>['Unused top label','Unused navigation label'].includes(el.label)).map(el=>el.id),updates:[],elements:[]}
       :request.message==='hi'
       ?{kind:'reply',message:'Hi! What would you like to make or improve today?'}
@@ -406,6 +409,10 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       }
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
+    }
+    if (process.env.WEBWORKS_ASSISTANT_ACTIONS_ONLY) {
+      await require('./test-webworks-assistant-actions-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;}});
+      return;
     }
     if (process.env.WEBWORKS_ASSISTANT_ONLY) {
       const panel=page.locator('#webworks-assistant');

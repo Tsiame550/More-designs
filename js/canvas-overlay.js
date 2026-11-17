@@ -32,6 +32,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   let _zoom    = 100;    // current zoom level
   let _dpr     = 1;      // device pixel ratio
   let _capturing = false;
+  let _captureScene = null;
 
   // Image cache: src → HTMLImageElement
   const _imgCache = new Map();
@@ -91,6 +92,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   /** Apply the active breakpoint (auto-fit + manual overrides) before paint. */
   function _resolveEl(el) {
     if (!el) return el;
+    if (_captureScene) return el;
     const CF = globalThis.CanvasFeatures;
     return (CF && CF.resolveElement) ? CF.resolveElement(el) : el;
   }
@@ -99,7 +101,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   function _childEl(childId) {
     if (childId && typeof childId === 'object') return childId;
     const S = _S();
-    const raw = S && S.peekElements ? S.peekElements()[childId] : null;
+    const raw = _captureScene ? _captureScene.elements[childId] : S && S.peekElements ? S.peekElements()[childId] : null;
     return _resolveEl(raw);
   }
 
@@ -1449,7 +1451,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
 
   // Paint the same native scene into a bounded offscreen canvas, including layers
   // outside the viewport. The live backing store, selection and zoom stay intact.
-  function capture(bounds, maxSide = 1536) {
+  function capture(bounds, maxSide = 1536, scene = null) {
     const S = _S();
     if (!S || S.get('rawPageHtml')) return null;
     const scale = Math.min(1, maxSide / Math.max(bounds.width, bounds.height));
@@ -1459,15 +1461,16 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
     ctx.translate(-bounds.x, -bounds.y);
-    const previous = _capturing;
+    const previous = _capturing, previousScene = _captureScene;
     _capturing = true;
+    _captureScene = scene;
     try {
-      const elements = S.peekElements();
-      S.getLayerOrder().forEach(id => {
+      const elements = scene ? scene.elements : S.peekElements();
+      (scene ? scene.order : S.getLayerOrder()).forEach(id => {
         const el = elements[id];
         if (el) _drawElement(ctx, _resolveEl(el));
       });
-    } finally { _capturing = previous; }
+    } finally { _capturing = previous; _captureScene = previousScene; }
     return canvas;
   }
 

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const box={console,globalThis:null};box.globalThis=box;vm.createContext(box);vm.runInContext(fs.readFileSync('js/autolayout.js','utf8'),box);const layout=box.AutoLayout.layoutChildren;
+const box={console,globalThis:null};box.globalThis=box;vm.createContext(box);vm.runInContext(fs.readFileSync('js/layer-layout.js','utf8'),box);vm.runInContext(fs.readFileSync('js/autolayout.js','utf8'),box);const layout=box.AutoLayout.layoutChildren;
 const container=/** Compute container. Returns an object containing width, height, children, autoLayout. */ (children,extra={})=>({width:500,height:200,children,autoLayout:{enabled:true,direction:'row',gap:20,padding:{left:10,right:10,top:10,bottom:10},...extra}});
 const children=[{id:'a',width:100,height:40},{id:'b',width:100,height:60,alSizing:'fill'}];
 const input=container(children);const original=JSON.stringify(input),row=layout(input);

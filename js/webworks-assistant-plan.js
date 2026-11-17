@@ -1,9 +1,10 @@
 /* Shared, pure validation for Webworks AI proposals. Never executes model code. */
 (function (root, factory) {
-  const api = factory();
+  const actions = typeof module === 'object' && module.exports ? require('./layer-actions') : root.LayerActions;
+  const api = factory(actions);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WebworksAssistantPlan = api;
-})(typeof globalThis === 'object' ? globalThis : this, function () {
+})(typeof globalThis === 'object' ? globalThis : this, function (actions) {
   'use strict';
   const copy = value => JSON.parse(JSON.stringify(value));
   const types = new Set(['text', 'rect', 'frame', 'ellipse']);
@@ -29,10 +30,21 @@
     return out;
   }
   function fingerprint(snap) { return JSON.stringify(snap); }
+  function operationsFor(scope = {}) {
+    if (['ask', 'review'].includes(scope.task)) return [];
+    return ['edit', 'delete', ...actions.operations, ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
+  }
   function validateShape(plan) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
-    if (!['edit', 'delete', 'insert', 'replace'].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be edit, delete, insert or replace.');
+    if (!['edit', 'delete', 'insert', 'replace', ...actions.operations].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be a supported editing action.');
     for (const key of ['updates','elements','deleteIds']) if (plan[key] !== undefined && !Array.isArray(plan[key])) throw Error('The proposal contains an unreadable ' + key + ' list.');
+    if (actions.operations.includes(plan.operation)) {
+      if (plan.updates?.length || plan.elements?.length || plan.deleteIds?.length || plan.height != null || plan.placement != null) throw Error('A layer action must contain only its action options and empty unused arrays.');
+      actions.validate(plan.operation, plan.action);
+      return;
+    }
+    if (plan.action != null) throw Error('Use a layer action operation for action options.');
+    if (plan.placement !== undefined && (plan.operation !== 'insert' || !['front', 'back'].includes(plan.placement))) throw Error('Insertion placement must be front or back.');
     if (plan.operation === 'delete') {
       if (!plan.deleteIds?.length || plan.deleteIds.length > 120 || plan.deleteIds.some(id => typeof id !== 'string' || !id.trim()) || new Set(plan.deleteIds).size !== plan.deleteIds.length || plan.updates?.length || plan.elements?.length || plan.height != null) throw Error('The deletion plan is incomplete. Specify only the exact layer IDs to remove.');
       return;
@@ -65,6 +77,10 @@
     if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
     if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
     const draft = copy(snap), index = new Map(), permitted = new Set(), visits = new WeakMap();
+    if (actions.operations.includes(plan.operation)) {
+      const result = actions.apply(plan.operation, plan.action, draft, scope, prefix);
+      return { draft, operation: plan.operation, ...result };
+    }
     function walk(nodes, locked, selected, path = new Set(), parentId = null) {
       for (const raw of nodes) {
         const node = typeof raw === 'string' ? draft.elements[raw] : raw;
@@ -161,8 +177,9 @@
       const roots = plan.elements.map(build);
       for (const node of roots) {
         if (draft.elements[node.id]) throw Error('This preview has an invalid layer identifier.');
-        draft.elements[node.id] = node; draft.order.push(node.id);
+        draft.elements[node.id] = node;
       }
+      draft.order = plan.placement === 'back' ? [...roots.map(node => node.id), ...draft.order] : [...draft.order, ...roots.map(node => node.id)];
       changes.push({ label: (plan.operation === 'replace' ? 'Replace page with ' : 'Add ') + count + ' editable layers', detail: roots.map(n => n.label).slice(0, 4).join(', ') });
     }
     if (plan.height != null) {
@@ -172,5 +189,5 @@
     if (!changes.length) throw Error('This proposal does not change the current design.');
     return { draft, changes, operation: plan.operation, removedIds:[...removedIds] };
   }
-  return { prepare, fingerprint, validateShape };
+  return { prepare, fingerprint, validateShape, operationsFor };
 });

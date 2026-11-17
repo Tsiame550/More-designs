@@ -8,8 +8,8 @@ The new implementation uses its own modules and `/webworks/assistant` API. It do
 
 - Design/edit, creation, read-only review, questions and greetings share one model-backed conversation and the latest canvas context. There are no keyword-routed greeting responses or domain-specific layout recipes.
 - The scope follows the selection unless the user chooses Whole page. A selection limits edits to those elements and descendants.
-- The model proposes native text, rectangles, frames, and ellipses. Existing imagery is preserved; image generation, imported-HTML editing and responsive-breakpoint mutations are not included in this first version.
-- All mutations require a validated preview and explicit Apply. The comparison preview is detached DOM and never changes editor state. Discard keeps the current document.
+- The model proposes native text, rectangles, frames, and ellipses. Existing imagery and full native subtrees can also be duplicated without rebuilding their data. Image generation, external image search, imported-HTML editing and responsive-breakpoint mutations remain unavailable.
+- All mutations require a validated preview and explicit Apply. The comparison preview paints a disposable snapshot through the native canvas renderer and uses the existing Forms renderer for controls. It never swaps live State; images, SVGs, typography, groups and effects use the same drawing path as the canvas. Discard keeps the current document.
 - Removal uses a real `delete` operation with exact `deleteIds`. Preview lists the targeted layers and total removed-node count, including descendants. Apply removes nodes, layer-order entries, parent child references and affected prototype links, then clears deleted selections in the same undoable transaction. Locked/linked descendants and targets outside scope block the entire deletion. Active group-edit sessions must be finished first so temporary editing copies cannot restore a removed child. It never treats clearing text, hiding an element or writing a marker as deletion.
 - A changed canvas or editing scope invalidates the proposal. Apply checks the original snapshot again and commits one normal undo entry. Locked and linked layers are protected. Native creation preserves existing layers unless the user explicitly enables page replacement; replacing the active page also removes its obsolete prototype links.
 - Stop aborts the browser request, and a closed server connection aborts the upstream request. Requests also have deadlines. Errors never substitute template content.
@@ -54,10 +54,50 @@ Direct Gemini uses `GEMINI_MODEL`, accepts the older `GEMINI_AI_MODEL` alias, an
 
 Gemini JSON output is constrained by an explicit response schema for supported replies, edits and native layer properties. Parsing also accepts a single complete Markdown JSON fence or leading BOM; prose, empty output and truncated JSON remain rejected. Only final model output is parsed, never thought content. Every edit still passes scope/lock validation and requires Apply. The live check includes the selected-button text edit to `login`.
 
-The provider schema uses one object with required `kind`, `message` and `operation`. Editable requests also require `updates` and `deleteIds`; whole-page requests require `elements`. Replies use operation `reply`, and unused arrays are empty. Selected-layer requests expose reply/edit/delete operations and omit composition fields. Replacement is exposed only with whole-page scope and explicit replacement permission. Avoid schema unions and counted arrays: [Google documents](https://aistudio.google.com/docs/structured-output#simplifying-complex-schemas) that these can exceed its grammar complexity limit and cause HTTP 400 even when a schema is valid JSON Schema.
+The provider schema uses one object with required `kind`, `message` and `operation`. Editable requests also require `updates` and `deleteIds`; whole-page requests require `elements`. Replies use operation `reply`, and unused arrays are empty. Selected-layer requests expose reply/edit/delete and the layer actions documented below, while omitting new-composition fields. Replacement is exposed only with whole-page scope and explicit replacement permission. Avoid schema unions and counted arrays: [Google documents](https://aistudio.google.com/docs/structured-output#simplifying-complex-schemas) that these can exceed its grammar complexity limit and cause HTTP 400 even when a schema is valid JSON Schema.
 
-The server and preview share structural validation: proposals need their matching nonempty payload. Edits, deletions and compositions cannot mix their payloads; deletion lists must contain 1–120 unique existing IDs and cannot change page height. Container deletion includes all descendants and refuses to remove protected content. The snapshot validator resolves both nested objects and ID-reference children, preserving inherited scope and lock rules. Layer limits, scopes and locks are enforced locally; missing operations are never inferred. `ai:check` verifies that changing the button text preserves every other property and layer. For Google HTTP 400/422 failures, this disposable CLI check also prints the provider's rejection detail with the configured key redacted. That detail is non-enumerable and is never sent to the editor's HTTP response.
+The server and preview share structural validation: proposals need their matching nonempty payload. Edits, deletions, compositions and layer actions cannot mix their payloads; deletion lists must contain 1–120 unique existing IDs and cannot change page height. Container deletion includes all descendants and refuses to remove protected content. The snapshot validator resolves both nested objects and ID-reference children, preserving inherited scope and lock rules. Layer limits, scopes and locks are enforced locally; missing operations are never inferred. `ai:check` verifies that changing the button text preserves every other property and layer. For Google HTTP 400/422 failures, this disposable CLI check also prints the provider's rejection detail with the configured key redacted. That detail is non-enumerable and is never sent to the editor's HTTP response.
 
 New layer properties require `x`, `y`, `width` and `height` in the provider schema, including nested children. Existing-layer patches remain partial so a text edit does not need geometry. The shared validator checks every new layer's dimensions, property ranges, type, nesting and layer count on the server before a composition reaches the editor, and again before creating its preview. It never guesses missing dimensions. The live composition check exercises this creation path and verifies that the source design remains intact.
 
 An empty `children: []` is accepted on any supported layer and omitted when building a leaf; it contains no nested layers and does not require conversion into a frame. Nonempty children still require a frame. If an editable request returns a structurally invalid proposal, the service supplies the validation error and rejected draft as data for one corrective generation, using the same provider, model, context, scope and cancellation deadline. The correction must pass the same validator, then the usual preview/Apply checks. A second invalid proposal fails without changing the design. Read-only violations, incomplete/invalid JSON, and provider request errors do not trigger structural correction.
+
+
+## General layer actions
+
+The model can request deterministic editing actions with exact existing IDs. The shared pure layer engine executes the same action in browser previews and Node validation; it does not run model-generated code. Apply reruns the action against the unchanged snapshot using the same allocated ID prefix, commits its draft and remapped links, and selects the resulting editable root in one Undo step. Undo/Redo includes selection, hierarchy, order and links.
+
+```json
+{
+  "kind": "proposal",
+  "message": "Align the selected layers to the left.",
+  "operation": "align",
+  "action": { "ids": ["card-a", "card-b"], "direction": "left", "reference": "selection" },
+  "updates": [],
+  "deleteIds": [],
+  "elements": []
+}
+```
+
+| Operation | Action options in addition to `ids` | Behavior |
+| --- | --- | --- |
+| `move` | `dx` and/or `dy` | Translate in page canvas pixels, including across rotated or mirrored ancestors. |
+| `resize` | `width` and/or `height` | Resize one box; child sizes remain independent except when managed by auto layout. |
+| `scale` | `factor`, optional `scaleAppearance` | Scale full subtrees around the selection's visual top-left; factor 2 doubles size. Appearance scales by default. |
+| `align` | `direction`, optional `reference` | Directions: left, center-h, right, top, center-v, bottom. References: auto, artboard, selection. Uses rotated visual bounds. |
+| `distribute` | `axis`: h or v | Equalize visual gaps across at least three independent targets, preserving the outer extent. |
+| `duplicate` | Optional `dx`, `dy` | Copy existing layer graphs, media, metadata and interactions. Default offset is 20 pixels on each axis. Remap nested IDs, form names/references, slots, variant child overrides and copied prototype links. |
+| `group` | Optional `label` | Wrap at least two sibling layers, retaining their IDs, stacking order and world pose. Place the wrapper at the frontmost selected position. |
+| `ungroup` | None | Unwrap nonempty groups, preserving child IDs and world pose. Remove links whose targets disappear with the wrapper. |
+| `reorder` | `direction`: front, back, forward, backward | Change the order within a shared parent; support root and nested layers. |
+| `reparent` | `parentId` | Move into an editable frame, group, component or form-container. An empty string means the page. Preserve world pose outside auto layout; reject cycles and button containers. |
+
+Use only the chosen action's options. `ids` must be a nonempty list of at most 120 unique existing IDs; copying is limited to 120 nodes including descendants. Ancestor/descendant targets collapse to their outermost roots so content is not transformed twice. A layer action cannot contain nonempty updates/elements/deleteIds, page-height changes or insertion placement. No-op proposals fail without adding history.
+
+Ordinary `insert` also accepts `placement: "back"` to add a background behind existing content. Default insertion remains at the front. This placement does not grant arbitrary new image or code insertion.
+
+Selected scope permits duplication/grouping results derived from selected source layers. It still protects unrelated layers and destinations: choose Whole page when a destination or affected auto-layout sibling lies outside scope. Locked or linked descendants and active group-edit sessions block actions that would affect them. Auto-layout owns child positions, so move/align/distribute of managed children are rejected with an explanation; reorder and reparent use the same `LayerLayout.layoutChildren` solver as the editor. Base edits remain Desktop-only. These actions work on the active page, one action per proposal; combined action sequences and external asset tools are separate work.
+
+Run `npm run test:webworks-actions` for controlled geometry/provider-contract tests and browser Preview → Apply → Undo/Redo checks. It works from PowerShell as well as Unix shells. `npm run ai:audit` now verifies all ten dedicated action drafts plus background insertion and exits 0 on success, 2 for missing coverage, or 1 for an audit error. These commands do not contact Gemini.
+
+For real model verification, `npm run ai:check:actions` reads the local `.env` and makes ten independent requests against a disposable scene, one per action. It checks returned proposals and resulting geometry/content, prints timings, and never saves a project. Provider usage applies; configured credentials and model availability are required. This is separate from `npm run ai:check`, which retains its reply/vision/edit/delete/composition checks. Controlled tests alone do not establish live provider success.

@@ -137,7 +137,7 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
         const schema=JSON.parse(opts.body).response_format.schema;
         assert.equal(schema.type,'object');
         assert.equal(schema.additionalProperties,false);
-        assert.deepEqual(schema.properties.operation.enum,requestScope.ids.length?['reply','edit','delete']:requestScope.replace?['reply','edit','delete','insert','replace']:['reply','edit','delete','insert']);
+        assert.deepEqual(schema.properties.operation.enum,['reply',...plans.operationsFor(requestScope)]);
         assert.deepEqual(schema.required,requestScope.ids.length?['kind','message','operation','updates','deleteIds']:['kind','message','operation','updates','deleteIds','elements']);
         assert.equal(schema.properties.deleteIds.items.type,'string');
         assert.equal(schema.properties.updates.items.properties.props.required,undefined,'existing-layer patches must allow text-only edits');
@@ -167,7 +167,7 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     const deletion={kind:'proposal',operation:'delete',message:'Preview removing the requested layer.',deleteIds:['title'],updates:[],elements:[]};
     global.fetch=async(_url,opts)=>{
       const request=JSON.parse(JSON.parse(opts.body).input);
-      assert.deepEqual(request.context.capabilities.operations,['edit','delete']);
+      assert.deepEqual(request.context.capabilities.operations,plans.operationsFor(scope));
       return nativeResponse(JSON.stringify(deletion));
     };
     const deletionReply=await service.complete({history:[],message:'Remove the selected layer',context:{scope}});

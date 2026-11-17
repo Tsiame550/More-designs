@@ -1,9 +1,10 @@
 /* Live scene context and bounded visual capture for the design assistant. */
 (function (root, factory) {
-  const api = factory(root);
+  const actions = typeof module === 'object' && module.exports ? require('./layer-actions') : root.LayerActions;
+  const api = factory(root, actions);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WebworksAssistantContext = api;
-})(typeof globalThis === 'object' ? globalThis : this, function (root) {
+})(typeof globalThis === 'object' ? globalThis : this, function (root, actions) {
   'use strict';
   const MAX_LAYERS = 180;
   const MAX_CONTEXT = 140000;
@@ -12,6 +13,7 @@
     'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign',
     'borderRadius','borderColor','borderWidth','opacity','visible','locked','mainId','_isMain','_groupChild','_editing',
     'layout','direction','gap','padding','alignItems','justifyContent','clipContent','imageFit',
+    'flipH','flipV','alSizing','alCounterSizing',
     'placeholder','fieldLabel','helperText','inputType','required','disabled',
   ];
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -20,6 +22,10 @@
   function build(snap, options = {}) {
     const rows = [], seen = new Set(), childRefs = new Set();
     const elements = snap.elements || {};
+    let geometry;
+    if (!snap.breakpoint || snap.breakpoint === 'desktop') {
+      try { geometry = actions.describe(snap); } catch (_) { /* Partial/legacy scenes still provide their readable layer context. */ }
+    }
     const scanned = new Set();
     function scan(el) {
       if (!el || scanned.has(el)) return;
@@ -30,7 +36,7 @@
       }
     }
     Object.values(elements).forEach(scan);
-    function visit(raw, parentId, parentBounds, relative, inheritedLock) {
+    function visit(raw, parentId, parentBounds, relative, inheritedLock, layoutManaged = false) {
       if (!raw || seen.has(raw.id) || rows.length >= 20000) return;
       seen.add(raw.id);
       const el = options.resolve ? options.resolve(raw) || raw : raw;
@@ -46,18 +52,30 @@
       row.id = raw.id;
       row.parentId = parentId || null;
       row.coordinateSpace = relative ? 'parent' : 'page';
+      row.layoutManaged = layoutManaged;
+      if (el.autoLayout && typeof el.autoLayout === 'object') {
+        row.autoLayout = {};
+        for (const key of ['enabled','direction','gap','align','justify','spacingMode','columns']) {
+          const value = el.autoLayout[key];
+          if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)) || typeof value === 'string') row.autoLayout[key] = typeof value === 'string' ? value.slice(0,80) : value;
+        }
+        if (el.autoLayout.padding && typeof el.autoLayout.padding === 'object') row.autoLayout.padding = Object.fromEntries(['top','right','bottom','left'].filter(key => Number.isFinite(el.autoLayout.padding[key])).map(key => [key,el.autoLayout.padding[key]]));
+      }
       row.bounds = {
         x: number(el.x) + (relative ? parentBounds.x : 0),
         y: number(el.y) + (relative ? parentBounds.y : 0),
         width: Math.max(0, number(el.width)), height: Math.max(0, number(el.height)),
       };
+      const fallbackBounds = row.bounds, visualGeometry = geometry?.get(raw.id);
+      if (visualGeometry) { row.bounds = visualGeometry.bounds; row.worldRotation = visualGeometry.worldRotation; }
+      row.boundsMode = visualGeometry ? 'visual' : 'unrotated';
       row.locked = !!(inheritedLock || raw.locked || raw.mainId || raw._isMain || raw._groupChild || raw._editing || el.locked || el.mainId || el._isMain || el._groupChild || el._editing);
       row.zIndex = rows.length;
       row.childIds = (el.children || []).map(child => typeof child === 'string' ? child : child.id).filter(Boolean);
       rows.push(row);
       for (const child of el.children || []) {
         const reference = typeof child === 'string';
-        visit(reference ? elements[child] : child, row.id, row.bounds, !reference, row.locked);
+        visit(reference ? elements[child] : child, row.id, fallbackBounds, !reference, row.locked, !!el.autoLayout?.enabled);
       }
     }
     const order = snap.order || Object.keys(elements);
@@ -99,7 +117,7 @@
       page:{id:snap.page,name:options.pageName || 'Page',width:snap.width,height:snap.height,importedHtml:!!snap.html,breakpoint:snap.breakpoint},
       pages:(options.pages || []).slice(0,80).map(page => ({id:page.id,name:String(page.name || 'Page').slice(0,160)})), scope:options.scope,
       selection, viewport:options.viewport || null,
-      elements:chosen, scene:{totalLayers:rows.length,includedLayers:chosen.length,rootOrder:order.slice(0,200),coordinateUnits:'canvas pixels; bounds are page-relative and unrotated'},
+      elements:chosen, scene:{totalLayers:rows.length,includedLayers:chosen.length,rootOrder:order.slice(0,200),coordinateUnits:'canvas pixels; page-relative bounds are visual when boundsMode is visual, otherwise unrotated'},
       assets:(options.assets || []).slice(0,40).map(asset => ({id:asset.id,name:String(asset.name || '').slice(0,160),width:number(asset.width),height:number(asset.height)})),
       truncated:chosen.length < rows.length || rows.some(row => row.contentTruncated),
     };

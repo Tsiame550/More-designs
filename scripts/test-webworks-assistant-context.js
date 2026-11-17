@@ -15,6 +15,15 @@ assert.equal(scoped.elements[0].id,'nested-title','selection survives truncation
 assert.equal(scoped.elements[0].locked,true,'inherit parent locks');
 assert.equal(scoped.elements[0].coordinateSpace,'parent');
 assert.deepEqual(scoped.elements[0].bounds,{x:1012,y:718,width:180,height:40});
+const rotatedScene = {width:1440,height:900,order:['parent'],elements:{parent:{id:'parent',type:'frame',x:800,y:300,width:200,height:200,rotation:90,autoLayout:{enabled:true,direction:'row',gap:12,padding:{left:16}},children:[{id:'nested',type:'rect',x:10,y:20,width:40,height:20}]}}};
+const rotatedContext = scene.build(rotatedScene,{scope:{task:'edit',ids:['nested']}});
+const nestedContext = rotatedContext.elements.find(row=>row.id==='nested');
+assert.equal(nestedContext.layoutManaged,true);
+assert.equal(nestedContext.boundsMode,'visual');
+assert.equal(nestedContext.worldRotation,90);
+assert.equal(nestedContext.bounds.x,960); assert.equal(nestedContext.bounds.y,310);
+assert(Math.abs(nestedContext.bounds.width-20)<1e-8); assert(Math.abs(nestedContext.bounds.height-40)<1e-8);
+assert.equal(rotatedContext.elements.find(row=>row.id==='parent').autoLayout.gap,12);
 assert(scoped.elements.some(row=>row.id==='layer-259'),'include selection ancestry');
 assert.equal(scoped.selection[0].parentId,'layer-259');
 assert.equal(scoped.scene.totalLayers,261);

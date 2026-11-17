@@ -19,19 +19,6 @@ const snapshot = {
 };
 const wholePage = { task: 'edit', ids: [], replace: false };
 
-function edit(updates, scope = wholePage) {
-  return plans.prepare({ kind: 'proposal', operation: 'edit', updates }, snapshot, scope, 'audit');
-}
-
-function rejection(proposal) {
-  try {
-    plans.prepare({ kind: 'proposal', ...proposal }, snapshot, wholePage, 'audit');
-    return null;
-  } catch (error) {
-    return error.message;
-  }
-}
-
 async function captureContract() {
   const keys = ['NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'WEBWORKS_AI_BASE_URL', 'WEBWORKS_AI_VISION', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_AI_MODEL'];
   const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -61,62 +48,46 @@ async function captureContract() {
 }
 
 async function main() {
-  const before = JSON.stringify(snapshot);
-  const contracts = await captureContract();
+  const before = JSON.stringify(snapshot), contracts = await captureContract();
   const operations = contracts.wholePage.capabilities.operations;
   assert.deepEqual(contracts.wholePage.schema.properties.operation.enum.filter(name => name !== 'reply'), operations);
-
-  const moved = edit([{ id: 'heading', props: { x: 120, y: 90 } }], { ...wholePage, ids: ['heading'] });
-  assert.equal(moved.draft.elements.heading.x, 120);
-  assert.equal(moved.draft.elements.heading.y, 90);
-  const resized = edit([{ id: 'card', props: { width: 800, height: 480 } }]);
-  assert.equal(resized.draft.elements.card.width, 800);
-  const subtreeScaled = resized.draft.elements.card.children[0].width === 400 && resized.draft.elements.card.children[0].fontSize === 48;
-
-  // These coordinates are supplied by the model, not calculated by an align tool.
-  const aligned = edit([{ id: 'heading', props: { x: 100 } }, { id: 'photo', props: { x: 100 } }]);
-  assert.equal(aligned.draft.elements.heading.x, aligned.draft.elements.photo.x);
-  const distributed = edit([
-    { id: 'heading', props: { x: 40 } },
-    { id: 'card', props: { x: 400 } },
-    { id: 'photo', props: { x: 840 } },
-  ]);
-  const { heading, card, photo } = distributed.draft.elements;
-  assert.equal(card.x - (heading.x + heading.width), photo.x - (card.x + card.width));
-
-  const probes = {
-    duplicate: rejection({ operation: 'duplicate', ids: ['photo'] }),
-    group: rejection({ operation: 'group', ids: ['heading', 'photo'] }),
-    ungroup: rejection({ operation: 'ungroup', ids: ['card'] }),
-    reorder: rejection({ operation: 'edit', updates: [{ id: 'photo', props: { zIndex: 0 } }] }),
-    reparent: rejection({ operation: 'edit', updates: [{ id: 'photo', props: { parentId: 'card' } }] }),
+  assert.deepEqual(contracts.selected.schema.properties.operation.enum.filter(name => name !== 'reply'), contracts.selected.capabilities.operations);
+  const cases = {
+    move:{ids:['heading'],dx:40}, resize:{ids:['card'],width:600}, scale:{ids:['card'],factor:2},
+    align:{ids:['heading','photo'],direction:'left',reference:'selection'}, distribute:{ids:['heading','card','photo'],axis:'h'},
+    duplicate:{ids:['photo']},group:{ids:['heading','photo']},
+    reorder:{ids:['photo'],direction:'back'},reparent:{ids:['photo'],parentId:'card'},
   };
-  const background = plans.prepare({ kind: 'proposal', operation: 'insert', elements: [
-    { type: 'rect', props: { label: 'Background', x: 0, y: 0, width: 1440, height: 900, fill: '#111111' } },
-  ] }, snapshot, wholePage, 'background').draft;
-  const backgroundInFront = background.order.at(-1) === 'background-1';
-  const imageClone = rejection({ operation: 'insert', elements: [
-    { type: 'image', props: { x: 820, y: 180, width: 200, height: 160, src: '/audit-only.png' } },
-  ] });
-  assert.equal(JSON.stringify(snapshot), before, 'All audit previews must preserve their source');
-
-  const rows = [
-    ['Move', 'Partial', 'Selected-layer x/y edits work; no semantic translation command.'],
-    ['Resize / scale', 'Partial', subtreeScaled ? 'Subtree scaling observed; dedicated scale command still absent.' : 'Width/height edits work; parent resizing does not proportionally scale child geometry or type.'],
-    ['Align', operations.includes('align') ? 'Available' : 'Partial', 'Numeric alignment works when coordinates are supplied; no visual-bounds/reference solver is exposed.'],
-    ['Distribute', operations.includes('distribute') ? 'Available' : 'Partial', 'Equal-gap numeric edits work when coordinates are supplied; no gap solver is exposed.'],
-    ['Duplicate', probes.duplicate && imageClone ? 'Unavailable' : 'Review', 'No duplicate operation; image recreation through insert is rejected.'],
-    ['Group / ungroup', probes.group && probes.ungroup ? 'Unavailable' : 'Review', 'No hierarchy-wrapping or unwrapping operation.'],
-    ['Reorder', probes.reorder ? 'Unavailable' : 'Review', backgroundInFront ? 'zIndex edit rejected; new background appends in front.' : 'zIndex edit rejected; inspect insertion order.'],
-    ['Reparent', probes.reparent ? 'Unavailable' : 'Review', 'parentId edit rejected; no move-into-container operation.'],
-  ];
+  const rows = [];
+  let incomplete = false;
+  for (const [operation, action] of Object.entries(cases)) {
+    if (!operations.includes(operation)) {
+      rows.push({action:operation,status:'Missing'}); incomplete = true; continue;
+    }
+    const result = plans.prepare({kind:'proposal',operation,action},snapshot,wholePage,'audit');
+    assert(result.changes.length > 0);
+    if (operation === 'duplicate') assert.equal(result.draft.elements[result.selectionIds[0]].src,'/audit-only.png');
+    if (operation === 'scale') assert.equal(result.draft.elements.card.children[0].fontSize,48);
+    rows.push({action:operation,status:'Draft verified'});
+    if (operation === 'group') {
+      if (!operations.includes('ungroup')) { rows.push({action:'ungroup',status:'Missing'}); incomplete=true; continue; }
+      const restored = plans.prepare({kind:'proposal',operation:'ungroup',action:{ids:result.selectionIds}},result.draft,wholePage,'ungroup');
+      assert(restored.draft.elements.heading && restored.draft.elements.photo);
+      rows.push({action:'ungroup',status:'Draft verified'});
+    }
+  }
+  const background = plans.prepare({kind:'proposal',operation:'insert',placement:'back',elements:[
+    {type:'rect',props:{x:0,y:0,width:1440,height:900,fill:'#111111'}},
+  ]},snapshot,wholePage,'background');
+  assert.equal(background.draft.order[0],'background-1');
+  assert.equal(JSON.stringify(snapshot),before,'all previews must preserve their source');
   console.log('Webworks AI action audit — OFFLINE, disposable previews only');
-  console.log('Whole-page operations:', operations.join(', '));
-  console.log('Selected operations:', contracts.selected.capabilities.operations.join(', '));
-  console.table(rows.map(([action, status, evidence]) => ({ action, status, evidence })));
-  console.log('Observed rejection messages:', JSON.stringify(probes, null, 2));
-  console.log('INCOMPLETE: action coverage has gaps. This is an audit result, not a live Gemini or full-editing pass.');
-  process.exitCode = 2;
+  console.log('Whole-page operations:',operations.join(', '));
+  console.log('Selected operations:',contracts.selected.capabilities.operations.join(', '));
+  console.table(rows);
+  console.log('Background insertion behind existing content: verified');
+  console.log(incomplete?'INCOMPLETE: action coverage has gaps.':'PASS: action contract and disposable drafts verified. Live Gemini behavior is not tested.');
+  process.exitCode = incomplete ? 2 : 0;
 }
 
 main().catch(error => {
