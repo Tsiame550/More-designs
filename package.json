@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "ai:check": "node scripts/check-webworks-ai.js",
+    "ai:audit": "node scripts/audit-webworks-ai-actions.js",
     "test:webworks-assistant-plan": "node scripts/test-webworks-assistant.js && node scripts/test-webworks-assistant-context.js && node scripts/test-webworks-assistant-delete.js",
     "test:webworks-assistant": "npm run test:webworks-assistant-plan && WEBWORKS_ASSISTANT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:settings-reliability": "node scripts/test-settings-reliability.js",
