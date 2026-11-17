@@ -27,13 +27,14 @@ module.exports = async function checkActions({ page, errors, setReply }) {
     return fixture;
   }
   const snapshot = () => page.evaluate(() => JSON.stringify({ elements:State.peekElements(), order:State.getLayerOrder(), links:State.getProtoLinks(), selection:State.getSelectedIds(), height:State.get('frameHeight') }));
-  async function request(operation, action) {
-    setReply({ kind:'proposal', operation, action, title:'Preview '+operation, message:'Preview the requested action.' });
-    await panel.locator('#wa-prompt').fill('Action fixture:'+operation);
+  async function requestPlan(plan, expectPreview = true) {
+    setReply({ kind:'proposal',title:'Preview changes',message:'Preview the requested changes.',...plan });
+    await panel.locator('#wa-prompt').fill('Action fixture:'+plan.operation);
     await panel.locator('[data-send]').click();
     await page.waitForFunction(() => !document.querySelector('#wa-prompt').disabled);
-    await panel.getByRole('button', {name:'Apply changes',exact:true}).waitFor();
+    if (expectPreview) await panel.getByRole('button', {name:'Apply changes',exact:true}).waitFor();
   }
+  async function request(operation, action) { await requestPlan({operation,action}); }
 
   const cases = [
     ['move', f=>({ids:[f.a],dx:50,dy:10})],
@@ -91,11 +92,68 @@ module.exports = async function checkActions({ page, errors, setReply }) {
     await page.locator('#btn-undo').click();
   }
 
+  const combined = await setup(), beforeBatch = await snapshot();
+  const beforeBatchHistory = await page.evaluate(() => State.get('history').past.length);
+  const batch = {operation:'batch',steps:[
+    {operation:'edit',updates:[{id:combined.a,props:{text:'Login'}}]},
+    {operation:'delete',deleteIds:[combined.c]},
+    {operation:'insert',as:'section',elements:[{type:'frame',props:{x:200,y:600,width:200,height:120,label:'New section'},children:[{type:'text',props:{x:10,y:10,width:180,height:40,text:'Initial'}}]}]},
+    {operation:'duplicate',action:{ids:[combined.frame]},as:'copy'},
+    {operation:'reorder',action:{ids:['$copy'],direction:'back'}},
+    {operation:'reparent',action:{ids:[combined.a],parentId:combined.frame}},
+    {operation:'align',action:{ids:['$section'],direction:'center-h',reference:'artboard'}},
+    {operation:'edit',updates:[{id:'$section:0/0',props:{text:'Welcome'}}]},
+  ]};
+  await requestPlan(batch);
+  assert.equal(await snapshot(),beforeBatch,'all combined steps remain isolated in preview');
+  assert.match(await panel.locator('.wa-proposal-note').last().textContent(),/8 actions.*One Undo/);
+  await panel.locator('.wa-more-changes summary').click();
+  assert(await panel.locator('.wa-more-changes .wa-change-list').isVisible(),'every combined change remains reviewable');
+  assert.match(await page.locator('.wa-preview-page').textContent(),/Welcome/);
+  await panel.getByRole('button',{name:'Discard',exact:true}).click();
+  assert.equal(await snapshot(),beforeBatch,'discard cancels every combined change');
+  await requestPlan(batch);
+  await panel.getByRole('button',{name:'Apply changes',exact:true}).click();
+  const afterBatch = await snapshot(), applied = JSON.parse(afterBatch);
+  assert.equal(await page.evaluate(()=>State.get('history').past.length),beforeBatchHistory+1,'eight actions create one history entry');
+  assert(!applied.elements[combined.c] && !applied.elements[combined.a]);
+  assert.equal(applied.elements[combined.frame].children.at(-1).text,'Login');
+  assert.equal(applied.elements[combined.frame].children.at(-1).textColor,'#ffffff');
+  const section = Object.values(applied.elements).find(node=>node.label==='New section');
+  assert.equal(section.x,620); assert.equal(section.children[0].text,'Welcome');
+  const copied = applied.elements[applied.order[0]];
+  assert.equal(copied.children[1].src,'/scripts/fixtures/studio-subject-astronaut.png');
+  assert.equal(applied.links.length,2);
+  assert.equal(applied.links[1].sourceId,copied.children[0].id);
+  await page.locator('#btn-undo').click();
+  assert.equal(await snapshot(),beforeBatch,'one Undo restores the entire mixed proposal');
+  await page.evaluate(()=>State.redo());
+  assert.equal(await snapshot(),afterBatch,'one Redo restores every combined operation and its links');
+  await page.locator('#btn-undo').click();
+
+  await page.evaluate(id=>State.updateElement(id,{locked:true}),combined.b);
+  const beforeFailure = await snapshot(), failureHistory = await page.evaluate(()=>State.get('history').past.length);
+  await requestPlan({operation:'batch',steps:[
+    {operation:'edit',updates:[{id:combined.a,props:{text:'Must not leak'}}]},
+    {operation:'move',action:{ids:[combined.b],dx:50}},
+  ]},false);
+  assert.match(await panel.locator('.wa-message--assistant').last().textContent(),/Step 2:.*locked/);
+  assert.equal(await panel.getByRole('button',{name:'Apply changes',exact:true}).count(),0,'a late failure cannot expose a partial Apply');
+  assert.equal(await snapshot(),beforeFailure);
+  assert.equal(await page.evaluate(()=>State.get('history').past.length),failureHistory);
+
   const fixture = await setup();
-  await request('group',{ids:[fixture.a,fixture.b]});
+  await requestPlan({operation:'batch',steps:[
+    {operation:'edit',updates:[{id:fixture.a,props:{text:'Login'}}]},
+    {operation:'move',action:{ids:[fixture.b],dx:50}},
+  ]});
   await page.evaluate(id=>State.updateElement(id,{text:'Manual edit'}),fixture.a);
+  assert(await panel.getByRole('button',{name:'Apply changes',exact:true}).isDisabled(),'stale combined previews cannot overwrite manual work');
+  await panel.getByRole('button',{name:'Discard',exact:true}).click();
+  await request('group',{ids:[fixture.a,fixture.b]});
+  await page.evaluate(id=>State.updateElement(id,{text:'Manual structural edit'}),fixture.a);
   assert(await panel.getByRole('button',{name:'Apply changes',exact:true}).isDisabled(), 'stale structural preview cannot overwrite manual work');
   await panel.getByRole('button',{name:'Discard',exact:true}).click();
   assert.deepEqual(errors,[]);
-  console.log('AI actions browser: all ten actions, native preview pixels, isolation/discard, full copies and links, root selection, stale protection and one-step Undo/Redo passed');
+  console.log('AI actions browser: ten actions and mixed proposals, native preview pixels, discard, atomic late failure, copied links, stale protection and one-step Undo/Redo passed');
 };

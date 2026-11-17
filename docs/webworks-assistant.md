@@ -96,8 +96,52 @@ Use only the chosen action's options. `ids` must be a nonempty list of at most 1
 
 Ordinary `insert` also accepts `placement: "back"` to add a background behind existing content. Default insertion remains at the front. This placement does not grant arbitrary new image or code insertion.
 
-Selected scope permits duplication/grouping results derived from selected source layers. It still protects unrelated layers and destinations: choose Whole page when a destination or affected auto-layout sibling lies outside scope. Locked or linked descendants and active group-edit sessions block actions that would affect them. Auto-layout owns child positions, so move/align/distribute of managed children are rejected with an explanation; reorder and reparent use the same `LayerLayout.layoutChildren` solver as the editor. Base edits remain Desktop-only. These actions work on the active page, one action per proposal; combined action sequences and external asset tools are separate work.
+Selected scope permits duplication/grouping results derived from selected source layers. It still protects unrelated layers and destinations: choose Whole page when a destination or affected auto-layout sibling lies outside scope. Locked or linked descendants and active group-edit sessions block actions that would affect them. Auto-layout owns child positions, so move/align/distribute of managed children are rejected with an explanation; reorder and reparent use the same `LayerLayout.layoutChildren` solver as the editor. Base edits remain Desktop-only. These actions work on the active page, either individually or in the combined proposals below. External asset tools remain separate work.
 
-Run `npm run test:webworks-actions` for controlled geometry/provider-contract tests and browser Preview → Apply → Undo/Redo checks. It works from PowerShell as well as Unix shells. `npm run ai:audit` now verifies all ten dedicated action drafts plus background insertion and exits 0 on success, 2 for missing coverage, or 1 for an audit error. These commands do not contact Gemini.
+Run `npm run test:webworks-actions` for controlled geometry/provider-contract tests and browser Preview → Apply → Undo/Redo checks. It works from PowerShell as well as Unix shells. `npm run ai:audit` now verifies all ten dedicated action drafts, a combined proposal and background insertion and exits 0 on success, 2 for missing coverage, or 1 for an audit error. These commands do not contact Gemini.
 
 For real model verification, `npm run ai:check:actions` reads the local `.env` and makes ten independent requests against a disposable scene, one per action. It checks returned proposals and resulting geometry/content, prints timings, and never saves a project. Provider usage applies; configured credentials and model availability are required. This is separate from `npm run ai:check`, which retains its reply/vision/edit/delete/composition checks. Controlled tests alone do not establish live provider success.
+
+
+## Combined proposals
+
+A user request may combine copy/style edits, deletion, insertion and layer actions in one `batch` proposal. The model returns ordered steps; the shared planner builds a single disposable final draft. No intermediate step is committed, previewed as live State or saved to the project. A failure at any step rejects the entire proposal and reports its step number. Apply reruns the complete transaction against the unchanged snapshot/scope, then commits one history entry with nodes, hierarchy, order, links and selection.
+
+```json
+{
+  "kind": "proposal",
+  "message": "Preview the requested changes together.",
+  "operation": "batch",
+  "updates": [],
+  "deleteIds": [],
+  "elements": [],
+  "steps": [
+    { "operation": "edit", "updates": [{ "id": "existing-button", "props": { "text": "Login" } }] },
+    { "operation": "delete", "deleteIds": ["unused-label"] },
+    {
+      "operation": "insert",
+      "as": "panel",
+      "elements": [{ "type": "frame", "props": { "x": 0, "y": 300, "width": 800, "height": 200 } }]
+    },
+    { "operation": "reparent", "action": { "ids": ["existing-button"], "parentId": "$panel" } }
+  ]
+}
+```
+
+Each step contains its operation and usual payload, optionally `as`; it has no `kind`, `message` or `title`. Omit unused step fields. Root batch arrays are empty, with no root action, height or placement. Steps cannot nest batches, return replies or replace a page. Explicit page replacement remains a separate proposal. Limits are 2–12 steps, 120 newly allocated nodes across the whole transaction (including copied descendants and temporary groups), and 360 total typed layer targets after reference expansion. Existing single-operation requests remain supported.
+
+`as` binds a step's results under a unique, case-sensitive alias: 1–32 letters/digits/underscores/hyphens starting with a letter. Only later steps may use it:
+
+- `$panel` expands to every result root in an ID list, or one root in a single-target field.
+- `$copies:0` selects the first result root.
+- `$panel:0/1` selects the second child of its first root; additional `/index` segments traverse the current draft hierarchy.
+
+References are resolved only in `updates[].id`, `deleteIds`, `action.ids` and `action.parentId`. Text/style values remain literal. Insert aliases bind new roots; duplicate aliases bind copies; group aliases bind the wrapper; ungroup aliases bind promoted children. Edit and geometry/ordering/reparent aliases bind their targets. Deletion cannot define an alias. Missing, ambiguous, forward or stale references reject the transaction; the model never supplies generated IDs. Child indices refer to the current draft, including previous reordering/deletion.
+
+Selected scope starts with the original selected layers and descendants. Later steps retain authority over those identities and structural results derived from them. Deleting the last selected layer never converts the remaining steps to Whole page. Ungrouping a selected container can be followed by edits to its surviving children. Inserting new compositions still needs Whole page, and every step retains lock, linked-layer, group-edit and destination checks.
+
+Redundant no-op steps are skipped and excluded from the action count, but their existing targets can still define an alias. A transaction whose final design is unchanged is rejected without adding history, even if dictionary property order changed internally. The preview card shows the effective action count and explains that Undo restores the whole change; lists beyond six changes expand so every proposed change can be reviewed. Discard, cancellation, failure or a stale canvas/scope leave live data unchanged.
+
+`npm run test:webworks-assistant-plan` includes offline mixed-proposal, reference, scope-lineage, budget, atomic-failure and server/browser parity checks. `npm run test:webworks-actions` also exercises an eight-step mixed proposal in the actual browser, including native preview, complete change-list expansion, Discard, Apply, copied links, one-step Undo/Redo, late failure and stale protection.
+
+To test the configured real model locally, run `npm run ai:check:batch`. It reads the local `.env`, asks for a combined disposable navigation edit, validates the returned transaction and checks source immutability. It makes a real provider request (correction/retry may add calls), uses provider quota, and never saves a project. No live-model success is inferred from the offline suite.

@@ -124,14 +124,24 @@
     const prepared = WebworksAssistantPlan.prepare(plan, snap, frozenScope, prefix);
     const card = node('section', 'wa-proposal'); card.setAttribute('aria-label', 'Proposed changes');
     const heading = node('div', 'wa-proposal-heading'); heading.append(node('span', 'wa-eyebrow', 'READY TO REVIEW'), node('span', 'wa-preview-tag', 'Preview'));
-    card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : prepared.operation === 'delete' ? 'Remove layers' : 'A new direction'));
-    const list = node('ul', 'wa-change-list'); prepared.changes.slice(0, 6).forEach(change => { const li = node('li'); li.innerHTML = icon('check'); const text = node('span', '', change.label); const small = node('small', '', change.detail); text.append(small); li.append(text); list.append(li); });
-    if (prepared.changes.length > 6) list.append(node('li','','+' + (prepared.changes.length-6) + ' more changes'));
-    const note = node('p', 'wa-proposal-note', prepared.operation === 'delete' ? 'Applying removes ' + prepared.removedIds.length + ' layer' + (prepared.removedIds.length===1?'':'s') + '. Undo restores them. Nothing changes until you apply.' : prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
+    card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : prepared.operation === 'batch' ? 'Combined changes' : prepared.operation === 'delete' ? 'Remove layers' : 'A new direction'));
+    function changeList(changes) {
+      const list = node('ul', 'wa-change-list');
+      changes.forEach(change => { const li = node('li'); li.innerHTML = icon('check'); const text = node('span', '', change.label); const small = node('small', '', change.detail); text.append(small); li.append(text); list.append(li); });
+      return list;
+    }
+    const list = changeList(prepared.changes.slice(0,6));
+    const note = node('p', 'wa-proposal-note', prepared.operation === 'batch' ? prepared.stepCount + ' action' + (prepared.stepCount===1?'':'s') + ' will change your canvas together. One Undo restores the whole change. Nothing changes until you apply.' : prepared.operation === 'delete' ? 'Applying removes ' + prepared.removedIds.length + ' layer' + (prepared.removedIds.length===1?'':'s') + '. Undo restores them. Nothing changes until you apply.' : prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
     const actions = node('div', 'wa-proposal-actions');
     const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
     const apply = button('Apply changes', 'wa-primary', applyProposal), discard = button('Discard', 'wa-link', () => { dismissProposal('Preview discarded. Your design is unchanged.'); remember('assistant', 'Preview discarded.'); scroll(); });
-    actions.append(apply, discard); card.append(list, view, note, actions); row.append(card);
+    actions.append(apply, discard); card.append(list);
+    if (prepared.changes.length > 6) {
+      const more = node('details', 'wa-more-changes');
+      more.append(node('summary','','Show '+(prepared.changes.length-6)+' more changes'),changeList(prepared.changes.slice(6)));
+      card.append(more);
+    }
+    card.append(view, note, actions); row.append(card);
     pending = { prepared, plan:JSON.parse(JSON.stringify(plan)), prefix, snap, fingerprint: WebworksAssistantPlan.fingerprint(snap), scope: frozenScope, card, apply, view, note, stale: false };
     messages.at(-1).preview = true; save(); updateSend();
     showPreview();

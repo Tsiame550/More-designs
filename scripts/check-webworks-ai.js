@@ -17,6 +17,7 @@ async function check() {
   if (!cfg.token || !cfg.model) throw Error('AI credentials/model are missing from this project’s .env.');
   console.log('Live provider:', cfg.gemini ? 'Google Gemini Interactions' : cfg.neon ? 'Neon gateway' : 'Configured AI provider');
   console.log('Model:', cfg.model);
+  if (process.argv.includes('--batch')) return require('./check-webworks-ai-batch')();
   if (process.argv.includes('--actions')) return require('./check-webworks-ai-actions')();
   const before = JSON.stringify(source);
   let started = Date.now();

@@ -32,12 +32,49 @@
   function fingerprint(snap) { return JSON.stringify(snap); }
   function operationsFor(scope = {}) {
     if (['ask', 'review'].includes(scope.task)) return [];
-    return ['edit', 'delete', ...actions.operations, ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
+    return ['edit', 'delete', ...actions.operations, 'batch', ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
+  }
+  const aliasName = /^[a-z][a-z0-9_-]{0,31}$/i;
+  const referencePattern = /^\$([a-z][a-z0-9_-]{0,31})(?::(\d{1,3}(?:\/\d{1,3}){0,6}))?$/i;
+  const stepFields = new Set(['operation', 'updates', 'elements', 'deleteIds', 'action', 'height', 'placement', 'as']);
+  function noChange() { return Object.assign(Error('This proposal does not change the current design.'), {code:'NO_DESIGN_CHANGE'}); }
+  function targetIds(step) {
+    return [...(step.updates || []).map(update => update?.id), ...(step.deleteIds || []), ...(step.action?.ids || []), ...(step.action?.parentId ? [step.action.parentId] : [])];
+  }
+  function layerCount(layers) { return (layers || []).reduce((count, layer) => count + 1 + layerCount(layer.children), 0); }
+  function validateBatch(plan) {
+    if (!Array.isArray(plan.steps) || plan.steps.length < 2 || plan.steps.length > 12) throw Error('A combined proposal needs 2–12 ordered steps.');
+    if (plan.updates?.length || plan.elements?.length || plan.deleteIds?.length || plan.action != null || plan.height != null || plan.placement != null) throw Error('A combined proposal contains only steps and empty unused arrays.');
+    const aliases = new Set();
+    let targets = 0, inserted = 0;
+    plan.steps.forEach((step, index) => {
+      try {
+        if (!step || typeof step !== 'object' || Array.isArray(step) || ['batch','reply','replace'].includes(step.operation)) throw Error('Use a single editing operation in each step; page replacement must be a separate proposal.');
+        if (Object.keys(step).some(key => !stepFields.has(key))) throw Error('The step contains unsupported options.');
+        validateShape({...step, kind:'proposal'});
+        for (const id of targetIds(step)) {
+          if (typeof id !== 'string' || !id.trim()) throw Error('Specify exact existing layer IDs or earlier result references.');
+          if (id.startsWith('$')) {
+            const match = id.match(referencePattern);
+            if (!match || !aliases.has(match[1])) throw Error('A result reference must name an earlier step alias.');
+          }
+        }
+        if (step.as !== undefined) {
+          if (typeof step.as !== 'string' || !aliasName.test(step.as) || aliases.has(step.as) || step.operation === 'delete') throw Error('Use a unique short alias on a step that produces layers.');
+          aliases.add(step.as);
+        }
+        targets += targetIds(step).length;
+        inserted += layerCount(step.elements);
+        if (targets > 360 || inserted > 120) throw Error('The combined proposal is too large. Use at most 360 targets and 120 new layers.');
+      } catch (error) { throw Error('Step ' + (index + 1) + ': ' + error.message); }
+    });
   }
   function validateShape(plan) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
-    if (!['edit', 'delete', 'insert', 'replace', ...actions.operations].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be a supported editing action.');
+    if (!['edit', 'delete', 'insert', 'replace', 'batch', ...actions.operations].includes(plan.operation)) throw Error('The AI returned an incomplete proposal: operation must be a supported editing action.');
     for (const key of ['updates','elements','deleteIds']) if (plan[key] !== undefined && !Array.isArray(plan[key])) throw Error('The proposal contains an unreadable ' + key + ' list.');
+    if (plan.operation === 'batch') { validateBatch(plan); return; }
+    if (plan.steps !== undefined && (!Array.isArray(plan.steps) || plan.steps.length)) throw Error('Use batch for a proposal containing steps.');
     if (actions.operations.includes(plan.operation)) {
       if (plan.updates?.length || plan.elements?.length || plan.deleteIds?.length || plan.height != null || plan.placement != null) throw Error('A layer action must contain only its action options and empty unused arrays.');
       actions.validate(plan.operation, plan.action);
@@ -69,6 +106,94 @@
       plan.elements.forEach(raw => validateLayer(raw, 0));
     }
   }
+  /** Read identities without changing object children or legacy ID-reference storage. */
+  function layerIndex(snap) {
+    const index = new Map(), visited = new WeakSet();
+    function visit(raw, path = new Set()) {
+      const node = typeof raw === 'string' ? snap.elements[raw] : raw;
+      if (!node || typeof node.id !== 'string') throw Error('A layer in this proposal could not be identified.');
+      if (path.has(node.id)) throw Error('The layer hierarchy contains a cycle.');
+      if (index.has(node.id) && index.get(node.id) !== node) throw Error('The layer hierarchy has ambiguous IDs.');
+      if (visited.has(node)) return;
+      visited.add(node); index.set(node.id, node);
+      for (const child of node.children || []) visit(child, new Set([...path, node.id]));
+    }
+    Object.values(snap.elements).forEach(node => visit(node));
+    return index;
+  }
+  function prepareBatch(plan, snap, scope, prefix) {
+    const initial = layerIndex(snap), restricted = scope.ids.length > 0, authorized = new Set();
+    function authorize(id) {
+      const node = initial.get(id);
+      if (!node) throw Error('Your selection changed. Ask for a fresh preview.');
+      if (authorized.has(id)) return;
+      authorized.add(id);
+      for (const child of node.children || []) authorize(typeof child === 'string' ? child : child.id);
+    }
+    scope.ids.forEach(authorize);
+    let draft = copy(snap), selectionIds, created = 0, stepCount = 0, expandedTargets = 0;
+    const aliases = new Map(), changes = [];
+    function resolve(id, index) {
+      if (!id.startsWith('$')) return [id];
+      const match = id.match(referencePattern), roots = match && aliases.get(match[1]);
+      if (!roots) throw Error('A result reference could not be resolved.');
+      let ids = roots;
+      if (match[2]) {
+        const [root, ...path] = match[2].split('/').map(Number);
+        let node = index.get(roots[root]);
+        for (const position of path) {
+          const child = node?.children?.[position];
+          node = index.get(typeof child === 'string' ? child : child?.id);
+        }
+        ids = node ? [node.id] : [];
+      }
+      if (!ids.length || ids.some(value => !index.has(value))) throw Error('A referenced result is missing or was removed by an earlier step.');
+      return ids;
+    }
+    function scalar(id, index) {
+      const ids = resolve(id, index);
+      if (ids.length !== 1) throw Error('This target needs one layer. Use an indexed result reference.');
+      return ids[0];
+    }
+    for (let i = 0; i < plan.steps.length; i++) {
+      try {
+        const step = copy(plan.steps[i]), index = layerIndex(draft);
+        const as = step.as; delete step.as;
+        if (step.updates) step.updates.forEach(update => { update.id = scalar(update.id, index); });
+        if (step.deleteIds) step.deleteIds = step.deleteIds.flatMap(id => resolve(id, index));
+        if (step.action) {
+          step.action.ids = step.action.ids.flatMap(id => resolve(id, index));
+          if (step.action.parentId) step.action.parentId = scalar(step.action.parentId, index);
+        }
+        expandedTargets += targetIds(step).length;
+        if (expandedTargets > 360) throw Error('The combined proposal targets too many layers after resolving results. Use at most 360 targets.');
+        const ids = [...authorized].filter(id => index.has(id));
+        if (restricted && !ids.length) throw Error('The selected layers were removed. This step cannot expand to Whole page.');
+        const stepScope = {...scope, ids:restricted ? ids : []};
+        let result;
+        try { result = prepare({...step, kind:'proposal'}, draft, stepScope, prefix + '-step-' + (i + 1)); }
+        catch (error) { if (error.code !== 'NO_DESIGN_CHANGE') throw error; }
+        if (result) {
+          const after = layerIndex(result.draft), newIds = [...after.keys()].filter(id => !index.has(id));
+          created += newIds.length;
+          if (created > 120) throw Error('The combined proposal creates too many layers. Use at most 120 including copied descendants.');
+          if (restricted) newIds.forEach(id => authorized.add(id));
+          draft = result.draft; changes.push(...result.changes); stepCount++;
+          if (result.selectionIds || result.createdIds) selectionIds = result.selectionIds || result.createdIds;
+        }
+        if (as) {
+          const results = result?.selectionIds || result?.createdIds || step.action?.ids || step.updates?.map(update => update.id);
+          if (!results?.length) throw Error('This step has no layer results to name.');
+          aliases.set(as, results.slice());
+        }
+      } catch (error) { throw Error('Step ' + (i + 1) + ': ' + error.message + ' No changes were applied.'); }
+    }
+    // Dictionary/property order is not a design change; array order still is.
+    const canonical = value => JSON.stringify(value, (_key, entry) => entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.keys(entry).sort().map(key => [key,entry[key]])) : entry);
+    if (!stepCount || canonical(draft) === canonical(snap)) throw noChange();
+    const final = layerIndex(draft);
+    return {draft, changes, operation:'batch', stepCount, requestedStepCount:plan.steps.length, removedIds:[...initial.keys()].filter(id => !final.has(id)), ...(selectionIds ? {selectionIds:selectionIds.filter(id => final.has(id))} : {})};
+  }
   function prepare(plan, snap, scope, prefix) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
     if (snap.html) throw Error('This page uses imported HTML. You can ask for a review; native design edits are not available for this page yet.');
@@ -76,6 +201,7 @@
     validateShape(plan);
     if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
     if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
+    if (plan.operation === 'batch') return prepareBatch(plan, snap, scope, prefix);
     const draft = copy(snap), index = new Map(), permitted = new Set(), visits = new WeakMap();
     if (actions.operations.includes(plan.operation)) {
       const result = actions.apply(plan.operation, plan.action, draft, scope, prefix);
@@ -87,7 +213,7 @@
         if (!node || typeof node.id !== 'string') continue;
         if (path.has(node.id)) throw Error('The layer hierarchy contains a cycle. Request a fresh preview.');
         const inScope = selected || scope.ids.includes(node.id);
-        const protectedLayer = locked || !!node.locked || !!node.mainId || !!node._isMain || !!node._groupChild;
+        const protectedLayer = locked || !!node.locked || !!node.mainId || !!node._isMain || !!node._groupChild || !!node._editing;
         let entry = index.get(node.id);
         if (!entry) { entry = {node,locked:false,parents:new Set()}; index.set(node.id,entry); }
         if (entry.node !== node) entry.ambiguous = true;
@@ -102,7 +228,7 @@
     }
     walk(Object.values(draft.elements), false, false);
     if (scope.ids.some(id => !index.has(id))) throw Error('Your selection changed. Ask for a fresh preview.');
-    const changes = [], removedIds = new Set();
+    const changes = [], removedIds = new Set(), createdIds = [];
     if (plan.operation === 'delete') {
       const activeOriginals = new Set([...index.values()].filter(entry => entry.node._groupChild).map(entry => entry.node._origChildId));
       function editingGroup(id, seen = new Set()) {
@@ -167,6 +293,7 @@
       let count = 0;
       function build(raw) {
         ++count;
+        if (index.has(prefix + '-' + count)) throw Error('This preview has an invalid layer identifier.');
         const p = raw.props; // validateShape has checked every layer before copying.
         const node = Object.assign({ id: prefix + '-' + count, type: raw.type, label: raw.type, fill: raw.type === 'text' ? 'transparent' : '#f4f3f7', textColor: '#252330', opacity: 100, rotation: 0, borderWidth: 0, fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400, lineHeight: 1.4, textWrap: true, clipContent: false }, p);
         if (raw.children?.length) {
@@ -175,6 +302,7 @@
         return node;
       }
       const roots = plan.elements.map(build);
+      createdIds.push(...roots.map(node => node.id));
       for (const node of roots) {
         if (draft.elements[node.id]) throw Error('This preview has an invalid layer identifier.');
         draft.elements[node.id] = node;
@@ -186,8 +314,8 @@
       if (scope.ids.length || typeof plan.height !== 'number' || !Number.isFinite(plan.height) || plan.height < 100 || plan.height > 20000 || (plan.operation !== 'replace' && plan.height < snap.height)) throw Error('The proposed page height does not fit this request.');
       if (draft.height !== plan.height) { draft.height = plan.height; changes.push({ label: 'Page height', detail: plan.height + ' px' }); }
     }
-    if (!changes.length) throw Error('This proposal does not change the current design.');
-    return { draft, changes, operation: plan.operation, removedIds:[...removedIds] };
+    if (!changes.length) throw noChange();
+    return { draft, changes, operation: plan.operation, removedIds:[...removedIds], ...(createdIds.length ? {createdIds} : {}) };
   }
   return { prepare, fingerprint, validateShape, operationsFor };
 });

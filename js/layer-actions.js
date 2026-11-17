@@ -360,7 +360,7 @@
       for (const key of ['x', 'y', 'width', 'height']) finite(entry.node[key], key === 'width' || key === 'height' ? 0 : -100000, 100000, 'resulting ' + key);
       if (entry.node.rotation !== undefined) finite(entry.node.rotation, -100000, 100000, 'resulting rotation');
     }
-    if (JSON.stringify(draft) === before) throw Error('This proposal does not change the current design.');
+    if (JSON.stringify(draft) === before) throw Object.assign(Error('This proposal does not change the current design.'), {code:'NO_DESIGN_CHANGE'});
     return { ...result, removedIds, changes: [{ label: ({ move: 'Move layers', resize: 'Resize layer', scale: 'Scale layers', align: 'Align layers', distribute: 'Distribute layers', duplicate: 'Duplicate layers', group: 'Group layers', ungroup: 'Ungroup layers', reorder: 'Change layer order', reparent: 'Move layers to container' })[operation], detail: targets.map(entry => entry.node.label || entry.node.type).slice(0, 4).join(', ') }] };
   }
 

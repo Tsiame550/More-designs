@@ -16,3 +16,5 @@ body.webworks-shell.wa-open #panel-right,body.webworks-shell.wa-open #sidebar-pa
 @media(max-width:800px){.wa-panel .wa-icon-button,.wa-panel .wa-send{width:44px;height:44px}.wa-panel .wa-primary,.wa-panel .wa-secondary,.wa-panel .wa-link{min-height:44px}.wa-panel .wa-scope select,.wa-panel .wa-task-label select{min-height:32px}}
 
 .wa-preview-bitmap{display:block;width:100%;height:100%}.wa-preview-text{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.wa-more-changes{margin:0 0 14px;font-size:11px;color:#80668f}.wa-more-changes summary{cursor:pointer;padding:5px 0}.wa-more-changes .wa-change-list{margin-top:10px}

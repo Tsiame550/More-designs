@@ -82,6 +82,16 @@ async function main() {
   assert.equal(background.draft.order[0],'background-1');
   assert.equal(JSON.stringify(snapshot),before,'all previews must preserve their source');
   console.log('Webworks AI action audit — OFFLINE, disposable previews only');
+  if (operations.includes('batch')) {
+    const combined = plans.prepare({kind:'proposal',operation:'batch',steps:[
+      {operation:'edit',updates:[{id:'heading',props:{text:'Updated together'}}]},
+      {operation:'move',action:{ids:['photo'],dx:40}},
+    ]},snapshot,wholePage,'combined');
+    assert.equal(combined.draft.elements.heading.text,'Updated together');
+    assert.equal(combined.draft.elements.photo.x,840);
+    rows.push({action:'batch',status:'Draft verified'});
+  } else { rows.push({action:'batch',status:'Missing'}); incomplete=true; }
+  assert.equal(JSON.stringify(snapshot),before,'combined previews must preserve the audit source');
   console.log('Whole-page operations:',operations.join(', '));
   console.log('Selected operations:',contracts.selected.capabilities.operations.join(', '));
   console.table(rows);

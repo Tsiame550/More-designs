@@ -12,6 +12,7 @@ Updated 17 November 2026. The gaps recorded in the original audit at `3bd07bb` a
 | Group / ungroup | Stable child IDs and preserved world pose; undoable hierarchy changes. |
 | Reorder | Front/back/one-step changes for root or nested siblings. |
 | Reparent | Move into/out of containers; preserve world pose or use destination auto layout. |
+| Combined changes | Ordered mixed operations, result aliases and one atomic final draft/Undo step. |
 | Add background | `insert` with `placement: "back"` puts new content behind existing layers. |
 
 The model chooses the action and exact targets. Deterministic code calculates the result; it does not rely on the model rewriting an image, fabricating a duplicate or calculating all geometry as individual patches.
@@ -25,10 +26,10 @@ The model chooses the action and exact targets. Deterministic code calculates th
 
 The new preview uses the live canvas drawing code with a supplied snapshot, without swapping State. Forms use their existing DOM renderer. Apply reruns validation against the original fingerprint and scope before committing.
 
-The audit exits 0 for verified drafts, 2 for missing operations, 1 for a probe error. It is an offline capability check, not evidence that a live provider generated a valid proposal. To test the real configured model locally, run `npm run ai:check:actions`; it sends ten requests against a disposable scene and never saves a project.
+The audit exits 0 for verified drafts, 2 for missing operations, 1 for a probe error. It is an offline capability check, not evidence that a live provider generated a valid proposal. To test the real configured model locally, run `npm run ai:check:actions` for ten individual actions, or `npm run ai:check:batch` for one combined transaction. Both use disposable scenes and never save a project.
 
 ## Boundaries
 
-Changes require Preview and Apply. Locks, linked content, group-edit sessions, selected scope and stale snapshots remain protected. A selected action cannot modify unrelated auto-layout siblings or an out-of-scope destination; choose Whole page for those requests. Auto-layout controls managed child positions, so reorder/reparent are supported there while direct move/align/distribute are refused. Resize changes box dimensions; scale changes subtree geometry. Desktop base edits only; imported HTML remains review-only. One operation per proposal; combined actions and external asset tools remain separate work.
+Changes require Preview and Apply. Locks, linked content, group-edit sessions, selected scope and stale snapshots remain protected. A selected action cannot modify unrelated auto-layout siblings or an out-of-scope destination; choose Whole page for those requests. Auto-layout controls managed child positions, so reorder/reparent are supported there while direct move/align/distribute are refused. Resize changes box dimensions; scale changes subtree geometry. Desktop base edits only; imported HTML remains review-only. Proposals can contain one operation or a bounded ordered batch. All batch steps retain the original scope, locks and preview isolation. External asset tools remain separate work.
 
 See [the action protocol and options](webworks-assistant.md#general-layer-actions).
