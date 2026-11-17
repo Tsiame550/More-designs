@@ -1,5 +1,5 @@
 'use strict';
-// Opt-in live check: two real provider requests against a disposable design.
+// Opt-in live check: real reply, text edit and composition requests against a disposable design.
 // It does not save a file or change an existing project.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true });
@@ -31,7 +31,19 @@ async function check() {
   assert.deepEqual(preview.draft,expected,'the proposal must change only the selected button text');
   assert.equal(JSON.stringify(source),before,'preview must preserve the original design');
   console.log('LIVE EDIT PREVIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): native proposal validated; original design unchanged.');
-  console.log('PASS: real provider reply and validated design proposal. No project files were changed.');
+  started = Date.now();
+  const compositionContext = context('edit');
+  compositionContext.scope.ids = [];
+  const composition = await service.complete({message:'Create a compact landing page for a fictional bank, with a hero and two features. Insert a new frame with editable text children below the existing design, starting at y=900. Preserve all existing layers. Include x, y, width and height on every new frame and child. Extend the page height to contain the new section. Do not invent interest rates, guarantees or testimonials.',history:[],context:compositionContext},AbortSignal.timeout(60000));
+  assert.equal(composition.kind,'proposal','provider must return a composition proposal');
+  assert.equal(composition.operation,'insert','existing content must be preserved');
+  const compositionPreview = plans.prepare(composition, source, compositionContext.scope, 'live-composition');
+  assert(compositionPreview.draft.order.length > source.order.length,'composition must add editable layers');
+  assert.deepEqual(compositionPreview.draft.order.slice(0,source.order.length),source.order,'existing layer order must be preserved');
+  for (const [id,node] of Object.entries(source.elements)) assert.deepEqual(compositionPreview.draft.elements[id],node,'existing layers must be preserved');
+  assert.equal(JSON.stringify(source),before,'composition preview must preserve the original design');
+  console.log('LIVE COMPOSITION PREVIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): new layer dimensions validated; original design unchanged.');
+  console.log('PASS: real provider reply, text edit and composition validated. No project files were changed.');
 }
 check().catch(error => {
   console.error('LIVE CHECK FAILED:', redact(error.name==='TimeoutError'||error.name==='AbortError'?'Provider did not complete the request within 60 seconds.':error.message));

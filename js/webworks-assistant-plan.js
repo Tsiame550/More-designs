@@ -37,6 +37,19 @@
     } else if (!Array.isArray(plan.elements) || !plan.elements.length || plan.elements.length > 120 || plan.updates?.length) {
       throw Error('The composition is incomplete. Ask for another preview.');
     }
+    if (plan.operation !== 'edit') {
+      let count = 0;
+      function validateLayer(raw, depth) {
+        if (++count > 120 || depth > 6 || !raw || !types.has(raw.type)) throw Error('This composition contains unsupported or too many layers.');
+        const p = props(raw.props);
+        for (const key of ['x','y','width','height']) if (p[key] == null) throw Error('The composition is missing layer dimensions.');
+        if (raw.children !== undefined) {
+          if (raw.type !== 'frame' || !Array.isArray(raw.children)) throw Error('Only frames can contain new child layers.');
+          raw.children.forEach(child => validateLayer(child, depth + 1));
+        }
+      }
+      plan.elements.forEach(raw => validateLayer(raw, 0));
+    }
   }
   function prepare(plan, snap, scope, prefix) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
@@ -75,18 +88,16 @@
         draft.elements = {}; draft.order = []; draft.links = [];
       }
       let count = 0;
-      function build(raw, depth) {
-        if (++count > 120 || depth > 6 || !raw || !types.has(raw.type)) throw Error('This composition contains unsupported or too many layers.');
-        const p = props(raw.props);
-        for (const key of ['x', 'y', 'width', 'height']) if (p[key] == null) throw Error('The composition is missing layer dimensions.');
+      function build(raw) {
+        ++count;
+        const p = raw.props; // validateShape has checked every layer before copying.
         const node = Object.assign({ id: prefix + '-' + count, type: raw.type, label: raw.type, fill: raw.type === 'text' ? 'transparent' : '#f4f3f7', textColor: '#252330', opacity: 100, rotation: 0, borderWidth: 0, fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400, lineHeight: 1.4, textWrap: true, clipContent: false }, p);
         if (raw.children) {
-          if (raw.type !== 'frame' || !Array.isArray(raw.children)) throw Error('Only frames can contain new child layers.');
-          node.children = raw.children.map(child => build(child, depth + 1));
+          node.children = raw.children.map(build);
         }
         return node;
       }
-      const roots = plan.elements.map(raw => build(raw, 0));
+      const roots = plan.elements.map(build);
       for (const node of roots) {
         if (draft.elements[node.id]) throw Error('This preview has an invalid layer identifier.');
         draft.elements[node.id] = node; draft.order.push(node.id);

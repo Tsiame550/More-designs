@@ -55,8 +55,11 @@ function responseSchema(scope = {}) {
   for (const key of ['label','text','fill','textColor','borderColor','fontFamily']) properties[key] = {type:'string'};
   properties.textAlign = {type:'string',enum:['left','center','right']};
   const props = {type:'object',properties,additionalProperties:false};
+  // Existing-layer patches remain partial. New layers need complete geometry,
+  // including zero-valued coordinates, at every level of the composition.
+  const newProps = {...props,required:['x','y','width','height']};
   function element(depth) {
-    const fields = {type:{type:'string',enum:['frame','rect','text','ellipse']},props};
+    const fields = {type:{type:'string',enum:['frame','rect','text','ellipse']},props:newProps};
     if (depth < 4) fields.children = {type:'array',items:element(depth+1)};
     return {type:'object',properties:fields,required:['type','props'],additionalProperties:false};
   }

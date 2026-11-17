@@ -98,9 +98,16 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
         assert.equal(schema.additionalProperties,false);
         assert.deepEqual(schema.properties.operation.enum,requestScope.ids.length?['reply','edit']:requestScope.replace?['reply','edit','insert','replace']:['reply','edit','insert']);
         assert.deepEqual(schema.required,requestScope.ids.length?['kind','message','operation','updates']:['kind','message','operation','updates','elements']);
+        assert.equal(schema.properties.updates.items.properties.props.required,undefined,'existing-layer patches must allow text-only edits');
         if (requestScope.ids.length) {
           assert.equal(schema.properties.elements,undefined);
           assert.equal(schema.properties.height,undefined);
+        } else {
+          let layer=schema.properties.elements.items;
+          while (layer) {
+            assert.deepEqual(layer.properties.props.required,['x','y','width','height'],'all new roots and children require geometry');
+            layer=layer.properties.children?.items;
+          }
         }
         function checkGrammar(value) {
           if (!value || typeof value!=='object') return;
@@ -114,6 +121,40 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       };
       assert.equal((await service.complete({history:[],message:'Help with wording',context:{scope:requestScope}})).kind,'reply','clarification must remain available for edit requests');
     }
+    const wholePageScope={task:'edit',ids:[],replace:false};
+    for (const nested of [false,true]) {
+      for (const key of ['x','y','width','height']) {
+        const incomplete=JSON.parse(JSON.stringify({...composition,message:'Preview a bank landing page.'}));
+        const node=nested?incomplete.elements[0].children[0]:incomplete.elements[0];
+        delete node.props[key];
+        global.fetch=async()=>nativeResponse(JSON.stringify(incomplete));
+        await assert.rejects(service.complete({history:[],message:'Landing page for a bank website',context:{scope:wholePageScope}}),e=>{
+          assert.match(e.message,/missing layer dimensions/);
+          assert.equal(e.status,502);
+          return true;
+        },'reject missing '+key+' on '+(nested?'child':'root')+' before returning a proposal');
+        assert.throws(()=>plans.prepare(incomplete,original,wholePageScope,'incomplete'),/missing layer dimensions/);
+        assert.equal(original.elements.title.text,'Original');
+      }
+    }
+    const completeComposition=JSON.parse(JSON.stringify({...composition,message:'Preview a bank landing page.'}));
+    completeComposition.elements[0].children[0].props.x=0;
+    completeComposition.elements[0].children[0].props.y=0;
+    global.fetch=async()=>nativeResponse(JSON.stringify(completeComposition));
+    const nativeComposition=await service.complete({history:[],message:'Landing page for a bank website',context:{scope:wholePageScope}});
+    const nativeDraft=plans.prepare(nativeComposition,original,wholePageScope,'bank').draft;
+    assert.equal(nativeDraft.elements['bank-1'].children[0].x,0,'zero is a valid coordinate');
+    assert.equal(nativeDraft.elements['bank-1'].children[0].y,0);
+    assert.deepEqual(nativeDraft.elements.title,original.elements.title,'creating a composition preserves existing content');
+    const invalidDimensions=JSON.parse(JSON.stringify(completeComposition));
+    invalidDimensions.elements[0].children[0].props.width=0;
+    assert.throws(()=>plans.validateShape(invalidDimensions),/range/,'new layers still need positive dimensions');
+    const oversizedComposition=JSON.parse(JSON.stringify(completeComposition));
+    oversizedComposition.elements[0].children=Array.from({length:120},()=>completeComposition.elements[0].children[0]);
+    assert.throws(()=>plans.validateShape(oversizedComposition),/too many layers/,'count all descendants, not only root layers');
+    const invalidNesting=JSON.parse(JSON.stringify(completeComposition));
+    invalidNesting.elements[0].type='rect';
+    assert.throws(()=>plans.validateShape(invalidNesting),/Only frames/,'composition children still require a frame');
     const proposalBase={kind:'proposal',message:'Preview login text.',updates:[{id:'title',props:{text:'login'}}]};
     for (const malformed of [proposalBase,{...proposalBase,operation:'update'},{...proposalBase,operation:null},{...proposalBase,operation:'edit',updates:[]},{...proposalBase,operation:'edit',updates:undefined},{...proposalBase,operation:'edit',elements:composition.elements},{...proposalBase,operation:'insert',elements:composition.elements}]) {
       global.fetch=async()=>nativeResponse(JSON.stringify(malformed));
