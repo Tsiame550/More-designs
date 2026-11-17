@@ -4,6 +4,7 @@
   let panel, form, input, thread, welcome, scopeSelect, taskSelect, replaceCheck, connection;
   let pending = null, controller = null, messages = [], identityKey = '', open = false, applying = false, connected = null;
   let previewOverlay, previewResize;
+  let supportsVision = false;
   const $ = selector => panel.querySelector(selector);
   const icons = {
     sparkles: '<path d="m12 3 2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1Z"/><path d="m20 2 .7 2.3L23 5l-2.3.7L20 8l-.7-2.3L17 5l2.3-.7Z"/>',
@@ -38,15 +39,15 @@
     return JSON.parse(JSON.stringify({ page: State.getActivePageId(), elements: State.peekElements(), order: State.getLayerOrder(), width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, html: State.get('rawPageHtml') || null, links: State.getProtoLinks(), breakpoint: State.get('activeBreakpointId') || 'desktop' }));
   }
   function scope() { return { task: taskSelect.value, ids: scopeSelect.value === 'selection' ? State.getSelectedIds().slice() : [], replace: replaceCheck.checked && scopeSelect.value === 'page' && taskSelect.value === 'create' }; }
-  function context(snap, currentScope) {
-    let count = 0;
-    const slim = el => {
-      if (++count > 180) return null;
-      const out = {};
-      for (const key of ['id', 'type', 'label', 'text', 'x', 'y', 'width', 'height', 'fill', 'textColor', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'textAlign', 'borderRadius', 'borderColor', 'borderWidth', 'opacity', 'locked', 'mainId', '_isMain']) if (el[key] != null) out[key] = typeof el[key] === 'string' ? el[key].slice(0, 3000) : el[key];
-      if (el.children) out.children = el.children.map(slim).filter(Boolean); return out;
-    };
-    return { page: { id: snap.page, name: State.getActivePage()?.name || 'Page', width: snap.width, height: snap.height, importedHtml: !!snap.html, breakpoint: snap.breakpoint }, scope: currentScope, elements: snap.order.map(id => snap.elements[id]).filter(Boolean).map(slim).filter(Boolean), truncated: count > 180 };
+  function context(snap, currentScope, request) {
+    const viewport = Canvas.getViewportBounds?.();
+    return WebworksAssistantContext.build(snap, {
+      request,scope:currentScope,selectedIds:State.getSelectedIds(),
+      pageName:State.getActivePage()?.name,pages:State.getPages(),
+      viewport:viewport ? {x:viewport.left,y:viewport.top,width:viewport.right-viewport.left,height:viewport.bottom-viewport.top} : null,
+      assets:typeof Assets !== 'undefined' ? Assets.getAssets() : [],
+      resolve:typeof CanvasFeatures !== 'undefined' ? CanvasFeatures.resolveElement : undefined,
+    });
   }
   function refreshScope() {
     if (!panel) return;
@@ -153,27 +154,33 @@
     const history = messages.slice(-14).map(m => ({ role: m.role, content: m.text.slice(0, 8000) }));
     const snap = snapshot(), frozenScope = scope(), requestIdentity = identityKey;
     remember('user', text); input.value = ''; input.style.height = ''; updateSend();
-    if (/^(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s.!?]*$/i.test(text)) { remember('assistant', 'Hi! What would you like to make or improve today?'); scroll(); return; }
     controller = new AbortController(); const ownController = controller; let timedOut = false;
     const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, 65000);
     busy(true); scroll();
     try {
-      const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context: context(snap, frozenScope) }) });
+      const requestContext = context(snap, frozenScope, text);
+      $('[data-request-status]').textContent = supportsVision ? 'Reading your canvas…' : 'Thinking about your request…';
+      const visual = supportsVision ? await WebworksAssistantContext.capture(snap,requestContext,ownController.signal) : {status:'unavailable',reason:'provider-text-only',images:[]};
+      ownController.signal.throwIfAborted();
+      if (requestIdentity !== identity()) return;
+      if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed while preparing the request. Please send it again for a fresh view.');
+      $('[data-request-status]').textContent = 'Thinking about your request…';
+      const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context:requestContext,visual }) });
       const plan = await response.json().catch(() => ({}));
       if (ownController.signal.aborted || requestIdentity !== identity()) return;
       if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
-      if (!plan.local) { connection.textContent = 'Connected'; connection.title = 'The AI provider completed a request.'; connection.classList.add('is-connected'); }
+      if (!plan.local) { connection.textContent = 'Connected'; connection.title = plan.contextUsed?.visual === 'available' ? 'The AI received your canvas view and layer context.' : plan.contextUsed?.visual === 'partial' ? 'The AI received a partial canvas view and layer context.' : 'The AI used layer context; a canvas image was unavailable.'; connection.classList.add('is-connected'); }
       const row = remember('assistant', plan.message);
       if (plan.kind === 'proposal') {
-        if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap)) throw Error('Your canvas changed during the request. Ask for a fresh preview.');
+        if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
         proposal(plan, snap, frozenScope, row);
       }
     } catch (error) {
       if (requestIdentity !== identity()) return;
       if (!ownController.signal.aborted) { connection.textContent = 'Request failed'; connection.classList.remove('is-connected'); }
       const text = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
-      const row = renderMessage('assistant', text); row.classList.add('wa-message--error');
+      const row = remember('assistant', text); row.classList.add('wa-message--error');
       row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
     } finally { clearTimeout(timeout); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }
   }
@@ -183,8 +190,8 @@
     dismissProposal('Preview discarded.'); messages = []; save(); thread.replaceChildren(); welcome.hidden = false; updateSend(); input.focus();
   }
   async function checkConnection() {
-    try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; }
-    catch (_) { connected = false; }
+    try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; supportsVision = connected && status.vision === true; }
+    catch (_) { connected = false; supportsVision = false; }
     connection.textContent = connected ? 'Configured' : 'Not connected'; connection.title = connected ? 'Credentials are configured. A successful request confirms provider access.' : 'The server needs AI credentials.'; connection.classList.remove('is-connected');
   }
   function setOpen(value) {

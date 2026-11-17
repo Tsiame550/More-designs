@@ -91,5 +91,6 @@ module.exports = [
   'js/library-publish.js',
   'js/webworks-shell.js',
   'js/webworks-assistant-plan.js',
+  'js/webworks-assistant-context.js',
   'js/webworks-assistant.js',
 ];

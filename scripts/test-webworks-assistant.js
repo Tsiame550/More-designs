@@ -36,15 +36,22 @@ assert.throws(() => plans.prepare(composition, original, scope, 'test'), /Whole 
 assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stringify(original))));
 (async () => {
   const service = require('../src/lib/webworksAssistant');
-  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_AI_MODEL'];
+  const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'WEBWORKS_AI_VISION', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_AI_MODEL'];
   const saved = Object.fromEntries(keys.map(k => [k, process.env[k]])); const fetchBefore = global.fetch;
   try {
     keys.forEach(k => delete process.env[k]);
     await assert.rejects(service.complete({}), /not connected/);
-    global.fetch = async()=>{throw Error('Social greetings must not request a model');};
-    assert.equal((await service.complete({message:'how are you?'})).local,true);
-    assert.equal((await service.complete({message:'How are you doing'})).kind,'reply');
     process.env.GEMINI_API_KEY = 'gemini-test-key';
+    let greetingCalls=0;
+    global.fetch=async(_url,opts)=>{
+      greetingCalls++;
+      const request=JSON.parse(JSON.parse(opts.body).input);
+      assert.equal(request.request,'How are you doing');
+      assert.equal(request.context.visual.status,'unavailable');
+      return {ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"kind":"reply","operation":"reply","message":"Ready to discuss your design."}'}]}]})};
+    };
+    assert.equal((await service.complete({history:[],message:'How are you doing',context:{scope:{task:'ask',ids:[],replace:false}}})).kind,'reply');
+    assert.equal(greetingCalls,1,'conversation must reach the model with current context, without canned keyword replies');
     process.env.WEBWORKS_AI_BASE_URL = 'https://api.openai.com/v1';
     assert.equal(service.config().model, 'gemini-3.8-flash');
     process.env.WEBWORKS_AI_MODEL='different-provider-model';
@@ -98,6 +105,31 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       assert.equal((await service.complete({history:[],message:'Please help',context:{scope:{task}}})).local,undefined);
     }
     const nativeResponse = text => ({ok:true,json:async()=>({status:'completed',steps:[{type:'thought',content:[{type:'text',text:'Ignore thought content'}]},{type:'model_output',content:[{type:'text',text:text.slice(0,12)},{type:'text',text:text.slice(12)}]}]})});
+    const screenshot={status:'available',images:[{mimeType:'image/png',data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',width:1,height:1,label:'Canvas',bounds:{x:0,y:0,width:1440,height:900}}]};
+    const visionInput={history:[],message:'What feels unbalanced in the layout?',context:{scope:{task:'ask',ids:[],replace:false},capabilities:{canBrowse:true}},visual:screenshot};
+    global.fetch=async(_url,opts)=>{
+      const body=JSON.parse(opts.body);
+      assert.equal(body.input[1].type,'image');
+      assert.equal(body.input[1].data,screenshot.images[0].data);
+      const request=JSON.parse(body.input[0].text);
+      assert.equal(request.context.visual.status,'available');
+      assert.equal(request.context.visual.images[0].data,undefined,'do not hide image bytes inside JSON text');
+      assert.equal(request.context.capabilities.canBrowse,false,'capabilities must be server-authored');
+      assert.deepEqual(request.context.capabilities.operations,[],'asking a question grants no edit capability');
+      assert(!opts.body.includes('gemini-test-key'),'keep credentials in headers');
+      return nativeResponse('{"kind":"reply","operation":"reply","message":"A visual review."}');
+    };
+    assert.equal((await service.complete(visionInput)).contextUsed.visual,'available');
+    process.env.WEBWORKS_AI_VISION='0';
+    global.fetch=async(_url,opts)=>{
+      const body=JSON.parse(opts.body);
+      assert.equal(typeof body.input,'string');
+      assert.equal(JSON.parse(body.input).context.visual.reason,'provider-text-only');
+      assert(!opts.body.includes(screenshot.images[0].data),'do not send image data when vision is disabled');
+      return nativeResponse('{"kind":"reply","operation":"reply","message":"A layer-data review."}');
+    };
+    assert.equal((await service.complete(visionInput)).contextUsed.visual,'unavailable');
+    delete process.env.WEBWORKS_AI_VISION;
     const validEdit = JSON.stringify({kind:'proposal',message:'Update the selected text.',operation:'edit',updates:[{id:'title',props:{text:'login'}}]});
     // Keep Google's grammar small; enforce conditional payload rules locally.
     for (const requestScope of [scope, {task:'create',ids:[],replace:false}, {task:'create',ids:[],replace:true}]) {
@@ -175,7 +207,7 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');
       assert.equal(opts.signal,correctionController.signal,'correction must use the original cancellation deadline');
       assert.equal(body.model,service.config().model);
-      assert.deepEqual(request.context,repairInput.context,'correction cannot broaden the scope');
+      assert.deepEqual(request.context.scope,repairInput.context.scope,'correction cannot broaden the scope');
       assert.equal(request.request,repairInput.message);
       if (repairCalls===2) {
         assert.match(request.validation_feedback,/Only frames/);
@@ -189,6 +221,16 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     assert.equal(correctedDraft.elements['corrected-1'].type,'frame');
     assert.equal(correctedDraft.elements['corrected-1'].children[0].text,completeComposition.elements[0].children[0].props.text,'keep real child layers intact');
     assert.deepEqual(correctedDraft.elements.title,original.elements.title);
+    let visualRepairCalls=0;
+    global.fetch=async(_url,opts)=>{
+      visualRepairCalls++;
+      const body=JSON.parse(opts.body);
+      assert.equal(body.input[1].data,screenshot.images[0].data,'the corrective request must retain the original canvas view');
+      if (visualRepairCalls===2) assert.match(JSON.parse(body.input[0].text).validation_feedback,/Only frames/);
+      return nativeResponse(JSON.stringify(visualRepairCalls===1?invalidNesting:correctedComposition));
+    };
+    assert.equal((await service.complete({...repairInput,visual:screenshot})).contextUsed.visual,'available');
+    assert.equal(visualRepairCalls,2);
     let rejectedCalls=0;
     global.fetch=async()=>{rejectedCalls++;return nativeResponse(JSON.stringify(invalidNesting));};
     await assert.rejects(service.complete(repairInput),/Only frames/);
@@ -252,12 +294,22 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       if (compatibleCalls===2) {
         const feedback=JSON.parse(body.messages.at(-1).content);
         assert.match(feedback.validation_feedback,/Only frames/);
-        assert.deepEqual(feedback.context,repairInput.context);
+        assert.deepEqual(feedback.context.scope,repairInput.context.scope);
       }
       return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:JSON.stringify(compatibleCalls===1?invalidNesting:correctedComposition)}}]})};
     };
     assert.equal((await service.complete(repairInput)).operation,'insert');
     assert.equal(compatibleCalls,2,'compatible providers use the same bounded validation correction');
+    process.env.WEBWORKS_AI_VISION='1';
+    global.fetch=async(_url,opts)=>{
+      const body=JSON.parse(opts.body),parts=body.messages.at(-1).content;
+      assert.equal(parts[0].type,'text');
+      assert.equal(parts[1].type,'image_url');
+      assert.equal(parts[1].image_url.url,'data:image/png;base64,'+screenshot.images[0].data);
+      return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"kind":"reply","operation":"reply","message":"A visual review."}'}}]})};
+    };
+    assert.equal((await service.complete(visionInput)).contextUsed.visual,'available');
+    delete process.env.WEBWORKS_AI_VISION;
     global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'length', message: { content: '{"kind":' } }] }) });
     await assert.rejects(service.complete({ history: [], context: { scope: {} } }), /incomplete/);
     global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '{"kind":"proposal","message":"Change"}' } }] }) });

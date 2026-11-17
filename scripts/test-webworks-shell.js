@@ -12,12 +12,14 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
   const url = new URL(req.url,'http://localhost');
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
-  if(url.pathname==='/webworks/assistant/status'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({connected:true}));return;}
+  if(url.pathname==='/webworks/assistant/status'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({connected:true,vision:true}));return;}
   if(url.pathname==='/webworks/assistant/messages'){
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
-    const reply=request.context.scope.task==='create'
+    const reply=request.message==='hi'
+      ?{kind:'reply',message:'Hi! What would you like to make or improve today?'}
+      :request.context.scope.task==='create'
       ?{kind:'proposal',title:'A new section',message:'A new native section, preserving the existing page.',operation:'insert',height:1400,elements:[{type:'frame',props:{label:'New section',x:0,y:900,width:1440,height:400,fill:'#f4f0fa'},children:[{type:'text',props:{label:'Section heading',text:'An intentional new section',x:64,y:64,width:800,height:100,fontSize:56,textColor:'#24202e'},children:[]}]}]}
       :request.context.scope.task==='review'||request.context.scope.task==='ask'
       ?{kind:'reply',message:'Give the heading more breathing room, strengthen its hierarchy, and align the call to action.'}
@@ -411,14 +413,36 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.ok(canvas.x+canvas.width<=dock.x+1,'assistant is docked beside the canvas');
       assert.ok(dock.width>=360&&dock.width<=460);
       await page.evaluate(()=>State.selectElement(null));
+      await page.waitForFunction(()=>document.querySelector('#webworks-assistant [data-connection]')?.textContent==='Configured');
+      const visualFixture=await page.evaluate(()=>{
+        const rect=State.addElement({type:'rect',label:'Visual context fixture',x:1200,y:750,width:180,height:100,fill:'#e02020'});
+        Canvas.renderAll();
+        return {id:rect.id,before:JSON.stringify(State.peekElements()),zoom:State.get('zoom')};
+      });
       await page.screenshot({path:'/workspace/work/webworks-ai-desktop.png'});
       const prompt=panel.locator('#wa-prompt'),send=panel.locator('[data-send]');
       async function message(text){await prompt.fill(text);await send.click();await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);}
-      await message('hi');assert.equal(assistantRequests.length,0);assert.match(await panel.textContent(),/What would you like to make/);
+      await message('hi');assert.equal(assistantRequests.length,1);assert.match(await panel.textContent(),/What would you like to make/);
+      assert.equal(assistantRequests[0].visual.status,'available','the request must include a real canvas image');
+      assert.equal(require('../src/lib/webworksAssistantVisual').normalize(assistantRequests[0].visual).images.length,1,'server validation accepts the actual browser JPEG');
+      assert(assistantRequests[0].visual.images[0].data.length>100);
+      assert.equal(assistantRequests[0].context.scene.totalLayers,2);
+      const pixel=await page.evaluate(async image=>{
+        const img=new Image();img.src='data:'+image.mimeType+';base64,'+image.data;await img.decode();
+        const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+        const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+        return Array.from(ctx.getImageData(Math.round(1250*image.width/image.bounds.width),Math.round(800*image.height/image.bounds.height),1,1).data);
+      },assistantRequests[0].visual.images[0]);
+      assert(pixel[0]>160&&pixel[1]<90&&pixel[2]<90,'the supplied image must contain the canvas paint at the correct coordinates');
+      assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),visualFixture.before,'capture cannot modify the scene');
+      assert.equal(await page.evaluate(()=>State.get('zoom')),visualFixture.zoom,'capture cannot change zoom');
+      await page.evaluate(id=>{State.deleteElement(id);Canvas.renderAll();},visualFixture.id);
       await page.evaluate(id=>State.selectElement(id),id);
       await panel.locator('#wa-scope-select').selectOption('selection');
       const original=await page.evaluate(()=>JSON.stringify(State.peekElements()));
       await message('Make this heading stronger');
+      assert.equal(assistantRequests.at(-1).context.selection[0].id,id);
+      assert.equal(assistantRequests.at(-1).visual.images.length,2,'include a detailed view of the selection');
       await panel.locator('.wa-proposal').waitFor();
       assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),original,'preview preserves live canvas');
       assert.equal(await page.locator('.wa-preview').count(),1);
@@ -464,13 +488,14 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await page.evaluate(()=>{const el=State.addElement({type:'text',text:'Mobile test',label:'Mobile heading',x:40,y:40,width:400,height:100});State.selectElement(el.id);Canvas.renderAll();});
       await panel.locator('#wa-task').selectOption('edit');await panel.locator('#wa-scope-select').selectOption('selection');
       await message('Refine the selected heading');
+      assert(assistantRequests.at(-1).history.some(row=>row.content==='Request stopped. Your design is unchanged.'),'follow-ups retain the outcome of stopped requests');
       await page.locator('.wa-preview').waitFor();assert.equal(await panel.isVisible(),false,'phone preview has its own canvas view');
       await page.getByRole('button',{name:'Back to chat',exact:true}).click();assert.equal(await panel.isVisible(),true);
       await panel.getByRole('button',{name:'Discard',exact:true}).click();
       await panel.getByRole('button',{name:'Close AI panel'}).click();assert.equal(await panel.isVisible(),false);
       await page.setViewportSize({width:1440,height:1000});assert.equal(await page.locator('#canvas-wrapper').isVisible(),true);
       assert.deepEqual(errors,[]);
-      console.log('Webworks AI browser: docked layout, greeting routing, immutable preview, apply/undo, discard, review, stale guards, honest errors, stop, persistence and responsive layouts passed');return;
+      console.log('Webworks AI browser: real canvas pixels, selection context, model conversation, immutable preview, apply/undo, discard, review, stale guards, honest errors, stop, persistence and responsive layouts passed');return;
     }
     if (process.env.WEBWORKS_RELIABILITY_ONLY) {
       const fixture = await page.evaluate(function createPageFixture() {

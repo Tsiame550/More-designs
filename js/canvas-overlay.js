@@ -31,6 +31,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   let _surface = null;   // #canvas-surface DOM node
   let _zoom    = 100;    // current zoom level
   let _dpr     = 1;      // device pixel ratio
+  let _capturing = false;
 
   // Image cache: src → HTMLImageElement
   const _imgCache = new Map();
@@ -882,7 +883,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
         // Hover hint only — selected outline lives on shared DOM chrome.
         const _gSelId = S && S.get('selectedElementId');
         const _gHovId = S && S.get('hoveredElementId');
-        if (el.id && el.id === _gHovId && el.id !== _gSelId) {
+        if (!_capturing && el.id && el.id === _gHovId && el.id !== _gSelId) {
           ctx.save();
           ctx.globalAlpha = 1;
           ctx.lineWidth   = 1;
@@ -933,7 +934,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
         // Hover hint only — selected outline lives on shared DOM chrome (rotated with the box).
         const _selId  = _S() && _S().get('selectedElementId');
         const _hovId  = _S() && _S().get('hoveredElementId');
-        if (el.id && el.id === _hovId && el.id !== _selId) {
+        if (!_capturing && el.id && el.id === _hovId && el.id !== _selId) {
           ctx.save();
           ctx.lineWidth   = 1;
           ctx.strokeStyle = 'rgba(26,86,219,0.35)';
@@ -1217,7 +1218,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
         // Slice: invisible in canvas render — only a dashed outline when selected/hovered
         const selId2 = _S() && _S().get('selectedElementId');
         const hovId2 = _S() && _S().get('hoveredElementId');
-        if (el.id && (el.id === selId2 || el.id === hovId2)) {
+        if (!_capturing && el.id && (el.id === selId2 || el.id === hovId2)) {
           ctx.save();
           ctx.strokeStyle = el.id === selId2 ? '#F59E0B' : 'rgba(245,158,11,0.4)';
           ctx.lineWidth   = 1.5;
@@ -1446,8 +1447,32 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     _ctx.restore();
   }
 
+  // Paint the same native scene into a bounded offscreen canvas, including layers
+  // outside the viewport. The live backing store, selection and zoom stay intact.
+  function capture(bounds, maxSide = 1536) {
+    const S = _S();
+    if (!S || S.get('rawPageHtml')) return null;
+    const scale = Math.min(1, maxSide / Math.max(bounds.width, bounds.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bounds.width * scale));
+    canvas.height = Math.max(1, Math.round(bounds.height * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.translate(-bounds.x, -bounds.y);
+    const previous = _capturing;
+    _capturing = true;
+    try {
+      const elements = S.peekElements();
+      S.getLayerOrder().forEach(id => {
+        const el = elements[id];
+        if (el) _drawElement(ctx, _resolveEl(el));
+      });
+    } finally { _capturing = previous; }
+    return canvas;
+  }
+
   // ── Public API ────────────────────────────────────────────────────────
-  return { imagePlacement, init, render, syncZoom, scheduleRender, scheduleDirty, lastPaint: /** Compute last paint. Returns last paint. */ () => _lastPaint, isOverlayType: _isOverlayType };
+  return { imagePlacement, init, render, capture, syncZoom, scheduleRender, scheduleDirty, lastPaint: /** Compute last paint. Returns last paint. */ () => _lastPaint, isOverlayType: _isOverlayType };
 
 })();
 

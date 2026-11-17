@@ -22,6 +22,15 @@ async function check() {
   const reply = await service.complete({message:'In one short sentence, say you can read this disposable connection test. Return a reply, not a proposal.',history:[],context:context('ask')},AbortSignal.timeout(60000));
   assert.equal(reply.kind,'reply');assert(!reply.local,'a local greeting cannot pass a live connection test');
   console.log('LIVE REPLY OK (' + ((Date.now()-started)/1000).toFixed(1) + 's):', redact(reply.message));
+  if (cfg.vision) {
+    started = Date.now();
+    const visual = {status:'available',images:[{label:'Disposable canvas view',mimeType:'image/png',data:require('node:fs').readFileSync(path.join(__dirname,'fixtures/webworks-vision.png')).toString('base64'),width:256,height:160,bounds:{x:0,y:0,width:256,height:160}}]};
+    const visualReply = await service.complete({message:'What color is the large square in the attached canvas image? Name its color in one sentence. Use the image, not assumptions about the document.',history:[],context:{page:{id:'visual-check',name:'Disposable visual check',width:256,height:160,breakpoint:'desktop'},scope:{task:'ask',ids:[],replace:false},elements:[],truncated:false},visual},AbortSignal.timeout(60000));
+    assert.equal(visualReply.kind,'reply');
+    assert.equal(visualReply.contextUsed.visual,'available');
+    assert.match(visualReply.message,/\bred\b/i,'the provider must read the visual input, not merely accept a request');
+    console.log('LIVE CANVAS VIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): provider identified visual content absent from layer data.');
+  } else console.log('CANVAS VIEW SKIPPED: vision is disabled for the configured provider.');
   started = Date.now();
   const proposal = await service.complete({message:'Change only the selected button text to exactly "login". Return an edit proposal updating id "button"; preserve its other properties.',history:[],context:context('edit')},AbortSignal.timeout(60000));
   assert.equal(proposal.kind,'proposal','provider must return an editable proposal');
