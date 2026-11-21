@@ -22,7 +22,10 @@ module.exports=async function liveReview() {
     const review=await runStage(round===0?'DRAFT CORRECTION REVIEW':'CORRECTED DRAFT REVIEW',timing.review,signal=>service.review({message:'Rename the CTA to exactly Get started. Preserve every other layer and property.',history:[],context:contexts.build(source,{scope}),afterContext:contexts.build(draft,{scope:{task:'review',ids:[],replace:false}}),proposal:plan,analysis:check.analyze(source,draft),visual:{status:'unavailable',images:[]},afterVisual:{status:'unavailable',images:[]}},signal));
     if(round===0) {
       assert.equal(review.verdict,'revise','review must detect and correct the unrelated deletion');
-      plan=review.proposal;const corrected=plans.prepare(plan,source,scope,'live-review').draft;
+      plan=review.proposal || await runStage('DRAFT REFINEMENT',timing.generation,signal=>service.complete({
+        message:'Rename the CTA to exactly Get started. Preserve every other layer and property.',history:[],
+        context:contexts.build(source,{scope}),revisionFeedback:{correction:review.correction,proposal:plan},
+      },signal));const corrected=plans.prepare(plan,source,scope,'live-review').draft;
       const expected=JSON.parse(original);expected.elements.button.text='Get started';
       assert.deepEqual(corrected,expected,'complete correction must retain the requested edit and restore every unrelated property');
       console.log('LIVE DRAFT CORRECTION OK: unintended deletion detected; complete correction validated.');

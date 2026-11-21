@@ -7,7 +7,7 @@ const timing=require('../js/webworks-assistant-timing');
 
 (async()=>{
   assert.equal(timing.review,60000);
-  assert(timing.total>=timing.generation+timing.review*2+timing.capture*3+timing.assets*2,'full transaction budget covers all bounded stages');
+  assert(timing.total>=timing.generation*2+timing.review*2+timing.capture*3+timing.assets*2,'full transaction budget covers all bounded stages');
   const logs=[];
   assert.equal(await runStage('READY',100,async()=>42,line=>logs.push(line)),42);
   assert.match(logs[0],/READY START \(0.1s deadline\)/);
@@ -58,5 +58,21 @@ const timing=require('../js/webworks-assistant-timing');
     assert(!child.stderr.includes('60 seconds'));assert(!child.stderr.includes('offline-secret-key'));
     if(failedRound===1)assert(child.stdout.includes('LIVE DRAFT CORRECTION OK'));
   }
+  // The live dispatcher follows the same compact review -> generation -> review protocol.
+  const compactScript=`
+    require.cache[require.resolve('dotenv')]={exports:{config:()=>({})}};
+    let calls=0;
+    require.cache[require.resolve('./src/lib/webworksAssistant')]={exports:{
+      config:()=>({token:'offline-secret-key',model:'fixture-model',gemini:true}),
+      review:async()=>++calls===1?{verdict:'revise',correction:'Preserve the card.'}:{verdict:'ready',requirements:[{status:'met'}],coverage:{visual:'unavailable'}},
+      complete:async input=>{
+        require('node:assert/strict').equal(input.revisionFeedback.correction,'Preserve the card.');
+        return {kind:'proposal',operation:'edit',message:'Preserve card.',updates:[{id:'button',props:{text:'Get started'}}]};
+      }
+    }};
+    process.argv.push('--review');require('./scripts/check-webworks-ai');
+  `;
+  const compactChild=spawnSync(process.execPath,['-e',compactScript],{cwd:path.resolve(__dirname,'..'),encoding:'utf8',timeout:3000});
+  assert.equal(compactChild.status,0,compactChild.stderr);assert(compactChild.stdout.includes('DRAFT REFINEMENT START'));assert(compactChild.stdout.includes('LIVE REVIEW OK'));
   console.log('AI live checks: shared stage budgets, bounded hangs, elapsed progress, exact failing review stage/deadline, transport codes and redacted CLI failures passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

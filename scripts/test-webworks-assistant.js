@@ -306,7 +306,7 @@ for(const bp of ['tablet','mobile']) {
       assert.equal(plans.prepare(proposal,original,scope,'parsed').draft.elements.title.text,'login');
       assert.equal(original.elements.title.text,'Original');
     }
-    for(const output of [validEdit.slice(0,-2),'Here is the edit: '+validEdit,'```json\n'+validEdit+'\n``` trailing prose']) {
+    for(const output of [validEdit.slice(0,-2),validEdit+' '+validEdit,'```json\n'+validEdit.slice(0,-2)+'\n```']) {
       global.fetch=async()=>nativeResponse(output);
       await assert.rejects(service.complete({history:[],message:'Change text to login',context:{scope}}),/invalid JSON/);
     }

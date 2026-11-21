@@ -2,6 +2,33 @@
 
 const recoverable = new Set(['INVALID_JSON', 'EMPTY_REPLY', 'INCOMPLETE_REPLY', 'INVALID_ENVELOPE']);
 
+// Read complete JSON without repairing its syntax. Formatting around one object
+// is harmless; multiple candidates or an unfinished object are ambiguous.
+function parseReply(text) {
+  const source=text.replace(/^\uFEFF/,'').trim();
+  function decode(value) {
+    const parsed=JSON.parse(value);
+    return typeof parsed==='string' && parsed.trim().startsWith('{') ? JSON.parse(parsed) : parsed;
+  }
+  try {return decode(source);}catch (_) {}
+  const fence=source.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if(fence)return decode(fence[1]);
+  const blocks=[];let start=-1,stack=[],quoted=false,escaped=false;
+  for(let i=0;i<source.length;i++) {
+    const ch=source[i];
+    if(start<0){if(ch==='{' || ch==='['){start=i;stack=[ch];}continue;}
+    if(quoted){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch==='"')quoted=false;continue;}
+    if(ch==='"'){quoted=true;continue;}
+    if(ch==='{' || ch==='[')stack.push(ch);
+    else if(ch==='}' || ch===']') {
+      if(stack.pop()!==(ch==='}'?'{':'['))throw SyntaxError('Mismatched JSON delimiters.');
+      if(!stack.length){blocks.push(source.slice(start,i+1));start=-1;}
+    }
+  }
+  if(start>=0 || blocks.length!==1)throw SyntaxError('Expected one complete JSON response.');
+  return decode(blocks[0]);
+}
+
 function failure(code, message, reply) {
   const error = Object.assign(Error(message), { status: 502, code });
   // Rejected output is bounded repair data, never an HTTP/CLI diagnostic.
@@ -38,4 +65,4 @@ async function request(read, mode, budget, rewrite, signal) {
   }
 }
 
-module.exports = { failure, request };
+module.exports = { failure, request, parseReply };

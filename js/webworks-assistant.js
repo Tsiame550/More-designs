@@ -80,21 +80,42 @@
       const afterVisual=supportsVision?await WebworksAssistantContext.captureDraft(prepared.draft,afterContext,signal):{status:'unavailable',reason:'provider-text-only',images:[]};
       fresh();
       let review;
-      try {
-        const response=await fetch(base()+'/webworks/assistant/review',{method:'POST',credentials:'include',headers:headers(),signal,body:JSON.stringify({message:text,history,context:beforeContext,afterContext,proposal:plan,analysis,visual,afterVisual})});
-        review=await response.json().catch(()=>({})); fresh();
-        if(review.code==='ASSET_CATALOG_EXPIRED')availableAssets=[];
-        if (!response.ok) throw Object.assign(Error(review.error || 'The draft could not be checked. Your design is unchanged.'),{stage:'review',retryable:review.retryable===true || [503,504].includes(response.status),retryAfterSeconds:review.retryAfterSeconds});
-      } catch (error) {
-        fresh();
-        error.stage='review';
-        if (error.retryable || error instanceof TypeError) error.reviewRetry={plan,prefix,corrected,attempt,assets};
-        throw error;
+      if(resume?.reviewFeedback && attempt===resume.attempt)review=resume.reviewFeedback;
+      else {
+        try {
+          const response=await fetch(base()+'/webworks/assistant/review',{method:'POST',credentials:'include',headers:headers(),signal,body:JSON.stringify({message:text,history,context:beforeContext,afterContext,proposal:plan,analysis,visual,afterVisual})});
+          review=await response.json().catch(()=>({})); fresh();
+          if(review.code==='ASSET_CATALOG_EXPIRED')availableAssets=[];
+          if (!response.ok) throw Object.assign(Error(review.error || 'The draft could not be checked. Your design is unchanged.'),{stage:'review',retryable:review.retryable===true || [503,504].includes(response.status),retryAfterSeconds:review.retryAfterSeconds});
+        } catch (error) {
+          fresh();
+          error.stage='review';
+          if (error.retryable || error instanceof TypeError) error.reviewRetry={plan,prefix,corrected,attempt,assets};
+          throw error;
+        }
       }
       if (!['ready','revise','unresolved'].includes(review.verdict) || typeof review.message!=='string' || !Array.isArray(review.requirements) || !review.requirements.length || !Array.isArray(review.notes) || !review.coverage) throw Error('The draft review could not be read. Your design is unchanged.');
       if (review.verdict==='ready' && review.requirements.every(item=>item.status==='met')) return {plan,prepared,prefix,assets,review:{...review,findings:analysis.issues,corrected,draftFingerprint:WebworksAssistantPlan.fingerprint(prepared.draft)}};
-      if (review.verdict==='revise' && attempt===0 && review.proposal) {
-        working('Refining the draft…'); plan=review.proposal; corrected=true; continue;
+      if (review.verdict==='revise' && attempt===0 && (review.proposal || review.correction)) {
+        working('Refining the draft…');
+        if(review.proposal)plan=review.proposal;
+        else {
+          try {
+            const response=await fetch(base()+'/webworks/assistant/messages',{method:'POST',credentials:'include',headers:headers(),signal,body:JSON.stringify({message:text,history,context:beforeContext,visual,assetCatalog:availableAssets,revisionFeedback:{correction:review.correction,proposal:plan}})});
+            const result=await response.json().catch(()=>({}));fresh();
+            if(result.code==='ASSET_CATALOG_EXPIRED')availableAssets=[];
+            if(!response.ok)throw Object.assign(Error('Draft refinement could not complete. '+(result.error || 'Try again.')),{retryable:result.retryable===true || [503,504].includes(response.status),retryAfterSeconds:result.retryAfterSeconds});
+            if(result.kind==='reply')return {reply:result};
+            WebworksAssistantPlan.validateShape(result);WebworksAssistantPlan.validateTargets(result,beforeContext);
+            if(Array.isArray(result.assetCatalog))availableAssets=result.assetCatalog;
+            plan=result;
+          } catch(error) {
+            fresh();error.stage='refinement';
+            if(error.retryable || error instanceof TypeError)error.reviewRetry={plan,prefix,corrected,attempt,assets,reviewFeedback:review};
+            throw error;
+          }
+        }
+        corrected=true;continue;
       }
       const remaining=review.requirements.filter(item=>item.status!=='met').map(item=>item.description).join('; ');
       return {reply:{kind:'reply',operation:'reply',message:(attempt && review.verdict==='revise'?'The draft still needs changes after one correction. ':review.message)+(remaining?'\nUnresolved: '+remaining:''),scopeSuggestion:review.scopeSuggestion}};
@@ -133,20 +154,21 @@
   }
   function offerDraftRetry(row,payload,retryAfterSeconds) {
     clearDraftRetry();
-    const id=Symbol('draft-review'), retry=button('Retry draft review','wa-secondary',()=>{
+    const label=payload.reviewState.reviewFeedback?'Retry draft refinement':'Retry draft review';
+    const id=Symbol('draft-review'), retry=button(label,'wa-secondary',()=>{
       if (controller || pending || draftRetry?.id!==id || retry.disabled) return;
       const cached=draftRetry.payload;
       if (cached.requestIdentity!==identity()) {clearDraftRetry();return;}
       send(cached.text,cached);
     });
     const retryAt=Date.now()+Math.max(0,Math.min(86400,Number(retryAfterSeconds) || 0))*1000;
-    const note=node('p','wa-proposal-note','Checks the existing draft again. Nothing has been applied.');
+    const note=node('p','wa-proposal-note',(payload.reviewState.reviewFeedback?'Refines':'Checks')+' the existing draft again. Nothing has been applied.');
     draftRetry={id,button:retry,note,payload,retryAt};
     if (retryAt>Date.now()) {
       const tick=()=>{
         if (draftRetry?.id!==id) return;
         const seconds=Math.max(0,Math.ceil((retryAt-Date.now())/1000));
-        retry.disabled=seconds>0;retry.textContent=seconds?'Retry draft review ('+seconds+'s)':'Retry draft review';
+        retry.disabled=seconds>0;retry.textContent=seconds?label+' ('+seconds+'s)':label;
         if (!seconds) clearInterval(draftRetry.timer);
       };
       draftRetry.timer=setInterval(tick,1000);tick();
@@ -320,7 +342,7 @@
     // The transaction includes generation, up to two reviews and three bounded
     // captures. A generation-only deadline would cut off valid later stages.
     const editableRequest=['edit','create'].includes(frozenScope.task);
-    const requestBudget=resume?(2-resume.reviewState.attempt)*(WebworksAssistantTiming.review+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets)+1000:editableRequest?WebworksAssistantTiming.total:WebworksAssistantTiming.generation+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets+500;
+    const requestBudget=resume?(!resume.reviewState.attempt?WebworksAssistantTiming.generation:0)+(2-resume.reviewState.attempt)*(WebworksAssistantTiming.review+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets)+1000:editableRequest?WebworksAssistantTiming.total:WebworksAssistantTiming.generation+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets+500;
     const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, requestBudget);
     const progress = setInterval(() => {
       const elapsed = Math.floor((Date.now()-workingSince)/1000);

@@ -20,6 +20,7 @@ router.post('/messages', async (req, res) => {
   const body = req.body || {};
   if(body.assetCatalog!==undefined && (!Array.isArray(body.assetCatalog) || JSON.stringify(body.assetCatalog).length>80000))return res.status(400).json({error:'The image catalog is too large. Search again with fewer images.'});
   if (typeof body.message !== 'string' || !body.message.trim() || body.message.length > 6000 || !body.context || !body.context.scope || !['create', 'edit', 'review', 'ask'].includes(body.context.scope.task) || !Array.isArray(body.context.scope.ids) || body.context.scope.ids.length > 120 || body.context.scope.ids.some(id => typeof id !== 'string') || typeof body.context.scope.replace !== 'boolean' || !Array.isArray(body.history) || body.history.length > 16 || body.history.some(m => !m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string' || m.content.length > 8000) || JSON.stringify(body.context).length > 180000) return res.status(400).json({ error: 'The request is too large or incomplete. Try a smaller scope.' });
+  if(body.revisionFeedback!==undefined && (!body.revisionFeedback || typeof body.revisionFeedback!=='object' || JSON.stringify(body.revisionFeedback).length>124000))return res.status(400).json({error:'The draft refinement feedback is too large or incomplete.'});
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timing.generation);
   const cancel = () => { if (!res.writableEnded) controller.abort(); };
   res.on('close', cancel);

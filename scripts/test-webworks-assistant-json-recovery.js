@@ -22,7 +22,7 @@ const input={message,history:[{role:'user',content:'Preserve my existing work.'}
   const saved=Object.fromEntries(keys.map(key=>[key,process.env[key]])),fetchBefore=global.fetch;
   try {
     keys.forEach(key=>delete process.env[key]);process.env.GEMINI_API_KEY='offline-format-key';process.env.GEMINI_MODEL='gemini-3.1-flash-lite';
-    for(const broken of ['{"kind":"proposal","elements":[',JSON.stringify(proposal).replace('"height":1500','"height":1500,'),'Here is your page:\n'+JSON.stringify(proposal),'', '[]']) {
+    for(const broken of ['{"kind":"proposal","elements":[',JSON.stringify(proposal).replace('"height":1500','"height":1500,'),'', '[]']) {
       let calls=0,first;
       global.fetch=async(url,options)=>{
         calls++;const payload=JSON.parse(options.body),data=JSON.parse(payload.input[0].text);
@@ -42,6 +42,14 @@ const input={message,history:[{role:'user',content:'Preserve my existing work.'}
       assert.equal(draft.elements['school-6'].children[0].fontWeight,600);
       assert.equal(draft.elements['school-8'].children[0].fontWeight,400,'CSS weights must work even after the one JSON repair is spent');
     }
+    // Complete formatting wrappers are lossless; ambiguous or truncated data is never guessed.
+    const encoded=JSON.stringify(proposal);
+    for(const wrapped of ['Here is your page:\n'+encoded+'\nReady to preview.', '```JSON\n'+encoded+'\n```',JSON.stringify(encoded)]) {
+      let calls=0;global.fetch=async()=>{calls++;return native(wrapped);};
+      assert.equal((await service.complete(input)).kind,'proposal');assert.equal(calls,1);
+    }
+    for(const invalid of ['prefix {"a":1} {"b":2}', 'prefix {"a":[1}', 'prefix {"a":1} {', '```json\n{"a":1,}\n```'])assert.throws(()=>jsonReplies.parseReply(invalid));
+    const quoted={text:'quoted } [ and "text"'};assert.deepEqual(jsonReplies.parseReply('Result: '+JSON.stringify(quoted)),quoted);
     let directCalls=0;
     global.fetch=async()=>{directCalls++;return native(JSON.stringify(proposal));};
     const direct=await service.complete(input);

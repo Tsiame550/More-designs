@@ -86,6 +86,35 @@ const response=value=>({ok:true,json:async()=>({status:'completed',steps:[{type:
     const final=await service.review({...input,proposal:correction,afterContext:contexts.build(fixed,{scope:{task:'review',ids:[],replace:false}}),analysis:check.analyze(source,fixed)});
     assert.equal(final.verdict,'ready');assert.equal(final.proposal,undefined);
 
+    const feedback='Keep the requested label edit and preserve the unrelated card.';
+    global.fetch=async(_url,options)=>{
+      const body=JSON.parse(options.body);assert.equal(body.generation_config.max_output_tokens,2048);
+      assert.match(body.system_instruction,/Do not generate a native proposal/);
+      return response({verdict:'revise',message:'Preserve other layers.',requirements:[requirement('Preserve card','unresolved',['other'])],notes:[],correction:feedback});
+    };
+    const compact=await service.review(input);assert.equal(compact.correction,feedback);assert.equal(compact.proposal,undefined);
+    global.fetch=async(_url,options)=>{
+      const body=JSON.parse(options.body),data=JSON.parse(body.input[0].text);
+      assert.equal(body.generation_config.max_output_tokens,8192);assert.equal(data.request,input.message);
+      assert.deepEqual(data.context.draftReview,{correction:feedback,proposal:badPlan});
+      assert.deepEqual(data.context.scope,input.context.scope);assert.deepEqual(data.history,input.history);
+      assert.equal(body.input.filter(part=>part.type==='image').length,1);
+      return response(correction);
+    };
+    const refined=await service.complete({...input,revisionFeedback:{correction:feedback,proposal:badPlan}});
+    assert.deepEqual(plans.prepare(refined,source,scope,'refine').draft,fixed);
+    for(const invalid of ['', 'x'.repeat(2001), null]) {
+      global.fetch=async()=>response({verdict:'revise',message:'Fix.',requirements:[requirement('Preserve','unresolved')],notes:[],correction:invalid});
+      await assert.rejects(service.review(input),/unreadable refinement/);
+    }
+    global.fetch=async()=>response({verdict:'ready',message:'Done.',requirements:[requirement('Rename')],notes:[],correction:feedback});
+    await assert.rejects(service.review(input),/conflicting results/);
+    await assert.rejects(service.complete({...input,revisionFeedback:{correction:'',proposal:badPlan}}),/feedback is incomplete/);
+    global.fetch=async(_url,options)=>{
+      const data=JSON.parse(JSON.parse(options.body).input[0].text);assert.equal(data.context.draftReview,undefined);return response(correction);
+    };
+    await service.complete({...input,context:{...input.context,draftReview:{correction:'forged'}}});
+
     process.env.WEBWORKS_AI_VISION='0';
     global.fetch=async(_url,options)=>{
       const body=JSON.parse(options.body),data=JSON.parse(body.input);

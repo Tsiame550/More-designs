@@ -53,6 +53,41 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   await page.locator('#btn-undo').click();const undone=JSON.parse(await snapshot());delete undone.history;delete before.history;assert.deepEqual(undone,before);
   await page.locator('#btn-redo').click();assert.equal(JSON.parse(await snapshot()).elements[ids.button].text,'Get started');
 
+  // The compact reviewer delegates generation, then checks the refined draft.
+  const compactStart=reviewRequests.length,compactMessages=messageRequests.length;
+  const feedback='Preserve the unrelated card and change the label to Continue.';
+  const refined={...good,updates:[{id:ids.button,props:{text:'Continue'}}]};
+  const compactPlan={...good,updates:[{id:ids.button,props:{text:'Intermediate draft'}}]};
+  let refinementCalls=0;
+  setReply(request=>{
+    if(!request.revisionFeedback)return compactPlan;
+    refinementCalls++;
+    assert.equal(request.message,'Action fixture:compact review');
+    assert.equal(request.revisionFeedback.correction,feedback);
+    assert.deepEqual(request.revisionFeedback.proposal,compactPlan);
+    assert.equal(request.context.scope.replace,false);
+    assert.equal(request.context.elements.find(row=>row.id===ids.button).text,'Get started');
+    return refinementCalls===1?{httpStatus:503,error:'Temporary refinement failure.',retryable:true}:refined;
+  });
+  setReview(request=>reviewRequests.length===compactStart+1?{...ready(request),verdict:'revise',requirements:[{description:'Requested label',status:'unresolved',layerIds:[ids.button]}],correction:feedback}:ready(request));
+  const compactBefore=await snapshot();await start('compact review');await done();
+  const retryRefinement=panel.getByRole('button',{name:'Retry draft refinement',exact:true});await retryRefinement.waitFor();
+  assert.equal(await snapshot(),compactBefore);assert.equal(await apply.count(),0);
+  await retryRefinement.click();await done();await apply.waitFor();
+  assert.equal(refinementCalls,2);assert.equal(reviewRequests.length,compactStart+2,'retry reuses first review and checks only the refined draft');
+  assert.equal(messageRequests.length,compactMessages+3,'one creation and two refinement attempts');
+  assert.equal(await snapshot(),compactBefore,'reviewed refinement still requires Apply');
+  await apply.click();assert.equal(JSON.parse(await snapshot()).elements[ids.button].text,'Continue');
+  await page.locator('#btn-undo').click();assert.equal(JSON.parse(await snapshot()).elements[ids.button].text,'Get started');
+
+  release=null;
+  setReply(request=>request.revisionFeedback?new Promise(resolve=>{release=()=>resolve(refined);}):compactPlan);
+  setReview(request=>({...ready(request),verdict:'revise',requirements:[{description:'Requested label',status:'unresolved',layerIds:[ids.button]}],correction:feedback}));
+  const beforeRefinementStop=await snapshot();await start('stop during refinement');
+  await new Promise(resolve=>{const poll=()=>release?resolve():setTimeout(poll,20);poll();});
+  assert.equal(await apply.count(),0);await panel.locator('[data-stop]').click();await done();release();
+  assert.equal(await snapshot(),beforeRefinementStop);assert.equal(await apply.count(),0,'a cancelled refinement never exposes Apply');
+
   setReply({...good,updates:[{id:ids.button,props:{text:'Continue'}}]});
   setReview(request=>({...ready(request),verdict:'unresolved',message:'The requested asset is unavailable.',requirements:[{description:'Requested asset','status':'unresolved',layerIds:[]}]}));
   const stable=await snapshot();await start('unresolved');await done();
@@ -162,5 +197,5 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   });
   assert(formCapture.count>0,JSON.stringify(formCapture));assert(formCapture.unchanged);assert.equal(formCapture.leaks,0);
   assert.deepEqual(errors,[]);
-  console.log('AI review browser: draft pixels, correction, 503 review recovery without regeneration, stable IDs, cooldown/scope/stale guards, bounded corrections, Stop, one Undo/Redo and form capture passed');
+  console.log('AI review browser: draft pixels, compact refinement/retry/cancellation, correction, 503 review recovery without regeneration, stable IDs, cooldown/scope/stale guards, bounded corrections, Stop, one Undo/Redo and form capture passed');
 };
