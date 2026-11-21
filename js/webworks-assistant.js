@@ -5,6 +5,7 @@
   let pending = null, controller = null, messages = [], identityKey = '', open = false, applying = false, connected = null;
   let previewOverlay, previewResize;
   let supportsVision = false;
+  let workingLabel = '', workingSince = 0;
   const $ = selector => panel.querySelector(selector);
   const icons = {
     sparkles: '<path d="m12 3 2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1Z"/><path d="m20 2 .7 2.3L23 5l-2.3.7L20 8l-.7-2.3L17 5l2.3-.7Z"/>',
@@ -50,6 +51,7 @@
     });
   }
   function working(text) {
+    workingLabel=text; workingSince=Date.now();
     $('[data-request-status]').textContent=text;
     $('[data-working]').lastElementChild.textContent=text;
   }
@@ -240,19 +242,31 @@
     const snap = snapshot(), frozenScope = scope(), requestIdentity = identityKey;
     remember('user', text); input.value = ''; input.style.height = ''; updateSend();
     controller = new AbortController(); const ownController = controller; let timedOut = false;
-    const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, 65000);
+    // The transaction includes generation, up to two reviews and three bounded
+    // captures. A generation-only deadline would cut off valid later stages.
+    const editableRequest=['edit','create'].includes(frozenScope.task);
+    const requestBudget=editableRequest?WebworksAssistantTiming.total:WebworksAssistantTiming.generation+WebworksAssistantTiming.capture+500;
+    const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, requestBudget);
+    const progress = setInterval(() => {
+      const elapsed = Math.floor((Date.now()-workingSince)/1000);
+      if (elapsed<10) return;
+      const text=workingLabel+' ('+elapsed+'s)';
+      $('[data-working]').lastElementChild.textContent=text;
+      if (elapsed%10===0) $('[data-request-status]').textContent=text;
+    },1000);
     busy(true); scroll();
     try {
       const requestContext = context(snap, frozenScope, text);
-      $('[data-request-status]').textContent = supportsVision ? 'Reading your canvas…' : 'Thinking about your request…';
+      working(supportsVision ? 'Reading your canvas…' : 'Thinking about your request…');
       const visual = supportsVision ? await WebworksAssistantContext.capture(snap,requestContext,ownController.signal) : {status:'unavailable',reason:'provider-text-only',images:[]};
       ownController.signal.throwIfAborted();
       if (requestIdentity !== identity()) return;
       if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed while preparing the request. Please send it again for a fresh view.');
-      $('[data-request-status]').textContent = 'Thinking about your request…';
+      working('Thinking about your request…');
       const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context:requestContext,visual }) });
       let plan = await response.json().catch(() => ({}));
-      if (ownController.signal.aborted || requestIdentity !== identity()) return;
+      ownController.signal.throwIfAborted();
+      if (requestIdentity !== identity()) return;
       if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
       if (plan.kind === 'proposal') {
@@ -280,7 +294,7 @@
       const row = remember('assistant', errorText); row.classList.add('wa-message--error');
       row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
       if (error.code === 'OUTSIDE_SCOPE') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
-    } finally { clearTimeout(timeout); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }
+    } finally { clearTimeout(timeout); clearInterval(progress); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }
   }
   async function newChat() {
     if (controller) return;

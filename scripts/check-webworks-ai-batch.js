@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const service = require('../src/lib/webworksAssistant');
 const plans = require('../js/webworks-assistant-plan');
 const contexts = require('../js/webworks-assistant-context');
+const {runStage} = require('./webworks-live-stage');
+const timing = require('../js/webworks-assistant-timing');
 
 module.exports = async function checkCombinedProposal() {
   const source = {
@@ -20,10 +22,10 @@ module.exports = async function checkCombinedProposal() {
   const before = JSON.stringify(source), scope = {task:'edit',ids:[],replace:false};
   const context = contexts.build(source,{scope,pageName:'Disposable combined editing check'});
   const started = Date.now();
-  const proposal = await service.complete({
+  const proposal = await runStage('COMBINED PREVIEW',timing.generation,signal=>service.complete({
     history:[],context,
     message:'Make these changes together in one batch preview: delete the unused navigation link (id unused), change the existing button text to exactly Login, move that same button into Navigation (id nav) while preserving its page position and appearance, and add editable text More near the left inside Navigation. Use an insert result alias when moving the new text into Navigation; do not guess its generated ID. Preserve the page heading and everything else. Return one combined proposal, not an explanation.',
-  },AbortSignal.timeout(60000));
+  },signal));
   assert.equal(proposal.kind,'proposal'); assert.equal(proposal.operation,'batch');
   const result = plans.prepare(proposal,source,scope,'live-batch'), nav = result.draft.elements.nav;
   assert(!result.draft.elements.unused);

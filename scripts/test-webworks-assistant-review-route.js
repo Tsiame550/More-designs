@@ -1,12 +1,14 @@
 'use strict';
 const assert=require('node:assert/strict');
 const express=require('express');
+const timing=require('../js/webworks-assistant-timing');
 const authPath=require.resolve('../src/middleware/auth'),ratePath=require.resolve('../src/lib/rateLimitStore'),servicePath=require.resolve('../src/lib/webworksAssistant');
 const saved=[authPath,ratePath,servicePath].map(path=>[path,require.cache[path]]);
 let calls=0,allowed=true,mode='ok',latestSignal;
+const nativeTimer=global.setTimeout;
 require.cache[authPath]={exports:{requireAuth(req,res,next){if(!req.headers['x-test-user'])return res.sendStatus(401);req.user={id:'review-test'};next();},blockImpersonateWrites(req,res,next){if(req.headers['x-test-impersonate'])return res.sendStatus(403);next();}}};
 require.cache[ratePath]={exports:{async consume(key,max){assert.equal(key,'webworks-assistant-review:review-test');assert.equal(max,80);return {ok:allowed,retryAfterSeconds:30};}}};
-require.cache[servicePath]={exports:{async review(_body,signal){calls++;latestSignal=signal;if(mode==='wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}));if(mode==='error')throw Error('private provider detail');return {verdict:'ready'};}}};
+require.cache[servicePath]={exports:{async review(_body,signal){calls++;latestSignal=signal;if(mode==='wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}));if(mode==='slow')return new Promise(resolve=>nativeTimer(()=>resolve({verdict:'ready'}),35));if(mode==='error')throw Error('private provider detail');return {verdict:'ready'};}}};
 const router=require('../src/routes/webworks-assistant');
 saved.forEach(([path,value])=>value?require.cache[path]=value:delete require.cache[path]);
 
@@ -24,7 +26,11 @@ saved.forEach(([path,value])=>value?require.cache[path]=value:delete require.cac
     assert.equal(calls,0);allowed=false;const limited=await post();assert.equal(limited.status,429);assert.equal(limited.headers.get('retry-after'),'30');assert.equal(calls,0);
     allowed=true;assert.equal((await post()).status,200);assert.equal(calls,1);
     mode='error';const failed=await post();assert.equal(failed.status,502);assert(!(await failed.text()).includes('private provider detail'));
-    mode='wait';global.setTimeout=(fn,ms,...args)=>timer(fn,ms===20000?30:ms,...args);
+    // Scale only deadline timers to milliseconds: a 35-second provider reply
+    // must survive the former 20-second cutoff, while retaining a hard limit.
+    mode='slow';global.setTimeout=(fn,ms,...args)=>timer(fn,[20000,60000].includes(ms)?ms/1000:ms,...args);
+    assert.equal((await post()).status,200);assert.equal(latestSignal.aborted,false);
+    mode='wait';global.setTimeout=(fn,ms,...args)=>timer(fn,ms===timing.review?30:ms,...args);
     const timeout=await post();assert.equal(timeout.status,504);assert(latestSignal.aborted);
     global.setTimeout=timer;
     const controller=new AbortController(),previous=calls,pending=post(body,{},controller.signal);

@@ -27,6 +27,9 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   await new Promise(resolve=>{const poll=()=>release?resolve():setTimeout(poll,20);poll();});
   assert.equal(await snapshot(),original,'draft capture and review never swap the live scene');
   assert.equal(await apply.count(),0);assert.equal(await page.locator('.wa-preview').count(),0);
+  await page.evaluate(()=>{const nativeNow=Date.now;window.restoreReviewTestTime=()=>{Date.now=nativeNow;};Date.now=()=>nativeNow()+11000;});
+  await page.waitForFunction(()=>/Checking the draft.*\(1[1-9]s\)/.test(document.querySelector('[data-working]')?.textContent));
+  await page.evaluate(()=>{window.restoreReviewTestTime();delete window.restoreReviewTestTime;});
   release();await done();await apply.waitFor();
   assert.equal(reviewRequests.length,initialCount+2);
   const first=reviewRequests[initialCount],second=reviewRequests[initialCount+1];

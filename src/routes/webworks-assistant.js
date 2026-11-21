@@ -3,6 +3,7 @@ const express = require('express');
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 const rateLimits = require('../lib/rateLimitStore');
 const service = require('../lib/webworksAssistant');
+const timing = require('../../js/webworks-assistant-timing');
 const router = express.Router();
 router.use(requireAuth, blockImpersonateWrites);
 router.get('/status', (_req, res) => {
@@ -12,7 +13,7 @@ router.get('/status', (_req, res) => {
 router.post('/messages', async (req, res) => {
   const body = req.body || {};
   if (typeof body.message !== 'string' || !body.message.trim() || body.message.length > 6000 || !body.context || !body.context.scope || !['create', 'edit', 'review', 'ask'].includes(body.context.scope.task) || !Array.isArray(body.context.scope.ids) || body.context.scope.ids.length > 120 || body.context.scope.ids.some(id => typeof id !== 'string') || typeof body.context.scope.replace !== 'boolean' || !Array.isArray(body.history) || body.history.length > 16 || body.history.some(m => !m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string' || m.content.length > 8000) || JSON.stringify(body.context).length > 180000) return res.status(400).json({ error: 'The request is too large or incomplete. Try a smaller scope.' });
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timing.generation);
   const cancel = () => { if (!res.writableEnded) controller.abort(); };
   res.on('close', cancel);
   try {
@@ -28,7 +29,7 @@ router.post('/review', async (req,res)=>{
   const body=req.body || {}, context=body.context;
   const sized=(value,max)=>value && typeof value==='object' && JSON.stringify(value).length<=max;
   if (typeof body.message!=='string' || !body.message.trim() || body.message.length>6000 || !sized(context,180000) || !context.scope || !['create','edit'].includes(context.scope.task) || !Array.isArray(context.scope.ids) || context.scope.ids.length>120 || context.scope.ids.some(id=>typeof id!=='string') || typeof context.scope.replace!=='boolean' || !Array.isArray(body.history) || body.history.length>16 || body.history.some(item=>!item || !['user','assistant'].includes(item.role) || typeof item.content!=='string' || item.content.length>8000) || !sized(body.afterContext,180000) || body.afterContext.page?.id!==context.page?.id || !sized(body.proposal,120000) || !sized(body.analysis,140000) || !Array.isArray(body.analysis.changes) || body.analysis.changes.length>240 || !Array.isArray(body.analysis.issues) || body.analysis.issues.length>32) return res.status(400).json({error:'The draft review is too large or incomplete. Try a smaller scope.'});
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timing.review);
   const cancel=()=>{if(!res.writableEnded)controller.abort();}; res.on('close',cancel);
   try {
     const rate=await rateLimits.consume('webworks-assistant-review:'+req.user.id,80,3600000);

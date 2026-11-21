@@ -5,6 +5,8 @@ const service=require('../src/lib/webworksAssistant');
 const contexts=require('../js/webworks-assistant-context');
 const plans=require('../js/webworks-assistant-plan');
 const check=require('../js/webworks-assistant-check');
+const {runStage}=require('./webworks-live-stage');
+const timing=require('../js/webworks-assistant-timing');
 
 module.exports=async function liveReview() {
   const source={page:'review-check',width:1440,height:900,html:null,breakpoint:'desktop',order:['button','card'],links:[],elements:{
@@ -17,12 +19,13 @@ module.exports=async function liveReview() {
   const started=Date.now();
   for(let round=0;round<2;round++) {
     const draft=plans.prepare(plan,source,scope,'live-review').draft;
-    const review=await service.review({message:'Rename the CTA to exactly Get started. Preserve every other layer and property.',history:[],context:contexts.build(source,{scope}),afterContext:contexts.build(draft,{scope:{task:'review',ids:[],replace:false}}),proposal:plan,analysis:check.analyze(source,draft),visual:{status:'unavailable',images:[]},afterVisual:{status:'unavailable',images:[]}},AbortSignal.timeout(20000));
+    const review=await runStage(round===0?'DRAFT CORRECTION REVIEW':'CORRECTED DRAFT REVIEW',timing.review,signal=>service.review({message:'Rename the CTA to exactly Get started. Preserve every other layer and property.',history:[],context:contexts.build(source,{scope}),afterContext:contexts.build(draft,{scope:{task:'review',ids:[],replace:false}}),proposal:plan,analysis:check.analyze(source,draft),visual:{status:'unavailable',images:[]},afterVisual:{status:'unavailable',images:[]}},signal));
     if(round===0) {
       assert.equal(review.verdict,'revise','review must detect and correct the unrelated deletion');
       plan=review.proposal;const corrected=plans.prepare(plan,source,scope,'live-review').draft;
       const expected=JSON.parse(original);expected.elements.button.text='Get started';
       assert.deepEqual(corrected,expected,'complete correction must retain the requested edit and restore every unrelated property');
+      console.log('LIVE DRAFT CORRECTION OK: unintended deletion detected; complete correction validated.');
     } else {
       assert.equal(review.verdict,'ready');assert(review.requirements.every(item=>item.status==='met'));
       assert.equal(review.coverage.visual,'unavailable','this CLI check supplies layer data, not fabricated canvas images');

@@ -6,6 +6,8 @@ require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true
 const service = require('../src/lib/webworksAssistant');
 const plans = require('../js/webworks-assistant-plan');
 const assert = require('node:assert/strict');
+const { runStage, describeFailure } = require('./webworks-live-stage');
+const timing = require('../js/webworks-assistant-timing');
 const cfg = service.config();
 const redact = text => cfg.token ? String(text).split(cfg.token).join('[redacted]') : String(text);
 const source = {
@@ -22,20 +24,20 @@ async function check() {
   if (process.argv.includes('--actions')) return require('./check-webworks-ai-actions')();
   const before = JSON.stringify(source);
   let started = Date.now();
-  const reply = await service.complete({message:'In one short sentence, say you can read this disposable connection test. Return a reply, not a proposal.',history:[],context:context('ask')},AbortSignal.timeout(60000));
+  const reply = await runStage('REPLY',timing.generation,signal=>service.complete({message:'In one short sentence, say you can read this disposable connection test. Return a reply, not a proposal.',history:[],context:context('ask')},signal));
   assert.equal(reply.kind,'reply');assert(!reply.local,'a local greeting cannot pass a live connection test');
   console.log('LIVE REPLY OK (' + ((Date.now()-started)/1000).toFixed(1) + 's):', redact(reply.message));
   if (cfg.vision) {
     started = Date.now();
     const visual = {status:'available',images:[{label:'Disposable canvas view',mimeType:'image/png',data:require('node:fs').readFileSync(path.join(__dirname,'fixtures/webworks-vision.png')).toString('base64'),width:256,height:160,bounds:{x:0,y:0,width:256,height:160}}]};
-    const visualReply = await service.complete({message:'What color is the large square in the attached canvas image? Name its color in one sentence. Use the image, not assumptions about the document.',history:[],context:{page:{id:'visual-check',name:'Disposable visual check',width:256,height:160,breakpoint:'desktop'},scope:{task:'ask',ids:[],replace:false},elements:[],truncated:false},visual},AbortSignal.timeout(60000));
+    const visualReply = await runStage('CANVAS VIEW',timing.generation,signal=>service.complete({message:'What color is the large square in the attached canvas image? Name its color in one sentence. Use the image, not assumptions about the document.',history:[],context:{page:{id:'visual-check',name:'Disposable visual check',width:256,height:160,breakpoint:'desktop'},scope:{task:'ask',ids:[],replace:false},elements:[],truncated:false},visual},signal));
     assert.equal(visualReply.kind,'reply');
     assert.equal(visualReply.contextUsed.visual,'available');
     assert.match(visualReply.message,/\bred\b/i,'the provider must read the visual input, not merely accept a request');
     console.log('LIVE CANVAS VIEW OK (' + ((Date.now()-started)/1000).toFixed(1) + 's): provider identified visual content absent from layer data.');
   } else console.log('CANVAS VIEW SKIPPED: vision is disabled for the configured provider.');
   started = Date.now();
-  const proposal = await service.complete({message:'Change only the selected button text to exactly "login". Return an edit proposal updating id "button"; preserve its other properties.',history:[],context:context('edit')},AbortSignal.timeout(60000));
+  const proposal = await runStage('EDIT',timing.generation,signal=>service.complete({message:'Change only the selected button text to exactly "login". Return an edit proposal updating id "button"; preserve its other properties.',history:[],context:context('edit')},signal));
   assert.equal(proposal.kind,'proposal','provider must return an editable proposal');
   const preview = plans.prepare(proposal, source, context('edit').scope, 'live-check');
   const expected = JSON.parse(before);
@@ -46,7 +48,7 @@ async function check() {
   started = Date.now();
   const deletionContext = context('edit');
   deletionContext.scope.ids = ['headline'];
-  const deletion = await service.complete({message:'Delete only the selected heading layer with exact id "headline". Remove the node using a delete proposal; keep the button and everything else unchanged.',history:[],context:deletionContext},AbortSignal.timeout(60000));
+  const deletion = await runStage('DELETE',timing.generation,signal=>service.complete({message:'Delete only the selected heading layer with exact id "headline". Remove the node using a delete proposal; keep the button and everything else unchanged.',history:[],context:deletionContext},signal));
   assert.equal(deletion.kind,'proposal');
   assert.equal(deletion.operation,'delete','a property patch cannot pass a real deletion check');
   const deletedPreview = plans.prepare(deletion,source,deletionContext.scope,'live-delete');
@@ -59,7 +61,7 @@ async function check() {
   started = Date.now();
   const compositionContext = context('edit');
   compositionContext.scope.ids = [];
-  const composition = await service.complete({message:'Create a compact landing page for a fictional bank, with a hero and two features. Insert a new frame with editable text children below the existing design, starting at y=900. Preserve all existing layers. Include x, y, width and height on every new frame and child. Extend the page height to contain the new section. Do not invent interest rates, guarantees or testimonials.',history:[],context:compositionContext},AbortSignal.timeout(60000));
+  const composition = await runStage('COMPOSITION',timing.generation,signal=>service.complete({message:'Create a compact landing page for a fictional bank, with a hero and two features. Insert a new frame with editable text children below the existing design, starting at y=900. Preserve all existing layers. Include x, y, width and height on every new frame and child. Extend the page height to contain the new section. Do not invent interest rates, guarantees or testimonials.',history:[],context:compositionContext},signal));
   assert.equal(composition.kind,'proposal','provider must return a composition proposal');
   assert.equal(composition.operation,'insert','existing content must be preserved');
   const compositionPreview = plans.prepare(composition, source, compositionContext.scope, 'live-composition');
@@ -71,7 +73,7 @@ async function check() {
   console.log('PASS: real provider reply, text edit, deletion and composition validated. No project files were changed.');
 }
 check().catch(error => {
-  console.error('LIVE CHECK FAILED:', redact(error.name==='TimeoutError'||error.name==='AbortError'?'Provider did not complete the request within 60 seconds.':error.message));
+  console.error('LIVE CHECK FAILED:', redact(describeFailure(error)));
   if (error.providerDiagnostic) console.error('Provider detail (local check only):', redact(error.providerDiagnostic));
   process.exitCode=1;
 });

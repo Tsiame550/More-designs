@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const service = require('../src/lib/webworksAssistant');
 const plans = require('../js/webworks-assistant-plan');
 const contexts = require('../js/webworks-assistant-context');
+const {runStage} = require('./webworks-live-stage');
+const timing = require('../js/webworks-assistant-timing');
 
 module.exports = async function checkActions() {
   const rect = (id, label, x, width) => ({id,label,type:'rect',x,y:40,width,height:50,text:label,fontSize:20,rotation:0,textColor:'#ffffff'});
@@ -36,7 +38,7 @@ module.exports = async function checkActions() {
   for (const [operation,message,verify] of cases) {
     const started = Date.now();
     const context = contexts.build(source,{scope,pageName:'Disposable editing action check'});
-    const proposal = await service.complete({message,history:[],context},AbortSignal.timeout(60000));
+    const proposal = await runStage(operation.toUpperCase(),timing.generation,signal=>service.complete({message,history:[],context},signal));
     assert.equal(proposal.kind,'proposal');
     assert.equal(proposal.operation,operation,'provider must use the dedicated '+operation+' action');
     const preview = plans.prepare(proposal,source,scope,'live-action');

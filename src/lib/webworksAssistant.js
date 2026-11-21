@@ -77,6 +77,9 @@ async function requestPlan(cfg, payload, signal) {
       body: JSON.stringify(payload),
     });
     data = await response.json().catch(() => ({}));
+    // Aborting while reading a response must retain the deadline/Stop reason,
+    // rather than being reclassified as an incomplete provider reply.
+    signal?.throwIfAborted();
     if (response.ok) break;
     if (attempt === 0 && [502, 503, 504].includes(response.status)) {
       await require('node:timers/promises').setTimeout(300, undefined, { signal });

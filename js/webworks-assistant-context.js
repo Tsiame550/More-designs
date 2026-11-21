@@ -2,10 +2,11 @@
 (function (root, factory) {
   const actions = typeof module === 'object' && module.exports ? require('./layer-actions') : root.LayerActions;
   const plans = typeof module === 'object' && module.exports ? require('./webworks-assistant-plan') : root.WebworksAssistantPlan;
-  const api = factory(root, actions, plans);
+  const timing = typeof module === 'object' && module.exports ? require('./webworks-assistant-timing') : root.WebworksAssistantTiming;
+  const api = factory(root, actions, plans, timing);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WebworksAssistantContext = api;
-})(typeof globalThis === 'object' ? globalThis : this, function (root, actions, plans) {
+})(typeof globalThis === 'object' ? globalThis : this, function (root, actions, plans, timing) {
   'use strict';
   const MAX_LAYERS = 180;
   const MAX_CONTEXT = 140000;
@@ -172,7 +173,7 @@
     const whole = {x:0,y:0,width:snap.width,height:snap.height};
     const views = [{label:'Whole canvas',bounds:whole}];
     const images = [];
-    const deadline = Date.now()+4500;
+    const deadline = Date.now()+timing.capture;
     if (context.selection.length) {
       const boxes = context.selection.map(row => row.bounds);
       const x = Math.max(0, Math.min(...boxes.map(b => b.x))-64);
@@ -244,7 +245,7 @@
     return page;
   }
   async function captureDraft(snap, context, signal) {
-    const images=[], deadline=Date.now()+4500, whole={x:0,y:0,width:snap.width,height:snap.height};
+    const images=[], deadline=Date.now()+timing.capture, whole={x:0,y:0,width:snap.width,height:snap.height};
     if (!root.CanvasOverlay?.capture) return {status:'unavailable',reason:'renderer-unavailable',images};
     const views=[{label:'Proposed whole canvas',bounds:whole}];
     if (context.selection?.length) {

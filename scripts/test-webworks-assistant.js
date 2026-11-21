@@ -266,6 +266,9 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     let retries=0;
     global.fetch=async()=>++retries===1?{ok:false,status:503,json:async()=>[{error:{status:'UNAVAILABLE'}}]}:{ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"kind":"reply","message":"Recovered."}'}]}]})};
     assert.equal((await service.complete(input)).message,'Recovered.');assert.equal(retries,2);
+    const bodyController=new AbortController(),bodyDeadline=new DOMException('Reading response exceeded deadline.','TimeoutError');
+    global.fetch=async()=>({ok:true,json:async()=>{bodyController.abort(bodyDeadline);throw bodyDeadline;}});
+    await assert.rejects(service.complete(input,bodyController.signal),error=>error===bodyDeadline,'response-body cancellation retains the actual deadline reason');
     process.env.GEMINI_MODEL = 'enabled-gemini-fixture';
     assert.equal(service.config().model,'enabled-gemini-fixture');
     process.env.WEBWORKS_AI_API_KEY = 'explicit-test-key';
