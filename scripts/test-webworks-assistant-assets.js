@@ -76,7 +76,20 @@ require.cache[storagePath]={exports:{publicUrl:name=>'/uploads/'+name}};
       assert.equal(choices.elements,undefined);assert.equal(providerCalls,1);
       assert.equal(assets.verify(choices.assetCatalog,'owner-a').length,1);
       assert(!JSON.stringify(choices.contextUsed).includes('proof'));
+      assert(choices.message.includes(query));
+      assert(choices.message.includes({photos:'stock photo library',logos:'brand logo library',uploads:'your uploads'}[source]));
     }
+    const db=require(dbPath),all=db.all;
+    try {
+      db.all=async()=>[];
+      global.fetch=async()=>reply({kind:'tool',tool:{name:'search_assets',source:'uploads',query:'school',presentation:'choices'}});
+      const emptyUploads=await service.complete({message:'Find my school photos.',history:[],context},undefined,{userId:'owner-a'});
+      assert.deepEqual(emptyUploads.assetGallery,[]);
+      assert.match(emptyUploads.message,/No matches in your uploads for “school”/,'an empty owner-scoped inventory is not a statement about stock photos');
+    } finally {db.all=all;}
+    global.fetch=async()=>reply({kind:'tool',tool:{name:'search_assets',source:'photos',query:'students',presentation:'choices'}});
+    const tablet=await service.complete({message:'Find school photos and let me choose.',history:[],context:{...context,page:{...context.page,breakpoint:'tablet'}}},undefined,{userId:'owner-a'});
+    assert.equal(tablet.kind,'reply');assert(tablet.assetGallery.length,'browsing stock photos is available on Tablet without proposing an unsupported breakpoint edit');
     const media=require(mediaPath),items=media.items,timer=global.setTimeout;
     try {
       let upstream,budgets=[];
@@ -87,13 +100,13 @@ require.cache[storagePath]={exports:{publicUrl:name=>'/uploads/'+name}};
       const failed=await service.complete({message:'Let me choose photographs.',history:[],context},undefined,{userId:'owner-a'});
       assert(budgets.includes(18000));assert(upstream.aborted);
       assert.equal(providerCalls,1);assert.equal(failed.kind,'reply');assert.deepEqual(failed.assetGallery,[]);
-      assert.match(failed.message,/image search did not complete/i);assert(!failed.assetCatalog);
+      assert.match(failed.message,/stock photo library.*school.*could not complete/i);assert(!failed.assetCatalog);
       media.items=async()=>({items:[]});
       const empty=await service.complete({message:'Let me choose photographs.',history:[],context},undefined,{userId:'owner-a'});
-      assert.deepEqual(empty.assetGallery,[]);assert.match(empty.message,/No matching images/);
+      assert.deepEqual(empty.assetGallery,[]);assert.match(empty.message,/No matches in the stock photo library for “school”/);
       media.items=async()=>{throw Error('Private source details');};
       const rejected=await service.complete({message:'Let me choose photographs.',history:[],context},undefined,{userId:'owner-a'});
-      assert.match(rejected.message,/image search did not complete/i);assert(!JSON.stringify(rejected).includes('Private source'));
+      assert.match(rejected.message,/could not complete/i);assert(!JSON.stringify(rejected).includes('Private source'));
       const stopped=new AbortController(),reason=Error('Stop choices');
       media.items=async query=>{upstream=query.signal;stopped.abort(reason);return new Promise(()=>{});};
       await assert.rejects(service.complete({message:'Let me choose photographs.',history:[],context},stopped.signal,{userId:'owner-a'}),error=>error===reason);

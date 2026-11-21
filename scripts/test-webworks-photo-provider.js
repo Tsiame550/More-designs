@@ -30,9 +30,31 @@ const catalog=require('../src/lib/mediaLibrary');
       return {ok:true,json:async()=>({page_count:1,results:[{id:'0d6afa92-6678-49b0-86df-37154a083a32',title:'Fallback forest',creator:'Openverse artist',foreign_landing_url:'https://example.org/forest',license:'cc-by',width:1000,height:600}]})};
     };
     const fallback=await catalog.items({...query,q:'fallback provider fixture'});assert.equal(fallback.items[0].id,'ov-0d6afa92667849b086df37154a083a32');assert.match(fallback.items[0].credit,/Openverse/);
+    // A valid empty response is not an unavailable service, but it still needs
+    // the alternative source before reporting no stock-photo matches.
+    for(const [index,primary] of [{totalHits:0,hits:[]},{hits:[{id:'bad',webformatURL:'https://cdn.pixabay.com/photo/ignored.jpg'}]},{}].entries()) {
+      const requests=[];
+      global.fetch=async url=>{
+        const target=new URL(url);requests.push(target.hostname);
+        if(target.hostname==='pixabay.com')return {ok:true,json:async()=>primary};
+        assert.equal(target.hostname,'api.openverse.org');
+        assert.equal(target.searchParams.get('q'),'empty stock fixture '+index);
+        return {ok:true,json:async()=>({results:[{id:'0d6afa92-6678-49b0-86df-37154a083a32',title:'Alternative photograph',creator:'Openverse artist',license:'cc-by'}]})};
+      };
+      const alternative=await catalog.items({...query,q:'empty stock fixture '+index});
+      assert.equal(alternative.items[0].id,'ov-0d6afa92667849b086df37154a083a32');
+      assert.deepEqual(requests,['pixabay.com','api.openverse.org']);
+      assert(!JSON.stringify(alternative).includes('offline-pixabay-key'));
+    }
+    global.fetch=async url=>({ok:true,json:async()=>new URL(url).hostname==='pixabay.com'?{hits:[]}:{results:[]}});
+    assert.deepEqual((await catalog.items({...query,q:'both sources empty fixture'})).items,[]);
+    global.fetch=async url=>new URL(url).hostname==='pixabay.com'?{ok:true,json:async()=>({hits:[]})}:{ok:false,status:403};
+    await assert.rejects(catalog.items({...query,q:'empty then blocked fixture'}),/Photo search failed/,'a blocked alternative is a search failure, never evidence of no images');
+    global.fetch=async url=>({ok:true,json:async()=>new URL(url).hostname==='pixabay.com'?{hits:[]}:{error:'unexpected response'}});
+    await assert.rejects(catalog.items({...query,q:'unreadable alternative fixture'}),/unreadable/,'an unreadable result list is not an empty search');
     const controller=new AbortController(),stop=Error('Cancel stock photo lookup');let upstream,calls=0;
     global.fetch=async(_url,options)=>{calls++;upstream=options.signal;return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));};
     const pending=catalog.items({...query,q:'cancel provider fixture',signal:controller.signal});assert(upstream);controller.abort(stop);await assert.rejects(pending,error=>error===stop);assert.equal(calls,1,'cancellation never starts a fallback request');
-    console.log('Stock photos: configured Pixabay search, real result IDs/credits, bounded CDN lookup, cache, Openverse fallback, no key disclosure and cancellation passed');
+    console.log('Stock photos: configured Pixabay search, real result IDs/credits, bounded CDN lookup, cache, empty/error fallback, honest blocked/malformed results, no key disclosure and cancellation passed');
   } finally {global.fetch=fetchBefore;dns.promises.lookup=lookup;if(key===undefined)delete process.env.PIXABAY_API_KEY;else process.env.PIXABAY_API_KEY=key;}
 })().catch(error=>{console.error(error);process.exitCode=1;});

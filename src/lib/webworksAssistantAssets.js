@@ -73,4 +73,12 @@ async function lookup(tool, context, owner, signal) {
   return { records, results: records };
 }
 function metadata(records) { return records.map(({ src, proof, issuedAt, ...row }) => row); }
-module.exports = { search, verify, validate, localCatalog, metadata };
+function choicesMessage(tool, result, failed) {
+  const source = {photos:'the stock photo library',logos:'the brand logo library',uploads:'your uploads'}[tool?.source] || 'the image library';
+  const query = text(tool?.query,120).trim();
+  const description = source + (query ? ' for “'+query+'”' : '');
+  if(failed)return 'Search in '+description+' could not complete. Try again or use an uploaded image. Your design is unchanged.';
+  if(result.results.length)return 'Results from '+description+'. Choose an image to preview it in your design.';
+  return 'No matches in '+description+'. Try fewer or broader search terms, or use an uploaded image. Your design is unchanged.';
+}
+module.exports = { search, verify, validate, localCatalog, metadata, choicesMessage };

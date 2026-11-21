@@ -634,7 +634,8 @@ async function openverseSearch(query, page, limit, signal) {
   const data = await openverseGet(
     '/v1/images/?q=' + encodeURIComponent(query) + '&page=' + page + '&page_size=' + size + '&license_type=commercial', signal
   );
-  const photos = Array.isArray(data.results) ? data.results : [];
+  if (!Array.isArray(data?.results)) throw Error('Photo search returned an unreadable result list.');
+  const photos = data.results;
   const rows = photos.map(/** Build a result with id, name, credit, meta, width, height. */ function (photo) {
     const id = packOpenverseId(photo && photo.id);
     if (!id) return null;
@@ -748,7 +749,9 @@ async function pixabayPhotos(query, page, limit, signal, id) {
     try {
       const response=await fetch(url.href,{signal:controller.signal,headers:{Accept:'application/json'}});
       if(!response.ok)throw Object.assign(Error('Photo search could not complete.'),{status:response.status===429?429:502});
-      data=await response.json();pixabayCache.set(cacheKey,{at:Date.now(),data});
+      data=await response.json();
+      if(!Array.isArray(data?.hits))throw Error('Photo search returned an unreadable result list.');
+      pixabayCache.set(cacheKey,{at:Date.now(),data});
       if(pixabayCache.size>200)pixabayCache.clear();
     } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
   }
@@ -1010,7 +1013,7 @@ async function items(query) {
       if(q.provider==='pixabay' && pixabayKey()) {
         try {found=await pixabayPhotos(term,page,limit,q.signal);}catch(error){q.signal?.throwIfAborted();}
       }
-      if(!found)found=await openverseSearch(term, page, limit, q.signal);
+      if(!found || !found.rows.length)found=await openverseSearch(term, page, limit, q.signal);
       return {
         category: category,
         page: page,
