@@ -7,13 +7,21 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
 const formSubmissions=[];
 const assistantRequests=[];
+const assistantReviewRequests=[];
 let assistantActionReply;
+let assistantReviewReply;
 let formStatus=200;
 const server = http.createServer(/** Complete http.createServer; run URL and res.setHeader. Accesses filesystem data and writes the HTTP response. */ async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
   if(url.pathname==='/webworks/assistant/status'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({connected:true,vision:true}));return;}
+  if(url.pathname==='/webworks/assistant/review'){
+    let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantReviewRequests.push(request);
+    res.setHeader('Content-Type','application/json');
+    const reply=assistantReviewReply?await assistantReviewReply(request):{verdict:'ready',message:'Requested changes are reflected in the draft.',requirements:[{description:'Requested changes are reflected in the draft.',status:'met',layerIds:[]}],notes:[],coverage:{visual:request.visual?.status==='available'&&request.afterVisual?.status==='available'?'available':'partial',scene:request.analysis?.truncated?'partial':'complete',textMetrics:request.analysis?.textMetrics}};
+    res.end(JSON.stringify(reply));return;
+  }
   if(url.pathname==='/webworks/assistant/messages'){
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
     res.setHeader('Content-Type','application/json');
@@ -409,6 +417,11 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       }
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
+    }
+    if (process.env.WEBWORKS_ASSISTANT_CHECK_ONLY) {
+      await page.locator('.wa-header-trigger').click();
+      await require('./test-webworks-assistant-check-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;},setReview:reply=>{assistantReviewReply=reply;},reviewRequests:assistantReviewRequests});
+      return;
     }
     if (process.env.WEBWORKS_ASSISTANT_SCOPE_ONLY) {
       await page.locator('.wa-header-trigger').click();

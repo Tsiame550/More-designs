@@ -93,6 +93,7 @@ module.exports = [
   'js/webworks-shell.js',
   'js/layer-actions.js',
   'js/webworks-assistant-plan.js',
+  'js/webworks-assistant-check.js',
   'js/webworks-assistant-context.js',
   'js/webworks-assistant.js',
 ];

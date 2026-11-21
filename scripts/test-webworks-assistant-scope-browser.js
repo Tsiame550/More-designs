@@ -82,6 +82,11 @@ module.exports = async function checkScopeRecovery({page,errors,setReply}) {
   assert.equal(await snapshot(),beforeInvalid);
   assert(!await panel.textContent().then(text=>text.includes('Misleading promise')));
   assert(await panel.getByRole('button',{name:'Use Whole page and retry',exact:true}).last().isVisible());
+  let retried;
+  setReply(request=>{retried=request;return {kind:'reply',message:'The original request was retained.'};});
+  await panel.getByRole('button',{name:'Use Whole page and retry',exact:true}).last().click();
+  await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);
+  assert.equal(retried.message,prompt,'client validation retries preserve the user request, not the error text');
   assert.deepEqual(errors,[]);
   console.log('AI scope browser: separate label clarification, explicit Whole page retry, no replacement permission, immutable preview/Undo, stale retry and client target guard passed');
 };

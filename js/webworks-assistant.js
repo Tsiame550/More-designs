@@ -49,6 +49,38 @@
       resolve:typeof CanvasFeatures !== 'undefined' ? CanvasFeatures.resolveElement : undefined,
     });
   }
+  function working(text) {
+    $('[data-request-status]').textContent=text;
+    $('[data-working]').lastElementChild.textContent=text;
+  }
+  async function checkDraft(plan,snap,frozenScope,text,history,beforeContext,visual,signal,fresh) {
+    const prefix='wa-'+Date.now().toString(36);
+    let corrected=false;
+    for (let attempt=0;attempt<2;attempt++) {
+      fresh(); WebworksAssistantPlan.validateShape(plan); WebworksAssistantPlan.validateTargets(plan,beforeContext);
+      const prepared=WebworksAssistantPlan.prepare(plan,snap,frozenScope,prefix);
+      const measureText=typeof TextLayoutEngine!=='undefined'?el=>{
+        const pad=typeof el.padding==='number'?el.padding:0;
+        const value=TextLayoutEngine.calculateLayout(el.text,{x:0,y:0,width:el.width,height:el.height},{fontFamily:el.fontFamily || 'Inter, system-ui',fontSize:el.fontSize || 14,fontWeight:el.fontWeight || 400,lineHeight:el.lineHeight || 1.5,letterSpacing:el.letterSpacing || 0,textWrap:!!el.textWrap,maxWidth:Math.max(1,el.width-pad*2)});
+        return {width:value.totalWidth+pad*2,height:value.totalHeight+pad*2};
+      }:undefined;
+      const analysis=WebworksAssistantCheck.analyze(snap,prepared.draft,{measureText});
+      const afterContext=WebworksAssistantContext.build(prepared.draft,{scope:{task:'review',ids:[],replace:false},selectedIds:analysis.changedIds,request:text,pageName:State.getActivePage()?.name,pages:State.getPages()});
+      working(corrected?'Checking the refined draft…':'Checking the draft against your request…');
+      const afterVisual=supportsVision?await WebworksAssistantContext.captureDraft(prepared.draft,afterContext,signal):{status:'unavailable',reason:'provider-text-only',images:[]};
+      fresh();
+      const response=await fetch(base()+'/webworks/assistant/review',{method:'POST',credentials:'include',headers:headers(),signal,body:JSON.stringify({message:text,history,context:beforeContext,afterContext,proposal:plan,analysis,visual,afterVisual})});
+      const review=await response.json().catch(()=>({})); fresh();
+      if (!response.ok) throw Error(review.error || 'The draft could not be checked. Your design is unchanged.');
+      if (!['ready','revise','unresolved'].includes(review.verdict) || typeof review.message!=='string' || !Array.isArray(review.requirements) || !review.requirements.length || !Array.isArray(review.notes) || !review.coverage) throw Error('The draft review could not be read. Your design is unchanged.');
+      if (review.verdict==='ready' && review.requirements.every(item=>item.status==='met')) return {plan,prepared,prefix,review:{...review,findings:analysis.issues,corrected,draftFingerprint:WebworksAssistantPlan.fingerprint(prepared.draft)}};
+      if (review.verdict==='revise' && attempt===0 && review.proposal) {
+        working('Refining the draft…'); plan=review.proposal; corrected=true; continue;
+      }
+      const remaining=review.requirements.filter(item=>item.status!=='met').map(item=>item.description).join('; ');
+      return {reply:{kind:'reply',operation:'reply',message:(attempt && review.verdict==='revise'?'The draft still needs changes after one correction. ':review.message)+(remaining?'\nUnresolved: '+remaining:''),scopeSuggestion:review.scopeSuggestion}};
+    }
+  }
   function refreshScope() {
     if (!panel) return;
     syncIdentity();
@@ -112,30 +144,14 @@
       const snap = proposed ? pending.prepared.draft : pending.snap;
       const scale = Math.min((stage.clientWidth - 48) / snap.width, Math.max(160, stage.clientHeight - 40) / Math.min(snap.height, 1600), 1);
       const holder = node('div', 'wa-preview-holder'); holder.style.width = snap.width * scale + 'px'; holder.style.height = snap.height * scale + 'px';
-      const page = node('div', 'wa-preview-page'); Object.assign(page.style, { width: snap.width + 'px', height: snap.height + 'px', transform: 'scale(' + scale + ')' });
-      // Draw the draft with the same renderer as the live canvas, without
-      // swapping live State. Images, SVGs, typography and groups retain fidelity.
-      const bitmap = CanvasOverlay.capture({x:0,y:0,width:snap.width,height:snap.height}, 4096, snap);
-      bitmap.className = 'wa-preview-bitmap'; bitmap.setAttribute('aria-hidden', 'true');
-      page.append(bitmap);
-      const accessible = node('div', 'wa-preview-text');
-      function mount(el, host) {
-        if (!el || el.visible === false) return;
-        const wrapper = node('div', 'wa-preview-layer');
-        Object.assign(wrapper.style, {left:(el.x || 0)+'px',top:(el.y || 0)+'px',width:el.width+'px',height:el.height+'px',transform:'rotate('+(el.rotation || 0)+'deg)',opacity:(el.opacity ?? 100)/100,overflow:el.clipContent?'hidden':'visible'});
-        host.append(wrapper);
-        if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) { wrapper.inert = true; Forms.renderFormElement(wrapper, el); }
-        if (el.text) accessible.append(node('p', '', el.text));
-        for (const child of el.children || []) mount(typeof child === 'string' ? snap.elements[child] : child, typeof child === 'string' ? page : wrapper);
-      }
-      snap.order.map(id => snap.elements[id]).filter(Boolean).forEach(el => mount(el, page));
-      page.append(accessible); holder.append(page); stage.append(holder);
+      const page = WebworksAssistantContext.renderSnapshot(snap);
+      page.style.transform = 'scale('+scale+')';
+      holder.append(page); stage.append(holder);
     }
     previewResize = new ResizeObserver(() => draw(showAfter)); previewResize.observe(stage); requestAnimationFrame(() => draw(true));
   }
-  function proposal(plan, snap, frozenScope, row) {
-    const prefix = 'wa-' + Date.now().toString(36);
-    const prepared = WebworksAssistantPlan.prepare(plan, snap, frozenScope, prefix);
+  function proposal(plan, snap, frozenScope, row, checked) {
+    const {prefix,prepared,review}=checked;
     const card = node('section', 'wa-proposal'); card.setAttribute('aria-label', 'Proposed changes');
     const heading = node('div', 'wa-proposal-heading'); heading.append(node('span', 'wa-eyebrow', 'READY TO REVIEW'), node('span', 'wa-preview-tag', 'Preview'));
     card.append(heading, node('h3', '', typeof plan.title === 'string' ? plan.title.slice(0, 100) : prepared.operation === 'batch' ? 'Combined changes' : prepared.operation === 'delete' ? 'Remove layers' : 'A new direction'));
@@ -145,6 +161,17 @@
       return list;
     }
     const list = changeList(prepared.changes.slice(0,6));
+    const quality=node('details','wa-review-summary');
+    const label=review.coverage.visual==='available' && review.coverage.scene==='complete'?'Request and canvas reviewed':review.coverage.visual==='unavailable'?'Reviewed using layer data':'Reviewed with a partial canvas view';
+    quality.append(node('summary','',label));
+    const checks=node('ul','wa-review-checks');
+    review.requirements.forEach(item=>checks.append(node('li','',item.description)));
+    if (review.corrected) checks.append(node('li','','The draft was refined after review.'));
+    if (review.coverage.visual==='unavailable') checks.append(node('li','','Canvas images were unavailable; the review used layer data.'));
+    if (review.coverage.scene==='partial') checks.append(node('li','','Some scene details were omitted; review coverage is limited.'));
+    review.notes.forEach(note=>checks.append(node('li','',note)));
+    review.findings.forEach(item=>checks.append(node('li','',(item.layerLabels || []).join(', ')+': '+item.message)));
+    quality.append(checks);
     const note = node('p', 'wa-proposal-note', prepared.operation === 'batch' ? prepared.stepCount + ' action' + (prepared.stepCount===1?'':'s') + ' will change your canvas together. One Undo restores the whole change. Nothing changes until you apply.' : prepared.operation === 'delete' ? 'Applying removes ' + prepared.removedIds.length + ' layer' + (prepared.removedIds.length===1?'':'s') + '. Undo restores them. Nothing changes until you apply.' : prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
     const actions = node('div', 'wa-proposal-actions');
     const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
@@ -155,8 +182,8 @@
       more.append(node('summary','','Show '+(prepared.changes.length-6)+' more changes'),changeList(prepared.changes.slice(6)));
       card.append(more);
     }
-    card.append(view, note, actions); row.append(card);
-    pending = { prepared, plan:JSON.parse(JSON.stringify(plan)), prefix, snap, fingerprint: WebworksAssistantPlan.fingerprint(snap), scope: frozenScope, card, apply, view, note, stale: false };
+    card.append(quality, view, note, actions); row.append(card);
+    pending = { prepared, review, plan:JSON.parse(JSON.stringify(plan)), prefix, snap, fingerprint: WebworksAssistantPlan.fingerprint(snap), scope: frozenScope, card, apply, view, note, stale: false };
     messages.at(-1).preview = true; save(); updateSend();
     showPreview();
   }
@@ -167,6 +194,7 @@
     let prepared;
     try { prepared = WebworksAssistantPlan.prepare(pending.plan, snapshot(), pending.scope, pending.prefix); }
     catch (error) { dismissProposal(error.message + ' Your design is unchanged.'); return; }
+    if (WebworksAssistantPlan.fingerprint(prepared.draft)!==pending.review.draftFingerprint) { dismissProposal('The draft changed after review. Request a fresh preview.'); return; }
     const draft = prepared.draft;
     applying = true;
     State.pushHistory({ includeProtoLinks: true });
@@ -197,6 +225,7 @@
     finally { applying = false; refreshScope(); scroll(); }
   }
   function busy(active) {
+    if (active) working('Thinking about your request…');
     input.disabled = active; taskSelect.disabled = active; scopeSelect.disabled = active;
     $('[data-new-chat]').disabled = active; $('[data-send]').hidden = active; $('[data-stop]').hidden = !active;
     $('[data-working]').hidden = !active; $('[data-request-status]').textContent = active ? 'Thinking about your request…' : '';
@@ -222,7 +251,7 @@
       if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed while preparing the request. Please send it again for a fresh view.');
       $('[data-request-status]').textContent = 'Thinking about your request…';
       const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context:requestContext,visual }) });
-      const plan = await response.json().catch(() => ({}));
+      let plan = await response.json().catch(() => ({}));
       if (ownController.signal.aborted || requestIdentity !== identity()) return;
       if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
@@ -230,17 +259,25 @@
         WebworksAssistantPlan.validateShape(plan);
         WebworksAssistantPlan.validateTargets(plan, requestContext);
       }
-      if (!plan.local) { connection.textContent = 'Connected'; connection.title = plan.contextUsed?.visual === 'available' ? 'The AI received your canvas view and layer context.' : plan.contextUsed?.visual === 'partial' ? 'The AI received a partial canvas view and layer context.' : 'The AI used layer context; a canvas image was unavailable.'; connection.classList.add('is-connected'); }
+      const fresh=()=>{
+        ownController.signal.throwIfAborted();
+        if (requestIdentity!==identity() || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope())!==JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
+      };
+      let checked;
+      if (plan.kind==='proposal') {
+        fresh(); checked=await checkDraft(plan,snap,frozenScope,text,history,requestContext,visual,ownController.signal,fresh);
+        plan=checked.reply || checked.plan;
+      }
+      fresh();
+      if (!plan.local) { connection.textContent = 'Connected'; connection.title = checked?.review ? 'The draft was reviewed before preview.' : plan.contextUsed?.visual === 'available' ? 'The AI received your canvas view and layer context.' : 'The AI used the available canvas context.'; connection.classList.add('is-connected'); }
       const row = remember('assistant', plan.message);
-      if (plan.kind === 'proposal') {
-        if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
-        proposal(plan, snap, frozenScope, row);
-      } else if (plan.scopeSuggestion === 'page') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
+      if (plan.kind === 'proposal') proposal(plan,snap,frozenScope,row,checked);
+      else if (plan.scopeSuggestion === 'page') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
     } catch (error) {
       if (requestIdentity !== identity()) return;
       if (!ownController.signal.aborted) { connection.textContent = 'Request failed'; connection.classList.remove('is-connected'); }
-      const text = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
-      const row = remember('assistant', text); row.classList.add('wa-message--error');
+      const errorText = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
+      const row = remember('assistant', errorText); row.classList.add('wa-message--error');
       row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
       if (error.code === 'OUTSIDE_SCOPE') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
     } finally { clearTimeout(timeout); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }

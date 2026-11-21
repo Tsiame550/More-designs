@@ -24,4 +24,19 @@ router.post('/messages', async (req, res) => {
     if (!res.destroyed) res.status(controller.signal.aborted ? 504 : error.status || 502).json({ error: controller.signal.aborted ? 'The request took too long. Your design is unchanged.' : error.status ? error.message : 'AI is temporarily unavailable. Your design is unchanged.' });
   } finally { clearTimeout(timer); res.off('close', cancel); }
 });
+router.post('/review', async (req,res)=>{
+  const body=req.body || {}, context=body.context;
+  const sized=(value,max)=>value && typeof value==='object' && JSON.stringify(value).length<=max;
+  if (typeof body.message!=='string' || !body.message.trim() || body.message.length>6000 || !sized(context,180000) || !context.scope || !['create','edit'].includes(context.scope.task) || !Array.isArray(context.scope.ids) || context.scope.ids.length>120 || context.scope.ids.some(id=>typeof id!=='string') || typeof context.scope.replace!=='boolean' || !Array.isArray(body.history) || body.history.length>16 || body.history.some(item=>!item || !['user','assistant'].includes(item.role) || typeof item.content!=='string' || item.content.length>8000) || !sized(body.afterContext,180000) || body.afterContext.page?.id!==context.page?.id || !sized(body.proposal,120000) || !sized(body.analysis,140000) || !Array.isArray(body.analysis.changes) || body.analysis.changes.length>240 || !Array.isArray(body.analysis.issues) || body.analysis.issues.length>32) return res.status(400).json({error:'The draft review is too large or incomplete. Try a smaller scope.'});
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  const cancel=()=>{if(!res.writableEnded)controller.abort();}; res.on('close',cancel);
+  try {
+    const rate=await rateLimits.consume('webworks-assistant-review:'+req.user.id,80,3600000);
+    if (!rate.ok) {res.set('Retry-After',String(rate.retryAfterSeconds || 60));return res.status(429).json({error:'You have reached the hourly AI review limit. Please try again later.'});}
+    res.json(await service.review(body,controller.signal));
+  } catch(error) {
+    if(!res.destroyed)res.status(controller.signal.aborted?504:error.status || 502).json({error:controller.signal.aborted?'The draft review took too long. Your design is unchanged.':error.status?error.message:'The draft could not be checked. Your design is unchanged.'});
+  } finally {clearTimeout(timer);res.off('close',cancel);}
+});
+
 module.exports = router;

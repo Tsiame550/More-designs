@@ -22,11 +22,14 @@ The model chooses the action and exact targets. Deterministic code calculates th
 - `npm run ai:audit`: exercises the actual JSON-mode request format and advertised capabilities and disposable action drafts without network calls or `.env`.
 - `npm run test:webworks-assistant-plan`: existing edit/context/delete regressions plus new geometry, hierarchy, copying, reference-remapping, scope/lock, auto-layout and browser/server parity checks.
 - `npm run test:webworks-actions`: additionally exercises all ten actions through actual browser proposals, native preview pixels, Apply, Discard, stale-preview protection and one-step Undo/Redo.
+- `npm run test:webworks-review`: checks pre-preview review, actual draft-image pixels, unintended-change correction against the original scene, bounded revisions, cancellation/staleness, original-scope enforcement, intentional overlap and one-step Apply/Undo/Redo. Provider replies are controlled fixtures.
 - Existing native layout/copy/scale/nesting browser checks guard the shared layout extraction and editor behavior.
 
-The new preview uses the live canvas drawing code with a supplied snapshot, without swapping State. Forms use their existing DOM renderer. Apply reruns validation against the original fingerprint and scope before committing.
+The new preview uses the live canvas drawing code with a supplied snapshot, without swapping State. Forms use their existing DOM renderer. A separate model review compares requested outcomes against actual before/after scene data, differences and available images, with at most one corrected draft before Preview. Apply reruns validation against the original fingerprint and scope and verifies the reviewed draft fingerprint before committing. Advisory geometry/contrast findings have partial coverage and do not guarantee design quality.
 
 The audit exits 0 for verified drafts, 2 for missing operations, 1 for a probe error. It is an offline capability check, not evidence that a live provider generated a valid proposal. To test the real configured model locally, run `npm run ai:check:actions` for ten individual actions, or `npm run ai:check:batch` for one combined transaction. Both use disposable scenes and never save a project.
+
+`npm run ai:check:review` separately verifies that the configured model detects and corrects an unintended deletion, then approves the corrected disposable draft. It is a layer-data test; browser fixtures test the actual image path. No live-provider result is claimed from offline tests.
 
 ## Boundaries
 

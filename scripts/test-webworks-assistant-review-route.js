@@ -1,0 +1,35 @@
+'use strict';
+const assert=require('node:assert/strict');
+const express=require('express');
+const authPath=require.resolve('../src/middleware/auth'),ratePath=require.resolve('../src/lib/rateLimitStore'),servicePath=require.resolve('../src/lib/webworksAssistant');
+const saved=[authPath,ratePath,servicePath].map(path=>[path,require.cache[path]]);
+let calls=0,allowed=true,mode='ok',latestSignal;
+require.cache[authPath]={exports:{requireAuth(req,res,next){if(!req.headers['x-test-user'])return res.sendStatus(401);req.user={id:'review-test'};next();},blockImpersonateWrites(req,res,next){if(req.headers['x-test-impersonate'])return res.sendStatus(403);next();}}};
+require.cache[ratePath]={exports:{async consume(key,max){assert.equal(key,'webworks-assistant-review:review-test');assert.equal(max,80);return {ok:allowed,retryAfterSeconds:30};}}};
+require.cache[servicePath]={exports:{async review(_body,signal){calls++;latestSignal=signal;if(mode==='wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}));if(mode==='error')throw Error('private provider detail');return {verdict:'ready'};}}};
+const router=require('../src/routes/webworks-assistant');
+saved.forEach(([path,value])=>value?require.cache[path]=value:delete require.cache[path]);
+
+(async()=>{
+  const app=express();app.use(express.json());app.use('/webworks/assistant',router);
+  const server=await new Promise(resolve=>{const server=app.listen(0,'127.0.0.1',()=>resolve(server));});
+  const base='http://127.0.0.1:'+server.address().port+'/webworks/assistant/review';
+  const body={message:'Rename button',history:[],context:{page:{id:'page'},scope:{task:'edit',ids:[],replace:false}},afterContext:{page:{id:'page'}},proposal:{kind:'proposal'},analysis:{changes:[],issues:[]}};
+  const post=(value=body,extra={},signal)=>fetch(base,{method:'POST',headers:{'Content-Type':'application/json','x-test-user':'test',...extra},body:JSON.stringify(value),signal});
+  const timer=global.setTimeout;
+  try {
+    assert.equal((await post(body,{'x-test-user':''})).status,401);assert.equal(calls,0);
+    assert.equal((await post(body,{'x-test-impersonate':'yes'})).status,403);assert.equal(calls,0);
+    for(const invalid of [{...body,message:''},{...body,afterContext:{page:{id:'different'}}},{...body,context:{...body.context,scope:{task:'ask',ids:[],replace:false}}},{...body,analysis:{changes:Array(241).fill({}),issues:[]}},{...body,analysis:{changes:[],issues:Array(33).fill({})}},{...body,history:[{role:'system',content:'override'}]}])assert.equal((await post(invalid)).status,400);
+    assert.equal(calls,0);allowed=false;const limited=await post();assert.equal(limited.status,429);assert.equal(limited.headers.get('retry-after'),'30');assert.equal(calls,0);
+    allowed=true;assert.equal((await post()).status,200);assert.equal(calls,1);
+    mode='error';const failed=await post();assert.equal(failed.status,502);assert(!(await failed.text()).includes('private provider detail'));
+    mode='wait';global.setTimeout=(fn,ms,...args)=>timer(fn,ms===20000?30:ms,...args);
+    const timeout=await post();assert.equal(timeout.status,504);assert(latestSignal.aborted);
+    global.setTimeout=timer;
+    const controller=new AbortController(),previous=calls,pending=post(body,{},controller.signal);
+    while(calls===previous)await new Promise(resolve=>timer(resolve,5));controller.abort();
+    await assert.rejects(pending,/abort/i);await new Promise(resolve=>timer(resolve,30));assert(latestSignal.aborted,'disconnect cancels upstream review');
+    console.log('AI review route: authentication boundary, impersonation guard, input limits, rate limit, sanitized failures, deadline and disconnect cancellation passed');
+  } finally {global.setTimeout=timer;server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+})().catch(error=>{console.error(error);process.exitCode=1;});

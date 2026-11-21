@@ -222,5 +222,71 @@
       return unavailable('capture-failed');
     }
   }
-  return {build,capture};
+  /** Detached preview content: the native painter plus existing DOM form controls. */
+  function renderSnapshot(snap, maxSide = 4096) {
+    const page=document.createElement('div'); page.className='wa-preview-page';
+    Object.assign(page.style,{width:snap.width+'px',height:snap.height+'px'});
+    const bitmap=root.CanvasOverlay.capture({x:0,y:0,width:snap.width,height:snap.height},maxSide,snap);
+    bitmap.className='wa-preview-bitmap'; bitmap.setAttribute('aria-hidden','true'); page.append(bitmap);
+    const accessible=document.createElement('div'); accessible.className='wa-preview-text';
+    const seen=new Set();
+    function mount(el,host) {
+      if (!el || el.visible===false || seen.has(el.id)) return;
+      seen.add(el.id);
+      const wrapper=document.createElement('div'); wrapper.className='wa-preview-layer';
+      Object.assign(wrapper.style,{left:(el.x || 0)+'px',top:(el.y || 0)+'px',width:el.width+'px',height:el.height+'px',transform:'rotate('+(el.rotation || 0)+'deg) scale('+(el.flipH?-1:1)+','+(el.flipV?-1:1)+')',opacity:(el.opacity ?? 100)/100,overflow:el.clipContent?'hidden':'visible'});
+      host.append(wrapper);
+      if (root.Forms?.isFormType(el.type)) { wrapper.inert=true; root.Forms.renderFormElement(wrapper,el); }
+      if (el.text) { const text=document.createElement('p'); text.textContent=el.text; accessible.append(text); }
+      for (const child of el.children || []) mount(typeof child==='string'?snap.elements[child]:child,typeof child==='string'?page:wrapper);
+    }
+    snap.order.forEach(id=>mount(snap.elements[id],page)); page.append(accessible);
+    return page;
+  }
+  async function captureDraft(snap, context, signal) {
+    const images=[], deadline=Date.now()+4500, whole={x:0,y:0,width:snap.width,height:snap.height};
+    if (!root.CanvasOverlay?.capture) return {status:'unavailable',reason:'renderer-unavailable',images};
+    const views=[{label:'Proposed whole canvas',bounds:whole}];
+    if (context.selection?.length) {
+      const boxes=context.selection.map(row=>row.bounds), x=Math.max(0,Math.min(...boxes.map(b=>b.x))-64), y=Math.max(0,Math.min(...boxes.map(b=>b.y))-64);
+      const right=Math.min(snap.width,Math.max(...boxes.map(b=>b.x+b.width))+64), bottom=Math.min(snap.height,Math.max(...boxes.map(b=>b.y+b.height))+64);
+      if (right>x && bottom>y && (right-x<snap.width*.8 || bottom-y<snap.height*.8)) views.push({label:'Proposed changes in detail',bounds:{x,y,width:right-x,height:bottom-y}});
+    }
+    let holder;
+    try {
+      const rows=[];
+      function collect(el) { if (!el || rows.includes(el)) return; rows.push(el); (el.children || []).forEach(child=>collect(typeof child==='string'?snap.elements[child]:child)); }
+      snap.order.forEach(id=>collect(snap.elements[id]));
+      const hasForms=rows.some(el=>String(el.type).startsWith('form-'));
+      const forms=hasForms && !!root.Forms?.renderFormElement, embedded=rows.some(el=>['video','iframe','html'].includes(el.type)) || hasForms && !forms;
+      let html2canvas,page;
+      if (forms) {
+        html2canvas=await bounded(loadRenderer(),signal,deadline);
+        holder=document.createElement('div'); holder.inert=true;
+        Object.assign(holder.style,{position:'fixed',left:'-100000px',top:'0',pointerEvents:'none'});
+        page=renderSnapshot(snap,1536); page.id='wa-review-capture';
+        holder.append(page); document.body.append(holder);
+      }
+      for (const view of views) {
+        signal?.throwIfAborted();
+        const bounds=view.bounds, scale=Math.min(1,1536/Math.max(bounds.width,bounds.height));
+        let canvas=root.CanvasOverlay.capture(bounds,1536,snap);
+        if (forms) canvas=await bounded(html2canvas(page,{x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height,scale,backgroundColor:'#ffffff',logging:false,useCORS:true,allowTaint:false,imageTimeout:1500,onclone(doc){
+          const clone=doc.getElementById('wa-review-capture'); doc.body.append(clone); Object.assign(clone.style,{position:'absolute',left:'0',top:'0',transform:'none',boxShadow:'none'});
+        }}),signal,deadline);
+        else {
+          const opaque=document.createElement('canvas'); opaque.width=canvas.width; opaque.height=canvas.height;
+          const ctx=opaque.getContext('2d'); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,opaque.width,opaque.height); ctx.drawImage(canvas,0,0); canvas=opaque;
+        }
+        const data=canvas.toDataURL('image/jpeg',.82).split(',')[1];
+        if (!data || data.length>1400000) throw Error('Draft image is too large');
+        images.push({label:view.label,mimeType:'image/jpeg',data,width:canvas.width,height:canvas.height,bounds});
+      }
+      return {status:embedded?'partial':'available',reason:embedded?'embedded-content':undefined,images};
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return {status:images.length?'partial':'unavailable',reason:images.length?'capture-incomplete':'capture-failed',images};
+    } finally { holder?.remove(); }
+  }
+  return {build,capture,captureDraft,renderSnapshot};
 });
