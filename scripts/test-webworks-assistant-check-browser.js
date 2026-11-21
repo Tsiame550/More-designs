@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 
-module.exports=async function checkReview({page,errors,setReply,setReview,reviewRequests}) {
+module.exports=async function checkReview({page,errors,setReply,setReview,reviewRequests,messageRequests}) {
   const panel=page.locator('#webworks-assistant');
   await panel.waitFor();
   const snapshot=()=>page.evaluate(()=>JSON.stringify({elements:State.peekElements(),order:State.getLayerOrder(),links:State.getProtoLinks(),selection:State.getSelectedIds(),zoom:State.get('zoom'),history:State.get('history').past.length}));
@@ -90,6 +90,68 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   assert.equal(await snapshot(),intentional,'advisory overlap does not auto-move content');
   await panel.getByRole('button',{name:'Discard',exact:true}).click();
 
+  const unavailable={httpStatus:502,error:'Google Gemini is temporarily unavailable. (Provider HTTP 503.) Your design is unchanged.',stage:'review',retryable:true};
+  const copyPlan={kind:'proposal',operation:'batch',message:'Duplicate the button and label its copy.',steps:[
+    {operation:'duplicate',action:{ids:[ids.button],dx:180,dy:0},as:'retry_copy'},
+    {operation:'edit',updates:[{id:'$retry_copy',props:{text:'Learn more'}}]},
+  ]};
+  setReply(copyPlan);setReview(()=>({...unavailable,retryAfterSeconds:1}));
+  const recoveryBefore=await snapshot(),generationCount=messageRequests.length,reviewCount=reviewRequests.length;
+  await start('recover the existing draft after review 503');await done();
+  assert.equal(await snapshot(),recoveryBefore);assert.equal(await apply.count(),0);assert.equal(await page.locator('.wa-preview').count(),0);
+  assert(await panel.getByText('The draft could not be reviewed.',{exact:false}).count());
+  const retry=panel.getByRole('button',{name:/Retry draft review/}).last();
+  assert(await retry.isDisabled(),'respect a reported provider cooldown before manual retry');
+  setReview(ready);await retry.click();await done();await apply.waitFor();
+  assert.equal(messageRequests.length,generationCount+1,'retry review must not regenerate the design or repeat the user message');
+  assert.equal(reviewRequests.length,reviewCount+2);
+  assert.deepEqual(reviewRequests[reviewCount+1].proposal,reviewRequests[reviewCount].proposal);
+  assert.deepEqual(reviewRequests[reviewCount+1].afterContext.elements,reviewRequests[reviewCount].afterContext.elements,'generated IDs and draft remain stable across review retry');
+  assert.equal(await snapshot(),recoveryBefore);await apply.click();
+  assert(Object.values(JSON.parse(await snapshot()).elements).some(node=>node.text==='Learn more'));
+  await page.locator('#btn-undo').click();
+  const restoredRecovery=JSON.parse(await snapshot()),expectedRecovery=JSON.parse(recoveryBefore);delete restoredRecovery.history;delete expectedRecovery.history;
+  assert.deepEqual(restoredRecovery,expectedRecovery,'recovered review still applies as one reversible transaction');
+
+  setReply(copyPlan);setReview(()=>unavailable);
+  await start('stale recovery');await done();
+  const staleCounts=[messageRequests.length,reviewRequests.length];
+  await page.evaluate(id=>{State.updateElement(id,{text:'Changed after 503'});Canvas.renderAll();},ids.button);
+  const changedAfter503=await snapshot();
+  await panel.getByRole('button',{name:'Retry draft review',exact:true}).last().click();
+  assert.deepEqual([messageRequests.length,reviewRequests.length],staleCounts);assert.equal(await snapshot(),changedAfter503);assert.equal(await apply.count(),0);
+  assert(await panel.getByText('The canvas or scope changed. Send a fresh request before reviewing another draft.',{exact:true}).count());
+
+  await start('scope recovery');await done();
+  const scopeCounts=[messageRequests.length,reviewRequests.length];
+  await page.evaluate(id=>State.selectElement(id),ids.button);await panel.locator('#wa-scope-select').selectOption('selection');
+  const changedScope=await snapshot();await panel.getByRole('button',{name:'Retry draft review',exact:true}).last().click();
+  assert.deepEqual([messageRequests.length,reviewRequests.length],scopeCounts);assert.equal(await snapshot(),changedScope);assert.equal(await apply.count(),0);
+  await page.evaluate(()=>State.selectElement(null));await panel.locator('#wa-scope-select').selectOption('page');
+
+  const correctedRounds=reviewRequests.length,correctedGenerations=messageRequests.length;
+  setReply({...copyPlan,steps:[...copyPlan.steps,{operation:'delete',deleteIds:[ids.other]}]});
+  setReview(request=>reviewRequests.length===correctedRounds+1?{...revise(request),proposal:copyPlan}:unavailable);
+  await start('503 after the one correction');await done();
+  assert.equal(reviewRequests.length,correctedRounds+2);assert.equal(await apply.count(),0);
+  setReview(request=>({...revise(request),proposal:copyPlan}));
+  await panel.getByRole('button',{name:'Retry draft review',exact:true}).last().click();await done();
+  assert.equal(messageRequests.length,correctedGenerations+1);assert.equal(reviewRequests.length,correctedRounds+3);
+  assert.equal(await apply.count(),0,'manual recovery cannot reset the one-correction budget');
+
+  setReply(copyPlan);setReview(()=>unavailable);await start('stop a review retry');await done();
+  const stopBefore=await snapshot();release=null;setReview(request=>new Promise(resolve=>{release=()=>resolve(ready(request));}));
+  await panel.getByRole('button',{name:'Retry draft review',exact:true}).last().click();
+  await new Promise(resolve=>{const poll=()=>release?resolve():setTimeout(poll,20);poll();});
+  await panel.locator('[data-stop]').click();await done();release();
+  assert.equal(await snapshot(),stopBefore);assert.equal(await apply.count(),0);
+
+  setReply({httpStatus:502,error:'Google Gemini is temporarily unavailable. (Provider HTTP 503.)',stage:'generation',retryable:true});
+  const noDraftReviews=reviewRequests.length;await start('generation 503');await done();
+  assert.equal(reviewRequests.length,noDraftReviews);assert.equal(await apply.count(),0);
+  assert.equal(await panel.getByRole('button',{name:'Retry draft review',exact:true}).count(),0,'a generation failure has no existing draft to review');
+  assert(await panel.getByText('The AI could not complete your request.',{exact:false}).count());
+
   const formCapture=await page.evaluate(async()=>{
     const form=State.addElement({type:'form-input',x:40,y:300,width:300,height:48,placeholder:'Your email',fill:'#ffffff'});Canvas.renderAll();
     const snap={page:State.getActivePageId(),elements:structuredClone(State.peekElements()),order:State.getLayerOrder().slice(),width:1440,height:900,html:null,breakpoint:'desktop',links:[]};
@@ -100,5 +162,5 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   });
   assert(formCapture.count>0,JSON.stringify(formCapture));assert(formCapture.unchanged);assert.equal(formCapture.leaks,0);
   assert.deepEqual(errors,[]);
-  console.log('AI review browser: draft image pixels, original-based correction, no premature Apply, one Undo/Redo, unresolved results, bounded retries, Stop, stale drafts and form capture passed');
+  console.log('AI review browser: draft pixels, correction, 503 review recovery without regeneration, stable IDs, cooldown/scope/stale guards, bounded corrections, Stop, one Undo/Redo and form capture passed');
 };

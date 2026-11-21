@@ -1,6 +1,7 @@
 'use strict';
 const plans = require('../../js/webworks-assistant-plan');
 const visuals = require('./webworksAssistantVisual');
+const retryPolicy = require('./webworksAssistantRetry');
 // An explicit, single-provider connection. No hidden fallbacks or template generation.
 function config() {
   const read = name => String(process.env[name] || '').trim();
@@ -68,8 +69,9 @@ function parsePlan(text) {
 }
 async function requestPlan(cfg, payload, signal) {
   let data;
-  // Retry one explicit transient failure; never change provider or model.
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Space explicit transient failures within the caller's existing deadline.
+  // Never retry validation/auth failures or switch provider/model.
+  for (let attempt = 0; attempt < retryPolicy.maxAttempts; attempt++) {
     signal?.throwIfAborted();
     const response = await fetch(cfg.base + (cfg.gemini ? '/interactions' : '/chat/completions'), {
       method: 'POST', signal,
@@ -81,11 +83,15 @@ async function requestPlan(cfg, payload, signal) {
     // rather than being reclassified as an incomplete provider reply.
     signal?.throwIfAborted();
     if (response.ok) break;
-    if (attempt === 0 && [502, 503, 504].includes(response.status)) {
-      await require('node:timers/promises').setTimeout(300, undefined, { signal });
+    const retry = retryPolicy.retryDelay(response,data,attempt);
+    if (attempt < retryPolicy.maxAttempts-1 && retry.retryable && retry.delayMs <= retryPolicy.maxDelayMs) {
+      await require('node:timers/promises').setTimeout(retry.delayMs, undefined, { signal });
       continue;
     }
-    throw providerError(response.status, data, cfg);
+    const failure=providerError(response.status, data, cfg);
+    failure.retryable=retry.retryable;
+    if (retry.retryable) failure.retryAfterSeconds=retry.retryAfterSeconds || Math.ceil(retry.delayMs/1000);
+    throw failure;
   }
   let text;
   if (cfg.gemini) {

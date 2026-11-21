@@ -20,6 +20,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantReviewRequests.push(request);
     res.setHeader('Content-Type','application/json');
     const reply=assistantReviewReply?await assistantReviewReply(request):{verdict:'ready',message:'Requested changes are reflected in the draft.',requirements:[{description:'Requested changes are reflected in the draft.',status:'met',layerIds:[]}],notes:[],coverage:{visual:request.visual?.status==='available'&&request.afterVisual?.status==='available'?'available':'partial',scene:request.analysis?.truncated?'partial':'complete',textMetrics:request.analysis?.textMetrics}};
+    res.statusCode=reply.httpStatus || 200;
     res.end(JSON.stringify(reply));return;
   }
   if(url.pathname==='/webworks/assistant/messages'){
@@ -37,6 +38,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       :request.context.scope.task==='review'||request.context.scope.task==='ask'
       ?{kind:'reply',message:'Give the heading more breathing room, strengthen its hierarchy, and align the call to action.'}
       :{kind:'proposal',title:'A clearer first impression',message:'I propose a stronger heading with more confident typography.',operation:'edit',updates:[{id:request.context.scope.ids[0]||request.context.elements[0].id,props:{text:'A thoughtful new direction.',fontSize:56}}]};
+    res.statusCode=reply.httpStatus || 200;
     if(request.message==='slow'){setTimeout(()=>res.end(JSON.stringify(reply)),2000);return;}
     res.end(JSON.stringify(reply));return;
   }
@@ -420,7 +422,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     }
     if (process.env.WEBWORKS_ASSISTANT_CHECK_ONLY) {
       await page.locator('.wa-header-trigger').click();
-      await require('./test-webworks-assistant-check-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;},setReview:reply=>{assistantReviewReply=reply;},reviewRequests:assistantReviewRequests});
+      await require('./test-webworks-assistant-check-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;},setReview:reply=>{assistantReviewReply=reply;},reviewRequests:assistantReviewRequests,messageRequests:assistantRequests});
       return;
     }
     if (process.env.WEBWORKS_ASSISTANT_SCOPE_ONLY) {

@@ -6,6 +6,7 @@
   let previewOverlay, previewResize;
   let supportsVision = false;
   let workingLabel = '', workingSince = 0;
+  let draftRetry = null;
   const $ = selector => panel.querySelector(selector);
   const icons = {
     sparkles: '<path d="m12 3 2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1Z"/><path d="m20 2 .7 2.3L23 5l-2.3.7L20 8l-.7-2.3L17 5l2.3-.7Z"/>',
@@ -32,7 +33,7 @@
   function save() { try { sessionStorage.setItem(identityKey, JSON.stringify(messages.slice(-40))); } catch (_) {} }
   function syncIdentity() {
     const key = identity(); if (identityKey === key) return;
-    controller?.abort(); hidePreview(); pending = null; identityKey = key; messages = [];
+    controller?.abort(); clearDraftRetry(); hidePreview(); pending = null; identityKey = key; messages = [];
     try { const rows = JSON.parse(sessionStorage.getItem(key) || '[]'); if (Array.isArray(rows)) messages = rows.filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.text === 'string').slice(-40); } catch (_) {}
     if (thread) { thread.replaceChildren(); messages.forEach(m => renderMessage(m.role, m.text + (m.preview ? '\n\nThis preview expired after reopening. Ask for a fresh preview.' : ''))); welcome.hidden = !!messages.length; }
   }
@@ -55,10 +56,10 @@
     $('[data-request-status]').textContent=text;
     $('[data-working]').lastElementChild.textContent=text;
   }
-  async function checkDraft(plan,snap,frozenScope,text,history,beforeContext,visual,signal,fresh) {
-    const prefix='wa-'+Date.now().toString(36);
-    let corrected=false;
-    for (let attempt=0;attempt<2;attempt++) {
+  async function checkDraft(plan,snap,frozenScope,text,history,beforeContext,visual,signal,fresh,resume) {
+    const prefix=resume?.prefix || 'wa-'+Date.now().toString(36);
+    let corrected=resume?.corrected || false;
+    for (let attempt=resume?.attempt || 0;attempt<2;attempt++) {
       fresh(); WebworksAssistantPlan.validateShape(plan); WebworksAssistantPlan.validateTargets(plan,beforeContext);
       const prepared=WebworksAssistantPlan.prepare(plan,snap,frozenScope,prefix);
       const measureText=typeof TextLayoutEngine!=='undefined'?el=>{
@@ -71,9 +72,17 @@
       working(corrected?'Checking the refined draft…':'Checking the draft against your request…');
       const afterVisual=supportsVision?await WebworksAssistantContext.captureDraft(prepared.draft,afterContext,signal):{status:'unavailable',reason:'provider-text-only',images:[]};
       fresh();
-      const response=await fetch(base()+'/webworks/assistant/review',{method:'POST',credentials:'include',headers:headers(),signal,body:JSON.stringify({message:text,history,context:beforeContext,afterContext,proposal:plan,analysis,visual,afterVisual})});
-      const review=await response.json().catch(()=>({})); fresh();
-      if (!response.ok) throw Error(review.error || 'The draft could not be checked. Your design is unchanged.');
+      let review;
+      try {
+        const response=await fetch(base()+'/webworks/assistant/review',{method:'POST',credentials:'include',headers:headers(),signal,body:JSON.stringify({message:text,history,context:beforeContext,afterContext,proposal:plan,analysis,visual,afterVisual})});
+        review=await response.json().catch(()=>({})); fresh();
+        if (!response.ok) throw Object.assign(Error(review.error || 'The draft could not be checked. Your design is unchanged.'),{stage:'review',retryable:review.retryable===true || [503,504].includes(response.status),retryAfterSeconds:review.retryAfterSeconds});
+      } catch (error) {
+        fresh();
+        error.stage='review';
+        if (error.retryable || error instanceof TypeError) error.reviewRetry={plan,prefix,corrected,attempt};
+        throw error;
+      }
       if (!['ready','revise','unresolved'].includes(review.verdict) || typeof review.message!=='string' || !Array.isArray(review.requirements) || !review.requirements.length || !Array.isArray(review.notes) || !review.coverage) throw Error('The draft review could not be read. Your design is unchanged.');
       if (review.verdict==='ready' && review.requirements.every(item=>item.status==='met')) return {plan,prepared,prefix,review:{...review,findings:analysis.issues,corrected,draftFingerprint:WebworksAssistantPlan.fingerprint(prepared.draft)}};
       if (review.verdict==='revise' && attempt===0 && review.proposal) {
@@ -107,6 +116,35 @@
     const copy = node('div', 'wa-message-copy', text); row.append(copy); thread.append(row); welcome.hidden = true; return row;
   }
   function remember(role, text) { messages.push({ role, text }); messages = messages.slice(-40); save(); return renderMessage(role, text); }
+  function clearDraftRetry() {
+    if (!draftRetry) return;
+    // Remove the old listener too so expired rows cannot retain image/context
+    // payloads through their closure. Only one disposable draft is kept.
+    draftRetry.button.remove();draftRetry.note.remove();
+    clearInterval(draftRetry.timer); draftRetry=null;
+  }
+  function offerDraftRetry(row,payload,retryAfterSeconds) {
+    clearDraftRetry();
+    const id=Symbol('draft-review'), retry=button('Retry draft review','wa-secondary',()=>{
+      if (controller || pending || draftRetry?.id!==id || retry.disabled) return;
+      const cached=draftRetry.payload;
+      if (cached.requestIdentity!==identity()) {clearDraftRetry();return;}
+      send(cached.text,cached);
+    });
+    const retryAt=Date.now()+Math.max(0,Math.min(86400,Number(retryAfterSeconds) || 0))*1000;
+    const note=node('p','wa-proposal-note','Checks the existing draft again. Nothing has been applied.');
+    draftRetry={id,button:retry,note,payload,retryAt};
+    if (retryAt>Date.now()) {
+      const tick=()=>{
+        if (draftRetry?.id!==id) return;
+        const seconds=Math.max(0,Math.ceil((retryAt-Date.now())/1000));
+        retry.disabled=seconds>0;retry.textContent=seconds?'Retry draft review ('+seconds+'s)':'Retry draft review';
+        if (!seconds) clearInterval(draftRetry.timer);
+      };
+      draftRetry.timer=setInterval(tick,1000);tick();
+    }
+    row.append(retry,note);
+  }
   function offerPageRetry(row, text, snap, frozenScope, requestIdentity) {
     if (!frozenScope.ids.length || !['edit','create'].includes(frozenScope.task)) return;
     const retry = button('Use Whole page and retry', 'wa-secondary', () => {
@@ -234,18 +272,25 @@
     updateSend();
   }
   function updateSend() { $('[data-send]').disabled = !input.value.trim() || !!controller || !!pending; }
-  async function send(text) {
+  async function send(text,resume) {
     if (controller || pending) return;
     syncIdentity(); text = String(text || input.value).trim(); if (!text) return;
     if (text.length > 6000) { input.setCustomValidity('Keep the request under 6,000 characters.'); input.reportValidity(); return; } input.setCustomValidity('');
-    const history = messages.slice(-14).map(m => ({ role: m.role, content: m.text.slice(0, 8000) }));
-    const snap = snapshot(), frozenScope = scope(), requestIdentity = identityKey;
-    remember('user', text); input.value = ''; input.style.height = ''; updateSend();
+    if (resume && (resume.requestIdentity!==identityKey || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(resume.snap) || JSON.stringify(scope())!==JSON.stringify(resume.frozenScope) || JSON.stringify(State.getSelectedIds())!==JSON.stringify(resume.selectedIds))) {
+      clearDraftRetry();input.value=text;updateSend();input.focus();
+      remember('assistant','The canvas or scope changed. Send a fresh request before reviewing another draft.');scroll();return;
+    }
+    const history = resume?.history || messages.slice(-14).map(m => ({ role: m.role, content: m.text.slice(0, 8000) }));
+    const snap = resume?.snap || snapshot(), frozenScope = resume?.frozenScope || scope(), requestIdentity = identityKey;
+    const selectedIds=resume?.selectedIds || State.getSelectedIds().slice();
+    clearDraftRetry();
+    if (!resume) remember('user', text);
+    input.value = ''; input.style.height = ''; updateSend();
     controller = new AbortController(); const ownController = controller; let timedOut = false;
     // The transaction includes generation, up to two reviews and three bounded
     // captures. A generation-only deadline would cut off valid later stages.
     const editableRequest=['edit','create'].includes(frozenScope.task);
-    const requestBudget=editableRequest?WebworksAssistantTiming.total:WebworksAssistantTiming.generation+WebworksAssistantTiming.capture+500;
+    const requestBudget=resume?(2-resume.reviewState.attempt)*(WebworksAssistantTiming.review+WebworksAssistantTiming.capture)+1000:editableRequest?WebworksAssistantTiming.total:WebworksAssistantTiming.generation+WebworksAssistantTiming.capture+500;
     const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, requestBudget);
     const progress = setInterval(() => {
       const elapsed = Math.floor((Date.now()-workingSince)/1000);
@@ -255,19 +300,24 @@
       if (elapsed%10===0) $('[data-request-status]').textContent=text;
     },1000);
     busy(true); scroll();
+    let requestContext,visual;
     try {
-      const requestContext = context(snap, frozenScope, text);
+      requestContext = resume?.requestContext || context(snap, frozenScope, text);
       working(supportsVision ? 'Reading your canvas…' : 'Thinking about your request…');
-      const visual = supportsVision ? await WebworksAssistantContext.capture(snap,requestContext,ownController.signal) : {status:'unavailable',reason:'provider-text-only',images:[]};
+      visual = resume?.visual || (supportsVision ? await WebworksAssistantContext.capture(snap,requestContext,ownController.signal) : {status:'unavailable',reason:'provider-text-only',images:[]});
       ownController.signal.throwIfAborted();
       if (requestIdentity !== identity()) return;
       if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed while preparing the request. Please send it again for a fresh view.');
-      working('Thinking about your request…');
-      const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context:requestContext,visual }) });
-      let plan = await response.json().catch(() => ({}));
+      let plan=resume?.reviewState.plan;
+      if (!resume) {
+        working('Thinking about your request…');
+        const response = await fetch(base() + '/webworks/assistant/messages', { method: 'POST', credentials: 'include', headers: headers(), signal: ownController.signal, body: JSON.stringify({ message: text, history, context:requestContext,visual }) });
+        plan = await response.json().catch(() => ({}));
+        ownController.signal.throwIfAborted();
+        if (!response.ok) throw Object.assign(Error(plan.error || 'The request could not be completed. Please try again.'),{stage:'generation'});
+      }
       ownController.signal.throwIfAborted();
       if (requestIdentity !== identity()) return;
-      if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
       if (plan.kind === 'proposal') {
         WebworksAssistantPlan.validateShape(plan);
@@ -275,11 +325,11 @@
       }
       const fresh=()=>{
         ownController.signal.throwIfAborted();
-        if (requestIdentity!==identity() || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope())!==JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
+        if (requestIdentity!==identity() || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope())!==JSON.stringify(frozenScope) || JSON.stringify(State.getSelectedIds())!==JSON.stringify(selectedIds)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
       };
       let checked;
       if (plan.kind==='proposal') {
-        fresh(); checked=await checkDraft(plan,snap,frozenScope,text,history,requestContext,visual,ownController.signal,fresh);
+        fresh(); checked=await checkDraft(plan,snap,frozenScope,text,history,requestContext,visual,ownController.signal,fresh,resume?.reviewState);
         plan=checked.reply || checked.plan;
       }
       fresh();
@@ -290,16 +340,17 @@
     } catch (error) {
       if (requestIdentity !== identity()) return;
       if (!ownController.signal.aborted) { connection.textContent = 'Request failed'; connection.classList.remove('is-connected'); }
-      const errorText = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
+      const errorText = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : (error.stage==='review'?'The draft could not be reviewed. ':error.stage==='generation'?'The AI could not complete your request. ':'')+error.message;
       const row = remember('assistant', errorText); row.classList.add('wa-message--error');
       row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
       if (error.code === 'OUTSIDE_SCOPE') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
+      if (error.reviewRetry && !ownController.signal.aborted) offerDraftRetry(row,{text,history,snap,frozenScope,selectedIds,requestIdentity,requestContext,visual,reviewState:error.reviewRetry},error.retryAfterSeconds);
     } finally { clearTimeout(timeout); clearInterval(progress); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }
   }
   async function newChat() {
     if (controller) return;
     if (messages.length && !(await MoreDialog.confirm('Start a new conversation? Your canvas stays as it is. Any unapplied preview will be discarded.'))) return;
-    dismissProposal('Preview discarded.'); messages = []; save(); thread.replaceChildren(); welcome.hidden = false; updateSend(); input.focus();
+    clearDraftRetry();dismissProposal('Preview discarded.'); messages = []; save(); thread.replaceChildren(); welcome.hidden = false; updateSend(); input.focus();
   }
   async function checkConnection() {
     try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; supportsVision = connected && status.vision === true; }

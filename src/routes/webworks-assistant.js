@@ -6,6 +6,12 @@ const service = require('../lib/webworksAssistant');
 const timing = require('../../js/webworks-assistant-timing');
 const router = express.Router();
 router.use(requireAuth, blockImpersonateWrites);
+function failureResponse(error, stage, controller) {
+  const timedOut=controller.signal.aborted;
+  const retryable=timedOut || error.retryable===true || ['ECONNRESET','ETIMEDOUT','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code);
+  const message=timedOut ? stage==='review'?'The draft review took too long. Your design is unchanged.':'The request took too long. Your design is unchanged.' : error.status ? error.message : stage==='review'?'The draft could not be checked. Your design is unchanged.':'AI is temporarily unavailable. Your design is unchanged.';
+  return {status:timedOut?504:error.status || 502,body:{error:message,stage,retryable,...(Number.isFinite(error.retryAfterSeconds)?{retryAfterSeconds:error.retryAfterSeconds}:{})}};
+}
 router.get('/status', (_req, res) => {
   const cfg = service.config();
   res.json({ connected: !!(cfg.token && cfg.model),vision:cfg.vision });
@@ -18,11 +24,15 @@ router.post('/messages', async (req, res) => {
   res.on('close', cancel);
   try {
     const rate = await rateLimits.consume('webworks-assistant:' + req.user.id, 40, 3600000);
-    if (!rate.ok) { res.set('Retry-After', String(rate.retryAfterSeconds || 60)); return res.status(429).json({ error: 'You have reached the hourly AI request limit. Please try again later.' }); }
+    if (!rate.ok) { res.set('Retry-After', String(rate.retryAfterSeconds || 60)); return res.status(429).json({ error: 'You have reached the hourly AI request limit. Please try again later.',stage:'generation',retryable:false }); }
     const reply = await service.complete(body, controller.signal);
     res.json(reply);
   } catch (error) {
-    if (!res.destroyed) res.status(controller.signal.aborted ? 504 : error.status || 502).json({ error: controller.signal.aborted ? 'The request took too long. Your design is unchanged.' : error.status ? error.message : 'AI is temporarily unavailable. Your design is unchanged.' });
+    if (!res.destroyed) {
+      const failure=failureResponse(error,'generation',controller);
+      if (failure.body.retryAfterSeconds) res.set('Retry-After',String(failure.body.retryAfterSeconds));
+      res.status(failure.status).json(failure.body);
+    }
   } finally { clearTimeout(timer); res.off('close', cancel); }
 });
 router.post('/review', async (req,res)=>{
@@ -33,10 +43,14 @@ router.post('/review', async (req,res)=>{
   const cancel=()=>{if(!res.writableEnded)controller.abort();}; res.on('close',cancel);
   try {
     const rate=await rateLimits.consume('webworks-assistant-review:'+req.user.id,80,3600000);
-    if (!rate.ok) {res.set('Retry-After',String(rate.retryAfterSeconds || 60));return res.status(429).json({error:'You have reached the hourly AI review limit. Please try again later.'});}
+    if (!rate.ok) {res.set('Retry-After',String(rate.retryAfterSeconds || 60));return res.status(429).json({error:'You have reached the hourly AI review limit. Please try again later.',stage:'review',retryable:true,retryAfterSeconds:rate.retryAfterSeconds || 60});}
     res.json(await service.review(body,controller.signal));
   } catch(error) {
-    if(!res.destroyed)res.status(controller.signal.aborted?504:error.status || 502).json({error:controller.signal.aborted?'The draft review took too long. Your design is unchanged.':error.status?error.message:'The draft could not be checked. Your design is unchanged.'});
+    if(!res.destroyed) {
+      const failure=failureResponse(error,'review',controller);
+      if (failure.body.retryAfterSeconds) res.set('Retry-After',String(failure.body.retryAfterSeconds));
+      res.status(failure.status).json(failure.body);
+    }
   } finally {clearTimeout(timer);res.off('close',cancel);}
 });
 
