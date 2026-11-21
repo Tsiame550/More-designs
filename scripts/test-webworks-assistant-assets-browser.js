@@ -230,6 +230,7 @@ module.exports=async function({page,errors,setReply,setReview,reviewRequests}) {
     await page.locator('#btn-undo').click();assert.deepEqual(await page.evaluate(()=>State.peekElements()),beforeActions.elements);
     await page.locator('#btn-redo').click();assert.equal(await page.evaluate(()=>State.getLayerOrder().length),2);
   }
+  await require('./test-frame-edit-visibility')(page);
   assert.deepEqual(errors,[]);
   console.log('AI assets/device browser: image workflows, device creation/editing, generated-frame double-click and Layers selection, manual properties, safe save and Undo/Redo passed');
 };

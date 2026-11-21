@@ -403,6 +403,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   // ── Draw text ─────────────────────────────────────────────────────────
   /** Draw text. */
   function _drawText(ctx, el, ox, oy) {
+    if(!_capturing && el.id && el.id===(_S()?.get('editingElementId') || globalThis._canvasEditingId))return;
     // ox/oy = element origin (for child rendering where el.x/y is relative)
     const x = (ox !== undefined ? ox : el.x);
     const y = (oy !== undefined ? oy : el.y);
@@ -810,6 +811,8 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
           _roundedRectPath(ctx, x, y, w, h, r);
           ctx.stroke();
         }
+
+        if(el.text)_drawText(ctx,{...el,x,y});
 
         // Clip children to frame bounds
         ctx.save();
@@ -1314,10 +1317,8 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     const layerOrder = S.getLayerOrder();
     const nextDrawn = new Map();
 
-    // The element currently being inline-edited has a live contenteditable DOM
-    // node that must show through. Skip it in canvas rendering so there is no
-    // double-paint and the cursor/caret is visible.
-    const _editingId = S.get('editingElementId') || globalThis._canvasEditingId || null;
+    // Inline editing suppresses text in _drawText while retaining the shape,
+    // borders and shadows below the raised DOM editor.
 
     // ── Viewport culling ────────────────────────────────────────────────
     // Ask Canvas for the current viewport rect (in surface/canvas coords).
@@ -1335,7 +1336,6 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     layerOrder.forEach(/** Update drawn from layerOrder. */ id => {
       const raw = elements[id];
       if (!raw) return;
-      if (id === _editingId) return; // let DOM show through during text edit
       const el = _resolveEl(raw);
 
       // Viewport cull — skip elements fully outside the visible area.
@@ -1388,7 +1388,6 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     const C = globalThis.Canvas;
     const vp = C && C.getViewportBounds ? C.getViewportBounds() : null;
     const selectedIds = new Set(S.getSelectedIds ? S.getSelectedIds() : []);
-    const editingId = S.get('editingElementId') || globalThis._canvasEditingId || null;
     const PAD = 80;
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     /** Compute grow. */
@@ -1426,7 +1425,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
     let skipped = 0;
     layerOrder.forEach(/** Update skipped, drawn from layerOrder. */ id => {
       const raw = elements[id];
-      if (!raw || id === editingId) return;
+      if (!raw) return;
       const el = _resolveEl(raw);
       const b = _bounds(el);
       const hits = b.x < right && b.x + b.w > left && b.y < bottom && b.y + b.h > top;

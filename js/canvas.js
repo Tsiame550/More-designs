@@ -2657,8 +2657,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
         // To edit a child's text, double-click the child directly (future: child select mode).
         e.stopPropagation();
         UI.showToast('Double-click a child element to edit its content');
-      } else {
-        startInlineEdit(this, el);
+      } else if(el.type!=='frame' || el.text) {
+        startInlineEdit(this, _layoutEl(el));
       }
     });
   }
@@ -3364,20 +3364,23 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const inner = dom.querySelector('.el-inner');
     if (!inner) return;
 
+    const previousZ=dom.style.zIndex;
     _editingElementId = el.id;
-    // Expose to CanvasOverlay so it skips painting this element while editing,
-    // letting the DOM contenteditable node show through unobstructed.
+    // Keep the editable text above the canvas; the painter retains the shape
+    // and suppresses only its text while this DOM editor is active.
     globalThis._canvasEditingId = el.id;
+    dom.style.zIndex='4001';
     dom.classList.add('editing');
 
     // While editing: make inner visible as a styled text container.
-    // CanvasOverlay will skip this element, so inner becomes the render surface.
+    // The canvas keeps fills, borders and shadows; this layer draws editable text.
     if (globalThis.CanvasOverlay) {
       inner.style.cssText = '';
       inner.style.position    = 'absolute';
       inner.style.inset       = '0';
       inner.style.boxSizing   = 'border-box';
-      inner.style.background  = el.fill && el.fill !== 'transparent' ? el.fill : 'transparent';
+      inner.style.background  = 'transparent';
+      inner.style.opacity = String((el.opacity ?? 100)/100);
       inner.style.borderRadius = (el.borderRadius || 0) + 'px';
       inner.style.padding     = (el.padding || 0) + 'px';
       inner.style.display        = 'block';
@@ -3428,6 +3431,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     textSpan.style.overflowWrap = 'break-word';
     textSpan.style.whiteSpace   = el.textWrap === true ? 'pre-wrap' : 'pre-wrap';
 
+    if(globalThis.CanvasOverlay || !textSpan.textContent)textSpan.textContent = el.text || '';
     textSpan.contentEditable = 'true';
     textSpan.focus();
 
@@ -3470,12 +3474,14 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       const newText = textSpan.textContent;
       _editingElementId = null;
       globalThis._canvasEditingId = null;
+      dom.style.zIndex=previousZ;
       // Restore inner to transparent hit-target and trigger canvas repaint
       if (globalThis.CanvasOverlay) {
         inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;clip-path:none !important;opacity:1 !important;';
         inner.style.zIndex = '';
       }
-      State.updateElement(el.id, { text: newText });
+      if(newText!==(el.text || ''))State.updateElement(el.id, { text: newText });
+      else {const current=State.getElement(el.id);if(current)_renderElementNow(current);_paintDirty([el.id]);}
     }
 
     textSpan.addEventListener('blur', commit, { once: true });
@@ -5530,6 +5536,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   // videos must stack above it or they vanish behind any painted frame.
   /** Compute layer z. */
   function _layerZ(el, idx) {
+    if(el?.id===_editingElementId)return 4001;
     const live = !!el && (el.type === 'video' || (window.Forms && Forms.isFormType(el.type)));
     return idx + 1 + (live ? 4001 : 0);
   }

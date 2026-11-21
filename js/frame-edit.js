@@ -34,6 +34,7 @@
       delete proxy.responsive;
       initial[id]=copy(proxy);output[id]=proxy;ids.push(id);
     }
+    if(!ids.length || view.node.children.some(child=>child.visible!==false && !geometry.has(child.id)))return null;
     mark(output[rootId],targetId,true);
     return {elements:output,ids,session:{rootId,targetId,bp,pose,initial,resolvedRoot:copy(resolved)}};
   }

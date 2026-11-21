@@ -61,6 +61,7 @@ for(const bp of ['desktop','tablet','mobile']) {
   const root={id:'frame',type:'frame',x:80,y:100,width:500,height:400,rotation:25,children:[child]};
   const elements={frame:root},view=clone(root);
   const geometry=actions.describe({elements:{frame:view},order:['frame']});
+  assert.equal(frames.open(elements,'frame','frame',bp,view,new Map([['frame',geometry.get('frame')]])),null,'an unavailable child hit target never hides its frame');
   const opened=frames.open(elements,'frame','frame',bp,view,geometry);
   assert(opened);const proxy=opened.elements[opened.ids[0]];proxy.text='Manual edit';proxy.fill='#14532d';proxy.fontSize=32;proxy.x+=20;
   const committed=frames.commit(opened.elements,opened.session);
