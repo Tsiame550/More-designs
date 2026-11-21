@@ -13,6 +13,7 @@ module.exports = [
   'js/text-engine.js',
   'js/icons.js',
   'js/loading-ui.js',
+  'js/frame-edit.js',
   'js/state.js',
   'js/local-store.js',
   'js/canvas-persist.js',

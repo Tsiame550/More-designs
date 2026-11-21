@@ -50,7 +50,6 @@
   function fingerprint(snap) { return JSON.stringify(snap); }
   function operationsFor(scope = {}, breakpoint = 'desktop') {
     if (['ask', 'review'].includes(scope.task)) return [];
-    if (['tablet','mobile'].includes(breakpoint)) return ['edit', ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
     return ['edit', 'delete', ...actions.operations, 'batch', ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
   }
   /** Describe edit permission separately from the wider scene shown for context. */
@@ -274,17 +273,30 @@
   function displaySnapshot(snap) { return snap.deviceElements ? {...snap,elements:snap.deviceElements} : snap; }
   function prepareDevice(plan,snap,scope,prefix,assets) {
     if (['ask','review'].includes(scope.task)) throw Error('This request is read-only. No edits were made.');
-    if (!operationsFor(scope,snap.breakpoint).includes(plan.operation)) throw Error('This action changes shared layer structure. Use Desktop for deletion, grouping or layer actions.');
+    if (!operationsFor(scope,snap.breakpoint).includes(plan.operation)) throw Error('This operation is outside the current scope.');
     if (!snap.deviceElements) throw Error('The active device layout is missing. Refresh the canvas and retry.');
+    if(plan.operation==='batch')return prepareBatch(plan,snap,scope,prefix,assets);
     const view=displaySnapshot(snap);
     const prepared=prepare(plan,{...view,breakpoint:'desktop'},scope,prefix,assets);
     const bp=snap.breakpoint;
+    const shared=['delete','duplicate','group','ungroup','reorder','reparent','replace'].includes(plan.operation);
+    const baseDraft=shared?prepare({...plan,height:undefined},{...snap,breakpoint:'desktop',deviceElements:undefined,width:snap.desktopWidth || 1440},scope,prefix,assets).draft:snap;
+    const beforeIndex=layerIndex(view),baseIndex=layerIndex(baseDraft),originalIndex=layerIndex(snap);
+    function copiedChildren(rows,children) {
+      return rows.map((row,index)=>{
+        if(typeof row==='string')return children[index]?.id || row;
+        const child=children.find(child=>child.id===row.id) || children[index];
+        if(!child)return null;
+        return {...row,id:child.id,...(row.children?{children:copiedChildren(row.children,child.children || [])}:{})};
+      }).filter(Boolean);
+    }
     function merge(before,after,base) {
-      if (!base) {
-        const node=copy(after);
+      if (!originalIndex.has(after.id)) {
+        const node=copy(base || after);
         node.responsive={...node.responsive,[bp]:{...node.responsive?.[bp]}};
         for(const key of ['x','y','width','height','fontSize','textWrap','rotation'])if(after[key]!==undefined)node.responsive[bp][key]=copy(after[key]);
-        if(after.children){node.children=after.children.map(child=>typeof child==='string'?child:merge(null,child,null));node.responsive[bp].children=copy(after.children);}
+        if(after.children){node.children=after.children.map(child=>typeof child==='string'?child:merge(beforeIndex.get(child.id),child,baseIndex.get(child.id)));node.responsive[bp].children=copy(after.children);}
+        for(const override of Object.values(node.responsive))if(override.children)override.children=copiedChildren(override.children,node.children || []);
         return node;
       }
       const node=copy(base);
@@ -296,13 +308,26 @@
       }
       if(after.children)node.children=after.children.map(child=>{
         if(typeof child==='string')return child;
-        return merge(before?.children?.find(row=>row.id===child.id),child,base.children?.find(row=>row.id===child.id));
+        return merge(beforeIndex.get(child.id),child,baseIndex.get(child.id));
       });
       if(after.children && JSON.stringify(before?.children)!==JSON.stringify(after.children))node.responsive={...node.responsive,[bp]:{...node.responsive?.[bp],children:copy(after.children)}};
       return node;
     }
     const elements={};
-    for(const [id,node] of Object.entries(prepared.draft.elements))elements[id]=merge(view.elements[id],node,plan.operation==='replace'?null:snap.elements[id]);
+    for(const [id,node] of Object.entries(prepared.draft.elements))elements[id]=merge(beforeIndex.get(id),node,baseIndex.get(id));
+    if(shared) {
+      const live=layerIndex(prepared.draft),parents=new Map(),seen=new WeakSet();
+      for(const node of live.values())for(const child of node.children || [])parents.set(typeof child==='string'?child:child.id,node.id);
+      function clean(node) {
+        if(!node || typeof node!=='object' || seen.has(node))return;seen.add(node);
+        for(const override of Object.values(node.responsive || {}))if(override.children) {
+          override.children=override.children.filter(child=>parents.get(typeof child==='string'?child:child.id)===node.id);
+          override.children.forEach(clean);
+        }
+        (node.children || []).forEach(clean);
+      }
+      Object.values(elements).forEach(clean);
+    }
     prepared.draft={...prepared.draft,breakpoint:bp,elements};
     if(root.CanvasFeatures?.resolveSnapshot)prepared.draft.deviceElements=root.CanvasFeatures.resolveSnapshot(prepared.draft).elements;
     else {

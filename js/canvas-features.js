@@ -437,6 +437,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
 
   /** Set active breakpoint. */
   function setActiveBreakpoint(bpId, opts = {}) {
+    if(State.getActiveFrameEdit?.())State.exitGroupEdit();
     const bps = getBreakpoints();
     const bp = bps.find(/** Match b.id to bp id. */ b => b.id === bpId);
     if (!bp) return;

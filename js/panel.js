@@ -1989,7 +1989,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       const isWrapping = !!el.textWrap;
       wrapBtn.setAttribute('aria-checked', String(isWrapping));
       wrapBtn.classList.toggle('active', isWrapping);
-      wrapBtn.disabled=!!(el.locked||el._groupChild);
+      wrapBtn.disabled=!!(el.locked||el._groupChild&&!State.getActiveFrameEdit?.());
       if (!wrapBtn._wired) {
         wrapBtn._wired = true;
         wrapBtn.addEventListener('click', /** Handle click for wrapBtn; run State.selectedIds and State.getElementById. */ () => {
@@ -1997,7 +1997,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
           if (!sel.length) return;
           const cur = _resolvedEl(sel[0]);
           const next = !cur?.textWrap;
-          sel.forEach(/** Update wrapping only on editable text layers. */ id=>{const target=State.getElement(id);if(target?.type==='text'&&!target.locked&&!target._groupChild)State.updateElement(id,{textWrap:next});});
+          sel.forEach(/** Update wrapping only on editable text layers. */ id=>{const target=State.getElement(id);if(target?.type==='text'&&!target.locked&&(!target._groupChild||State.getActiveFrameEdit?.()))_updateEl(id,{textWrap:next});});
           wrapBtn.setAttribute('aria-checked',String(next));wrapBtn.classList.toggle('active',next);
         });
       }

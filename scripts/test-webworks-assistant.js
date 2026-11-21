@@ -83,8 +83,8 @@ for(const bp of ['tablet','mobile']) {
   assert.equal(JSON.stringify(device),before);
   assert.throws(()=>plans.prepare(edit('child',{text:'Locked'}),device,{...scope,ids:[]},'device'),/locked/);
   assert.throws(()=>plans.prepare(update,device,{...scope,task:'ask'},'device'),/read-only/);
-  assert.throws(()=>plans.prepare({kind:'proposal',operation:'delete',deleteIds:['title']},device,scope,'device'),/Desktop/);
-  assert.throws(()=>plans.prepare({...composition,operation:'replace'},device,{...scope,ids:[]},'device'),/shared layer structure/);
+  assert(!plans.prepare({kind:'proposal',operation:'delete',deleteIds:['title']},device,scope,'device').draft.elements.title);
+  assert.throws(()=>plans.prepare({...composition,operation:'replace'},device,{...scope,ids:[]},'device'),/current scope/);
 }
 (async () => {
   const service = require('../src/lib/webworksAssistant');

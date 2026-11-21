@@ -103,7 +103,7 @@ for (const flag of ['locked','mainId','_editing']) {
 assert.throws(()=>prepare([edit('a',{text:'Partial edit'}),{operation:'delete',deleteIds:['missing']}]),/Step 2:.*identified/);
 assert.throws(()=>prepare([edit('a',{text:'Partial edit'}),action('reparent',['nav'],{parentId:'nav'})]),/Step 2:.*itself/);
 assert.throws(()=>prepare(steps,{...source,html:'<p>Imported</p>'}),/imported HTML/);
-assert.throws(()=>prepare(steps,{...source,breakpoint:'mobile'}),/Desktop/);
+assert.throws(()=>prepare(steps,{...source,breakpoint:'mobile'}),/device layout is missing/);
 assert.throws(()=>prepare(steps,source,{...scope,task:'review'}),/read-only/);
 assert.throws(()=>prepare([{operation:'replace',elements:steps[4].elements},edit('a',{text:'Next'})],source,{...scope,replace:true}),/replacement must be a separate/);
 assert.throws(()=>prepare([{operation:'batch',steps},edit('a',{text:'Next'})]),/single editing operation/);

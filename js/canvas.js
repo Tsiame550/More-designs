@@ -1327,6 +1327,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
   /** Render nested children inside frame/group containers (import + auto-layout rows). */
   function _renderEmbeddedChildren(inner, el) {
+    if(el._editing){inner.querySelectorAll('[data-child-id]').forEach(node=>node.remove());return;}
     if (!el.children || !el.children.length) return;
     const alEnabled = !!(el.autoLayout && el.autoLayout.enabled);
     inner.style.position = 'relative';
@@ -2528,6 +2529,14 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     return _renderElementNow(el);
   }
 
+  function editFrameContents(id) {
+    if(!State.enterFrameEdit(id))return false;
+    renderAll();
+    const first=State.getLayerOrder().find(id=>State.getElement(id)?._groupChild);
+    if(first)selectElement(first);
+    UI.showToast('Editing frame contents · Esc to finish');return true;
+  }
+
   // ── Selection ────────────────────────────────
   /** Select element. */
   function selectElement(id) {
@@ -2618,6 +2627,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       const el = State.getElement(this.dataset.elementId);
       if (!el) return;
       if (el.locked) return;
+      if((el.type==='frame' || el.type==='group' && (State.getActiveFrameEdit?.() || State.get('activeBreakpointId')!=='desktop')) && el.children?.length){e.stopPropagation();editFrameContents(el.id);return;}
       if (el.type === 'group') {
         e.stopPropagation();
         if ((el.children || []).length) {
@@ -4769,10 +4779,11 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
   /** Exit group edit mode. */
   function _exitGroupEditMode() {
+    const frame=!!State.getActiveFrameEdit?.();
     _removeGroupEditOverlay();
     State.exitGroupEdit();
     renderAll();
-    UI.showToast('Exited group');
+    UI.showToast(frame?'Finished editing frame contents':'Exited group');
   }
 
   // ── Init ─────────────────────────────────────
@@ -5105,6 +5116,9 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     // Keyboard shortcuts
     document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and State.getElement. */ function (e) {
       const tag = document.activeElement.tagName;
+      if(e.key==='Escape' && State.getActiveFrameEdit?.() && document.activeElement.contentEditable!=='true') {
+        document.activeElement.blur();_exitGroupEditMode();e.preventDefault();return;
+      }
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (document.activeElement.contentEditable === 'true') return;
       if (_editingElementId) return; // suppress all shortcuts during text edit
@@ -5665,7 +5679,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     applyBreakpointCanvasView, suspendViewportCulling,
     getZoom: /** Read zoom. Returns current zoom. */ () => currentZoom,   // exposed for sync.js cursor coordinate transform
     getViewportBounds: _getViewportBounds, // exposed for canvas-overlay culling
-    selectElement, selectAllElements, toggleGrid, toggleRulers, setRulers,
+    selectElement, editFrameContents, selectAllElements, toggleGrid, toggleRulers, setRulers,
     renderAll, renderElement, markDirty, invalidatePassthrough, convertPassthroughToLayers,
     restorePassthroughHtml, placeImage,
     isPassthroughMode: _isPassthroughMode,

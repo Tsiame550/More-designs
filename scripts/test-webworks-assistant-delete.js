@@ -54,7 +54,7 @@ assert.throws(()=>plans.prepare(deletion('nav'),source,{...pageScope,ids:['unuse
 assert.throws(()=>plans.prepare(deletion('logo'),source,{...pageScope,ids:['nav']},'test'),/scope/);
 assert.throws(()=>plans.prepare(deletion('missing'),source,pageScope,'test'),/identified/);
 assert.throws(()=>plans.prepare(deletion('unused'),{...source,html:'<p>Imported</p>'},pageScope,'test'),/imported HTML/);
-assert.throws(()=>plans.prepare(deletion('unused'),{...source,breakpoint:'mobile'},pageScope,'test'),/Desktop/);
+assert.throws(()=>plans.prepare(deletion('unused'),{...source,breakpoint:'mobile'},pageScope,'test'),/device layout is missing/);
 for (const protection of [{locked:true},{mainId:'component'},{_isMain:true}]) {
   const locked=clone(source);Object.assign(locked.elements.nav.children[0],protection);
   assert.throws(()=>plans.prepare(deletion('nav'),locked,pageScope,'test'),/locked or linked/,'never delete protected descendants with their parent');

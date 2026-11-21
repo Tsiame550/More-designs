@@ -238,6 +238,11 @@
     const imageIds=WebworksAssistantAssets.references(plan);
     if(imageIds.length)card.append(imageSources(imageIds,checked.assets));
     const note = node('p', 'wa-proposal-note', prepared.operation === 'batch' ? prepared.stepCount + ' action' + (prepared.stepCount===1?'':'s') + ' will change your canvas together. One Undo restores the whole change. Nothing changes until you apply.' : prepared.operation === 'delete' ? 'Applying removes ' + prepared.removedIds.length + ' layer' + (prepared.removedIds.length===1?'':'s') + '. Undo restores them. Nothing changes until you apply.' : prepared.operation === 'replace' ? 'Applying replaces this page. Other pages are preserved.' : 'Nothing changes until you apply.');
+    if(['tablet','mobile'].includes(snap.breakpoint)) {
+      const operations=plan.operation==='batch'?plan.steps.map(step=>step.operation):[plan.operation];
+      if(operations.some(operation=>['insert','replace','delete','duplicate','group','ungroup','reorder','reparent'].includes(operation)))note.textContent+=' Shared layer changes apply to every device.';
+      note.textContent+=' Position and alignment edits apply to '+(snap.breakpoint==='tablet'?'Tablet':'Mobile')+'.';
+    }
     const actions = node('div', 'wa-proposal-actions');
     const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
     const apply = button('Apply changes', 'wa-primary', applyProposal), discard = button('Discard', 'wa-link', () => { dismissProposal('Preview discarded. Your design is unchanged.'); remember('assistant', 'Preview discarded.'); scroll(); });
@@ -399,6 +404,7 @@
     connection.textContent = connected ? 'Configured' : 'Not connected'; connection.title = connected ? 'Credentials are configured. A successful request confirms provider access.' : 'The server needs AI credentials.'; connection.classList.remove('is-connected');
   }
   function setOpen(value) {
+    if(value && State.getActiveFrameEdit?.()){State.exitGroupEdit();Canvas.renderAll();}
     open = !!value;
     if (open && ['code', 'split'].includes(State.get('viewMode'))) Panel.setViewMode('design');
     document.body.classList.toggle('wa-open', open); panel.hidden = !open;

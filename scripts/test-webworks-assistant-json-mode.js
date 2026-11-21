@@ -88,7 +88,7 @@ const response = plan => ({ok:true,json:async()=>({status:'completed',steps:[{ty
       global.fetch=async(_url,options)=>{
         calls++;const payload=JSON.parse(options.body),data=JSON.parse(payload.input);
         assert(data.context.capabilities.operations.includes('insert'));
-        assert(!data.context.capabilities.operations.includes('delete'));
+        assert(data.context.capabilities.operations.includes('delete'));
         assert.equal(data.context.capabilities.canInsertImages,true);
         return response(inserted);
       };

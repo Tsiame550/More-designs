@@ -170,5 +170,66 @@ module.exports=async function({page,errors,setReply,setReview,reviewRequests}) {
     await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>State.getLayerOrder().length),0);
     await page.locator('#btn-redo').click();assert.equal(await page.evaluate(()=>State.getLayerOrder().length),1);
   }
-  console.log('AI assets/device browser: native images and clean export, responsive reflow, Tablet/Mobile creation, device-only nested edits, reviewed preview and Undo/Redo passed');
+  await panel.locator('[data-close]').click();
+  const editRoot=await page.evaluate(()=>State.getLayerOrder()[0]);
+  await page.locator('.canvas-element[data-element-id="'+editRoot+'"]').dblclick({force:true});
+  assert(await page.evaluate(()=>!!State.getActiveFrameEdit()),'double-click enters generated frame contents');
+  const proxy=await page.evaluate(()=>State.getSelectedIds()[0]);
+  assert(await page.evaluate(id=>!!State.getElement(id)?._groupChild,proxy));
+  assert.equal(await page.locator('#typo-textwrap').isDisabled(),false,'generated text retains manual wrapping controls');
+  const content=page.locator('#content-text-input');await content.waitFor({state:'visible'});await content.fill('Manually edited hospital portal');await content.dispatchEvent('change');
+  const savedWhileOpen=await page.evaluate(()=>State.captureDocument());
+  assert(!Object.values(savedWhileOpen.elements).some(node=>node._groupChild),'saving an open edit session contains no temporary layers');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(id=>CanvasFeatures.resolveElement(State.getElement(id)).children[0].text,editRoot),'Manually edited hospital portal');
+  await page.locator('#btn-undo').click();
+  assert.equal(await page.evaluate(id=>CanvasFeatures.resolveElement(State.getElement(id)).children[0].text,editRoot),'Hospital portal');
+  await page.locator('#btn-redo').click();
+  assert.equal(await page.evaluate(id=>CanvasFeatures.resolveElement(State.getElement(id)).children[0].text,editRoot),'Manually edited hospital portal');
+  await page.evaluate(()=>Panel.setSidebarTab('layers'));
+  await page.locator('#layers-list [data-layer-id="'+editRoot+'"] [data-layer-action="edit-contents"]').click({force:true});
+  assert(await page.evaluate(()=>!!State.getActiveFrameEdit()),'Layers panel opens frame contents');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{
+    CanvasFeatures.setActiveBreakpoint('desktop');State.set('elements',{outer:{id:'outer',type:'frame',x:20,y:20,width:600,height:500,children:[{id:'inner',type:'frame',x:30,y:40,width:400,height:250,children:[{id:'deep',type:'text',x:20,y:20,width:260,height:50,text:'Nested original',fontSize:24}]}]}});State.set('layerOrder',['outer']);State.selectElement(null);State.notifyElements();Canvas.renderAll();
+  });
+  await page.locator('.canvas-element[data-element-id="outer"]').dblclick({force:true});
+  const innerProxy=await page.evaluate(()=>State.getSelectedIds()[0]);
+  await page.locator('.canvas-element[data-element-id="'+innerProxy+'"]').dblclick({force:true});
+  assert.equal(await page.evaluate(()=>State.getActiveFrameEdit()?.targetId),'inner','nested frames can be entered without losing ownership');
+  await content.fill('Nested manual edit');await content.dispatchEvent('change');
+  await page.locator('#btn-undo').click();
+  assert.equal(await page.evaluate(()=>State.getElement('outer').children[0].children[0].text),'Nested original');
+  assert.equal(await page.evaluate(()=>State.getActiveFrameEdit()),null);
+  await page.locator('#btn-redo').click();
+  assert.equal(await page.evaluate(()=>State.getElement('outer').children[0].children[0].text),'Nested manual edit');
+  assert.equal(await page.evaluate(()=>State.getElement('outer').width),600,'editing children preserves frame bounds');
+  const manualExport=await page.context().newPage();
+  try {await manualExport.setViewportSize({width:1440,height:900});await manualExport.setContent(await page.evaluate(()=>CodeGen.generatePage('html')));assert(await manualExport.getByText('Nested manual edit',{exact:true}).isVisible());}
+  finally {await manualExport.close();}
+  await page.locator('.wa-header-trigger').click();
+  for(const bp of ['tablet','mobile']) {
+    const beforeActions=await page.evaluate(bp=>{
+      CanvasFeatures.setActiveBreakpoint('desktop');
+      const elements=Object.fromEntries(['a','b','c'].map((id,i)=>[id,{id,type:'rect',x:80+i*200,y:100,width:100,height:60,text:id,responsive:{tablet:{x:20+i*140},mobile:{x:20+i*110,width:90}}}]));
+      State.set('elements',elements);State.set('layerOrder',['a','b','c']);State.setProtoLinks([{id:'remove-link',sourceId:'c',targetFrameId:'a'}]);State.selectElement(null);State.notifyElements();CanvasFeatures.setActiveBreakpoint(bp);Canvas.renderAll();
+      return {elements:structuredClone(State.peekElements()),history:State.get('history').past.length};
+    },bp);
+    await panel.locator('#wa-task').selectOption('edit');await panel.locator('#wa-scope-select').selectOption('page');
+    setReply({kind:'proposal',operation:'batch',message:'Delete one shared layer, duplicate a card, group the originals and align for this device.',steps:[
+      {operation:'delete',deleteIds:['c']},{operation:'duplicate',action:{ids:['a'],dx:120,dy:120},as:'copy'},
+      {operation:'group',action:{ids:['a','b']},as:'joined'},
+      {operation:'align',action:{ids:['$joined','$copy'],direction:'left',reference:'selection'}}
+    ]});
+    await start('delete, duplicate, group and align these cards');await done();await apply.waitFor();
+    assert.deepEqual(await page.evaluate(()=>State.peekElements()),beforeActions.elements,'shared layer actions remain unapplied during review');
+    await apply.click();
+    const result=await page.evaluate(()=>({elements:State.peekElements(),order:State.getLayerOrder(),links:State.getProtoLinks(),history:State.get('history').past.length}));
+    assert.equal(result.order.length,2);assert(!result.elements.c);assert.equal(result.links.length,0);assert.equal(result.history,beforeActions.history+1);
+    const group=Object.values(result.elements).find(node=>node.type==='group');assert.equal(group.children[1].x,200,'shared grouping preserves desktop child positions');
+    await page.locator('#btn-undo').click();assert.deepEqual(await page.evaluate(()=>State.peekElements()),beforeActions.elements);
+    await page.locator('#btn-redo').click();assert.equal(await page.evaluate(()=>State.getLayerOrder().length),2);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('AI assets/device browser: image workflows, device creation/editing, generated-frame double-click and Layers selection, manual properties, safe save and Undo/Redo passed');
 };

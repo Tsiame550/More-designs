@@ -1739,6 +1739,7 @@ ${linkJS}` : base;
 
   /** Generate page. */
   function generatePage(lang) {
+    if(State.getActiveFrameEdit?.())State.exitGroupEdit();
     const elements   = Object.fromEntries(Object.entries(State.getAllElements()).map(/** Build a result tuple. */ ([id,el])=>[id,_resolveExport(el)]));
     const layerOrder = State.getLayerOrder();
     // Skip internal group children

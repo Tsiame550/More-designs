@@ -97,6 +97,7 @@ const PanelLayers = (/** Initialize the panel layers module in its private scope
           <i data-lucide="${icon}" class="layer-type-icon${isHidden ? ' layer-hidden' : ''}"></i>
           <span class="layer-label${isHidden ? ' layer-label-dim' : ''}">${_escapeHtml(el.label)}</span>
           <div class="layer-actions">
+            ${el.type==='frame' && el.children?.length ? '<button class="layer-action" data-layer-action="edit-contents" title="Edit frame contents">↳</button>' : ''}
             <button class="layer-action${isHidden ? ' active' : ''}" data-layer-action="visibility"
               title="${isHidden ? 'Show' : 'Hide'}">
               <i data-lucide="${isHidden ? 'eye-off' : 'eye'}"></i>
@@ -125,6 +126,7 @@ const PanelLayers = (/** Initialize the panel layers module in its private scope
             const curEl      = State.getElement(eid);
             if (!curEl) return;
             if (reorderDir) { State.reorderLayer(eid, reorderDir); return; }
+            if (layerAct === 'edit-contents') { Canvas.editFrameContents(eid); return; }
             if (layerAct === 'delete') { State.deleteElement(eid); UI.showToast(`${curEl.label} deleted`); return; }
             if (layerAct === 'visibility') { State.updateElementSilent(eid, { visible: curEl.visible === false }); State.notifyElements(); return; }
             if (layerAct === 'lock') { State.updateElementSilent(eid, { locked: !curEl.locked }); State.notifyElements(); return; }
@@ -262,6 +264,7 @@ const PanelLayers = (/** Initialize the panel layers module in its private scope
           <i data-lucide="${icon}" class="layer-type-icon${isHidden ? ' layer-hidden' : ''}"></i>
           <span class="layer-label${isHidden ? ' layer-label-dim' : ''}">${_escapeHtml(el.label)}</span>
           <div class="layer-actions">
+            ${el.type==='frame' && el.children?.length ? '<button class="layer-action" data-layer-action="edit-contents" title="Edit frame contents">↳</button>' : ''}
             <button class="layer-action${isHidden ? ' active' : ''}" data-layer-action="visibility"
               title="${isHidden ? 'Show' : 'Hide'}">
               <i data-lucide="${isHidden ? 'eye-off' : 'eye'}"></i>
@@ -286,6 +289,7 @@ const PanelLayers = (/** Initialize the panel layers module in its private scope
           const reorderDir = actionBtn && actionBtn.dataset.reorder;
           const layerAct   = actionBtn && actionBtn.dataset.layerAction;
           if (reorderDir) { State.reorderLayer(id, reorderDir); return; }
+          if (layerAct === 'edit-contents') { Canvas.editFrameContents(id); return; }
           if (layerAct === 'delete') { State.deleteElement(id); UI.showToast(`${el.label} deleted`); return; }
           if (layerAct === 'visibility') { _updateEl(id, { visible: el.visible === false ? true : false }); return; }
           if (layerAct === 'lock') { _updateEl(id, { locked: !el.locked }); UI.showToast(el.locked ? `${el.label} unlocked` : `${el.label} locked`); return; }

@@ -820,7 +820,7 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
 
         // Draw children (frame children store absolute coords already)
         const S = _S();
-        if (S && el.children) {
+        if (S && el.children && !el._editing) {
           el.children.forEach(/** Apply _drawChild to this entry. */ childId => _drawChild(ctx, x, y, childId));
         }
         ctx.restore();

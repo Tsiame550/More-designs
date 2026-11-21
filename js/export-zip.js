@@ -1360,6 +1360,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
   }
 
   async function buildZipBlob(target, options) {
+    if(State.getActiveFrameEdit?.())State.exitGroupEdit();
     target = target || 'html';
     const opts = _normalizeOptions(options);
     const flatRoot = !!(options && options.flatRoot);

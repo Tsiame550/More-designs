@@ -176,7 +176,7 @@ assert.throws(() => prepare('reparent', { ids: ['frame'], parentId: 'frame' }), 
 const cycle = clone(source); cycle.elements.frame.children[0].type = 'frame';
 assert.throws(() => prepare('reparent', { ids: ['frame'], parentId: 'title' }, cycle), /descendants/);
 assert.throws(() => prepare('move', { ids: ['a'], dx: 20 }, source, { ...whole, task: 'ask' }), /read-only/);
-assert.throws(() => prepare('move', { ids: ['a'], dx: 20 }, { ...source, breakpoint: 'mobile' }), /Desktop/);
+assert.throws(() => prepare('move', { ids: ['a'], dx: 20 }, { ...source, breakpoint: 'mobile' }), /device layout is missing/);
 assert.throws(() => prepare('move', { ids: ['a'], dx: 20 }, { ...source, html: '<p>Imported</p>' }), /imported HTML/);
 assert.throws(() => prepare('move', { ids: ['a'], dx: 20 }, source, { ...whole, ids: ['b'] }), /scope/);
 assert.throws(() => prepare('reparent', { ids: ['a'], parentId: 'frame' }, source, { ...whole, ids: ['a'] }), /scope/);

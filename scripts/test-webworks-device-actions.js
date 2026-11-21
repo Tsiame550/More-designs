@@ -1,0 +1,73 @@
+'use strict';
+const assert=require('node:assert/strict');
+const plans=require('../js/webworks-assistant-plan');
+const frames=require('../js/frame-edit');
+const actions=require('../js/layer-actions');
+const clone=value=>JSON.parse(JSON.stringify(value));
+const scope={task:'edit',ids:[],replace:false};
+const node=(id,x,y)=>({id,type:'rect',x,y,width:100,height:50,text:id,fill:'#1652f0'});
+for(const bp of ['tablet','mobile']) {
+  const elements={a:node('a',80,100),b:node('b',400,200),c:node('c',700,300)};
+  for(const row of Object.values(elements))row.responsive={tablet:{x:row.x/2},mobile:{x:row.x/4,width:80}};
+  const snap={page:'device-actions',breakpoint:bp,width:bp==='mobile'?390:768,height:1024,desktopWidth:1440,autoFit:false,elements,order:['a','b','c'],links:[{id:'link',sourceId:'a',targetFrameId:'b'}]};
+  snap.deviceElements=Object.fromEntries(Object.entries(elements).map(([id,row])=>[id,{...clone(row),...row.responsive[bp]}]));
+  const before=JSON.stringify(snap);
+  const action=(operation,ids,extra={})=>({kind:'proposal',operation,action:{ids,...extra}});
+  const moved=plans.prepare(action('move',['a'],{dx:30,dy:10}),snap,scope,'move').draft;
+  assert.equal(moved.elements.a.x,80);assert.equal(moved.elements.a.responsive[bp].x,snap.deviceElements.a.x+30);
+  const aligned=plans.prepare(action('align',['a','b'],{direction:'left',reference:'selection'}),snap,scope,'align').draft;
+  assert.equal(aligned.deviceElements.a.x,aligned.deviceElements.b.x);
+  assert.equal(aligned.elements.b.x,400);
+  const resized=plans.prepare(action('resize',['a'],{width:160}),snap,scope,'resize').draft;
+  assert.equal(resized.elements.a.width,100);assert.equal(resized.deviceElements.a.width,160);
+  const scaled=plans.prepare(action('scale',['a'],{factor:2,scaleAppearance:false}),snap,scope,'scale').draft;
+  assert.equal(scaled.elements.a.width,100);assert.equal(scaled.deviceElements.a.width,snap.deviceElements.a.width*2);
+  const spread=clone(snap);
+  ['a','b','c'].forEach((id,index)=>{spread.deviceElements[id].x=[20,140,280][index];spread.deviceElements[id].width=80;spread.elements[id].responsive[bp]={x:[20,140,280][index],width:80};});
+  const distributed=plans.prepare(action('distribute',['a','b','c'],{axis:'h'}),spread,scope,'distribute').draft.deviceElements;
+  assert.equal(distributed.b.x-distributed.a.x-distributed.a.width,distributed.c.x-distributed.b.x-distributed.b.width);
+  const reordered=plans.prepare(action('reorder',['a'],{direction:'front'}),snap,scope,'reorder').draft;
+  assert.deepEqual(reordered.order,['b','c','a']);assert.equal(reordered.elements.a.x,80);
+  const parent=clone(snap);parent.elements.frame={id:'frame',type:'frame',x:0,y:0,width:600,height:600,children:[],responsive:{[bp]:{width:300}}};parent.deviceElements.frame={...clone(parent.elements.frame),width:300};parent.order.push('frame');
+  const reparented=plans.prepare(action('reparent',['a'],{parentId:'frame'}),parent,scope,'reparent').draft;
+  assert(!reparented.elements.a);assert.equal(reparented.elements.frame.children[0].x,80);assert.equal(reparented.deviceElements.frame.children[0].x,snap.deviceElements.a.x);
+  const grouped=plans.prepare(action('group',['a','b']),snap,scope,'group').draft;
+  const group=grouped.elements['group-action-1'];
+  assert(group&&group.children.length===2);assert.equal(group.children[0].x,0);assert.equal(group.children[1].x,320);
+  const ungrouped=plans.prepare(action('ungroup',[group.id]),grouped,scope,'ungroup').draft;
+  assert.equal(ungrouped.elements.a.x,80);assert.equal(ungrouped.elements.b.x,400);
+  const copied=plans.prepare(action('duplicate',['a'],{dx:20,dy:30}),snap,scope,'copy').draft;
+  assert.equal(copied.elements['copy-action-1'].x,100);
+  assert.equal(copied.deviceElements['copy-action-1'].x,snap.deviceElements.a.x+20);
+  const deleted=plans.prepare({kind:'proposal',operation:'delete',deleteIds:['a']},snap,scope,'delete').draft;
+  assert(!deleted.elements.a);assert.equal(deleted.links.length,0);
+  const batch=plans.prepare({kind:'proposal',operation:'batch',steps:[{operation:'duplicate',action:{ids:['a'],dx:120,dy:0},as:'copy'},{operation:'edit',updates:[{id:'$copy',props:{text:'Copy'}}]}]},snap,{...scope,ids:['a']},'batch').draft;
+  assert.equal(batch.deviceElements['batch-step-1-action-1'].text,'Copy');
+  const locked=clone(snap);locked.elements.b.locked=true;locked.deviceElements.b.locked=true;
+  assert.throws(()=>plans.prepare(action('group',['a','b']),locked,scope,'locked'),/locked/);
+  assert.throws(()=>plans.prepare(action('group',['a','b']),snap,{...scope,ids:['a']},'scope'),/scope/);
+  assert.equal(JSON.stringify(snap),before);
+  const container={id:'frame',type:'frame',x:0,y:0,width:600,height:400,children:[node('first',20,20),node('second',160,20)]};
+  container.responsive={tablet:{children:clone(container.children)},mobile:{children:clone(container.children)}};
+  const nested={...snap,elements:{frame:container},order:['frame'],deviceElements:{frame:clone(container)}};
+  const removed=plans.prepare({kind:'proposal',operation:'delete',deleteIds:['first']},nested,scope,'nested-delete').draft.elements.frame;
+  assert.equal(removed.children.length,1);
+  for(const variant of Object.values(removed.responsive))assert(!JSON.stringify(variant).includes('first'),'deletion removes responsive ghost copies on every device');
+  const copyFrame=plans.prepare(action('duplicate',['frame']),nested,scope,'nested-copy').draft.elements['nested-copy-action-1'];
+  for(const variant of Object.values(copyFrame.responsive))assert.deepEqual(variant.children.map(child=>child.id),copyFrame.children.map(child=>child.id),'copied device children use the copied native IDs');
+}
+for(const bp of ['desktop','tablet','mobile']) {
+  const child={...node('copy',24,32),type:'text',text:'Original',rotation:10};
+  const root={id:'frame',type:'frame',x:80,y:100,width:500,height:400,rotation:25,children:[child]};
+  const elements={frame:root},view=clone(root);
+  const geometry=actions.describe({elements:{frame:view},order:['frame']});
+  const opened=frames.open(elements,'frame','frame',bp,view,geometry);
+  assert(opened);const proxy=opened.elements[opened.ids[0]];proxy.text='Manual edit';proxy.fill='#14532d';proxy.fontSize=32;proxy.x+=20;
+  const committed=frames.commit(opened.elements,opened.session);
+  assert.deepEqual(Object.keys(committed),['frame']);assert(!committed.frame._editing);
+  if(bp==='desktop'){assert.equal(committed.frame.children[0].text,'Manual edit');assert.equal(committed.frame.children[0].fill,'#14532d');assert.equal(committed.frame.children[0].fontSize,32);}
+  else {assert.equal(committed.frame.children[0].text,'Original');assert.equal(committed.frame.responsive[bp].children[0].text,'Manual edit');assert.equal(committed.frame.responsive[bp].children[0].fill,'#14532d');assert.equal(committed.frame.responsive[bp].children[0].fontSize,32);}
+  assert.equal(root.children[0].text,'Original');assert.equal(root.width,500);
+  const locked=clone(elements);locked.frame.locked=true;assert.equal(frames.open(locked,'frame','frame',bp,view,geometry),null);
+}
+console.log('Device actions and frame contents: shared structure, device geometry, aliases, locks/scope, link cleanup, rotated manual edits and immutable scenes passed');

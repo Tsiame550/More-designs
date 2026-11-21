@@ -5,6 +5,9 @@
  */
 
 const State = (/** Initialize the state module in its private scope. */ function () {
+  let _frameSession=null;
+  const _resolveFrameProxy=node=>globalThis.CanvasFeatures?.resolveElement(node) || node;
+  const _frameDocument=()=>_frameSession?globalThis.FrameEdit.commit(_state.elements,_frameSession,_resolveFrameProxy):_state.elements;
   // Pull sibling modules from globalThis on demand (Vite bundle compatibility)
   const _getModules = /** Read modules. Returns an object containing UI, Sync, Pages, Proto, Components. */ () => ({
     UI: globalThis.UI,
@@ -281,8 +284,8 @@ const State = (/** Initialize the state module in its private scope. */ function
       index: pageIndex >= 0 ? pageIndex : trackedPage.index,
       present: pageIndex >= 0,
     } : null;
-    const elements = _cloneForHistory(_state.elements) || {};
-    const layerOrder = _state.layerOrder.slice();
+    const elements = _cloneForHistory(_frameDocument()) || {};
+    const layerOrder = _state.layerOrder.filter(id=>elements[id]);
     const htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
     const rawPageHtml = _state.rawPageHtml ?? null;
     const ids=[...new Set(_state.selectedElementIds||[])].filter(/** Do not restore temporary promoted children after exiting group editing. */ id=>_state.elements[id]&&!_state.elements[id]._groupChild);
@@ -359,6 +362,7 @@ const State = (/** Initialize the state module in its private scope. */ function
    */
   function _applySnapshotFields(snap) {
     if (!snap) return;
+    _frameSession=null;
     if (snap.pagePresence) {
       const { page, index, present } = snap.pagePresence;
       const existing = _state.pages.findIndex(candidate => candidate.id === page.id);
@@ -794,6 +798,26 @@ const State = (/** Initialize the state module in its private scope. */ function
     // ── Group editing ─────────────────────────────
     /** Read active group id. */ getActiveGroupId() { return _state._activeGroupId || null; },
 
+    /** Select frame contents through disposable native selection proxies. */
+    enterFrameEdit(id) {
+      let rootId=id,targetId=id;
+      if(_frameSession) {
+        const proxy=_state.elements[id];
+        rootId=_frameSession.rootId;targetId=proxy?._origChildId || id;
+        this.exitGroupEdit();
+      } else if(_state._activeGroupId)this.exitGroupEdit();
+      const base=_state.elements[rootId];if(!base || !globalThis.FrameEdit || !globalThis.LayerActions)return false;
+      const resolved=globalThis.CanvasFeatures?.resolveElement(base) || base;
+      let geometry;
+      try {geometry=globalThis.LayerActions.describe({elements:{[rootId]:resolved},order:[rootId]});}
+      catch (_) {return false;}
+      const opened=globalThis.FrameEdit.open(_state.elements,rootId,targetId,_state.activeBreakpointId || 'desktop',resolved,geometry);
+      if(!opened)return false;
+      _frameSession=opened.session;_state.elements=opened.elements;_state._activeGroupId=rootId;
+      _state.layerOrder.push(...opened.ids);_notify('elements');_notify('layerOrder');return true;
+    },
+    getActiveFrameEdit() {return _frameSession?{rootId:_frameSession.rootId,targetId:_frameSession.targetId,bp:_frameSession.bp}:null;},
+
     /** Enter group edit. */ enterGroupEdit(groupId) {
       const group = _state.elements[groupId];
       if (!group || group.type !== 'group') return false;
@@ -822,6 +846,13 @@ const State = (/** Initialize the state module in its private scope. */ function
     },
 
     /** Exit group edit. */ exitGroupEdit() {
+      if(_frameSession) {
+        const rootId=_frameSession.rootId;
+        _state.elements=_frameDocument();_frameSession=null;_state._activeGroupId=null;
+        _state.layerOrder=_state.layerOrder.filter(id=>_state.elements[id]);
+        _state.selectedElementId=_state.elements[rootId]?rootId:null;_state.selectedElementIds=_state.elements[rootId]?[rootId]:[];
+        _notify('elements');_notify('layerOrder');_notify('selectedElementId');this.markDirty();return;
+      }
       const groupId = _state._activeGroupId;
       if (!groupId) return;
       const group = _state.elements[groupId];
@@ -895,12 +926,22 @@ const State = (/** Initialize the state module in its private scope. */ function
 
     /** Update group child silent. */ updateGroupChildSilent(tempId, props) {
       if (!_state.elements[tempId]) return;
+      const keys=Object.keys(props).sort();
+      if(_frameSession && keys.length && keys.every(key=>!['x','y','width','height','rotation'].includes(key)))this.pushHistory({coalesceKey:'el:'+tempId+':'+keys.join(',')});
       Object.assign(_state.elements[tempId], props);
     },
 
     /** Delete element. Records undo history and marks the document as changed. */ deleteElement(id) {
+      if(_frameSession && id===_frameSession.rootId)this.exitGroupEdit();
       if (!_state.elements[id]) return;
-      this.pushHistory();
+      const removed=new Set();
+      if(_frameSession && _state.elements[id]._groupChild) {
+        const collect=node=>{removed.add(node.id);(node.children || []).forEach(collect);};
+        const proxy=_state.elements[id];collect({...proxy,id:proxy._origChildId});
+      }
+      this.pushHistory({includeProtoLinks:removed.size>0});
+      if(removed.size){_state.protoLinks=_state.protoLinks.filter(link=>!['sourceId','targetFrameId','scrollTargetId','validationTargetId'].some(key=>removed.has(link[key])));_notify('protoLinks');}
+
       const el = _state.elements[id];
       delete _state.elements[id];
       _state.layerOrder = _state.layerOrder.filter(/** Exclude matching i and id. */ i => i !== id);
@@ -1236,6 +1277,7 @@ const State = (/** Initialize the state module in its private scope. */ function
 
     /** Wipe canvas layers without pushing history (import / convert). */
     clearCanvasSilent() {
+      _frameSession=null;_state._activeGroupId=null;
       _state.elements = {};
       _state.layerOrder = [];
       _state.selectedElementId = null;
@@ -1247,6 +1289,7 @@ const State = (/** Initialize the state module in its private scope. */ function
 
     /** Restore the preceding canvas snapshot, move the current state into redo history and notify the affected editor views. */ undo() {
       if (_state.history.past.length === 0) return false;
+      if(_frameSession)this.exitGroupEdit();
       // Exit group edit before undoing — promoted children would be orphaned
       if (_state._activeGroupId) {
         const toRemove = _state.layerOrder.filter(/** Select state.elements.id and select state.elements.id. group child. */ id => _state.elements[id] && _state.elements[id]._groupChild);
@@ -1299,6 +1342,7 @@ const State = (/** Initialize the state module in its private scope. */ function
     },
 
     /** Reapply a future snapshot after undo, preserving the current state as a past snapshot and refreshing the editor views. */ redo() {
+      if(_frameSession)this.exitGroupEdit();
       if (_state.history.future.length === 0) return false;
       const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1),pagePresence:_state.history.future.at(-1).pagePresence});
       _state.history.past.push(current);
@@ -1665,8 +1709,8 @@ const State = (/** Initialize the state module in its private scope. */ function
       const pg = _state.pages.find(/** Match p.id to pid. */ p => p.id === pid);
       if (!pg) return;
       // Share media string refs — full JSON clone of base64 images stalls the UI.
-      pg.elements    = _cloneForHistory(_state.elements);
-      pg.layerOrder  = [..._state.layerOrder];
+      pg.elements    = _cloneForHistory(_frameDocument());
+      pg.layerOrder  = _state.layerOrder.filter(id=>pg.elements[id]);
       pg.frameWidth  = _state.frameWidth;
       pg.frameHeight = _state.frameHeight;
       pg.framePreset = _state.framePreset;
@@ -1793,6 +1837,7 @@ const State = (/** Initialize the state module in its private scope. */ function
      * Notifies 'elements', 'layerOrder', 'selectedElementId', 'pages'.
      */
     switchPage(id) {
+      if(_frameSession)this.exitGroupEdit();
       if (id === _state.activePageId) return;
       const target = _state.pages.find(/** Match p.id to id. */ p => p.id === id);
       if (!target) return;
@@ -1874,6 +1919,7 @@ const State = (/** Initialize the state module in its private scope. */ function
     // Replaces the entire canvas without touching history.
     // Used by _restoreAutosave and Sync._applyFullState.
     /** Load snapshot. */ loadSnapshot(data) {
+      _frameSession=null;_state._activeGroupId=null;
       if (!data || typeof data !== 'object') return;
       if (!data.elements) {
         const pagesHaveWork = Array.isArray(data.pages) && data.pages.some(/** Complete data.pages.some. */ function (p) {

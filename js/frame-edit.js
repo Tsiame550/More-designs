@@ -1,0 +1,86 @@
+/* Disposable selection proxies for native frame contents. No live State writes. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.FrameEdit=api;
+})(globalThis,function(){
+  'use strict';
+  const copy=value=>JSON.parse(JSON.stringify(value));
+  const deviceKeys=new Set(['x','y','width','height','fontSize','fill','textColor','visible','opacity','text','fontWeight','textWrap','rotation']);
+  function find(node,id,path=[]) {
+    if(!node || typeof node!=='object')return null;
+    if(node.id===id)return {node,path};
+    for(const child of node.children || []){const hit=find(child,id,[...path,node]);if(hit)return hit;}
+    return null;
+  }
+  function mark(node,id,value) {
+    if(!node || typeof node!=='object')return;
+    if(node.id===id){if(value)node._editing=true;else delete node._editing;}
+    (node.children || []).forEach(child=>mark(child,id,value));
+    for(const variant of Object.values(node.responsive || {}))(variant.children || []).forEach(child=>mark(child,id,value));
+  }
+  function open(elements,rootId,targetId,bp,resolved,geometry) {
+    const root=elements[rootId],target=find(root,targetId),view=find(resolved,targetId);
+    if(!target || !view || !['frame','group'].includes(target.node.type) || !view.node.children?.length)return null;
+    if([...target.path,target.node].some(node=>node.locked || node.mainId || node._isMain))return null;
+    const box=geometry.get(targetId);if(!box)return null;
+    const pose={x:box.bounds.x+box.bounds.width/2,y:box.bounds.y+box.bounds.height/2,rotation:box.worldRotation,width:view.node.width,height:view.node.height};
+    const output=copy(elements),initial={},ids=[];
+    for(const child of view.node.children) {
+      const childBox=geometry.get(child.id);if(!childBox)continue;
+      const id=rootId+'__frame__'+child.id;
+      if(elements[id])throw Error('A frame editing identifier is already in use.');
+      const proxy={...copy(child),id,x:childBox.bounds.x+childBox.bounds.width/2-child.width/2,y:childBox.bounds.y+childBox.bounds.height/2-child.height/2,rotation:childBox.worldRotation,_groupChild:true,_groupId:rootId,_origChildId:child.id};
+      delete proxy.responsive;
+      initial[id]=copy(proxy);output[id]=proxy;ids.push(id);
+    }
+    mark(output[rootId],targetId,true);
+    return {elements:output,ids,session:{rootId,targetId,bp,pose,initial,resolvedRoot:copy(resolved)}};
+  }
+  function local(proxy,pose) {
+    const angle=-pose.rotation*Math.PI/180,dx=proxy.x+proxy.width/2-pose.x,dy=proxy.y+proxy.height/2-pose.y;
+    return {...proxy,x:Math.cos(angle)*dx-Math.sin(angle)*dy+pose.width/2-proxy.width/2,y:Math.sin(angle)*dx+Math.cos(angle)*dy+pose.height/2-proxy.height/2,rotation:(proxy.rotation || 0)-pose.rotation};
+  }
+  function commit(elements,session,resolve=node=>node) {
+    const output=copy(elements),root=output[session.rootId],target=find(root,session.targetId)?.node;
+    if(!target){for(const id of Object.keys(session.initial))delete output[id];return output;}
+    const changes=new Map(),removed=new Set();
+    for(const [id,initial] of Object.entries(session.initial)) {
+      const raw=elements[id];delete output[id];
+      if(!raw){removed.add(initial._origChildId);continue;}
+      const before=local(initial,session.pose),after=local(resolve(raw),session.pose),patch={};
+      for(const key of Object.keys(after)) {
+        if(key.startsWith('_') || ['id','responsive','children'].includes(key))continue;
+        if(JSON.stringify(before[key])===JSON.stringify(after[key]))continue;
+        if(['x','y','rotation'].includes(key) && Math.abs(after[key]-before[key])<1e-8)continue;
+        patch[key]=copy(after[key]);
+      }
+      changes.set(initial._origChildId,patch);
+    }
+    function update(node,variantBp) {
+      if(!node || typeof node!=='object')return;
+      const patch=changes.get(node.id);
+      if(patch)for(const [key,value] of Object.entries(patch)) {
+        if(variantBp && deviceKeys.has(key) && variantBp!==session.bp) {
+          if(session.bp==='desktop' && !Object.hasOwn(find(target,node.id)?.node.responsive?.[variantBp] || {},key))node[key]=value;
+        } else if(!variantBp && session.bp!=='desktop' && deviceKeys.has(key))node.responsive={...node.responsive,[session.bp]:{...node.responsive?.[session.bp],[key]:value}};
+        else node[key]=value;
+      }
+      if(node.children)node.children=node.children.filter(child=>!removed.has(child.id));
+      (node.children || []).forEach(child=>update(child,variantBp));
+      for(const [bp,variant] of Object.entries(node.responsive || {})) {
+        if(variant.children)variant.children=variant.children.filter(child=>!removed.has(child.id));
+        (variant.children || []).forEach(child=>update(child,bp));
+      }
+    }
+    update(root,null);
+    if(session.bp!=='desktop' && (removed.size || [...changes.values()].some(patch=>Object.keys(patch).length))) {
+      const view=copy(session.resolvedRoot);
+      update(view,session.bp);
+      root.responsive={...root.responsive,[session.bp]:{...root.responsive?.[session.bp],children:view.children}};
+    }
+    mark(root,session.targetId,false);
+    return output;
+  }
+  return {open,commit,find};
+});
