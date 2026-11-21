@@ -1,10 +1,11 @@
 /* Live scene context and bounded visual capture for the design assistant. */
 (function (root, factory) {
   const actions = typeof module === 'object' && module.exports ? require('./layer-actions') : root.LayerActions;
-  const api = factory(root, actions);
+  const plans = typeof module === 'object' && module.exports ? require('./webworks-assistant-plan') : root.WebworksAssistantPlan;
+  const api = factory(root, actions, plans);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WebworksAssistantContext = api;
-})(typeof globalThis === 'object' ? globalThis : this, function (root, actions) {
+})(typeof globalThis === 'object' ? globalThis : this, function (root, actions, plans) {
   'use strict';
   const MAX_LAYERS = 180;
   const MAX_CONTEXT = 140000;
@@ -113,7 +114,7 @@
       if (chosen.length >= MAX_LAYERS || used + size > MAX_CONTEXT) break;
       chosen.push(row); used += size;
     }
-    const context = {
+    let context = {
       page:{id:snap.page,name:options.pageName || 'Page',width:snap.width,height:snap.height,importedHtml:!!snap.html,breakpoint:snap.breakpoint},
       pages:(options.pages || []).slice(0,80).map(page => ({id:page.id,name:String(page.name || 'Page').slice(0,160)})), scope:options.scope,
       selection, viewport:options.viewport || null,
@@ -126,8 +127,10 @@
       doc.querySelectorAll('script,style,noscript,template').forEach(el => el.remove());
       context.importedDocument = {title:doc.title.slice(0,200),text:(doc.body.textContent || '').replace(/\s+/g,' ').trim().slice(0,6000),source:'HTML text only; visual capture unavailable'};
     }
+    context = plans.scopeContext(context);
     while (context.elements.length && JSON.stringify(context).length > 170000) {
       context.elements.pop(); context.truncated = true;
+      context = plans.scopeContext(context);
     }
     context.scene.includedLayers = context.elements.length;
     return context;

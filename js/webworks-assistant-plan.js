@@ -34,6 +34,53 @@
     if (['ask', 'review'].includes(scope.task)) return [];
     return ['edit', 'delete', ...actions.operations, 'batch', ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
   }
+  /** Describe edit permission separately from the wider scene shown for context. */
+  function scopeContext(context) {
+    if (!Array.isArray(context.elements)) return context;
+    const roots = new Set(context.scope?.ids || []), index = new Map(context.elements.map(row => [row.id,row]));
+    const editablePage = ['edit','create'].includes(context.scope?.task) && !context.page?.importedHtml && (!context.page?.breakpoint || context.page.breakpoint === 'desktop');
+    function within(id, seen = new Set()) {
+      if (!roots.size || roots.has(id)) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const parent = index.get(id)?.parentId;
+      return !!parent && within(parent,seen);
+    }
+    function protectedLayer(id, seen = new Set()) {
+      if (seen.has(id)) return true;
+      seen.add(id);
+      const row = index.get(id);
+      return !!row && (!!row.locked || !!row.mainId || !!row._isMain || !!row._groupChild || !!row._editing || (!!row.parentId && protectedLayer(row.parentId,seen)));
+    }
+    const elements = context.elements.map(row => {
+      const inScope = within(row.id), locked = protectedLayer(row.id);
+      return {...row,inScope,locked,editable:editablePage && inScope && !locked};
+    });
+    return {...context,elements,editScope:{
+      mode:roots.size?'selection':'page',rootIds:[...roots],
+      editableIds:elements.filter(row=>row.editable).map(row=>row.id),
+      contextOnlyIds:elements.filter(row=>!row.inScope).map(row=>row.id),
+      protectedIds:elements.filter(row=>row.locked).map(row=>row.id),
+      complete:!context.truncated && [...roots].every(id=>index.has(id)),
+    }};
+  }
+  /** Preflight known literal targets before returning a model proposal. New
+   * result aliases are checked by validateShape and the full snapshot planner. */
+  function validateTargets(plan, context) {
+    if (!Array.isArray(context.elements)) return;
+    const scoped = scopeContext(context), index = new Map(scoped.elements.map(row=>[row.id,row]));
+    const steps = plan.operation === 'batch' ? plan.steps : [plan];
+    steps.forEach((step, position) => {
+      for (const id of targetIds(step)) {
+        if (plan.operation === 'batch' && id.startsWith('$')) continue;
+        const row = index.get(id), label = row?.label || row?.type || id;
+        const prefix = plan.operation === 'batch' ? 'Step '+(position+1)+': ' : '';
+        if (!row) throw Object.assign(Error(prefix+'Target '+id+' is not included in the current scene. Use current context IDs or ask for a fresh selection.'),{code:'UNKNOWN_TARGET'});
+        if (row.locked) throw Object.assign(Error(prefix+'Layer "'+label+'" is locked, linked or in group editing. Preserve it or ask the user to unlock, detach or finish group editing.'),{code:'PROTECTED_TARGET'});
+        if (!row.inScope) throw Object.assign(Error(prefix+'Layer "'+label+'" ('+id+') is outside the selected scope and is context only. Use editScope.editableIds. If the requested result needs this separate layer, return a reply asking for Whole page or a selection containing all involved layers; do not silently omit a required change.'),{code:'OUTSIDE_SCOPE'});
+      }
+    });
+  }
   const aliasName = /^[a-z][a-z0-9_-]{0,31}$/i;
   const referencePattern = /^\$([a-z][a-z0-9_-]{0,31})(?::(\d{1,3}(?:\/\d{1,3}){0,6}))?$/i;
   const stepFields = new Set(['operation', 'updates', 'elements', 'deleteIds', 'action', 'height', 'placement', 'as']);
@@ -322,5 +369,5 @@
     if (!changes.length) throw noChange();
     return { draft, changes, operation: plan.operation, removedIds:[...removedIds], ...(createdIds.length ? {createdIds} : {}) };
   }
-  return { prepare, fingerprint, validateShape, operationsFor };
+  return { prepare, fingerprint, validateShape, operationsFor, scopeContext, validateTargets };
 });

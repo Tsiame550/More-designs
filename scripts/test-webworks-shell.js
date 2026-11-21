@@ -19,7 +19,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
     const reply=request.message.startsWith('Action fixture:')
-      ?assistantActionReply
+      ?(typeof assistantActionReply==='function'?assistantActionReply(request):assistantActionReply)
       :request.message==='Remove unused navigation labels'
       ?{kind:'proposal',title:'Remove unused labels',message:'Preview removing the unused labels.',operation:'delete',deleteIds:request.context.elements.filter(el=>['Unused top label','Unused navigation label'].includes(el.label)).map(el=>el.id),updates:[],elements:[]}
       :request.message==='hi'
@@ -410,8 +410,14 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
     }
+    if (process.env.WEBWORKS_ASSISTANT_SCOPE_ONLY) {
+      await page.locator('.wa-header-trigger').click();
+      await require('./test-webworks-assistant-scope-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;}});
+      return;
+    }
     if (process.env.WEBWORKS_ASSISTANT_ACTIONS_ONLY) {
       await require('./test-webworks-assistant-actions-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;}});
+      await require('./test-webworks-assistant-scope-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;}});
       return;
     }
     if (process.env.WEBWORKS_ASSISTANT_ONLY) {

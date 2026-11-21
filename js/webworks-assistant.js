@@ -73,6 +73,20 @@
     const copy = node('div', 'wa-message-copy', text); row.append(copy); thread.append(row); welcome.hidden = true; return row;
   }
   function remember(role, text) { messages.push({ role, text }); messages = messages.slice(-40); save(); return renderMessage(role, text); }
+  function offerPageRetry(row, text, snap, frozenScope, requestIdentity) {
+    if (!frozenScope.ids.length || !['edit','create'].includes(frozenScope.task)) return;
+    const retry = button('Use Whole page and retry', 'wa-secondary', () => {
+      if (controller || pending || requestIdentity !== identity()) return;
+      retry.disabled = true;
+      if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(State.getSelectedIds()) !== JSON.stringify(frozenScope.ids) || taskSelect.value !== frozenScope.task) {
+        input.value = text; updateSend(); input.focus();
+        remember('assistant','The canvas, selection or request type changed. Review the request and send it again for a fresh preview.'); scroll(); return;
+      }
+      scopeSelect.value = 'page'; scopeSelect.dataset.auto = 'false'; replaceCheck.checked = false;
+      refreshScope(); send(text);
+    });
+    row.append(retry);
+  }
   function dismissProposal(message) {
     if (!pending) return; hidePreview();
     pending.card.replaceChildren(node('div', 'wa-proposal-receipt', message));
@@ -212,18 +226,23 @@
       if (ownController.signal.aborted || requestIdentity !== identity()) return;
       if (!response.ok) throw Error(plan.error || 'The request could not be completed. Please try again.');
       if (!['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string') throw Error('The AI reply could not be read. Please try again.');
+      if (plan.kind === 'proposal') {
+        WebworksAssistantPlan.validateShape(plan);
+        WebworksAssistantPlan.validateTargets(plan, requestContext);
+      }
       if (!plan.local) { connection.textContent = 'Connected'; connection.title = plan.contextUsed?.visual === 'available' ? 'The AI received your canvas view and layer context.' : plan.contextUsed?.visual === 'partial' ? 'The AI received a partial canvas view and layer context.' : 'The AI used layer context; a canvas image was unavailable.'; connection.classList.add('is-connected'); }
       const row = remember('assistant', plan.message);
       if (plan.kind === 'proposal') {
         if (WebworksAssistantPlan.fingerprint(snapshot()) !== WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope()) !== JSON.stringify(frozenScope)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
         proposal(plan, snap, frozenScope, row);
-      }
+      } else if (plan.scopeSuggestion === 'page') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
     } catch (error) {
       if (requestIdentity !== identity()) return;
       if (!ownController.signal.aborted) { connection.textContent = 'Request failed'; connection.classList.remove('is-connected'); }
       const text = ownController.signal.aborted ? timedOut ? 'The request took too long. Your design is unchanged.' : 'Request stopped. Your design is unchanged.' : error.message;
       const row = remember('assistant', text); row.classList.add('wa-message--error');
       row.append(button('Edit and try again', 'wa-link', () => { input.value = messages.filter(m => m.role === 'user').at(-1)?.text || ''; updateSend(); input.focus(); }));
+      if (error.code === 'OUTSIDE_SCOPE') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
     } finally { clearTimeout(timeout); if (controller === ownController) { controller = null; busy(false); scroll(); input.focus(); } }
   }
   async function newChat() {
