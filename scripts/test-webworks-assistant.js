@@ -34,6 +34,41 @@ assert.throws(() => plans.prepare({ ...composition, operation: 'replace' }, orig
 assert.throws(() => plans.prepare({ ...composition, operation: 'replace' }, original, { task: 'create', ids: [], replace: true }, 'test'), /locked/);
 assert.throws(() => plans.prepare(composition, original, scope, 'test'), /Whole page/);
 assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stringify(original))));
+
+// A model may use CSS absolute weights. Preview and Apply must store numeric
+// weights for both edits and nested insertions, without rewriting the response.
+for (const [value, expected] of [[100,100],[900,900],[450.5,450.5],['100',100],['900',900],[' 700 ',700],['450.5',450.5],['normal',400],['BOLD',700]]) {
+  const proposal = edit('title',{fontWeight:value}), before = JSON.stringify(proposal);
+  const draft = plans.prepare(proposal,original,scope,'weight').draft;
+  assert.equal(draft.elements.title.fontWeight,expected);
+  assert.equal(JSON.stringify(proposal),before);
+  const inserted = structuredClone(composition);
+  inserted.elements[0].children[0].props.fontWeight = value;
+  const insertedBefore = JSON.stringify(inserted);
+  assert.equal(plans.prepare(inserted,original,{...scope,ids:[]},'weight').draft.elements['weight-1'].children[0].fontWeight,expected);
+  assert.equal(JSON.stringify(inserted),insertedBefore);
+}
+for (const value of [0,99,901,Infinity,NaN,null,true,{},[700],'','700px','700; color:red','bolder','lighter','inherit','initial','semibold','1e3','0x2bc','999']) {
+  assert.throws(()=>plans.prepare(edit('title',{fontWeight:value}),original,scope,'invalid-weight'),/fontWeight.*100 to 900/);
+  const inserted = structuredClone(composition);
+  inserted.elements[0].children[0].props.fontWeight = value;
+  assert.throws(()=>plans.prepare(inserted,original,{...scope,ids:[]},'invalid-weight'),/fontWeight.*100 to 900/);
+}
+assert.throws(()=>plans.prepare(edit('title',{fontSize:'48'}),original,scope,'strict'),/fontSize.*range/,'other numeric properties remain strict');
+const alreadyBold=structuredClone(original);alreadyBold.elements.title.fontWeight=700;
+assert.throws(()=>plans.prepare(edit('title',{fontWeight:'bold'}),alreadyBold,scope,'noop-weight'),error=>error.code==='NO_DESIGN_CHANGE','equivalent CSS spelling is not a design change');
+const weightedBatch = {kind:'proposal',operation:'batch',steps:[
+  {operation:'insert',elements:structuredClone(composition.elements),height:composition.height,as:'section'},
+  {operation:'edit',updates:[{id:'$section:0/0',props:{fontWeight:'bold'}}]},
+  {operation:'duplicate',action:{ids:['$section'],dx:500,dy:0}},
+]};
+const batchWeights = plans.prepare(weightedBatch,original,{...scope,ids:[]},'weights').draft;
+const weightedSections = batchWeights.order.filter(id=>id.startsWith('weights-')).map(id=>batchWeights.elements[id]);
+assert.equal(weightedSections.length,2);
+assert(weightedSections.every(node=>node.children[0].fontWeight===700),'batch aliases and duplication preserve the normalized weight');
+assert.throws(()=>plans.prepare(edit('child',{fontWeight:'bold'}),original,{...scope,ids:[]},'locked-weight'),/locked/);
+assert.throws(()=>plans.prepare(edit('title',{fontWeight:'bold'}),original,{...scope,task:'ask'},'readonly-weight'),/read-only/);
+assert.equal(original.elements.title.fontWeight,undefined,'normalization never changes the current design');
 (async () => {
   const service = require('../src/lib/webworksAssistant');
   const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'WEBWORKS_AI_VISION', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_AI_MODEL'];

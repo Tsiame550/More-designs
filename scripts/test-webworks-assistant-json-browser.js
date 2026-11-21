@@ -20,9 +20,12 @@ module.exports=async function({page,errors,setReply,setReview}) {
       if(data.purpose==='draft_review') {
         reviews++;assert.equal(data.analysis.counts.added,9);
         assert(Array.isArray(parts)&&parts.filter(part=>part.type==='image').length>=2);
+        assert.equal(data.afterContext.elements.find(row=>row.label==='School name').fontWeight,700);
+        assert.equal(data.afterContext.elements.find(row=>row.label==='Headline').fontWeight,700);
+        assert.equal(data.afterContext.elements.find(row=>row.label==='Contact').fontWeight,400);
         return native(JSON.stringify({verdict:'ready',message:'The full page is present.',requirements:[{description:'Navigation, hero, learning section and footer',status:'met',layerIds:[]}],notes:[]}));
       }
-      generation++;assert.equal(data.request,'create a s professional school landing page');
+      generation++;assert.equal(data.request,'create a professional school landing page');
       if(broken||generation===1)return native('{"kind":"proposal","elements":[');
       assert.equal(data.response_format_feedback.code,'INVALID_JSON');
       assert.equal(data.context.elements.length,0);
@@ -33,7 +36,7 @@ module.exports=async function({page,errors,setReply,setReview}) {
     });
     setReview(request=>service.review(request));
     const before=await snapshot();
-    async function send(){await panel.locator('#wa-prompt').fill('create a s professional school landing page');await panel.locator('[data-send]').click();}
+    async function send(){await panel.locator('#wa-prompt').fill('create a professional school landing page');await panel.locator('[data-send]').click();}
     const apply=panel.getByRole('button',{name:'Apply changes',exact:true});
     await send();
     const deadline=Date.now()+10000;while(!release){if(Date.now()>deadline)throw Error('No JSON recovery request arrived.');await new Promise(resolve=>setTimeout(resolve,10));}
@@ -44,12 +47,25 @@ module.exports=async function({page,errors,setReply,setReview}) {
     assert.deepEqual(pixel,[16,42,67,255],'preview paints the validated full-page navigation');
     await apply.click();
     const after=JSON.parse(await snapshot()),original=JSON.parse(before);assert.equal(after.order.length,4);assert.equal(after.height,1500);assert.equal(after.history,original.history+1);
+    const weights=after.order.map(id=>after.elements[id].children[0].fontWeight);
+    assert.deepEqual(weights,[700,700,600,400],'Apply stores canonical numeric weights on nested native layers');
+    const html=await page.evaluate(()=>CodeGen.generatePage('html'));
+    const exported=await page.context().newPage();
+    try {
+      await exported.setContent(html);
+      const rendered=await exported.evaluate(()=>['Our School','A place to learn and grow','Learning together','Contact the school to learn more.'].map(text=>{
+        const node=[...document.querySelectorAll('body *')].find(node=>!node.children.length&&node.textContent.trim()===text);
+        return node&&getComputedStyle(node).fontWeight;
+      }));
+      assert.deepEqual(rendered,['700','700','600','400'],'standalone export renders the same text weights');
+    } finally {await exported.close();}
     await page.locator('#btn-undo').click();const undone=JSON.parse(await snapshot());delete undone.history;delete original.history;assert.deepEqual(undone,original);
-    await page.locator('#btn-redo').click();assert.equal(JSON.parse(await snapshot()).order.length,4);
+    await page.locator('#btn-redo').click();const redone=JSON.parse(await snapshot());assert.equal(redone.order.length,4);
+    assert.deepEqual(redone.order.map(id=>redone.elements[id].children[0].fontWeight),weights);
     const preserved=await snapshot();broken=true;generation=0;
     await send();await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);
     assert.equal(generation,2);assert.equal(reviews,1);assert.equal(await snapshot(),preserved);assert.equal(await apply.count(),0);
     assert(await panel.getByText('invalid JSON',{exact:false}).count());assert.deepEqual(errors,[]);
-    console.log('AI full-page browser: real backend parser/format recovery, exact reported request, immutable blank canvas, native reviewed preview pixels, one Apply/Undo/Redo and repeated-malformed-output protection passed');
+    console.log('AI full-page browser: real backend parser/format recovery, exact reported request, normalized CSS font weights in review/native layers/export, immutable blank canvas, reviewed preview pixels, one Apply/Undo/Redo and repeated-malformed-output protection passed');
   } finally {global.fetch=fetchBefore;keys.forEach(key=>saved[key]===undefined?delete process.env[key]:process.env[key]=saved[key]);}
 };

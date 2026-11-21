@@ -9,13 +9,23 @@
   const copy = value => JSON.parse(JSON.stringify(value));
   const types = new Set(['text', 'rect', 'frame', 'ellipse', 'image']);
   const numbers = { x: [-20000, 20000], y: [-20000, 20000], width: [1, 20000], height: [1, 20000], fontSize: [8, 240], fontWeight: [100, 900], lineHeight: [0.8, 3], letterSpacing: [-10, 40], borderRadius: [0, 1000], borderWidth: [0, 64], opacity: [0, 100], rotation: [-360, 360] };
+  // CSS absolute weights have a numeric equivalent. Relative keywords need
+  // inheritance context and must not be guessed. Keep other numeric props strict.
+  function normalizeFontWeight(value) {
+    if (typeof value !== 'string') return value;
+    const weight = value.trim().toLowerCase();
+    if (weight === 'normal') return 400;
+    if (weight === 'bold') return 700;
+    return /^\d+(?:\.\d+)?$/.test(weight) ? Number(weight) : value;
+  }
   function props(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('The proposed properties could not be read.');
     const out = {};
-    for (const [key, value] of Object.entries(input)) {
+    for (const [key, raw] of Object.entries(input)) {
+      const value = key === 'fontWeight' ? normalizeFontWeight(raw) : raw;
       if (numbers[key]) {
         const [min, max] = numbers[key];
-        if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw Error('The proposed ' + key + ' is outside the supported range.');
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw Error('The proposed ' + key + ' is outside the supported range. Use a number from ' + min + ' to ' + max + (key === 'fontWeight' ? '; normal (400) and bold (700) are also accepted.' : '.'));
       } else if (['fill', 'textColor', 'borderColor'].includes(key)) {
         if (typeof value !== 'string' || !/^(#[\da-f]{3,8}|transparent)$/i.test(value) || (value !== 'transparent' && ![4, 5, 7, 9].includes(value.length))) throw Error('The proposal contains an unsupported color.');
       } else if (key === 'assetId') {
@@ -365,7 +375,7 @@
       function build(raw) {
         ++count;
         if (index.has(prefix + '-' + count)) throw Error('This preview has an invalid layer identifier.');
-        const p = imagePatch(raw.props,raw.type); // validateShape has checked every layer before copying.
+        const p = imagePatch(props(raw.props),raw.type);
         const node = Object.assign({ id: prefix + '-' + count, type: raw.type, label: raw.type, fill: raw.type === 'text' ? 'transparent' : '#f4f3f7', textColor: '#252330', opacity: 100, rotation: 0, borderWidth: 0, fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400, lineHeight: 1.4, textWrap: true, clipContent: false }, p);
         if (raw.type==='image') { node.fill='transparent';node.imageOffsetX=p.imageOffsetX ?? 50;node.imageOffsetY=p.imageOffsetY ?? 50; }
         if (raw.children?.length) {

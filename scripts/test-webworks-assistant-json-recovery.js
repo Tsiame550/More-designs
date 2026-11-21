@@ -37,7 +37,16 @@ const input={message,history:[{role:'user',content:'Preserve my existing work.'}
       const recovered=await service.complete(input);assert.equal(calls,2);
       const draft=plans.prepare(recovered,source,scope,'school').draft;
       assert.equal(draft.order.length,4);assert.equal(draft.height,1500);assert.equal(JSON.stringify(source),original);
+      assert.equal(draft.elements['school-1'].children[0].fontWeight,700);
+      assert.equal(draft.elements['school-3'].children[0].fontWeight,700);
+      assert.equal(draft.elements['school-6'].children[0].fontWeight,600);
+      assert.equal(draft.elements['school-8'].children[0].fontWeight,400,'CSS weights must work even after the one JSON repair is spent');
     }
+    let directCalls=0;
+    global.fetch=async()=>{directCalls++;return native(JSON.stringify(proposal));};
+    const direct=await service.complete(input);
+    assert.equal(directCalls,1,'valid CSS weights do not need another provider request');
+    assert.equal(plans.prepare(direct,source,scope,'direct').draft.elements['direct-1'].children[0].fontWeight,700);
     let calls=0;global.fetch=async()=>{calls++;return native('{"kind":');};
     await assert.rejects(service.complete(input),error=>{assert.equal(error.code,'INVALID_JSON');assert(!JSON.stringify(error).includes('rejectedReply'));return true;});assert.equal(calls,2);
 

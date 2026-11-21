@@ -183,6 +183,12 @@ Redundant no-op steps are skipped and excluded from the action count, but their 
 To test the configured real model locally, run `npm run ai:check:batch`. It reads the local `.env`, asks for a combined disposable navigation edit, validates the returned transaction and checks source immutability. It makes a real provider request (correction/retry may add calls), uses provider quota, and never saves a project. No live-model success is inferred from the offline suite.
 
 
+## Font weights in AI proposals
+
+The shared planner accepts numeric font weights from 100 to 900, including decimal weights for variable fonts. Absolute CSS forms such as `"700"`, `"bold"` (700), and `"normal"` (400) are normalized to numbers before creating native layers or applying edits. This also applies to nested compositions and batch steps. The provider response and current document are not mutated. Relative or inherited keywords (`bolder`, `lighter`, `inherit`), malformed values, and weights outside that range remain rejected; feedback specifies the expected range. Other numeric properties still require numbers.
+
+The provider instructions request numeric weights. Equivalent CSS syntax does not consume a correction request, including when JSON regeneration has already used the one correction budget. The full-page browser regression checks normalized weights in the review context, Apply/Undo/Redo, and the computed text styles of the standalone HTML export. These controlled provider tests do not establish live Gemini behavior.
+
 ## JSON-mode regression coverage
 
 `test-webworks-assistant-json-mode.js` exercises the reported button request (edit its label/colors, duplicate it at a specified offset, then relabel the copy). Its controlled provider rejects requests containing a response schema; the adapter must send JSON-only Interactions settings and validate the complete resulting draft. It additionally checks local rejection/correction of unsupported properties, illegal colors, selected-scope insertions, unauthorized replacement and read-only edits. Other provider HTTP 400 errors still fail once with a redacted local diagnostic. This is an adapter regression test, not a live Gemini acceptance check; run `npm run ai:check:batch` with the local configured credential to verify the real provider.
