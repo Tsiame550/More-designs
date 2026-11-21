@@ -14,6 +14,7 @@ Updated 21 November 2026. The gaps recorded in the original audit at `3bd07bb` a
 | Reparent | Move into/out of containers; preserve world pose or use destination auto layout. |
 | Combined changes | Ordered mixed operations, result aliases and one atomic final draft/Undo step. |
 | Add background | `insert` with `placement: "back"` puts new content behind existing layers. |
+| Images and assets | Model-directed photo/brand/upload lookup, native insertion, fit/crop and selected image replacement using verified result IDs. |
 
 The model chooses the action and exact targets. Deterministic code calculates the result; it does not rely on the model rewriting an image, fabricating a duplicate or calculating all geometry as individual patches.
 
@@ -23,6 +24,7 @@ The model chooses the action and exact targets. Deterministic code calculates th
 - `npm run test:webworks-assistant-plan`: existing edit/context/delete regressions plus new geometry, hierarchy, copying, reference-remapping, scope/lock, auto-layout and browser/server parity checks.
 - `npm run test:webworks-actions`: additionally exercises all ten actions through actual browser proposals, native preview pixels, Apply, Discard, stale-preview protection and one-step Undo/Redo.
 - `npm run test:webworks-review`: checks pre-preview review, actual draft-image pixels, unintended-change correction against the original scene, bounded revisions, cancellation/staleness, original-scope enforcement, intentional overlap and one-step Apply/Undo/Redo. Provider replies are controlled fixtures.
+- `npm run test:webworks-assets`: checks tool execution, owner-bound result receipts/upload reads, actual image pixels, search-result selection, native image insertion/replacement, one-step Undo/Redo, export position and standalone files/source credits. Provider responses and image-search results are controlled fixtures.
 - Existing native layout/copy/scale/nesting browser checks guard the shared layout extraction and editor behavior.
 
 The new preview uses the live canvas drawing code with a supplied snapshot, without swapping State. Forms use their existing DOM renderer. A separate model review compares requested outcomes against actual before/after scene data, differences and available images, with at most one corrected draft before Preview. Apply reruns validation against the original fingerprint and scope and verifies the reviewed draft fingerprint before committing. Advisory geometry/contrast findings have partial coverage and do not guarantee design quality.
@@ -34,6 +36,8 @@ The audit exits 0 for verified drafts, 2 for missing operations, 1 for a probe e
 The CLI now names each running stage and reports its real elapsed time/deadline, with waiting updates every ten seconds. Reviews share the server's 60-second budget; the previous review command actually stopped at 20 seconds while incorrectly reporting 60. Browser edit transactions also account for generation plus both reviews rather than sharing a generation-only deadline. Controlled tests simulate a response beyond the former cutoff, enforce a hard timeout, and check response-body cancellation and redaction. Longer budgets do not prove provider availability.
 
 Transient HTTP 502/503/504 handling now spaces at most three identical provider attempts and honors `Retry-After`/Google RPC cooldowns within the existing deadline. Error responses identify generation versus review. When only review failed temporarily, the browser retains one disposable draft for an explicit review retry, preserving IDs, scope and the remaining correction budget. Tests verify no extra generation or Apply, cooldowns, stale/scope protection, Stop, and one-step Undo after recovery. Changing the document/session or starting another request discards recovery state. Persistent provider outages remain external failures; no provider/model fallback is performed.
+
+Asset tools reuse Openverse subject search, Simple Icons and the current user's uploads. Search-only replies can show results; choosing one starts a scoped proposal for its exact ID. New imagery is loaded into self-contained raster data before visual review, while source/license metadata stays with the native node and exports in `IMAGE-SOURCES.txt`. Arbitrary model URLs/SVG code are rejected; image generation and responsive-breakpoint editing remain outside this change. `npm run ai:check:assets` provides opt-in real provider/catalog reference checks. This workspace's attempted live media test encountered an external connection refusal, so external search availability has not been established here.
 
 ## Boundaries
 

@@ -1342,6 +1342,23 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
    *   options { scope, includeJS, includeReact, flatRoot }
    *   flatRoot: true → files at zip root (required for /h/ hosting & static hosts)
    */
+  function _includeImageSources(files,pageSnapshots) {
+    const imageSources=new Map();
+    for(const page of pageSnapshots) {
+      const seen=new Set();
+      function visit(raw) {
+        const el=typeof raw==='string'?page.elements[raw]:raw;
+        if(!el || seen.has(el.id))return;seen.add(el.id);
+        if(el.type==='image' && el.assetSource?.id)imageSources.set(el.assetSource.id,el.assetSource);
+        (el.children || []).forEach(visit);
+      }
+      Object.values(page.elements).forEach(visit);
+    }
+    if(imageSources.size)files['IMAGE-SOURCES.txt']=_enc([...imageSources.values()].map(source=>[
+      source.name,source.credit,source.sourceUrl,source.license,source.licenseUrl,source.attribution,
+    ].filter(Boolean).join('\n')).join('\n\n'));
+  }
+
   async function buildZipBlob(target, options) {
     target = target || 'html';
     const opts = _normalizeOptions(options);
@@ -1400,6 +1417,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
           files['js/form-runtime.js'] = _enc(await response.text());
         }
         files['README.md'] = _enc(_readmeLiveHtml(projectName, livePages.length));
+        _includeImageSources(files,_collectPageSnapshots(opts.scope,true));
         files = await CleanExport.prepare(files);
         const zipEntries = {};
         Object.entries(files).forEach(/** Update zipEntries from Object.entries. */ ([name, data]) => {
@@ -1433,6 +1451,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
     }
 
     files['README.md'] = _enc(_readme(projectName, target, opts.scope, pageSnapshots.length));
+    _includeImageSources(files,pageSnapshots);
 
     const finalize = /** Finalize form runtime src. */ async (formRuntimeSrc) => {
       if (hasForms && !formRuntimeSrc) throw new Error('The form runtime could not load. Retry the export.');

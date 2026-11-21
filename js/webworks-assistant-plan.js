@@ -7,7 +7,7 @@
 })(typeof globalThis === 'object' ? globalThis : this, function (actions) {
   'use strict';
   const copy = value => JSON.parse(JSON.stringify(value));
-  const types = new Set(['text', 'rect', 'frame', 'ellipse']);
+  const types = new Set(['text', 'rect', 'frame', 'ellipse', 'image']);
   const numbers = { x: [-20000, 20000], y: [-20000, 20000], width: [1, 20000], height: [1, 20000], fontSize: [8, 240], fontWeight: [100, 900], lineHeight: [0.8, 3], letterSpacing: [-10, 40], borderRadius: [0, 1000], borderWidth: [0, 64], opacity: [0, 100], rotation: [-360, 360] };
   function props(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('The proposed properties could not be read.');
@@ -18,6 +18,14 @@
         if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw Error('The proposed ' + key + ' is outside the supported range.');
       } else if (['fill', 'textColor', 'borderColor'].includes(key)) {
         if (typeof value !== 'string' || !/^(#[\da-f]{3,8}|transparent)$/i.test(value) || (value !== 'transparent' && ![4, 5, 7, 9].includes(value.length))) throw Error('The proposal contains an unsupported color.');
+      } else if (key === 'assetId') {
+        if (typeof value !== 'string' || !/^(local:[\w-]{1,100}|upload:[\w-]{1,100}|media:(photos|logos):[a-z0-9-]{1,80})$/.test(value)) throw Error('Use a returned image assetId.');
+      } else if (key === 'imageFit') {
+        if (!['cover','contain','fill','none'].includes(value)) throw Error('Unsupported image fit.');
+      } else if (['imageOffsetX','imageOffsetY'].includes(key)) {
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) throw Error('Image crop position must be between 0 and 100.');
+      } else if (key === 'alt') {
+        if (typeof value !== 'string' || value.length > 1000) throw Error('Image alternative text is too long.');
       } else if (['text', 'label'].includes(key)) {
         if (typeof value !== 'string' || value.length > (key === 'text' ? 12000 : 160)) throw Error('The proposed text is too long.');
       } else if (key === 'fontFamily') {
@@ -78,6 +86,8 @@
         if (!row) throw Object.assign(Error(prefix+'Target '+id+' is not included in the current scene. Use current context IDs or ask for a fresh selection.'),{code:'UNKNOWN_TARGET'});
         if (row.locked) throw Object.assign(Error(prefix+'Layer "'+label+'" is locked, linked or in group editing. Preserve it or ask the user to unlock, detach or finish group editing.'),{code:'PROTECTED_TARGET'});
         if (!row.inScope) throw Object.assign(Error(prefix+'Layer "'+label+'" ('+id+') is outside the selected scope and is context only. Use editScope.editableIds. If the requested result needs this separate layer, return a reply asking for Whole page or a selection containing all involved layers; do not silently omit a required change.'),{code:'OUTSIDE_SCOPE'});
+        const patch=step.updates?.find(update=>update.id===id)?.props;
+        if(patch && row.type!=='image' && ['assetId','imageFit','imageOffsetX','imageOffsetY','alt'].some(key=>key in patch))throw Error('Image properties require an existing image layer. Choose Whole page to insert a new image instead.');
       }
     });
   }
@@ -149,6 +159,8 @@
       function validateLayer(raw, depth) {
         if (++count > 120 || depth > 6 || !raw || !types.has(raw.type)) throw Error('This composition contains unsupported or too many layers.');
         const p = props(raw.props);
+        if (raw.type === 'image' && !p.assetId) throw Error('New images require a returned assetId.');
+        if (raw.type !== 'image' && ['assetId','imageFit','imageOffsetX','imageOffsetY','alt'].some(key=>key in p)) throw Error('Image properties require an image layer.');
         for (const key of ['x','y','width','height']) if (p[key] == null) throw Error('The composition is missing layer dimensions.');
         if (raw.children !== undefined) {
           if (!Array.isArray(raw.children) || (raw.children.length && raw.type !== 'frame')) throw Error('Only frames can contain new child layers.');
@@ -173,7 +185,7 @@
     Object.values(snap.elements).forEach(node => visit(node));
     return index;
   }
-  function prepareBatch(plan, snap, scope, prefix) {
+  function prepareBatch(plan, snap, scope, prefix, assets) {
     const initial = layerIndex(snap), restricted = scope.ids.length > 0, authorized = new Set();
     function authorize(id) {
       const node = initial.get(id);
@@ -223,7 +235,7 @@
         if (restricted && !ids.length) throw Error('The selected layers were removed. This step cannot expand to Whole page.');
         const stepScope = {...scope, ids:restricted ? ids : []};
         let result;
-        try { result = prepare({...step, kind:'proposal'}, draft, stepScope, prefix + '-step-' + (i + 1)); }
+        try { result = prepare({...step, kind:'proposal'}, draft, stepScope, prefix + '-step-' + (i + 1), assets); }
         catch (error) { if (error.code !== 'NO_DESIGN_CHANGE') throw error; }
         if (result) {
           const after = layerIndex(result.draft), newIds = [...after.keys()].filter(id => !index.has(id));
@@ -246,14 +258,21 @@
     const final = layerIndex(draft);
     return {draft, changes, operation:'batch', stepCount, requestedStepCount:plan.steps.length, removedIds:[...initial.keys()].filter(id => !final.has(id)), ...(selectionIds ? {selectionIds:selectionIds.filter(id => final.has(id))} : {})};
   }
-  function prepare(plan, snap, scope, prefix) {
+  function prepare(plan, snap, scope, prefix, assets = {}) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
     if (snap.html) throw Error('This page uses imported HTML. You can ask for a review; native design edits are not available for this page yet.');
     if (snap.breakpoint && snap.breakpoint !== 'desktop') throw Error('Switch to Desktop to make changes to the base design.');
     validateShape(plan);
     if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
     if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
-    if (plan.operation === 'batch') return prepareBatch(plan, snap, scope, prefix);
+    if (plan.operation === 'batch') return prepareBatch(plan, snap, scope, prefix, assets);
+    function imagePatch(patch, type, previous) {
+      if (['assetId','imageFit','imageOffsetX','imageOffsetY','alt'].some(key=>key in patch) && type !== 'image') throw Error('Image properties require an image layer.');
+      if (!patch.assetId) return patch;
+      const asset=Object.hasOwn(assets,patch.assetId) && assets[patch.assetId];
+      if (!asset || typeof asset.src !== 'string' || !/^data:image\/(png|jpeg|webp|gif|avif);base64,/.test(asset.src)) throw Error('The requested image is unavailable. Search again or choose another upload.');
+      return {...patch,src:asset.src,assetSource:copy(asset.source || {}),alt:patch.alt ?? asset.name ?? '',imageFit:patch.imageFit || previous?.imageFit || (asset.kind==='logo'?'contain':'cover')};
+    }
     const draft = copy(snap), index = new Map(), permitted = new Set(), visits = new WeakMap();
     if (actions.operations.includes(plan.operation)) {
       const result = actions.apply(plan.operation, plan.action, draft, scope, prefix);
@@ -332,7 +351,7 @@
         if (!entry || entry.ambiguous || seen.has(update.id)) throw Error('A target in this preview could not be identified.');
         if (scope.ids.length && !permitted.has(update.id)) throw Error('The proposal goes outside your selected scope.');
         if (entry.locked || entry.node._groupChild || entry.node.mainId || entry.node._isMain) throw Error('The preview includes a locked or linked layer. Unlock or detach it first.');
-        const patch = props(update.props), changed = Object.keys(patch).filter(key => JSON.stringify(entry.node[key]) !== JSON.stringify(patch[key]));
+        const patch = imagePatch(props(update.props),entry.node.type,entry.node), changed = Object.keys(patch).filter(key => JSON.stringify(entry.node[key]) !== JSON.stringify(patch[key]));
         if (changed.length) { Object.assign(entry.node, patch); changes.push({ label: entry.node.label || entry.node.type, detail: changed.map(key => ({ text: 'Copy', fontSize: 'Type size', fontWeight: 'Type weight', lineHeight: 'Line spacing', letterSpacing: 'Letter spacing', fontFamily: 'Typeface', textColor: 'Text color', fill: 'Fill color', x: 'Horizontal position', y: 'Vertical position', width: 'Width', height: 'Height', borderRadius: 'Corners', borderWidth: 'Border width', borderColor: 'Border color', textAlign: 'Alignment', rotation: 'Rotation', opacity: 'Opacity', label: 'Layer name' }[key] || key)).join(', ') }); }
         seen.add(update.id);
       }
@@ -346,8 +365,9 @@
       function build(raw) {
         ++count;
         if (index.has(prefix + '-' + count)) throw Error('This preview has an invalid layer identifier.');
-        const p = raw.props; // validateShape has checked every layer before copying.
+        const p = imagePatch(raw.props,raw.type); // validateShape has checked every layer before copying.
         const node = Object.assign({ id: prefix + '-' + count, type: raw.type, label: raw.type, fill: raw.type === 'text' ? 'transparent' : '#f4f3f7', textColor: '#252330', opacity: 100, rotation: 0, borderWidth: 0, fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400, lineHeight: 1.4, textWrap: true, clipContent: false }, p);
+        if (raw.type==='image') { node.fill='transparent';node.imageOffsetX=p.imageOffsetX ?? 50;node.imageOffsetY=p.imageOffsetY ?? 50; }
         if (raw.children?.length) {
           node.children = raw.children.map(build);
         }

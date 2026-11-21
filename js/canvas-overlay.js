@@ -1475,7 +1475,11 @@ const CanvasOverlay = (/** Initialize the canvas overlay module in its private s
   }
 
   // ── Public API ────────────────────────────────────────────────────────
-  return { imagePlacement, init, render, capture, syncZoom, scheduleRender, scheduleDirty, lastPaint: /** Compute last paint. Returns last paint. */ () => _lastPaint, isOverlayType: _isOverlayType };
+  function cacheImage(src, image) {
+    if (!image || !image.complete || !image.naturalWidth) throw Error('The image has not finished loading.');
+    _imgCache.set(src,image);
+  }
+  return { imagePlacement, cacheImage, init, render, capture, syncZoom, scheduleRender, scheduleDirty, lastPaint: /** Compute last paint. Returns last paint. */ () => _lastPaint, isOverlayType: _isOverlayType };
 
 })();
 

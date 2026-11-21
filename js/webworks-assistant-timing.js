@@ -5,5 +5,5 @@
   else root.WebworksAssistantTiming = timing;
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict';
-  return Object.freeze({ generation: 60000, review: 60000, capture: 4500, total: 195000 });
+  return Object.freeze({ generation: 60000, review: 60000, capture: 4500, assets: 10000, total: 220000 });
 });

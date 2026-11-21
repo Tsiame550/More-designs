@@ -133,8 +133,8 @@ const Assets = (/** Initialize the assets module in its private scope. */ functi
 
   /** Read assets. Returns a derived array. */
   function getAssets() {
-    return _images.map(/** Build a result with id, name, src, width, height, addedAt. */ ({ id, name, src, width, height, addedAt }) =>
-      ({ id, name, src, width, height, addedAt }));
+    return _images.map(/** Build a result with id, name, src, width, height, addedAt. */ ({ id, name, src, width, height, addedAt, cloudId }) =>
+      ({ id, name, src, width, height, addedAt, cloudId }));
   }
 
   /** Upload asset. Returns a new Promise value. */

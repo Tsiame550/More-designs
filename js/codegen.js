@@ -845,7 +845,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         return el.textSpans?.length ? _richTextHTML(el) : _plainTextHTML(el);
       case 'image': {
         const lazy = opts.a11y ? ' loading="lazy"' : '';
-        return `<img src="${_escHtml(_absAssetUrl(el.src))}" alt="${_escHtml(el.label || '')}"${lazy}>`;
+        return `<img src="${_escHtml(_absAssetUrl(el.src))}" alt="${_escHtml(el.alt ?? el.label ?? '')}"${lazy}>`;
       }
       case 'video': {
         const src = _escHtml(_absAssetUrl(el.src));
@@ -1261,7 +1261,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     }
 
     if (el.type === 'image') {
-      const base = `<!-- ${el.label} -->${linkComment}\n<${tag}\n  class="${classes}"\n  src="${el.src || ''}"\n  alt="${el.label}"\n/>`;
+      const base = `<!-- ${el.label} -->${linkComment}\n<${tag}\n  class="${classes}"\n  src="${el.src || ''}"\n  alt="${_escHtml(el.alt ?? el.label ?? '')}"\n/>`;
       return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
         ? _wrapHTMLWithLink(el, base)
         : base;
@@ -1996,7 +1996,7 @@ ${fitBoot}
           const tw    = _tailwindClasses(el);
           const tag   = el.type === 'image' ? 'img' : 'div';
           const inner = el.text ? `\n  ${el.text}\n` : '';
-          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${el.label}"` : '';
+          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${_escHtml(el.alt ?? el.label ?? '')}"` : '';
           return `<${tag} class="${tw}"${attrs}>${inner}</${tag}>`;
         });
 
@@ -2005,7 +2005,7 @@ ${fitBoot}
           const tw    = _tailwindClasses(el);
           const tag   = el.type === 'image' ? 'img' : 'div';
           const inner = el.text ? `\n  ${el.text}\n` : '';
-          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${el.label}"` : '';
+          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${_escHtml(el.alt ?? el.label ?? '')}"` : '';
           return `<${tag} class="${tw}" style="position:absolute;left:${el.x}px;top:${el.y}px;"${attrs}>${inner}</${tag}>`;
         });
 

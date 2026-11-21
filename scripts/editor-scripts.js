@@ -94,6 +94,7 @@ module.exports = [
   'js/layer-actions.js',
   'js/webworks-assistant-plan.js',
   'js/webworks-assistant-timing.js',
+  'js/webworks-assistant-assets.js',
   'js/webworks-assistant-check.js',
   'js/webworks-assistant-context.js',
   'js/webworks-assistant.js',

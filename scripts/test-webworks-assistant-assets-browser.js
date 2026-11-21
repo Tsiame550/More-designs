@@ -1,0 +1,99 @@
+'use strict';
+const assert=require('node:assert/strict');
+module.exports=async function({page,errors,setReply,setReview,reviewRequests}) {
+  const panel=page.locator('#webworks-assistant');await panel.waitFor();
+  const snapshot=()=>page.evaluate(()=>JSON.stringify({elements:State.peekElements(),order:State.getLayerOrder(),links:State.getProtoLinks(),selection:State.getSelectedIds(),zoom:State.get('zoom'),history:State.get('history').past.length}));
+  const local=await page.evaluate(async()=>{
+    State.set('elements',{});State.set('layerOrder',[]);State.setProtoLinks([]);State.selectElement(null);State.set('rawPageHtml',null);
+    State.addElement({type:'text',label:'Keep heading',text:'Keep this heading',x:20,y:20,width:400,height:60});Canvas.renderAll();
+    const canvas=document.createElement('canvas');canvas.width=200;canvas.height=100;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#00aa00';ctx.fillRect(0,0,100,100);ctx.fillStyle='#0000ff';ctx.fillRect(100,0,100,100);
+    const raster=await Assets.uploadAsset({name:'Our actual logo.png',src:canvas.toDataURL()});
+    const vector=await Assets.uploadAsset({name:'Vector logo.svg',src:'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#00aa00"/></svg>')});
+    return {...raster,vectorId:vector.id};
+  });
+  await panel.locator('#wa-task').selectOption('edit');await panel.locator('#wa-scope-select').selectOption('page');
+  const vectorPixels=await page.evaluate(async id=>{
+    const controller=new AbortController(),bindings=await WebworksAssistantAssets.resolve({operation:'insert',elements:[{type:'image',props:{assetId:'local:'+id}}]},Assets.getAssets(),Object.create(null),controller.signal,location.origin,{});
+    const image=new Image();image.src=bindings['local:'+id].src;await image.decode();
+    const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+    return {width:image.naturalWidth,corner:[...ctx.getImageData(0,0,1,1).data],center:[...ctx.getImageData(512,512,1,1).data]};
+  },local.vectorId);
+  assert.equal(vectorPixels.width,1024);assert.equal(vectorPixels.corner[3],0,'vector logo retains transparency');assert(vectorPixels.center[1]>140,'small vectors rasterize at a useful logo resolution');
+  const record={id:'media:photos:assistant-photo',name:'Photo fixture',src:'/media/file/photos/assistant-photo',width:256,height:160,kind:'photo',credit:'Test photographer',sourceUrl:'https://example.org/original-photo',license:'cc-by',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',attribution:'Photo by Test photographer',issuedAt:Date.now(),proof:'f'.repeat(64)};
+  const plan={kind:'proposal',operation:'batch',message:'Add the photograph and your logo.',assetCatalog:[record],steps:[
+    {operation:'insert',elements:[{type:'image',props:{assetId:record.id,label:'Hero photograph',x:40,y:140,width:600,height:400,alt:'A photograph for the hero',imageFit:'cover'}}]},
+    {operation:'insert',elements:[{type:'image',props:{assetId:'local:'+local.id,label:'Our logo',x:1000,y:160,width:200,height:100,alt:'Our logo',imageFit:'contain'}}]},
+  ]};
+  const ready=()=>({verdict:'ready',message:'Images match the request.',requirements:[{description:'Photo and uploaded logo added; heading preserved.',status:'met',layerIds:[]}],notes:[],coverage:{visual:'available',scene:'complete',textMetrics:'estimated'}});
+  async function start(text){await panel.locator('#wa-prompt').fill('Action fixture:'+text);await panel.locator('[data-send]').click();}
+  async function done(){await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);}
+  const apply=panel.getByRole('button',{name:'Apply changes',exact:true});
+  setReply(plan);let release;setReview(()=>new Promise(resolve=>{release=()=>resolve(ready());}));
+  const before=await snapshot();await start('use a photo and our uploaded logo');
+  await new Promise(resolve=>{const poll=()=>release?resolve():setTimeout(poll,20);poll();});
+  assert.equal(await snapshot(),before);assert.equal(await apply.count(),0);
+  const request=reviewRequests.at(-1);assert.equal(request.afterContext.elements.filter(row=>row.type==='image').length,2);
+  assert.equal(request.afterVisual.status,'available');assert(!JSON.stringify(request.afterContext).includes('data:image/'));
+  const pixels=await page.evaluate(async image=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:'+image.mimeType+';base64,'+image.data)).blob());
+    const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);
+    const pixel=(x,y)=>[...ctx.getImageData(Math.floor(x/1440*bitmap.width),Math.floor(y/900*bitmap.height),1,1).data];
+    return {photo:pixel(340,340),logoGreen:pixel(1050,210),logoBlue:pixel(1150,210)};
+  },request.afterVisual.images[0]);
+  assert(pixels.photo[0]>180&&pixels.photo[1]<90,'review image contains actual photo pixels');
+  assert(pixels.logoGreen[1]>120&&pixels.logoGreen[0]<80);assert(pixels.logoBlue[2]>180&&pixels.logoBlue[0]<80);
+  release();await done();await apply.waitFor();
+  await panel.getByText('Images and sources (2)',{exact:true}).click();
+  assert.equal(await panel.locator('.wa-asset-thumb').count(),2);assert.equal(await panel.getByRole('link',{name:'View source'}).getAttribute('href'),record.sourceUrl);
+  await apply.click();const applied=JSON.parse(await snapshot()),original=JSON.parse(before);
+  assert.equal(applied.history,original.history+1);assert.deepEqual(applied.elements[Object.keys(original.elements)[0]],Object.values(original.elements)[0]);
+  const photo=Object.values(applied.elements).find(row=>row.assetId===record.id);
+  assert(/^data:image\/(png|jpeg);base64,/.test(photo.src));assert.equal(photo.assetSource.license,'cc-by');
+  const exported=await page.evaluate(async()=>{const blob=await ExportZip.buildZipBlob('html',{scope:'current',flatRoot:true});return Array.from(new Uint8Array(await blob.arrayBuffer()));});
+  const zip=new(require('adm-zip'))(Buffer.from(exported));
+  assert(zip.readAsText('IMAGE-SOURCES.txt').includes(record.sourceUrl));assert(zip.readAsText('IMAGE-SOURCES.txt').includes('cc-by'));
+  assert(zip.getEntries().some(entry=>/^assets\/.+\.png$/.test(entry.entryName)),'export contains standalone image files');
+  for(const entry of zip.getEntries().filter(row=>row.entryName.endsWith('.html'))) {
+    const html=zip.readAsText(entry);assert(!/\sstyle\s*=|<style\b|\son[a-z]+\s*=/i.test(html),'image exports retain separate clean HTML/CSS/JS');assert(!/src=["']data:image/.test(html));
+  }
+  await page.context().route('**/asset-export/**',route=>{
+    const name=new URL(route.request().url()).pathname.split('/asset-export/')[1],entry=zip.getEntry(name);
+    return entry?route.fulfill({body:zip.readFile(entry),contentType:name.endsWith('.css')?'text/css':name.endsWith('.js')?'application/javascript':name.endsWith('.png')?'image/png':name.endsWith('.jpg')?'image/jpeg':'text/html'}):route.fulfill({status:404,body:''});
+  });
+  const exportedPage=await page.context().newPage();await exportedPage.setViewportSize({width:1440,height:900});
+  await exportedPage.goto(new URL('/asset-export/index.html',page.url()).href);
+  const exportedPhoto=exportedPage.getByRole('img',{name:'A photograph for the hero',exact:true});await exportedPhoto.waitFor();
+  await exportedPhoto.evaluate(image=>image.decode());const box=await exportedPhoto.boundingBox();
+  assert(Math.abs(box.x-40)<1&&Math.abs(box.y-140)<1&&Math.abs(box.width-600)<1&&Math.abs(box.height-400)<1,'exported image preserves its canvas position and size');
+  const exportedPixels=await exportedPhoto.evaluate(image=>{const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return [...ctx.getImageData(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1).data];});
+  assert(exportedPixels[0]>180&&exportedPixels[1]<90,'exported asset preserves source pixels');
+  assert.equal(await exportedPage.locator('[style]').count(),0);await exportedPage.close();
+  await page.locator('#btn-undo').click();const undone=JSON.parse(await snapshot());delete undone.history;delete original.history;assert.deepEqual(undone,original);
+  await page.locator('#btn-redo').click();
+  await page.evaluate(id=>Canvas.selectElement(id),photo.id);await panel.locator('#wa-scope-select').selectOption('selection');
+  setReply({kind:'proposal',operation:'edit',message:'Replace the selected image with your logo.',updates:[{id:photo.id,props:{assetId:'local:'+local.id,imageFit:'contain',imageOffsetX:80}}]});setReview(ready);
+  const beforeReplacement=await snapshot();await start('replace selected image');await done();await apply.waitFor();assert.equal(await snapshot(),beforeReplacement);await apply.click();
+  const replaced=await page.evaluate(id=>State.getElement(id),photo.id);assert.equal(replaced.width,photo.width);assert.equal(replaced.assetId,'local:'+local.id);assert.equal(replaced.imageOffsetX,80);
+  await page.locator('#btn-undo').click();assert.equal(await page.evaluate(id=>State.getElement(id).assetId,photo.id),record.id);
+  await page.evaluate(()=>State.selectElement(null));await panel.locator('#wa-scope-select').selectOption('page');
+  await panel.locator('#wa-task').selectOption('ask');
+  setReply({kind:'reply',message:'Here is a matching image.',assetCatalog:[record],assetGallery:[record.id]});
+  const galleryBefore=await snapshot();await start('find a photo for me');await done();
+  assert.equal(await snapshot(),galleryBefore);assert.equal(await apply.count(),0);
+  assert(await panel.getByText('Image search results',{exact:true}).isVisible());
+  let chosen;
+  setReply(request=>{chosen=request;return {...plan,operation:'insert',steps:undefined,elements:plan.steps[0].elements};});
+  await panel.getByRole('button',{name:'Use image',exact:true}).last().click();await done();await apply.waitFor();
+  assert.equal(chosen.context.selectedAssetId,record.id);assert.equal(chosen.assetCatalog[0].id,record.id);assert.equal(await panel.locator('#wa-task').inputValue(),'edit');
+  assert.equal(await snapshot(),galleryBefore,'choosing a search result only creates a preview');
+  await panel.getByRole('button',{name:'Discard',exact:true}).click();
+  setReply({...plan,assetCatalog:[{...record,src:'/media/file/photos/assistant-missing'}]});
+  const failedBefore=await snapshot(),reviews=reviewRequests.length;await start('missing image');await done();
+  assert.equal(await snapshot(),failedBefore);assert.equal(await apply.count(),0);assert.equal(reviewRequests.length,reviews,'broken imagery never reaches ready preview');
+  setReply({...plan,assetCatalog:[{...record,src:'/media/file/photos/assistant-slow'}]});
+  await start('stop image loading');await page.waitForFunction(()=>document.querySelector('[data-working]')?.textContent.includes('Loading images'));
+  await panel.locator('[data-stop]').click();await done();assert.equal(await snapshot(),failedBefore);assert.equal(await apply.count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('AI assets browser: actual photo/upload pixels before review, immutable preview, source links, native image replacement/crop, one Undo/Redo, standalone clean export/source credits, missing image and Stop guards passed');
+};

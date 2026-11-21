@@ -15,7 +15,7 @@
     'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign',
     'borderRadius','borderColor','borderWidth','opacity','visible','locked','mainId','_isMain','_groupChild','_editing',
     'layout','direction','gap','padding','alignItems','justifyContent','clipContent','imageFit',
-    'flipH','flipV','alSizing','alCounterSizing',
+    'flipH','flipV','alSizing','alCounterSizing','assetId','alt','imageOffsetX','imageOffsetY',
     'placeholder','fieldLabel','helperText','inputType','required','disabled',
   ];
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;

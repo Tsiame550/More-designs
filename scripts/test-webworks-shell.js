@@ -16,6 +16,12 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
   res.setHeader('Access-Control-Allow-Origin',req.headers.origin||'*');res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Access-Control-Allow-Headers','*');
   if(req.method==='OPTIONS'){res.end();return;}
   if(url.pathname==='/webworks/assistant/status'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({connected:true,vision:true}));return;}
+  if(url.pathname.startsWith('/media/file/photos/assistant-')) {
+    if(url.pathname.endsWith('missing')){res.statusCode=404;res.end();return;}
+    res.setHeader('Content-Type','image/png');
+    const send=()=>res.end(fs.readFileSync(path.join(root,'scripts/fixtures/webworks-vision.png')));
+    if(url.pathname.endsWith('slow'))setTimeout(send,2000);else send();return;
+  }
   if(url.pathname==='/webworks/assistant/review'){
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantReviewRequests.push(request);
     res.setHeader('Content-Type','application/json');
@@ -27,7 +33,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
-    const reply=request.message.startsWith('Action fixture:')
+    const reply=request.message.startsWith('Action fixture:') || request.context.selectedAssetId
       ?(typeof assistantActionReply==='function'?assistantActionReply(request):assistantActionReply)
       :request.message==='Remove unused navigation labels'
       ?{kind:'proposal',title:'Remove unused labels',message:'Preview removing the unused labels.',operation:'delete',deleteIds:request.context.elements.filter(el=>['Unused top label','Unused navigation label'].includes(el.label)).map(el=>el.id),updates:[],elements:[]}
@@ -419,6 +425,11 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       }
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
+    }
+    if (process.env.WEBWORKS_ASSISTANT_ASSETS_ONLY) {
+      await page.locator('.wa-header-trigger').click();
+      await require('./test-webworks-assistant-assets-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;},setReview:reply=>{assistantReviewReply=reply;},reviewRequests:assistantReviewRequests});
+      return;
     }
     if (process.env.WEBWORKS_ASSISTANT_CHECK_ONLY) {
       await page.locator('.wa-header-trigger').click();

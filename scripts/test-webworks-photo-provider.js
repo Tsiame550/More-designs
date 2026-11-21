@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const dns=require('node:dns');
+const catalog=require('../src/lib/mediaLibrary');
+(async()=>{
+  const key=process.env.PIXABAY_API_KEY,fetchBefore=global.fetch,lookup=dns.promises.lookup;
+  try {
+    process.env.PIXABAY_API_KEY='offline-pixabay-key';let searches=0,downloads=0;
+    const bytes=fs.readFileSync('scripts/fixtures/webworks-vision.png');
+    dns.promises.lookup=async()=>[{address:'93.184.216.34',family:4}];
+    global.fetch=async(url)=>{
+      const target=new URL(url);
+      if(target.hostname==='pixabay.com') {
+        searches++;assert.equal(target.searchParams.get('key'),'offline-pixabay-key');assert.equal(target.searchParams.get('q'),'forest provider fixture');
+        return {ok:true,json:async()=>({totalHits:1,hits:[{id:12345,tags:'forest trees',user:'Test photographer',pageURL:'https://pixabay.com/photos/forest-12345/',webformatURL:'https://cdn.pixabay.com/photo/forest-fixture.jpg',webformatWidth:800,webformatHeight:600}]})};
+      }
+      assert.equal(target.hostname,'cdn.pixabay.com');assert(!url.includes('offline-pixabay-key'));downloads++;
+      return {ok:true,status:200,headers:new Headers({'content-type':'image/png'}),arrayBuffer:async()=>bytes};
+    };
+    const query={category:'photos',q:'forest provider fixture',limit:8,provider:'pixabay'};
+    const results=await catalog.items(query);assert.equal(results.items[0].id,'pxp-12345');assert.equal(results.items[0].credit,'Pixabay / Test photographer');
+    assert.equal(results.items[0].meta.license,'Pixabay Content License');assert(!JSON.stringify(results).includes('offline-pixabay-key'));
+    assert.equal(catalog.remoteUrl('photos','pxp-12345'),null,'Pixabay references never become invented Picsum URLs');
+    assert.equal((await catalog.load('photos','pxp-12345')).body.length,bytes.length);assert.equal(downloads,1);
+    await catalog.items(query);assert.equal(searches,1,'repeat searches reuse the provider cache');
+    global.fetch=async url=>{
+      if(new URL(url).hostname==='pixabay.com')return {ok:false,status:401};
+      assert.equal(new URL(url).hostname,'api.openverse.org');
+      return {ok:true,json:async()=>({page_count:1,results:[{id:'0d6afa92-6678-49b0-86df-37154a083a32',title:'Fallback forest',creator:'Openverse artist',foreign_landing_url:'https://example.org/forest',license:'cc-by',width:1000,height:600}]})};
+    };
+    const fallback=await catalog.items({...query,q:'fallback provider fixture'});assert.equal(fallback.items[0].id,'ov-0d6afa92667849b086df37154a083a32');assert.match(fallback.items[0].credit,/Openverse/);
+    const controller=new AbortController(),stop=Error('Cancel stock photo lookup');let upstream,calls=0;
+    global.fetch=async(_url,options)=>{calls++;upstream=options.signal;return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));};
+    const pending=catalog.items({...query,q:'cancel provider fixture',signal:controller.signal});assert(upstream);controller.abort(stop);await assert.rejects(pending,error=>error===stop);assert.equal(calls,1,'cancellation never starts a fallback request');
+    console.log('Stock photos: configured Pixabay search, real result IDs/credits, bounded CDN lookup, cache, Openverse fallback, no key disclosure and cancellation passed');
+  } finally {global.fetch=fetchBefore;dns.promises.lookup=lookup;if(key===undefined)delete process.env.PIXABAY_API_KEY;else process.env.PIXABAY_API_KEY=key;}
+})().catch(error=>{console.error(error);process.exitCode=1;});

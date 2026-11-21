@@ -18,5 +18,6 @@ body.webworks-shell.wa-open #panel-right,body.webworks-shell.wa-open #sidebar-pa
 .wa-preview-bitmap{display:block;width:100%;height:100%}.wa-preview-text{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 .wa-more-changes{margin:0 0 14px;font-size:11px;color:#80668f}.wa-more-changes summary{cursor:pointer;padding:5px 0}.wa-more-changes .wa-change-list{margin-top:10px}
+.wa-asset-thumb{width:48px;height:48px;object-fit:contain;border-radius:6px;background:#f5f3f8;flex-shrink:0}.wa-change-list a{display:block;margin-top:4px;color:inherit}
 
 .wa-review-summary{font-size:11px;color:#80668f;border-top:1px solid #eee7f4;padding-top:10px;margin:12px 0}.wa-review-summary summary{cursor:pointer;font-weight:500}.wa-review-checks{padding-left:18px;margin:9px 0;line-height:1.6}.wa-review-checks li{margin:5px 0}

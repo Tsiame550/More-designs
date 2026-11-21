@@ -136,6 +136,23 @@ router.get('/', /** Handle GET / requests. Accesses database state and writes th
 
 // ── DELETE /assets/:id ────────────────────────────────────────────────────────
 
+// Same-origin image reads keep private/S3 uploads usable in canvas captures
+// without sending storage URLs or credentials to the model or another host.
+router.get('/:id/file', async (req,res)=>{
+  try {
+    const asset=await db.get('SELECT * FROM assets WHERE id = ? AND owner_id = ?',[req.params.id,req.user.id]);
+    if(!asset)return res.status(404).json({error:'Image not found.'});
+    if(!String(asset.mime_type).startsWith('image/'))return res.status(415).json({error:'This asset is not an image.'});
+    if(asset.size>4*1024*1024)return res.status(413).json({error:'Choose an image smaller than 4 MB.'});
+    const body=await objectStorage.getBuffer(asset.filename);
+    if(res.destroyed)return;
+    if(body.length>4*1024*1024)return res.status(413).json({error:'Choose an image smaller than 4 MB.'});
+    res.set('Cache-Control','private, no-store');res.set('X-Content-Type-Options','nosniff');
+    if(asset.mime_type==='image/svg+xml')res.set('Content-Security-Policy',"sandbox; default-src 'none'");
+    res.type(asset.mime_type).send(body);
+  } catch (_) {if(!res.destroyed)res.status(502).json({error:'The uploaded image could not be loaded.'});}
+});
+
 router.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const asset = await db.get(`SELECT * FROM assets WHERE id = ?`, [req.params.id]);
   if (!asset) return res.status(404).json({ error: 'Asset not found' });

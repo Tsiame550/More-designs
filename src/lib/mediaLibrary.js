@@ -600,8 +600,11 @@ function blockedImageHost(hostname) {
 }
 
 /** Compute openverse get. Returns the result of res.json. Performs a network request and writes the HTTP response. */
-async function openverseGet(path) {
+async function openverseGet(path, signal) {
   const ctrl = new AbortController();
+  const cancel = () => ctrl.abort(signal.reason);
+  signal?.throwIfAborted();
+  signal?.addEventListener('abort', cancel, {once:true});
   const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 8000);
   try {
     const res = await fetch('https://api.openverse.org' + path, {
@@ -616,19 +619,20 @@ async function openverseGet(path) {
     return await res.json();
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort',cancel);
   }
 }
 
 const openverseSearchCache = new Map();
 
 /** Compute openverse search. Returns packed. */
-async function openverseSearch(query, page, limit) {
+async function openverseSearch(query, page, limit, signal) {
   const size = Math.min(20, Math.max(1, limit || 20));
   const key = query + '\0' + page + '\0' + size;
   const hit = openverseSearchCache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
   const data = await openverseGet(
-    '/v1/images/?q=' + encodeURIComponent(query) + '&page=' + page + '&page_size=' + size + '&license_type=commercial'
+    '/v1/images/?q=' + encodeURIComponent(query) + '&page=' + page + '&page_size=' + size + '&license_type=commercial', signal
   );
   const photos = Array.isArray(data.results) ? data.results : [];
   const rows = photos.map(/** Build a result with id, name, credit, meta, width, height. */ function (photo) {
@@ -726,6 +730,46 @@ const VIDEO_BYTES = 12 * 1024 * 1024;
 const PIXABAY_CACHE_MS = 24 * 60 * 60 * 1000;
 const pixabayCache = new Map();
 const videoById = new Map();
+const pixabayPhotosById = new Map();
+
+async function pixabayPhotos(query, page, limit, signal, id) {
+  const key=pixabayKey();
+  if(!key)throw Object.assign(Error('Photo search is not configured.'),{status:503});
+  const url=new URL('https://pixabay.com/api/');url.searchParams.set('key',key);url.searchParams.set('safesearch','true');
+  if(id)url.searchParams.set('id',id);
+  else {url.searchParams.set('q',query);url.searchParams.set('page',String(page));url.searchParams.set('per_page',String(Math.max(3,Math.min(20,limit))));url.searchParams.set('image_type','photo');}
+  const cacheKey='photos:'+JSON.stringify([query,page,limit,id || '']);
+  const cached=pixabayCache.get(cacheKey);
+  let data=cached && Date.now()-cached.at<PIXABAY_CACHE_MS?cached.data:null;
+  if(!data) {
+    const controller=new AbortController(),abort=()=>controller.abort(signal.reason);
+    signal?.throwIfAborted();signal?.addEventListener('abort',abort,{once:true});
+    const timer=setTimeout(()=>controller.abort(),8000);
+    try {
+      const response=await fetch(url.href,{signal:controller.signal,headers:{Accept:'application/json'}});
+      if(!response.ok)throw Object.assign(Error('Photo search could not complete.'),{status:response.status===429?429:502});
+      data=await response.json();pixabayCache.set(cacheKey,{at:Date.now(),data});
+      if(pixabayCache.size>200)pixabayCache.clear();
+    } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+  }
+  const rows=(Array.isArray(data.hits)?data.hits:[]).filter(hit=>/^\d{1,12}$/.test(String(hit.id))).slice(0,limit).map(hit=>{
+    const src=pixabayCdnUrl(hit.largeImageURL || hit.webformatURL);if(!src)return null;
+    const row={id:'pxp-'+hit.id,name:subjectLabel(hit.tags,query),width:hit.webformatWidth || hit.imageWidth || 1200,height:hit.webformatHeight || hit.imageHeight || 800,credit:'Pixabay / '+String(hit.user || 'Pixabay'),meta:{sourceUrl:pixabayPageUrl(hit.pageURL),creator:hit.user || '',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/'}};
+    pixabayPhotosById.set(row.id,{src,at:Date.now()});return row;
+  }).filter(Boolean);
+  while(pixabayPhotosById.size>1000)pixabayPhotosById.delete(pixabayPhotosById.keys().next().value);
+  return {rows,hasMore:page*Math.max(3,limit)<Math.min(Number(data.totalHits) || 0,500)};
+}
+
+async function pixabayPhotoUrl(id) {
+  const cached=pixabayPhotosById.get(id);
+  if(cached && Date.now()-cached.at<PIXABAY_CACHE_MS)return cached.src;
+  pixabayPhotosById.delete(id);
+  await pixabayPhotos('',1,1,undefined,id.slice(4));
+  const found=pixabayPhotosById.get(id);
+  if(!found)throw Object.assign(Error('Photo was not found.'),{status:404});
+  return found.src;
+}
 
 /** Compute pixabay key. Returns the result of String.trim. */
 function pixabayKey() {
@@ -962,7 +1006,11 @@ async function items(query) {
 
   if (category === 'photos') {
     if (term) {
-      const found = await openverseSearch(term, page, limit);
+      let found;
+      if(q.provider==='pixabay' && pixabayKey()) {
+        try {found=await pixabayPhotos(term,page,limit,q.signal);}catch(error){q.signal?.throwIfAborted();}
+      }
+      if(!found)found=await openverseSearch(term, page, limit, q.signal);
       return {
         category: category,
         page: page,
@@ -1015,6 +1063,7 @@ async function items(query) {
 function remoteUrl(category, id) {
   const safe = assertId(id);
   if (category === 'photos') {
+    if(/^pxp-\d{1,12}$/.test(safe))return null;
     if (isOpenverseId(safe)) return null;
     return 'https://picsum.photos/id/' + safe + '/1200/800';
   }
@@ -1221,7 +1270,7 @@ async function load(category, id, opts) {
 
   const safeId = assertId(id);
   const searched = category === 'photos' && isOpenverseId(safeId);
-  const url = searched ? await openverseImageUrl(safeId) : remoteUrl(category, id);
+  const url = category==='photos' && /^pxp-\d{1,12}$/.test(safeId) ? await pixabayPhotoUrl(safeId) : searched ? await openverseImageUrl(safeId) : remoteUrl(category, id);
   if (!url) {
     const err = new Error('Unknown library item');
     err.status = 404;

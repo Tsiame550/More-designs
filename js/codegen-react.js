@@ -37,7 +37,7 @@
         propLines.push(`  alt?: string;`);
         argLines.push(
           `src = ${String(el.src || '').startsWith('assets/') ? `new URL(${JSON.stringify('../../' + el.src)}, import.meta.url).href` : JSON.stringify(el.src || '')}`,
-          `alt = ${JSON.stringify(el.label || '')}`,
+          `alt = ${JSON.stringify(el.alt ?? el.label ?? '')}`,
         );
       } else if (el.text || el.type === 'text') {
         propLines.push(`  children?: React.ReactNode;`);

@@ -7,7 +7,7 @@ const timing=require('../js/webworks-assistant-timing');
 
 (async()=>{
   assert.equal(timing.review,60000);
-  assert(timing.total>=timing.generation+timing.review*2+timing.capture*3,'full transaction budget covers all bounded stages');
+  assert(timing.total>=timing.generation+timing.review*2+timing.capture*3+timing.assets*2,'full transaction budget covers all bounded stages');
   const logs=[];
   assert.equal(await runStage('READY',100,async()=>42,line=>logs.push(line)),42);
   assert.match(logs[0],/READY START \(0.1s deadline\)/);
