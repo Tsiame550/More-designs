@@ -18,7 +18,7 @@ module.exports=async function({page,errors}) {
   });
   const snapshot=()=>page.evaluate(()=>JSON.stringify({elements:State.peekElements(),order:State.getLayerOrder(),height:State.get('frameHeight'),history:State.get('history').past.length}));
   const text=(label,value,x,y,width,height,size=18,extra={})=>({type:'text',props:{label,text:value,x,y,width,height,fontSize:size,fontFamily:'Georgia',textColor:'#24231e',...extra}});
-  const image=(index,x,y,width,height)=>({type:'image',props:{label:'Project artwork '+index,assetId:'local:'+assets[index],alt:'Test artwork '+index,x,y,width,height,imageFit:'cover'}});
+  const image=(index,x,y,width,height)=>({type:'image',props:{label:'Project artwork '+index,assetQuery:{source:'uploads',query:'Test artwork '+index},alt:'Test artwork '+index,x,y,width,height,imageFit:'cover'}});
   const frame=(label,y,height,children,fill='#f6f1e8')=>({type:'frame',props:{label,x:0,y,width:1440,height,fill},children});
   const empty={kind:'proposal',operation:'insert',title:'Portfolio draft',message:'Preview an initial portfolio.',elements:[frame('Empty gallery',0,900,[text('Headline','Visual stories',64,80,800,100,64),{type:'rect',props:{label:'Unfilled project',x:64,y:250,width:1312,height:500,fill:'#eeeeee'}}])]};
   const finished={kind:'proposal',operation:'insert',height:1800,title:'Expressive portfolio',message:'Preview the portfolio using your uploaded artwork.',elements:[
@@ -43,7 +43,7 @@ module.exports=async function({page,errors}) {
       return native({verdict:'ready',message:'The uploaded artwork, typography and scrolling sections are present.',requirements:[{description:'Finished composition with artwork and complete sections',status:'met',layerIds:[]}],notes:[]});
     }
     generations++;assert.equal(data.request,'- Expressive artist portfolio');
-    assert.equal(data.context.capabilities.canGrowPage,true);assert.equal(data.context.capabilities.maxPageHeight,20000);
+    assert.equal(data.context.capabilities.automaticImagePlacement,true);assert.equal(data.context.capabilities.canGrowPage,true);assert.equal(data.context.capabilities.maxPageHeight,20000);
     assert.match(body.system_instruction,/not a requirement to fit a whole website in one screen/);
     assert.match(body.system_instruction,/do not force a universal palette/);
     assert(assets.every(id=>data.context.assetCatalog.some(row=>row.id==='local:'+id)));
@@ -60,7 +60,7 @@ module.exports=async function({page,errors}) {
   assert(pixel[0]>200&&pixel[1]<150&&pixel[2]<100,'preview paints actual artwork pixels');
   if(process.env.WEBWORKS_COMPOSITION_SCREENSHOT)await bitmap.screenshot({path:process.env.WEBWORKS_COMPOSITION_SCREENSHOT});
   await apply.click();const after=JSON.parse(await snapshot()),before=JSON.parse(original);
-  assert.equal(after.height,1800);assert.equal(after.history,before.history+1);
+  assert(!JSON.stringify(after.elements).includes('assetQuery'),'automatic requests become ordinary editable image layers');assert.equal(after.height,1800);assert.equal(after.history,before.history+1);
   const nodes=after.order.flatMap(id=>after.elements[id].children || []),images=nodes.filter(row=>row.type==='image');
   assert.equal(images.length,4);assert(images.every(row=>/^data:image\//.test(row.src)));
   const headline=nodes.find(row=>row.label==='Headline');assert.equal(headline.fontFamily,'Georgia');
@@ -74,5 +74,5 @@ module.exports=async function({page,errors}) {
   });assert(editable,'generated frame contents remain native and selectable for editing');
   await page.locator('#btn-undo').click();const undone=JSON.parse(await snapshot());delete undone.history;delete before.history;assert.deepEqual(undone,before);
   assert.deepEqual(errors,[]);
-  console.log('AI composition browser: empty-gallery feedback -> separate original-based refinement -> second review, real uploaded artwork pixels, 1800px document, editable typography, Apply and Undo passed (controlled provider)');
+  console.log('AI composition browser: empty-gallery feedback -> separate original-based refinement -> second review, automatic uploaded-image lookup and actual artwork pixels, 1800px document, editable typography, Apply and Undo passed (controlled provider)');
 };
