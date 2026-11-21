@@ -228,7 +228,11 @@ const AutoResponsive = (/** Initialize the auto responsive module in its private
 
       const inner = bg ? members.filter(/** Exclude matching m and bg. */ m => m !== bg) : [];
       if (bg && inner.length && depth < CFG.maxDepth) {
-        return _containerUnit(bg, inner, depth, false);
+        // A page-level image can overlap a frame that already owns text. Reflow
+        // both sets together; treating only the sibling as content would scale
+        // the frame's children separately and let the image cover their text.
+        const nested = _childItems(bg);
+        return _containerUnit(bg, [...nested, ...inner], depth, nested.length > 0);
       }
       return { kind: 'rigid', members, x: box.x, y: box.y, w: box.w, h: box.h };
     });

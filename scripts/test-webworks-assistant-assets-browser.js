@@ -111,5 +111,35 @@ module.exports=async function({page,errors,setReply,setReview,reviewRequests}) {
   await start('stop image loading');await page.waitForFunction(()=>document.querySelector('[data-working]')?.textContent.includes('Loading images'));
   await panel.locator('[data-stop]').click();await done();assert.equal(await snapshot(),failedBefore);assert.equal(await apply.count(),0);
   assert.deepEqual(errors,[]);
+  // An image inserted as a separate root must reflow alongside a frame's copy.
+  const responsiveSource=await page.evaluate(src=>{
+    CanvasFeatures.setActiveBreakpoint('desktop');CanvasFeatures.setAutoFit(true);
+    const text={id:'responsive-copy',type:'text',x:80,y:80,width:560,height:160,text:'Empowering tomorrow through education',fontSize:48,fontWeight:700,lineHeight:1.4};
+    const elements={
+      hero:{id:'hero',type:'frame',x:0,y:0,width:1440,height:540,children:[text]},
+      following:{id:'following',type:'frame',x:0,y:540,width:1440,height:320,children:[{...text,id:'following-copy',x:80,y:40,text:'Explore our programmes',fontSize:32}]},
+      photograph:{id:'photograph',type:'image',x:800,y:80,width:560,height:360,src,alt:'Responsive hero photograph',imageFit:'cover'}
+    };
+    State.set('elements',elements);State.set('layerOrder',['hero','following','photograph']);State.set('frameWidth',1440);State.set('frameHeight',900);State.selectElement(null);State.notifyElements();Canvas.renderAll();
+    return JSON.stringify(State.peekElements());
+  },local.src);
+  for(const width of [390,768]) {
+    const layout=await page.evaluate(bp=>{
+      CanvasFeatures.setActiveBreakpoint(bp);
+      return {hero:CanvasFeatures.resolveElement(State.getElement('hero')),photo:CanvasFeatures.resolveElement(State.getElement('photograph')),following:CanvasFeatures.resolveElement(State.getElement('following')),html:CodeGen.generatePage('html'),source:JSON.stringify(State.peekElements())};
+    },width===390?'mobile':'tablet');
+    assert.equal(layout.source,responsiveSource);
+    const copy=layout.hero.children[0];
+    assert(layout.photo.x>=layout.hero.x+copy.x+copy.width-1 || layout.photo.y>=layout.hero.y+copy.y+copy.height-1);
+    assert(layout.following.y>=layout.hero.y+layout.hero.height-1);
+    const exported=await page.context().newPage();
+    try {
+      await exported.setViewportSize({width,height:1500});await exported.setContent(layout.html);
+      const image=exported.getByRole('img',{name:'Responsive hero photograph',exact:true}),copyNode=exported.getByText('Empowering tomorrow through education',{exact:true});
+      const imageBox=await image.boundingBox(),copyBox=await copyNode.boundingBox();
+      assert(imageBox.x>=copyBox.x+copyBox.width-1 || imageBox.y>=copyBox.y+copyBox.height-1,'exported image clears copy at '+width);
+      assert(imageBox.x>=-1&&imageBox.x+imageBox.width<=width+1);
+    } finally {await exported.close();}
+  }
   console.log('AI assets browser: actual photo/upload pixels before review, immutable preview, source links, native image replacement/crop, one Undo/Redo, standalone clean export/source credits, missing image and Stop guards passed');
 };

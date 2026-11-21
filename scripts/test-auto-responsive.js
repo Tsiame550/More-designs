@@ -234,5 +234,24 @@ assert(wrapping.map.headline.textWrap===true,'auto-fit wrap behavior matches its
 const manualDesktop=fit([el({id:'headline',type:'text',x:80,y:40,width:1000,height:100,text:'Desktop remains unchanged',fontSize:48,textWrap:false})],1440);
 assert(!manualDesktop.map.headline,'desktop wrap setting is preserved');
 
+// An AI image may be a page-level sibling placed inside a section's bounds.
+// Its presence must not make that section's existing children scale rigidly.
+const imagePage=[
+  el({id:'hero-frame',type:'frame',x:0,y:0,width:1440,height:540,children:[el({id:'hero-copy',type:'text',x:80,y:80,width:560,height:160,text:'Empowering tomorrow with an education for everyone',fontSize:48})]}),
+  el({id:'following',type:'frame',x:0,y:540,width:1440,height:320,children:[el({id:'following-copy',type:'text',x:80,y:40,width:560,height:120,text:'Discover our programmes and learning opportunities',fontSize:32})]}),
+  el({id:'ai-photo',type:'image',x:800,y:80,width:560,height:360,src:'fixture.png'}),
+];
+const imageOriginal=JSON.stringify(imagePage);
+for(const width of [390,768]) {
+  const {map}=fit(imagePage,width),hero=map['hero-frame'],copy=hero.children[0],photo=map['ai-photo'];
+  assert(copy.fontSize>=16,'sibling image preserves readable nested text at '+width);
+  assert(photo.x>=hero.x+copy.x+copy.width-1 || photo.y>=hero.y+copy.y+copy.height,'sibling image does not overlap section copy at '+width);
+  assert(photo.y+photo.height<=hero.y+hero.height+1,'section grows to contain sibling photograph at '+width);
+  assert(map.following.y>=hero.y+hero.height,'following section clears expanded hero at '+width);
+  assert(photo.x>=0&&photo.x+photo.width<=width+1,'photograph fits the artboard at '+width);
+  assert(!map['hero-copy'],'nested text remains owned by its original parent');
+}
+assert(JSON.stringify(imagePage)===imageOriginal,'image reflow never mutates desktop or reparents layers');
+
 console.log('\nAuto-responsive tests: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed > 0 ? 1 : 0);
