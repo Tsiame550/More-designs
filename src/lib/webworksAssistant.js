@@ -192,7 +192,11 @@ async function complete(input, signal, options = {}) {
     }
     signal?.throwIfAborted();
     if (!plan || !['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string' || !plan.message.trim() || plan.message.length > 8000) throw publicError('The AI reply did not contain a usable response.');
-    if (!editable && plan.kind !== 'reply') throw publicError('AI proposed an edit to a read-only request. No changes were made.');
+    if (!editable && plan.kind !== 'reply') {
+      if (['create','edit'].includes(task) && input.context?.page?.importedHtml) throw publicError('This page uses imported HTML. Native AI design edits are not available for this page. Your design is unchanged.');
+      if (['create','edit'].includes(task) && input.context?.page?.breakpoint && input.context.page.breakpoint !== 'desktop') throw publicError('Switch to Desktop to create or edit. You can still ask questions or search images on Tablet and Mobile. Your design is unchanged.');
+      throw publicError('AI proposed an edit to a read-only request. No changes were made.');
+    }
     if (plan.kind === 'proposal') {
       try {
         plans.validateShape(plan);
