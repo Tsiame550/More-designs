@@ -66,6 +66,7 @@ module.exports=async function({page,errors,setReply,setReview}) {
     await send();await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);
     assert.equal(generation,2);assert.equal(reviews,1);assert.equal(await snapshot(),preserved);assert.equal(await apply.count(),0);
     assert(await panel.getByText('invalid JSON',{exact:false}).count());assert.deepEqual(errors,[]);
+    await require('./test-webworks-assistant-composition-browser')({page,errors});
     console.log('AI full-page browser: real backend parser/format recovery, exact reported request, normalized CSS font weights in review/native layers/export, immutable blank canvas, reviewed preview pixels, one Apply/Undo/Redo and repeated-malformed-output protection passed');
   } finally {global.fetch=fetchBefore;keys.forEach(key=>saved[key]===undefined?delete process.env[key]:process.env[key]=saved[key]);}
 };
