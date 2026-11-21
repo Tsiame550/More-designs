@@ -83,10 +83,28 @@ const response = plan => ({ok:true,json:async()=>({status:'completed',steps:[{ty
     }
     global.fetch=async()=>response(replaced);
     await assert.rejects(service.complete(input),/outside the current scope/);
-    for (const context of [{scope:{...scope,task:'review'}},{scope,page:{importedHtml:true}},{scope,page:{breakpoint:'mobile'}}]) {
+    for(const breakpoint of ['tablet','mobile']) {
+      calls=0;
+      global.fetch=async(_url,options)=>{
+        calls++;const payload=JSON.parse(options.body),data=JSON.parse(payload.input);
+        assert(data.context.capabilities.operations.includes('insert'));
+        assert(!data.context.capabilities.operations.includes('delete'));
+        assert.equal(data.context.capabilities.canInsertImages,true);
+        return response(inserted);
+      };
+      const result=await service.complete({...input,context:{scope:{...scope,ids:[]},page:{id:'device',breakpoint,width:breakpoint==='mobile'?390:768}}});
+      assert.equal(result.kind,'proposal');assert.equal(calls,1,'device creation is a real provider proposal, not a read-only error');
+      const snap={page:'device',breakpoint,width:breakpoint==='mobile'?390:768,height:1024,elements:{},deviceElements:{},order:[],links:[]};
+      const contexts=require('../js/webworks-assistant-context'),checks=require('../js/webworks-assistant-check');
+      const draft=plans.prepare(result,snap,scope,'device-review').draft;
+      global.fetch=async()=>response({verdict:'ready',message:'The device draft meets the request.',requirements:[{description:'Native creation on the active device',status:'met',layerIds:['device-review-1']}],notes:[]});
+      const review=await service.review({message:'Create this design.',history:[],context:contexts.build(snap,{scope}),afterContext:contexts.build(draft,{scope:{...scope,task:'review'}}),proposal:result,analysis:checks.analyze(plans.displaySnapshot(snap),plans.displaySnapshot(draft))});
+      assert.equal(review.verdict,'ready','the real review adapter accepts supported device proposals');
+    }
+    for (const context of [{scope:{...scope,task:'review'}},{scope,page:{importedHtml:true}}]) {
       calls=0;
       global.fetch=async()=>{calls++;return response(proposal);};
-      await assert.rejects(service.complete({...input,context}),/read-only/);
+      await assert.rejects(service.complete({...input,context}),context.page?.importedHtml?/imported HTML/:/read-only/);
       assert.equal(calls,1,'read-only violations never trigger a repair generation');
     }
 

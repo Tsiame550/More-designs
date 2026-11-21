@@ -253,10 +253,16 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     const r = _autoLayoutFor(bpId);
     if(!bpId||bpId==='desktop'||_isLiveHtmlPage())return r?r.map:null;
     if(Object.hasOwn(_deviceFlowCache,bpId))return _deviceFlowCache[bpId];
-    let map=r?r.map:null;
-    if(typeof AutoLayout!=='undefined')for(const raw of Object.values(_peekEls())){
+    const map=resolveDeviceMap(_peekEls(),bpId,r?r.map:null);
+    _deviceFlowCache[bpId]=map;
+    return map;
+  }
+
+  function resolveDeviceMap(elements,bpId,initialMap) {
+    let map=initialMap;
+    if(typeof AutoLayout!=='undefined')for(const raw of Object.values(elements)){
       const manual=raw.responsive?.[bpId];if(!raw.autoLayout?.enabled||!(manual?.autoLayout||manual?.width!=null||manual?.height!=null))continue;
-      if(!map||map===r?.map)map={...(map||{})};
+      if(!map||map===initialMap)map={...(map||{})};
       const derived=map[raw.id]||{},autoLayout={...raw.autoLayout,...manual.autoLayout,padding:{...raw.autoLayout.padding,...manual.autoLayout?.padding}};
       const parent={...raw,...derived,...manual,autoLayout,children:derived.children||raw.children};
       const children=AutoLayout.layoutChildren(parent),patch={...derived,x:parent.x,y:parent.y,width:parent.width,height:parent.height,autoLayout,children};
@@ -266,14 +272,25 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
       }
       map[raw.id]=patch;
     }
-    _deviceFlowCache[bpId]=map;
     return map;
+  }
+
+  /** Resolve a disposable AI draft with the same device rules as the canvas. */
+  function resolveSnapshot(snap) {
+    const bp=snap.breakpoint, elements=snap.elements;
+    const auto=snap.autoFit===false?{}:AutoResponsive.computeLayout({elements,layerOrder:snap.order,baseWidth:snap.desktopWidth || 1440,targetWidth:snap.width}).map;
+    const map=resolveDeviceMap(elements,bp,auto) || {};
+    return {...snap,elements:Object.fromEntries(Object.entries(elements).map(([id,node])=>[id,{...node,...map[id],...node.responsive?.[bp]}]))};
   }
 
   /** Read auto layout height. Returns the value selected by the condition. */
   function getAutoLayoutHeight(bpId) {
     const r = _autoLayoutFor(bpId),map=getAutoLayoutMap(bpId);
-    return map?Math.max(r?.height||0,...Object.values(map).map(/** Include device-specific stack heights when sizing the responsive artboard. */ el=>(+el.y||0)+(+el.height||0))):r?.height||0;
+    const elements=_peekEls(),ids=new Set([...Object.keys(map || {}),...Object.keys(elements).filter(id=>elements[id].responsive?.[bpId])]);
+    return Math.max(r?.height||0,...[...ids].map(id=>{
+      const el={...elements[id],...map?.[id],...elements[id]?.responsive?.[bpId]};
+      return el.visible===false?0:(+el.y||0)+(+el.height||0);
+    }));
   }
 
   /** True when this element sits where auto-fit put it (no manual override). */
@@ -2253,7 +2270,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
   return {
     init, resolveElement, getResolvedLayout, routeElementUpdate, getActiveBreakpointId, getBreakpoints, setActiveBreakpoint, updateCanvasBreakpointBadge,
     restoreDesignCanvasIfNeeded: _restoreDesignCanvasIfNeeded,
-    getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
+    resolveSnapshot, getAutoLayoutMap, getAutoLayoutHeight, isAutoFitEnabled, setAutoFit, isAutoFitted,
     resetToAuto, setDeviceVisibility, resetResponsiveProperties, copyResponsiveProperties, checkResponsiveOverflow, getResponsiveWidthFit, fitResponsiveWidth, invalidateAutoLayout,
     openCommandPalette, openA11yPanel, openProtoFlowsPanel, cycleSelectedVariant,
     cycleBreakpoint, openImportMenu, runDomChecks,

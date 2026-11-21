@@ -1,10 +1,10 @@
 /* Shared, pure validation for Webworks AI proposals. Never executes model code. */
 (function (root, factory) {
   const actions = typeof module === 'object' && module.exports ? require('./layer-actions') : root.LayerActions;
-  const api = factory(actions);
+  const api = factory(actions, root, typeof module === 'object' && module.exports ? require('./auto-responsive') : null);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WebworksAssistantPlan = api;
-})(typeof globalThis === 'object' ? globalThis : this, function (actions) {
+})(typeof globalThis === 'object' ? globalThis : this, function (actions, root, responsiveEngine) {
   'use strict';
   const copy = value => JSON.parse(JSON.stringify(value));
   const types = new Set(['text', 'rect', 'frame', 'ellipse', 'image']);
@@ -48,15 +48,16 @@
     return out;
   }
   function fingerprint(snap) { return JSON.stringify(snap); }
-  function operationsFor(scope = {}) {
+  function operationsFor(scope = {}, breakpoint = 'desktop') {
     if (['ask', 'review'].includes(scope.task)) return [];
+    if (['tablet','mobile'].includes(breakpoint)) return ['edit', ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
     return ['edit', 'delete', ...actions.operations, 'batch', ...(!scope.ids?.length ? ['insert', ...(scope.replace === true ? ['replace'] : [])] : [])];
   }
   /** Describe edit permission separately from the wider scene shown for context. */
   function scopeContext(context) {
     if (!Array.isArray(context.elements)) return context;
     const roots = new Set(context.scope?.ids || []), index = new Map(context.elements.map(row => [row.id,row]));
-    const editablePage = ['edit','create'].includes(context.scope?.task) && !context.page?.importedHtml && (!context.page?.breakpoint || context.page.breakpoint === 'desktop');
+    const editablePage = ['edit','create'].includes(context.scope?.task) && !context.page?.importedHtml && (!context.page?.breakpoint || ['desktop','tablet','mobile'].includes(context.page.breakpoint));
     function within(id, seen = new Set()) {
       if (!roots.size || roots.has(id)) return true;
       if (seen.has(id)) return false;
@@ -268,10 +269,54 @@
     const final = layerIndex(draft);
     return {draft, changes, operation:'batch', stepCount, requestedStepCount:plan.steps.length, removedIds:[...initial.keys()].filter(id => !final.has(id)), ...(selectionIds ? {selectionIds:selectionIds.filter(id => final.has(id))} : {})};
   }
+  // Existing layout/appearance edits follow the editor's per-device routing.
+  const deviceKeys = new Set(['x','y','width','height','fontSize','fill','textColor','visible','opacity','text','fontWeight','textWrap','rotation']);
+  function displaySnapshot(snap) { return snap.deviceElements ? {...snap,elements:snap.deviceElements} : snap; }
+  function prepareDevice(plan,snap,scope,prefix,assets) {
+    if (['ask','review'].includes(scope.task)) throw Error('This request is read-only. No edits were made.');
+    if (!operationsFor(scope,snap.breakpoint).includes(plan.operation)) throw Error('This action changes shared layer structure. Use Desktop for deletion, grouping or layer actions.');
+    if (!snap.deviceElements) throw Error('The active device layout is missing. Refresh the canvas and retry.');
+    const view=displaySnapshot(snap);
+    const prepared=prepare(plan,{...view,breakpoint:'desktop'},scope,prefix,assets);
+    const bp=snap.breakpoint;
+    function merge(before,after,base) {
+      if (!base) {
+        const node=copy(after);
+        node.responsive={...node.responsive,[bp]:{...node.responsive?.[bp]}};
+        for(const key of ['x','y','width','height','fontSize','textWrap','rotation'])if(after[key]!==undefined)node.responsive[bp][key]=copy(after[key]);
+        if(after.children){node.children=after.children.map(child=>typeof child==='string'?child:merge(null,child,null));node.responsive[bp].children=copy(after.children);}
+        return node;
+      }
+      const node=copy(base);
+      for(const key of Object.keys(after)) {
+        if(['children','responsive','id','type'].includes(key) || JSON.stringify(before?.[key])===JSON.stringify(after[key]))continue;
+        if(deviceKeys.has(key)) {
+          node.responsive={...node.responsive,[bp]:{...node.responsive?.[bp],[key]:copy(after[key])}};
+        } else node[key]=copy(after[key]);
+      }
+      if(after.children)node.children=after.children.map(child=>{
+        if(typeof child==='string')return child;
+        return merge(before?.children?.find(row=>row.id===child.id),child,base.children?.find(row=>row.id===child.id));
+      });
+      if(after.children && JSON.stringify(before?.children)!==JSON.stringify(after.children))node.responsive={...node.responsive,[bp]:{...node.responsive?.[bp],children:copy(after.children)}};
+      return node;
+    }
+    const elements={};
+    for(const [id,node] of Object.entries(prepared.draft.elements))elements[id]=merge(view.elements[id],node,plan.operation==='replace'?null:snap.elements[id]);
+    prepared.draft={...prepared.draft,breakpoint:bp,elements};
+    if(root.CanvasFeatures?.resolveSnapshot)prepared.draft.deviceElements=root.CanvasFeatures.resolveSnapshot(prepared.draft).elements;
+    else {
+      const engine=responsiveEngine || root.AutoResponsive;
+      const map=snap.autoFit===false?{}:engine.computeLayout({elements,layerOrder:prepared.draft.order,baseWidth:snap.desktopWidth || 1440,targetWidth:snap.width}).map;
+      prepared.draft.deviceElements=Object.fromEntries(Object.entries(elements).map(([id,node])=>[id,{...node,...map[id],...node.responsive?.[bp]}]));
+    }
+    return prepared;
+  }
   function prepare(plan, snap, scope, prefix, assets = {}) {
     if (!plan || plan.kind !== 'proposal') throw Error('This reply does not contain a design preview.');
     if (snap.html) throw Error('This page uses imported HTML. You can ask for a review; native design edits are not available for this page yet.');
-    if (snap.breakpoint && snap.breakpoint !== 'desktop') throw Error('Switch to Desktop to make changes to the base design.');
+    if (['tablet','mobile'].includes(snap.breakpoint)) return prepareDevice(plan,snap,scope,prefix,assets);
+    if (snap.breakpoint && snap.breakpoint !== 'desktop') throw Error('Unsupported design breakpoint.');
     validateShape(plan);
     if (plan.operation === 'replace' && (!scope.replace || scope.ids.length)) throw Error('Page replacement needs your explicit permission and whole-page scope.');
     if (scope.task === 'review' || scope.task === 'ask') throw Error('This request is read-only. No edits were made.');
@@ -399,5 +444,5 @@
     if (!changes.length) throw noChange();
     return { draft, changes, operation: plan.operation, removedIds:[...removedIds], ...(createdIds.length ? {createdIds} : {}) };
   }
-  return { prepare, fingerprint, validateShape, operationsFor, scopeContext, validateTargets };
+  return { prepare, displaySnapshot, fingerprint, validateShape, operationsFor, scopeContext, validateTargets };
 });

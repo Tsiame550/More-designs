@@ -15,7 +15,7 @@ assert.throws(() => plans.prepare(edit('title', { fontSize: Infinity }), origina
 assert.throws(() => plans.prepare(edit('title', { fill: 'url(https://example.com)' }), original, scope, 'test'), /color/);
 assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), original, { ...scope, task: 'review' }, 'test'), /read-only/);
 assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), { ...original, html: '<h1>Imported</h1>' }, scope, 'test'), /imported HTML/);
-assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), { ...original, breakpoint: 'mobile' }, scope, 'test'), /Desktop/);
+assert.throws(() => plans.prepare(edit('title', { text: 'Changed' }), { ...original, breakpoint: 'mobile' }, scope, 'test'), /device layout is missing/);
 const composition = { kind: 'proposal', operation: 'insert', elements: [{ type: 'frame', props: { x: 0, y: 900, width: 1440, height: 400, label: 'New section' }, children: [{ type: 'text', props: { x: 40, y: 40, width: 500, height: 100, text: 'A new idea' } }] }], height: 1300 };
 const created = plans.prepare(composition, original, { task: 'create', ids: [], replace: false }, 'new');
 assert.equal(created.draft.elements.title.text, 'Original');
@@ -69,6 +69,23 @@ assert(weightedSections.every(node=>node.children[0].fontWeight===700),'batch al
 assert.throws(()=>plans.prepare(edit('child',{fontWeight:'bold'}),original,{...scope,ids:[]},'locked-weight'),/locked/);
 assert.throws(()=>plans.prepare(edit('title',{fontWeight:'bold'}),original,{...scope,task:'ask'},'readonly-weight'),/read-only/);
 assert.equal(original.elements.title.fontWeight,undefined,'normalization never changes the current design');
+for(const bp of ['tablet','mobile']) {
+  const device=structuredClone(original);device.breakpoint=bp;device.width=bp==='tablet'?768:390;device.autoFit=false;
+  device.elements.title.responsive={tablet:{x:24},mobile:{x:16}};
+  device.deviceElements=structuredClone(device.elements);
+  device.deviceElements.title={...device.elements.title,...device.elements.title.responsive[bp]};
+  const before=JSON.stringify(device),update=edit('title',{x:40,text:'Device copy',fill:'#1652f0'});
+  const result=plans.prepare(update,device,scope,'device').draft;
+  assert.equal(result.elements.title.x,80);assert.equal(result.elements.title.text,'Original');
+  assert.equal(result.elements.title.responsive[bp].x,40);assert.equal(result.elements.title.responsive[bp].text,'Device copy');
+  assert.equal(result.elements.title.responsive[bp==='tablet'?'mobile':'tablet'].x,bp==='tablet'?16:24);
+  assert.equal(plans.displaySnapshot(result).elements.title.text,'Device copy');
+  assert.equal(JSON.stringify(device),before);
+  assert.throws(()=>plans.prepare(edit('child',{text:'Locked'}),device,{...scope,ids:[]},'device'),/locked/);
+  assert.throws(()=>plans.prepare(update,device,{...scope,task:'ask'},'device'),/read-only/);
+  assert.throws(()=>plans.prepare({kind:'proposal',operation:'delete',deleteIds:['title']},device,scope,'device'),/Desktop/);
+  assert.throws(()=>plans.prepare({...composition,operation:'replace'},device,{...scope,ids:[]},'device'),/shared layer structure/);
+}
 (async () => {
   const service = require('../src/lib/webworksAssistant');
   const keys = ['WEBWORKS_AI_API_KEY', 'WEBWORKS_AI_MODEL', 'NEON_AI_GATEWAY_BASE_URL', 'NEON_AI_GATEWAY_TOKEN', 'WEBWORKS_AI_BASE_URL', 'WEBWORKS_AI_VISION', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'GEMINI_AI_MODEL'];

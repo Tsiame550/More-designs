@@ -141,5 +141,34 @@ module.exports=async function({page,errors,setReply,setReview,reviewRequests}) {
       assert(imageBox.x>=-1&&imageBox.x+imageBox.width<=width+1);
     } finally {await exported.close();}
   }
-  console.log('AI assets browser: actual photo/upload pixels before review, immutable preview, source links, native image replacement/crop, one Undo/Redo, standalone clean export/source credits, missing image and Stop guards passed');
+  for(const bp of ['tablet','mobile']) {
+    await page.evaluate(bp=>{
+      CanvasFeatures.setActiveBreakpoint('desktop');State.set('elements',{});State.set('layerOrder',[]);State.selectElement(null);State.set('frameWidth',1440);State.set('frameHeight',900);State.notifyElements();
+      CanvasFeatures.setActiveBreakpoint(bp);Canvas.renderAll();
+    },bp);
+    await panel.locator('#wa-task').selectOption('create');await panel.locator('#wa-scope-select').selectOption('page');
+    const width=bp==='mobile'?390:768;
+    setReply({kind:'proposal',operation:'insert',message:'Create a hospital login design for this device.',height:1400,elements:[{type:'frame',props:{x:0,y:0,width,height:1200,label:'Hospital login'},children:[{type:'text',props:{x:24,y:40,width:width-48,height:64,text:'Hospital portal',fontSize:32}},{type:'rect',props:{x:24,y:300,width:width-48,height:48,text:'Sign in',fill:'#1652f0',textColor:'#ffffff'}}]}]});
+    setReview(ready);
+    const beforeCreation=await snapshot();await start('create a hospital login page');await done();await apply.waitFor();assert.equal(await snapshot(),beforeCreation);
+    assert.equal(reviewRequests.at(-1).afterContext.page.breakpoint,bp);
+    await apply.click();
+    const created=await page.evaluate(()=>({root:State.getLayerOrder()[0],elements:structuredClone(State.peekElements())}));
+    const frame=created.elements[created.root],button=frame.children[1];
+    assert.equal(frame.responsive[bp].width,width);
+    assert(await page.evaluate(bp=>CanvasFeatures.getAutoLayoutHeight(bp)>=1200,bp),'authored device height survives artboard resolution');
+    await panel.locator('#wa-task').selectOption('edit');
+    setReply({kind:'proposal',operation:'edit',message:'Update the current device sign-in button.',updates:[{id:button.id,props:{text:'Log in',fill:'#14532d'}}]});
+    await start('change the sign-in button to Log in and green');await done();await apply.waitFor();await apply.click();
+    const edited=await page.evaluate(id=>({raw:structuredClone(State.getElement(id)),resolved:CanvasFeatures.resolveElement(State.getElement(id)),html:CodeGen.generatePage('html')}),created.root);
+    assert.equal(edited.raw.children[1].text,'Sign in','base copy is preserved');
+    assert.equal(edited.resolved.children[1].text,'Log in');assert.equal(edited.resolved.children[1].fill,'#14532d');
+    const exported=await page.context().newPage();
+    try {await exported.setViewportSize({width,height:1000});await exported.setContent(edited.html);assert(await exported.getByText('Log in',{exact:true}).isVisible());}
+    finally {await exported.close();}
+    await page.locator('#btn-undo').click();assert.equal(await page.evaluate(id=>CanvasFeatures.resolveElement(State.getElement(id)).children[1].text,created.root),'Sign in');
+    await page.locator('#btn-undo').click();assert.equal(await page.evaluate(()=>State.getLayerOrder().length),0);
+    await page.locator('#btn-redo').click();assert.equal(await page.evaluate(()=>State.getLayerOrder().length),1);
+  }
+  console.log('AI assets/device browser: native images and clean export, responsive reflow, Tablet/Mobile creation, device-only nested edits, reviewed preview and Undo/Redo passed');
 };

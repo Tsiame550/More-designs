@@ -22,6 +22,7 @@
   const intersects = (a, b) => a && b && a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
   function build(snap, options = {}) {
+    snap=plans.displaySnapshot(snap);
     const rows = [], seen = new Set(), childRefs = new Set();
     const elements = snap.elements || {};
     let geometry;
@@ -225,6 +226,7 @@
   }
   /** Detached preview content: the native painter plus existing DOM form controls. */
   function renderSnapshot(snap, maxSide = 4096) {
+    snap=plans.displaySnapshot(snap);
     const page=document.createElement('div'); page.className='wa-preview-page';
     Object.assign(page.style,{width:snap.width+'px',height:snap.height+'px'});
     const bitmap=root.CanvasOverlay.capture({x:0,y:0,width:snap.width,height:snap.height},maxSide,snap);
@@ -245,6 +247,7 @@
     return page;
   }
   async function captureDraft(snap, context, signal) {
+    snap=plans.displaySnapshot(snap);
     const images=[], deadline=Date.now()+timing.capture, whole={x:0,y:0,width:snap.width,height:snap.height};
     if (!root.CanvasOverlay?.capture) return {status:'unavailable',reason:'renderer-unavailable',images};
     const views=[{label:'Proposed whole canvas',bounds:whole}];

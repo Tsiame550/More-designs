@@ -40,7 +40,8 @@
     if (thread) { thread.replaceChildren(); messages.forEach(m => renderMessage(m.role, m.text + (m.preview ? '\n\nThis preview expired after reopening. Ask for a fresh preview.' : ''))); welcome.hidden = !!messages.length; }
   }
   function snapshot() {
-    return JSON.parse(JSON.stringify({ page: State.getActivePageId(), elements: State.peekElements(), order: State.getLayerOrder(), width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, html: State.get('rawPageHtml') || null, links: State.getProtoLinks(), breakpoint: State.get('activeBreakpointId') || 'desktop' }));
+    const deviceElements=['tablet','mobile'].includes(State.get('activeBreakpointId'))?Object.fromEntries(Object.entries(State.peekElements()).map(([id,el])=>[id,CanvasFeatures.resolveElement(el)])):undefined;
+    return JSON.parse(JSON.stringify({ page: State.getActivePageId(), deviceElements, ...(deviceElements?{autoFit:CanvasFeatures.isAutoFitEnabled(),desktopWidth:State.get('desktopFrameSize')?.width || 1440}:{}), elements: State.peekElements(), order: State.getLayerOrder(), width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, html: State.get('rawPageHtml') || null, links: State.getProtoLinks(), breakpoint: State.get('activeBreakpointId') || 'desktop' }));
   }
   function scope() { return { task: taskSelect.value, ids: scopeSelect.value === 'selection' ? State.getSelectedIds().slice() : [], replace: replaceCheck.checked && scopeSelect.value === 'page' && taskSelect.value === 'create' }; }
   function context(snap, currentScope, request) {
@@ -73,7 +74,7 @@
         const value=TextLayoutEngine.calculateLayout(el.text,{x:0,y:0,width:el.width,height:el.height},{fontFamily:el.fontFamily || 'Inter, system-ui',fontSize:el.fontSize || 14,fontWeight:el.fontWeight || 400,lineHeight:el.lineHeight || 1.5,letterSpacing:el.letterSpacing || 0,textWrap:!!el.textWrap,maxWidth:Math.max(1,el.width-pad*2)});
         return {width:value.totalWidth+pad*2,height:value.totalHeight+pad*2};
       }:undefined;
-      const analysis=WebworksAssistantCheck.analyze(snap,prepared.draft,{measureText});
+      const analysis=WebworksAssistantCheck.analyze(WebworksAssistantPlan.displaySnapshot(snap),WebworksAssistantPlan.displaySnapshot(prepared.draft),{measureText});
       const afterContext=WebworksAssistantContext.build(prepared.draft,{scope:{task:'review',ids:[],replace:false},selectedIds:analysis.changedIds,request:text,pageName:State.getActivePage()?.name,pages:State.getPages()});
       working(corrected?'Checking the refined draft…':'Checking the draft against your request…');
       const afterVisual=supportsVision?await WebworksAssistantContext.captureDraft(prepared.draft,afterContext,signal):{status:'unavailable',reason:'provider-text-only',images:[]};
