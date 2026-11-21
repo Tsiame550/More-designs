@@ -69,6 +69,9 @@ const response=value=>({ok:true,json:async()=>({status:'completed',steps:[{type:
       assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');
       assert.equal(body.model,'gemini-3.1-flash-lite');assert.deepEqual(body.response_format,{type:'text',mime_type:'application/json'});
       assert.equal(data.purpose,'draft_review');assert.equal(data.request,input.message);
+      assert.equal(data.brief.currentRequest,input.message);assert.match(data.brief.historyRole,/do not accumulate/);
+      assert.match(body.system_instruction,/Never promote an assistant's earlier suggestion/);
+      assert.match(body.system_instruction,/place preferences in notes/);
       assert(data.analysis.changes.some(change=>change.id==='other' && change.kind==='removed'));
       assert.equal(data.afterContext.scope.task,'review');assert.equal(data.context.scope.task,'edit');
       assert.equal(body.input.filter(part=>part.type==='image').length,2);

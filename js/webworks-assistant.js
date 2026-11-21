@@ -118,7 +118,7 @@
         corrected=true;continue;
       }
       const remaining=review.requirements.filter(item=>item.status!=='met').map(item=>item.description).join('; ');
-      return {reply:{kind:'reply',operation:'reply',message:(attempt && review.verdict==='revise'?'The draft still needs changes after one correction. ':review.message)+(remaining?'\nUnresolved: '+remaining:''),scopeSuggestion:review.scopeSuggestion}};
+      return {reply:{kind:'reply',operation:'reply',message:(attempt && review.verdict==='revise'?'The draft still needs changes after one correction. ':review.message)+(remaining?'\nUnresolved: '+remaining:''),scopeSuggestion:review.scopeSuggestion},unresolved:{plan,prepared,prefix,assets,review}};
     }
   }
   function refreshScope() {
@@ -132,6 +132,9 @@
     $('[data-scope-page]').textContent = (State.getActivePage()?.name || 'Page') + ' · ' + (State.get('activeBreakpointId') || 'desktop').replace(/^./, c => c.toUpperCase());
     $('[data-replace-row]').hidden = taskSelect.value !== 'create' || scopeSelect.value !== 'page' || !Object.keys(State.peekElements()).length;
     if ($('[data-replace-row]').hidden) replaceCheck.checked = false;
+    if(draftRetry?.view && (draftRetry.payload.requestIdentity!==identity() || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(draftRetry.payload.snap) || JSON.stringify(scope())!==JSON.stringify(draftRetry.payload.frozenScope) || JSON.stringify(ids)!==JSON.stringify(draftRetry.payload.selectedIds))) {
+      draftRetry.view.disabled=true;hidePreview();
+    }
     if (pending && !applying && (WebworksAssistantPlan.fingerprint(snapshot()) !== pending.fingerprint || JSON.stringify(scope()) !== JSON.stringify(pending.scope))) {
       pending.stale = true; pending.apply.disabled = true; pending.view.disabled = true;
       pending.note.textContent = 'The canvas or scope changed. Request a fresh preview before applying.';
@@ -149,12 +152,13 @@
     if (!draftRetry) return;
     // Remove the old listener too so expired rows cannot retain image/context
     // payloads through their closure. Only one disposable draft is kept.
-    draftRetry.button.remove();draftRetry.note.remove();
+    draftRetry.button.remove();draftRetry.note.remove();draftRetry.view?.remove();
+    if(draftRetry.view)hidePreview();
     clearInterval(draftRetry.timer); draftRetry=null;
   }
-  function offerDraftRetry(row,payload,retryAfterSeconds) {
+  function offerDraftRetry(row,payload,retryAfterSeconds,labelOverride) {
     clearDraftRetry();
-    const label=payload.reviewState.reviewFeedback?'Retry draft refinement':'Retry draft review';
+    const label=labelOverride || (payload.reviewState.reviewFeedback?'Retry draft refinement':'Retry draft review');
     const id=Symbol('draft-review'), retry=button(label,'wa-secondary',()=>{
       if (controller || pending || draftRetry?.id!==id || retry.disabled) return;
       const cached=draftRetry.payload;
@@ -174,6 +178,21 @@
       draftRetry.timer=setInterval(tick,1000);tick();
     }
     row.append(retry,note);
+  }
+  function offerUnresolvedDraft(row,payload,draft) {
+    const remaining=draft.review.requirements.filter(item=>item.status!=='met').map(item=>item.description).join('; ');
+    const feedback={...draft.review,verdict:'revise',proposal:undefined,correction:(draft.review.correction || draft.review.message+' '+remaining).slice(0,2000)};
+    payload.reviewState={plan:draft.plan,prefix:draft.prefix,corrected:true,attempt:0,assets:draft.assets,reviewFeedback:feedback};
+    offerDraftRetry(row,payload,0,'Continue refining');
+    draftRetry.note.textContent='Inspect the unfinished draft or request one more refinement and review. Nothing has been applied.';
+    const view=button('View unfinished draft','wa-secondary',()=>{
+      if(controller || draftRetry?.payload!==payload)return;
+      if(payload.requestIdentity!==identity() || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(payload.snap) || JSON.stringify(scope())!==JSON.stringify(payload.frozenScope) || JSON.stringify(State.getSelectedIds())!==JSON.stringify(payload.selectedIds)) {
+        view.disabled=true;hidePreview();return;
+      }
+      showPreview({snap:payload.snap,prepared:draft.prepared,unfinished:true});
+    });
+    draftRetry.view=view;row.append(view);
   }
   function offerPageRetry(row, text, snap, frozenScope, requestIdentity) {
     if (!frozenScope.ids.length || !['edit','create'].includes(frozenScope.task)) return;
@@ -196,13 +215,13 @@
     pending = null; updateSend();
   }
   function hidePreview() { document.body.classList.remove('wa-mobile-preview'); previewResize?.disconnect(); previewResize = null; previewOverlay?.remove(); previewOverlay = null; }
-  function showPreview() {
-    if (!pending || pending.stale) return;
+  function showPreview(preview=pending) {
+    if (!preview || preview.stale) return;
     hidePreview();
     if (matchMedia('(max-width:800px)').matches) document.body.classList.add('wa-mobile-preview');
     const overlay = node('section', 'wa-preview'); overlay.setAttribute('aria-label', 'Design preview');
     const toolbar = node('header', 'wa-preview-toolbar');
-    const info = node('div'); info.append(node('strong', '', 'Design preview'), node('span', '', 'Not applied to your canvas'));
+    const info = node('div'); info.append(node('strong', '', preview.unfinished?'Unfinished draft':'Design preview'), node('span', '', preview.unfinished?'Review found unresolved issues. Not applied to your canvas.':'Not applied to your canvas'));
     const controls = node('div', 'wa-preview-switch');
     const before = button('Current', '', () => draw(false)), after = button('Proposed', '', () => draw(true));
     const close = button(matchMedia('(max-width:800px)').matches ? 'Back to chat' : 'Close preview', 'wa-link', hidePreview); controls.append(before, after, close); toolbar.append(info, controls);
@@ -210,8 +229,7 @@
     let showAfter = true;
     function draw(proposed) {
       showAfter = proposed; stage.replaceChildren(); before.setAttribute('aria-pressed', String(!proposed)); after.setAttribute('aria-pressed', String(proposed));
-      if (!pending) return;
-      const snap = proposed ? pending.prepared.draft : pending.snap;
+      const snap = proposed ? preview.prepared.draft : preview.snap;
       const scale = Math.min((stage.clientWidth - 48) / snap.width, Math.max(160, stage.clientHeight - 40) / Math.min(snap.height, 1600), 1);
       const holder = node('div', 'wa-preview-holder'); holder.style.width = snap.width * scale + 'px'; holder.style.height = snap.height * scale + 'px';
       const page = WebworksAssistantContext.renderSnapshot(snap);
@@ -266,7 +284,7 @@
       note.textContent+=' Position and alignment edits apply to '+(snap.breakpoint==='tablet'?'Tablet':'Mobile')+'.';
     }
     const actions = node('div', 'wa-proposal-actions');
-    const view = button('View preview', 'wa-secondary', showPreview); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
+    const view = button('View preview', 'wa-secondary', () => showPreview()); view.prepend(node('span', 'wa-button-icon')); view.firstChild.innerHTML = icon('eye');
     const apply = button('Apply changes', 'wa-primary', applyProposal), discard = button('Discard', 'wa-link', () => { dismissProposal('Preview discarded. Your design is unchanged.'); remember('assistant', 'Preview discarded.'); scroll(); });
     actions.append(apply, discard); card.append(list);
     if (prepared.changes.length > 6) {
@@ -280,7 +298,7 @@
     showPreview();
   }
   function applyProposal() {
-    if (!pending || pending.stale) return;
+    if (!pending || pending.stale || pending.review.verdict!=='ready' || pending.review.requirements.some(item=>item.status!=='met')) return;
     if (WebworksAssistantPlan.fingerprint(snapshot()) !== pending.fingerprint || JSON.stringify(scope()) !== JSON.stringify(pending.scope)) { refreshScope(); return; }
     // Revalidate against the current immutable snapshot immediately before the commit.
     let prepared;
@@ -402,6 +420,7 @@
       fresh();
       if (!plan.local) { connection.textContent = 'Connected'; connection.title = checked?.review ? 'The draft was reviewed before preview.' : plan.contextUsed?.visual === 'available' ? 'The AI received your canvas view and layer context.' : 'The AI used the available canvas context.'; connection.classList.add('is-connected'); }
       const row = remember('assistant', plan.message);
+      if (checked?.unresolved)offerUnresolvedDraft(row,{text,history,snap,frozenScope,selectedIds,requestIdentity,requestContext,visual},checked.unresolved);
       if (plan.kind === 'proposal') proposal(plan,snap,frozenScope,row,checked);
       else if (plan.scopeSuggestion === 'page') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
       if(gallery){assetResultOrder=galleryIds;row.append(gallery);}

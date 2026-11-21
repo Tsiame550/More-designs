@@ -97,6 +97,25 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   assert.equal(reviewRequests.length,rounds+2);assert.equal(await apply.count(),0);assert.equal(await snapshot(),stable);
   assert(await panel.getByText('The draft still needs changes after one correction.',{exact:false}).count());
 
+  // Exhausting automatic refinement retains a read-only draft and one explicit continuation.
+  const unfinished=panel.getByRole('button',{name:'View unfinished draft',exact:true});await unfinished.waitFor();
+  await unfinished.click();await page.locator('.wa-preview-toolbar').getByText('Unfinished draft',{exact:true}).waitFor();
+  assert.equal(await apply.count(),0,'unfinished preview never offers Apply');assert.equal(await snapshot(),stable);
+  const continueReviewCount=reviewRequests.length,continueMessageCount=messageRequests.length;
+  const continueUserCount=await panel.locator('.wa-message--user').count();
+  setReply(request=>{
+    assert(request.revisionFeedback.correction.includes('Restore the unrelated card'));
+    assert.equal(request.context.elements.find(row=>row.id===ids.button).text,'Get started','continuation retains original scene');
+    return {...good,updates:[{id:ids.button,props:{text:'Continue'}}]};
+  });setReview(ready);
+  await panel.getByRole('button',{name:'Continue refining',exact:true}).click();await done();await apply.waitFor();
+  assert.equal(messageRequests.length,continueMessageCount+1,'continuation generates only refinement');
+  assert.equal(reviewRequests.length,continueReviewCount+1,'continuation checks the resulting draft once');
+  assert.equal(await panel.locator('.wa-message--user').count(),continueUserCount,'continuation does not duplicate user messages');
+  assert.equal(await snapshot(),stable);await panel.getByRole('button',{name:'Discard',exact:true}).click();
+  assert.equal(await page.locator('.wa-preview').count(),0);
+
+  setReply({...good,updates:[{id:ids.button,props:{text:'Continue'}}]});
   release=null;setReview(request=>new Promise(resolve=>{release=()=>resolve(ready(request));}));
   await start('stop while reviewing');
   await new Promise(resolve=>{const poll=()=>release?resolve():setTimeout(poll,20);poll();});
@@ -187,6 +206,16 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   assert.equal(await panel.getByRole('button',{name:'Retry draft review',exact:true}).count(),0,'a generation failure has no existing draft to review');
   assert(await panel.getByText('The AI could not complete your request.',{exact:false}).count());
 
+  setReply(copyPlan);setReview(request=>({...ready(request),verdict:'unresolved',message:'Draft needs changes.',requirements:[{description:'Improve label',status:'unresolved',layerIds:[ids.button]}]}));
+  await start('unfinished draft stale protection');await done();
+  const staleView=panel.getByRole('button',{name:'View unfinished draft',exact:true});await staleView.click();
+  const staleDraftCounts=[messageRequests.length,reviewRequests.length];
+  await page.evaluate(id=>{State.updateElement(id,{text:'New manual edit'});Canvas.renderAll();},ids.button);
+  await page.waitForFunction(()=>!document.querySelector('.wa-preview'));
+  assert(await staleView.isDisabled(),'stale unfinished draft cannot be reopened');
+  const manualAfterUnfinished=await snapshot();await panel.getByRole('button',{name:'Continue refining',exact:true}).click();
+  assert.deepEqual([messageRequests.length,reviewRequests.length],staleDraftCounts);assert.equal(await snapshot(),manualAfterUnfinished);assert.equal(await apply.count(),0);
+
   const formCapture=await page.evaluate(async()=>{
     const form=State.addElement({type:'form-input',x:40,y:300,width:300,height:48,placeholder:'Your email',fill:'#ffffff'});Canvas.renderAll();
     const snap={page:State.getActivePageId(),elements:structuredClone(State.peekElements()),order:State.getLayerOrder().slice(),width:1440,height:900,html:null,breakpoint:'desktop',links:[]};
@@ -197,5 +226,5 @@ module.exports=async function checkReview({page,errors,setReply,setReview,review
   });
   assert(formCapture.count>0,JSON.stringify(formCapture));assert(formCapture.unchanged);assert.equal(formCapture.leaks,0);
   assert.deepEqual(errors,[]);
-  console.log('AI review browser: draft pixels, compact refinement/retry/cancellation, correction, 503 review recovery without regeneration, stable IDs, cooldown/scope/stale guards, bounded corrections, Stop, one Undo/Redo and form capture passed');
+  console.log('AI review browser: draft pixels, compact refinement/retry/cancellation, unfinished draft preview/continuation, correction, 503 review recovery without regeneration, stable IDs, cooldown/scope/stale guards, bounded corrections, Stop, one Undo/Redo and form capture passed');
 };
