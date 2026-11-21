@@ -357,7 +357,7 @@
         if (requestIdentity!==identity() || WebworksAssistantPlan.fingerprint(snapshot())!==WebworksAssistantPlan.fingerprint(snap) || JSON.stringify(scope())!==JSON.stringify(frozenScope) || JSON.stringify(State.getSelectedIds())!==JSON.stringify(selectedIds)) throw Error('Your canvas or selection changed during the request. Ask for a fresh preview.');
       };
       let checked;
-      let gallery;
+      let gallery,galleryIds=[];
       if (plan.kind==='proposal') {
         fresh(); checked=await checkDraft(plan,snap,frozenScope,text,history,requestContext,visual,ownController.signal,fresh,resume?.reviewState);
         plan=checked.reply || checked.plan;
@@ -365,15 +365,18 @@
       if(plan.kind==='reply' && Array.isArray(plan.assetGallery) && plan.assetGallery.length) {
         working('Loading image search results…');
         const references={operation:'insert',assetCatalog:availableAssets,elements:plan.assetGallery.slice(0,6).map(id=>({type:'image',props:{assetId:id}}))};
-        const images=await WebworksAssistantAssets.resolve(references,typeof Assets!=='undefined'?Assets.getAssets():[],Object.create(null),ownController.signal,base(),headers(),false);
-        gallery=imageSources(plan.assetGallery.slice(0,6),images,true);
+        const images=await WebworksAssistantAssets.resolve(references,typeof Assets!=='undefined'?Assets.getAssets():[],Object.create(null),ownController.signal,base(),headers(),false,{allowPartial:true});
+        galleryIds=plan.assetGallery.slice(0,6).filter(id=>Object.hasOwn(images,id));
+        gallery=imageSources(galleryIds,images,true);
+        const failed=plan.assetGallery.slice(0,6).length-galleryIds.length;
+        if(failed)gallery.append(node('small','',failed+' image preview'+(failed===1?'':'s')+' could not load. Showing available images.'));
       }
       fresh();
       if (!plan.local) { connection.textContent = 'Connected'; connection.title = checked?.review ? 'The draft was reviewed before preview.' : plan.contextUsed?.visual === 'available' ? 'The AI received your canvas view and layer context.' : 'The AI used the available canvas context.'; connection.classList.add('is-connected'); }
       const row = remember('assistant', plan.message);
       if (plan.kind === 'proposal') proposal(plan,snap,frozenScope,row,checked);
       else if (plan.scopeSuggestion === 'page') offerPageRetry(row,text,snap,frozenScope,requestIdentity);
-      if(gallery){assetResultOrder=plan.assetGallery.slice(0,6);row.append(gallery);}
+      if(gallery){assetResultOrder=galleryIds;row.append(gallery);}
     } catch (error) {
       if (requestIdentity !== identity()) return;
       if (!ownController.signal.aborted) { connection.textContent = 'Request failed'; connection.classList.remove('is-connected'); }

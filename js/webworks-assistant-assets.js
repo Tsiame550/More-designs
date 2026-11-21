@@ -11,7 +11,7 @@
     if(ids.size>6)throw Error('Use at most six distinct images in one proposal.');
     return [...ids];
   }
-  async function resolve(plan, localAssets, cache, signal, base, headers, prime = true) {
+  async function resolve(plan, localAssets, cache, signal, base, headers, prime = true, options = {}) {
     const catalog=new Map((plan.assetCatalog || []).map(row=>[row.id,row]));
     for(const row of localAssets)catalog.set('local:'+row.id,{...row,src:row.cloudId?'/assets/'+encodeURIComponent(row.cloudId)+'/file':row.src,id:'local:'+row.id,kind:'upload',credit:'Your upload'});
     const ids=references(plan),controller=new AbortController();
@@ -19,7 +19,7 @@
     signal.throwIfAborted();signal.addEventListener('abort',abort,{once:true});
     const timeout=setTimeout(()=>controller.abort(Error('Image loading took too long. Choose another image or retry.')),WebworksAssistantTiming.assets);
     try {
-      await Promise.all(ids.map(async id=>{
+      const loads=ids.map(async id=>{
         if(Object.hasOwn(cache,id))return;
         const asset=catalog.get(id);
         if(!asset || typeof asset.src!=='string')throw Error('The requested image is unavailable. Search again or choose another upload.');
@@ -64,7 +64,14 @@
           controller.signal.throwIfAborted();
           cache[id]={src:data,name:asset.name,kind:asset.kind,source:{id,name:asset.name,credit:asset.credit || '',sourceUrl:asset.sourceUrl || '',license:asset.license || '',licenseUrl:asset.licenseUrl || '',attribution:asset.attribution || ''}};
         } finally {if(objectUrl)URL.revokeObjectURL(objectUrl);}
-      }));
+      });
+      if(options.allowPartial === true) {
+        // Browsing choices can retain readable images when another result fails.
+        // Native design proposals always require every referenced image.
+        await Promise.allSettled(loads);
+        signal.throwIfAborted();
+        if(!ids.some(id=>Object.hasOwn(cache,id)))throw Error('No image previews could load. Try another search or upload an image.');
+      } else await Promise.all(loads);
       return cache;
     } finally {clearTimeout(timeout);signal.removeEventListener('abort',abort);controller.abort();}
   }

@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const timing = require('../../js/webworks-assistant-timing');
 const secret = crypto.createHmac('sha256', process.env.WEBWORKS_ASSET_SIGNING_KEY || process.env.JWT_SECRET || crypto.randomBytes(32)).update('webworks-asset-receipts-v1').digest();
 const text = (value, max = 300) => String(value || '').slice(0, max);
 const link = value => { try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url.href.slice(0, 2000) : ''; } catch (_) { return ''; } };
@@ -38,7 +39,17 @@ function validate(plan, catalog, context) {
   if(used.size>6)throw Error('Use at most six distinct images in one proposal.');
 }
 async function search(tool, context, owner, signal) {
-  if (!tool || tool.name !== 'search_assets' || !['photos', 'logos', 'uploads'].includes(tool.source) || typeof tool.query !== 'string' || !tool.query.trim() || tool.query.length > 120 || Object.keys(tool).some(key => !['name', 'source', 'query'].includes(key))) throw Error('Use search_assets with source photos, logos or uploads and a short subject query.');
+  signal?.throwIfAborted();
+  const controller = new AbortController(), cancel = () => controller.abort(signal.reason);
+  signal?.addEventListener('abort',cancel,{once:true});
+  const timer = setTimeout(()=>controller.abort(Error('Image search took too long. Try another search or use an upload.')),timing.assetSearch);
+  let rejectAborted;
+  const aborted = new Promise((_,reject)=>{rejectAborted=()=>reject(controller.signal.reason);controller.signal.addEventListener('abort',rejectAborted,{once:true});});
+  try {return await Promise.race([lookup(tool,context,owner,controller.signal),aborted]);}
+  finally {clearTimeout(timer);signal?.removeEventListener('abort',cancel);controller.signal.removeEventListener('abort',rejectAborted);controller.abort();}
+}
+async function lookup(tool, context, owner, signal) {
+  if (!tool || tool.name !== 'search_assets' || !['photos', 'logos', 'uploads'].includes(tool.source) || typeof tool.query !== 'string' || !tool.query.trim() || tool.query.length > 120 || (tool.presentation !== undefined && !['context','choices'].includes(tool.presentation)) || Object.keys(tool).some(key => !['name', 'source', 'query', 'presentation'].includes(key))) throw Error('Use search_assets with source photos, logos or uploads, a short subject query, and optional presentation context or choices.');
   signal?.throwIfAborted();
   const query = tool.query.trim();
   if (tool.source === 'uploads') {

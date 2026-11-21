@@ -60,11 +60,53 @@ require.cache[storagePath]={exports:{publicUrl:name=>'/uploads/'+name}};
     const gallery=await service.complete({message:'Find school photos.',history:[],context},undefined,{userId:'owner-a'});
     assert.deepEqual(gallery.assetGallery,['media:photos:verified-image']);assert.equal(assets.verify(gallery.assetCatalog,'owner-a').length,1);
 
+    // Model-directed choices are a terminal tool result: a second model call
+    // must not delay or discard images that have already been found.
+    for(const [source,query,message] of [['photos','students learning','Find suitable school photographs and let me choose one for the hero section.'],['logos','mozilla','Let me choose a logo.'],['uploads','logo','Show my matching uploads first.']]) {
+      let providerCalls=0;
+      global.fetch=async(_url,options)=>{
+        assert.equal(++providerCalls,1,'choices never require a post-search provider response');
+        const payload=JSON.parse(options.body),data=JSON.parse(payload.input);
+        assert.deepEqual(data.context.capabilities.assetSearchPresentations,['context','choices']);
+        assert.match(payload.system_instruction,/tool.presentation/);
+        return reply({kind:'tool',tool:{name:'search_assets',source,query,presentation:'choices'}});
+      };
+      const choices=await service.complete({message,history:[],context},undefined,{userId:'owner-a'});
+      assert.equal(choices.kind,'reply');assert(choices.assetGallery.length);
+      assert.equal(choices.elements,undefined);assert.equal(providerCalls,1);
+      assert.equal(assets.verify(choices.assetCatalog,'owner-a').length,1);
+      assert(!JSON.stringify(choices.contextUsed).includes('proof'));
+    }
+    const media=require(mediaPath),items=media.items,timer=global.setTimeout;
+    try {
+      let upstream,budgets=[];
+      global.setTimeout=(fn,ms,...args)=>{budgets.push(ms);return timer(fn,ms===18000?20:ms,...args);};
+      media.items=async query=>{upstream=query.signal;return new Promise(()=>{});};
+      let providerCalls=0;
+      global.fetch=async()=>{providerCalls++;return reply({kind:'tool',tool:{name:'search_assets',source:'photos',query:'school',presentation:'choices'}});};
+      const failed=await service.complete({message:'Let me choose photographs.',history:[],context},undefined,{userId:'owner-a'});
+      assert(budgets.includes(18000));assert(upstream.aborted);
+      assert.equal(providerCalls,1);assert.equal(failed.kind,'reply');assert.deepEqual(failed.assetGallery,[]);
+      assert.match(failed.message,/image search did not complete/i);assert(!failed.assetCatalog);
+      media.items=async()=>({items:[]});
+      const empty=await service.complete({message:'Let me choose photographs.',history:[],context},undefined,{userId:'owner-a'});
+      assert.deepEqual(empty.assetGallery,[]);assert.match(empty.message,/No matching images/);
+      media.items=async()=>{throw Error('Private source details');};
+      const rejected=await service.complete({message:'Let me choose photographs.',history:[],context},undefined,{userId:'owner-a'});
+      assert.match(rejected.message,/image search did not complete/i);assert(!JSON.stringify(rejected).includes('Private source'));
+      const stopped=new AbortController(),reason=Error('Stop choices');
+      media.items=async query=>{upstream=query.signal;stopped.abort(reason);return new Promise(()=>{});};
+      await assert.rejects(service.complete({message:'Let me choose photographs.',history:[],context},stopped.signal,{userId:'owner-a'}),error=>error===reason);
+      assert(upstream.aborted);
+    } finally {media.items=items;global.setTimeout=timer;}
+    assert.equal(JSON.stringify(source),original,'search choices never mutate the scene');
+
     const uploaded=await assets.search({name:'search_assets',source:'uploads',query:'logo'},context,'owner-a');
     assert(uploaded.results.some(row=>row.id==='local:local-logo'));assert(uploaded.results.some(row=>row.id==='upload:owned-logo'));
     assert.equal(assets.verify(uploaded.records,'owner-a')[0].src,'/assets/owned-logo/file');
     await assert.rejects(assets.search({name:'browse',source:'photos',query:'school'},context,'owner-a'),/search_assets/);
     await assert.rejects(assets.search({name:'search_assets',source:'photos',query:'school',url:'http://localhost'},context,'owner-a'),/search_assets/);
+    await assert.rejects(assets.search({name:'search_assets',source:'photos',query:'school',presentation:'apply'},context,'owner-a'),/presentation/);
     const controller=new AbortController();controller.abort();await assert.rejects(assets.search({name:'search_assets',source:'photos',query:'school'},context,'owner-a',controller.signal),/abort/i);
 
     const imageSource=clone(source);imageSource.elements.photo={id:'photo',type:'image',x:10,y:100,width:200,height:150,src:'data:image/png;base64,'+image,imageFit:'contain',imageOffsetX:20,imageOffsetY:70};imageSource.order.push('photo');
@@ -88,6 +130,9 @@ require.cache[storagePath]={exports:{publicUrl:name=>'/uploads/'+name}};
       return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:JSON.stringify(value)}}]})};
     };
     assert.equal((await service.complete({message:'Add a school photo.',history:[],context},undefined,{userId:'owner-a'})).kind,'proposal');assert.equal(calls,2);
+    calls=0;
+    global.fetch=async()=>{assert.equal(++calls,1);return {ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:JSON.stringify({kind:'tool',tool:{name:'search_assets',source:'photos',query:'school',presentation:'choices'}})}}]})};};
+    assert((await service.complete({message:'Let me choose a photograph.',history:[],context},undefined,{userId:'owner-a'})).assetGallery.length);
 
     // Exercise the actual library's cancellation path without external traffic.
     delete require.cache[mediaPath];
