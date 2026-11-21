@@ -33,8 +33,8 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     let raw='';for await(const chunk of req)raw+=chunk;const request=JSON.parse(raw);assistantRequests.push(request);
     res.setHeader('Content-Type','application/json');
     if(request.message==='fail'){res.statusCode=503;res.end(JSON.stringify({error:'AI is not connected yet. Your design is unchanged.'}));return;}
-    const reply=request.message.startsWith('Action fixture:') || request.context.selectedAssetId
-      ?(typeof assistantActionReply==='function'?assistantActionReply(request):assistantActionReply)
+    const reply=request.message.startsWith('Action fixture:') || request.context.selectedAssetId || process.env.WEBWORKS_ASSISTANT_JSON_ONLY
+      ?(typeof assistantActionReply==='function'?await assistantActionReply(request):assistantActionReply)
       :request.message==='Remove unused navigation labels'
       ?{kind:'proposal',title:'Remove unused labels',message:'Preview removing the unused labels.',operation:'delete',deleteIds:request.context.elements.filter(el=>['Unused top label','Unused navigation label'].includes(el.label)).map(el=>el.id),updates:[],elements:[]}
       :request.message==='hi'
@@ -425,6 +425,11 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       }
       await preview.close();assert.deepEqual(errors,[]);
       console.log('Canvas export: real editor/compiler ZIP has separate HTML/CSS/JS and exact reference pixels at mobile/tablet/desktop');return;
+    }
+    if (process.env.WEBWORKS_ASSISTANT_JSON_ONLY) {
+      await page.locator('.wa-header-trigger').click();
+      await require('./test-webworks-assistant-json-browser')({page,errors,setReply:reply=>{assistantActionReply=reply;},setReview:reply=>{assistantReviewReply=reply;}});
+      return;
     }
     if (process.env.WEBWORKS_ASSISTANT_ASSETS_ONLY) {
       await page.locator('.wa-header-trigger').click();

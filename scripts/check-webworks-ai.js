@@ -62,7 +62,7 @@ async function check() {
   started = Date.now();
   const compositionContext = context('edit');
   compositionContext.scope.ids = [];
-  const composition = await runStage('COMPOSITION',timing.generation,signal=>service.complete({message:'Create a compact landing page for a fictional bank, with a hero and two features. Insert a new frame with editable text children below the existing design, starting at y=900. Preserve all existing layers. Include x, y, width and height on every new frame and child. Extend the page height to contain the new section. Do not invent interest rates, guarantees or testimonials.',history:[],context:compositionContext},signal));
+  const composition = await runStage('COMPOSITION',timing.generation,signal=>service.complete({message:'Create a compact landing page for a fictional bank, with a hero and two features. Insert a new frame with editable text children below the existing design, starting at y=900. Preserve all existing layers. Include x, y, width and height on every new frame and child. Extend the page height to contain the new section. Do not invent interest rates, guarantees or testimonials. Use frames, text, rectangles and ellipses only in this disposable geometry check; do not search assets or insert images.',history:[],context:compositionContext},signal));
   assert.equal(composition.kind,'proposal','provider must return a composition proposal');
   assert.equal(composition.operation,'insert','existing content must be preserved');
   const compositionPreview = plans.prepare(composition, source, compositionContext.scope, 'live-composition');
