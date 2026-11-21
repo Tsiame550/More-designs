@@ -24,7 +24,7 @@ For an edit: {"kind":"proposal","title":"Short change title","message":"Short ex
 For deletion: {"kind":"proposal","title":"Remove unused layers","message":"Preview removing the requested layers.","operation":"delete","deleteIds":["exact existing id from context"],"updates":[],"elements":[]}.
 For an insertion: {"kind":"proposal","title":"Add heading","message":"Preview a new heading.","operation":"insert","elements":[{"type":"text","props":{"x":40,"y":40,"width":400,"height":80,"text":"Heading"}}]}.
 Containers with separate child layers MUST use type "frame", never rect, text or ellipse. For example: {"type":"frame","props":{"x":0,"y":0,"width":1440,"height":400},"children":[{"type":"text","props":{"x":40,"y":40,"width":600,"height":80,"text":"Heading"}}]}. Omit children on leaf layers, or use an empty array.
-A replacement uses the same shape as an insertion with operation "replace". Page proposals may include a numeric height. Every response MUST include kind, message and operation. Every proposal needs either its matching nonempty updates/elements/deleteIds array or the action object for a layer action. Where the response schema requires an unused array, return an empty array. A reply always uses operation "reply" and empty arrays. Do not emit placeholder IDs or copy example content unless requested.
+A replacement uses the same shape as an insertion with operation "replace". Page proposals may include a numeric height. Every response MUST include kind, message and operation. Every proposal needs either its matching nonempty updates/elements/deleteIds array or the action object for a layer action. Use empty arrays for unused root updates, deleteIds and elements fields. A reply always uses operation "reply" and empty arrays. Do not emit placeholder IDs or copy example content unless requested.
 EDIT updates existing layers only. DELETE removes exact existing IDs and their descendants; use it when the user asks to remove layers. Clearing text, hiding layers or writing deletion markers such as "[REMOVE]" does not delete a layer. Never claim a layer was deleted for a copy/style edit. Clearing the text inside a shape is an edit when the user wants to keep the shape. A deletion contains only deleteIds and empty unused arrays, with no page-height change. Include only the requested targets, never unrelated siblings or their parent. Deleting a container removes its descendants too; preserve locked or linked content. Layers marked _editing or _groupChild are in a manual group-edit session; ask the user to exit that session before deletion. INSERT adds new layers while preserving everything else. REPLACE is allowed only if context.scope.replace is explicitly true and scope.ids is empty. Never delete other pages. Keep nonempty updates, elements and deleteIds mutually exclusive; unused arrays must be empty. Scope.ids restrict edits and deletions to those layers and descendants; never insert or replace in selected scope. Locked and linked layers must be preserved. Review and Ask tasks always return reply, never proposal. Imported HTML supports conversation/review only. If context.truncated is true, explain that a review is limited to the supplied layers. Base design changes require the desktop breakpoint; explain when needed.
 Layer actions use operation move,resize,scale,align,distribute,duplicate,group,ungroup,reorder,reparent and a single action object with exact existing ids. Example: {"kind":"proposal","message":"Align the selected layers.","operation":"align","action":{"ids":["id-a","id-b"],"direction":"left","reference":"selection"},"updates":[],"deleteIds":[],"elements":[]}. Omit options not used by the chosen action. Do not mix action with nonempty updates, elements, deleteIds or height. Use deterministic actions rather than guessing coordinates or rebuilding existing content.
 Action options: move uses dx/dy in page canvas pixels (at least one). resize uses width/height for exactly one layer, preserving child sizes except automatic container layout. scale uses factor (0.01-10, 2 doubles size) and optional scaleAppearance (default true) to scale full subtrees. align uses direction left/center-h/right/top/center-v/bottom and reference auto/artboard/selection (auto defaults to artboard for one layer, selection for several). distribute uses axis h/v and at least three independent layers; it equalizes visual gaps while preserving total extent. duplicate uses optional dx/dy in page pixels (default 20 each), copying full existing layer data and references. group wraps two or more sibling layers, with optional label. ungroup unwraps nonempty group layers, preserving child IDs and world pose. reorder uses direction front/back/forward/backward within one shared parent. reparent uses parentId of an editable frame/group/component/form-container, or an empty string to move to the page; it preserves world pose outside auto layout. Never reparent into a descendant or into a button. Auto-layout containers determine their children's positions: use reorder or reparent there instead of move/align/distribute. Locks, linked content, active group editing and selected scope remain protected; choose Whole page when a destination or affected auto-layout sibling is outside selected scope. For duplicate/group/ungroup, selected scope permits creating structural results from the scoped source layers. Insertion can set placement "back" to put a background behind existing content; default "front".
@@ -54,53 +54,6 @@ function providerError(status, data, cfg) {
     Object.defineProperty(failure, 'providerDiagnostic', {value:detail});
   }
   return failure;
-}
-function responseSchema(scope = {}) {
-  const object = (properties, required) => ({type:'object',properties,required,additionalProperties:false});
-  const common = {kind:{type:'string',enum:['reply','proposal']},message:{type:'string'},operation:{type:'string',enum:['reply', ...plans.operationsFor(scope)]}};
-  if (['ask','review'].includes(scope.task)) {
-    return object({...common,kind:{type:'string',enum:['reply']},operation:{type:'string',enum:['reply']}}, ['kind','message','operation']);
-  }
-  const properties = {};
-  for (const key of ['x','y','width','height','fontSize','fontWeight','lineHeight','letterSpacing','borderRadius','borderWidth','opacity','rotation']) properties[key] = {type:'number'};
-  for (const key of ['label','text','fill','textColor','borderColor','fontFamily']) properties[key] = {type:'string'};
-  properties.textAlign = {type:'string',enum:['left','center','right','justify']};
-  const props = {type:'object',properties,additionalProperties:false};
-  // Existing-layer patches remain partial. New layers need complete geometry,
-  // including zero-valued coordinates, at every level of the composition.
-  const newProps = {...props,required:['x','y','width','height']};
-  function element(depth) {
-    const fields = {type:{type:'string',enum:['frame','rect','text','ellipse']},props:newProps};
-    if (depth < 4) fields.children = {type:'array',description:'Only frames can contain child layers. Omit on text, rect and ellipse, or leave empty. Use a frame for a container.',items:element(depth+1)};
-    return {type:'object',properties:fields,required:['type','props'],additionalProperties:false};
-  }
-  const selected = scope.ids?.length > 0;
-  const fields = {
-    ...common, title:{type:'string'},
-    updates:{type:'array',items:object({id:{type:'string'},props}, ['id','props'])},
-    deleteIds:{type:'array',description:'Exact existing layer IDs to delete, only for operation delete. Empty for other operations.',items:{type:'string'}},
-  };
-  fields.action = object({
-    ids:{type:'array',items:{type:'string'},description:'Exact existing layer IDs for the operation.'},
-    dx:{type:'number'},dy:{type:'number'},width:{type:'number'},height:{type:'number'},
-    factor:{type:'number'},scaleAppearance:{type:'boolean'},
-    direction:{type:'string'},reference:{type:'string'},axis:{type:'string'},
-    parentId:{type:'string'},label:{type:'string'},
-  }, ['ids']);
-  const required = ['kind','message','operation','updates','deleteIds'];
-  if (!selected) {
-    fields.placement = {type:'string',enum:['front','back'],description:'Insertion stacking position; use back for a background behind existing content.'};
-    fields.elements = {type:'array',items:element(0)};
-    fields.height = {type:'number'};
-    required.push('elements');
-  }
-  const stepFields = Object.fromEntries(Object.entries(fields).filter(([key]) => !['kind','message','title'].includes(key)));
-  stepFields.operation = {type:'string',enum:plans.operationsFor(scope).filter(operation => !['batch','replace'].includes(operation))};
-  stepFields.as = {type:'string',description:'Optional unique result alias. Later steps can use $alias, $alias:0 or $alias:0/1 for a child.'};
-  fields.steps = {type:'array',description:'For operation batch only: 2–12 ordered editing steps. Do not nest batches or replace the page.',items:object(stepFields,['operation'])};
-  // Google compiles schemas into a bounded grammar. Unions and counted arrays
-  // multiply its states; keep this flat and enforce payload rules in validateShape.
-  return object(fields, required);
 }
 function parsePlan(text) {
   if (typeof text !== 'string' || !text.trim()) throw publicError('The AI returned an empty reply. Please try again.');
@@ -168,7 +121,9 @@ async function complete(input, signal) {
     system_instruction: instructions,
     input: encode({ history: input.history, request: input.message, context }),
     store: false,
-    response_format: { type: 'text', mime_type: 'application/json', schema: responseSchema(editable ? input.context.scope : {task:'review'}) },
+    // JSON mode avoids compiling the editor's nested operation grammar at Google.
+    // The shared local validator remains authoritative for every proposal.
+    response_format: { type: 'text', mime_type: 'application/json' },
     generation_config: { max_output_tokens: outputBudget, thinking_level: 'low' },
   } : {
     model: cfg.model, response_format: { type: 'json_object' },
@@ -179,9 +134,13 @@ async function complete(input, signal) {
     const plan = await requestPlan(cfg, payload, signal);
     signal?.throwIfAborted();
     if (!plan || !['reply', 'proposal'].includes(plan.kind) || typeof plan.message !== 'string' || !plan.message.trim() || plan.message.length > 8000) throw publicError('The AI reply did not contain a usable response.');
-    if (['ask', 'review'].includes(input.context.scope.task) && plan.kind !== 'reply') throw publicError('AI proposed an edit to a read-only request. No changes were made.');
+    if (!editable && plan.kind !== 'reply') throw publicError('AI proposed an edit to a read-only request. No changes were made.');
     if (plan.kind === 'proposal') {
-      try { plans.validateShape(plan); }
+      try {
+        plans.validateShape(plan);
+        const requested = plan.operation === 'batch' ? plan.steps.map(step => step.operation) : [plan.operation];
+        if (!operations.includes(plan.operation) || requested.some(operation => !operations.includes(operation))) throw Error('The proposal includes an operation outside the current scope. Choose Whole page for insertion, and explicitly permit page replacement.');
+      }
       catch (error) {
         if (correction) throw publicError(error.message + ' Your design is unchanged.');
         // One explicit correction, same provider/model/context and cancellation

@@ -225,10 +225,8 @@ for (const [operation, action] of Object.entries(examples)) {
     keys.forEach(key => delete process.env[key]); process.env.GEMINI_API_KEY = 'offline-fixture';
     for (const [operation, action] of Object.entries(examples)) {
       global.fetch = async (_url, options) => {
-        const body = JSON.parse(options.body), schema = body.response_format.schema;
-        assert(schema.properties.operation.enum.includes(operation));
-        assert.equal(schema.properties.action.properties.ids.items.type, 'string');
-        assert.equal(schema.properties.action.additionalProperties, false);
+        const body = JSON.parse(options.body);
+        assert.deepEqual(body.response_format,{type:'text',mime_type:'application/json'});
         assert(JSON.parse(body.input).context.capabilities.operations.includes(operation));
         return { ok: true, json: async () => ({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ kind: 'proposal', message: 'Preview ' + operation, operation, action }) }] }] }) };
       };

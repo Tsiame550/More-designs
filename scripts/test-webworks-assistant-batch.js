@@ -135,12 +135,9 @@ assert.deepEqual(clone(box.WebworksAssistantPlan.prepare({kind:'proposal',operat
     let calls=0;
     global.fetch=async(_url,options)=>{
       calls++;
-      const body=JSON.parse(options.body), request=JSON.parse(body.input), schema=body.response_format.schema;
-      assert(schema.properties.operation.enum.includes('batch'));
-      assert(!schema.properties.steps.items.properties.operation.enum.includes('batch'));
-      assert(!schema.properties.steps.items.properties.operation.enum.includes('replace'));
-      assert.equal(schema.properties.steps.items.properties.as.type,'string');
-      assert.equal(schema.properties.steps.items.properties.elements.items.properties.props.required.length,4);
+      const body=JSON.parse(options.body), request=JSON.parse(body.input);
+      assert.deepEqual(body.response_format,{type:'text',mime_type:'application/json'});
+      assert(request.context.capabilities.operations.includes('batch'));
       assert.equal(request.context.capabilities.maxBatchSteps,12);
       const proposal={kind:'proposal',operation:'batch',message:'Preview the requested changes.',steps:calls===1?[edit('$future',{text:'Wrong order'}),steps[0]]:steps};
       if (calls===2) assert.match(request.validation_feedback,/earlier step/);
@@ -151,9 +148,9 @@ assert.deepEqual(clone(box.WebworksAssistantPlan.prepare({kind:'proposal',operat
     assert.equal(reply.operation,'batch');
     assert.deepEqual(plans.prepare(reply,source,scope,'batch-test').draft,draft);
     global.fetch=async(_url,options)=>{
-      const schema=JSON.parse(options.body).response_format.schema;
-      assert.equal(schema.properties.steps.items.properties.elements,undefined,'selected scope cannot advertise insertion');
-      assert(!schema.properties.steps.items.properties.operation.enum.includes('insert'));
+      const body=JSON.parse(options.body), capabilities=JSON.parse(body.input).context.capabilities;
+      assert.deepEqual(body.response_format,{type:'text',mime_type:'application/json'});
+      assert(!capabilities.operations.includes('insert'),'selected scope cannot advertise insertion');
       return {ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify({kind:'proposal',operation:'batch',message:'Edit selected content.',steps:[edit('a',{text:'Login'}),action('move',['a'],{dx:20})]})}]}]})};
     };
     const scopedReply=await service.complete({message:'Rename and move this.',history:[],context:{scope:{...scope,ids:['a']}}});
@@ -162,5 +159,5 @@ assert.deepEqual(clone(box.WebworksAssistantPlan.prepare({kind:'proposal',operat
     global.fetch=originalFetch;
     keys.forEach(key=>saved[key]===undefined?delete process.env[key]:process.env[key]=saved[key]);
   }
-  console.log('AI combined proposals: ordered mixed edits, result references, scope lineage, atomic failures, net no-ops, budgets, parity and provider schema/correction passed');
+  console.log('AI combined proposals: ordered mixed edits, result references, scope lineage, atomic failures, net no-ops, budgets, parity and provider JSON-mode/correction passed');
 })().catch(error=>{console.error(error);process.exitCode=1;});

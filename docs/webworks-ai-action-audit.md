@@ -1,6 +1,6 @@
 # Webworks AI action coverage
 
-Updated 17 November 2026. The gaps recorded in the original audit at `3bd07bb` are now connected through dedicated operations, an isolated draft engine, the provider schema/capability manifest, and the editor's Apply/Undo flow.
+Updated 21 November 2026. The gaps recorded in the original audit at `3bd07bb` are now connected through dedicated operations, an isolated draft engine, JSON-mode provider requests, the capability manifest, and the editor's Apply/Undo flow.
 
 | Action | Current support |
 | --- | --- |
@@ -19,7 +19,7 @@ The model chooses the action and exact targets. Deterministic code calculates th
 
 ## Verification
 
-- `npm run ai:audit`: exercises actual advertised schema/capabilities and disposable action drafts without network calls or `.env`.
+- `npm run ai:audit`: exercises the actual JSON-mode request format and advertised capabilities and disposable action drafts without network calls or `.env`.
 - `npm run test:webworks-assistant-plan`: existing edit/context/delete regressions plus new geometry, hierarchy, copying, reference-remapping, scope/lock, auto-layout and browser/server parity checks.
 - `npm run test:webworks-actions`: additionally exercises all ten actions through actual browser proposals, native preview pixels, Apply, Discard, stale-preview protection and one-step Undo/Redo.
 - Existing native layout/copy/scale/nesting browser checks guard the shared layout extraction and editor behavior.

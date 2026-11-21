@@ -89,6 +89,11 @@
     if (plan.deleteIds?.length) throw Error('Use the delete operation to remove layers.');
     if (plan.operation === 'edit') {
       if (!Array.isArray(plan.updates) || !plan.updates.length || plan.updates.length > 120 || plan.elements?.length) throw Error('The edit plan is incomplete. Ask for another preview.');
+      const ids = new Set();
+      for (const update of plan.updates) {
+        if (!update || typeof update.id !== 'string' || !update.id.trim() || ids.has(update.id)) throw Error('Specify unique existing layer IDs for each edit.');
+        ids.add(update.id); props(update.props);
+      }
     } else if (!Array.isArray(plan.elements) || !plan.elements.length || plan.elements.length > 120 || plan.updates?.length) {
       throw Error('The composition is incomplete. Ask for another preview.');
     }

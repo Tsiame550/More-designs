@@ -64,10 +64,7 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
       const body = JSON.parse(opts.body);
       assert.equal(body.generation_config.max_output_tokens, 2048);
       assert.equal(body.store, false);
-      assert.deepEqual(body.response_format.schema.required,['kind','message','operation']);
-      assert.deepEqual(body.response_format.schema.properties.kind.enum,['reply']);
-      assert.deepEqual(body.response_format.schema.properties.operation.enum,['reply']);
-      assert.equal(body.response_format.schema.additionalProperties,false);
+      assert.deepEqual(body.response_format,{type:'text',mime_type:'application/json'});
       assert.equal(body.generation_config.thinking_level, 'low');
       assert.equal(body.max_completion_tokens, undefined);
       assert.equal(body.model, 'gemini-3.8-flash');
@@ -131,34 +128,13 @@ assert.equal(plans.fingerprint(original), plans.fingerprint(JSON.parse(JSON.stri
     assert.equal((await service.complete(visionInput)).contextUsed.visual,'unavailable');
     delete process.env.WEBWORKS_AI_VISION;
     const validEdit = JSON.stringify({kind:'proposal',message:'Update the selected text.',operation:'edit',updates:[{id:'title',props:{text:'login'}}]});
-    // Keep Google's grammar small; enforce conditional payload rules locally.
+    // Keep the provider format constant; enforce operation rules locally.
     for (const requestScope of [scope, {task:'create',ids:[],replace:false}, {task:'create',ids:[],replace:true}]) {
       global.fetch=async (_url, opts)=>{
-        const schema=JSON.parse(opts.body).response_format.schema;
-        assert.equal(schema.type,'object');
-        assert.equal(schema.additionalProperties,false);
-        assert.deepEqual(schema.properties.operation.enum,['reply',...plans.operationsFor(requestScope)]);
-        assert.deepEqual(schema.required,requestScope.ids.length?['kind','message','operation','updates','deleteIds']:['kind','message','operation','updates','deleteIds','elements']);
-        assert.equal(schema.properties.deleteIds.items.type,'string');
-        assert.equal(schema.properties.updates.items.properties.props.required,undefined,'existing-layer patches must allow text-only edits');
-        if (requestScope.ids.length) {
-          assert.equal(schema.properties.elements,undefined);
-          assert.equal(schema.properties.height,undefined);
-        } else {
-          let layer=schema.properties.elements.items;
-          while (layer) {
-            assert.deepEqual(layer.properties.props.required,['x','y','width','height'],'all new roots and children require geometry');
-            layer=layer.properties.children?.items;
-          }
-        }
-        function checkGrammar(value) {
-          if (!value || typeof value!=='object') return;
-          for (const [key,child] of Object.entries(value)) {
-            assert(!['anyOf','oneOf','allOf','minItems','maxItems'].includes(key),'avoid branching/counting constraints rejected by Google');
-            checkGrammar(child);
-          }
-        }
-        checkGrammar(schema);
+        const body=JSON.parse(opts.body);
+        assert.deepEqual(body.response_format,{type:'text',mime_type:'application/json'});
+        const request=JSON.parse(body.input);
+        assert.deepEqual(request.context.capabilities.operations,plans.operationsFor(requestScope));
         return nativeResponse(JSON.stringify({kind:'reply',message:'Which wording would you prefer?',operation:'reply',updates:[],...(!requestScope.ids.length?{elements:[]}: {})}));
       };
       assert.equal((await service.complete({history:[],message:'Help with wording',context:{scope:requestScope}})).kind,'reply','clarification must remain available for edit requests');

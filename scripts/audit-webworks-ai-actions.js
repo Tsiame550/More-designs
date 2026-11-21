@@ -31,7 +31,7 @@ async function captureContract() {
       global.fetch = async (_url, options) => {
         const body = JSON.parse(options.body);
         contracts[name] = {
-          schema: body.response_format.schema,
+          responseFormat: body.response_format,
           capabilities: JSON.parse(body.input).context.capabilities,
         };
         return { ok: true, json: async () => ({ status: 'completed', steps: [
@@ -50,8 +50,9 @@ async function captureContract() {
 async function main() {
   const before = JSON.stringify(snapshot), contracts = await captureContract();
   const operations = contracts.wholePage.capabilities.operations;
-  assert.deepEqual(contracts.wholePage.schema.properties.operation.enum.filter(name => name !== 'reply'), operations);
-  assert.deepEqual(contracts.selected.schema.properties.operation.enum.filter(name => name !== 'reply'), contracts.selected.capabilities.operations);
+  assert.deepEqual(contracts.wholePage.responseFormat,{type:'text',mime_type:'application/json'});
+  assert.deepEqual(contracts.selected.responseFormat,{type:'text',mime_type:'application/json'});
+  assert(!contracts.selected.capabilities.operations.includes('insert'));
   const cases = {
     move:{ids:['heading'],dx:40}, resize:{ids:['card'],width:600}, scale:{ids:['card'],factor:2},
     align:{ids:['heading','photo'],direction:'left',reference:'selection'}, distribute:{ids:['heading','card','photo'],axis:'h'},
