@@ -42,6 +42,27 @@ const native=value=>({ok:true,json:async()=>({status:'completed',steps:[{type:'m
     searches=[];calls=0;global.fetch=async()=>{calls++;return native({...proposal,elements:[image('art',7)]});};
     await assert.rejects(service.complete({message:'Unavailable image.',context,history:[]}),/No matching automatic image/);assert.equal(calls,2);assert.deepEqual(searches,['art'],'the bounded correction reuses completed lookup results');
 
+    // Reproduce a source-local AbortError (the outer request is still alive).
+    const originalItems=require.cache[mediaPath].exports.items;
+    let sourceUnavailable=true,sourceCalls=[];
+    require.cache[mediaPath].exports.items=async query=>{
+      sourceCalls.push(query.q);if(sourceUnavailable&&query.q==='art')throw new DOMException('This operation was aborted','AbortError');
+      return originalItems(query);
+    };
+    calls=0;global.fetch=async()=>{calls++;return native(proposal);};
+    const retryInput={message:'Use relevant pictures automatically.',context,history:[]};let receipt;
+    await assert.rejects(service.complete(retryInput,undefined,{userId:'owner-a'}),error=>{
+      assert.equal(error.stage,'image-search');assert.equal(error.retryable,true);assert.equal(error.status,503);
+      assert(!error.message.includes('aborted'));receipt=error.imageRecovery;assert(receipt);return true;
+    });assert.equal(calls,1,'an image-source timeout must not regenerate a valid design');
+    sourceUnavailable=false;global.fetch=async()=>{throw Error('Image-only retry must not call the model');};
+    const retried=await service.complete({...retryInput,imageRecovery:receipt},undefined,{userId:'owner-a'});
+    assert.equal(retried.elements[0].props.assetId,'media:photos:art-0');assert.equal(sourceCalls.filter(query=>query==='nature').length,1,'completed parallel searches survive the image retry');
+    for(const bad of [{...retryInput,imageRecovery:{...receipt,proposal:{...receipt.proposal,title:'tampered'}}},{...retryInput,message:'Another request',imageRecovery:receipt}])await assert.rejects(service.complete(bad,undefined,{userId:'owner-a'}),/expired|no longer matches/);
+    await assert.rejects(service.complete({...retryInput,imageRecovery:receipt},undefined,{userId:'owner-b'}),/expired|no longer matches/);
+    const nativeNow=Date.now;try{Date.now=()=>nativeNow()+600001;await assert.rejects(service.complete({...retryInput,imageRecovery:receipt},undefined,{userId:'owner-a'}),/expired/);}finally{Date.now=nativeNow;}
+    require.cache[mediaPath].exports.items=originalItems;
+
     // Existing-image replacement honors selection and keeps its geometry.
     searches=[];global.fetch=async()=>native({kind:'proposal',operation:'edit',message:'Replace the selected image.',updates:[{id:'existing',props:{assetQuery:{source:'photos',query:'nature'}}}]});
     const selected=contexts.build(source,{scope:{...scope,ids:['existing']}});
@@ -62,6 +83,6 @@ const native=value=>({ok:true,json:async()=>({status:'completed',steps:[{type:'m
     await assert.rejects(auto.resolve(auto.inspect(proposal,context).requests,async()=>{controller.abort(reason);return [];},controller.signal),error=>error===reason);
     searches=[];global.fetch=async()=>native({...proposal,elements:['one','two','three','four'].map(query=>image(query))});
     await assert.rejects(service.complete({message:'Too many searches.',context,history:[]}),/search limit/);assert.equal(searches.length,0);
-    console.log('Automatic images: one model call, deduplicated/concurrent searches, signed sources, native IDs, selected replacement, preflight scope/read-only guards, limits, missing results and cancellation passed');
+    console.log('Automatic images: one model call, deduplicated/concurrent searches, signed sources, native IDs, selected replacement, preflight scope/read-only guards, limits, missing results, source-local abort recovery without regeneration, owner/context/expiry guards and cancellation passed');
   } finally {global.fetch=oldFetch;keys.forEach(key=>saved[key]===undefined?delete process.env[key]:process.env[key]=saved[key]);if(oldMedia)require.cache[mediaPath]=oldMedia;else delete require.cache[mediaPath];}
 })().catch(error=>{console.error(error);process.exitCode=1;});

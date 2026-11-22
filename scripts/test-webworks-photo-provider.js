@@ -55,6 +55,20 @@ const catalog=require('../src/lib/mediaLibrary');
     const controller=new AbortController(),stop=Error('Cancel stock photo lookup');let upstream,calls=0;
     global.fetch=async(_url,options)=>{calls++;upstream=options.signal;return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));};
     const pending=catalog.items({...query,q:'cancel provider fixture',signal:controller.signal});assert(upstream);controller.abort(stop);await assert.rejects(pending,error=>error===stop);assert.equal(calls,1,'cancellation never starts a fallback request');
-    console.log('Stock photos: configured Pixabay search, real result IDs/credits, bounded CDN lookup, cache, empty/error fallback, honest blocked/malformed results, no key disclosure and cancellation passed');
+    // Exercise actual source timers, accelerated only for this controlled check.
+    const assetTools=require('../src/lib/webworksAssistantAssets'),nativeTimeout=global.setTimeout;
+    try {
+      const hosts=[];
+      global.setTimeout=(fn,ms,...args)=>nativeTimeout(fn,ms===8000?2:ms,...args);
+      global.fetch=async(url,options)=>{hosts.push(new URL(url).hostname);return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));};
+      await assert.rejects(assetTools.search({name:'search_assets',source:'photos',query:'source deadline fixture'},{assets:[]},undefined),error=>{
+        assert.equal(error.stage,'image-search');assert.equal(error.code,'IMAGE_SEARCH_UNAVAILABLE');assert.equal(error.retryable,true);assert(!error.message.includes('aborted'));return true;
+      });assert.deepEqual(hosts,['pixabay.com','api.openverse.org'],'a timed-out primary still tries the alternate source');
+      hosts.length=0;global.setTimeout=(fn,ms,...args)=>nativeTimeout(fn,ms===18000?2:ms,...args);
+      await assert.rejects(assetTools.search({name:'search_assets',source:'photos',query:'overall image deadline fixture'},{assets:[]},undefined),error=>{
+        assert.equal(error.code,'IMAGE_SEARCH_TIMEOUT');assert.equal(error.stage,'image-search');assert.equal(error.retryable,true);return true;
+      });assert.deepEqual(hosts,['pixabay.com'],'the enclosing image-search deadline cancels all source work');
+    } finally {global.setTimeout=nativeTimeout;}
+    console.log('Stock photos: configured Pixabay search, real result IDs/credits, bounded CDN lookup, cache, empty/error fallback, honest blocked/malformed results, no key disclosure, real source/overall deadline classification and cancellation passed');
   } finally {global.fetch=fetchBefore;dns.promises.lookup=lookup;if(key===undefined)delete process.env.PIXABAY_API_KEY;else process.env.PIXABAY_API_KEY=key;}
 })().catch(error=>{console.error(error);process.exitCode=1;});

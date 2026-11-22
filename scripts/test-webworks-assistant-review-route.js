@@ -13,6 +13,7 @@ async function fakeService(_body,signal) {
   if(mode==='wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}));
   if(mode==='slow')return new Promise(resolve=>nativeTimer(()=>resolve({verdict:'ready'}),35));
   if(mode==='unavailable')throw Object.assign(Error('Provider temporarily unavailable.'),{status:502,providerStatus:503,retryable:true,retryAfterSeconds:2});
+  if(mode==='image-source')throw Object.assign(Error('The image source could not finish the search.'),{status:503,stage:'image-search',retryable:true,imageRecovery:{proof:'sealed-fixture'}});
   if(mode==='error')throw Error('private provider detail');
   return {verdict:'ready'};
 }
@@ -40,6 +41,8 @@ saved.forEach(([path,value])=>value?require.cache[path]=value:delete require.cac
       assert.equal(unavailable.status,502);assert.equal(unavailable.headers.get('retry-after'),'2');
       assert.equal(failure.stage,endpoint==='review'?'review':'generation');assert.equal(failure.retryable,true);assert.equal(failure.retryAfterSeconds,2);
     }
+    mode='image-source';const imageFailure=await post(body,{},undefined,'messages'),imageBody=await imageFailure.json();
+    assert.equal(imageFailure.status,503);assert.equal(imageBody.stage,'image-search');assert.equal(imageBody.retryable,true);assert.deepEqual(imageBody.imageRecovery,{proof:'sealed-fixture'});
     // Scale only deadline timers to milliseconds: a 35-second provider reply
     // must survive the former 20-second cutoff, while retaining a hard limit.
     mode='slow';global.setTimeout=(fn,ms,...args)=>timer(fn,[20000,60000].includes(ms)?ms/1000:ms,...args);

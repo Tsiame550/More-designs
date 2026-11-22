@@ -42,10 +42,17 @@ async function search(tool, context, owner, signal) {
   signal?.throwIfAborted();
   const controller = new AbortController(), cancel = () => controller.abort(signal.reason);
   signal?.addEventListener('abort',cancel,{once:true});
-  const timer = setTimeout(()=>controller.abort(Error('Image search took too long. Try another search or use an upload.')),timing.assetSearch);
+  const timeout=Object.assign(Error('Image search took too long. Retry the images for this draft.'),{status:503,code:'IMAGE_SEARCH_TIMEOUT',stage:'image-search',retryable:true});
+  const timer = setTimeout(()=>controller.abort(timeout),timing.assetSearch);
   let rejectAborted;
   const aborted = new Promise((_,reject)=>{rejectAborted=()=>reject(controller.signal.reason);controller.signal.addEventListener('abort',rejectAborted,{once:true});});
   try {return await Promise.race([lookup(tool,context,owner,controller.signal),aborted]);}
+  catch(error) {
+    signal?.throwIfAborted();
+    if(error===timeout)throw error;
+    if(['AbortError','TimeoutError'].includes(error.name) || error.retryable || [429,502,503,504].includes(error.status) || error instanceof TypeError || ['ECONNRESET','ETIMEDOUT','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code))throw Object.assign(Error('The image source could not finish the search. Retry the images for this draft.'),{status:503,code:'IMAGE_SEARCH_UNAVAILABLE',stage:'image-search',retryable:true});
+    throw error;
+  }
   finally {clearTimeout(timer);signal?.removeEventListener('abort',cancel);controller.signal.removeEventListener('abort',rejectAborted);controller.abort();}
 }
 async function lookup(tool, context, owner, signal) {

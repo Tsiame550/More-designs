@@ -5,6 +5,7 @@ const retryPolicy = require('./webworksAssistantRetry');
 const assetTools = require('./webworksAssistantAssets');
 const jsonReplies = require('./webworksAssistantJson');
 const automaticImages = require('./webworksAssistantAutoImages');
+const imageRecovery = require('./webworksAssistantImageRecovery');
 // An explicit, single-provider connection. No hidden fallbacks or template generation.
 function config() {
   const read = name => String(process.env[name] || '').trim();
@@ -139,10 +140,15 @@ async function complete(input, signal, options = {}) {
     },
   });
   delete context.draftReview;
+  const recovered=input.imageRecovery?imageRecovery.verify(input.imageRecovery,input,options.userId):null;
   let catalog,toolCount=0;
-  try {catalog=assetTools.verify(input.assetCatalog || [],options.userId);} catch(error) {throw Object.assign(publicError(error.message),{code:'ASSET_CATALOG_EXPIRED'});}
+  try {catalog=assetTools.verify(recovered?.assetCatalog || input.assetCatalog || [],options.userId);} catch(error) {throw Object.assign(publicError(error.message),{code:'ASSET_CATALOG_EXPIRED'});}
   const toolResults=[],automaticSearches=new Map();
   context.assetCatalog=[...assetTools.localCatalog(context),...assetTools.metadata(catalog)];
+  if(recovered) {
+    const known=new Map([...assetTools.localCatalog(context),...catalog].map(row=>[row.id,row]));
+    for(const [key,ids] of recovered.searches)if(ids.every(id=>known.has(id)))automaticSearches.set(key,ids.map(id=>known.get(id)));
+  }
   if(input.revisionFeedback!==undefined) {
     const feedback=input.revisionFeedback;
     if(!editable || !feedback || typeof feedback.correction!=='string' || !feedback.correction.trim() || feedback.correction.length>2000 || !feedback.proposal || JSON.stringify(feedback.proposal).length>120000)throw publicError('The draft refinement feedback is incomplete. Your design is unchanged.');
@@ -179,7 +185,7 @@ async function complete(input, signal, options = {}) {
     else payload.messages[payload.messages.length-1]={role:'user',content:encode(data)};
   },signal);
   for (let correction = 0; correction < 2; correction++) {
-    let plan = await read();
+    let plan = recovered ? JSON.parse(JSON.stringify(recovered.proposal)) : await read();
     while (plan?.kind==='tool') {
       if (++toolCount>3) throw publicError('The image search limit was reached. Try a narrower request. Your design is unchanged.');
       let result,searchFailed=false;
@@ -237,6 +243,12 @@ async function complete(input, signal, options = {}) {
         plan=automatic.plan;
       }
       catch (error) {
+        if(error.stage==='image-search' || signal?.aborted) {
+          const reason=signal?.aborted?signal.reason:error;
+          if(reason && typeof reason==='object' && automaticImages.inspect(plan,context).requests.length)reason.imageRecovery=imageRecovery.issue(plan,catalog,automaticSearches,input,options.userId);
+          throw reason;
+        }
+        if(recovered)throw publicError(error.message+' Your design is unchanged.');
         signal?.throwIfAborted();
         scopeIssue = scopeIssue || error.code === 'OUTSIDE_SCOPE';
         if ((correction || repair.used) && error.code === 'OUTSIDE_SCOPE') {

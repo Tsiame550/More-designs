@@ -32,7 +32,7 @@ module.exports=async function({page,errors,setReply,setReview}) {
       return new Promise(resolve=>{release=()=>resolve(native(JSON.stringify(proposal)));});
     };
     setReply(async request=>{
-      try{return await service.complete(request);}catch(error){if(!error.status)throw error;return {httpStatus:error.status,error:error.message,stage:'generation'};}
+      try{return await service.complete(request);}catch(error){if(!error.status)throw error;return {httpStatus:error.status,error:error.message,stage:error.stage || 'generation',retryable:error.retryable,imageRecovery:error.imageRecovery};}
     });
     setReview(request=>service.review(request));
     const before=await snapshot();
@@ -67,6 +67,7 @@ module.exports=async function({page,errors,setReply,setReview}) {
     assert.equal(generation,2);assert.equal(reviews,1);assert.equal(await snapshot(),preserved);assert.equal(await apply.count(),0);
     assert(await panel.getByText('invalid JSON',{exact:false}).count());assert.deepEqual(errors,[]);
     await require('./test-webworks-assistant-composition-browser')({page,errors});
+    await require('./test-webworks-image-recovery-browser')({page,errors});
     console.log('AI full-page browser: real backend parser/format recovery, exact reported request, normalized CSS font weights in review/native layers/export, immutable blank canvas, reviewed preview pixels, one Apply/Undo/Redo and repeated-malformed-output protection passed');
   } finally {global.fetch=fetchBefore;keys.forEach(key=>saved[key]===undefined?delete process.env[key]:process.env[key]=saved[key]);}
 };
