@@ -52,6 +52,16 @@ const catalog=require('../src/lib/mediaLibrary');
     await assert.rejects(catalog.items({...query,q:'empty then blocked fixture'}),/Photo search failed/,'a blocked alternative is a search failure, never evidence of no images');
     global.fetch=async url=>({ok:true,json:async()=>new URL(url).hostname==='pixabay.com'?{hits:[]}:{error:'unexpected response'}});
     await assert.rejects(catalog.items({...query,q:'unreadable alternative fixture'}),/unreadable/,'an unreadable result list is not an empty search');
+    global.fetch=async url=>new URL(url).hostname==='pixabay.com'?{ok:false,status:401}:{ok:false,status:403};
+    await assert.rejects(catalog.items({...query,q:'both denied diagnostic fixture',diagnostics:true}),error=>{
+      assert.equal(error.code,'PHOTO_SOURCES_FAILED');assert.equal(error.retryable,false);
+      assert.deepEqual(error.photoSources.map(row=>[row.provider,row.httpStatus]),[['Pixabay',401],['Openverse',403]]);
+      assert.match(error.message,/HTTP 401/);assert.match(error.message,/HTTP 403/);assert(!JSON.stringify(error).includes('offline-pixabay-key'));return true;
+    });
+    global.fetch=async url=>{if(new URL(url).hostname==='pixabay.com')return {ok:false,status:400};throw Object.assign(TypeError('https://example.org/?key=offline-pixabay-key'),{cause:{code:'ENOTFOUND'}});};
+    await assert.rejects(catalog.items({...query,q:'key and DNS diagnostic fixture'}),error=>{
+      assert.match(error.message,/HTTP 400/);assert.match(error.message,/ENOTFOUND/);assert(!error.message.includes('offline-pixabay-key'));return true;
+    });
     const controller=new AbortController(),stop=Error('Cancel stock photo lookup');let upstream,calls=0;
     global.fetch=async(_url,options)=>{calls++;upstream=options.signal;return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));};
     const pending=catalog.items({...query,q:'cancel provider fixture',signal:controller.signal});assert(upstream);controller.abort(stop);await assert.rejects(pending,error=>error===stop);assert.equal(calls,1,'cancellation never starts a fallback request');

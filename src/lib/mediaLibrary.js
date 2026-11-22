@@ -1,3 +1,4 @@
+const photoDiagnostics=require('./photoSourceDiagnostics');
 /**
  * mediaLibrary.js — More Library catalog.
  *
@@ -613,7 +614,7 @@ async function openverseGet(path, signal) {
     });
     if (!res.ok) {
       const err = new Error('Photo search failed');
-      err.status = 502;
+      err.status = 502;err.providerStatus=res.status;
       throw err;
     }
     return await res.json();
@@ -634,7 +635,7 @@ async function openverseSearch(query, page, limit, signal) {
   const data = await openverseGet(
     '/v1/images/?q=' + encodeURIComponent(query) + '&page=' + page + '&page_size=' + size + '&license_type=commercial', signal
   );
-  if (!Array.isArray(data?.results)) throw Error('Photo search returned an unreadable result list.');
+  if (!Array.isArray(data?.results)) throw Object.assign(Error('Photo search returned an unreadable result list.'),{code:'PHOTO_RESULT_INVALID'});
   const photos = data.results;
   const rows = photos.map(/** Build a result with id, name, credit, meta, width, height. */ function (photo) {
     const id = packOpenverseId(photo && photo.id);
@@ -748,9 +749,9 @@ async function pixabayPhotos(query, page, limit, signal, id) {
     const timer=setTimeout(()=>controller.abort(),8000);
     try {
       const response=await fetch(url.href,{signal:controller.signal,headers:{Accept:'application/json'}});
-      if(!response.ok)throw Object.assign(Error('Photo search could not complete.'),{status:response.status===429?429:502});
+      if(!response.ok)throw Object.assign(Error('Photo search could not complete.'),{status:response.status===429?429:502,providerStatus:response.status});
       data=await response.json();
-      if(!Array.isArray(data?.hits))throw Error('Photo search returned an unreadable result list.');
+      if(!Array.isArray(data?.hits))throw Object.assign(Error('Photo search returned an unreadable result list.'),{code:'PHOTO_RESULT_INVALID'});
       pixabayCache.set(cacheKey,{at:Date.now(),data});
       if(pixabayCache.size>200)pixabayCache.clear();
     } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
@@ -1010,14 +1011,20 @@ async function items(query) {
   if (category === 'photos') {
     if (term) {
       let found;
+      const sources=[];
       if(q.provider==='pixabay' && pixabayKey()) {
-        try {found=await pixabayPhotos(term,page,limit,q.signal);}catch(error){q.signal?.throwIfAborted();}
+        try {found=await pixabayPhotos(term,page,limit,q.signal);sources.push({provider:'Pixabay',state:found.rows.length?'ok':'empty'});}
+        catch(error){q.signal?.throwIfAborted();sources.push(photoDiagnostics.failure('Pixabay',error));}
+      } else sources.push({provider:'Pixabay',state:pixabayKey()?'not-selected':'not-configured'});
+      if(!found || !found.rows.length) {
+        try {found=await openverseSearch(term,page,limit,q.signal);sources.push({provider:'Openverse',state:found.rows.length?'ok':'empty'});}
+        catch(error){q.signal?.throwIfAborted();sources.push(photoDiagnostics.failure('Openverse',error));throw photoDiagnostics.aggregate(sources);}
       }
-      if(!found || !found.rows.length)found=await openverseSearch(term, page, limit, q.signal);
       return {
         category: category,
         page: page,
         hasMore: found.hasMore,
+        ...(q.diagnostics?{photoSources:sources}:{}),
         items: found.rows.map(/** Compute public item. */ function (row) { return publicItem(category, row); }),
       };
     }

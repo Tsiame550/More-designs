@@ -8,9 +8,9 @@ module.exports=async function({page,errors}) {
   const plan={kind:'proposal',operation:'insert',message:'The design includes a relevant photograph.',elements:[{type:'image',props:{label:'Automatic photo',x:100,y:100,width:600,height:400,assetQuery:{source:'photos',query:'learning'},alt:'Students learning',imageFit:'cover'}}]};
   const initial={kind:'proposal',operation:'insert',message:'An initial native heading.',elements:[{type:'text',props:{label:'Heading',text:'Learning together',x:40,y:40,width:600,height:60,fontSize:40}}]};
   const native=value=>({ok:true,json:async()=>({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify(value)}]}]})});
-  let unavailable=true,providers=0,reviews=0,lookups=0,mode='initial',pause=false,releaseLookup;
+  let unavailable=true,providers=0,reviews=0,lookups=0,mode='initial',pause=false,releaseLookup,sourceFailure;
   require.cache[mediaPath]={exports:{items:async()=>{
-    lookups++;if(unavailable)throw new DOMException('This operation was aborted','AbortError');
+    lookups++;if(sourceFailure)throw sourceFailure;if(unavailable)throw new DOMException('This operation was aborted','AbortError');
     if(pause)await new Promise(resolve=>{releaseLookup=resolve;});
     return {items:[{id:'assistant-photo',name:'Classroom photo',src:'/media/file/photos/assistant-photo',width:256,height:160,credit:'Test photographer',meta:{sourceUrl:'https://example.org/photo',license:'cc-by'}}]};
   }}};
@@ -51,10 +51,16 @@ module.exports=async function({page,errors}) {
     await panel.locator('[data-stop]').click();await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);releaseLookup();pause=false;
     assert.equal(await snapshot(),stopBefore);assert.equal(await apply.count(),0);assert.equal(reviews,stopReviews,'Stop prevents late image results from starting review');
 
+    const diagnostic=require('../src/lib/photoSourceDiagnostics');
+    sourceFailure=diagnostic.aggregate([diagnostic.failure('Pixabay',Object.assign(Error('private-test-key'),{providerStatus:401})),diagnostic.failure('Openverse',Object.assign(TypeError('private-test-key'),{cause:{code:'ECONNREFUSED'}}))]);
+    unavailable=true;await start();await retry.waitFor();
+    assert(await panel.getByText('HTTP 401',{exact:false}).count());assert(await panel.getByText('ECONNREFUSED',{exact:false}).count());
+    assert.equal(await panel.getByText('private-test-key',{exact:false}).count(),0);sourceFailure=null;
+
     unavailable=true;await start();await retry.waitFor();
     const staleCounts=[providers,lookups];await page.evaluate(()=>{State.addElement({type:'text',text:'Manual edit',x:20,y:20,width:200,height:40});Canvas.renderAll();});
     const manual=await snapshot();await retry.click();assert.deepEqual([providers,lookups],staleCounts);assert.equal(await snapshot(),manual);assert.equal(await apply.count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Image recovery browser: exact reported request, source-local abort -> retry images without new model call, real photo bytes/credits, reviewed Apply/Undo, preserved refinement budget, Stop and stale guards passed');
+    console.log('Image recovery browser: exact reported request, source-local abort -> retry images without new model call, real photo bytes/credits, reviewed Apply/Undo, preserved refinement budget, secret-safe provider diagnostics, Stop and stale guards passed');
   } finally {if(previous)require.cache[mediaPath]=previous;else delete require.cache[mediaPath];}
 };

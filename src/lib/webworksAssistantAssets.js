@@ -50,6 +50,7 @@ async function search(tool, context, owner, signal) {
   catch(error) {
     signal?.throwIfAborted();
     if(error===timeout)throw error;
+    if(error.photoSources)throw Object.assign(Error(error.message),{status:503,code:'IMAGE_SEARCH_UNAVAILABLE',stage:'image-search',retryable:error.retryable===true,photoSources:error.photoSources});
     if(['AbortError','TimeoutError'].includes(error.name) || error.retryable || [429,502,503,504].includes(error.status) || error instanceof TypeError || ['ECONNRESET','ETIMEDOUT','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code))throw Object.assign(Error('The image source could not finish the search. Retry the images for this draft.'),{status:503,code:'IMAGE_SEARCH_UNAVAILABLE',stage:'image-search',retryable:true});
     throw error;
   }

@@ -11,7 +11,7 @@ function failureResponse(error, stage, controller) {
   if(error.stage==='image-search')stage='image-search';
   const retryable=timedOut || error.retryable===true || ['ECONNRESET','ETIMEDOUT','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code);
   const message=timedOut ? stage==='review'?'The draft review took too long. Your design is unchanged.':'The request took too long. Your design is unchanged.' : error.status ? error.message : stage==='review'?'The draft could not be checked. Your design is unchanged.':'AI is temporarily unavailable. Your design is unchanged.';
-  return {status:timedOut?504:error.status || 502,body:{error:message,stage,retryable,...(error.imageRecovery?{imageRecovery:error.imageRecovery}:{}),...(error.code==='ASSET_CATALOG_EXPIRED'?{code:error.code}:{}),...(Number.isFinite(error.retryAfterSeconds)?{retryAfterSeconds:error.retryAfterSeconds}:{})}};
+  return {status:timedOut?504:error.status || 502,body:{error:message,stage,retryable,...(error.photoSources?{photoSources:error.photoSources}:{}),...(error.imageRecovery?{imageRecovery:error.imageRecovery}:{}),...(error.code==='ASSET_CATALOG_EXPIRED'?{code:error.code}:{}),...(Number.isFinite(error.retryAfterSeconds)?{retryAfterSeconds:error.retryAfterSeconds}:{})}};
 }
 router.get('/status', (_req, res) => {
   const cfg = service.config();
