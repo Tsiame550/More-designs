@@ -17,7 +17,7 @@ const source = {
 const context = task => ({page:{id:source.page,name:'Disposable connection check',width:1440,height:900,breakpoint:'desktop',importedHtml:false},scope:{task,ids:task==='edit'?['button']:[],replace:false},elements:Object.values(source.elements),truncated:false});
 async function check() {
   if (!cfg.token || !cfg.model) throw Error('AI credentials/model are missing from this project’s .env.');
-  console.log('Live provider:', cfg.gemini ? 'Google Gemini Interactions' : cfg.neon ? 'Neon gateway' : 'Configured AI provider');
+  console.log('Live provider:', cfg.gemini ? cfg.geminiApi==='generate-content'?'Google Gemini Generate Content':'Google Gemini Interactions' : cfg.neon ? 'Neon gateway' : 'Configured AI provider');
   console.log('Model:', cfg.model);
   if (process.argv.includes('--assets')) return require('./check-webworks-ai-assets')();
   if (process.argv.includes('--review')) return require('./check-webworks-ai-review')();

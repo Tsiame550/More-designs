@@ -8,6 +8,7 @@ const automaticImages = require('./webworksAssistantAutoImages');
 const imageRecovery = require('./webworksAssistantImageRecovery');
 const workBudgets = require('./webworksAssistantWorkBudget');
 const geminiStream = require('./webworksGeminiStream');
+const geminiContent = require('./webworksGeminiContent');
 // An explicit, single-provider connection. No hidden fallbacks or template generation.
 function config() {
   const read = name => String(process.env[name] || '').trim();
@@ -18,7 +19,7 @@ function config() {
     base: (neon ? read('NEON_AI_GATEWAY_BASE_URL').replace(/\/$/, '') + '/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta' : read('WEBWORKS_AI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/$/, ''),
     token: neon ? read('NEON_AI_GATEWAY_TOKEN') : gemini ? read('GEMINI_API_KEY') : explicit,
     model: gemini ? read('GEMINI_MODEL') || read('GEMINI_AI_MODEL') || 'gemini-3.8-flash' : read('WEBWORKS_AI_MODEL'),
-    neon: !!neon, gemini,
+    neon: !!neon, gemini,geminiApi:read('GEMINI_API') || 'interactions',
     vision: read('WEBWORKS_AI_VISION') ? read('WEBWORKS_AI_VISION') === '1' : gemini,
   };
 }
@@ -80,19 +81,21 @@ function parsePlan(text) {
 }
 async function requestPlan(cfg, payload, signal,onTransport) {
   let data;
+  if(cfg.gemini && !['interactions','generate-content'].includes(cfg.geminiApi))throw publicError('Set GEMINI_API to interactions or generate-content. Your design is unchanged.');
+  const contentApi=cfg.gemini && cfg.geminiApi==='generate-content';
   // Space explicit transient failures within the caller's existing deadline.
   // Never retry validation/auth failures or switch provider/model.
   for (let attempt = 0; attempt < retryPolicy.maxAttempts; attempt++) {
     signal?.throwIfAborted();
     onTransport?.({type:'attempt'});
-    const response = await fetch(cfg.base + (cfg.gemini ? '/interactions' : '/chat/completions'), {
+    const response = await fetch(cfg.base + (cfg.gemini ? contentApi?geminiContent.path(cfg.model,!!payload.stream):'/interactions' : '/chat/completions'), {
       method: 'POST', signal,
-      headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, 'Api-Revision': '2026-05-20', 'Content-Type': 'application/json', Accept:payload.stream?'text/event-stream':'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, ...(!contentApi?{'Api-Revision':'2026-05-20'}:{}), 'Content-Type': 'application/json', Accept:payload.stream?'text/event-stream':'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(contentApi?geminiContent.encode(payload):payload),
     });
     onTransport?.({type:'headers',status:response.status});
     data = response.ok && cfg.gemini && response.headers?.get('content-type')?.toLowerCase().includes('text/event-stream')
-      ? await geminiStream.read(response,signal,characters=>onTransport?.({type:'output',characters}))
+      ? await geminiStream.read(response,signal,characters=>onTransport?.({type:'output',characters}),contentApi?'generate-content':'interactions')
       : await response.json().catch(() => ({}));
     // Aborting while reading a response must retain the deadline/Stop reason,
     // rather than being reclassified as an incomplete provider reply.
@@ -108,6 +111,7 @@ async function requestPlan(cfg, payload, signal,onTransport) {
     if (retry.retryable) failure.retryAfterSeconds=retry.retryAfterSeconds || Math.ceil(retry.delayMs/1000);
     throw failure;
   }
+  if(contentApi && data.status===undefined)data=geminiContent.decode(data);
   let text;
   if (cfg.gemini) {
     if (data.status !== 'completed') {

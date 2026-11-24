@@ -38,6 +38,14 @@ Run `npm run test:webworks-review` for controlled review contracts, route bounda
 
 Temporary provider failures identify whether generation, refinement or draft review failed. If refinement fails temporarily, **Retry draft refinement** retains the original draft and review instructions, retries only refinement, then reviews the result before Preview. A failed generation has no draft to recover. When generation succeeded but review fails temporarily, **Retry draft review** checks the existing draft again without another generation call or duplicate user message. A reported cooldown disables this action until it expires. The draft, allocated IDs, original context, original selection/scope and remaining one-correction budget are retained only in this tab's memory. A new request, conversation, file/session change or reload releases that recovery state; no draft/image bytes are saved to conversation storage. Canvas/selection/scope changes invalidate reuse. Stop still cancels a retry, and Preview/Apply remain unavailable until a review passes. Each manual review attempt consumes the existing review rate limit.
 
+## Probe an unavailable Gemini endpoint
+
+When even `ai:check` receives provider HTTP 503 for a tiny reply, run `npm run ai:probe` on the server machine. It sends two small real JSON requests to the configured model/key: Interactions and stateless Generate Content, in parallel, with a 20-second deadline each and no retries. It prints HTTP status/validated-reply results without raw response content or keys. It changes no configuration, model or project. This probe consumes a small amount of provider quota and is not a full design-quality check.
+
+The default remains `GEMINI_API=interactions`. If Generate Content passes while Interactions fails, `GEMINI_API=generate-content` explicitly selects the alternate Gemini surface. Restart the server and run `npm run ai:check` to validate real replies/design proposals before testing the editor. Generate Content uses the same model/key, JSON-only output budget, canvas images, tool processing, native validation, review, Preview/Apply and cancellation. It uses that surface's model-default reasoning settings rather than passing Interactions-only settings. It never falls back automatically or changes this setting itself. If both probes fail, keep the configuration unchanged and diagnose the reported provider statuses; extending an app deadline cannot repair an unavailable provider.
+
+The optional surface has controlled adapter and browser coverage for vision encoding, streamed output, result review, thought exclusion, native preview pixels and Apply/Undo. These tests do not establish live Gemini availability or relative endpoint speed for a user's key.
+
 ## Connect a model
 
 Live checks require credentials in the environment where they run. Controlled tests in this workspace do not establish live-model quality or connectivity.

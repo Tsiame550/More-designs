@@ -1,7 +1,7 @@
 'use strict';
 const replies=require('./webworksAssistantJson');
 // May-2026 Interactions SSE protocol: thought steps are never collected or shown.
-async function read(response,signal,onOutput) {
+async function read(response,signal,onOutput,mode='interactions') {
   signal?.throwIfAborted();
   const reader=response.body?.getReader();
   if(!reader)throw replies.failure('INCOMPLETE_REPLY','Gemini did not provide a readable design stream.');
@@ -15,6 +15,18 @@ async function read(response,signal,onOutput) {
     if(!data || data==='[DONE]')return;
     let value;try{value=JSON.parse(data);}catch(_){throw incomplete();}
     if(!value || typeof value!=='object')throw incomplete();
+    if(mode==='generate-content') {
+      if(value.error)throw incomplete();
+      const candidate=value.candidates?.[0];if(!candidate)return;
+      const text=(candidate.content?.parts || []).filter(part=>!part.thought&&typeof part.text==='string').map(part=>part.text).join('');
+      if(text) {
+        if(completed)throw incomplete();
+        if(!steps.has(0))steps.set(0,{type:'model_output',text:'',stopped:false});
+        characters+=text.length;if(characters>120000)throw incomplete();steps.get(0).text+=text;onOutput?.(text.length);
+      }
+      if(candidate.finishReason&&candidate.finishReason!=='FINISH_REASON_UNSPECIFIED'){completed=true;status=candidate.finishReason==='STOP'?'completed':'incomplete';if(steps.has(0))steps.get(0).stopped=true;}
+      return;
+    }
     const index=value.index;
     if(value.event_type==='step.start' && Number.isInteger(index) && index>=0 && index<128) {
       if(steps.has(index))throw incomplete();
