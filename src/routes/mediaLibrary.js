@@ -49,9 +49,11 @@ router.get('/items', /** Handle GET /items requests. Writes the HTTP response. *
 router.get('/file/:category/:id', /** Handle GET /file/:category/:id requests. Writes the HTTP response. */ async function (req, res) {
   const ip = req.ip || req.socket.remoteAddress || 'local';
   if (limited(ip)) return res.status(429).json({ error: 'Too many library requests' });
+  const controller=new AbortController(),cancel=()=>{if(!res.writableEnded)controller.abort();};
+  res.on('close',cancel);
   try {
     const file = await catalog.load(req.params.category, req.params.id, {
-      poster: req.query.poster === '1',
+      poster: req.query.poster === '1',signal:controller.signal,
     });
     res.set('Cache-Control', 'public, max-age=86400');
     res.set('X-Content-Type-Options', 'nosniff');
@@ -61,8 +63,8 @@ router.get('/file/:category/:id', /** Handle GET /file/:category/:id requests. W
     res.type(file.mime);
     res.send(file.body);
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message || 'Library file failed' });
-  }
+    if(!res.destroyed)res.status(err.status || 500).json({ error: err.message || 'Library file failed' });
+  } finally {res.off('close',cancel);}
 });
 
 module.exports = router;

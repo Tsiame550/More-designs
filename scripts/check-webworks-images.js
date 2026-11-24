@@ -19,11 +19,11 @@ async function checkImages(options={}) {
   if(!found.items?.length){log('No photos matched this query. Sources responded; try another subject.');return 2;}
   log('SEARCH OK: '+found.items.length+' photo result(s). Checking actual image bytes…');
   try {
-    const file=await runStage('IMAGE DOWNLOAD',12000,()=>catalog.load('photos',found.items[0].id),log);
+    const file=await runStage('IMAGE DOWNLOAD',12000,signal=>catalog.load('photos',found.items[0].id,{signal}),log);
     if(!file.body?.length || !/^image\//.test(file.mime))throw Object.assign(Error('Invalid image response'),{code:'PHOTO_RESULT_INVALID'});
-    log('DOWNLOAD OK: '+file.body.length+' bytes ('+file.mime+').');
+    log('DOWNLOAD OK: '+file.body.length+' bytes ('+file.mime+')'+(file.downloadSource?' via '+file.downloadSource:'')+'.');
     log('PASS: live photo lookup and image download. No Gemini request or project change was made.');return 0;
-  } catch(error) {log(diagnostics.describe(diagnostics.failure('Image download',error)));log('FAIL: search returned results, but image bytes could not be loaded from this machine.');return 1;}
+  } catch(error) {for(const attempt of error.imageAttempts || [diagnostics.failure('Image download',error)])log(diagnostics.describe(attempt));log('FAIL: search returned results, but image bytes could not be loaded from this machine.');return 1;}
 }
 module.exports=checkImages;
 if(require.main===module) {

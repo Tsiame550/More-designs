@@ -1,4 +1,3 @@
-const photoDiagnostics=require('./photoSourceDiagnostics');
 /**
  * mediaLibrary.js — More Library catalog.
  *
@@ -12,6 +11,8 @@ const photoDiagnostics=require('./photoSourceDiagnostics');
  */
 
 'use strict';
+const photoDiagnostics=require('./photoSourceDiagnostics');
+const imageDownload=require('./mediaImageDownload');
 
 const dns = require('dns');
 
@@ -625,6 +626,7 @@ async function openverseGet(path, signal) {
 }
 
 const openverseSearchCache = new Map();
+const openverseImagesById = new Map();
 
 /** Compute openverse search. Returns packed. */
 async function openverseSearch(query, page, limit, signal) {
@@ -640,6 +642,8 @@ async function openverseSearch(query, page, limit, signal) {
   const rows = photos.map(/** Build a result with id, name, credit, meta, width, height. */ function (photo) {
     const id = packOpenverseId(photo && photo.id);
     if (!id) return null;
+    openverseImagesById.set(id,{original:typeof photo.url==='string'?photo.url:'',thumbnail:typeof photo.thumbnail==='string'?photo.thumbnail:'',at:Date.now()});
+    while(openverseImagesById.size>1000)openverseImagesById.delete(openverseImagesById.keys().next().value);
     return {
       id: id,
       name: subjectLabel(photo.title, query),
@@ -657,19 +661,20 @@ async function openverseSearch(query, page, limit, signal) {
 }
 
 /** Compute openverse image url. */
-async function openverseImageUrl(id) {
+async function openverseImageUrl(id,signal) {
   const uuid = openverseUuid(id);
   if (!uuid) {
     const err = new Error('Library file was not found');
     err.status = 404;
     throw err;
   }
-  const data = await openverseGet('/v1/images/' + uuid + '/');
+  const cached=openverseImagesById.get(id);
+  const data=cached && Date.now()-cached.at<10*60*1000 && cached.original?{url:cached.original}:await openverseGet('/v1/images/' + uuid + '/',signal);
   const original = data && data.url;
   let host = '';
   try { host = original ? new URL(original).hostname : ''; } catch (_) { host = ''; }
   if (original && new URL(original).protocol === 'https:' && !blockedImageHost(host)) return original;
-  return 'https://api.openverse.org/v1/images/' + uuid + '/thumb/';
+  return '';
 }
 
 /** Compute avatar slug. Returns the result of String.toLowerCase.replace.replace.slice. */
@@ -765,11 +770,11 @@ async function pixabayPhotos(query, page, limit, signal, id) {
   return {rows,hasMore:page*Math.max(3,limit)<Math.min(Number(data.totalHits) || 0,500)};
 }
 
-async function pixabayPhotoUrl(id) {
+async function pixabayPhotoUrl(id,signal) {
   const cached=pixabayPhotosById.get(id);
   if(cached && Date.now()-cached.at<PIXABAY_CACHE_MS)return cached.src;
   pixabayPhotosById.delete(id);
-  await pixabayPhotos('',1,1,undefined,id.slice(4));
+  await pixabayPhotos('',1,1,signal,id.slice(4));
   const found=pixabayPhotosById.get(id);
   if(!found)throw Object.assign(Error('Photo was not found.'),{status:404});
   return found.src;
@@ -1137,46 +1142,6 @@ async function assertPublicHost(hostname) {
   }
 }
 
-/** Fetch public image. Returns res. Performs a network request. */
-async function fetchPublicImage(url) {
-  let current = url;
-  for (let hop = 0; hop < 4; hop++) {
-    const parsed = new URL(current);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-      const err = new Error('Library host is not allowed');
-      err.status = 502;
-      throw err;
-    }
-    await assertPublicHost(parsed.hostname);
-    const ctrl = new AbortController();
-    const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 8000);
-    let res;
-    try {
-      res = await fetch(current, {
-        redirect: 'manual',
-        signal: ctrl.signal,
-        headers: { 'User-Agent': 'MoreLibrary/1.0', Accept: 'image/*,*/*' },
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-    if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get('location');
-      if (!loc) {
-        const err = new Error('Library file could not be fetched');
-        err.status = 502;
-        throw err;
-      }
-      current = new URL(loc, current).href;
-      continue;
-    }
-    return res;
-  }
-  const err = new Error('Library file could not be fetched');
-  err.status = 502;
-  throw err;
-}
-
 /** Fetch allowed. Returns res. Performs a network request. */
 async function fetchAllowed(url, timeoutMs) {
   let current = url;
@@ -1280,45 +1245,28 @@ async function load(category, id, opts) {
 
   const safeId = assertId(id);
   const searched = category === 'photos' && isOpenverseId(safeId);
-  const url = category==='photos' && /^pxp-\d{1,12}$/.test(safeId) ? await pixabayPhotoUrl(safeId) : searched ? await openverseImageUrl(safeId) : remoteUrl(category, id);
+  if(searched) {
+    const cached=openverseImagesById.get(safeId),thumbnail=cached && Date.now()-cached.at<10*60*1000 && cached.thumbnail || 'https://api.openverse.org/v1/images/'+openverseUuid(safeId)+'/thumb/';
+    return imageDownload.download([
+      {source:'Openverse thumbnail',url:thumbnail},
+      {source:'Original photo',url:signal=>openverseImageUrl(safeId,signal)},
+    ],{validateHost:assertPublicHost,signal:opts?.signal});
+  }
+  if(category==='photos' && /^pxp-\d{1,12}$/.test(safeId))return imageDownload.download([{source:'Pixabay image',url:signal=>pixabayPhotoUrl(safeId,signal)}],{signal:opts?.signal,validateHost:async host=>{
+    if(!ALLOWED_HOSTS.has(host))throw Object.assign(Error('Image host is not allowed'),{status:400});await assertPublicHost(host);
+  }});
+  const url = remoteUrl(category,id);
   if (!url) {
     const err = new Error('Unknown library item');
     err.status = 404;
     throw err;
   }
   const start = new URL(url);
-  if (searched) {
-    if (start.protocol !== 'https:' || isPrivateAddress(start.hostname)) {
-      const err = new Error('Library host is not allowed');
-      err.status = 400;
-      throw err;
-    }
-  } else if (!ALLOWED_HOSTS.has(start.hostname)) {
-    const err = new Error('Library host is not allowed');
-    err.status = 400;
-    throw err;
-  }
+  if (!ALLOWED_HOSTS.has(start.hostname))throw Object.assign(Error('Library host is not allowed'),{status:400});
 
   let res;
-  try {
-    res = searched ? await fetchPublicImage(url) : await fetchAllowed(url);
-  } catch (err) {
-    if (searched) {
-      try {
-        res = await fetchAllowed('https://api.openverse.org/v1/images/' + openverseUuid(safeId) + '/thumb/');
-      } catch (thumbErr) {
-        if (thumbErr.status) throw thumbErr;
-        const wrapped = new Error('Library file could not be fetched');
-        wrapped.status = 502;
-        throw wrapped;
-      }
-    } else if (err.status) throw err;
-    else {
-      const wrapped = new Error('Library file could not be fetched');
-      wrapped.status = 502;
-      throw wrapped;
-    }
-  }
+  try {res=await fetchAllowed(url);}
+  catch(error){if(error.status)throw error;throw Object.assign(Error('Library file could not be fetched'),{status:502});}
   if (!res.ok) {
     const err = new Error('Library file was not found');
     err.status = res.status === 404 ? 404 : 502;
