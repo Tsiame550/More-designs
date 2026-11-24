@@ -7,7 +7,7 @@ const timing=require('../js/webworks-assistant-timing');
 
 (async()=>{
   assert.equal(timing.review,60000);
-  assert.equal(timing.imageWork,timing.assetSearch*3);assert(timing.request>=timing.generation+timing.imageWork);
+  assert.equal(timing.imageWork,timing.assetSearch*3);assert(timing.request>=timing.activeGeneration+timing.imageWork);
   assert(timing.total>=timing.request*2+timing.review*2+timing.capture*3+timing.assets*2,'full transaction budget covers all bounded stages');
   const logs=[];
   assert.equal(await runStage('READY',100,async()=>42,line=>logs.push(line)),42);

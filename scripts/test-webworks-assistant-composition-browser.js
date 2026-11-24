@@ -47,9 +47,12 @@ module.exports=async function({page,errors}) {
     assert.match(body.system_instruction,/not a requirement to fit a whole website in one screen/);
     assert.match(body.system_instruction,/do not force a universal palette/);
     assert(assets.every(id=>data.context.assetCatalog.some(row=>row.id==='local:'+id)));
+    assert.equal(body.stream,true);
     if(generations===1)return native(empty);
     assert(data.context.draftReview.correction.includes('uploaded artwork'));assert.deepEqual(data.context.draftReview.proposal.elements,empty.elements);
-    assert.equal(data.context.page.height,900,'refinement starts from original document');return native(finished);
+    assert.equal(data.context.page.height,900,'refinement starts from original document');
+    const text=JSON.stringify(finished),events=[{event_type:'step.start',index:0,step:{type:'model_output'}},{event_type:'step.delta',index:0,delta:{type:'text',text:text.slice(0,500)}},{event_type:'step.delta',index:0,delta:{type:'text',text:text.slice(500)}},{event_type:'step.stop',index:0},{event_type:'interaction.completed',interaction:{status:'completed'}}];
+    return new Response(events.map(event=>'data: '+JSON.stringify(event)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
   };
   await panel.locator('#wa-prompt').fill('- Expressive artist portfolio');await panel.locator('[data-send]').click();
   await page.waitForFunction(()=>!document.querySelector('#wa-prompt').disabled);
@@ -74,5 +77,5 @@ module.exports=async function({page,errors}) {
   });assert(editable,'generated frame contents remain native and selectable for editing');
   await page.locator('#btn-undo').click();const undone=JSON.parse(await snapshot());delete undone.history;delete before.history;assert.deepEqual(undone,before);
   assert.deepEqual(errors,[]);
-  console.log('AI composition browser: empty-gallery feedback -> separate original-based refinement -> second review, automatic uploaded-image lookup and actual artwork pixels, 1800px document, editable typography, Apply and Undo passed (controlled provider)');
+  console.log('AI composition browser: empty-gallery feedback -> separate original-based refinement -> second review, streamed Gemini refinement, automatic uploaded-image lookup and actual artwork pixels, 1800px document, editable typography, Apply and Undo passed (controlled provider)');
 };

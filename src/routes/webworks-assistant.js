@@ -11,7 +11,7 @@ function failureResponse(error, stage, controller,workTrace) {
   if(error.stage==='image-search')stage='image-search';
   const retryable=timedOut || error.retryable===true || ['ECONNRESET','ETIMEDOUT','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT'].includes(error.cause?.code);
   const message=timedOut ? stage==='review'?'The draft review took too long. Your design is unchanged.':'The request exceeded its combined model and image-search deadline. Your design is unchanged.' : error.status ? error.message : stage==='review'?'The draft could not be checked. Your design is unchanged.':'AI is temporarily unavailable. Your design is unchanged.';
-  return {status:timedOut?504:error.status || 502,body:{error:message,stage,retryable,...(workTrace?{workTrace}:{}),...(error.photoSources?{photoSources:error.photoSources}:{}),...(error.imageRecovery?{imageRecovery:error.imageRecovery}:{}),...(['ASSET_CATALOG_EXPIRED','AI_STAGE_TIMEOUT','IMAGE_DRAFT_EXPIRED'].includes(error.code)?{code:error.code}:{}),...(Number.isFinite(error.retryAfterSeconds)?{retryAfterSeconds:error.retryAfterSeconds}:{})}};
+  return {status:timedOut?504:error.status || 502,body:{error:message,stage,retryable,...(workTrace?{workTrace}:{}),...(error.photoSources?{photoSources:error.photoSources}:{}),...(error.imageRecovery?{imageRecovery:error.imageRecovery}:{}),...(['ASSET_CATALOG_EXPIRED','AI_STAGE_TIMEOUT','AI_MODEL_IDLE_TIMEOUT','IMAGE_DRAFT_EXPIRED'].includes(error.code)?{code:error.code}:{}),...(Number.isFinite(error.retryAfterSeconds)?{retryAfterSeconds:error.retryAfterSeconds}:{})}};
 }
 router.get('/status', (_req, res) => {
   const cfg = service.config();

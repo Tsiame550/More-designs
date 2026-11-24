@@ -7,6 +7,7 @@ const jsonReplies = require('./webworksAssistantJson');
 const automaticImages = require('./webworksAssistantAutoImages');
 const imageRecovery = require('./webworksAssistantImageRecovery');
 const workBudgets = require('./webworksAssistantWorkBudget');
+const geminiStream = require('./webworksGeminiStream');
 // An explicit, single-provider connection. No hidden fallbacks or template generation.
 function config() {
   const read = name => String(process.env[name] || '').trim();
@@ -77,19 +78,22 @@ function parsePlan(text) {
   try { return jsonReplies.parseReply(text); }
   catch (_) { throw jsonReplies.failure('INVALID_JSON','The AI returned invalid JSON. Please try again; no design changes were made.',text); }
 }
-async function requestPlan(cfg, payload, signal,onAttempt) {
+async function requestPlan(cfg, payload, signal,onTransport) {
   let data;
   // Space explicit transient failures within the caller's existing deadline.
   // Never retry validation/auth failures or switch provider/model.
   for (let attempt = 0; attempt < retryPolicy.maxAttempts; attempt++) {
     signal?.throwIfAborted();
-    onAttempt?.();
+    onTransport?.({type:'attempt'});
     const response = await fetch(cfg.base + (cfg.gemini ? '/interactions' : '/chat/completions'), {
       method: 'POST', signal,
-      headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, 'Api-Revision': '2026-05-20', 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
+      headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, 'Api-Revision': '2026-05-20', 'Content-Type': 'application/json', Accept:payload.stream?'text/event-stream':'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    data = await response.json().catch(() => ({}));
+    onTransport?.({type:'headers',status:response.status});
+    data = response.ok && cfg.gemini && response.headers?.get('content-type')?.toLowerCase().includes('text/event-stream')
+      ? await geminiStream.read(response,signal,characters=>onTransport?.({type:'output',characters}))
+      : await response.json().catch(() => ({}));
     // Aborting while reading a response must retain the deadline/Stop reason,
     // rather than being reclassified as an incomplete provider reply.
     signal?.throwIfAborted();
@@ -169,7 +173,7 @@ async function complete(input, signal, options = {}) {
     model: cfg.model.replace(/^models\//, ''),
     system_instruction: instructions,
     input: encode({ history: input.history, request: input.message, context }),
-    store: false,
+    store: false,stream:true,
     // JSON mode avoids compiling the editor's nested operation grammar at Google.
     // The shared local validator remains authoritative for every proposal.
     response_format: { type: 'text', mime_type: 'application/json' },
@@ -182,7 +186,7 @@ async function complete(input, signal, options = {}) {
   let scopeIssue = false,correcting=false;
   const budget=workBudgets.create(signal,{onProgress:options.onProgress});
   const repair={used:false};
-  const read=()=>jsonReplies.request(()=>budget.run(correcting?'design-correction':repair.used?'format-repair':input.revisionFeedback?'refinement':toolResults.length?'tool-followup':'design-generation',stepSignal=>requestPlan(cfg,payload,stepSignal,budget.attempt)),'conversation',repair,feedback=>{
+  const read=()=>jsonReplies.request(()=>budget.run(correcting?'design-correction':repair.used?'format-repair':input.revisionFeedback?'refinement':toolResults.length?'tool-followup':'design-generation',stepSignal=>requestPlan(cfg,payload,stepSignal,budget.transport)),'conversation',repair,feedback=>{
     const data={history:input.history,request:input.message,context,tool_results:toolResults,response_format_feedback:feedback};
     if(cfg.gemini)payload.input=encode(data);
     else payload.messages[payload.messages.length-1]={role:'user',content:encode(data)};
