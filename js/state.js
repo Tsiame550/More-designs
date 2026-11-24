@@ -150,7 +150,7 @@ const State = (/** Initialize the state module in its private scope. */ function
   const CONTROL_KEYS = [
     'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
     'buttonStates', 'fieldStates', 'fieldLabel', 'showFieldLabel', 'helperText',
-    'nativeValidation', 'formAction', 'formMethod', 'formSubmitMode', 'formSuccessMessage', 'formErrorMessage',
+    'nativeValidation', 'formDestination', 'formAction', 'formMethod', 'formSubmitMode', 'formSuccessMessage', 'formErrorMessage',
     'defaultValue', 'readOnly', 'disabled', 'minLength', 'maxLength', 'pattern', 'variableName', 'field',
     'checked', 'accentColor', 'rows', 'options', 'formRef', 'formName', 'autocomplete',
     'gridColumnSpan', 'slots', 'slotValues', 'variants', '_activeVariant',

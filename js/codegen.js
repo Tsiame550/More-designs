@@ -122,7 +122,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       const href=target?'#'+encodeURIComponent(target.type==='form-container'?(target.formName||'form-'+target.id):'more-'+target.id):link.anchor?(link.anchor.startsWith('#')?link.anchor:'#'+link.anchor):null;
       return href?{href,scroll:true,smooth:link.scrollBehavior!=='instant'&&link.scrollBehavior!=='auto'}:null;
     }
-    if(!links.length&&el.link){const href=safeLinkHref(el.link);return href?{href,blank:false}:null;}
+    if(!links.length&&el.link){const href=safeLinkHref(el.link);return href?(href.startsWith('#')?{href,scroll:true,smooth:false}:{href,blank:false}):null;}
     return null;
   }
   /** Compute link attrs. Returns the value selected by the condition. */

@@ -649,6 +649,33 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
   // Wire proto links inside preview / open-in-tab documents.
   // moreFormRuntime lives on the editor window, not in the iframe, so it must
   // not gate this script — that skip left every interaction unwired.
+  // Project forms use a narrow relay because the preview intentionally has an opaque origin.
+  function _projectFormClient(){
+    if(parent===window)return;
+    window.moreProjectFormSubmit=function(formName,body){
+      return new Promise(function(resolve,reject){
+        const requestId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+        const timer=setTimeout(function(){window.removeEventListener('message',receive);reject(new Error('Submission timed out'));},14000);
+        function receive(event){if(event.source!==parent||event.data?.type!=='lcr:form-result'||event.data.requestId!==requestId)return;clearTimeout(timer);window.removeEventListener('message',receive);resolve({ok:event.data.ok===true});}
+        window.addEventListener('message',receive);
+        parent.postMessage({type:'lcr:project-form',requestId,formName,body},'*');
+      });
+    };
+  }
+  let _projectSubmitBusy=false;
+  async function _submitProjectForm(source,message){
+    const reply=ok=>source.postMessage({type:'lcr:form-result',requestId:message.requestId,ok},'*');
+    if(typeof message.requestId!=='string'||message.requestId.length>80||typeof message.body!=='string'||message.body.length>50000){reply(false);return;}
+    const elements=State.peekElements(),fields=Object.values(elements);
+    const form=fields.find(n=>n.type==='form-container'&&n.formDestination==='project'&&!n.formAction&&n.formName===message.formName);
+    const connection=typeof Forms!=='undefined'&&Forms.projectConnection?.();
+    if(!form||!connection||new URLSearchParams(message.body).get('_more_form')!==form.formName||_projectSubmitBusy){reply(false);return;}
+    _projectSubmitBusy=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+    try{const response=await fetch(connection.url,{method:'POST',body:new URLSearchParams(message.body),credentials:'omit',headers:{Accept:'application/json'},signal:controller.signal});reply(response.ok);}
+    catch(_){reply(false);}
+    finally{clearTimeout(timer);_projectSubmitBusy=false;}
+  }
+
   /** Build interaction js. Returns the transformed text. */
   function _buildInteractionJs() {
     if (typeof State === 'undefined') return '';
@@ -657,6 +684,7 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
     var parts = [];
 
     if (typeof Forms !== 'undefined' && Forms.pageHasForms(elements) && Forms.buildPageInitScript) {
+      parts.push('('+_projectFormClient.toString()+')();');
       parts.push(Forms.buildPageInitScript(links, elements));
     }
     if (links.length) parts.push(_interactionRuntime(_interactionPayload(links, elements)));
@@ -866,6 +894,7 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
       if (!_iframe || e.source !== _iframe.contentWindow) return;
       if (!e.data || typeof e.data !== 'object') return;
       var d = e.data;
+      if(d.type==='lcr:project-form'){_submitProjectForm(e.source,d);return;}
       if (d.type === 'lcr:resize')     { _updateBpBadge(d.width); return; }
       if (d.type === 'lcr:open-url') {
         const url = typeof CodeGen !== 'undefined' && CodeGen.safeLinkHref ? CodeGen.safeLinkHref(d.url) : null;

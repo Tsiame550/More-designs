@@ -2,7 +2,7 @@
 const fs=require('fs');
 const path=require('path');
 const library=require('../../js/native-library');
-const COLLECTION='native-collection-2026-11';
+const COLLECTION='native-collection-2026-11-interactions';
 function templates(){
   return library.packs.map(pack=>{
     const draft=library.build(pack.id),elements={};

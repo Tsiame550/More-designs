@@ -47,6 +47,7 @@
     "test:auth-boot": "node scripts/test-auth-boot-browser.js",
     "test:landing-browser": "node scripts/test-landing-browser.js",
     "test:marketing": "node scripts/test-marketing-pages.js",
+    "test:native-interactions": "node scripts/run-native-template-interactions-browser.js",
     "test:native-catalog": "node scripts/test-native-template-catalog.js",
     "test:native-library": "node scripts/run-native-library-browser.js",
     "test:template-nav": "node scripts/test-template-nav.js",

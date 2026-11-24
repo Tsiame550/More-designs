@@ -6,6 +6,7 @@ const http = require('node:http');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
 const formSubmissions=[];
+const nativeResponses=[];
 const assistantRequests=[];
 const assistantReviewRequests=[];
 let assistantActionReply;
@@ -48,6 +49,8 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     if(request.message==='slow'){setTimeout(()=>res.end(JSON.stringify(reply)),2000);return;}
     res.end(JSON.stringify(reply));return;
   }
+  if(process.env.WEBWORKS_NATIVE_INTERACTIONS_ONLY && url.pathname==='/forms/native-interaction-test/submit'){let body='';for await(const chunk of req)body+=chunk;formSubmissions.push(body);if(formStatus<300)nativeResponses.push({created_at:'2026-11-24',payload:Object.fromEntries(new URLSearchParams(body))});res.setHeader('Content-Type','application/json');res.statusCode=formStatus;res.end(JSON.stringify({ok:formStatus<300}));return;}
+  if(process.env.WEBWORKS_NATIVE_INTERACTIONS_ONLY && url.pathname==='/files/native-interaction-test/form-responses'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({responses:nativeResponses}));return;}
   if(url.pathname==='/form-submit-test'){let body='';for await(const chunk of req)body+=chunk;formSubmissions.push(body);res.statusCode=formStatus;res.end('{}');return;}
   if(url.pathname==='/media/items'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{name:'Library subject',src:'/scripts/fixtures/studio-subject-astronaut.png',meta:{license:'cc0',creator:'Test artist'}}]}));return;}
   if(process.env.WEBWORKS_NATIVE_LIBRARY_ONLY && url.pathname==='/templates') {res.setHeader('Content-Type','application/json');res.end(JSON.stringify({templates:require('../src/lib/nativeTemplateCatalog').templates().map(({code,...t})=>({...t,format:'native',featured:true}))}));return;}
@@ -78,6 +81,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(await page.locator('[data-rail-tab=ai], #btn-ai-enhance, #ai-assistant-panel').count(), 0, 'retired AI controls are absent');
     assert.equal(await page.evaluate(() => typeof globalThis.AI), 'undefined', 'retired AI module is not loaded');
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_NATIVE_INTERACTIONS_ONLY) {await require('./test-native-template-interactions-browser')(page,errors,{formSubmissions,setStatus:status=>formStatus=status});return;}
     if (process.env.WEBWORKS_NATIVE_LIBRARY_ONLY) { await require('./test-native-library-browser')(page, errors); return; }
     if (process.env.WEBWORKS_STYLE_PANEL_ONLY) {
       await page.locator('[data-inspector-group=style]').click();

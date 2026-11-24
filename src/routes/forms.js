@@ -75,7 +75,7 @@ publicRouter.post('/:fileId/submit', /** Handle POST /:fileId/submit requests. P
   }
 
   const limited = await rateLimitStore.consume(`form:${fileId}:${ip}`, 12, 60 * 60 * 1000);
-  if (!limited.allowed) {
+  if (!limited.ok) {
     return res.status(429).json({ error: 'Too many submissions. Try again later.' });
   }
 
@@ -91,6 +91,9 @@ publicRouter.post('/:fileId/submit', /** Handle POST /:fileId/submit requests. P
   delete answers._gotcha;
   delete answers.website;
   delete answers.url_confirm;
+
+  const nativeError=require('../lib/nativeFormSubmission').validate(data,answers);
+  if(nativeError)return res.status(400).json({error:nativeError});
 
   // Validate required
   for (let i = 0; i < fields.length; i++) {

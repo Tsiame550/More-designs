@@ -67,6 +67,9 @@ module.exports=async function(page,errors){
     assert.deepEqual(overflow,[]);
     await page.evaluate(()=>{State.undo();CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});});
   }
+  const footer=await page.evaluate(async()=>{const nodes=await NativeLibrary.insert('orbit','footer');const form=nodes.find(n=>n.type==='form-container');const saved=State.captureDocument();return {form:State.getElement(form.id),refs:nodes.filter(n=>n.formRef).map(n=>n.formRef),saved:saved.elements[form.id]};});
+  assert.equal(footer.form.formDestination,'project');assert.equal(footer.saved.formDestination,'project');assert(footer.refs.every(ref=>ref===footer.form.formName),'Reusable form controls retain their unique owner');
+  await page.evaluate(()=>State.undo());
   await page.evaluate(()=>{moreSwitchRailTab('components');Components.renderComponentsSidebar();});
   assert.equal(await page.locator('#panel-components [data-native-pack]').count(),3,'sections available from Components');
   assert.deepEqual(errors,[]);

@@ -161,12 +161,35 @@
     try { return ['http:', 'https:'].includes(new URL(value, 'https://more.invalid/').protocol) ? value.trim() : ''; } catch (_) { return ''; }
   }
 
+  function projectConnection(){
+    const fileId=(typeof ApiBridge!=='undefined'&&ApiBridge.fileId)||'';
+    if(!fileId)return null;
+    try{const base=new URL(String(global._more_API_BASE||location.origin),location.origin).href.replace(/\/$/,'');return {fileId,base,url:base+'/forms/'+encodeURIComponent(fileId)+'/submit'};}catch(_){return null;}
+  }
+
+  async function viewProjectResponses(){
+    const connection=projectConnection();if(!connection)return;
+    document.getElementById('more-form-responses')?.remove();
+    const dialog=document.createElement('dialog');dialog.id='more-form-responses';dialog.style.cssText='max-width:800px;width:85vw;border:1px solid #ddd;border-radius:12px;padding:24px;background:#fff;color:#17233e';
+    dialog.innerHTML='<h2>Project responses</h2><button type="button">Close</button><div role="status">Loading responses…</div>';
+    dialog.querySelector('button').onclick=()=>dialog.close();dialog.addEventListener('close',()=>dialog.remove());document.body.appendChild(dialog);dialog.showModal();
+    try{
+      const token=localStorage.getItem('more_api_token')||'';
+      const response=await fetch(connection.base+'/files/'+encodeURIComponent(connection.fileId)+'/form-responses',{headers:{Authorization:'Bearer '+token}});
+      const result=await response.json();if(!response.ok)throw Error(result.error||'Could not load responses.');
+      const area=dialog.querySelector('[role=status]');area.textContent='';
+      if(!result.responses?.length){area.textContent='No responses yet.';return;}
+      for(const row of result.responses){const article=document.createElement('article');article.style.cssText='padding:16px 0;border-top:1px solid #ddd;white-space:pre-wrap';article.textContent=[row.created_at,...Object.entries(row.payload||{}).map(([key,value])=>key+': '+String(value))].join('\n');area.appendChild(article);}
+    }catch(error){dialog.querySelector('[role=status]').textContent=error.message;}
+  }
+
   /** Compute form attributes. */
   function formAttributes(el) {
-    const action = submissionUrl(el.formAction), id = el.formName || 'form-' + el.id;
-    return ' id="' + esc(id) + '" name="' + esc(id) + '" action="' + esc(action || '#') + '" method="' + (el.formMethod === 'get' ? 'get' : 'post') + '"' +
+    const project=el.formDestination==='project'&&!el.formAction;
+    const action = submissionUrl(el.formAction)||(project?projectConnection()?.url||'':''), id = el.formName || 'form-' + el.id;
+    return (project?' data-more-project-form="1"':'') + ' id="' + esc(id) + '" name="' + esc(id) + '" action="' + esc(action || '#') + '" method="' + (!project && el.formMethod === 'get' ? 'get' : 'post') + '"' +
       (el.nativeValidation === false ? ' novalidate' : '') + ' data-more-form="1" data-more-connected="' + (action ? '1' : '0') +
-      '" data-more-submit-mode="' + (el.formSubmitMode === 'navigate' ? 'navigate' : 'inline') + '" data-more-success="' + esc(el.formSuccessMessage || 'Your submission was accepted.') +
+      '" data-more-submit-mode="' + (!project && el.formSubmitMode === 'navigate' ? 'navigate' : 'inline') + '" data-more-success="' + esc(el.formSuccessMessage || 'Your submission was accepted.') +
       '" data-more-error="' + esc(el.formErrorMessage || 'Unable to submit. Please try again.') + '"';
   }
 
@@ -187,7 +210,7 @@
         let node = form.querySelector('.more-form-status');
         if (!node) {
           node = document.createElement('p'); node.className = 'more-form-status';
-          statusStyle(node).cssText = 'position:absolute;left:12px;right:12px;bottom:8px;margin:0;font:12px/1.4 system-ui,sans-serif;';
+          statusStyle(node).cssText = 'position:absolute;left:12px;right:12px;bottom:8px;margin:0;font:12px/1.4 system-ui,sans-serif;' + (form.dataset.moreProjectForm==='1'?'background:#fff;padding:6px 8px;border-radius:4px;':'');
           form.appendChild(node);
         }
         node.setAttribute('role', state === 'error' ? 'alert' : 'status');
@@ -198,20 +221,22 @@
       form.addEventListener('submit', /** Handle submit for form; run form.checkValidity and event.preventDefault. Performs a network request. */ async function (event) {
         if (event.defaultPrevented) return;
         if (!form.noValidate && !form.checkValidity()) { event.preventDefault(); form.reportValidity(); return; }
-        if (form.dataset.moreConnected !== '1') { event.preventDefault(); status('Add a submission URL to connect this form.', 'error'); return; }
+        if (form.dataset.moreConnected !== '1') { event.preventDefault(); status(form.dataset.moreProjectForm==='1'?'Save this project to connect its response inbox.':'Add a submission URL to connect this form.', 'error'); return; }
         if (form.dataset.moreSubmitMode === 'navigate') return;
         event.preventDefault(); if (pending) return; pending = true;
         const controls = Array.from(form.elements).filter(/** Check node.type against submit. */ function (node) { return node.type === 'submit'; });
         const disabled = controls.map(/** Select node.disabled. */ function (node) { return node.disabled; });
         const data = new FormData(form);
+        if(form.dataset.moreProjectForm==='1')data.set('_more_form',form.id);
         controls.forEach(/** Update node.disabled from controls. */ function (node) { node.disabled = true; }); form.setAttribute('aria-busy', 'true'); status('Submitting…', 'loading');
         const controller = new AbortController(), timer = setTimeout(/** Defer controller.abort until this scheduled callback. */ function () { controller.abort(); }, 15000);
         try {
           const method = form.method.toUpperCase(), url = new URL(form.getAttribute('action'), document.baseURI);
           const options = { method: method, headers: { Accept: 'application/json' }, signal: controller.signal };
           if (method === 'GET') data.forEach(/** Apply url.searchParams.append to this entry. */ function (value, key) { if (typeof value === 'string') url.searchParams.append(key, value); });
-          else options.body = data;
-          const response = await fetch(url, options); if (!response.ok) throw new Error('Submission rejected');
+          else options.body = form.dataset.moreProjectForm === '1' ? new URLSearchParams(data) : data;
+          const response = form.dataset.moreProjectForm==='1' && typeof window.moreProjectFormSubmit==='function'
+            ? await window.moreProjectFormSubmit(form.id,new URLSearchParams(data).toString()) : await fetch(url, options); if (!response.ok) throw new Error('Submission rejected');
           status(form.dataset.moreSuccess, 'success');
         } catch (_) { status(form.dataset.moreError, 'error'); }
         finally { clearTimeout(timer); pending = false; form.removeAttribute('aria-busy'); controls.forEach(/** Update node.disabled from controls. */ function (node, i) { node.disabled = disabled[i]; }); }
@@ -697,9 +722,10 @@
     }
 
     if (el.type === 'form-container') {
+      if(el.formDestination==='project'&&!el.formAction){const connected=projectConnection();html+=row('Project inbox','<span style="font-size:12px">'+(connected?'Collects responses in this project.':'Save the project to connect responses.')+'</span><button type="button" class="prop-input" id="form-view-responses"'+(connected?'':' disabled')+'>View responses</button>');}
       html += row('Submission URL', '<input class="prop-input" id="form-prop-action" value="' + esc(el.formAction || '') + '" placeholder="https://your-service.example/submit" />');
-      html += row('Method', '<select class="prop-select" id="form-prop-method"><option value="post">POST</option><option value="get"' + (el.formMethod === 'get' ? ' selected' : '') + '>GET</option></select>');
-      html += row('After submit', '<select class="prop-select" id="form-prop-submit-mode"><option value="inline">Show feedback here</option><option value="navigate"' + (el.formSubmitMode === 'navigate' ? ' selected' : '') + '>Open response page</option></select>');
+      if(el.formDestination!=='project'||el.formAction)html += row('Method', '<select class="prop-select" id="form-prop-method"><option value="post">POST</option><option value="get"' + (el.formMethod === 'get' ? ' selected' : '') + '>GET</option></select>');
+      if(el.formDestination!=='project'||el.formAction)html += row('After submit', '<select class="prop-select" id="form-prop-submit-mode"><option value="inline">Show feedback here</option><option value="navigate"' + (el.formSubmitMode === 'navigate' ? ' selected' : '') + '>Open response page</option></select>');
       html += row('Success message', '<input class="prop-input" id="form-prop-success" value="' + esc(el.formSuccessMessage || 'Your submission was accepted.') + '" />');
       html += row('Error message', '<input class="prop-input" id="form-prop-error" value="' + esc(el.formErrorMessage || 'Unable to submit. Please try again.') + '" />');
     }
@@ -841,6 +867,7 @@
     bind('#form-prop-default', /** Complete bind; run patch and body.querySelector. */ function () {
       patch({ defaultValue: body.querySelector('#form-prop-default').value });
     });
+    body.querySelector('#form-view-responses')?.addEventListener('click',viewProjectResponses);
     bind('#form-prop-action', /** Complete bind; run body.querySelector and node.setCustomValidity. */ function () {
       const node = body.querySelector('#form-prop-action'), value = node.value.trim();
       node.setCustomValidity(value && !submissionUrl(value) ? 'Use an HTTP(S) or relative URL.' : '');
@@ -1025,6 +1052,7 @@
       if (typeof type === 'string' && typeof renderer === 'function') renderers[type] = renderer;
     },
     formAttributes: formAttributes,
+    projectConnection: projectConnection,
     exportSubmissionScript: /** Export submission script. */ function () { return '(' + submissionRuntime.toString() + ')();'; },
     exportInnerHTML: exportInnerHTML,
     exportFieldCSS: exportFieldCSS,

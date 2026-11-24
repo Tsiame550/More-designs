@@ -171,6 +171,7 @@ const TemplateNav = (/** Initialize the template nav module in its private scope
         'e.preventDefault();e.stopPropagation();' +
       '},true);' +
       'document.addEventListener("submit",function(e){' +
+        'if(e.target.matches("form[data-more-form]"))return;' +
         'e.preventDefault();e.stopPropagation();' +
       '},true);' +
     '})();';
@@ -477,7 +478,7 @@ const TemplateNav = (/** Initialize the template nav module in its private scope
         'postSlug(slug);' +
       '}' +
       'document.addEventListener("click",onClick,true);' +
-      'document.addEventListener("submit",function(e){e.preventDefault();e.stopPropagation();},true);' +
+      'document.addEventListener("submit",function(e){if(e.target.matches("form[data-more-form]"))return;e.preventDefault();e.stopPropagation();},true);' +
     '})();';
   }
 
@@ -501,6 +502,7 @@ const TemplateNav = (/** Initialize the template nav module in its private scope
         'ro.observe(document.documentElement);' +
       '}' +
       'document.addEventListener("submit",function(e){' +
+        'if(e.target.matches("form[data-more-form]"))return;' +
         'e.preventDefault();e.stopPropagation();' +
         'var form=e.target;' +
         'parent.postMessage({type:"lcr:form-submit",id:form.id||form.className||"form"},"*");' +
@@ -575,7 +577,7 @@ const TemplateNav = (/** Initialize the template nav module in its private scope
       '}' +
       'function wire(){document.removeEventListener("click",onClick,true);document.addEventListener("click",onClick,true);}' +
       'wire();' +
-      'document.addEventListener("submit",function(e){e.preventDefault();e.stopPropagation();},true);' +
+      'document.addEventListener("submit",function(e){if(e.target.matches("form[data-more-form]"))return;e.preventDefault();e.stopPropagation();},true);' +
     '})();';
   }
 
