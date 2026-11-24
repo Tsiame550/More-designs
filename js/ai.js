@@ -906,6 +906,7 @@ Design guidelines to follow:
     const chips    = panel.querySelectorAll('.ai-suggestion-chip');
 
     async function _send(text) {
+      if (sendBtn.disabled) return;
       text = String(text || '');
       const images = _media.filter(function (m) { return m.kind === 'image' && m.status !== 'error'; });
       if (!text.trim() && images.length) text = 'Recreate this website screenshot as editable elements.';
@@ -957,6 +958,23 @@ Design guidelines to follow:
           images.map(function (item) { return item.id; }).forEach(_removeMedia);
           return;
         }
+        const pendingPlan = _proposal && _proposal.mode === 'site-plan' ? _proposal : null;
+        if (typeof AIDesign !== 'undefined' &&
+            ((pendingPlan && !fresh) || (action === 'generate' && !ctx.elements.length))) {
+          ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
+          ctx.previousPlan = pendingPlan && !fresh ? pendingPlan.plan : null;
+          ctx.planFeedback = text;
+          const brief = ctx.previousPlan ? pendingPlan.brief : text;
+          const proposal = await AIDesign.run('plan-site', brief, ctx);
+          thinking.remove();
+          if (proposal) {
+            _showProposal(proposal);
+            _appendMessage(proposal.summary, 'assistant');
+          } else {
+            _appendMessage('The plan could not be updated. You can retry or build the current plan.', 'assistant');
+          }
+          return;
+        }
         if (typeof AIDesign !== 'undefined' && action !== 'ask') {
           ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
           ctx.placeUploads = typeof AIDesign.usesUploadedPhotos === 'function' && AIDesign.usesUploadedPhotos(text);
@@ -993,27 +1011,21 @@ Design guidelines to follow:
             return;
           }
           if (action === 'edit') {
-            if (!ctx.selected || !ctx.selected.length) {
-              // Style words in a create brief used to mis-route here — fall through to generate.
-              if (typeof AIDesign.isFreshCreate === 'function' && AIDesign.isFreshCreate(text)) {
-                _attachLive(ctx, { append: false });
-                const proposal = await AIDesign.run('generate', text, ctx);
-                if (proposal) proposal.brief = _brief;
-                thinking.remove();
-                _showProposal(proposal);
-                _appendMessage(proposal.summary || 'Ready to preview.', 'assistant');
-                return;
-              }
+            if ((!ctx.selected || !ctx.selected.length) && AIDesign.isFreshCreate(text)) {
+              _attachLive(ctx, { append: false });
+              const proposal = await AIDesign.run('generate', text, ctx);
+              if (proposal) proposal.brief = _brief;
               thinking.remove();
-              _appendMessage('Select the element you want to change. Only that element is edited.', 'assistant');
+              _showProposal(proposal);
+              _appendMessage(proposal.summary || 'Ready to preview.', 'assistant');
               return;
             }
-            _setThinking(thinking, 'Editing ' + (ctx.selected.length === 1 ? (ctx.selected[0].label || 'the selection') : (ctx.selected.length + ' selected elements')) + '…');
+            _setThinking(thinking, 'Preparing the edit…');
             const proposal = await AIDesign.run('edit', text, ctx);
             if (proposal) proposal.brief = _brief;
             thinking.remove();
             _showProposal(proposal);
-            _appendMessage(proposal.summary || 'Updated the selection.', 'assistant');
+            _appendMessage(proposal.summary || 'Ready to preview.', 'assistant');
             return;
           }
           const prompt = ctx.followUp && action === 'generate' ? _brief : text;
@@ -1132,8 +1144,9 @@ Design guidelines to follow:
           ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
           ctx.placeUploads = typeof AIDesign.usesUploadedPhotos === 'function' && AIDesign.usesUploadedPhotos(typed);
           ctx.media = ctx.placeUploads ? await _readyMedia(function (msg) { _setThinking(thinking, msg); }) : [];
-          if (id === 'generate' || id === 'add-page') _attachLive(ctx, { append: id === 'add-page' });
-          const proposal = await AIDesign.run(id, typed, ctx);
+          const action = id === 'generate' && !ctx.elements.length ? 'plan-site' : id;
+          if (action === 'generate' || action === 'add-page') _attachLive(ctx, { append: action === 'add-page' });
+          const proposal = await AIDesign.run(action, typed, ctx);
           thinking.remove();
           if (proposal.mode === 'screenshot') {
             _screenshotArmed = true;
@@ -1547,6 +1560,34 @@ Design guidelines to follow:
     host.innerHTML = html;
   }
 
+  async function _buildApprovedPlan(proposal, button) {
+    const sendBtn = document.getElementById('ai-send-btn');
+    if (button.disabled || (sendBtn && sendBtn.disabled)) return;
+    button.disabled = true;
+    if (sendBtn) sendBtn.disabled = true;
+    const thinking = _appendThinking();
+    try {
+      const ctx = AIDesign.context();
+      ctx.approvedPlan = proposal.plan;
+      ctx.onStatus = function (msg) { _setThinking(thinking, msg); };
+      ctx.placeUploads = AIDesign.usesUploadedPhotos(proposal.brief);
+      ctx.media = ctx.placeUploads ? await _readyMedia(ctx.onStatus) : [];
+      const draft = await AIDesign.run('generate', proposal.brief, ctx);
+      if (_proposal !== proposal) return;
+      if (draft.pages && draft.pages.length) {
+        draft.brief = proposal.brief;
+        _showProposal(draft);
+      }
+      _appendMessage(draft.summary, 'assistant');
+    } catch (err) {
+      if (_proposal === proposal) _appendMessage((err && err.message) || 'Could not build the site. Try again.', 'assistant');
+    } finally {
+      thinking.remove();
+      button.disabled = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+
   function _showProposal(proposal) {
     const keepLive = !!(proposal && proposal.livePreview && _liveBuild);
     _proposal = proposal || null;
@@ -1590,9 +1631,10 @@ Design guidelines to follow:
       || hasPatches || hasElements || hasPages;
     const autoPreview = hasPatches && (proposal.preview || proposal.replayMotion || proposal.title === 'Motion');
     const livePreview = !!proposal.livePreview && !!_previewed;
-    const canDifferent = canApply || livePreview || hasPages || (typeof State !== 'undefined' && State.peekElements &&
-      Object.values(State.peekElements()).filter(Boolean).length > 0);
-    const note = !canApply
+    const isSitePlan = proposal.mode === 'site-plan';
+    const canDifferent = !isSitePlan && (canApply || livePreview || hasPages || (typeof State !== 'undefined' && State.peekElements &&
+      Object.values(State.peekElements()).filter(Boolean).length > 0));
+    const note = isSitePlan ? 'Reply with changes to revise this plan.' : !canApply
       ? 'Nothing to apply yet.'
       : livePreview
         ? 'Design is on the canvas. Apply keeps it. Undo restores. Different design draws a new composition.'
@@ -1616,6 +1658,10 @@ Design guidelines to follow:
         '<p class="ai-proposal-note">' + note + '</p>' +
       '</div>' +
       '<div class="ai-proposal-actions">' +
+        (isSitePlan
+          ? '<button type="button" class="ai-apply" data-build-plan="1">Build site</button>' +
+            '<button type="button" class="ai-different" data-dismiss-plan="1">Dismiss</button>'
+          : '') +
         (canApply
           ? '<button type="button" class="ai-apply" data-apply="1">Apply</button>'
           : '') +
@@ -1641,6 +1687,10 @@ Design guidelines to follow:
         if (id && typeof State !== 'undefined' && State.selectElement) State.selectElement(id);
       });
     });
+    const buildBtn = host.querySelector('[data-build-plan]');
+    if (buildBtn) buildBtn.addEventListener('click', function () { _buildApprovedPlan(proposal, buildBtn); });
+    const dismissBtn = host.querySelector('[data-dismiss-plan]');
+    if (dismissBtn) dismissBtn.addEventListener('click', function () { _showProposal(null); });
     const applyBtn = host.querySelector('[data-apply]');
     if (applyBtn) applyBtn.addEventListener('click', _applyProposal);
     const differentBtn = host.querySelector('[data-different]');

@@ -301,6 +301,8 @@ const AIDesign = (function () {
     if (/^(why|what|how|when|who)\b/.test(t) && !/what'?s wrong/.test(t)) return 'ask';
     if (/screenshot/.test(t)) return 'screenshot';
     if (wantsSwapImage(t)) return 'swap-image';
+    if (wantsPageEdit(t) && !/redesign|variation|review|consisten/.test(t) &&
+        isEditRequest(t, 'page') && !wantsMotion(t)) return 'edit';
     if (wantsAddPage(t, ctx)) return 'add-page';
     // Taste / critique prompts: restyle the live canvas; empty page → generate; empty selection → recipe.
     if (wantsImprove(t) || wantsSurprise(t)) {
@@ -1368,6 +1370,10 @@ const AIDesign = (function () {
     return Object.keys(e).length > 0;
   }
 
+  function wantsPageEdit(text) {
+    return /\b(?:(?:on|across|throughout)\s+(?:this|the current|the whole|the entire)\s+page|(?:this|the current|the whole|the entire)\s+page(?:'s|’s)?)\b/i.test(text);
+  }
+
   function isFreshCreate(text) {
     return isCreateBrief(text);
   }
@@ -1437,7 +1443,7 @@ const AIDesign = (function () {
     }
   }
 
-  function editPatches(e, target) {
+  function editPatches(e, target, pageEdit) {
     const props = {};
     function set(el, key, value) {
       if (value == null || el[key] === value) return;
@@ -1455,7 +1461,7 @@ const AIDesign = (function () {
     const isBtn = function (el) {
       if (el.type === 'form-button') return true;
       if (!(isBlock(el) && isButton(el))) return false;
-      if (target.length === 1) return true;
+      if (pageEdit || target.length === 1) return true;
       return el !== largest;
     };
 
@@ -2050,22 +2056,37 @@ const AIDesign = (function () {
 
   async function edit(prompt, ctx) {
     if (wantsSwapImage(prompt)) return swapImage(prompt, ctx);
-    const target = (ctx.selected && ctx.selected.length) ? ctx.selected : null;
-    if (!target) {
+    const pageEdit = wantsPageEdit(prompt);
+    const intent = parseEdit(prompt, pageEdit ? 'page' : ctx.kind);
+    const supported = Object.keys(intent).length > 0;
+    const target = pageEdit
+      ? (ctx.elements || []).filter(function (el) { return !el.locked; })
+      : (ctx.selected || []);
+    if (pageEdit && (!supported || !target.length)) {
       return {
-        title: 'Edit',
-        summary: 'Select the element you want to change. Only that element is edited.',
+        title: 'Page edit',
+        summary: supported
+          ? 'This page has no editable layers.'
+          : 'Try a page style change such as “make the buttons blue on this page” or select the layers you want to edit.',
         changes: [],
         patches: [],
         mode: 'patch',
       };
     }
-    const where = target.length === 1
+    if (!target.length) {
+      return {
+        title: 'Edit',
+        summary: 'Select the element you want to change or specify a page style change, such as “make the buttons blue on this page”.',
+        changes: [],
+        patches: [],
+        mode: 'patch',
+      };
+    }
+    const where = pageEdit ? 'the current page' : target.length === 1
       ? (target[0].label || 'the selected element')
       : (target.length + ' selected elements');
-    const intent = parseEdit(prompt, ctx.kind);
-    if (Object.keys(intent).length) {
-      const out = editPatches(intent, target);
+    if (supported) {
+      const out = editPatches(intent, target, pageEdit);
       if (out.patches.length) {
         return { title: 'Edit', summary: 'Changed ' + where + ' as asked. Preview it, then apply or undo.', changes: out.changes, patches: out.patches, mode: 'patch' };
       }
@@ -6035,6 +6056,7 @@ const AIDesign = (function () {
       '\nBrand: ' + (brandCtx.brand || '') +
       '\nPalette: ' + JSON.stringify(brandCtx.palette || {}) +
       '\nHeading style: ' + (brandCtx.headingStyle || 'sans') +
+      (brandCtx.primaryCta ? '\nPrimary action button label where relevant: ' + brandCtx.primaryCta : '') +
       '\nSite pages (slugs): ' + (brandCtx.slugs || []).join(', ') +
       '\nThis page: ' + name + ' (slug ' + (pageMeta.slug || pageKey(name)) + ', kind ' + (pageMeta.kind || 'page') + ')' +
       '\nComposition hint: ' + (pageMeta.hint || 'your choice') +
@@ -6067,8 +6089,96 @@ const AIDesign = (function () {
     if (!brief) return null;
     const onStatus = ctx && typeof ctx.onStatus === 'function' ? ctx.onStatus : null;
     const redesign = !!(ctx && ctx.redesign);
-    const wantPages = (ctx && ctx.forcePageCount) || requestedPageCount(brief) || 1;
-    if (onStatus) onStatus(redesign ? 'Planning a different design…' : 'Planning the site…');
+    const plannedPages = planBrief(brief).pages;
+    const siteBrief = /\b(website|web site|site)\b/i.test(brief) && !/\b(landing page|single[- ]page|one[- ]page)\b/i.test(brief);
+    const defaultPages = ctx.planOnly && siteBrief && plannedPages.length === 1 && plannedPages[0].kind === 'landing'
+      ? plannedPages.concat(makePage('offer', 'Services'), makePage('contact', 'Contact'))
+      : plannedPages;
+    const revision = ctx.planOnly && ctx.previousPlan;
+    const wantPages = ctx.forcePageCount || requestedPageCount(revision ? ctx.planFeedback : brief) ||
+      (ctx.planOnly ? (revision ? 0 : defaultPages.length) : 1);
+    if (onStatus && !ctx.approvedPlan) onStatus(redesign ? 'Planning a different design…' : 'Planning the site…');
+
+    // Small plan first — avoids one giant JSON that truncates mid-array.
+    let planRaw = ctx.approvedPlan;
+    if (!planRaw) try {
+      planRaw = extractJSON(await ask(
+        'Plan a website for the brief. Reply JSON only: ' +
+        '{ "brand","headingStyle":"serif"|"sans","palette":{"bg","surface","text","muted","primary"},"imageStyle","primaryCta",' +
+        '"pages":[{"name","slug","kind","hint"}] }. ' +
+        'kind may be landing, about, offer, help, contact, login, signup, or a custom slug. ' +
+        'hint is a short composition idea (e.g. "split editorial", "form-first", "bento cards") — not a section list. ' +
+        (redesign ? 'Hints must differ from a typical centered-hero marketing page. ' : '') +
+        (wantPages ? 'Exactly ' + wantPages + ' pages. ' : 'Use up to 12 pages. ') +
+        'Preserve explicitly requested page names. primaryCta is the primary action button label. No elements yet. JSON only.',
+        'Brief: ' + brief + (revision ? '\nCurrent plan: ' + JSON.stringify(revision) +
+          '\nRevise the current plan according to this feedback: ' + ctx.planFeedback : '') +
+          (redesign ? '\nUser wants a different layout from the current canvas.' : ''),
+        { maxTokens: 1800 }
+      ));
+    } catch (_) {
+      if (revision) return null;
+      planRaw = {
+        brand: brandFrom(subjectOf(brief)),
+        headingStyle: redesign ? 'serif' : 'sans',
+        pages: ctx.planOnly ? defaultPages : [{ name: 'Home', slug: 'home', kind: 'landing', hint: redesign ? 'split editorial' : 'asymmetric hero' }],
+      };
+    }
+    if (!planRaw || typeof planRaw !== 'object') {
+      if (typeof ctx.onLiveAbort === 'function') try { await ctx.onLiveAbort(); } catch (_) {}
+      return null;
+    }
+    if (revision && (!Array.isArray(planRaw.pages) || !planRaw.pages.length)) return null;
+    planRaw = Object.assign({}, planRaw);
+    if (!Array.isArray(planRaw.pages) || !planRaw.pages.length) {
+      planRaw.pages = ctx.planOnly ? defaultPages : [{ name: 'Home', slug: 'home', kind: 'landing', hint: 'asymmetric hero' }];
+    }
+    const pageCount = ctx.approvedPlan ? planRaw.pages.length : wantPages || 12;
+    planRaw.pages = planRaw.pages.slice(0, pageCount);
+    while (planRaw.pages.length < wantPages && !ctx.approvedPlan) {
+      planRaw.pages.push({
+        name: 'Page ' + (planRaw.pages.length + 1),
+        slug: 'page-' + (planRaw.pages.length + 1),
+        kind: 'page',
+        hint: 'unique layout',
+      });
+    }
+
+    const open = normalizeOpenPlan(planRaw, brief, { allowEmpty: true, pageCount: pageCount });
+    // Carry composition hints through.
+    open.pages.forEach(function (pg, i) {
+      const src = planRaw.pages[i] || {};
+      pg.hint = pick(src.hint, pg.hint, 160);
+    });
+    if (!open.pages.length) {
+      if (typeof ctx.onLiveAbort === 'function') try { await ctx.onLiveAbort(); } catch (_) {}
+      return null;
+    }
+
+    if (ctx.planOnly) {
+      const spec = normalizeSpec(planRaw, brief);
+      const primaryCta = label(planRaw.primaryCta, spec.hero.cta, 28);
+      const plan = {
+        brand: resolveBrand(brief, planRaw.brand),
+        headingStyle: spec.headingStyle,
+        palette: spec.palette,
+        imageStyle: spec.imageStyle,
+        primaryCta: primaryCta,
+        pages: open.pages,
+      };
+      return {
+        mode: 'site-plan',
+        title: plan.brand + ' site plan',
+        summary: 'Review the plan, then build the site or describe what to change.',
+        changes: [
+          'Pages: ' + plan.pages.map(function (page) { return page.name; }).join(', '),
+          'Visual direction: ' + plan.headingStyle + ' headings, ' + plan.palette.bg + ' background, ' + plan.palette.primary + ' accent',
+          'Primary action: ' + primaryCta,
+        ],
+        plan: plan,
+        brief: brief,
+      };
+    }
 
     let avoidFingerprint = (ctx && ctx.avoidFingerprint) || '';
     let liveOn = typeof ctx.onLiveStart === 'function' || typeof ctx.onLivePage === 'function';
@@ -6079,57 +6189,9 @@ const AIDesign = (function () {
       } catch (_) { /* canvas may be empty */ }
     }
 
-    // Small plan first — avoids one giant JSON that truncates mid-array.
-    let planRaw = null;
-    try {
-      planRaw = await askJSON(
-        'Plan a website for the brief. Reply JSON only: ' +
-        '{ "brand","headingStyle":"serif"|"sans","palette":{"bg","surface","text","muted","primary"},"imageStyle",' +
-        '"pages":[{"name","slug","kind","hint"}] }. ' +
-        'kind may be landing, about, offer, help, contact, login, signup, or a custom slug. ' +
-        'hint is a short composition idea (e.g. "split editorial", "form-first", "bento cards") — not a section list. ' +
-        (redesign ? 'Hints must differ from a typical centered-hero marketing page. ' : '') +
-        'Exactly ' + wantPages + ' pages. No elements yet. JSON only.',
-        'Brief: ' + brief + '\nPage count: ' + wantPages + (redesign ? '\nUser wants a different layout from the current canvas.' : ''),
-        { maxTokens: 1200 }
-      );
-    } catch (_) {
-      planRaw = {
-        brand: brandFrom(subjectOf(brief)),
-        headingStyle: redesign ? 'serif' : 'sans',
-        pages: [{ name: 'Home', slug: 'home', kind: 'landing', hint: redesign ? 'split editorial' : 'asymmetric hero' }],
-      };
-    }
-    if (!planRaw || typeof planRaw !== 'object') {
-      if (typeof ctx.onLiveAbort === 'function') try { await ctx.onLiveAbort(); } catch (_) {}
-      return null;
-    }
-    if (!Array.isArray(planRaw.pages) || !planRaw.pages.length) {
-      planRaw.pages = [{ name: 'Home', slug: 'home', kind: 'landing', hint: 'asymmetric hero' }];
-    }
-    planRaw.pages = planRaw.pages.slice(0, wantPages);
-    while (planRaw.pages.length < wantPages) {
-      planRaw.pages.push({
-        name: 'Page ' + (planRaw.pages.length + 1),
-        slug: 'page-' + (planRaw.pages.length + 1),
-        kind: 'page',
-        hint: 'unique layout',
-      });
-    }
-
-    let open = normalizeOpenPlan(planRaw, brief, { allowEmpty: true, pageCount: wantPages });
-    // Carry composition hints through.
-    open.pages.forEach(function (pg, i) {
-      const src = planRaw.pages[i] || {};
-      pg.hint = src.hint || pg.hint;
-    });
-    if (!open.pages.length) {
-      if (typeof ctx.onLiveAbort === 'function') try { await ctx.onLiveAbort(); } catch (_) {}
-      return null;
-    }
-
     const brandCtx = {
       brand: resolveBrand(brief, planRaw.brand),
+      primaryCta: planRaw.primaryCta,
       palette: planRaw.palette || {},
       headingStyle: planRaw.headingStyle || 'sans',
       slugs: open.pages.map(function (p) { return p.slug; }),
@@ -6140,11 +6202,12 @@ const AIDesign = (function () {
     const width = (ctx && ctx.width) || 1440;
     const bps = breakpointList();
     let spec = normalizeSpec(planRaw, brief);
+    if (brandCtx.primaryCta) spec.hero.cta = label(brandCtx.primaryCta, spec.hero.cta, 28);
     spec.brand = resolveBrand(brief, brandCtx.brand || spec.brand);
     brandCtx.brand = spec.brand;
     // Weird taste briefs bias palette/type before freeform or redesign paints.
     const genMood = moodFromPrompt(brief);
-    if (genMood && (genMood.colors || genMood.recipe)) {
+    if (!ctx.approvedPlan && genMood && (genMood.colors || genMood.recipe)) {
       const moodRecipe = RECIPES[genMood.recipe] || RECIPES.minimal;
       const cols = Object.assign({}, moodRecipe.colors, genMood.colors || {});
       if (genMood.noGold && /^#c6a15b$/i.test(cols.accent)) {
@@ -7474,6 +7537,7 @@ const AIDesign = (function () {
     if (action === 'image') return placeImage((ctx.selected && ctx.selected[0]) || null, ctx.elements, ctx.width);
     if (action === 'frame-image') return frameImage((ctx.selected && ctx.selected[0]) || null);
     if (action === 'mobile') return mobilePatches(scope, ctx.width);
+    if (action === 'plan-site') return openGenerate(prompt, Object.assign({}, ctx, { planOnly: true }));
     if (action === 'generate') return generate(prompt, ctx);
     if (action === 'add-page') return addPages(prompt, ctx);
     if (action === 'swap-image') return swapImage(prompt, ctx);

@@ -619,7 +619,7 @@ assert.ok(loader.indexOf('js/ai-design.js') < loader.indexOf('js/ai.js'));
 assert.ok(loader.indexOf('js/ai-design-normalize.js') > loader.indexOf('js/ai-design.js'));
 assert.ok(loader.indexOf('js/ai-design-ir.js') > loader.indexOf('js/ai-design-normalize.js'));
 assert.ok(loader.indexOf('js/ai-design-ir.js') < loader.indexOf('js/ai.js'));
-assert.ok(panel.indexOf('Only that element is edited') >= 0);
+assert.ok(panel.includes("await AIDesign.run('edit', text, ctx)"));
 assert.ok(panel.indexOf('rebuildScreenshot') >= 0, 'the assistant rebuilds an uploaded screenshot');
 assert.ok(panel.indexOf('_measureScreenshot') >= 0, 'a screenshot is split into sections before it is read');
 assert.ok(panel.indexOf('layoutScreenshotSections') >= 0);
@@ -912,7 +912,66 @@ AI.reviseProposal({ mode: 'create', title: 'Watches', elements: darkHero }, 'mak
 }).then(function (none) {
   assert.strictEqual(none.patches.length, 0);
   assert.ok(/select the element/i.test(none.summary));
-console.log('ai design checks passed');
+  const button = darkHero.find(function (el) { return el.id === 'btn'; });
+  const layers = darkHero.concat(Object.assign({}, button, { id: 'locked-btn', locked: true }));
+  const prompt = 'make all buttons blue on this page';
+  const ctx = { kind: 'page', elements: layers, selected: [] };
+  assert.strictEqual(AI.infer(prompt, ctx), 'edit');
+  return AI.run('edit', prompt, ctx);
+}).then(function (pageEdit) {
+  assert.strictEqual(pageEdit.mode, 'patch');
+  assert.match(pageEdit.summary, /current page/i);
+  assert.strictEqual(pageEdit.patches.find(function (p) { return p.id === 'btn'; }).props.fill, '#2563EB');
+  assert.ok(!pageEdit.patches.some(function (p) { return p.id === 'locked-btn'; }));
+  const button = darkHero.find(function (el) { return el.id === 'btn'; });
+  return AI.run('edit', 'make the buttons blue on this page', { kind: 'page', elements: [button, { ...button, id: 'second-btn' }], selected: [] });
+}).then(function (pageEdit) {
+  assert.strictEqual(pageEdit.patches.filter(function (p) { return p.props.fill === '#2563EB'; }).length, 2);
+  let planned = 0;
+  sandbox.fetch = async function (url, options) {
+    const request = JSON.parse(options.body);
+    if (!request.system.startsWith('Plan a website for the brief.')) throw new Error('Use fallback layouts');
+    planned++;
+    const revised = request.messages[0].content.includes('Current plan:');
+    if (revised) assert.match(request.messages[0].content, /Rename Services to Projects/);
+    return {
+      ok: true,
+      json: async function () {
+        return { text: JSON.stringify({
+          brand: 'Oak Studio',
+          headingStyle: 'serif',
+          primaryCta: 'Book a consultation',
+          pages: [
+            { name: 'Home', slug: 'home', kind: 'landing' },
+            { name: revised ? 'Projects' : 'Services', slug: revised ? 'projects' : 'services', kind: 'offer' },
+            { name: 'Contact', slug: 'contact', kind: 'contact' },
+          ],
+        }) };
+      },
+    };
+  };
+  const brief = 'Build a site for a local architecture studio';
+  const ctx = { kind: 'page', elements: [] };
+  return (async function () {
+    let liveStarts = 0;
+    ctx.onLiveStart = function () { liveStarts++; };
+    const initial = await AI.run('plan-site', brief, ctx);
+    assert.strictEqual(initial.mode, 'site-plan');
+    assert.strictEqual(initial.plan.primaryCta, 'Book a consultation');
+    assert.strictEqual(initial.plan.pages.map(function (page) { return page.name; }).join(','), 'Home,Services,Contact');
+    const revision = await AI.run('plan-site', brief, {
+      ...ctx, previousPlan: initial.plan, planFeedback: 'Rename Services to Projects',
+    });
+    assert.strictEqual(liveStarts, 0, 'planning and revisions leave the canvas untouched');
+    const draft = await AI.run('generate', brief, { kind: 'page', elements: [], approvedPlan: revision.plan });
+    assert.strictEqual(planned, 2, 'building does not ask for a replacement plan');
+    assert.strictEqual(draft.pages.map(function (page) { return page.name; }).join(','), 'Home,Projects,Contact');
+    assert.ok(draft.pages.every(function (page) { return page.elements.length > 0; }));
+    assert.ok(draft.pages[0].elements.some(function (layer) { return layer.text === 'Book a consultation'; }));
+    delete sandbox.fetch;
+  })();
+}).then(function () {
+  console.log('ai design checks passed');
 }).catch(function (err) {
   console.error(err);
   process.exit(1);
