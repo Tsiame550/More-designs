@@ -19,7 +19,7 @@ function config() {
     base: (neon ? read('NEON_AI_GATEWAY_BASE_URL').replace(/\/$/, '') + '/v1' : gemini ? 'https://generativelanguage.googleapis.com/v1beta' : read('WEBWORKS_AI_BASE_URL') || 'https://api.openai.com/v1').replace(/\/$/, ''),
     token: neon ? read('NEON_AI_GATEWAY_TOKEN') : gemini ? read('GEMINI_API_KEY') : explicit,
     model: gemini ? read('GEMINI_MODEL') || read('GEMINI_AI_MODEL') || 'gemini-3.8-flash' : read('WEBWORKS_AI_MODEL'),
-    neon: !!neon, gemini,geminiApi:read('GEMINI_API') || 'interactions',
+    neon: !!neon, gemini,geminiApi:read('GEMINI_API') || 'interactions',geminiStream:!['false','0'].includes(read('GEMINI_STREAM').toLowerCase()),
     vision: read('WEBWORKS_AI_VISION') ? read('WEBWORKS_AI_VISION') === '1' : gemini,
   };
 }
@@ -177,7 +177,7 @@ async function complete(input, signal, options = {}) {
     model: cfg.model.replace(/^models\//, ''),
     system_instruction: instructions,
     input: encode({ history: input.history, request: input.message, context }),
-    store: false,stream:true,
+    store: false,stream:cfg.geminiStream,
     // JSON mode avoids compiling the editor's nested operation grammar at Google.
     // The shared local validator remains authoritative for every proposal.
     response_format: { type: 'text', mime_type: 'application/json' },
