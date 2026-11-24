@@ -241,12 +241,12 @@ for(const bp of ['tablet','mobile']) {
     correctedComposition.elements[0].children[0].children=[];
     const repairInput={history:[],message:'Finish this bank landing page',context:{scope:wholePageScope}};
     const correctionController=new AbortController();
-    let repairCalls=0;
+    let repairCalls=0;const repairSignals=[];
     global.fetch=async(url,opts)=>{
       repairCalls++;
       const body=JSON.parse(opts.body),request=JSON.parse(body.input);
       assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');
-      assert.equal(opts.signal,correctionController.signal,'correction must use the original cancellation deadline');
+      repairSignals.push(opts.signal);assert.equal(opts.signal.aborted,false,'the active correction inherits an uncancelled parent');
       assert.equal(body.model,service.config().model);
       assert.deepEqual(request.context.scope,repairInput.context.scope,'correction cannot broaden the scope');
       assert.equal(request.request,repairInput.message);
@@ -257,11 +257,19 @@ for(const bp of ['tablet','mobile']) {
       return nativeResponse(JSON.stringify(repairCalls===1?invalidNesting:correctedComposition));
     };
     const corrected=await service.complete(repairInput,correctionController.signal);
-    assert.equal(repairCalls,2);
+    assert.equal(repairCalls,2);assert.equal(correctionController.signal.aborted,false);assert(repairSignals.every(signal=>signal.aborted),'finished phase signals are cleaned up');
     const correctedDraft=plans.prepare(corrected,original,wholePageScope,'corrected').draft;
     assert.equal(correctedDraft.elements['corrected-1'].type,'frame');
     assert.equal(correctedDraft.elements['corrected-1'].children[0].text,completeComposition.elements[0].children[0].props.text,'keep real child layers intact');
     assert.deepEqual(correctedDraft.elements.title,original.elements.title);
+    const stopCorrection=new AbortController(),stopReason=Error('Stop during correction');let correctionCalls=0,activeCorrection;
+    global.fetch=async(_url,opts)=>{
+      correctionCalls++;if(correctionCalls===1)return nativeResponse(JSON.stringify(invalidNesting));
+      activeCorrection=opts.signal;
+      const waiting=new Promise((_resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+      stopCorrection.abort(stopReason);return waiting;
+    };
+    await assert.rejects(service.complete(repairInput,stopCorrection.signal),error=>error===stopReason);assert.equal(correctionCalls,2);assert(activeCorrection.aborted,'Stop must reach the provider during structural correction');
     let visualRepairCalls=0;
     global.fetch=async(_url,opts)=>{
       visualRepairCalls++;
