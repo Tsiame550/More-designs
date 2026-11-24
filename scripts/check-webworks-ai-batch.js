@@ -22,7 +22,7 @@ module.exports = async function checkCombinedProposal() {
   const before = JSON.stringify(source), scope = {task:'edit',ids:[],replace:false};
   const context = contexts.build(source,{scope,pageName:'Disposable combined editing check'});
   const started = Date.now();
-  const proposal = await runStage('COMBINED PREVIEW',timing.generation,signal=>service.complete({
+  const proposal = await runStage('COMBINED PREVIEW',timing.request,signal=>service.complete({
     history:[],context,
     message:'Make these changes together in one batch preview: delete the unused navigation link (id unused), change the existing button text to exactly Login, move that same button into Navigation (id nav) while preserving its page position and appearance, and add editable text More near the left inside Navigation. Use an insert result alias when moving the new text into Navigation; do not guess its generated ID. Preserve the page heading and everything else. Return one combined proposal, not an explanation.',
   },signal));

@@ -6,6 +6,7 @@ const assetTools = require('./webworksAssistantAssets');
 const jsonReplies = require('./webworksAssistantJson');
 const automaticImages = require('./webworksAssistantAutoImages');
 const imageRecovery = require('./webworksAssistantImageRecovery');
+const workBudgets = require('./webworksAssistantWorkBudget');
 // An explicit, single-provider connection. No hidden fallbacks or template generation.
 function config() {
   const read = name => String(process.env[name] || '').trim();
@@ -76,12 +77,13 @@ function parsePlan(text) {
   try { return jsonReplies.parseReply(text); }
   catch (_) { throw jsonReplies.failure('INVALID_JSON','The AI returned invalid JSON. Please try again; no design changes were made.',text); }
 }
-async function requestPlan(cfg, payload, signal) {
+async function requestPlan(cfg, payload, signal,onAttempt) {
   let data;
   // Space explicit transient failures within the caller's existing deadline.
   // Never retry validation/auth failures or switch provider/model.
   for (let attempt = 0; attempt < retryPolicy.maxAttempts; attempt++) {
     signal?.throwIfAborted();
+    onAttempt?.();
     const response = await fetch(cfg.base + (cfg.gemini ? '/interactions' : '/chat/completions'), {
       method: 'POST', signal,
       headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, 'Api-Revision': '2026-05-20', 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
@@ -177,9 +179,10 @@ async function complete(input, signal, options = {}) {
     ...(cfg.neon ? { max_tokens: outputBudget } : { max_completion_tokens: outputBudget }),
     messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: encode({ request: input.message, context }) }],
   };
-  let scopeIssue = false;
+  let scopeIssue = false,correcting=false;
+  const budget=workBudgets.create(signal,{onProgress:options.onProgress});
   const repair={used:false};
-  const read=()=>jsonReplies.request(()=>requestPlan(cfg,payload,signal),'conversation',repair,feedback=>{
+  const read=()=>jsonReplies.request(()=>budget.run(correcting?'design-correction':repair.used?'format-repair':input.revisionFeedback?'refinement':toolResults.length?'tool-followup':'design-generation',stepSignal=>requestPlan(cfg,payload,stepSignal,budget.attempt)),'conversation',repair,feedback=>{
     const data={history:input.history,request:input.message,context,tool_results:toolResults,response_format_feedback:feedback};
     if(cfg.gemini)payload.input=encode(data);
     else payload.messages[payload.messages.length-1]={role:'user',content:encode(data)};
@@ -190,7 +193,7 @@ async function complete(input, signal, options = {}) {
       if (++toolCount>3) throw publicError('The image search limit was reached. Try a narrower request. Your design is unchanged.');
       let result,searchFailed=false;
       try {
-        result=await assetTools.search(plan.tool,context,options.userId,signal);
+        result=await budget.run('image-search',stepSignal=>assetTools.search(plan.tool,context,options.userId,stepSignal));
         const merged=new Map(result.records.map(row=>[row.id,row]));
         catalog.forEach(row=>{if(!merged.has(row.id))merged.set(row.id,row);});
         catalog=[...merged.values()].slice(0,24);
@@ -227,17 +230,17 @@ async function complete(input, signal, options = {}) {
         plans.validateTargets(automatic.plan, context);
         const pending=new Set(automatic.requests.map(request=>automaticImages.key(request.tool)).filter(key=>!automaticSearches.has(key)));
         if(pending.size>3-toolCount)throw Error('The image search limit was reached. Reuse available images or use fewer subject queries.');
-        await automaticImages.resolve(automatic.requests,async tool=>{
+        if(automatic.requests.length)await budget.run('image-search',stepSignal=>automaticImages.resolve(automatic.requests,async tool=>{
           const key=automaticImages.key(tool);
           if(automaticSearches.has(key))return automaticSearches.get(key);
           toolCount++;
-          const result=await assetTools.search(tool,context,options.userId,signal);
+          const result=await assetTools.search(tool,context,options.userId,stepSignal);
           const merged=new Map(result.records.map(row=>[row.id,row]));
           catalog.forEach(row=>{if(!merged.has(row.id))merged.set(row.id,row);});catalog=[...merged.values()].slice(0,24);
           context.assetCatalog=[...assetTools.localCatalog(context),...assetTools.metadata(catalog)];
           toolResults.push({tool,results:assetTools.metadata(result.results)});
           automaticSearches.set(key,result.results);return result.results;
-        },signal);
+        },stepSignal));
         plans.validateShape(automatic.plan);
         assetTools.validate(automatic.plan,catalog,context);
         plan=automatic.plan;
@@ -255,7 +258,7 @@ async function complete(input, signal, options = {}) {
           plan = {kind:'reply',operation:'reply',message:'This request needs a separate layer outside your selection. Choose Whole page, or select all involved layers, then retry. Your design is unchanged.'};
         } else if (correction || repair.used) throw publicError(error.message + ' Your design is unchanged.');
         else {
-          repair.used=true;
+          repair.used=true;correcting=true;
           // One explicit correction, same provider/model/context and cancellation
           // deadline. Neither draft is auto-applied or allowed a wider scope.
           const feedback = {

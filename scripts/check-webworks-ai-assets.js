@@ -9,7 +9,7 @@ const timing=require('../js/webworks-assistant-timing');
 module.exports=async function() {
   for(const [source,query] of [['logos','Google'],['photos','forest']]) {
     const context={page:{id:'asset-check',width:1440,height:900,breakpoint:'desktop'},scope:{task:'edit',ids:[],replace:false},elements:[],assets:[]};
-    const plan=await runStage('ASSET SEARCH '+source.toUpperCase(),timing.generation,signal=>service.complete({history:[],context,message:'Use search_assets with source '+source+' and query '+query+'. Insert one matching returned image as a native image at x=40,y=100,width=600,height=400 with appropriate alt text. Preserve existing content. Return a proposal using its actual returned assetId. Do not invent an image or URL.'},signal));
+    const plan=await runStage('ASSET SEARCH '+source.toUpperCase(),timing.request,signal=>service.complete({history:[],context,message:'Use search_assets with source '+source+' and query '+query+'. Insert one matching returned image as a native image at x=40,y=100,width=600,height=400 with appropriate alt text. Preserve existing content. Return a proposal using its actual returned assetId. Do not invent an image or URL.'},signal));
     assert.equal(plan.kind,'proposal','The provider must return an image proposal, not merely describe an image.');plans.validateShape(plan);
     const catalog=tools.verify(plan.assetCatalog || []);tools.validate(plan,catalog,context);
     const refs=[];

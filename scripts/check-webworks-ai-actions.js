@@ -38,7 +38,7 @@ module.exports = async function checkActions() {
   for (const [operation,message,verify] of cases) {
     const started = Date.now();
     const context = contexts.build(source,{scope,pageName:'Disposable editing action check'});
-    const proposal = await runStage(operation.toUpperCase(),timing.generation,signal=>service.complete({message,history:[],context},signal));
+    const proposal = await runStage(operation.toUpperCase(),timing.request,signal=>service.complete({message,history:[],context},signal));
     assert.equal(proposal.kind,'proposal');
     assert.equal(proposal.operation,operation,'provider must use the dedicated '+operation+' action');
     const preview = plans.prepare(proposal,source,scope,'live-action');

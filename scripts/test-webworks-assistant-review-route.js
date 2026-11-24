@@ -8,8 +8,9 @@ let calls=0,allowed=true,mode='ok',latestSignal;
 const nativeTimer=global.setTimeout;
 require.cache[authPath]={exports:{requireAuth(req,res,next){if(!req.headers['x-test-user'])return res.sendStatus(401);req.user={id:'review-test'};next();},blockImpersonateWrites(req,res,next){if(req.headers['x-test-impersonate'])return res.sendStatus(403);next();}}};
 require.cache[ratePath]={exports:{async consume(key,max){assert(['webworks-assistant-review:review-test','webworks-assistant:review-test'].includes(key));assert.equal(max,key.includes('-review:')?80:40);return {ok:allowed,retryAfterSeconds:30};}}};
-async function fakeService(_body,signal) {
+async function fakeService(_body,signal,options) {
   calls++;latestSignal=signal;
+  if(mode==='work-timeout'){options.onProgress({modelMs:60000,imageMs:10000,modelSteps:2,stages:[{phase:'tool-followup',status:'failed',elapsedMs:20000}]});throw Object.assign(Error('AI response after image search timed out.'),{status:504,code:'AI_STAGE_TIMEOUT',retryable:true});}
   if(mode==='wait')return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}));
   if(mode==='slow')return new Promise(resolve=>nativeTimer(()=>resolve({verdict:'ready'}),35));
   if(mode==='unavailable')throw Object.assign(Error('Provider temporarily unavailable.'),{status:502,providerStatus:503,retryable:true,retryAfterSeconds:2});
@@ -43,12 +44,16 @@ saved.forEach(([path,value])=>value?require.cache[path]=value:delete require.cac
     }
     mode='image-source';const imageFailure=await post(body,{},undefined,'messages'),imageBody=await imageFailure.json();
     assert.equal(imageFailure.status,503);assert.equal(imageBody.stage,'image-search');assert.equal(imageBody.retryable,true);assert.deepEqual(imageBody.imageRecovery,{proof:'sealed-fixture'});
+    mode='work-timeout';const workFailure=await post(body,{},undefined,'messages'),workBody=await workFailure.json();
+    assert.equal(workFailure.status,504);assert.equal(workBody.code,'AI_STAGE_TIMEOUT');assert.equal(workBody.workTrace.modelSteps,2);assert.match(workBody.error,/after image search/);
     // Scale only deadline timers to milliseconds: a 35-second provider reply
     // must survive the former 20-second cutoff, while retaining a hard limit.
     mode='slow';global.setTimeout=(fn,ms,...args)=>timer(fn,[20000,60000].includes(ms)?ms/1000:ms,...args);
     assert.equal((await post()).status,200);assert.equal(latestSignal.aborted,false);
     mode='wait';global.setTimeout=(fn,ms,...args)=>timer(fn,ms===timing.review?30:ms,...args);
     const timeout=await post();assert.equal(timeout.status,504);assert(latestSignal.aborted);assert.equal((await timeout.json()).stage,'review');
+    global.setTimeout=(fn,ms,...args)=>timer(fn,ms===timing.request?30:ms,...args);
+    const generationTimeout=await post(body,{},undefined,'messages');assert.equal(generationTimeout.status,504);assert.match((await generationTimeout.json()).error,/combined model and image-search deadline/);
     global.setTimeout=timer;
     const controller=new AbortController(),previous=calls,pending=post(body,{},controller.signal);
     while(calls===previous)await new Promise(resolve=>timer(resolve,5));controller.abort();
