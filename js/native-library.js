@@ -1,6 +1,6 @@
 /* Bundled native layouts. Previews and insertion share the same geometry. */
 'use strict';
-window.NativeLibrary = (() => {
+const NativeLibrary = (() => {
   const packs = [
     { id:'moss', name:'Moss Studio', category:'Business', note:'Warm architecture & considered living', bg:'#f5f1e8', ink:'#233c2c', accent:'#d8df9d', family:'Georgia', headline:'Spaces to\nfeel at home.', sub:'Thoughtful interiors. Natural materials. A slower, more beautiful way to live.', cta:'Explore our studio', image:'images/templates/botanical.jpg' },
     { id:'form', name:'Form / Practice', category:'Portfolio', note:'Expressive editorial portfolio', bg:'#f3eee7', ink:'#24201e', accent:'#ed593b', family:'Georgia', headline:'Good design.\nLasting impact.', sub:'Independent design and art direction for people with something to say.', cta:'View selected work' },
@@ -135,7 +135,10 @@ window.NativeLibrary = (() => {
     return draft.nodes;
   }
   function preview(id,width=1440,section='all') {
-    const data=layout(id,width,section), scene=document.createElement('div');
+    return renderPreview(layout(id,width,section));
+  }
+  function renderPreview(data){
+    const width=data.width,scene=document.createElement('div');
     scene.className='native-library-scene';scene.style.cssText=`position:relative;width:${width}px;height:${data.height}px;background:white;overflow:hidden;transform-origin:top left;`;
     for(const n of data.nodes){
       const el=document.createElement(n.type==='image'?'img':'div');
@@ -146,51 +149,39 @@ window.NativeLibrary = (() => {
     }
     return {scene,height:data.height};
   }
-  function open(id) {
-    document.getElementById('native-library-dialog')?.remove();
-    const modal=document.createElement('dialog');modal.id='native-library-dialog';modal.style.cssText='width:min(1050px,94vw);max-height:92vh;border:1px solid #ded9e6;border-radius:16px;padding:24px;background:#faf9fc;color:#282332;';
-    const p=packs.find(p=>p.id===id);
-    modal.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:16px"><h2 style="margin:0;font:600 22px system-ui"></h2><button type="button" aria-label="Close template preview">Close</button></div><p style="font:14px system-ui">Native editable layers · Images included · Adds below existing content</p><div class="native-library-devices" style="display:flex;gap:8px;margin:16px 0"></div><div class="native-library-preview" style="margin:auto;overflow:hidden;max-width:100%"></div><div class="native-library-actions" style="display:flex;flex-wrap:wrap;gap:8px;padding-top:18px"></div><p role="status" style="font:14px system-ui"></p>';
-    modal.querySelector('h2').textContent=p.name;
-    modal.querySelector('button').onclick=()=>modal.close();modal.addEventListener('close',()=>modal.remove());
-    const area=modal.querySelector('.native-library-preview');
-    function draw(w){const v=preview(id,w);area.replaceChildren(v.scene);const scale=Math.min((modal.clientWidth-50)/w,1);v.scene.style.transform=`scale(${scale})`;area.style.width=w*scale+'px';area.style.height=v.height*scale+'px';}
-    for(const [label,w] of [['Desktop',1440],['Tablet',768],['Mobile',390]]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{draw(w);modal.querySelectorAll('.native-library-devices button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};b.setAttribute('aria-pressed',String(w===1440));modal.querySelector('.native-library-devices').appendChild(b);}
-    for(const [label,part] of [['Insert layout','all'],['Header','header'],['Hero','hero'],['Features','features'],['Footer','footer']]){
-      const b=document.createElement('button');b.textContent=label;b.dataset.nativeInsert=part;b.onclick=async()=>{const buttons=modal.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);try{await insert(id,part);modal.close();}catch(e){modal.querySelector('[role=status]').textContent=e.message;}finally{buttons.forEach(x=>x.disabled=false);}};modal.querySelector('.native-library-actions').appendChild(b);
-    }
-    document.body.appendChild(modal);modal.showModal();draw(1440);
+  async function apply(doc) {
+    if(doc?.moreNativeTemplate !== 1 || !doc.elements || !Array.isArray(doc.layerOrder))throw new Error('Invalid native template.');
+    if(State.getActiveFrameEdit?.())State.exitGroupEdit();
+    State.pushHistory();
+    State.runWithoutHistory(()=>{
+      State.clearCanvasSilent();
+      State.set('rawPageHtml',null);State.set('rawPageHtmlDirty',false);State.set('htmlResponsive',{});
+      State.set('moreTemplate',null);State.set('templateBundlePages',null);State.set('templateNavigation',[]);
+      State.set('elements',clone(doc.elements));State.set('layerOrder',doc.layerOrder.slice());
+      State.set('desktopFrameSize',{width:doc.frameWidth,height:doc.frameHeight});
+      State.set('frameWidth',doc.frameWidth);State.set('frameHeight',doc.frameHeight);
+      const page=State.getActivePage?.();if(page){page.rawPageHtml=null;page.rawPageHtmlDirty=false;page.htmlResponsive={};}
+      State.selectElement(null);
+    });
+    CanvasFeatures.invalidateAutoLayout();CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});Canvas.renderAll();Panel.rebuildLayers?.();State.markDirty();
+    UI.showToast('Template placed on canvas. Every layer is editable.');
   }
   function mount(container,compact=false) {
     if(!container||container.querySelector('[data-native-library]'))return;
     const section=document.createElement('section');section.dataset.nativeLibrary='';section.className='comp-section';section.style.cssText='padding:12px;border-bottom:1px solid var(--border);';
-    const heading=document.createElement('h3');heading.textContent=compact?'Designed sections':'Ready to make your own';heading.style.cssText='font:600 13px system-ui;margin:0 0 6px;color:var(--text-primary)';
-    const note=document.createElement('p');note.textContent=compact?'Choose a style, then insert a section.':'Three bundled layouts. Every layer is editable.';note.style.cssText='font:11px/1.5 system-ui;color:var(--text-secondary);margin:0 0 12px';section.append(heading,note);
+    const heading=document.createElement('h3');heading.textContent='Designed sections';heading.style.cssText='font:600 13px system-ui;margin:0 0 6px;color:var(--text-primary)';
+    const note=document.createElement('p');note.textContent='Insert a header, hero, features or footer.';note.style.cssText='font:11px/1.5 system-ui;color:var(--text-secondary);margin:0 0 12px';section.append(heading,note);
     packs.forEach(p=>{
       const card=document.createElement('button');card.type='button';card.dataset.nativePack=p.id;card.className='comp-card';card.style.cssText='display:block;width:100%;text-align:left;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface);padding:0;margin:0 0 12px;color:var(--text-primary);cursor:pointer;';
       const thumb=document.createElement('div');thumb.style.cssText='height:150px;overflow:hidden;pointer-events:none;background:'+p.bg;
       const v=preview(p.id);v.scene.style.transform='scale(.18)';thumb.appendChild(v.scene);new ResizeObserver(entries=>{const w=entries[0].contentRect.width;if(w)v.scene.style.transform=`scale(${w/1440})`;}).observe(thumb);
-      const caption=document.createElement('div');caption.style.cssText='padding:10px;font:12px/1.5 system-ui';const title=document.createElement('strong');title.textContent=p.name;const desc=document.createElement('div');desc.textContent=p.note;desc.style.cssText='font-size:10px;color:var(--text-secondary)';caption.append(title,desc);card.append(thumb,caption);card.onclick=()=>open(p.id);section.appendChild(card);
+      const caption=document.createElement('div');caption.style.cssText='padding:10px;font:12px/1.5 system-ui';const title=document.createElement('strong');title.textContent=p.name;const desc=document.createElement('div');desc.textContent=p.note;desc.style.cssText='font-size:10px;color:var(--text-secondary)';caption.append(title,desc);card.append(thumb,caption);card.onclick=()=>insert(p.id,'hero').catch(e=>UI.showToast(e.message));section.appendChild(card);
+      const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin:-6px 0 14px';
+      for(const part of ['header','hero','features','footer']){const b=document.createElement('button');b.type='button';b.textContent=part;b.dataset.nativeSection=part;b.style.cssText='font:11px system-ui;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text-primary);padding:5px;cursor:pointer';b.onclick=()=>insert(p.id,part).catch(e=>UI.showToast(e.message));actions.appendChild(b);}section.appendChild(actions);
     });
     container.prepend(section);
   }
-  function init(){
-    const style=document.createElement('style');style.textContent=`
-      #native-library-dialog::backdrop{background:rgba(21,18,30,.65)}
-      #native-library-dialog button{font:500 13px system-ui;padding:10px 15px;border:1px solid #d9d1e5;border-radius:8px;background:white;color:#473365;cursor:pointer}
-      #native-library-dialog button:hover,#native-library-dialog [aria-pressed=true]{background:#eee6fb;border-color:#8b64ca}
-      #native-library-dialog [data-native-insert=all]{background:#7350b6;color:white;border-color:#7350b6}
-      #native-library-dialog button:disabled{opacity:.5;cursor:wait}
-      [data-native-pack][hidden]{display:none!important}
-      [data-native-pack]:focus-visible{outline:2px solid #7350b6;outline-offset:3px}
-    `;document.head.appendChild(style);
-
-    mount(document.getElementById('tpl-scroll'));
-    const input=document.getElementById('tpl-search-input');let category='for-you';
-    function filter(){const q=(input?.value||'').trim().toLowerCase();document.querySelectorAll('#tpl-scroll [data-native-pack]').forEach(card=>{const p=packs.find(p=>p.id===card.dataset.nativePack);const match=['for-you','landing'].includes(category)||p.category.toLowerCase()===category;card.hidden=!match||!card.textContent.toLowerCase().includes(q);});}
-    input?.addEventListener('input',filter);
-    document.getElementById('tpl-categories')?.addEventListener('click',event=>{const button=event.target.closest('[data-cat]');if(button){category=button.dataset.cat;filter();}});
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  return {packs:clone(packs),build,insert,open,mount};
+  return {packs:clone(packs),build,insert,apply,mount,preview,previewDocument:doc=>renderPreview({width:doc.frameWidth,height:doc.frameHeight,nodes:doc.layerOrder.map(id=>doc.elements[id])})};
 })();
+if(typeof module !== 'undefined' && module.exports)module.exports=NativeLibrary;
+if(typeof window !== 'undefined')window.NativeLibrary=NativeLibrary;

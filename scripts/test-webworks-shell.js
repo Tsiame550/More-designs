@@ -50,6 +50,8 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
   }
   if(url.pathname==='/form-submit-test'){let body='';for await(const chunk of req)body+=chunk;formSubmissions.push(body);res.statusCode=formStatus;res.end('{}');return;}
   if(url.pathname==='/media/items'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{name:'Library subject',src:'/scripts/fixtures/studio-subject-astronaut.png',meta:{license:'cc0',creator:'Test artist'}}]}));return;}
+  if(process.env.WEBWORKS_NATIVE_LIBRARY_ONLY && url.pathname==='/templates') {res.setHeader('Content-Type','application/json');res.end(JSON.stringify({templates:require('../src/lib/nativeTemplateCatalog').templates().map(({code,...t})=>({...t,format:'native',featured:true}))}));return;}
+  if(process.env.WEBWORKS_NATIVE_LIBRARY_ONLY && url.pathname.startsWith('/templates/native-')) {const t=require('../src/lib/nativeTemplateCatalog').templates().find(t=>url.pathname==='/templates/'+t.id);res.setHeader('Content-Type','application/json');res.end(JSON.stringify({template:{...t,format:'native',published:true}}));return;}
   if(url.pathname==='/billing/summary'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({plan:'pro',feature_flags:{}}));return;}
 
   const filename = path.resolve(root,'.'+decodeURIComponent(url.pathname));

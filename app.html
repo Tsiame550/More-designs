@@ -2873,6 +2873,7 @@ function handleFetchError(e, fallback){
       e.dataTransfer.setData('text/plain', tpl.name || 'Template');
     });
     card.addEventListener('click', /** Handle click for card; run window.TemplateChoicePopover.show and window.Templates.use. */ function (e) {
+      if (tpl.format === 'native' && window.Templates) { window.Templates.use(tpl); return; }
       if (typeof window.TemplateChoicePopover !== 'undefined') {
         window.TemplateChoicePopover.show({
           tpl,
@@ -2971,7 +2972,8 @@ function handleFetchError(e, fallback){
       if (communityGrid) communityGrid.innerHTML = LoadingUI.communityRows(3);
     }
     try {
-      var res = await fetch(getAPI() + '/templates?category=' + encodeURIComponent(cat), {
+      var query = cat.indexOf('search&q=') === 0 ? 'q=' + cat.slice(9) : 'category=' + encodeURIComponent(cat);
+      var res = await fetch(getAPI() + '/templates?' + query, {
         headers: { Authorization: 'Bearer ' + getToken() }
       });
       if (!res.ok) throw new Error('Status ' + res.status);

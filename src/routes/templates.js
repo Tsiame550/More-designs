@@ -16,6 +16,17 @@ const { isTemplateBundle } = require('../lib/documentSchema');
 const adminRouter = Router();
 const publicRouter = Router();
 
+function templateFormat(code){
+  try{return JSON.parse(code).moreNativeTemplate===1?'native':'html';}catch{return 'html';}
+}
+
+// Explicit admin mutation: replace only Webworks templates, never user projects.
+adminRouter.post('/publish-native-collection', async (req,res)=>{
+  if(req.body?.replaceExisting!==true)return res.status(400).json({error:'replaceExisting must be true'});
+  try {res.json(await require('../lib/nativeTemplateCatalog').publish(db));}
+  catch(error){console.error('[templates] collection publish failed:',error.message);res.status(500).json({error:'Could not publish the collection. The previous catalog was retained.'});}
+});
+
 /** Read the current time for templates. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -35,6 +46,7 @@ function parseTemplate(row) {
     published:   !!row.published,
     created_at:  row.created_at,
     updated_at:  row.updated_at,
+    format: templateFormat(row.code),
   };
 }
 
@@ -165,21 +177,24 @@ adminRouter.post('/:id/clone', /** Handle POST /:id/clone requests. Accesses dat
 
 // GET /templates
 publicRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
-  const { category } = req.query;
+  const aliases={saas:'SaaS',portfolio:'Portfolio',business:'Business',agency:'Agency',landing:'Landing Page'};
+  const category=aliases[req.query.category] || req.query.category;
+  const search=String(req.query.q||'').trim().slice(0,200);
   try {
-    let sql = `SELECT id, name, category, description, preview_url, featured, created_at
+    let sql = `SELECT id, name, category, description, preview_url, featured, created_at, code
                FROM templates WHERE published=1`;
     const params = [];
     if (category && VALID_CATEGORIES.includes(category)) {
       sql += ` AND category=$1`;
       params.push(category);
     }
+    if(search){params.push('%'+search.toLowerCase()+'%');sql+=` AND (LOWER(name) LIKE $${params.length} OR LOWER(description) LIKE $${params.length})`;}
     sql += ` ORDER BY featured DESC, created_at DESC`;
     const rows = await db.all(sql, params);
     res.json({ templates: rows.map(/** Build a result with id, name, category, description, preview_url, featured. */ r => ({
       id: r.id, name: r.name, category: r.category,
       description: r.description||'', preview_url: r.preview_url||'',
-      featured: !!r.featured, created_at: r.created_at,
+      featured: !!r.featured, created_at: r.created_at, format: templateFormat(r.code),
     }))});
   } catch (e) {
     res.status(500).json({ error: 'Failed to load templates' });

@@ -5036,6 +5036,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
         return;
       }
       if (!tpl) return;
+      if (tpl.format === 'native' && window.Templates) { window.Templates.use(tpl); return; }
       if (typeof window.TemplateChoicePopover !== 'undefined') {
         window.TemplateChoicePopover.show({
           tpl,

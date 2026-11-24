@@ -1185,6 +1185,14 @@
     }
     if (!html) { showToast('This template has no HTML code yet.'); return; }
     try {
+      let nativeDoc=null;
+      try {const parsed=JSON.parse(html);if(parsed.moreNativeTemplate===1)nativeDoc=parsed;}catch(_) {}
+      if(nativeDoc && window.NativeLibrary){
+        await NativeLibrary.apply(nativeDoc);
+        applyDocumentTitleFromTemplate(tpl);
+        if(typeof moreAnalytics !== 'undefined')moreAnalytics.track('template_open',{template_id:tpl.id,name:tpl.name||tpl.id,native:true});
+        return;
+      }
       if (typeof moreHtmlImport !== 'undefined') {
         await moreHtmlImport.importHtml(html);
       } else {

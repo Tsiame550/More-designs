@@ -636,6 +636,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
             <div class="page-title">Template Management</div>
             <p class="page-sub" style="margin-bottom:0">Manage all website templates available in the template library.</p>
           </div>
+          <button class="btn btn-accent" id="publish-native-collection" onclick="publishNativeCollection(this)">Replace old templates &amp; publish new collection</button>
           <button class="btn btn-accent" onclick="openTplModal()">
             <svg style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px" viewBox="0 0 18 18"><path d="M9 3v12M3 9h12"/></svg>
             Upload Template
@@ -2429,6 +2430,29 @@ let _tplCatFilter = 'all';
 let _tplPreviewTimer = null;
 
 /** Load templates. */
+function templatePreviewCode(code){
+  try{
+    const doc=JSON.parse(code);
+    if(doc.moreNativeTemplate===1 && window.NativeLibrary){
+      doc.frameWidth=Math.max(1,Number(doc.frameWidth)||1440);doc.frameHeight=Math.max(1,Number(doc.frameHeight)||900);
+      const view=NativeLibrary.previewDocument(doc);
+      return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#eee} .native-library-scene{transform-origin:top left} </style></head><body>'+view.scene.outerHTML+'<script>function fit(){const el=document.querySelector(".native-library-scene");const scale=Math.min(1,innerWidth/'+doc.frameWidth+');el.style.transform="scale("+scale+")";document.body.style.height=('+doc.frameHeight+'*scale)+"px";}onresize=fit;fit();<\/script></body></html>';
+    }
+  }catch(_){}
+  return code;
+}
+
+async function publishNativeCollection(button){
+  if(!confirm('Delete all existing Webworks catalog templates and publish Moss Studio, Form / Practice and Orbit Workspace? User projects and Studio templates are not changed.'))return;
+  button.disabled=true;
+  try{
+    const result=await api('POST','/admin/templates/publish-native-collection',{replaceExisting:true});
+    await loadTemplates();
+    toast('Published '+result.published+' native templates; removed '+result.deleted+' previous catalog entries.','success');
+  }catch(error){toast(error.message,'error');}
+  finally{button.disabled=false;}
+}
+
 async function loadTemplates(){
   try{
     const d = await api('GET','/admin/templates');
@@ -2463,7 +2487,7 @@ function renderTemplates(){
   list.forEach(/** Update frame.srcdoc from list. */ t=>{
     if(t.code && !t.preview_url){
       const frame = document.getElementById('tpl-frame-'+t.id);
-      if(frame) frame.srcdoc = t.code;
+      if(frame) frame.srcdoc = templatePreviewCode(t.code);
     }
   });
 }
@@ -2543,7 +2567,7 @@ function editTpl(id){
   document.getElementById('tpl-publish-now').checked = !!t.published;
   document.getElementById('tpl-category').value = t.category||'Business';
   if(t.code){
-    document.getElementById('tpl-preview-frame').srcdoc = t.code;
+    document.getElementById('tpl-preview-frame').srcdoc = templatePreviewCode(t.code);
     document.getElementById('tpl-preview-empty').style.display = 'none';
     document.getElementById('tpl-preview-btn').style.display = '';
   }
@@ -2562,7 +2586,7 @@ function updateTplPreview(){
   const frame = document.getElementById('tpl-preview-frame');
   const empty = document.getElementById('tpl-preview-empty');
   const previewBtn = document.getElementById('tpl-preview-btn');
-  if(code){ frame.srcdoc = code; empty.style.display = 'none'; previewBtn.style.display = ''; }
+  if(code){ frame.srcdoc = templatePreviewCode(code); empty.style.display = 'none'; previewBtn.style.display = ''; }
   else { frame.srcdoc = ''; empty.style.display = 'flex'; previewBtn.style.display = 'none'; }
 }
 
@@ -2572,7 +2596,7 @@ function openTplFullPreview(){
   const name = document.getElementById('tpl-name').value.trim() || 'Template Preview';
   if(!code){ toast('No code to preview.','error'); return; }
   document.getElementById('tpl-fullpreview-title').textContent = name;
-  document.getElementById('tpl-fullpreview-frame').srcdoc = code;
+  document.getElementById('tpl-fullpreview-frame').srcdoc = templatePreviewCode(code);
   document.getElementById('tpl-fullpreview-backdrop').classList.add('open');
 }
 /** Close tpl full preview. */
@@ -2583,7 +2607,7 @@ function previewTpl(id){
   const t = _allTpl.find(/** Match x.id to id. */ x=>x.id===id);
   if(!t || !t.code){ toast('No code available for this template.','error'); return; }
   document.getElementById('tpl-fullpreview-title').textContent = t.name;
-  document.getElementById('tpl-fullpreview-frame').srcdoc = t.code;
+  document.getElementById('tpl-fullpreview-frame').srcdoc = templatePreviewCode(t.code);
   document.getElementById('tpl-fullpreview-backdrop').classList.add('open');
 }
 
@@ -4970,7 +4994,8 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
           <span style="font-weight:400;color:var(--text-tertiary)"> — paste full HTML; live preview updates as you type</span>
         </div>
         <textarea class="form-textarea" id="tpl-code" rows="14"
-          placeholder="<!DOCTYPE html>&#10;<html lang=&quot;en&quot;>&#10;<head><meta charset=&quot;UTF-8&quot;><title>My Template</title></head>&#10;<body>&#10;  <!-- your template here -->&#10;</body>&#10;</html>"
+          placeholder="<!DOCTYPE html>&#10;<html lang=&quot;en&quot;>&#10;<head><meta charset=&quot;UTF-8&quot;><title>My Template</title></head>&#10;<body>&#10;  <!-- your template here -->&#10;<script src="js/native-library.js"></script>
+</body>&#10;</html>"
           style="font-family:var(--mono);font-size:12px;resize:vertical;line-height:1.55"
           oninput="debounceTplPreview()"></textarea>
       </div>
@@ -5113,5 +5138,6 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
 .studio-tpl-slot-actions{display:flex;flex-direction:column;gap:6px}
 </style>
 
+<script src="js/native-library.js"></script>
 </body>
 </html>

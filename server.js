@@ -711,12 +711,7 @@ async function start() {
     const checkOperations=async()=>{if(operationsBusy)return;operationsBusy=true;try{await require('./src/lib/flowOperations').checkAll();}catch{console.error('[flow operations] Scan could not finish; existing incidents retained');}finally{operationsBusy=false;}};
     setInterval(checkOperations,60000).unref();checkOperations();
     if (process.env.SEED_TEMPLATES === '1') {
-      const { spawn } = require('child_process');
-      const seed = spawn(process.execPath, ['src/scripts/seed-production-templates.js'], {
-        cwd: __dirname,
-        stdio: 'inherit',
-      });
-      seed.on('error', /** Handle error for seed. */ (e) => console.warn('[seed] templates:', e.message));
+      console.warn('[templates] Automatic seeding is retired. Publish the collection from Admin → Templates.');
     }
     console.log(`\n🚀 more running on http://localhost:${PORT}`);
     console.log(`   Landing page: http://localhost:${PORT}/`);

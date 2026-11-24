@@ -2,20 +2,16 @@
 const assert=require('assert/strict');
 module.exports=async function(page,errors){
   await page.evaluate(()=>{State.set('elements',{});State.set('layerOrder',[]);State.set('frameWidth',1440);State.set('frameHeight',900);State.set('desktopFrameSize',{width:1440,height:900});CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});});
+  const originalId=await page.evaluate(()=>State.addElement({type:'text',text:'Keep my original design',label:'Original',x:20,y:20,width:300,height:50}).id);
   await page.locator('[data-rail-tab=templates]').click();
-  assert.equal(await page.locator('#tpl-scroll [data-native-pack]').count(),3);
-  await page.locator('#tpl-search-input').fill('moss');
-  assert.equal(await page.locator('#tpl-scroll [data-native-pack]:visible').count(),1);
-  await page.locator('#tpl-search-input').fill('');
-  await page.locator('#tpl-categories [data-cat=saas]').click();
-  assert.equal(await page.locator('#tpl-scroll [data-native-pack]:visible').count(),1);
-  await page.locator('#tpl-categories [data-cat=for-you]').click();
-  await page.locator('#tpl-scroll [data-native-pack=moss]').click();
-  await page.locator('#native-library-dialog').waitFor();
-  await page.getByRole('button',{name:'Mobile',exact:true}).click();
-  assert.equal(await page.locator('#native-library-dialog .native-library-scene').evaluate(el=>el.style.width),'390px');
-  await page.locator('#native-library-dialog [data-native-insert=all]').click();
-  await page.locator('#native-library-dialog').waitFor({state:'detached'});
+  assert.equal(await page.locator('#tpl-scroll [data-native-pack]').count(),0,'No hardcoded template gallery');
+  await page.locator('#tpl-grid-popular .tpl-card').filter({hasText:'Moss Studio'}).click();
+  await page.waitForFunction(()=>Object.values(State.get('elements')).some(e=>e.label==='Hero headline'));
+  assert.equal(await page.locator('#native-library-dialog').count(),0,'Catalog selection loads the canvas directly');
+  assert.equal(await page.evaluate(id=>!!State.getElement(id),originalId),false,'Full template replaces the canvas');
+  await page.evaluate(()=>State.undo());
+  assert.equal(await page.evaluate(id=>State.getElement(id)?.text,originalId),'Keep my original design','One Undo restores the previous design');
+  await page.evaluate(()=>Templates.use({id:'native-moss',name:'Moss Studio',format:'native'}));
   let count=await page.evaluate(()=>State.getLayerOrder().length);assert(count>=24, 'native layer count: '+count);
   const image=await page.evaluate(()=>Object.values(State.get('elements')).find(e=>e.type==='image').src);
   assert(image.startsWith('data:image/jpeg;base64,'),'bundled imagery is embedded for save/export');
@@ -53,6 +49,7 @@ module.exports=async function(page,errors){
         assert(await exported.getByText(pack==='moss'?'Spaces to':pack==='form'?'Good design.':'Less busywork.',{exact:true}).isVisible(),pack+' export heading at '+width);
         const clipped=await exported.evaluate(()=>Array.from(document.querySelectorAll('p,h1,h2,h3,span')).filter(e=>e.textContent.trim()&&e.clientWidth&&((e.scrollWidth>e.clientWidth+2)||(e.scrollHeight>e.clientHeight+2))).map(e=>({text:e.textContent,width:e.clientWidth,height:e.clientHeight,scrollHeight:e.scrollHeight})));
         assert.deepEqual(clipped,[],pack+' export text fits at '+width);
+        if(width===1440 && process.env.NATIVE_CATALOG_PREVIEWS)await exported.screenshot({path:require('path').join(process.env.NATIVE_CATALOG_PREVIEWS,'native-'+pack+'.png'),clip:{x:0,y:0,width:1440,height:900}});
         if(process.env.WEBWORKS_SCREENSHOTS)await exported.screenshot({path:require('path').join(process.env.WEBWORKS_SCREENSHOTS,pack+'-export-'+width+'.png'),fullPage:true});
       }
     } finally {await exported.close();}
@@ -73,5 +70,5 @@ module.exports=async function(page,errors){
   await page.evaluate(()=>{moreSwitchRailTab('components');Components.renderComponentsSidebar();});
   assert.equal(await page.locator('#panel-components [data-native-pack]').count(),3,'sections available from Components');
   assert.deepEqual(errors,[]);
-  console.log('Native library: gallery, previews, bundled bytes, three styles/devices, native editing, safe append and single Undo passed');
+  console.log('Native library: published catalog to canvas, embedded bytes, three styles/devices, native editing, safe append and single Undo passed');
 };
