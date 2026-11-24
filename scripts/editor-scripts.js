@@ -93,6 +93,7 @@ module.exports = [
   'js/library-publish.js',
   'js/webworks-shell.js',
   'js/layer-actions.js',
+  'js/native-library.js',
   'js/webworks-assistant-plan.js',
   'js/webworks-assistant-timing.js',
   'js/webworks-assistant-assets.js',

@@ -2171,6 +2171,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
   /** Bind property inputs. */
   function bindPropertyInputs() {
     document.querySelectorAll('[data-prop]').forEach(/** Apply input.addEventListener to this entry. */ input => {
+      if (input.id === 'content-text-input') return; // Dedicated text gesture below owns history.
       input.addEventListener('input', /** Handle input for input; run _applyPropChange. */ function () {
         _applyPropChange(this, /* silent */ true);
       });
@@ -2689,19 +2690,30 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     // ── Text content textarea ──
     const textArea = document.getElementById('content-text-input');
     if (textArea) {
-      textArea.addEventListener('input', /** Handle input for textArea; run _updateEl. */ () => {
+      // Capture native text before the first live mutation, rather than after typing.
+      let contentGesture = null;
+      function commitContent() {
         const id = State.get('selectedElementId');
         if (!id) return;
-        _updateEl(id, { text: textArea.value }, true);
-      });
-      textArea.addEventListener('change', /** Handle change for textArea; run _updateEl. */ () => {
+        if (contentGesture === id) {
+          State.runWithoutHistory(() => _applyPropChange(textArea, false));
+        } else {
+          const el = State.getElement(id);
+          const current = globalThis.CanvasFeatures?.resolveElement(el) || el;
+          if (current && current.text !== textArea.value) _applyPropChange(textArea, false);
+        }
+      }
+      textArea.addEventListener('input', () => {
         const id = State.get('selectedElementId');
-        if (id) _updateEl(id, { text: textArea.value });
+        if (!id) return;
+        if (contentGesture !== id) {
+          State.pushHistory();
+          contentGesture = id;
+        }
+        State.runWithoutHistory(() => _applyPropChange(textArea, true));
       });
-      textArea.addEventListener('blur', /** Handle blur for textArea; run _updateEl. */ () => {
-        const id = State.get('selectedElementId');
-        if (id) _updateEl(id, { text: textArea.value });
-      });
+      textArea.addEventListener('change', commitContent);
+      textArea.addEventListener('blur', () => { commitContent(); contentGesture = null; });
     }
 
     const colorInput = document.getElementById('text-color-input');

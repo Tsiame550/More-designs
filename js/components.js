@@ -714,6 +714,7 @@ const Components = (/** Initialize the components module in its private scope. *
     // ── Preset library section ───────────────────────────────────
     const presets = _buildPresetsSection();
     container.appendChild(presets);
+    if (window.NativeLibrary) NativeLibrary.mount(container, true);
 
     if (typeof Forms !== 'undefined' && Forms.PRESETS) {
       container.appendChild(_buildFormElementsSection());
