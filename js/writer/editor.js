@@ -203,7 +203,7 @@ const WriterEditor = (/** Initialize the editor module in its private scope. */ 
       onSlash: opts.onSlash || /** Use an empty fallback when this callback has no work. */ function () {},
       onTrash: opts.onTrash || /** Use an empty fallback when this callback has no work. */ function () {},
       getComments: opts.getComments || /** Build a result tuple. */ function () { return []; },
-      zoom: 0.75,
+      zoom: 1,
       findHit: null,
       proofHits: [],
       docSelected: false,
@@ -271,12 +271,8 @@ const WriterEditor = (/** Initialize the editor module in its private scope. */ 
 
       const pageW = setup.width || 816;
       const pageH = setup.height || 1056;
-      const cw = stage.clientWidth || 0;
-      const ch = stage.clientHeight || 0;
-      const availW = Math.max(160, cw > 80 ? cw - 80 : 640);
-      const availH = Math.max(220, ch > 132 ? ch - 132 : pageH);
-      const fit = Math.min(1, availW / pageW, availH / pageH);
-      const scale = fit * (state.zoom || 1);
+      // Zoom is the displayed percentage, independent of window height.
+      const scale = state.zoom || 1;
       const scaleChanged = Math.abs((state.pageScale || 0) - (scale || 1)) > 0.001;
       state.pageScale = scale || 1;
 
@@ -2159,7 +2155,7 @@ const WriterEditor = (/** Initialize the editor module in its private scope. */ 
 
     /** Set zoom. Returns zoom from state. */
     function setZoom(z) {
-      const pct = Math.max(40, Math.min(160, Math.round(Number(z) * 100)));
+      const pct = Math.max(25, Math.min(200, Math.round(Number(z) * 100)));
       state.zoom = pct / 100;
       renderPages();
       return state.zoom;

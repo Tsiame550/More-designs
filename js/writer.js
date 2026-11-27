@@ -393,6 +393,7 @@
         focusedId: /** Compute focused id. Returns the value selected by the condition. */ function () { return editor.getFocusId ? editor.getFocusId() : ''; },
       });
       const bookToggle = document.getElementById('book-toggle');
+      if(bookToggle&&window.matchMedia('(max-width: 900px)').matches){document.body.classList.add('book-sidebar-closed');bookToggle.setAttribute('aria-expanded','false');}
       if (bookToggle) bookToggle.addEventListener('click', /** Handle click for bookToggle; run document.body.classList.toggle and bookToggle.setAttribute. */ function () {
         const hidden = document.body.classList.toggle('book-sidebar-closed');
         bookToggle.setAttribute('aria-expanded', String(!hidden));
@@ -1374,6 +1375,13 @@
       document.addEventListener('click', /** Handle click for document; update exportMenu.hidden. */ function () { exportMenu.hidden = true; });
     }
 
+    const toolsToggle=document.getElementById('writer-tools-toggle');
+    toolsToggle?.addEventListener('click',()=>{
+      const expanded=document.body.classList.toggle('writer-expanded-tools');
+      toolsToggle.setAttribute('aria-expanded',String(expanded));
+      toolsToggle.textContent=expanded?'Fewer tools':'All tools';
+      switchTab('home');
+    });
     document.querySelectorAll('.wr-tabs [data-tab]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
       btn.addEventListener('click', /** Handle click for btn; run switchTab and btn.getAttribute. */ function () { switchTab(btn.getAttribute('data-tab')); });
     });
@@ -1880,10 +1888,10 @@
 
   /** Connect view. */
   function wireView() {
-    let zoom = 0.75;
+    let zoom = 1;
     /** Apply zoom. */
     function applyZoom(next) {
-      const pct = Math.max(40, Math.min(160, Math.round(next * 100)));
+      const pct = Math.max(25, Math.min(200, Math.round(next * 100)));
       zoom = pct / 100;
       if (editor && editor.setZoom) zoom = editor.setZoom(zoom) || zoom;
       refreshStats();
@@ -1897,9 +1905,14 @@
     bindZoom('zoom-out', -0.1);
     bindZoom('canvas-zoom-in', 0.1);
     bindZoom('canvas-zoom-out', -0.1);
-    document.getElementById('view-zoom-fit') && document.getElementById('view-zoom-fit').addEventListener('click', /** Handle click for document.getElementById; run applyZoom. */ function () {
-      applyZoom(1);
-    });
+    function fitPage() {
+      const stage=document.querySelector('[data-writer-pages]'),page=stage?.querySelector('.w-page');
+      if(!stage||!page)return;
+      applyZoom(Math.min(1,(stage.clientWidth-48)/page.offsetWidth,(stage.clientHeight-48)/page.offsetHeight));
+    }
+    document.getElementById('view-zoom-fit')?.addEventListener('click',fitPage);
+    document.getElementById('canvas-zoom-fit')?.addEventListener('click',fitPage);
+    document.getElementById('canvas-zoom-reset')?.addEventListener('click',()=>applyZoom(1));
     document.getElementById('view-rulers') && document.getElementById('view-rulers').addEventListener('click', /** Handle click for document.getElementById; run document.body.classList.toggle and document.getElementById. */ function () {
       document.body.classList.toggle('wr-rulers-on');
       const btn = document.getElementById('view-rulers');

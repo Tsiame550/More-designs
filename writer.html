@@ -48,12 +48,12 @@
 <header class="wr-top">
   <button type="button" id="btn-back" class="wr-link wr-sr">Dashboard</button>
   <button type="button" id="cmd-search" class="wr-search" title="Command palette (Ctrl+K)">
-    Search anything… <kbd>Ctrl</kbd><kbd>K</kbd>
+    Search commands <kbd>Ctrl</kbd><kbd>K</kbd>
   </button>
   <button type="button" id="book-toggle" class="wr-link" aria-controls="book-sidebar" aria-expanded="true">Manuscript</button>
   <button type="button" id="book-project-new" class="wr-link" title="Create a local-first project copy with independent manuscript items">Book project</button>
   <input id="doc-title" class="doc-title" value="Untitled book" maxlength="120" title="Book title" aria-label="Book title" />
-  <span id="save-status" class="status wr-sr">Saved</span>
+  <span id="save-status" class="status">Saved</span>
   <a id="live-chip" class="wr-live" href="#" target="_blank" rel="noopener" hidden title="Open live site">Live</a>
   <span class="wr-top-spacer"></span>
 
@@ -93,8 +93,9 @@
         <button type="button" data-tab="view">View</button>
 
         <a href="support.html" class="tablike">Help</a>
+        <button type="button" id="writer-tools-toggle" aria-expanded="false" aria-controls="writer-home-tools">All tools</button>
       </div>
-      <div class="toolbar wr-ribbon-home" data-pane="home" role="toolbar" aria-label="Home">
+      <div id="writer-home-tools" class="toolbar wr-ribbon-home" data-pane="home" role="toolbar" aria-label="Home">
         <div class="wr-rgroup">
           <div class="wr-rgroup-body wr-clipboard">
             <button type="button" data-cmd="paste" class="wr-rbig" title="Paste">
@@ -472,7 +473,8 @@
       <div class="stage" data-writer-pages></div>
       <div class="w-zoom" aria-label="Zoom">
         <button type="button" id="canvas-zoom-out" title="Zoom out">−</button>
-        <span id="canvas-zoom-label">75%</span>
+        <button type="button" id="canvas-zoom-reset" title="Actual size (100%)"><span id="canvas-zoom-label">100%</span></button>
+        <button type="button" id="canvas-zoom-fit" title="Fit page in window">Fit</button>
         <button type="button" id="canvas-zoom-in" title="Zoom in">+</button>
       </div>
       <div class="sv-boot" data-sv-boot role="status" aria-live="polite">
@@ -493,7 +495,7 @@
 
       <span class="wr-status-spacer"></span>
       <button type="button" id="zoom-out">−</button>
-      <span id="zoom-label">75%</span>
+      <span id="zoom-label">100%</span>
       <button type="button" id="zoom-in">+</button>
     </footer>
   </div>

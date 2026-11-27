@@ -138,8 +138,9 @@ const WriterBook = (/** Initialize the book module in its private scope. */ () =
   /** Mount host and api. Returns an object containing refresh. */
   function mount(host, api) {
     let active = '';
+    const matterOpen=new Map();
     const escape = /** Escape text before inserting it into generated markup. Returns the transformed text. */ text => String(text || '').replace(/[&<>"']/g, /** Complete String.replace; select c. */ c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    host.innerHTML = '<header><span class="book-eyebrow">MORE WRITER / BOOKS</span><h2>Your manuscript</h2><p>A place for every chapter.</p></header>' +
+    host.innerHTML = '<header><button type="button" id="book-close" aria-label="Close manuscript navigation">×</button><span class="book-eyebrow">MORE WRITER</span><h2>Manuscript</h2></header>' +
       '<div class="book-tools"><button type="button" data-book-add="chapter" class="book-primary">＋ Add chapter</button><button type="button" id="book-starters">Book starters</button></div>' +
       '<div class="book-structure" id="book-structure" aria-label="Book sections"></div>' +
       '<details class="book-settings"><summary>Book details & format</summary><label>Author<input id="book-author" placeholder="Author or pen name" maxlength="160"></label>' +
@@ -156,16 +157,18 @@ const WriterBook = (/** Initialize the book module in its private scope. */ () =
       const index = (doc.content || []).findIndex(/** Match b.id to focused. */ b => b.id === focused);
       const current = list.find(/** Complete list.find. */ p => index >= p.start && index < p.end);
       if (current) active = current.id;
+      host.querySelectorAll('[data-book-group]').forEach(details=>matterOpen.set(details.dataset.bookGroup,details.open));
       host.querySelector('#book-structure').innerHTML = [['front', 'Front matter'], ['body', 'Chapters'], ['back', 'Back matter']].map(/** Complete map; run label.toLowerCase. */ ([group, label]) => {
         const members = list.filter(/** Match p.group to group. */ p => p.group === group);
-        return '<section><h3>' + label + '<span>' + members.length + '</span></h3>' + members.map(/** Complete members.map; run escape and p.words.toLocaleString. */ (p, i) =>
+        const fold=group!=='body';
+        return (fold?'<details class="book-matter-section" data-book-group="'+group+'"'+((matterOpen.has(group)?matterOpen.get(group):members.length>0)?' open':'')+'><summary>'+label+'<span>'+members.length+'</span></summary>':'<section><h3>'+label+'<span>'+members.length+'</span></h3>') + members.map(/** Complete members.map; run escape and p.words.toLocaleString. */ (p, i) =>
           '<div class="book-part' + (active === p.id ? ' is-active' : '') + '"><button type="button" data-book-focus="' + escape(p.id) + '"' + (active === p.id ? ' aria-current="true"' : '') + '><span>' + escape(p.title) + '</span><small>' + p.words.toLocaleString() + ' words</small></button>' +
           '<div class="book-part-actions"><button type="button" data-book-rename="' + escape(p.id) + '" aria-label="Rename ' + escape(p.title) + '">✎</button>' +
           '<button type="button" data-book-move="' + escape(p.id) + '" data-dir="-1" aria-label="Move ' + escape(p.title) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
           '<button type="button" data-book-move="' + escape(p.id) + '" data-dir="1" aria-label="Move ' + escape(p.title) + ' down"' + (i === members.length - 1 ? ' disabled' : '') + '>↓</button>' +
           '<button type="button" data-book-remove="' + escape(p.id) + '" aria-label="Delete ' + escape(p.title) + '">×</button></div></div>').join('') +
           (!members.length ? '<p class="book-empty">' + (group === 'body' ? 'Add a chapter, or use Heading 1 in your manuscript.' : 'Optional pages for your book.') + '</p>' : '') +
-          (group === 'body' ? '' : '<select aria-label="Add ' + label.toLowerCase() + '" data-book-matter><option value="">＋ Add ' + label.toLowerCase() + '</option>' + Object.keys(MATTER).filter(/** Match matter.k to group and exclude list.some. */ k => MATTER[k][1] === group && !list.some(/** Match p.kind to k. */ p => p.kind === k)).map(/** Complete Object.keys.filter.map. */ k => '<option value="' + k + '">' + MATTER[k][0] + '</option>').join('') + '</select>') + '</section>';
+          (group === 'body' ? '' : '<select aria-label="Add ' + label.toLowerCase() + '" data-book-matter><option value="">＋ Add ' + label.toLowerCase() + '</option>' + Object.keys(MATTER).filter(/** Match matter.k to group and exclude list.some. */ k => MATTER[k][1] === group && !list.some(/** Match p.kind to k. */ p => p.kind === k)).map(/** Complete Object.keys.filter.map. */ k => '<option value="' + k + '">' + MATTER[k][0] + '</option>').join('') + '</select>') + (fold?'</details>':'</section>');
       }).join('');
       for (const [id, value] of [['book-author', book.author || ''], ['book-target', book.targetWords || ''], ['book-format', book.format || '']]) {
         const input = host.querySelector('#' + id); if (document.activeElement !== input) input.value = value;
@@ -185,7 +188,8 @@ const WriterBook = (/** Initialize the book module in its private scope. */ () =
     }
     host.addEventListener('click', /** Handle click for host; run event.target.closest and api.getDoc. */ async event => {
       const button = event.target.closest('button'); if (!button || button.disabled || !api.getDoc()) return;
-      if (button.dataset.bookAdd) await addPart(button.dataset.bookAdd);
+      if(button.id==='book-close'){document.getElementById('book-toggle')?.click();document.getElementById('book-toggle')?.focus();}
+      else if (button.dataset.bookAdd) await addPart(button.dataset.bookAdd);
       else if (button.dataset.bookFocus) { active = button.dataset.bookFocus; api.focus(active); refresh(); }
       else if (button.dataset.bookRename) {
         const part = parts(api.getDoc()).find(/** Match p.id to button.dataset.book rename. */ p => p.id === button.dataset.bookRename); if (!part) return;

@@ -122,6 +122,7 @@
     "test:codebridge-save": "node scripts/test-codebridge-save.js",
     "test:dashboard-workspace": "node scripts/test-dashboard-workspace.js",
     "test:codebridge": "node scripts/test-codebridge.js",
+    "test:writer-workspace": "node scripts/test-writer-workspace.js",
     "test:writer": "node scripts/test-writer-document.js && node scripts/test-writer-engine.js",
     "test:brand-kits": "node scripts/test-brand-kits-ui.js",
     "test:history-selection": "node scripts/test-history-selection.js && WEBWORKS_HISTORY_ONLY=1 node scripts/test-webworks-shell.js",
