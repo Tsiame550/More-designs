@@ -908,6 +908,7 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
         return;
       }
       if (d.type === 'lcr:navigate-page' && d.pageId) {
+        if(globalThis.SitePages?.navigate(d.pageId))return;
         if (typeof TemplateNav !== 'undefined' && TemplateNav.navigateToPageId) {
           TemplateNav.navigateToPageId(d.pageId);
         } else if (typeof State !== 'undefined' && State.switchPage) {

@@ -297,11 +297,11 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
     return list.map(/** Build a result with id, name, slug, elements, layerOrder, frameWidth. */ (pg, i) => ({
       id: pg.id,
       name: pg.name || `Page ${i + 1}`,
-      slug: pg.slug || _pageSlug(pg.name, pg.id, i),
+      slug: globalThis.SitePages?.routes().find(p=>p.id===pg.id)?.slug || pg.slug || _pageSlug(pg.name, pg.id, i),
       elements: JSON.parse(JSON.stringify(pg.elements || {})),
       layerOrder: [...(pg.layerOrder || [])],
-      frameWidth: pg.frameWidth || 1440,
-      frameHeight: pg.frameHeight || 900,
+      frameWidth: pg.desktopFrameSize?.width || pg.frameWidth || 1440,
+      frameHeight: pg.desktopFrameSize?.height || pg.frameHeight || 900,
     })).filter(/** Check object.keys.length against 0. */ pg => includeEmpty || Object.keys(pg.elements).length > 0);
   }
 
@@ -341,7 +341,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
       out.push({
         id: p.id,
         name: p.name || ('Page ' + (i + 1)),
-        slug: p.slug || _pageSlug(p.name, p.id, i),
+        slug: globalThis.SitePages?.routes().find(pg=>pg.id===p.id)?.slug || p.slug || _pageSlug(p.name, p.id, i),
         html: html,
         htmlResponsive: (p.id === activeId && typeof State.get === 'function')
           ? (State.get('htmlResponsive') || p.htmlResponsive || {})
@@ -1387,7 +1387,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
             const html = snapshot ? _runWithPageState(snapshot, () => CodeGen.generatePage('html')) : '';
             if (snapshot && !html) throw new Error('A canvas page could not be generated');
             return { id: page.id, name: page.name || 'Page ' + (index + 1),
-              slug: page.slug || _pageSlug(page.name, page.id, index), generated: true,
+              slug: globalThis.SitePages?.routes().find(p=>p.id===page.id)?.slug || page.slug || _pageSlug(page.name, page.id, index), generated: true,
               html: html || '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body></body></html>' };
           });
           livePages.splice(0, livePages.length, ...complete);

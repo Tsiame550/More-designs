@@ -148,7 +148,7 @@ const State = (/** Initialize the state module in its private scope. */ function
 
   // Form-control and video props that the batch insert must keep as given.
   const CONTROL_KEYS = [
-    'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
+    'siteSection', 'pageTargetId', 'inputType', 'placeholder', 'name', 'required', 'buttonType', 'variant', 'color', 'cornerRadius',
     'buttonStates', 'fieldStates', 'fieldLabel', 'showFieldLabel', 'helperText',
     'nativeValidation', 'formDestination', 'formAction', 'formMethod', 'formSubmitMode', 'formSuccessMessage', 'formErrorMessage',
     'defaultValue', 'readOnly', 'disabled', 'minLength', 'maxLength', 'pattern', 'variableName', 'field',
@@ -293,9 +293,13 @@ const State = (/** Initialize the state module in its private scope. */ function
     const selection={ids,primary:ids.includes(_state.selectedElementId)?_state.selectedElementId:ids.at(-1)||null};
     const protoLinks=opts.includeProtoLinks?_cloneForHistory(_state.protoLinks):undefined;
     const textStyles=opts.includeTextStyles?_cloneForHistory(_state.textStyles):undefined;
-    const bytes = _estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0)+JSON.stringify(selection).length+(pagePresence?JSON.stringify(pagePresence).length:0);
+    const siteHistory=_cloneForHistory(globalThis.SitePages?.captureHistory?.(opts,{elements:_frameDocument(),order:_state.layerOrder})||{});
+    const siteBytes=(siteHistory.siteSharedPages||siteHistory.pages||[]).reduce((sum,p)=>sum+_estimateBytes(p.elements||{},p.order||p.layerOrder||[],{},null),0);
+    const bytes = siteBytes+_estimateBytes(elements, layerOrder, htmlResponsive, rawPageHtml)+(textStyles?JSON.stringify(textStyles).length:0)+(protoLinks?JSON.stringify(protoLinks).length:0)+JSON.stringify(selection).length+(pagePresence?JSON.stringify(pagePresence).length:0);
     return {
       kind: 'canvas',
+      ...siteHistory,
+      desktopFrameSize:_cloneForHistory(_state.desktopFrameSize),
       ...(pagePresence ? { pagePresence } : {}),
       selection,
       ...(opts.includeTextStyles ? {textStyles} : {}),
@@ -389,7 +393,8 @@ const State = (/** Initialize the state module in its private scope. */ function
     }
     // Legacy full snapshots (pre-slim history) may still carry these.
     if (Array.isArray(snap.pages)) {
-      _state.pages = _cloneJson(snap.pages) || [];
+      _state.pages = _cloneForHistory(snap.pages) || [];
+      if(snap.sitePagesSnapshot && snap.pageId)_state.activePageId=snap.pageId;
       _notify('pages');
     }
     if (Array.isArray(snap.templateBundlePages)) {
@@ -402,6 +407,8 @@ const State = (/** Initialize the state module in its private scope. */ function
     if (snap.frameWidth)  _state.frameWidth  = snap.frameWidth;
     if (snap.frameHeight) _state.frameHeight = snap.frameHeight;
     if (snap.framePreset) _state.framePreset = snap.framePreset;
+    if(snap.desktopFrameSize)_state.desktopFrameSize=_cloneForHistory(snap.desktopFrameSize);
+    globalThis.SitePages?.restoreHistory?.(snap);
   }
 
   /** Clone layer trees and remap identities once for clipboard and page duplication. */
@@ -1298,7 +1305,7 @@ const State = (/** Initialize the state module in its private scope. */ function
         if (_state.elements[_state._activeGroupId]) delete _state.elements[_state._activeGroupId]._editing;
         _state._activeGroupId = null;
       }
-      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1),includeProtoLinks:'protoLinks' in _state.history.past.at(-1),pagePresence:_state.history.past.at(-1).pagePresence});
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.past.at(-1),includeProtoLinks:'protoLinks' in _state.history.past.at(-1),sitePages:!!_state.history.past.at(-1).sitePagesSnapshot,pagePresence:_state.history.past.at(-1).pagePresence});
       _state.history.future.push(current);
       _trimHistoryStack(_state.history.future);
       const snap = _state.history.past.pop();
@@ -1344,7 +1351,7 @@ const State = (/** Initialize the state module in its private scope. */ function
     /** Reapply a future snapshot after undo, preserving the current state as a past snapshot and refreshing the editor views. */ redo() {
       if(_frameSession)this.exitGroupEdit();
       if (_state.history.future.length === 0) return false;
-      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1),pagePresence:_state.history.future.at(-1).pagePresence});
+      const current = _snapshotCanvas({includeTextStyles:'textStyles' in _state.history.future.at(-1),includeProtoLinks:'protoLinks' in _state.history.future.at(-1),sitePages:!!_state.history.future.at(-1).sitePagesSnapshot,pagePresence:_state.history.future.at(-1).pagePresence});
       _state.history.past.push(current);
       _trimHistoryStack(_state.history.past);
       const snap = _state.history.future.pop();
@@ -1714,6 +1721,7 @@ const State = (/** Initialize the state module in its private scope. */ function
       pg.frameWidth  = _state.frameWidth;
       pg.frameHeight = _state.frameHeight;
       pg.framePreset = _state.framePreset;
+      pg.desktopFrameSize=_cloneForHistory(_state.activeBreakpointId==='desktop'?{width:_state.frameWidth,height:_state.frameHeight}:_state.desktopFrameSize);
       pg.rawPageHtml = _state.rawPageHtml ?? pg.rawPageHtml ?? null;
       pg.rawPageHtmlDirty = !!_state.rawPageHtmlDirty;
       pg.htmlResponsive = _cloneForHistory(_state.htmlResponsive || {});
@@ -1814,6 +1822,8 @@ const State = (/** Initialize the state module in its private scope. */ function
       const copy = _cloneForHistory({ ...src, _history: undefined });
       copy.id   = newId;
       copy.name = src.name + ' Copy';
+      delete copy.siteHome;
+      if(globalThis.SitePages)copy.slug=SitePages.uniqueSlug(src.slug||copy.name);
       // A page copy starts its own history; source snapshots contain source IDs.
       delete copy._history;
       const { copies, links } = _cloneLayerBatch(copy.layerOrder.map(id => copy.elements[id]), { offset: 0 });
@@ -1852,11 +1862,12 @@ const State = (/** Initialize the state module in its private scope. */ function
         departing.frameWidth  = _state.frameWidth;
         departing.frameHeight = _state.frameHeight;
         departing.framePreset = _state.framePreset;
+        departing.desktopFrameSize=_cloneForHistory(_state.activeBreakpointId==='desktop'?{width:_state.frameWidth,height:_state.frameHeight}:_state.desktopFrameSize);
         departing.rawPageHtml = _state.rawPageHtml ?? null;
         departing.rawPageHtmlDirty = !!_state.rawPageHtmlDirty;
         departing.htmlResponsive = _cloneForHistory(_state.htmlResponsive || {}) || {};
         // Save this page's undo/redo stacks
-        departing._history = {
+        if(!globalThis.SitePages?.usesDocumentHistory?.())departing._history = {
           past:   _state.history.past.map(/** Build a result with. */ s => ({ ...s })),
           future: _state.history.future.map(/** Build a result with. */ s => ({ ...s })),
         };
@@ -1871,12 +1882,13 @@ const State = (/** Initialize the state module in its private scope. */ function
       _state.frameWidth  = target.frameWidth  || 1440;
       _state.frameHeight = target.frameHeight || 900;
       _state.framePreset = target.framePreset || '1440x900';
+      _state.desktopFrameSize=_cloneForHistory(target.desktopFrameSize||{width:target.frameWidth||1440,height:target.frameHeight||900});
       _state.rawPageHtml = target.rawPageHtml ?? null;
       _state.rawPageHtmlDirty = !!target.rawPageHtmlDirty;
       _state.htmlResponsive = _cloneForHistory(target.htmlResponsive || {}) || {};
 
       // ── 4. Restore target page's history (start fresh if none)
-      const savedHist = target._history || { past: [], future: [] };
+      const savedHist = globalThis.SitePages?.usesDocumentHistory?.()?_state.history:(target._history || { past: [], future: [] });
       _state.history.past   = savedHist.past.map(/** Build a result with. */ s => ({ ...s }));
       _state.history.future = savedHist.future.map(/** Build a result with. */ s => ({ ...s }));
 

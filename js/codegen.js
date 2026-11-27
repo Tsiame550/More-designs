@@ -114,6 +114,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   }
   /** Compute native link. */
   function _nativeLink(el) {
+    if(el.pageTargetId){const route=globalThis.SitePages?.routes().find(p=>p.id===el.pageTargetId);return route?{href:route.href,pageId:route.id}:null;}
     const links=typeof State!=='undefined'&&State.getProtoLinksFrom?State.getProtoLinksFrom(el.id):[];
     const link=links.find(/** Complete links.find; run includes. */ link=>(link.trigger||'click')==='click'&&['url','scroll'].includes(link.action));
     if(link?.action==='url'){const href=safeLinkHref(link.url);return href?{href,blank:link.externalTarget!=='_self'}:null;}
@@ -126,7 +127,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     return null;
   }
   /** Compute link attrs. Returns the value selected by the condition. */
-  function _linkAttrs(link) {return link?' href="'+_escHtml(link.href)+'"'+(link.blank?' target="_blank" rel="noopener noreferrer"':'')+(link.scroll?' data-more-scroll="'+(link.smooth?'smooth':'auto')+'"':''):'';}
+  function _linkAttrs(link) {return link?' href="'+_escHtml(link.href)+'"'+(link.blank?' target="_blank" rel="noopener noreferrer"':'')+(link.pageId?' data-more-page="'+_escHtml(link.pageId)+'"':'')+(link.scroll?' data-more-scroll="'+(link.smooth?'smooth':'auto')+'"':''):'';}
 
   /** Compute data id attr. */
   function dataIdAttr(el) {
@@ -1889,7 +1890,7 @@ ${linkJS}` : base;
           ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + Forms.exportSubmissionScript() + '<\/script>'
           : '';
 
-        const scrollBoot='<script>document.addEventListener("click",function(event){var link=event.target.closest("a[data-more-scroll]");if(!link)return;var id;try{id=decodeURIComponent(link.hash.slice(1));}catch(_){return;}var target=document.getElementById(id);if(target){event.preventDefault();target.scrollIntoView({behavior:link.dataset.moreScroll,block:"start"});}});<\/script>';
+        const scrollBoot='<script>document.addEventListener("click",function(event){var page=event.target.closest("a[data-more-page]");if(page&&parent!==window){event.preventDefault();parent.postMessage({type:"lcr:navigate-page",pageId:page.dataset.morePage},"*");return;}var link=event.target.closest("a[data-more-scroll]");if(!link)return;var id;try{id=decodeURIComponent(link.hash.slice(1));}catch(_){return;}var target=document.getElementById(id);if(target){event.preventDefault();target.scrollIntoView({behavior:link.dataset.moreScroll,block:"start"});}});<\/script>';
         const fitBoot = scrollBoot+'<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
         const hasVideo = ids.some(/** Select elements.id and check elements.id.type against video. */ function (id) { return elements[id] && elements[id].type === 'video'; });
         const videoBoot = hasVideo

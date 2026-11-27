@@ -94,6 +94,7 @@ module.exports = [
   'js/webworks-shell.js',
   'js/layer-actions.js',
   'js/native-library.js',
+  'js/site-pages.js',
   'js/webworks-assistant-plan.js',
   'js/webworks-assistant-timing.js',
   'js/webworks-assistant-assets.js',
