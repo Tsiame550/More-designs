@@ -275,7 +275,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
   function _collectPageSnapshots(scope, includeEmpty = false) {
     if (typeof State !== 'undefined' && State._flushActivePage) State._flushActivePage();
 
-    const allPages = (typeof State !== 'undefined' && State.get && State.get('pages')) || [];
+    const allPages = ((typeof State !== 'undefined' && State.get && State.get('pages')) || []).filter(p=>scope!=='full'||!p.cmsTemplate);
     if (!allPages.length) {
       const elements = (typeof State !== 'undefined' && State.getAllElements()) || {};
       if (!Object.keys(elements).length) return [];
@@ -313,7 +313,7 @@ var ExportZip = (/** Initialize the export zip module in its private scope. */ (
     if (typeof State === 'undefined') return [];
     if (typeof State._flushActivePage === 'function') State._flushActivePage();
 
-    const allPages = State.get('pages') || [];
+    const allPages = (State.get('pages') || []).filter(p=>scope!=='full'||!p.cmsTemplate);
     const bundle = State.get('templateBundlePages') || [];
     const activeId = State.getActivePageId && State.getActivePageId();
     const list = !allPages.length
@@ -1370,7 +1370,7 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
     // HTML + live template pages → ship-quality multi-page site (not CodeGen layers)
     if (target === 'html') {
       const livePages = _collectLiveHtmlPages(opts.scope);
-      const allPages = (typeof State !== 'undefined' && State.get && State.get('pages')) || [];
+      const allPages = ((typeof State !== 'undefined' && State.get && State.get('pages')) || []).filter(p=>opts.scope!=='full'||!p.cmsTemplate);
       // Use full documents for both canvas and live pages so layout/runtime are
       // preserved before the shared source-separation step.
       try {

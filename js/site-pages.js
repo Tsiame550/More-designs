@@ -7,7 +7,7 @@ const SitePages = (() => {
   const pages=()=>State.get('pages')||[];
   function routes(){
     const home=pages().find(p=>p.siteHome),used=new Set(home?['home']:[]);
-    return pages().map((page,index)=>{
+    return pages().filter(page=>!page.cmsTemplate).map((page,index)=>{
       const base=String(page.slug||page.name||'page-'+(index+1)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'page';
       let slug=page.id===home?.id?'home':base,n=2;
       while(page.id!==home?.id&&used.has(slug==='index'?'home':slug))slug=base+'-'+n++;
@@ -19,11 +19,11 @@ const SitePages = (() => {
     const used=new Set(routes().map(p=>p.slug)),base=String(value||'page').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'page';
     let slug=base,n=2;while(used.has(slug)||(['home','index'].includes(slug)&&[...used].some(s=>['home','index'].includes(s))))slug=base+'-'+n++;return slug;
   }
-  function usesDocumentHistory(){return pages().some(p=>p.siteProjectId);}
+  function usesDocumentHistory(){return pages().some(p=>p.siteProjectId)||(State.get('contentCollections')||[]).length>0;}
   function captureHistory(opts={},live){
     if(!opts.sitePages&&!usesDocumentHistory())return {};
     const active=State.getActivePageId();
-    return {sitePagesSnapshot:true,pages:pages().map(({_history,...page})=>page.id===active?{...page,elements:live?.elements||State.peekElements(),layerOrder:live?.order||State.getLayerOrder(),frameWidth:State.get('frameWidth'),frameHeight:State.get('frameHeight'),desktopFrameSize:State.get('desktopFrameSize'),rawPageHtml:State.get('rawPageHtml')}:page)};
+    return {sitePagesSnapshot:true,contentCollections:State.get('contentCollections')||[],pages:pages().map(({_history,...page})=>page.id===active?{...page,elements:live?.elements||State.peekElements(),layerOrder:live?.order||State.getLayerOrder(),frameWidth:State.get('frameWidth'),frameHeight:State.get('frameHeight'),desktopFrameSize:State.get('desktopFrameSize'),rawPageHtml:State.get('rawPageHtml')}:page)};
   }
   function restoreHistory(){resetBaseline();}
   function resetBaseline(){lastPage=State.getActivePageId();baseline=new Map(Object.values(State.peekElements()).filter(n=>n.siteSection&&!n._groupChild).map(n=>[n.id,copy(n)]));}
@@ -171,6 +171,7 @@ const SitePages = (() => {
   }
   function setHome(){
     const active=State.getActivePage();if(!active)return;
+    if(active.cmsTemplate)throw Error('Choose a normal page or an item page as the homepage. Detail designs are not published.');
     State.pushHistory({sitePages:true});for(const page of pages())page.siteHome=page.id===active.id;
     State.set('pages',pages().slice());refresh();UI.showToast('This page is the website homepage (index.html).');
   }
@@ -189,7 +190,7 @@ const SitePages = (() => {
   function renderTools(){
     const panel=document.getElementById('panel-pages');if(!panel)return;
     let tools=document.getElementById('website-tools');if(!tools){tools=document.createElement('details');tools.id='website-tools';tools.style.cssText='padding:12px;border-top:1px solid var(--border);font:12px/1.5 system-ui;flex-shrink:0;max-height:65%;overflow:auto';tools.innerHTML='<summary style="cursor:pointer;font-weight:600">Website tools</summary><p style="font-size:11px">Shared header and footer edits update linked pages. Detach a section to change only this page.</p><div data-actions style="display:grid;gap:6px;margin-top:10px"></div><label style="display:block;margin-top:12px">Link selected layer to page<select id="website-link-target" style="width:100%"></select></label><button id="website-link-apply" style="margin-top:6px">Apply page link</button><p role="status" style="font-size:11px"></p>';panel.appendChild(tools);
-      const actions=[['Build website',openBuilder],['Publish website',()=>window.SitePublishing.open()],['Set this page as homepage',setHome],['Share selection as header',()=>shareSelection('header')],['Share selection as footer',()=>shareSelection('footer')],['Use shared header on this page',()=>useSection('header')],['Use shared footer on this page',()=>useSection('footer')],['Detach selected shared section',detach],['Export complete website',()=>ExportZip.downloadZip('html',{scope:'full',flatRoot:true,includeJS:true})]];
+      const actions=[['Build website',openBuilder],['Publish website',()=>window.SitePublishing.open()],['Manage content',()=>window.SiteContent.open()],['Set this page as homepage',setHome],['Share selection as header',()=>shareSelection('header')],['Share selection as footer',()=>shareSelection('footer')],['Use shared header on this page',()=>useSection('header')],['Use shared footer on this page',()=>useSection('footer')],['Detach selected shared section',detach],['Export complete website',()=>ExportZip.downloadZip('html',{scope:'full',flatRoot:true,includeJS:true})]];
       for(const [label,action] of actions){const b=document.createElement('button');b.textContent=label;b.type='button';b.style.cssText='padding:8px;text-align:left;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-primary);cursor:pointer';b.onclick=()=>{try{action();}catch(e){tools.querySelector('[role=status]').textContent=e.message;}};tools.querySelector('[data-actions]').appendChild(b);}
       tools.querySelector('#website-link-apply').onclick=()=>{try{setPageLink(tools.querySelector('select').value);tools.querySelector('[role=status]').textContent='Page link updated.';}catch(e){tools.querySelector('[role=status]').textContent=e.message;}};
     }

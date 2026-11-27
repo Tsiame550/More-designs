@@ -46,6 +46,7 @@ const State = (/** Initialize the state module in its private scope. */ function
     activePageId: null,
     brandKitId: null,
     brandKitLabel: '',
+    contentCollections: [],
     assetIds: [],
     tokens: {
       colors: {
@@ -392,6 +393,7 @@ const State = (/** Initialize the state module in its private scope. */ function
       _notify('htmlResponsive');
     }
     // Legacy full snapshots (pre-slim history) may still carry these.
+    if(Array.isArray(snap.contentCollections))_state.contentCollections=_cloneForHistory(snap.contentCollections);
     if (Array.isArray(snap.pages)) {
       _state.pages = _cloneForHistory(snap.pages) || [];
       if(snap.sitePagesSnapshot && snap.pageId)_state.activePageId=snap.pageId;
@@ -1746,6 +1748,7 @@ const State = (/** Initialize the state module in its private scope. */ function
         tokens: _state.tokens,
         brandKitId: _state.brandKitId || null,
         brandKitLabel: _state.brandKitLabel || '',
+        contentCollections: _state.contentCollections || [],
         assetIds: Array.isArray(_state.assetIds) ? _state.assetIds : [],
         variables: _state.variables,
         variableCollections: _state.variableCollections,
@@ -1823,6 +1826,7 @@ const State = (/** Initialize the state module in its private scope. */ function
       copy.id   = newId;
       copy.name = src.name + ' Copy';
       delete copy.siteHome;
+      delete copy.cmsTemplate;delete copy.cmsItem;delete copy.cmsLists;
       if(globalThis.SitePages)copy.slug=SitePages.uniqueSlug(src.slug||copy.name);
       // A page copy starts its own history; source snapshots contain source IDs.
       delete copy._history;
@@ -2024,6 +2028,7 @@ const State = (/** Initialize the state module in its private scope. */ function
       if (Array.isArray(data.variables))           _state.variables  = data.variables;
       if (Array.isArray(data.variableCollections)) _state.variableCollections = data.variableCollections;
       if (data.tokens)                             _state.tokens     = data.tokens;
+      _state.contentCollections=Array.isArray(data.contentCollections)?data.contentCollections:[];
       if (data.brandKitId !== undefined)           _state.brandKitId = data.brandKitId || null;
       if (data.brandKitLabel !== undefined)        _state.brandKitLabel = data.brandKitLabel || '';
       if (Array.isArray(data.assetIds))            _state.assetIds = data.assetIds.slice();

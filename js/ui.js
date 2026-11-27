@@ -966,6 +966,7 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
       State.set('fileNameFromTemplate', null);
     }
 
+    State.set('contentCollections', []);
     // Reset all elements on current canvas
     Object.keys(State.peekElements()).forEach(/** Apply State.deleteElement to this entry. */ id => State.deleteElement(id));
     State.get('history').past.length   = 0;

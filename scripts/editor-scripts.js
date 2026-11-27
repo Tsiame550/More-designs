@@ -96,6 +96,7 @@ module.exports = [
   'js/native-library.js',
   'js/site-pages.js',
   'js/site-publishing.js',
+  'js/site-content.js',
   'js/webworks-assistant-plan.js',
   'js/webworks-assistant-timing.js',
   'js/webworks-assistant-assets.js',
