@@ -292,6 +292,7 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     fd.append('format', opts.format || 'html');
     fd.append('scope', opts.scope || 'full');
     if (opts.fileId) fd.append('file_id', opts.fileId);
+    for (const [key,value] of [['base_release_id',opts.baseReleaseId],['source_revision',opts.sourceRevision],['release_label',opts.label]]) if(value!==undefined&&value!==null) fd.append(key,String(value));
     const data = await apiMultipart(`/deploy/${provider}`, fd);
     if (opts.logId) showLog(opts.logId, data.url ? `Success: ${data.url}` : 'Deploy accepted.');
     if (data.url && typeof CanvasPreview !== 'undefined' && CanvasPreview.setLiveUrl) {
@@ -319,12 +320,13 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     return deployZipBlob('more', zip, {
       format: 'html',
       scope: opts.scope || 'full',
-      fileId: fileId,
+      fileId: fileId, baseReleaseId:opts.baseReleaseId, sourceRevision:opts.sourceRevision, label:opts.label,
     });
   }
 
   /** Deploy full site from the editor and open the live URL. */
   async function deployFullSite(options) {
+    if(window.SitePublishing)return window.SitePublishing.open();
     const opts = Object.assign({ scope: 'full' }, options || {});
     if (!token()) {
       toast('Sign in to deploy', true);
@@ -332,7 +334,7 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     }
     toast('Deploying full site…');
     try {
-      const fileId = (typeof State !== 'undefined' && State.get && State.get('cloudFileId')) || null;
+      const fileId = window.ApiBridge?.fileId || (typeof State !== 'undefined' && State.get && State.get('cloudFileId')) || null;
       const data = await quickmore(fileId, opts);
       if (data && data.url) {
         toast('Live: ' + data.url, 5000);

@@ -18,6 +18,7 @@ const cookieParser  = require('cookie-parser');
 const path          = require('path');
 
 const db         = require('./src/lib/db');
+const {SITES_DIR}=require('./src/lib/moreHost');
 const { verifyTransport } = require('./src/lib/mailer');
 const authRoutes  = require('./src/routes/auth');
 const filesRoutes  = require('./src/routes/files');
@@ -65,7 +66,6 @@ const readlyReaderRoutes = require('./src/routes/readly-reader');
   const communityRoutes = require('./src/routes/community');
   const spineRoutes = require('./src/routes/spine');
   const studioExportRoutes = require('./src/routes/studio-export');
-const { resolveSiteFile, getSiteDir, SITES_DIR } = require('./src/lib/moreHost');
 const {
   MARKETING_PAGES,
   injectMarketingHtml,
@@ -117,6 +117,9 @@ async function start() {
     const asNum = Number(trustProxy);
     app.set('trust proxy', Number.isFinite(asNum) ? asNum : trustProxy);
   }
+
+  app.use(require('./src/lib/siteHosting').visitorOriginOnly);
+  if(process.env.HOSTING_ORIGIN)app.use('/forms',cors({origin:process.env.HOSTING_ORIGIN,credentials:false,methods:['POST','OPTIONS']}));
 
   // Stripe webhook needs raw body (before express.json)
   app.post('/billing/webhook', express.raw({ type: 'application/json' }), handleStripeWebhook);
@@ -291,6 +294,7 @@ async function start() {
 
   // ── Static frontend ───────────────────────────────────────────────────────
   // Public font files also load in exported documents with an opaque origin.
+  app.use(require('./src/lib/siteHosting').staticGuard(FRONTEND_DIR));
   app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads'), { /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
   app.use('/vendor/studio-onnx/1.22.0', express.static(require('path').resolve(__dirname, 'node_modules/onnxruntime-web/dist'), { maxAge: '1y', immutable: true }));
   app.use(express.static(FRONTEND_DIR, { index: false, /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
@@ -380,18 +384,7 @@ async function start() {
   app.get('/press/read', /** Handle GET /press/read requests. Writes the HTTP response. */ (_req, res) => res.redirect(301, '/readly/read'));
 
   // ── Hosted sites (more Deploy) ───────────────────────────────────────────
-  /** Compute serve hosted. Returns the result of res.status.send. Writes the HTTP response. */
-  function serveHosted(req, res) {
-    const slug = req.params.slug;
-    const siteDir = getSiteDir(slug);
-    if (!siteDir) {
-      return res.status(404).send('Hosted site not found');
-    }
-    const rel = req.params.path || '';
-    const filePath = resolveSiteFile(siteDir, rel);
-    if (!filePath) return res.status(404).send('Not found');
-    res.sendFile(filePath);
-  }
+  const {serveHosted}=require('./src/lib/siteHosting');
   app.get('/h/:slug', serveHosted);
   app.get('/h/:slug/*path', serveHosted);
 

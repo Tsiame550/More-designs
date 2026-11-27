@@ -1078,6 +1078,7 @@ async function init({ handleSignals = true } = {}) {
   client.release();
 
   await bootstrap();
+  await exec(require('./siteReleases').SCHEMA_SQL);
 
   // Identity provider state is database-owned, never inferred from an avatar or browser setting.
   // Existing databases receive this column without dropping accounts or sessions.

@@ -105,6 +105,11 @@ async function handleDeploy(req, res, provider) {
   return enqueueDeployJob(req, res, { type: 'deploy.provider', provider });
 }
 
+// Owned site releases share the deploy router's authentication boundary.
+router.get('/more/site',async(req,res)=>{try{if(typeof req.query.file_id!=='string')return res.status(400).json({error:'file_id is required'});res.json({site:await require('../lib/siteReleases').siteForFile(req.user.id,req.query.file_id)});}catch(e){res.status(e.status||500).json({error:e.message});}});
+router.get('/more/sites/:id/releases',async(req,res)=>{try{res.json(await require('../lib/siteReleases').releases(req.user.id,req.params.id));}catch(e){res.status(e.status||500).json({error:e.message});}});
+router.post('/more/sites/:id/rollback',async(req,res)=>{try{res.json(await require('../lib/siteReleases').rollback(req.user.id,req.params.id,req.body.release_id,req.body.base_release_id));}catch(e){res.status(e.status||500).json({error:e.message});}});
+
 // GET /deploy/credentials
 router.get('/credentials', /** Handle GET /credentials requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const rows = await db.all(
@@ -182,7 +187,7 @@ router.post('/more', upload.single('zip'), /** Handle POST /more requests. Acces
   return enqueueDeployJob(req, res, {
     type: 'deploy.more',
     provider: 'more',
-    extraPayload: { title, fileId: req.body?.file_id || null },
+    extraPayload: { title, fileId: req.body?.file_id || null,baseReleaseId:req.body?.base_release_id,sourceRevision:req.body?.source_revision,label:req.body?.release_label },
   });
 });
 

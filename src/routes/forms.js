@@ -81,7 +81,13 @@ publicRouter.post('/:fileId/submit', /** Handle POST /:fileId/submit requests. P
 
   const packed = await loadFormEnvelope(fileId);
   if (!packed || !packed.file) return res.status(404).json({ error: 'Form not found' });
-  const { file, data } = packed;
+  const { file } = packed;
+  let data=packed.data;
+  if(req.query.release){
+    const release=await db.get('SELECT r.form_schema_json FROM hosted_site_releases r JOIN hosted_sites s ON s.id=r.site_id WHERE r.id=? AND s.file_id=? AND s.active_release_id=r.id',[String(req.query.release),fileId]);
+    if(!release?.form_schema_json)return res.status(409).json({error:'This website version is no longer live. Reload the page.'});
+    data=Object.assign({},data,JSON.parse(release.form_schema_json));
+  }
   if (file.hidden) return res.status(404).json({ error: 'Form not found' });
 
   const fields = Array.isArray(data.fields) ? data.fields : [];

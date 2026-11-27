@@ -6,10 +6,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { v4: uuidv4 } = require('uuid');
 const AdmZip = require('adm-zip');
 const db = require('./db');
-const { assertDeployAllowed } = require('./deployLimits');
 
 const SITES_DIR = path.resolve(
   process.env.HOSTED_SITES_DIR ||
@@ -28,7 +26,7 @@ function slugify(name) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40) || 'site';
-  return `${base}-${Date.now().toString(36).slice(-5)}`;
+  return `${base}-${require('crypto').randomBytes(5).toString('hex')}`;
 }
 
 /** Compute safe slug. Returns the value selected by the condition. */
@@ -143,27 +141,31 @@ function getContentRoot(siteDir) {
 function resolveSiteFile(siteDir, relPath) {
   const root = getContentRoot(siteDir);
   if (!root) return null;
-  const safe = String(relPath || '').replace(/\.\./g, '').replace(/^\/+/, '');
+  const safe = String(relPath || '').replace(/^\/+/, '');
+  if(safe.split(/[\\/]/).some(p=>p.startsWith('.'))||safe.includes('\\')||safe.includes('\0'))return null;
+  const realRoot=fs.realpathSync(root);
+  function confined(file){return fs.existsSync(file)&&fs.realpathSync(file).startsWith(realRoot+path.sep);}
   let filePath = path.join(root, safe);
   if (!filePath.startsWith(root + path.sep) && filePath !== root) {
     return null;
   }
+  if (fs.existsSync(filePath) && filePath!==root && !confined(filePath)) return null;
   if (!safe || safe.endsWith('/')) {
     const index = path.join(root, 'index.html');
-    if (fs.existsSync(index)) return index;
+    if (confined(index)) return index;
   }
-  if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) return filePath;
+  if (confined(filePath) && fs.statSync(filePath).isFile()) return filePath;
   if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
     const index = path.join(filePath, 'index.html');
-    if (fs.existsSync(index)) return index;
+    if (confined(index)) return index;
   }
   // Try .html for clean URLs (e.g. /pricing → pricing.html)
   if (safe && !path.extname(safe)) {
     const htmlPath = path.join(root, `${safe}.html`);
-    if (fs.existsSync(htmlPath) && fs.statSync(htmlPath).isFile()) return htmlPath;
+    if (confined(htmlPath) && fs.statSync(htmlPath).isFile()) return htmlPath;
   }
   const index = path.join(root, 'index.html');
-  if (fs.existsSync(index)) return index;
+  if (confined(index)) return index;
   return null;
 }
 
@@ -179,52 +181,8 @@ async function findHosted(userId, fileId) {
 }
 
 /** Compute publish zip. Returns an object containing id, slug, url, siteDir, republished. Accesses database state. */
-async function publishZip(userId, zipPath, { fileId, title } = {}) {
-  const limitCheck = await assertDeployAllowed(userId);
-  if (!limitCheck.ok) {
-    const err = new Error(limitCheck.error);
-    err.status = 429;
-    err.quota = limitCheck;
-    throw err;
-  }
-
-  const prev = await findHosted(userId, fileId);
-  const plan = planHostTarget(prev, { fileId, title });
-  const siteDir = siteDirForSlug(plan.slug);
-  if (!siteDir) throw new Error('Could not place the live site');
-  replaceHostedSite(siteDir, zipPath);
-
-  const url = plan.url;
-  const id = plan.id || uuidv4();
-  const ts = now();
-
-  if (plan.republish) {
-    await db.run(
-      `UPDATE hosted_sites SET disk_path = ?, url = ? WHERE id = ? AND user_id = ?`,
-      [siteDir, url, plan.id, userId]
-    );
-  } else {
-    await db.run(
-      `INSERT INTO hosted_sites (id, user_id, file_id, slug, disk_path, url, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [id, userId, fileId || null, plan.slug, siteDir, url, ts]
-    );
-  }
-
-  await db.run(
-    `INSERT INTO deploy_history (id, user_id, provider, status, url, message, format, error_detail, created_at)
-     VALUES (?, ?, 'more', 'success', ?, ?, 'html', NULL, ?)`,
-    [uuidv4(), userId, url, plan.republish ? 'Republished in place' : 'Published to more hosting', ts]
-  );
-
-  if (fileId) {
-    await db.run(
-      `UPDATE files SET deploy_url = ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
-      [url, ts, fileId, userId]
-    );
-  }
-
-  return { id, slug: plan.slug, url, siteDir, republished: plan.republish };
+async function publishZip(userId,zipPath,options={}) {
+  return require('./siteReleases').publish(userId,zipPath,options);
 }
 
 /** Read site dir. Returns dir. Accesses filesystem data. */

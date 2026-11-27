@@ -124,12 +124,12 @@ async function handleDeploymore(job) {
     }
     const result = await publishZip(job.user_id, tmp, {
       fileId: payload.fileId || null,
-      title,
+      title,baseReleaseId:payload.baseReleaseId,sourceRevision:payload.sourceRevision,label:payload.label,
     });
     return {
       url: result.url,
       deploy_id: result.id,
-      slug: result.slug,
+      slug: result.slug,release_id:result.release_id,version:result.version,
       provider: 'more',
     };
   } finally {
