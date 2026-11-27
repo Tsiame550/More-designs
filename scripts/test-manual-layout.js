@@ -15,3 +15,19 @@ const hiddenGrid=layout(container([{id:'a',visible:false,width:100,height:40},{i
 const spanning=layout(container([{id:'feature',width:100,height:80,alSizing:'fill',gridColumnSpan:2},{id:'small',width:100,height:40,alSizing:'fill'},{id:'next',width:100,height:40,alSizing:'fill',gridColumnSpan:2}],{direction:'grid',columns:3}));assert.ok(Math.abs(spanning[0].width-(440/3*2+20))<0.001);assert.ok(Math.abs(spanning[1].x-(10+(440/3+20)*2))<0.001);assert.equal(spanning[2].y,110);
 const clamped=layout(container([{id:'wide',width:100,height:40,alSizing:'fill',gridColumnSpan:12}],{direction:'grid',columns:2}));assert.equal(clamped[0].width,480,'span cannot create implicit columns beyond configured tracks');
 console.log('Manual layout solver: rows, columns, fill/stretch, wrapping, space-between and hidden children passed');
+// Adaptive tracks use the same minimum width and split gaps as CSS grid.
+const cards=Array.from({length:5},(_,i)=>({id:'card-'+i,width:200,height:80,alSizing:'fill'}));
+for(const [width,columns] of [[1000,3],[700,2],[342,1]]) {
+ const parent={...container(cards,{direction:'grid',columnMode:'auto',minColumnWidth:240,rowGap:32,columnGap:24}),width};
+ const arranged=layout(parent);assert.equal(box.LayerLayout.gridColumns(parent),columns);
+ assert.equal(arranged[columns]?.y,122);
+ assert(arranged.every(c=>c.x+c.width<=width-10+.001));
+}
+const few={...container(cards.slice(0,2),{direction:'grid',columnMode:'auto',minColumnWidth:240}),width:1400};
+assert.equal(box.LayerLayout.gridColumns(few),2,'empty auto-fit tracks collapse');
+assert.equal(layout(few)[0].width,680);
+const splitWrap=layout({...container(cards.map(c=>({...c,alSizing:'fixed'})),{direction:'row-wrap',rowGap:36,columnGap:12}),width:440});
+assert.equal(splitWrap[1].x,222);assert.equal(splitWrap[2].y,126);
+const imageGrid={...container([{id:'photo',type:'image',width:240,height:120,alSizing:'fill',layoutAspectRatio:2},{id:'card',width:240,height:120,alSizing:'fill'}],{direction:'grid',columnMode:'auto',minColumnWidth:240,rowGap:40,columnGap:24}),width:342};
+const proportional=layout(imageGrid);assert.equal(proportional[0].width,322);assert.equal(proportional[0].height,161);assert.equal(proportional[1].y,211);
+assert.equal(imageGrid.children[0].height,120,'image layout does not mutate saved proportions');

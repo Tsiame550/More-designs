@@ -190,11 +190,16 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
 
   /** Compute grid css. Returns an array. */
   function _gridCSS(al) {
-    return ['display: grid;','grid-template-columns: repeat('+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+', minmax(0, 1fr));','grid-auto-rows: max-content;','align-content: start;'];
+    const tracks=al.columnMode==='auto'?'auto-fit, minmax(min(100%, '+px(Math.max(40,+al.minColumnWidth||240))+'), 1fr)':Math.max(1,Math.min(12,Math.round(+al.columns||3)))+', minmax(0, 1fr)';
+    return ['display: grid;','grid-template-columns: repeat('+tracks+');','grid-auto-rows: max-content;','align-content: start;'];
+  }
+  function _layoutGapCSS(al) {
+    const common=Math.max(0,+al.gap||0);
+    return ['row-gap: '+px(al.rowGap==null?common:Math.max(0,+al.rowGap||0))+';','column-gap: '+px(al.columnGap==null?common:Math.max(0,+al.columnGap||0))+';'];
   }
   /** Compute grid child css. Returns an array. */
   function _gridChildCSS(child,al) {
-    return ['grid-column: span '+Math.max(1,Math.min(12,Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)))+';','position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.alCounterSizing==='stretch'?'100%':px(child.height))+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
+    return ['grid-column: span '+(al.columnMode==='auto'?1:Math.max(1,Math.min(12,Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1))))+';','position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.type==='image'&&+child.layoutAspectRatio>0?'auto':child.alCounterSizing==='stretch'?'100%':px(child.height))+';','aspect-ratio: '+(child.type==='image'&&+child.layoutAspectRatio>0?Number(child.layoutAspectRatio):'auto')+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
   }
   /** Compute child auto layout. Returns the value selected by the condition. */
   function _childAutoLayout(el) {
@@ -290,7 +295,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
           const dir = childAL.direction || 'row';
           if (dir === 'column')   lines.push(`flex-direction: column;`);
           if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
-          if (childAL.gap)        lines.push(`gap: ${px(childAL.gap)};`);
+          lines.push(..._layoutGapCSS(childAL));
           if (childAL.align && childAL.align !== 'flex-start') lines.push(`align-items: ${childAL.align};`);
           const spacingMode = childAL.spacingMode || 'packed';
           const justify = spacingMode === 'space-between' ? 'space-between' : (childAL.justify || 'flex-start');
@@ -467,7 +472,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
       const dir = al.direction || 'row';
       if (dir === 'column')   lines.push(`flex-direction: column;`);
       if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
-      if (al.gap)             lines.push(`gap: ${px(al.gap)};`);
+      lines.push(..._layoutGapCSS(al));
       if (al.align   && al.align   !== 'flex-start') lines.push(`align-items: ${al.align};`);
       if (al.justify && al.justify !== 'flex-start') lines.push(`justify-content: ${al.justify};`);
     } else if (el.type === 'text') {
@@ -1040,7 +1045,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         containerLines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']).map(/** Complete map. */ line=>'  '+line));
         if (alDir === 'column')   containerLines.push(`  flex-direction: column;`);
         if (alDir === 'row-wrap') containerLines.push(`  flex-wrap: wrap;`);
-        if (al.gap)               containerLines.push(`  gap: ${px(al.gap)};`);
+        containerLines.push(..._layoutGapCSS(al).map(line=>'  '+line));
         const spacingMode = al.spacingMode || 'packed';
         const justify = spacingMode === 'space-between' ? 'space-between' : (al.justify || 'flex-start');
         if (al.align   && al.align   !== 'flex-start') containerLines.push(`  align-items: ${al.align};`);
@@ -1307,7 +1312,10 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
 
     // Layout
     if (al) {
-      classes.push('flex');
+      classes.push(al.direction==='grid'?'grid':'flex');
+      if(al.direction==='grid')classes.push(al.columnMode==='auto'?'grid-cols-[repeat(auto-fit,minmax(min(100%,'+Math.max(40,+al.minColumnWidth||240)+'px),1fr))]':'grid-cols-'+Math.max(1,Math.min(12,Math.round(+al.columns||3))));
+      if(al.rowGap!=null)classes.push(_twSpacing('gap-y',al.rowGap));
+      if(al.columnGap!=null)classes.push(_twSpacing('gap-x',al.columnGap));
       if (al.direction === 'column')   classes.push('flex-col');
       if (al.direction === 'row-wrap') classes.push('flex-wrap');
       if (al.gap) classes.push(_twSpacing('gap', al.gap));
@@ -1644,11 +1652,11 @@ ${linkJS}` : base;
         const lines = [];
         const hasOverride=/** Restate base values on devices without an override, avoiding media-query leakage. */ key=>Object.values(el.responsive||{}).some(/** Check for an explicitly stored property. */ value=>Object.hasOwn(value||{},key));
         if(_hasDeviceCopy(el))rules.push('  .'+name+' > [data-more-device-copy] { display: none; }\n  .'+name+' > [data-more-device-copy="'+bp.id+'"] { display: contents; }');
-        if(manual?.autoLayout){
-          const al={...el.autoLayout,...manual.autoLayout,padding:{...el.autoLayout?.padding,...manual.autoLayout.padding}};
+        if(el.autoLayout?.enabled && (manual?.autoLayout || Object.values(el.responsive||{}).some(value=>value.autoLayout))){
+          const al={...el.autoLayout,...manual?.autoLayout,padding:{...el.autoLayout?.padding,...manual?.autoLayout?.padding}};
           if(al.direction==='grid')lines.push(..._gridCSS(al));
           else lines.push('display: flex;','grid-template-columns: none;','flex-direction: '+(al.direction==='column'?'column':'row')+';','flex-wrap: '+(al.direction==='row-wrap'?'wrap':'nowrap')+';');
-          lines.push('gap: '+px(al.gap||0)+';','padding: '+['top','right','bottom','left'].map(/** Serialize device-specific four-sided spacing. */ side=>px(al.padding[side]||0)).join(' ')+';');
+          lines.push(..._layoutGapCSS(al),'padding: '+['top','right','bottom','left'].map(/** Serialize device-specific four-sided spacing. */ side=>px(al.padding[side]||0)).join(' ')+';');
         }
         if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
@@ -1674,11 +1682,12 @@ ${linkJS}` : base;
         }else if(ov.visible===false)lines.push('display: none;');
         if (ov.padding != null) lines.push(`padding: ${px(ov.padding)};`);
         if (ov.borderRadius != null) lines.push(`border-radius: ${px(ov.borderRadius)};`);
+        if(parentLayout?.enabled&&parentLayout.direction==='grid'&&parentLayout.columnMode==='auto')lines.push(..._gridChildCSS({...el,...ov},parentLayout));
         if (lines.length) rules.push(`  .${name} {\n    ${lines.join('\n    ')}\n  }`);
         if (_isNestingContainer(el)) (el.children || []).forEach(/** Apply children.find and emit to this entry. */ (child, index) => {
           const children=ov.children || [];
           const patch=children.find(/** Match candidate.id to child.id. */ candidate=>candidate.id===child.id) || children[index];
-          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,el.autoLayout);
+          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,{...el.autoLayout,...manual?.autoLayout});
         });
       }
       Object.values(elements).forEach(/** Apply emit and clsFn to this entry. */ el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));

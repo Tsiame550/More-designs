@@ -261,10 +261,10 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
   function resolveDeviceMap(elements,bpId,initialMap) {
     let map=initialMap;
     if(typeof AutoLayout!=='undefined')for(const raw of Object.values(elements)){
-      const manual=raw.responsive?.[bpId];if(!raw.autoLayout?.enabled||!(manual?.autoLayout||manual?.width!=null||manual?.height!=null))continue;
+      const manual=raw.responsive?.[bpId];if(!raw.autoLayout?.enabled||!(manual?.autoLayout||manual?.width!=null||manual?.height!=null||raw.autoLayout.columnMode==='auto'))continue;
       if(!map||map===initialMap)map={...(map||{})};
-      const derived=map[raw.id]||{},autoLayout={...raw.autoLayout,...manual.autoLayout,padding:{...raw.autoLayout.padding,...manual.autoLayout?.padding}};
-      const parent={...raw,...derived,...manual,autoLayout,children:derived.children||raw.children};
+      const derived=map[raw.id]||{},autoLayout={...raw.autoLayout,...manual?.autoLayout,padding:{...raw.autoLayout.padding,...manual?.autoLayout?.padding}};
+      const parent={...raw,...derived,...manual,autoLayout,children:manual?.children||derived.children||raw.children};
       const children=AutoLayout.layoutChildren(parent),patch={...derived,x:parent.x,y:parent.y,width:parent.width,height:parent.height,autoLayout,children};
       if(raw.alSizing==='hug'){
         const visible=children.filter(/** Hidden children do not contribute to responsive hug bounds. */ child=>child.visible!==false);
@@ -431,7 +431,7 @@ const CanvasFeatures = (/** Initialize the canvas features module in its private
     const map = getAutoLayoutMap(bpId);
     const auto = map && map[el.id];
     const resolved={...el,...auto,...manual};
-    if(manual?.autoLayout)resolved.autoLayout={...el.autoLayout,...auto?.autoLayout,...manual.autoLayout,padding:{...el.autoLayout?.padding,...auto?.autoLayout?.padding,...manual.autoLayout?.padding}};
+    if(manual?.autoLayout)resolved.autoLayout={...el.autoLayout,...auto?.autoLayout,...manual.autoLayout,padding:{...el.autoLayout?.padding,...auto?.autoLayout?.padding,...manual?.autoLayout?.padding}};
     return resolved;
   }
 

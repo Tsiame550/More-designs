@@ -107,12 +107,13 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
       : (al.justify || 'flex-start');
 
     innerEl.style.display        = dir==='grid'?'grid':'flex';
-    innerEl.style.gridTemplateColumns = dir==='grid'?'repeat('+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+',minmax(0,1fr))':'';
+    innerEl.style.gridTemplateColumns = dir==='grid'?'repeat('+LayerLayout.gridColumns(el)+',minmax(0,1fr))':'';
     innerEl.style.gridAutoRows = dir==='grid'?'max-content':'';
     innerEl.style.flexDirection  = dir === 'column' ? 'column' : 'row';
     innerEl.style.flexWrap       = dir === 'row-wrap' ? 'wrap' : 'nowrap';
     innerEl.style.alignContent   = 'flex-start';
     innerEl.style.gap            = gap + 'px';
+    const spacing=LayerLayout.gaps(al);innerEl.style.rowGap=spacing.row+'px';innerEl.style.columnGap=spacing.column+'px';
     innerEl.style.alignItems     = align;
     innerEl.style.justifyContent = justify;
     innerEl.style.padding        = `${pad.top||0}px ${pad.right||0}px ${pad.bottom||0}px ${pad.left||0}px`;
@@ -130,7 +131,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     innerEl.style.flexDirection  = '';
     innerEl.style.flexWrap       = '';
     innerEl.style.alignContent   = '';
-    innerEl.style.gap            = '';
+    innerEl.style.gap            = '';innerEl.style.rowGap='';innerEl.style.columnGap='';
     innerEl.style.alignItems     = '';
     innerEl.style.justifyContent = '';
     innerEl.style.padding        = '';
@@ -171,9 +172,9 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
 
     if(dir==='grid'){
       childDom.style.flexGrow='0';childDom.style.flexBasis='auto';childDom.style.minWidth='0';
-      childDom.style.gridColumn='span '+Math.max(1,Math.min(Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)));
+      childDom.style.gridColumn='span '+(al.columnMode==='auto'?1:Math.max(1,Math.min(Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1))));
       childDom.style.width=sizing==='fill'?'100%':sizing==='hug'?'fit-content':child.width+'px';
-      childDom.style.height=counterSz==='stretch'?'100%':child.height+'px';
+      childDom.style.height=child.type==='image'&&+child.layoutAspectRatio>0?child.height+'px':counterSz==='stretch'?'100%':child.height+'px';
       childDom.style.justifySelf=al.justify==='center'?'center':al.justify==='flex-end'?'end':'start';
       childDom.style.alignSelf=al.align==='center'?'center':al.align==='flex-end'?'end':'start';return;
     }
@@ -231,7 +232,8 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     const al       = el.autoLayout;
     const dir      = al.direction || 'row';
     const isRow    = dir !== 'column';
-    const gap      = al.gap ?? 8;
+    const spacing=LayerLayout.gaps(al);
+    const gap      = dir==='column'?spacing.row:spacing.column;
     const pad      = al.padding || { top:0, right:0, bottom:0, left:0 };
     const padH     = (pad.left||0) + (pad.right||0);
     const padV     = (pad.top||0)  + (pad.bottom||0);
@@ -367,6 +369,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
       spacingMode: 'packed',
       padding: { top:0, right:0, bottom:0, left:0 },
     };
+    if(Object.entries(props).every(([key,value])=>JSON.stringify(base[key])===JSON.stringify(value)))return;
     State.updateElement(elId, { autoLayout: { ...base, ...props } });
     if (el.alSizing === 'hug') hugContainer(elId);
     if (typeof Canvas !== 'undefined') Canvas.renderAll();
@@ -424,6 +427,15 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     Canvas.renderAll();
   }
 
+  function setImageProportions(parentId,childId,preserve) {
+    const parent=State.getElement(parentId),child=parent?.children?.find(n=>n.id===childId);
+    if(!parent||parent.locked||!child||child.locked||child.type!=='image')return;
+    const ratio=preserve?child.width/Math.max(1,child.height):null;
+    State.updateElement(parentId,{children:parent.children.map(n=>n.id===childId?{...n,layoutAspectRatio:ratio}:n)});
+    if(parent.alSizing==='hug')hugContainer(parentId);
+    Canvas.renderAll();renderPanel(State.getElement(parentId));
+  }
+
   // ─── Reorder children ───────────────────────────────────────────
   /** Reorder child. Records undo history and marks the document as changed. */
   function reorderChild(parentId, childId, direction) {
@@ -460,7 +472,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     if(typeof CanvasFeatures!=='undefined')el=CanvasFeatures.resolveElement(State.getElement(el.id)||el);
     const section = document.getElementById('prop-section-autolayout');
     if (!section) return;
-    if(document.activeElement?.id==='al-grid-columns' && section.contains(document.activeElement) && section.dataset.layoutElement===el.id)return;
+    if(['al-grid-columns','al-min-column-width','al-row-gap','al-column-gap'].includes(document.activeElement?.id) && section.contains(document.activeElement) && section.dataset.layoutElement===el.id)return;
     section.dataset.layoutElement=el.id;
 
     const al    = el.autoLayout || null;
@@ -474,7 +486,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
         <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
           <span style="font-size:11px;color:var(--color-text-secondary);"
             id="al-toggle-label">${isOn ? 'On' : 'Off'}</span>
-          <div id="al-toggle-track" role="switch" aria-checked="${isOn}"
+          <div id="al-toggle-track" role="switch" tabindex="0" aria-label="Auto layout" aria-checked="${isOn}"
             style="width:28px;height:16px;border-radius:9px;
                    background:${isOn ? '#1A56DB' : '#D1D5DB'};
                    position:relative;cursor:pointer;transition:background .15s;flex-shrink:0;">
@@ -520,7 +532,9 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
           </div>
         </div>
 
-        ${dir==='grid'?'<label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:8px;">Columns<input id="al-grid-columns" type="number" min="1" max="12" value="'+Math.max(1,Math.min(12,Math.round(+al.columns||3)))+'" style="width:56px;font-size:11px;"></label>':''}
+        ${dir==='grid'?`<label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:8px;">Columns<select id="al-column-mode" aria-label="Grid column mode"><option value="fixed" ${al.columnMode!=='auto'?'selected':''}>Fixed count</option><option value="auto" ${al.columnMode==='auto'?'selected':''}>Auto columns</option></select></label>
+        ${al.columnMode==='auto'?`<label style="font-size:11px;display:flex;justify-content:space-between;">Minimum card width<input id="al-min-column-width" aria-label="Minimum card width" type="number" min="40" max="2000" value="${Math.max(40,+al.minColumnWidth||240)}" style="width:64px;"></label><p style="font-size:11px;line-height:1.5;color:var(--text-secondary);"><span id="al-column-summary">${LayerLayout.gridColumns(el)} columns at this width.</span> Cards reflow automatically; each card uses one column. <button type="button" id="al-fill-cards" style="margin-top:6px;font-size:11px;">Fill all cards</button></p>`:`<label style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px;">Count<input id="al-grid-columns" aria-label="Grid column count" type="number" min="1" max="12" value="${Math.max(1,Math.min(12,Math.round(+al.columns||3)))}" style="width:56px;"></label>`}`:''}
+        ${dir==='grid'||dir==='row-wrap'?`<div class="prop-grid-2" style="margin-bottom:8px;"><label class="prop-field"><span class="prop-label">Row gap</span><input class="prop-input" id="al-row-gap" type="number" aria-label="Row gap" min="0" max="1000" value="${LayerLayout.gaps(al).row}"></label><label class="prop-field"><span class="prop-label">Column gap</span><input class="prop-input" id="al-column-gap" type="number" aria-label="Column gap" min="0" max="1000" value="${LayerLayout.gaps(al).column}"></label></div>`:''}
 
         <!-- Spacing mode -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
@@ -678,7 +692,8 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
           </svg>
         </button>
         <button type="button" class="al-child-extract-btn" data-child-id="${child.id}" title="Move to page" aria-label="Move ${_esc(child.label||child.type)} to page" style="font-size:10px;border:1px solid var(--color-border);border-radius:3px;background:var(--color-surface);cursor:pointer;">Move out</button>
-        ${dir==='grid'?'<label style="flex-basis:100%;display:flex;align-items:center;justify-content:space-between;font-size:10px;">Column span<select class="al-child-span" data-child-id="'+_esc(child.id)+'" aria-label="Column span for '+_esc(child.label||child.type)+'" style="width:52px;font-size:10px;">'+Array.from({length:Math.max(1,Math.min(12,Math.round(+al.columns||3)))},/** Complete Array.from. */ (_,index)=>'<option value="'+(index+1)+'" '+(index+1===Math.max(1,Math.min(Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1)))?'selected':'')+'>'+(index+1)+'</option>').join('')+'</select></label>':''}
+        ${dir==='grid'&&child.type==='image'?`<label style="flex-basis:100%;font-size:11px;display:flex;align-items:center;gap:6px;"><input class="al-image-proportions" data-child-id="${_esc(child.id)}" type="checkbox" ${child.layoutAspectRatio>0?'checked':''}>Lock image ratio</label>`:''}
+        ${dir==='grid'&&al.columnMode!=='auto'?'<label style="flex-basis:100%;display:flex;align-items:center;justify-content:space-between;font-size:10px;">Column span<select class="al-child-span" data-child-id="'+_esc(child.id)+'" aria-label="Column span for '+_esc(child.label||child.type)+'" style="width:52px;font-size:10px;">'+Array.from({length:Math.max(1,Math.min(12,Math.round(+al.columns||3)))},/** Complete Array.from. */ (_,index)=>'<option value="'+(index+1)+'" '+(index+1===(al.columnMode==='auto'?1:Math.max(1,Math.min(Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1))))?'selected':'')+'>'+(index+1)+'</option>').join('')+'</select></label>':''}
       </div>`;
     }).join('');
 
@@ -703,6 +718,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     // Toggle
     const track = section.querySelector('#al-toggle-track');
     if (track) {
+      track.addEventListener('keydown',event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();track.click();}});
       track.addEventListener('click', /** Handle click for track; run State.getElement and disable. */ () => {
         const fresh = State.getElement(elId);
         if (!fresh) return;
@@ -710,6 +726,33 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
         if (isOn) disable(elId);
         else      enable(elId);
       });
+    }
+
+    const fillCards=section.querySelector('#al-fill-cards');
+    if(fillCards)fillCards.onclick=()=>{
+      const parent=State.getElement(elId);if(!parent||parent.locked||parent.children.every(child=>child.locked||child.alSizing==='fill'))return;
+      State.updateElement(elId,{children:parent.children.map(child=>child.locked?child:{...child,alSizing:'fill'})});
+      Canvas.renderAll();renderPanel(State.getElement(elId));
+    };
+    const modeSelect=section.querySelector('#al-column-mode');
+    if(modeSelect)modeSelect.onchange=()=>{patch(elId,{columnMode:modeSelect.value});renderPanel(State.getElement(elId));};
+    for(const [inputId,key,min,max] of [['al-min-column-width','minColumnWidth',40,2000],['al-row-gap','rowGap',0,1000],['al-column-gap','columnGap',0,1000]]) {
+      const input=section.querySelector('#'+inputId);
+      if(!input)continue;
+      const apply=()=>{
+        if(input.value==='')return;
+        const value=Number(input.value);
+        if(!Number.isFinite(value))return;
+        patch(elId,{[key]:Math.max(min,Math.min(max,value))});
+        const summary=section.querySelector('#al-column-summary');
+        if(summary){
+          const raw=State.getElement(elId);
+          const view=typeof CanvasFeatures!=='undefined'?CanvasFeatures.resolveElement(raw):raw;
+          summary.textContent=LayerLayout.gridColumns(view)+' columns at this width.';
+        }
+      };
+      input.oninput=apply;
+      input.onchange=()=>{apply();input.value=String(Math.max(min,Math.min(max,Number(input.value)||min)));};
     }
 
     // Direction
@@ -753,7 +796,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
     const gapInput = section.querySelector('#al-gap');
     if (gapInput) {
       gapInput.addEventListener('input', /** Handle input for gapInput; run patch and parseFloat. */ () => {
-        patch(elId, { gap: parseFloat(gapInput.value) || 0 });
+        patch(elId, { gap: parseFloat(gapInput.value) || 0, rowGap:null, columnGap:null });
       });
     }
 
@@ -803,6 +846,8 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
         renderPanel(State.getElement(elId));
       });
     });
+
+    section.querySelectorAll('.al-image-proportions').forEach(input=>input.onchange=()=>setImageProportions(elId,input.dataset.childId,input.checked));
 
     section.querySelectorAll('.al-child-span').forEach(/** Apply select.addEventListener to this entry. */ select=>select.addEventListener('change',/** Handle change for select; run setChildSpan and renderPanel. */ ()=>{setChildSpan(elId,select.dataset.childId,select.value);renderPanel(State.getElement(elId));}));
 
@@ -857,7 +902,7 @@ const AutoLayout = (/** Initialize the autolayout module in its private scope. *
 
     // Also re-render when elements change (e.g. hug recalculates)
     State.on('elements', /** Handle elements for State; run State.getElement and clearTimeout. */ () => {
-      if(document.activeElement?.id==='al-grid-columns')return;
+      if(['al-grid-columns','al-min-column-width','al-row-gap','al-column-gap'].includes(document.activeElement?.id))return;
       const id = State.get('selectedElementId');
       if (!id) return;
       const el = State.getElement(id);
