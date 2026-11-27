@@ -22,6 +22,12 @@ to reload. Notification preferences remain those of the current project.
 With `APP_ORIGIN=http://localhost:3001`, leave `HOSTING_ORIGIN` empty. A local
 published URL works on your machine; it is not a publicly accessible deployment.
 Restart the backend after pulling to apply the additive release-table migration.
+Local website publishes run inline when `JOBS_INLINE` is unset, so no separate
+worker is needed. If `JOBS_INLINE=0` is explicitly configured, run `npm run worker`
+in a second terminal, or set `JOBS_INLINE=1` and restart the backend. Production
+retains its worker queue. The panel shows save/export/upload/queue progress and
+remains closable; closing stops waiting and does not cancel a job already uploaded.
+If a job may still be running, reopen the panel and Refresh before retrying.
 
 ## Public hosting
 

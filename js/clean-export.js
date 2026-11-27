@@ -10,8 +10,10 @@
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = path;
-      script.onload = resolve;
-      script.onerror = () => { script.remove(); reject(new Error('The export formatter could not load. Please retry.')); };
+      const failed=()=>{clearTimeout(timer);script.remove();reject(new Error('The export formatter could not load within 15 seconds. Check the server connection and retry.'));};
+      const timer=setTimeout(failed,15000);
+      script.onload=()=>{clearTimeout(timer);resolve();};
+      script.onerror=failed;
       document.head.append(script);
     });
   }

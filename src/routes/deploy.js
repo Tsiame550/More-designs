@@ -64,7 +64,9 @@ async function enqueueDeployJob(req, res, { type, provider, extraPayload }) {
       payload: Object.assign({ provider, format, zipKey }, extraPayload || {}),
     });
 
-    if (jobsLib.inlineEnabled()) {
+    // Local website publishing works without a separately started worker.
+    const localWebsite=type==='deploy.more'&&process.env.NODE_ENV!=='production'&&process.env.JOBS_INLINE==null;
+    if (jobsLib.inlineEnabled()||localWebsite) {
       const done = await runJobById(job.id);
       if (done.status === 'failed') {
         return res.status(500).json({ error: done.error || 'Deploy job failed', job_id: done.id });

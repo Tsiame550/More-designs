@@ -25,9 +25,10 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
   }
 
   /** Compute api json. Returns data. Performs a network request and writes the HTTP response. */
-  async function apiJson(method, path, body) {
+  async function apiJson(method, path, body, options={}) {
     const res = await fetch(apiBase() + path, {
       method,
+      signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + token(),
@@ -40,8 +41,10 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
   }
 
   /** Compute api multipart. Returns data. Performs a network request and writes the HTTP response. */
-  async function apiMultipart(path, formData) {
+  async function apiMultipart(path, formData, options={}) {
+    options.onProgress?.('Uploading website…');
     const res = await fetch(apiBase() + path, {
+      signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000),
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token() },
       body: formData,
@@ -49,16 +52,20 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     const data = await res.json().catch(/** Handle a rejected api multipart operation. */ () => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status, data });
     if (data.job_id && !data.url) {
-      return waitForDeployJob(data.job_id, data);
+      return waitForDeployJob(data.job_id, data, options);
     }
     return data;
   }
 
   /** Compute wait for deploy job. Returns a merged object. */
-  async function waitForDeployJob(jobId, seed) {
+  async function waitForDeployJob(jobId, seed, options={}) {
+    const started=Date.now();
     const maxAttempts = 180;
     for (let i = 0; i < maxAttempts; i++) {
-      const { job } = await apiJson('GET', '/jobs/' + jobId);
+      options.signal?.throwIfAborted();
+      const { job } = await apiJson('GET', '/jobs/' + jobId,undefined,options);
+      options.onProgress?.(job.status==='queued'?'Publish queued — waiting for a worker ('+Math.round((Date.now()-started)/1000)+'s).':'Publishing release ('+Math.round((Date.now()-started)/1000)+'s)…');
+      if(job.status==='queued'&&Date.now()-started>20000)throw Error('The publish is queued but no worker has picked it up. For local development, start npm run worker or set JOBS_INLINE=1 and restart the server. This job may still finish; refresh releases before publishing again.');
       if (job.status === 'succeeded') {
         return Object.assign({}, seed || {}, {
           ok: true,
@@ -293,7 +300,7 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     fd.append('scope', opts.scope || 'full');
     if (opts.fileId) fd.append('file_id', opts.fileId);
     for (const [key,value] of [['base_release_id',opts.baseReleaseId],['source_revision',opts.sourceRevision],['release_label',opts.label]]) if(value!==undefined&&value!==null) fd.append(key,String(value));
-    const data = await apiMultipart(`/deploy/${provider}`, fd);
+    const data = await apiMultipart(`/deploy/${provider}`, fd, opts);
     if (opts.logId) showLog(opts.logId, data.url ? `Success: ${data.url}` : 'Deploy accepted.');
     if (data.url && typeof CanvasPreview !== 'undefined' && CanvasPreview.setLiveUrl) {
       CanvasPreview.setLiveUrl(data.url);
@@ -320,7 +327,7 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     return deployZipBlob('more', zip, {
       format: 'html',
       scope: opts.scope || 'full',
-      fileId: fileId, baseReleaseId:opts.baseReleaseId, sourceRevision:opts.sourceRevision, label:opts.label,
+      fileId: fileId, baseReleaseId:opts.baseReleaseId, sourceRevision:opts.sourceRevision, label:opts.label,signal:opts.signal,onProgress:opts.onProgress,
     });
   }
 
