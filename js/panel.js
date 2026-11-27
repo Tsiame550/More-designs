@@ -1106,8 +1106,8 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if (el) _populateConstraints(el);
 
     // Component panel — show for components and instances
-    _showSection('prop-section-component', !!el && (el._isMain || !!el.mainId || type === 'component'));
-    if (el && (el._isMain || el.mainId || type === 'component')) _populateComponentPanel(el);
+    _showSection('prop-section-component', !!el && (el._isMain || !!el.mainId || type === 'component' || el.designPreset === 'table'));
+    if (el && (el._isMain || el.mainId || type === 'component' || el.designPreset === 'table')) _populateComponentPanel(el);
 
     // Interactions — show for every selected element
     _showSection('prop-section-interactions', !!el);

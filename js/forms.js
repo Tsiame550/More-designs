@@ -255,7 +255,7 @@
       form.style.width = '100%';
       form.style.height = '100%';
       form.style.boxSizing = 'border-box';
-      form.style.border = '1px dashed #93C5FD';
+      form.style.border = '1px solid ' + (el.borderColor || '#dce2ea');
       form.style.borderRadius = (el.borderRadius || 8) + 'px';
       form.style.background = el.fill || 'rgba(239,246,255,0.35)';
       form.style.padding = (el.padding || 12) + 'px';
@@ -264,18 +264,6 @@
       form.style.gap = '8px';
       form.style.alignItems = 'stretch';
       form.style.justifyContent = 'flex-start';
-      const title = document.createElement('div');
-      title.textContent = el.label || 'Form';
-      title.style.fontSize = '11px';
-      title.style.fontWeight = '600';
-      title.style.color = '#1D4ED8';
-      title.style.opacity = '0.85';
-      form.appendChild(title);
-      const hint = document.createElement('div');
-      hint.textContent = el.formName ? ('name="' + el.formName + '"') : 'Drop fields inside or link via Form ref';
-      hint.style.fontSize = '10px';
-      hint.style.color = '#64748B';
-      form.appendChild(hint);
       if (el.formName) form.id = el.formName;
       container.appendChild(form);
     },
@@ -643,6 +631,7 @@
       '  border-radius: ' + r + 'px;',
       '  padding: 0 10px;',
       '}',
+      '.' + className + ' input[type=checkbox], .' + className + ' input[type=radio] { width:16px; height:16px; flex:0 0 16px; padding:0; margin:0; accent-color:' + (el.accentColor || '#4f46e5') + '; }',
       '.' + className + ' textarea { padding: 8px 10px; resize: vertical; }',
       '.' + className + ' button { cursor: pointer; font-weight: 500; }',
     ];
@@ -680,9 +669,18 @@
     { comp: 'Submit', icon: '■', w: 160, h: 44, def: { type: 'form-button', label: 'Submit', buttonType: 'submit', variant: 'primary', fill: '#4f46e5', color: '#fff', cornerRadius: 8 } },
     { comp: 'Reset', icon: '↺', w: 120, h: 44, def: { type: 'form-button', label: 'Reset', buttonType: 'reset', variant: 'secondary', fill: '#f3f4f6', color: '#111827', cornerRadius: 8 } },
     { comp: 'Link', icon: '↗', w: 160, h: 44, def: { type: 'form-button', label: 'Learn more', buttonType: 'button', variant: 'outline', fill: 'transparent', color: '#4f46e5', borderColor: '#4f46e5', cornerRadius: 8, linkUrl: 'https://example.com', openInNewTab: true } },
-    { comp: 'Validation', icon: '!', w: 280, h: 36, def: { type: 'form-validation', label: 'Error', message: 'Please check this field.', validationType: 'error', validationVisible: false } },
+    { comp: 'Validation', icon: '!', w: 280, h: 36, def: { type: 'form-validation', label: 'Error', message: 'Please check this field.', validationType: 'error', validationVisible: true } },
     { comp: 'DB field', icon: '⛁', w: 280, h: 44, def: { type: 'form-db', label: 'User name', field: 'user_name', variableName: 'user_name', placeholder: 'Loaded from variable…', fill: '#F9FAFB', borderColor: '#D1D5DB', cornerRadius: 8 } },
   ];
+
+  PRESETS.forEach(p => {
+    if (['form-input', 'form-textarea', 'form-select', 'form-db'].includes(p.def.type)) {
+      p.def.showFieldLabel = true;
+      p.def.fieldLabel = p.def.label;
+      p.def.fill = '#ffffff';
+      p.h += 30;
+    }
+  });
 
   /** Create preset. Returns the value selected by the condition. */
   function createPreset(compName) {

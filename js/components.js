@@ -647,7 +647,7 @@ const Components = (/** Initialize the components module in its private scope. *
       container.innerHTML += `
         <div style="padding:20px 16px;text-align:center;color:var(--text-tertiary);font-size:11px;line-height:1.6;">
           <div style="font-size:22px;margin-bottom:8px;">◻</div>
-          No components yet.<br>
+          No saved components yet.<br>
           Select an element and press <kbd style="background:var(--surface-2);padding:1px 5px;border-radius:3px;font-size:10px;">K</kbd>
           to make it a component.
         </div>`;
@@ -714,11 +714,12 @@ const Components = (/** Initialize the components module in its private scope. *
     // ── Preset library section ───────────────────────────────────
     const presets = _buildPresetsSection();
     container.appendChild(presets);
-    if (window.NativeLibrary) NativeLibrary.mount(container, true);
+
 
     if (typeof Forms !== 'undefined' && Forms.PRESETS) {
       container.appendChild(_buildFormElementsSection());
     }
+    if (window.NativeLibrary) { NativeLibrary.mount(container, false); const library=container.querySelector('[data-native-library]'); if(library)container.appendChild(library); }
 
     // Re-bind search
     const searchInput = container.querySelector('#components-search-input');
@@ -726,7 +727,7 @@ const Components = (/** Initialize the components module in its private scope. *
       searchInput.addEventListener('input', /** Handle input for searchInput; run this.value.toLowerCase and container.querySelectorAll. */ function () {
         const q = this.value.toLowerCase();
         container.querySelectorAll('.comp-card').forEach(/** Update card.style.display from container.querySelectorAll. */ card => {
-          const label = (card.querySelector('span, div') || card).textContent.toLowerCase();
+          const label = (card.dataset.search || card.dataset.comp || card.textContent).toLowerCase();
           card.style.display = (!q || label.includes(q)) ? '' : 'none';
         });
         container.querySelectorAll('.comp-section').forEach(/** Update s.style.display from container.querySelectorAll. */ s => {
@@ -902,107 +903,31 @@ const Components = (/** Initialize the components module in its private scope. *
   // ─── Preset library builder ─────────────────────────────────────
   /** Build presets section. Returns section. */
   function _buildPresetsSection() {
-    const section = document.createElement('div');
-    section.className = 'comp-section';
-    section.innerHTML = `<div style="font-size:10px;font-weight:500;letter-spacing:0.6px;text-transform:uppercase;
-      color:var(--text-tertiary);padding:8px 12px 6px;border-top:1px solid var(--border);margin-top:4px;">
-      Presets</div>`;
-
-    const presets = [
-      { comp:'Visual button', icon:'■', w:140, h:44,  def:{ type:'rect', label:'Button', fill:'#1A56DB', borderRadius:8, text:'Button', textColor:'#fff', fontWeight:600, textAlign:'center' }},
-      { comp:'Card',     icon:'▢', w:320, h:200, def:{ type:'rect', label:'Card', fill:'#fff', borderRadius:12, borderWidth:1, borderColor:'#E5E7EB', shadow:{ x:0, y:4, blur:16, spread:0, color:'rgba(0,0,0,0.06)' }}},
-      { comp:'Badge',    icon:'●', w:80,  h:28,  def:{ type:'rect', label:'Badge', fill:'#DCFCE7', borderRadius:9999, text:'Badge', textColor:'#15803D', fontWeight:500, textAlign:'center', fontSize:12 }},
-      { comp:'Avatar',   icon:'◉', w:48,  h:48,  def:{ type:'ellipse', label:'Avatar', fill:'#1A56DB' }},
-      { comp:'Navbar',   icon:'═', w:800, h:64,  def:{ type:'rect', label:'Navbar', fill:'#fff', borderWidth:1, borderColor:'#E5E7EB' }},
-      { comp:'Toggle',   icon:'⬭', w:48,  h:28,  def:{ type:'rect', label:'Toggle', fill:'#22C55E', borderRadius:9999 }},
-      { comp:'Table',    icon:'⊞', w:480, h:200, def:{ type:'rect', label:'Table', fill:'#fff', borderRadius:8, borderWidth:1, borderColor:'#E5E7EB' }},
-    ];
-
-    const grid = document.createElement('div');
-    grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 6px 8px;';
-
-    presets.forEach(/** Update card.className, card.dataset.comp, card.title from presets. */ ({ comp, icon, w, h, def }) => {
-      const card = document.createElement('div');
-      card.className = 'comp-card';
-      card.dataset.comp = comp;
-      card.title = comp === 'Visual button'
-        ? 'Decorative shape only — use Form elements (Submit / Reset / Link) for real actions'
-        : ('Add ' + comp + ' to canvas');
-      card.style.cssText = `
-        display:flex;flex-direction:column;align-items:center;justify-content:center;
-        gap:4px;padding:8px 4px;cursor:pointer;border-radius:6px;border:1px solid var(--border);
-        background:var(--surface);transition:background 80ms;text-align:center;
-      `;
-      card.innerHTML = `
-        <span style="font-size:16px;line-height:1;">${icon}</span>
-        <span style="font-size:11px;color:var(--text-secondary);">${comp}</span>
-      `;
-      card.addEventListener('mouseenter', /** Handle mouseenter for card; update card.style.background. */ () => card.style.background = 'var(--surface-hover)');
-      card.addEventListener('mouseleave', /** Handle mouseleave for card; update card.style.background. */ () => card.style.background = 'var(--surface)');
-      card.addEventListener('click', /** Handle click for card; run _addPreset. */ () => _addPreset(comp, def, w, h));
-      grid.appendChild(card);
-    });
-    section.appendChild(grid);
-    return section;
+    return ComponentPresets.section(false);
   }
 
-  /** Build form elements section. Returns section. */
   function _buildFormElementsSection() {
-    const section = document.createElement('div');
-    section.className = 'comp-section';
-    section.innerHTML = `<div style="font-size:10px;font-weight:500;letter-spacing:0.6px;text-transform:uppercase;
-      color:var(--text-tertiary);padding:8px 12px 6px;border-top:1px solid var(--border);margin-top:4px;">
-      Form elements</div>`;
-
-    const grid = document.createElement('div');
-    grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 6px 8px;';
-
-    Forms.PRESETS.forEach(/** Update card.className, card.dataset.comp, card.title from Forms.PRESETS. */ function ({ comp, icon, w, h, def }) {
-      const card = document.createElement('div');
-      card.className = 'comp-card';
-      card.dataset.comp = comp;
-      card.title = comp === 'Submit' ? 'Real submit — auto-links to nearest Form'
-        : comp === 'Reset' ? 'Clears linked form fields'
-        : comp === 'Link' ? 'Opens URL — set Link URL in properties'
-        : ('Add ' + comp + ' to canvas');
-      card.style.cssText = `
-        display:flex;flex-direction:column;align-items:center;justify-content:center;
-        gap:4px;padding:8px 4px;cursor:pointer;border-radius:6px;border:1px solid var(--border);
-        background:var(--surface);transition:background 80ms;text-align:center;
-      `;
-      card.innerHTML = `
-        <span style="font-size:16px;line-height:1;">${icon}</span>
-        <span style="font-size:11px;color:var(--text-secondary);">${comp}</span>
-      `;
-      card.addEventListener('mouseenter', /** Handle mouseenter for card; update card.style.background. */ () => card.style.background = 'var(--surface-hover)');
-      card.addEventListener('mouseleave', /** Handle mouseleave for card; update card.style.background. */ () => card.style.background = 'var(--surface)');
-      card.addEventListener('click', /** Handle click for card; run _addPreset. */ () => _addPreset(comp, def, w, h));
-      grid.appendChild(card);
-    });
-    section.appendChild(grid);
-    return section;
+    return ComponentPresets.section(true, _addPreset);
   }
 
   /** Add preset. */
   function _addPreset(name, def, w, h) {
-    const surfaceEl = document.getElementById('canvas-surface');
-    const zoom      = State.get('zoom') / 100;
-    const vp        = surfaceEl ? surfaceEl.getBoundingClientRect() : { width: 800, height: 600 };
     const isForm    = typeof Forms !== 'undefined' && Forms.isFormType(def.type);
     const sameType  = isForm
       ? Object.values(State.get('elements') || {}).filter(/** Match e.type to def.type. */ e => e.type === def.type).length
       : 0;
     let label = def.label || name;
     if (sameType > 0 && isForm) label = `${label} ${sameType + 1}`;
-    const stackY  = sameType * (h + 12);
-    const x = Math.round(vp.width  / zoom / 2 - w / 2);
-    const y = Math.round(vp.height / zoom / 2 - h / 2) + stackY;
+    const x = 24;
+    const placed = Object.values(State.get('elements') || {});
+    const y = placed.length ? Math.max(...placed.map(e => e.y + e.height)) + 24 : 24;
     const elements = State.get('elements') || {};
     const props = {
       ...def,
       label,
       width: w,
       height: h,
+      responsive: { tablet: { width: Math.min(w, 704) }, mobile: { width: Math.min(w, 342) } },
       x,
       y,
     };
@@ -1017,7 +942,8 @@ const Components = (/** Initialize the components module in its private scope. *
       }
     }
     const el = State.addElement(props);
-    if (typeof Canvas !== 'undefined') Canvas.selectElement(el.id);
+    if (State.get('activeBreakpointId') === 'desktop') State.set('frameHeight', Math.max(State.get('frameHeight'), y+h+24));
+    if (typeof Canvas !== 'undefined') { Canvas.renderAll(); Canvas.selectElement(el.id); Canvas.zoomToSelection(); }
     if (typeof UI !== 'undefined') UI.showToast(`${name} added`);
   }
 
@@ -1031,6 +957,8 @@ const Components = (/** Initialize the components module in its private scope. *
     if (!el) return;
     const section = document.getElementById('prop-section-component');
     if (!section) return;
+
+    if (el.designPreset === 'table') { ComponentPresets.tablePanel(el, section); return; }
 
     // Build the new inner HTML
     let html = '';

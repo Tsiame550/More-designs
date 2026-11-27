@@ -81,6 +81,7 @@ module.exports = [
   'js/tools-extra.js',
   'js/form-runtime.js',
   'js/forms.js',
+  'js/component-presets.js',
   'js/keyboard-shortcuts.js',
   'js/find-replace.js',
   'js/eyedropper.js',

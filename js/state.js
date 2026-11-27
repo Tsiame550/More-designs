@@ -153,6 +153,7 @@ const State = (/** Initialize the state module in its private scope. */ function
     'buttonStates', 'fieldStates', 'fieldLabel', 'showFieldLabel', 'helperText',
     'nativeValidation', 'formDestination', 'formAction', 'formMethod', 'formSubmitMode', 'formSuccessMessage', 'formErrorMessage',
     'defaultValue', 'readOnly', 'disabled', 'minLength', 'maxLength', 'pattern', 'variableName', 'field',
+    'message', 'validationType', 'validationVisible', 'linkUrl', 'openInNewTab',
     'checked', 'accentColor', 'rows', 'options', 'formRef', 'formName', 'autocomplete',
     'gridColumnSpan', 'slots', 'slotValues', 'variants', '_activeVariant',
     'poster', 'videoMuted', 'videoLoop', 'videoPaused',
