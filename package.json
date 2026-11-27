@@ -92,6 +92,7 @@
     "test:manual-components": "WEBWORKS_COMPONENTS_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-nesting": "WEBWORKS_NESTING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:manual-layout": "node scripts/test-manual-layout.js && WEBWORKS_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:editing-stability": "node scripts/test-responsive-copy.js && WEBWORKS_EDITING_STABILITY_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-reliability": "node scripts/test-webworks-reliability.js && node scripts/test-webworks-high-priority.js && WEBWORKS_RELIABILITY_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-style-panel": "WEBWORKS_STYLE_PANEL_ONLY=1 node scripts/test-webworks-shell.js",
     "test:webworks-motion-panel": "WEBWORKS_MOTION_PANEL_ONLY=1 node scripts/test-webworks-shell.js",

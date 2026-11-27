@@ -147,11 +147,35 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
    *  Used by BOTH the HTML markup (_htmlInner's 'group' case) and the CSS
    *  rule generator for group children in generatePage('html') — the two
    *  must stay in sync, or a child element silently loses its styling. */
-  function _resolveExport(el,depth=0) {
+  function _resolveExport(el,depth=0,deviceViews={}) {
     if(!el||depth>20)return el;
     const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;
-    return resolved.children?.length?{...resolved,children:resolved.children.map(/** Resolve export. */ child=>_resolveExport(child,depth+1))}:resolved;
+    const responsive={...resolved.responsive};
+    // Parent snapshots own the device's child list. Lift their content/visibility
+    // into disposable child overrides so markup and media rules use one model.
+    for(const [bp,view] of Object.entries(deviceViews)){
+      if(!view){responsive[bp]={...responsive[bp],visible:false};continue;}
+      const patch={};
+      for(const [key,value] of Object.entries(view)){
+        if(['id','responsive'].includes(key)||key.startsWith('_'))continue;
+        if(value!==resolved[key]&&JSON.stringify(value)!==JSON.stringify(resolved[key]))patch[key]=value;
+      }
+      if(resolved.visible===false&&view.visible!==false)patch.visible=true;
+      responsive[bp]={...patch,...responsive[bp],...view.responsive?.[bp]};
+    }
+    const children=[...(resolved.children||[])],known=new Set(children.map(child=>child.id));
+    for(const variant of Object.values(responsive))for(const child of variant.children||[]){
+      if(child&&typeof child==='object'&&!known.has(child.id)){known.add(child.id);children.push({...child,visible:false});}
+    }
+    const output={...resolved,...(Object.keys(responsive).length?{responsive}:{})};
+    if(children.length)output.children=children.map(child=>{
+      const views={};for(const [bp,variant] of Object.entries(responsive))if(Array.isArray(variant.children))views[bp]=variant.children.find(node=>node.id===child.id)||null;
+      return _resolveExport(child,depth+1,views);
+    });
+    return output;
   }
+
+  function _shownOnAnyDevice(el){return el.visible!==false||Object.values(el.responsive||{}).some(override=>override.visible===true);}
 
   /** Compute group child class. */
   function groupChildClass(parentName, child, idx) {
@@ -190,7 +214,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   function _renderGroupChildrenHTML(children, parentName, parentAL, opts) {
     opts = opts || {};
     return children.map(/** Build the formatted text. */ (child, ci) => {
-      if (child.visible === false) return '';
+      if (!_shownOnAnyDevice(child)) return '';
       const cn = groupChildClass(parentName, child, ci);
       // Geometry belongs in CSS so breakpoint rules can override desktop values.
       const style = '';
@@ -210,7 +234,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     let out = [];
 
     children.forEach(/** Update out from children. */ (child, ci) => {
-      if (child.visible === false) return;
+      if (!_shownOnAnyDevice(child)) return;
       const cn            = groupChildClass(parentName, child, ci);
       const isNestedGroup  = _isNestingContainer(child);
       const childAL        = _childAutoLayout(child);
@@ -285,6 +309,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         lines.push(`box-sizing: border-box;`);
         lines.push(`overflow: ${child.clipContent === true ? 'hidden' : 'visible'};`);
 
+        if(child.visible===false)lines.push('display: none;');
         out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`);
         out = out.concat(_buildGroupChildCSS(child.children, cn, childAL));
       } else {
@@ -311,6 +336,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         lines.push(`box-sizing: border-box;`);
         lines.push(`overflow: ${child.clipContent === true && !vectorChild ? 'hidden' : 'visible'};`);
 
+        if(child.visible===false)lines.push('display: none;');
         out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`);
         if (child.type === 'image') out.push(_imageFillRule(cn, child));
         if (child.type === 'video') out.push(_videoFillRule(cn, child));

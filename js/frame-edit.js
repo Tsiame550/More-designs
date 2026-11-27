@@ -63,7 +63,8 @@
       const patch=changes.get(node.id);
       if(patch)for(const [key,value] of Object.entries(patch)) {
         if(variantBp && deviceKeys.has(key) && variantBp!==session.bp) {
-          if(session.bp==='desktop' && !Object.hasOwn(find(target,node.id)?.node.responsive?.[variantBp] || {},key))node[key]=value;
+          const original=find(elements[session.rootId],node.id)?.node;
+          if(session.bp==='desktop' && original && !Object.hasOwn(original.responsive?.[variantBp] || {},key) && JSON.stringify(node[key])===JSON.stringify(original[key]))node[key]=value;
         } else if(!variantBp && session.bp!=='desktop' && deviceKeys.has(key))node.responsive={...node.responsive,[session.bp]:{...node.responsive?.[session.bp],[key]:value}};
         else node[key]=value;
       }

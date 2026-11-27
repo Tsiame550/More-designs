@@ -419,10 +419,16 @@ const State = (/** Initialize the state module in its private scope. */ function
     if (!sources.length) return { copies: [], links: [] };
     const offset = Number.isFinite(options.offset) ? options.offset : 20;
     const copies = _cloneJson(sources), ids = new Map(), names = new Map();
-    const usedNames = new Set(Object.values(_state.elements).filter(el => el.type === 'form-container').map(el => el.formName || 'form-' + el.id));
+    const usedNames = new Set();
+    function collectFormNames(el) {
+      if(el.type==='form-container')usedNames.add(el.formName||'form-'+el.id);
+      (el.children||[]).forEach(collectFormNames);
+      for(const variant of Object.values(el.responsive||{}))(variant.children||[]).forEach(collectFormNames);
+    }
+    Object.values(_state.elements).forEach(collectFormNames);
     /** Allocate every nested identity before resolving references between copied layers. */
     function allocate(el) {
-      const old = el.id, next = _genId();
+      const old = el.id, next = (old && ids.get(old)) || _genId();
       if (old && !ids.has(old)) ids.set(old, next);
       el.id = next;
       delete el._editing;
@@ -430,17 +436,21 @@ const State = (/** Initialize the state module in its private scope. */ function
       if (!Array.isArray(el.variants)) delete el.variants;
       if (el.type === 'form-container') {
         const oldName = el.formName || 'form-' + old;
-        let name = oldName + '-copy', n = 2;
-        while (usedNames.has(name)) name = oldName + '-copy-' + n++;
-        usedNames.add(name); names.set(oldName, name); el.formName = name;
+        let name = names.get(oldName);
+        if(!name){name=oldName+'-copy';let n=2;while(usedNames.has(name))name=oldName+'-copy-'+n++;usedNames.add(name);names.set(oldName,name);}
+        el.formName = name;
       }
       (el.children || []).forEach(allocate);
+      for(const variant of Object.values(el.responsive||{}))(variant.children||[]).forEach(allocate);
     }
     copies.filter(el => !el.mainId).forEach(allocate);
     copies.filter(el => el.mainId).forEach(allocate);
     /** Point forms, components, variants and slots at their copied counterparts. */
     function remap(el) {
+      if (names.has(el.formName)) el.formName=names.get(el.formName);
       if (names.has(el.formRef)) el.formRef = names.get(el.formRef);
+      if(el.link?.startsWith('#more-')&&ids.has(el.link.slice(6)))el.link='#more-'+ids.get(el.link.slice(6));
+      else if(el.link?.startsWith('#')&&names.has(el.link.slice(1)))el.link='#'+names.get(el.link.slice(1));
       if (ids.has(el.mainId)) el.mainId = ids.get(el.mainId);
       if (ids.has(el.parentId)) el.parentId = ids.get(el.parentId);
       if (el.slots) el.slots = Object.fromEntries(Object.entries(el.slots).map(([key,value]) => [ids.get(key) || key, value]));
@@ -448,12 +458,15 @@ const State = (/** Initialize the state module in its private scope. */ function
         if (variant.childOverrides) variant.childOverrides = Object.fromEntries(Object.entries(variant.childOverrides).map(([key,value]) => [ids.get(key) || key, value]));
       });
       (el.children || []).forEach(remap);
+      Object.values(el.responsive||{}).forEach(remap);
     }
-    copies.forEach(el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy'; });
+    copies.forEach(el => { remap(el); el.x = (Number(el.x) || 0) + offset; el.y = (Number(el.y) || 0) + offset; if (options.rename) el.label = (el.label || el.type) + ' Copy';
+      for(const variant of Object.values(el.responsive||{}))for(const axis of ['x','y'])if(typeof variant[axis]==='number'&&Number.isFinite(variant[axis]))variant[axis]+=offset;
+    });
     const candidateLinks = options.links === undefined ? _state.protoLinks : options.links;
     const links = _cloneJson(Array.isArray(candidateLinks) ? candidateLinks : []).filter(link => link && typeof link === 'object' && ids.has(link.sourceId)).map(link => {
       link.id = 'link-' + _genId();
-      ['sourceId','targetFrameId','scrollTargetId'].forEach(key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
+      ['sourceId','targetFrameId','scrollTargetId','validationTargetId'].forEach(key => { if (ids.has(link[key])) link[key] = ids.get(link[key]); });
       return link;
     });
     return { copies, links };
@@ -665,6 +678,7 @@ const State = (/** Initialize the state module in its private scope. */ function
         motionClasses: props.motionClasses || null,
       };
 
+      if(props.responsive&&typeof props.responsive==='object')el.responsive=_cloneJson(props.responsive);
       CONTROL_KEYS.forEach(/** Update el.key from CONTROL_KEYS. */ key=>{if(props[key]!==undefined)el[key]=_cloneJson(props[key]);});
       _state.elements[id] = el;
       if (!_state.layerOrder.includes(id)) {

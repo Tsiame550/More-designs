@@ -3861,7 +3861,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     _clipboard = ids.map(/** Read element. */ id => State.getElement(id)).filter(Boolean).map(/** Parse the supplied value. */ el => JSON.parse(JSON.stringify(el)));
     const copied = new Set();
     /** Visit el. */
-    function visit(el) { copied.add(el.id); (el.children || []).forEach(visit); }
+    function visit(el) { copied.add(el.id); (el.children || []).forEach(visit);for(const variant of Object.values(el.responsive||{}))(variant.children||[]).forEach(visit); }
     _clipboard.forEach(visit);
     _clipboardLinks = State.getProtoLinks().filter(/** Check membership in copied. */ link => copied.has(link.sourceId));
     _pasteCount = 0;
