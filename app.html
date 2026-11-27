@@ -1397,7 +1397,7 @@ function handleFetchError(e, fallback){
         <span class="lcr-bp-badge" data-bp="desktop" title="Active breakpoint">Desktop</span>
         <span class="lcr-badge" title="Rendering engine · last sync time">real browser</span>
         <span class="lcr-width-tip" aria-live="polite"></span>
-        <button id="lcr-open-tab" class="lcr-open-tab-btn" title="Open in browser tab — proves it's real">
+        <button id="lcr-open-tab" class="lcr-open-tab-btn" title="Open this frontend preview in a new browser tab">
           <i data-lucide="external-link" style="width:11px;height:11px;"></i>
           Open in browser
         </button>
@@ -2217,7 +2217,7 @@ function handleFetchError(e, fallback){
             <button type="button" class="export-download-card" id="btn-export-zip-html" title="Static HTML project ZIP">
               <span class="export-download-icon" aria-hidden="true"><i data-lucide="globe"></i></span>
               <span class="export-download-text">
-                <span class="export-download-title">HTML site</span>
+                <span class="export-download-title">HTML frontend</span>
                 <span class="export-download-desc">Multi-page: index.html + pages · unzip &amp; open</span>
               </span>
             </button>
@@ -2229,16 +2229,6 @@ function handleFetchError(e, fallback){
               </span>
             </button>
           </div>
-        </div>
-        <div class="export-download-section" style="margin-top:14px;">
-          <div class="prop-section-label">Deploy</div>
-          <button type="button" class="btn-primary" id="btn-deploy-full-site" style="width:100%;justify-content:center;gap:8px;padding:10px 14px;">
-            <i data-lucide="rocket" style="width:14px;height:14px;"></i>
-            Deploy full site
-          </button>
-          <p class="export-scope-hint" style="margin:8px 0 0;font-size:11px;color:var(--text-tertiary);line-height:1.4;">
-            Publishes all pages to more hosting (live URL). Vercel / Netlify / FTP: Settings → Deploy.
-          </p>
         </div>
         <details class="export-images-details">
           <summary>Export canvas as image</summary>

@@ -47,6 +47,7 @@ async function enqueueDeployJob(req, res, { type, provider, extraPayload }) {
   const format = req.body?.format || 'html';
 
   try {
+    await require('../lib/designPublishingPolicy').assertHostedToolFile(req.user.id,req.body?.file_id);
     if (type === 'deploy.provider') {
       const limitCheck = await assertDeployAllowed(req.user.id);
       if (!limitCheck.ok) {

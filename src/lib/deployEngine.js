@@ -54,7 +54,8 @@ async function getCredential(userId, provider) {
 }
 
 /** Compute execute deploy. Returns an object containing ok, id. */
-async function executeDeploy(userId, provider, zipPath, format = 'html', { skipLimit = false } = {}) {
+async function executeDeploy(userId, provider, zipPath, format = 'html', { skipLimit = false, fileId } = {}) {
+  await require('./designPublishingPolicy').assertHostedToolFile(userId,fileId);
   if (!skipLimit) {
     const limitCheck = await assertDeployAllowed(userId);
     if (!limitCheck.ok) {

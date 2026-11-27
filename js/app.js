@@ -15,7 +15,6 @@ document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for do
   if (typeof Topbar !== 'undefined') Topbar.init();
   if (typeof Plugins !== 'undefined') Plugins.init();
   if (typeof Comments !== 'undefined') Comments.init();
-  if (typeof Deploy !== 'undefined') Deploy.init();
 
   // 2. Remove the hardcoded canvas element from HTML (belt-and-suspenders guard).
   const staleEl = document.getElementById('el-hero-card');

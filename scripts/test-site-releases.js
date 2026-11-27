@@ -11,7 +11,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),pat
   const inject=(name,exports)=>{const file=require.resolve(name);require.cache[file]={id:file,filename:file,loaded:true,exports};};
   inject('../src/lib/db',db);inject('../src/lib/deployLimits',{assertDeployAllowed:async()=>({ok:true})});
   try{
-    await engine.exec(`CREATE TABLE users(id TEXT PRIMARY KEY);CREATE TABLE files(id TEXT PRIMARY KEY,owner_id TEXT,deploy_url TEXT,updated_at TEXT,hidden INT DEFAULT 0);CREATE TABLE file_canvas(file_id TEXT PRIMARY KEY,data TEXT,revision INT,updated_at TEXT);CREATE TABLE hosted_sites(id TEXT PRIMARY KEY,user_id TEXT,file_id TEXT,slug TEXT UNIQUE,disk_path TEXT,url TEXT,created_at TEXT);CREATE TABLE deploy_history(id TEXT,user_id TEXT,provider TEXT,status TEXT,url TEXT,message TEXT,format TEXT,error_detail TEXT,created_at TEXT);CREATE TABLE form_submissions(id TEXT PRIMARY KEY,file_id TEXT,payload TEXT,ip TEXT,created_at TEXT);`);
+    await engine.exec(`CREATE TABLE users(id TEXT PRIMARY KEY);CREATE TABLE files(id TEXT PRIMARY KEY,owner_id TEXT,kind TEXT DEFAULT 'formbuilder',deploy_url TEXT,updated_at TEXT,hidden INT DEFAULT 0);CREATE TABLE file_canvas(file_id TEXT PRIMARY KEY,data TEXT,revision INT,updated_at TEXT);CREATE TABLE hosted_sites(id TEXT PRIMARY KEY,user_id TEXT,file_id TEXT,slug TEXT UNIQUE,disk_path TEXT,url TEXT,created_at TEXT);CREATE TABLE deploy_history(id TEXT,user_id TEXT,provider TEXT,status TEXT,url TEXT,message TEXT,format TEXT,error_detail TEXT,created_at TEXT);CREATE TABLE form_submissions(id TEXT PRIMARY KEY,file_id TEXT,payload TEXT,ip TEXT,created_at TEXT);`);
     const service=require('../src/lib/siteReleases'),host=require('../src/lib/moreHost');await engine.exec(service.SCHEMA_SQL);
     await db.run("INSERT INTO files(id,owner_id) VALUES ('project','owner'),('foreign','other')");
     const form=name=>({elements:{box:{id:'box',type:'form-container',formName:name,formDestination:'project'},email:{id:'email',type:'form-input',formRef:name,name:'email',inputType:'email',required:true}}});
@@ -33,7 +33,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),pat
     await service.rollback('owner',one.id,one.release_id,two.release_id);assert.equal(await service.publishedDir(one.slug),one.siteDir);assert.equal((await db.get("SELECT revision FROM file_canvas WHERE file_id='project'")).revision,2,'restore does not rewind draft');
     fs.writeFileSync(path.join(root,'secret'),'secret');fs.symlinkSync(path.join(root,'secret'),path.join(one.siteDir,'escape'));assert.equal(host.resolveSiteFile(one.siteDir,'escape'),null);fs.unlinkSync(path.join(one.siteDir,'escape'));assert.equal(host.resolveSiteFile(one.siteDir,'../secret'),null);
     fs.appendFileSync(path.join(two.siteDir,'index.html'),'tampered');await assert.rejects(service.rollback('owner',one.id,two.release_id,one.release_id),/files changed/);
-    const unsafe=new AdmZip();unsafe.addFile('index.html',Buffer.from('test'));unsafe.addFile('.env',Buffer.from('hidden'));unsafe.writeZip(path.join(root,'unsafe.zip'));await assert.rejects(service.publish('owner',path.join(root,'unsafe.zip'),{}),/unsafe path/);
+    const unsafe=new AdmZip();unsafe.addFile('index.html',Buffer.from('test'));unsafe.addFile('.env',Buffer.from('hidden'));unsafe.writeZip(path.join(root,'unsafe.zip'));await assert.rejects(service.publish('owner',path.join(root,'unsafe.zip'),{fileId:'project'}),/unsafe path/);
     await db.run("INSERT INTO files(id,owner_id) VALUES ('legacy','owner')");const legacyDir=path.join(root,'legacy-site');fs.mkdirSync(legacyDir);fs.writeFileSync(path.join(legacyDir,'index.html'),'Previous live website');
     await db.run('INSERT INTO hosted_sites(id,user_id,file_id,slug,disk_path,url,created_at) VALUES (?,?,?,?,?,?,?)',['legacy-site','owner','legacy','legacy-site',legacyDir,'http://localhost:3001/h/legacy-site/',new Date().toISOString()]);
     const migrated=await service.publish('owner',zip('migrated'),{fileId:'legacy',baseReleaseId:''});const history=await service.releases('owner','legacy-site');assert.equal(migrated.version,2);assert.equal(history.releases[1].kind,'legacy');await service.rollback('owner','legacy-site',history.releases[1].id,migrated.release_id);assert.equal(fs.readFileSync(path.join(await service.publishedDir('legacy-site'),'index.html'),'utf8'),'Previous live website');
@@ -51,29 +51,9 @@ const assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),pat
     assert.equal((await fetch(origin+'/h/'+one.slug,{redirect:'manual'})).status,308);
     let response=await fetch(origin+'/forms/project/submit?release='+one.release_id,{method:'POST',body:new URLSearchParams({_more_form:'old-form',email:'test@example.test'})});assert.equal(response.status,201,'restored form uses saved release schema');
     response=await fetch(origin+'/forms/project/submit?release='+two.release_id,{method:'POST',body:new URLSearchParams({_more_form:'new-form',email:'test@example.test'})});assert.equal(response.status,409,'inactive form version is refused');
-    // Browser panel calls real release reads/restores; compilation/upload is covered separately.
-    const {chromium}=require('playwright');browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||'/usr/bin/chromium',args:['--no-sandbox']});const page=await browser.newPage();await page.goto(origin+'/test');
-    const third=await service.publish('owner',zip('three'),{fileId:'project',baseReleaseId:one.release_id,sourceRevision:2});
-    await page.evaluate(()=>{window.ApiBridge={fileId:'project'};window.Deploy={apiBase:()=>'',token:()=> 'owner'};});await page.addScriptTag({url:origin+'/js/site-publishing.js'});await page.evaluate(()=>SitePublishing.open());await page.getByText('v3 · Version 3 · Live',{exact:false}).waitFor();assert(await page.getByText('local preview; other people cannot visit this URL.',{exact:false}).isVisible());
-    page.on('dialog',d=>d.accept());await page.getByRole('button',{name:'Restore v1',exact:true}).click();await page.getByText('Version 1 is live. Your editor draft is unchanged.',{exact:true}).waitFor();assert.equal(await service.publishedDir(one.slug),one.siteDir);
-    await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('#site-publishing').waitFor({state:'detached'});
-    assert.equal((await fetch(origin+'/deploy/more/sites/'+one.id+'/releases')).status,401);
-    assert.equal((await fetch(origin+'/deploy/more/sites/'+one.id+'/releases',{headers:{Authorization:'Bearer other'}})).status,404);
-    // Real deploy client sends a ZIP plus optimistic release and saved-revision metadata.
-    await page.addScriptTag({url:origin+'/js/deploy.js'});
-    await page.evaluate(({origin,bytes})=>{
-      localStorage.setItem('more_api_token','owner');window._more_API_BASE=origin;
-      window.State={getAllElements:()=>({node:{}})};
-      window.API={cloudSave:{push:async()=>true,getRevision:()=>2}};
-      window.ExportZip={collectLiveHtmlPages:()=>[{}],buildZipBlob:async()=>new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:'application/zip'})};
-      SitePublishing.open();
-    },{origin,bytes:fs.readFileSync(zip('browser')).toString('base64')});
-    await page.getByRole('button',{name:'Publish update',exact:true}).waitFor();await page.locator('[data-label]').fill('Browser release');await page.getByRole('button',{name:'Publish update',exact:true}).click();await page.getByText('Website published. The URL above opens the live release.',{exact:true}).waitFor();
-    assert.equal(uploaded.base_release_id,one.release_id);assert.equal(uploaded.source_revision,'2');assert.equal(uploaded.scope,'full');assert.equal(uploaded.release_label,'Browser release');
-    assert.equal((await service.releases('owner',one.id)).releases[0].version,4);
     process.env.NODE_ENV='production';assert.throws(()=>service.hostingOrigin(),/separate HTTPS/);process.env.HOSTING_ORIGIN='https://published.example.test';assert.equal(service.hostingOrigin(),'https://published.example.test');
     assert.equal((await fetch(origin+'/h/'+one.slug+'/',{redirect:'manual'})).headers.get('location'),'https://published.example.test/h/'+one.slug+'/');
     assert.equal(await new Promise((resolve,reject)=>{require('http').get(origin+'/test',{headers:{Host:'published.example.test'}},res=>{res.resume();resolve(res.statusCode);}).on('error',reject);}),404);
-    console.log('PASS: immutable releases, stable URLs, full pages/assets, restore, SQL failure recovery, stale revision guards, ownership, path confinement, release-pinned forms and browser restore panel.');
+    console.log('PASS: immutable releases, stable URLs, full pages/assets, restore, SQL failure recovery, stale revision guards, ownership, path confinement, release-pinned forms and retained standalone Formbuilder hosting.');
   }finally{if(browser)await browser.close();if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await engine.close();fs.rmSync(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

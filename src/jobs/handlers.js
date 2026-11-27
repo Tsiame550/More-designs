@@ -88,10 +88,11 @@ async function handleDeployProvider(job) {
   if (!zipKey) throw new Error('zipKey required');
   if (!job.user_id) throw new Error('user_id required');
 
+  await require('../lib/designPublishingPolicy').assertHostedToolFile(job.user_id,job.file_id||payload.fileId);
   const tmp = path.join(os.tmpdir(), `more-job-${job.id}.zip`);
   try {
     await objectStorage.getToFile(zipKey, tmp);
-    const result = await executeDeploy(job.user_id, provider, tmp, format);
+    const result = await executeDeploy(job.user_id, provider, tmp, format,{fileId:job.file_id||payload.fileId});
     return {
       url: result.url,
       deploy_id: result.id,
@@ -111,6 +112,7 @@ async function handleDeploymore(job) {
   if (!zipKey) throw new Error('zipKey required');
   if (!job.user_id) throw new Error('user_id required');
 
+  await require('../lib/designPublishingPolicy').assertHostedToolFile(job.user_id,job.file_id||payload.fileId);
   const tmp = path.join(os.tmpdir(), `more-job-${job.id}.zip`);
   try {
     await objectStorage.getToFile(zipKey, tmp);

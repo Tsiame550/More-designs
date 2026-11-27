@@ -79,7 +79,7 @@ window.SiteContent=(()=>{
     const n=State.getElement(selected[0]);if(!n||n._groupChild||!['text','image'].includes(n.type))throw Error('Select a top-level text or image layer.');
     if((n.type==='image')!==(field.type==='image'))throw Error('Image fields connect to images; text fields connect to text.');
     const isTemplate=State.getActivePage()?.cmsTemplate===id;
-    if(!isTemplate&&!c.items.some(i=>i.id===itemId&&i.published))throw Error('Choose a published item.');
+    if(!isTemplate&&!c.items.some(i=>i.id===itemId&&i.published))throw Error('Choose an item included in the design.');
     mutate(()=>{n.cmsBinding={collectionId:id,fieldId,property:n.type==='image'?'src':'text',...(isTemplate?{}:{itemId})};});
   }
   function detach(){const nodes=State.getSelectedIds().map(id=>State.getElement(id)).filter(n=>n?.cmsBinding);if(!nodes.length)throw Error('Select a connected layer.');mutate(()=>nodes.forEach(n=>delete n.cmsBinding));}
@@ -173,7 +173,7 @@ window.SiteContent=(()=>{
       `;document.head.append(style);
     }
     const dialog=document.createElement('dialog');dialog.id='site-content';dialog.setAttribute('aria-labelledby','site-content-title');
-    dialog.innerHTML='<header class="cms-header"><div><h2 id="site-content-title">Website content</h2><p class="cms-muted">Update text and pictures here. Publish when you’re ready to put them on your website.</p></div><button type="button" data-close>Close</button></header><nav class="cms-steps" aria-label="Content setup"><button type="button" data-step="0">1 · Add content</button><button type="button" data-step="1">2 · Place on page</button><button type="button" data-step="2">3 · Publish</button></nav><main class="cms-main"><div class="cms-toolbar"><label>Your collection<select data-collection></select></label><button type="button" data-new-collection>+ New collection</button></div><form class="cms-create" data-create><h3>Create your first collection</h3><p class="cms-muted">A collection is a list of similar things, such as courses, projects or news.</p><label>Collection name<input name="name" required maxlength="60" placeholder="e.g. Courses"></label><button class="cms-primary">Create collection</button></form><div data-work></div></main><footer class="cms-footer"><p role="status" aria-live="polite"></p><div data-next></div></footer>';
+    dialog.innerHTML='<header class="cms-header"><div><h2 id="site-content-title">Design content</h2><p class="cms-muted">Manage text and pictures for your frontend designs. Preview or export your work when ready.</p></div><button type="button" data-close>Close</button></header><nav class="cms-steps" aria-label="Content setup"><button type="button" data-step="0">1 · Add content</button><button type="button" data-step="1">2 · Place on page</button></nav><main class="cms-main"><div class="cms-toolbar"><label>Your collection<select data-collection></select></label><button type="button" data-new-collection>+ New collection</button></div><form class="cms-create" data-create><h3>Create your first collection</h3><p class="cms-muted">A collection is a list of similar things, such as courses, projects or news.</p><label>Collection name<input name="name" required maxlength="60" placeholder="e.g. Courses"></label><button class="cms-primary">Create collection</button></form><div data-work></div></main><footer class="cms-footer"><p role="status" aria-live="polite"></p><div data-next></div></footer>';
     let selected=collections()[0]?.id,itemId=collections()[0]?.items[0]?.id||null,step=0,newCollectionOpen=!selected,dirty=false,uploading=false;
     const status=dialog.querySelector('[role=status]');
     const activeId=State.getActivePageId();let destination=pages().find(p=>p.id===activeId&&!p.cmsTemplate&&!p.cmsItem)?.id||pages().find(p=>!p.cmsTemplate&&!p.cmsItem)?.id;
@@ -191,7 +191,7 @@ window.SiteContent=(()=>{
     }
     function place(c,pageId){
       const page=pages().find(p=>p.id===pageId&&!p.cmsTemplate&&!p.cmsItem&&!p.rawPageHtml);if(!page)throw Error('Choose a canvas page for your cards.');
-      if(!c.items.some(i=>i.published))throw Error('Save at least one item with “Include on website” checked.');
+      if(!c.items.some(i=>i.published))throw Error('Save at least one item with “Include in design” checked.');
       if(State.getActiveFrameEdit?.())throw Error('Finish editing this frame before placing content.');
       State._flushActivePage();State.pushHistory({sitePages:true});
       State.runWithoutHistory(()=>{if(!pages().some(p=>p.cmsTemplate===c.id))template(c.id);SitePages.navigate(pageId);if(!page.cmsLists?.some(l=>l.collectionId===c.id))addList(c.id);});
@@ -211,7 +211,7 @@ window.SiteContent=(()=>{
       const heading=document.createElement('h3');heading.textContent='1. Add your content';work.append(heading);
       const grid=document.createElement('div');grid.className='cms-content-grid';const items=document.createElement('aside');items.className='cms-items';items.setAttribute('aria-label','Collection items');
       const add=button('+ Add item',()=>{if(!commitEditor())return;itemId=null;render();dialog.querySelector('[data-item-editor] [name=title]').focus();},true);items.append(add);
-      for(const item of c.items){const b=button('',()=>{if(!commitEditor())return;itemId=item.id;render();});if(item.id===itemId)b.className='cms-item-active';const title=document.createElement('span'),badge=document.createElement('small');title.textContent=item.values.title;badge.textContent=item.published?'Ready to publish':'Draft · hidden from website';b.append(title,badge);items.append(b);}
+      for(const item of c.items){const b=button('',()=>{if(!commitEditor())return;itemId=item.id;render();});if(item.id===itemId)b.className='cms-item-active';const title=document.createElement('span'),badge=document.createElement('small');title.textContent=item.values.title;badge.textContent=item.published?'Included in design':'Draft · not placed';b.append(title,badge);items.append(b);}
       grid.append(items);const editor=document.createElement('form');editor.dataset.itemEditor='';editor.className='cms-editor';const current=c.items.find(i=>i.id===itemId),title=document.createElement('h3');title.textContent=current?'Edit item':'Add an item';editor.append(title);
       for(const field of c.fields){
         const label=document.createElement('label');label.className='cms-field';label.append(document.createTextNode(({summary:'Short description',body:'Full content'})[field.id]||field.name));const input=document.createElement(field.type==='longtext'?'textarea':'input');input.name=field.id;input.value=current?.values[field.id]||'';input.required=field.id==='title';if(field.type==='longtext'){input.rows=5;input.maxLength=10000;}else if(field.type!=='image')input.maxLength=300;
@@ -221,7 +221,7 @@ window.SiteContent=(()=>{
           const upload=document.createElement('input');upload.type='file';upload.accept='image/png,image/jpeg,image/webp,image/gif';upload.setAttribute('aria-label','Upload '+field.name);
           upload.onchange=async()=>{const file=upload.files[0];if(!file)return;if(file.size>4*1024*1024){status.textContent='Choose an image up to 4 MB.';return;}uploading=true;save.disabled=true;status.textContent='Adding image…';try{
             let value;
-            if(window.ApiBridge?.fileId&&window.API?.assets?.upload){const result=await API.assets.upload(file,ApiBridge.fileId);if(!result.asset?.url)throw Error('Image upload did not return an asset.');value=new URL(result.asset.url,Deploy.apiBase()+'/').href;}
+            if(window.ApiBridge?.fileId&&window.API?.assets?.upload){const result=await API.assets.upload(file,ApiBridge.fileId);if(!result.asset?.url)throw Error('Image upload did not return an asset.');value=new URL(result.asset.url,window._more_API_BASE||document.querySelector('meta[name=more-api]')?.content||location.origin).href;}
             else{if(file.size>512*1024)throw Error('For local drafts choose an image under 512 KB, or save the project to your account before uploading larger images.');value=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});}
             if(input.isConnected){input.value=image(value);preview.src=input.value;if(!preview.isConnected)label.prepend(preview);dirty=true;status.textContent='Image added. Save your item to keep it.';}
           }catch(e){status.textContent=e.message||'Image upload failed.';}finally{uploading=false;save.disabled=false;}};
@@ -229,11 +229,11 @@ window.SiteContent=(()=>{
         }
         if(field.id==='summary'||field.id==='body'){const help=document.createElement('small');help.textContent=field.id==='summary'?'A short introduction shown on the card.':'The main text shown on the item’s full page.';label.append(help);}editor.append(label);
       }
-      const include=document.createElement('label');include.className='cms-ready';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.name='published';checkbox.checked=current?!!current.published:true;include.append(checkbox,document.createTextNode('Include on website'));editor.append(include);const hint=document.createElement('p');hint.className='cms-muted';hint.textContent='Uncheck to keep this item as a draft. Changes go live only after you publish.';editor.append(hint);
+      const include=document.createElement('label');include.className='cms-ready';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.name='published';checkbox.checked=current?!!current.published:true;include.append(checkbox,document.createTextNode('Include in design'));editor.append(include);const hint=document.createElement('p');hint.className='cms-muted';hint.textContent='Uncheck to keep this item out of the generated cards and page designs.';editor.append(hint);
       const actions=document.createElement('div');actions.className='cms-editor-actions';const save=document.createElement('button');save.className='cms-primary';save.textContent='Save item';actions.append(save);
       if(current){const remove=button('Delete item',()=>{if(confirm('Delete “'+current.values.title+'” and its generated page from this draft?')){removeItem(c.id,current.id);dirty=false;itemId=c.items[0]?.id||null;render();status.textContent='Item deleted from the draft. Undo can restore it.';}});remove.className='cms-danger';actions.append(remove);}editor.append(actions);
       editor.oninput=()=>{dirty=true;status.textContent='Unsaved item changes. Save, or continue to the next step to save them.';};
-      editor.onsubmit=e=>{e.preventDefault();attempt(()=>{if(uploading)throw Error('Wait for the image to finish uploading.');const values={};for(const f of c.fields)values[f.id]=editor.elements.namedItem(f.id).value;itemId=saveItem(c.id,itemId,values,checkbox.checked);dirty=false;render();status.textContent=checkbox.checked?'Item saved. Next, place it on a page.':'Draft saved. It will stay off your website.';});};
+      editor.onsubmit=e=>{e.preventDefault();attempt(()=>{if(uploading)throw Error('Wait for the image to finish uploading.');const values={};for(const f of c.fields)values[f.id]=editor.elements.namedItem(f.id).value;itemId=saveItem(c.id,itemId,values,checkbox.checked);dirty=false;render();status.textContent=checkbox.checked?'Item saved. Next, place it on a page.':'Draft saved. It will stay out of your generated designs.';});};
       grid.append(editor);work.append(grid);advanced(c,work);
     }
     function placement(c,work){
@@ -244,23 +244,16 @@ window.SiteContent=(()=>{
       for(const page of choices){const o=document.createElement('option');o.value=page.id;o.textContent=page.name;select.append(o);}select.value=destination||'';select.onchange=()=>{destination=select.value;render();};label.append(select);card.append(label);
       const existing=pages().find(p=>p.id===destination)?.cmsLists?.some(l=>l.collectionId===c.id);
       const action=button(existing?'View on canvas':'Add to page',()=>existing?viewCards(destination,c):place(c,destination),true);action.disabled=!destination||!ready.length;card.append(action);
-      const note=document.createElement('p');note.className='cms-muted';note.style.marginTop='12px';note.textContent=existing?'Already added to this page. Saved content changes update these cards automatically.':!ready.length?'Add an item with “Include on website” checked in step 1.':'Cards are added below the content already on this page. We’ll create the item pages for you.';card.append(note);work.append(card);
+      const note=document.createElement('p');note.className='cms-muted';note.style.marginTop='12px';note.textContent=existing?'Already added to this page. Saved content changes update these cards automatically.':!ready.length?'Add an item with “Include in design” checked in step 1.':'Cards are added below the content already on this page. We’ll create the item pages for you.';card.append(note);work.append(card);
       const design=document.createElement('section');design.className='cms-card';design.innerHTML='<h3>Optional: customize the full-page design</h3><p class="cms-muted">All items share one design. Change its fonts, colors and layout on the canvas whenever you like.</p>';design.append(button('Customize item pages',()=>{template(c.id);dialog.close();}));work.append(design);
-    }
-    function publishing(c,work){
-      const ready=c.items.filter(i=>i.published),placed=pages().filter(p=>p.cmsLists?.some(l=>l.collectionId===c.id)),heading=document.createElement('h3');heading.textContent='3. Publish your changes';work.append(heading);
-      const card=document.createElement('section');card.className='cms-card';const text=document.createElement('p');text.textContent='Your content is saved in this project. Publishing updates the website at its existing address.';card.append(text);const summary=document.createElement('ul');summary.className='cms-summary';
-      for(const line of [ready.length+' item(s) ready to publish',c.items.filter(i=>!i.published).length+' draft item(s) stay off the website',placed.length?'Cards appear on: '+placed.map(p=>p.name).join(', '):'No cards placed yet']){const li=document.createElement('li');li.textContent=line;summary.append(li);}card.append(summary);
-      const publish=button('Publish website',()=>{dialog.close();SitePublishing.open();},true);publish.disabled=!ready.length;card.append(publish);
-      if(!placed.length){const hint=document.createElement('p');hint.className='cms-muted';hint.style.marginTop='12px';hint.textContent='Use step 2 to add cards so visitors can find these items.';card.append(hint,button('Back to placement',()=>go(1)));}work.append(card);
     }
     function render(){
       for(const b of dialog.querySelectorAll('[data-step]')){const active=+b.dataset.step===step;b.classList.toggle('is-active',active);b.setAttribute('aria-current',active?'step':'false');b.disabled=!selected&&+b.dataset.step>0;}
       const select=dialog.querySelector('[data-collection]');select.replaceChildren();for(const c of collections()){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;select.append(o);}select.value=selected||'';dialog.querySelector('.cms-toolbar').hidden=!collections().length;
       const create=dialog.querySelector('[data-create]');create.hidden=!newCollectionOpen;create.querySelector('h3').textContent=collections().length?'New collection':'Create your first collection';
       const work=dialog.querySelector('[data-work]');work.replaceChildren();const next=dialog.querySelector('[data-next]');next.replaceChildren();if(!selected)return;const c=collection(selected);
-      if(step===0)content(c,work);else if(step===1)placement(c,work);else publishing(c,work);
-      if(step<2){const b=button(step===0?'Next: Place on page':'Next: Publish',()=>go(step+1),true);b.disabled=!c.items.some(i=>i.published)&&step===1;next.append(b);}else next.append(button('Done',close));
+      if(step===0)content(c,work);else placement(c,work);
+      if(step===0)next.append(button('Next: Place on page',()=>go(1),true));else next.append(button('Done',close));
     }
     dialog.querySelector('[data-create]').onsubmit=e=>{e.preventDefault();attempt(()=>{if(!commitEditor())return;selected=createCollection(e.currentTarget.elements.name.value);itemId=null;step=0;newCollectionOpen=false;e.currentTarget.reset();render();status.textContent='Collection created. Add your first item below.';});};
     dialog.querySelector('[data-new-collection]').onclick=()=>{if(!commitEditor())return;newCollectionOpen=!newCollectionOpen;render();if(newCollectionOpen)dialog.querySelector('[data-create] input').focus();};

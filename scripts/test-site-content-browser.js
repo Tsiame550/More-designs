@@ -2,6 +2,10 @@
 const assert=require('node:assert/strict');
 module.exports=async(page,errors)=>{
   const origin=new URL(page.url()).origin;
+  assert.equal(await page.evaluate(()=>typeof SitePublishing),'undefined');
+  assert.equal(await page.evaluate(()=>typeof Deploy),'undefined');
+  assert.equal(await page.locator('#btn-deploy-full-site').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Publish website',exact:true}).count(),0);
   const initial=await page.evaluate(()=>({page:State.getActivePageId(),doc:State.captureDocument()}));
   if(!await page.locator('#website-tools summary').isVisible())await page.locator('[data-rail-tab=pages]').click();
   await page.locator('#website-tools summary').click();await page.getByRole('button',{name:'Manage content',exact:true}).click();
@@ -14,7 +18,7 @@ module.exports=async(page,errors)=>{
   await page.locator('#site-content [data-item-editor] [name=published]').check();await page.getByRole('button',{name:'Save item',exact:true}).click();
   const item=await page.evaluate(()=>SiteContent.collections()[0].items[0].id);
   assert.equal(await page.getByRole('button',{name:'Delete collection',exact:true}).isVisible(),false,'advanced actions are hidden initially');
-  assert(await page.getByText('Ready to publish',{exact:true}).isVisible());
+  assert(await page.getByText('Included in design',{exact:true}).isVisible());
   await page.getByRole('button',{name:'Next: Place on page',exact:true}).click();
   await page.getByRole('combobox',{name:'Page for content',exact:true}).selectOption(initial.page);
   await page.getByRole('button',{name:'Add to page',exact:true}).click();
@@ -74,9 +78,8 @@ module.exports=async(page,errors)=>{
   await page.getByRole('button',{name:'Next: Place on page',exact:true}).click();
   assert.equal(await page.evaluate(()=>SiteContent.collections()[0].items[0].values.summary),'Saved by the guided next step');
   assert(await page.getByRole('button',{name:'View on canvas',exact:true}).isVisible());
-  await page.getByRole('button',{name:'Next: Publish',exact:true}).click();
-  assert(await page.getByText('2 item(s) ready to publish',{exact:true}).isVisible());
-  assert(await page.getByText('1 draft item(s) stay off the website',{exact:true}).isVisible());
+  assert.equal(await page.locator('#site-content [data-step]').count(),2,'design content has only two steps');
+  assert.equal(await page.getByRole('button',{name:/publish/i}).count(),0,'no website publishing controls in design content');
   await page.getByRole('button',{name:'1 · Add content',exact:true}).click();
   await page.getByText('Advanced · custom fields and connections',{exact:true}).click();
   await page.locator('#site-content .cms-advanced-body form input[name=name]').fill('Duration');
@@ -86,5 +89,12 @@ module.exports=async(page,errors)=>{
   for(const width of [768,390]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('#site-content').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true,'Content manager fits '+width);assert(await page.getByRole('button',{name:'Close',exact:true}).isVisible());}
   await page.screenshot({path:'/tmp/cms-guided-mobile.png'});
   await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('#site-content').waitFor({state:'detached'});
+  const settings=await page.context().newPage();
+  try{
+    await settings.goto(origin+'/settings.html?panel=deploy-overview',{waitUntil:'domcontentloaded'});
+    assert.equal(await settings.locator('[data-panel^="deploy-"], [id^="panel-deploy-"]').count(),0,'deployment settings are removed, including old deep links');
+    assert.equal(await settings.evaluate(()=>typeof Deploy),'undefined');
+    assert(await settings.locator('#panel-profile').isVisible(),'old deployment links fall back to normal settings');
+  }finally{await settings.close();}
   assert.deepEqual(errors,[]);console.log('CMS: guided setup, automatic placement and save-on-continue, responsive manager, UI collection/item creation, reusable manual design, connected cards/layers, stable routes, drafts, Undo/Redo, save/load and real responsive HTML export passed.');
 };

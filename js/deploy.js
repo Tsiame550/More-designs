@@ -317,8 +317,8 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
   }
 
   /**
-   * One-click deploy of the full multi-page site to more hosting.
-   * Used by the Export modal.
+   * Legacy hosting helper for supported standalone tools.
+   * Webworks does not load this module or expose deployment.
    */
   async function quickmore(fileId, options) {
     const opts = Object.assign({ scope: 'full' }, options || {});
@@ -329,34 +329,6 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
       scope: opts.scope || 'full',
       fileId: fileId, baseReleaseId:opts.baseReleaseId, sourceRevision:opts.sourceRevision, label:opts.label,signal:opts.signal,onProgress:opts.onProgress,
     });
-  }
-
-  /** Deploy full site from the editor and open the live URL. */
-  async function deployFullSite(options) {
-    if(window.SitePublishing)return window.SitePublishing.open();
-    const opts = Object.assign({ scope: 'full' }, options || {});
-    if (!token()) {
-      toast('Sign in to deploy', true);
-      return null;
-    }
-    toast('Deploying full site…');
-    try {
-      const fileId = window.ApiBridge?.fileId || (typeof State !== 'undefined' && State.get && State.get('cloudFileId')) || null;
-      const data = await quickmore(fileId, opts);
-      if (data && data.url) {
-        toast('Live: ' + data.url, 5000);
-        if (typeof CanvasPreview !== 'undefined' && CanvasPreview.setLiveUrl) {
-          CanvasPreview.setLiveUrl(data.url);
-        }
-        window.open(data.url, '_blank', 'noopener');
-      } else {
-        toast('Deploy accepted');
-      }
-      return data;
-    } catch (err) {
-      toast(err.message || 'Deploy failed', true);
-      throw err;
-    }
   }
 
   /** Save provider and deploy. */
@@ -456,9 +428,6 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
       }
     });
 
-    document.getElementById('btn-deploy-full-site')?.addEventListener('click', /** Handle click for document.getElementById; run deployFullSite.catch and deployFullSite. */ () => {
-      deployFullSite({ scope: 'full' }).catch(/** Ignore this rejected optional operation. */ async () => {});
-    });
 
     document.getElementById('btn-clear-deploy-history')?.addEventListener('click', /** Handle click for document.getElementById; run MoreDialog.confirm and apiJson. */ async () => {
       if (!await MoreDialog.confirm('Clear all deploy history?')) return;
@@ -532,10 +501,6 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
       }
       return;
     }
-    // Editor: wire Deploy full site button if present
-    document.getElementById('btn-deploy-full-site')?.addEventListener('click', /** Handle click for document.getElementById; run deployFullSite.catch and deployFullSite. */ () => {
-      deployFullSite({ scope: 'full' }).catch(/** Ignore this rejected optional operation. */ () => {});
-    });
   }
 
   return {
@@ -544,7 +509,6 @@ const Deploy = (/** Initialize the deploy module in its private scope. */ () => 
     refreshHistory,
     quickmore,
     getmoreUrl,
-    deployFullSite,
     getZipBlob,
     deployZipBlob,
     listCredentials,

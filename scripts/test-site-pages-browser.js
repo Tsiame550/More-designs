@@ -7,7 +7,7 @@ module.exports=async(page,errors,hooks)=>{
   await page.evaluate(id=>State.renamePage(id,'Home'),initial.id);
   if(!await page.locator('#website-tools summary').isVisible())await page.locator('[data-rail-tab=pages]').click();
   await page.locator('#website-tools summary').click();
-  await page.getByRole('button',{name:'Build website',exact:true}).click();await page.locator('#website-style').selectOption('orbit');await page.locator('#website-create').click();await page.locator('#website-builder').waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Create page designs',exact:true}).click();await page.locator('#website-style').selectOption('orbit');await page.locator('#website-create').click();await page.locator('#website-builder').waitFor({state:'detached'});
   const site=await page.evaluate(()=>State.get('pages').filter(p=>p.siteProjectId).map(p=>({id:p.id,name:p.name,slug:p.slug})));
   assert.equal(site.length,4);assert.equal(await page.evaluate(()=>SitePages.routes().find(p=>p.href==='index.html').id),site.find(p=>p.slug==='home').id,'The newly created website gets the homepage entrypoint');assert.equal(await page.evaluate(()=>State.getPages().length),initial.count+4);
   await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(()=>State.getPages().length),initial.count);assert.equal(await page.evaluate(()=>JSON.stringify(State.peekElements())),initial.elements,'Website creation is a single reversible transaction');

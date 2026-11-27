@@ -48,6 +48,7 @@
     "test:landing-browser": "node scripts/test-landing-browser.js",
     "test:marketing": "node scripts/test-marketing-pages.js",
     "test:site-releases": "node scripts/test-site-releases.js",
+    "test:design-only": "node scripts/test-design-publishing-removed.js && node scripts/run-site-content-browser.js",
     "test:site-content": "node scripts/run-site-content-browser.js",
     "test:site-pages": "node scripts/run-site-pages-browser.js",
     "test:native-interactions": "node scripts/run-native-template-interactions-browser.js",

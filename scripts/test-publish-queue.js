@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),express=require('express');
 const inject=(name,exports)=>{const file=require.resolve(name);require.cache[file]={id:file,filename:file,loaded:true,exports};};
-let runs=0,queued=0,uploaded;
+let runs=0,queued=0,uploaded,kind='formbuilder';
 inject('../src/middleware/auth',{requireAuth:(req,res,next)=>{req.user={id:'owner'};next();}});
-inject('../src/lib/db',{get:async()=>({name:'Test website'})});
+inject('../src/lib/db',{get:async()=>({id:'project',kind,name:'Test form'})});
 inject('../src/lib/planFeatures',{requireFeature:()=> (_req,_res,next)=>next()});
 inject('../src/lib/deployLimits',{assertDeployAllowed:async()=>({ok:true})});
 inject('../src/lib/objectStorage',{putFile:async file=>{assert(fs.existsSync(file));uploaded=file;}});
@@ -18,6 +18,7 @@ inject('../src/jobs/runInline',{runJobById:async id=>{runs++;return {id,status:'
     process.env.NODE_ENV='production';assert.equal((await send()).status,'queued');assert.equal(runs,1,'production keeps its worker queue');
     process.env.NODE_ENV='development';process.env.JOBS_INLINE='0';assert.equal((await send()).status,'queued');assert.equal(runs,1,'explicit worker mode is respected');
     process.env.JOBS_INLINE='1';assert.equal((await send()).status,'succeeded');assert.equal(runs,2);
+    kind='design';const rejected=new FormData();rejected.append('zip',new Blob(['zip fixture']),'design.zip');rejected.append('file_id','project');const refused=await fetch('http://127.0.0.1:'+server.address().port+'/deploy/more',{method:'POST',body:rejected});assert.equal(refused.status,410);assert.equal(queued,4,'frontend designs never enter the hosting queue');
     console.log('PASS: local website publishing runs inline by default; production and explicit worker mode remain queued; uploads are cleaned.');
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

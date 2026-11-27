@@ -26,7 +26,6 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
   let _lastCss       = '';
   let _lastJs        = '';
   let _syncT0        = 0;
-  let _liveUrl        = null;
   let _injectedState  = null;
   let _injectedTarget = null;
   let _syncTimer      = null;
@@ -163,7 +162,6 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
   function _scheduleGenerateAndSync(opts) {
     opts = opts || {};
     if (_mode === 'editor') return;
-    if (_liveUrl && !opts.force) return;
     _syncQueued = true;
     clearTimeout(_syncTimer);
     var delay = opts.immediate ? 0 : (_mode === 'preview' ? 360 : 280);
@@ -204,7 +202,6 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
   // ── Sync ──────────────────────────────────────────────────────────────
   /** Synchronize html and css and js. */
   function sync(html, css, js) {
-    if (_liveUrl) return;
     _lastHtml = html || '';
     _lastCss  = css  || '';
     _lastJs   = js   || '';
@@ -215,37 +212,6 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
       _syncPending = false;
       _flush();
     });
-  }
-
-  /** Flush live. */
-  function _flushLive() {
-    if (!_iframe || !_liveUrl) return;
-    _iframe.removeAttribute('srcdoc');
-    _syncT0 = performance.now();
-    _iframe.src = _liveUrl;
-    _iframe.onload = /** Compute iframe.onload. */ function() {
-      var ms = Math.round(performance.now() - _syncT0);
-      if (_badge) {
-        _badge.textContent = 'live deploy \u00b7 ' + ms + 'ms';
-        _badge.classList.add('lcr-badge-flash');
-        setTimeout(/** Defer _badge.classList.remove until this scheduled callback. */ function(){ _badge && _badge.classList.remove('lcr-badge-flash'); }, 700);
-      }
-      _updateBpBadge(_iframe.clientWidth);
-    };
-  }
-
-  /** Set live url. */
-  function setLiveUrl(url) {
-    if (!url) { clearLiveUrl(); return; }
-    _liveUrl = url;
-    if (_mode === 'editor') setMode('split');
-    _flushLive();
-  }
-
-  /** Clear live url. */
-  function clearLiveUrl() {
-    _liveUrl = null;
-    if (_iframe) _iframe.removeAttribute('src');
   }
 
   /** Flush the supplied value. */
@@ -270,7 +236,6 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
 
   /** Generate and sync. */
   function _generateAndSync() {
-    if (_liveUrl) return;
     if (typeof CodeGen === 'undefined') return;
     if (_genBusy) {
       _scheduleGenerateAndSync();
@@ -955,7 +920,6 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
         var orig = Canvas.renderAll.bind(Canvas);
         Canvas.renderAll = /** Compute canvas.render all. */ function() {
           orig.apply(this, arguments);
-          if (_liveUrl) clearLiveUrl();
           if (_mode !== 'editor') _scheduleGenerateAndSync();
         };
         return;
@@ -1153,7 +1117,7 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
     }
   }
 
-  return { init: init, sync: sync, syncNow: syncNow, setMode: setMode, setBreakpointWidth: setBreakpointWidth, openInTab: openInTab, setLiveUrl: setLiveUrl, clearLiveUrl: clearLiveUrl, getLiveUrl: /** Read live url. Returns live url. */ function() { return _liveUrl; } };
+  return { init: init, sync: sync, syncNow: syncNow, setMode: setMode, setBreakpointWidth: setBreakpointWidth, openInTab: openInTab };
 
 })();
 

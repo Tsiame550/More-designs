@@ -67,6 +67,7 @@ async function releases(userId,siteId){
   return {site,releases:(await db.all('SELECT * FROM hosted_site_releases WHERE site_id=? ORDER BY version DESC LIMIT 50',[siteId])).map(r=>publicRelease(r,site.active_release_id))};
 }
 async function publish(userId,zipPath,opts={}){
+  await require('./designPublishingPolicy').assertHostedToolFile(userId,opts.fileId);
   const origin=hostingOrigin(),releaseId=crypto.randomUUID(),incoming=path.join(SITES_DIR,'.incoming',releaseId);let finalDir,legacyDir,committed=false;
   const quota=await require('./deployLimits').assertDeployAllowed(userId);if(!quota.ok)throw fail(quota.error,429);
   try{
@@ -105,6 +106,7 @@ async function rollback(userId,siteId,releaseId,baseReleaseId){
   if(typeof baseReleaseId!=='string')throw fail('Refresh releases before restoring a version.');
   return db.transaction(async tx=>{
     const site=await tx.get('SELECT * FROM hosted_sites WHERE id=? AND user_id=? FOR UPDATE',[siteId,userId]);if(!site)throw fail('Published site not found.',404);
+    await require('./designPublishingPolicy').assertHostedToolFile(userId,site.file_id,tx);
     if(site.active_release_id!==baseReleaseId)throw fail('The live site changed. Refresh releases before restoring.',409);
     const release=await tx.get('SELECT * FROM hosted_site_releases WHERE id=? AND site_id=?',[releaseId,siteId]);if(!release)throw fail('Release not found.',404);
     const dir=safeDir(release.disk_path);if(!dir||!fs.existsSync(path.join(dir,'index.html')))throw fail('The release files are unavailable. The live site was retained.',409);
