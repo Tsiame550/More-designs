@@ -13,14 +13,22 @@ module.exports=async(page,errors)=>{
   await page.locator('#site-content [data-item-editor] [name=body]').fill('A practical introduction to creative thinking.');
   await page.locator('#site-content [data-item-editor] [name=published]').check();await page.getByRole('button',{name:'Save item',exact:true}).click();
   const item=await page.evaluate(()=>SiteContent.collections()[0].items[0].id);
-  await page.getByRole('button',{name:'Design detail page',exact:true}).click();await page.locator('#site-content').waitFor({state:'detached'});
-  const template=await page.evaluate(()=>State.getActivePageId());
+  assert.equal(await page.getByRole('button',{name:'Delete collection',exact:true}).isVisible(),false,'advanced actions are hidden initially');
+  assert(await page.getByText('Ready to publish',{exact:true}).isVisible());
+  await page.getByRole('button',{name:'Next: Place on page',exact:true}).click();
+  await page.getByRole('combobox',{name:'Page for content',exact:true}).selectOption(initial.page);
+  await page.getByRole('button',{name:'Add to page',exact:true}).click();
+  assert.equal(await page.evaluate(()=>State.get('pages').filter(p=>p.cmsTemplate).length),1,'placement creates the reusable design automatically');
+  await page.evaluate(()=>State.undo());assert.equal(await page.evaluate(()=>State.get('pages').filter(p=>p.cmsTemplate||p.cmsItem).length),0,'automatic placement is one undo step');
+  await page.evaluate(()=>State.redo());
+  await page.getByRole('button',{name:'View on canvas',exact:true}).click();await page.locator('#site-content').waitFor({state:'detached'});
+  const template=await page.evaluate(()=>State.get('pages').find(p=>p.cmsTemplate).id);await page.evaluate(id=>SitePages.navigate(id),template);
   let detail=await page.evaluate(()=>State.get('pages').find(p=>p.cmsItem));assert(detail);assert.equal(Object.values(detail.elements).find(n=>n.cmsBinding.fieldId==='title').text,'Creative thinking');
   const slug=detail.slug;
   // A manual template design change reaches the generated detail page.
   await page.evaluate(()=>{const n=Object.values(State.peekElements()).find(n=>n.cmsBinding?.fieldId==='title');State.updateElement(n.id,{textColor:'#1949c6',fontSize:64});});
   assert.equal(await page.evaluate(()=>Object.values(State.get('pages').find(p=>p.cmsItem).elements).find(n=>n.cmsBinding.fieldId==='title').textColor),'#1949c6');
-  await page.evaluate(({collection,home})=>{SitePages.navigate(home);SiteContent.addList(collection);},{collection,home:initial.page});
+  await page.evaluate(home=>SitePages.navigate(home),initial.page);
   const listSnapshot=await page.evaluate(()=>JSON.stringify(State.captureDocument()));
   await page.evaluate(({collection,item})=>SiteContent.saveItem(collection,item,{title:'Creative practice',summary:'New introduction',body:'Updated course body'},true),{collection,item});
   detail=await page.evaluate(()=>State.get('pages').find(p=>p.cmsItem));assert.equal(detail.slug,slug);assert.equal(detail.name,'Creative practice');assert.equal(Object.values(detail.elements).find(n=>n.cmsBinding.fieldId==='title').textColor,'#1949c6');
@@ -59,5 +67,24 @@ module.exports=async(page,errors)=>{
     const other=await page.evaluate(()=>State.get('pages').find(p=>p.cmsItem&&p.name==='Design fundamentals').slug);
     await exported.goto(origin+'/__cms-export/'+other+'.html');assert.equal(await exported.evaluate(()=>!!window.cmsInjected),false);assert(await exported.getByText('<script>window.cmsInjected=true</script>',{exact:true}).isVisible());
   }finally{await exported.close();}
-  assert.deepEqual(errors,[]);console.log('CMS: UI collection/item creation, reusable manual design, connected cards/layers, stable routes, drafts, Undo/Redo, save/load and real responsive HTML export passed.');
+  // The guided interface keeps expert controls hidden and saves when continuing.
+  await page.evaluate(()=>SiteContent.open());
+  assert.equal(await page.locator('#site-content [data-item-editor] [name=title]').inputValue(),'Creative practice');
+  await page.locator('#site-content [data-item-editor] [name=summary]').fill('Saved by the guided next step');
+  await page.getByRole('button',{name:'Next: Place on page',exact:true}).click();
+  assert.equal(await page.evaluate(()=>SiteContent.collections()[0].items[0].values.summary),'Saved by the guided next step');
+  assert(await page.getByRole('button',{name:'View on canvas',exact:true}).isVisible());
+  await page.getByRole('button',{name:'Next: Publish',exact:true}).click();
+  assert(await page.getByText('2 item(s) ready to publish',{exact:true}).isVisible());
+  assert(await page.getByText('1 draft item(s) stay off the website',{exact:true}).isVisible());
+  await page.getByRole('button',{name:'1 · Add content',exact:true}).click();
+  await page.getByText('Advanced · custom fields and connections',{exact:true}).click();
+  await page.locator('#site-content .cms-advanced-body form input[name=name]').fill('Duration');
+  await page.getByRole('button',{name:'Add field',exact:true}).click();
+  assert(await page.locator('#site-content [data-item-editor]').getByText('Duration',{exact:true}).isVisible(),'custom fields remain available under Advanced');
+  await page.screenshot({path:'/tmp/cms-guided-desktop.png'});
+  for(const width of [768,390]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('#site-content').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true,'Content manager fits '+width);assert(await page.getByRole('button',{name:'Close',exact:true}).isVisible());}
+  await page.screenshot({path:'/tmp/cms-guided-mobile.png'});
+  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('#site-content').waitFor({state:'detached'});
+  assert.deepEqual(errors,[]);console.log('CMS: guided setup, automatic placement and save-on-continue, responsive manager, UI collection/item creation, reusable manual design, connected cards/layers, stable routes, drafts, Undo/Redo, save/load and real responsive HTML export passed.');
 };

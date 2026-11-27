@@ -6,22 +6,34 @@ local autosave and `.sv` project files.
 
 ## First collection
 
-1. Create a collection, for example Projects, Courses or News. Every collection has
-   Title, Summary, Body and Image fields. Add your own text, long-text or image fields.
-2. Add items. Check **Include this item when publishing the website** for the items
-   you want in the site. Unchecked items remain draft content.
-3. Choose **Design detail page**. This opens an editable native canvas template.
-   Change its typography, colors, positions and device layouts using normal controls.
-   Each included item gets a page using this design. The template itself is omitted
-   from a full website export.
-4. Return to an ordinary page, open Manage content, and choose **Add cards to this
-   page**. Cards are added below existing content in three desktop columns, two
-   tablet columns and one mobile column. Each links to its item's detail page.
-5. Use **Publish website** to save and publish the full site. A CMS edit changes the
-   draft immediately; it changes the public website only after a successful publish.
+1. In **1 · Add content**, create a collection such as Projects, Courses or News.
+   Add a title, short description, full content and an optional image. New items
+   have **Include on website** checked; uncheck it to keep an item as a draft.
+2. Click **Save item**, or **Next: Place on page** to save and continue. Items
+   show **Ready to publish** or **Draft · hidden from website**. Ready means the
+   next publish will include the item; it does not mean the live site changed.
+3. In **2 · Place on page**, choose the canvas page that should show the cards,
+   then click **Add to page**. More creates the cards and their linked item pages
+   automatically. You do not need to create a detail design first. Existing page
+   content is preserved. Repeating placement offers **View on canvas** instead
+   of adding a duplicate list. **View on canvas** selects and focuses the cards.
+4. Optionally choose **Customize item pages** to edit their shared design with
+   the normal canvas controls. That design page is omitted from a full website
+   export; its generated item pages are included.
+5. In **3 · Publish**, review the count of ready items and drafts, then choose
+   **Publish website** to open publishing. Only a successful publish updates the
+   public site. A CMS edit changes the draft immediately.
+
+The main content form shows the saved item you selected. Continuing to another
+step saves unsaved valid item changes; required-field errors keep you in the form.
+The Close button remains visible, with a discard prompt if the item is unsaved.
+
+Custom fields, manual layer connections, refresh and collection deletion are under
+**Advanced · custom fields and connections** in step 1. They are optional for the
+normal add-content → place-on-page → publish workflow.
 
 You can also select one native text/image layer and connect it to an item field.
-On the detail design, a field connection means the current item's value. On an
+On the item-page design, a field connection means the current item's value. On an
 ordinary page, choose a particular included item. Disconnect keeps the current value
 as manually editable content. Custom fields appear in the field selector.
 
