@@ -19,6 +19,7 @@
     /** Render a layer as a React component with safe TSX literals. */
     function generateReact(el, opts, forMultiExport = false, nestedName = null) {
       el = _resolveExport(el);
+      if(el.interactive)throw Object.assign(new Error('Interactive components need HTML export.'),{userMessage:'Choose HTML export to preserve tabs and accordions.'});
       const name = nestedName || opts.reactName || pascal(el);
       const cssClass = opts.reactCSSClass || 'more-' + safeClass(name);
       const nestedComponents = [];

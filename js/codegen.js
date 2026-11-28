@@ -132,7 +132,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
   /** Compute data id attr. */
   function dataIdAttr(el) {
     if (!el || !el.id) return '';
-    return ` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild&&el.type!=='form-container'?' id="'+_escHtml('more-'+el.id)+'"':'');
+    return (globalThis.InteractiveComponents?.attributes(el)||'')+` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild&&el.type!=='form-container'?' id="'+_escHtml('more-'+el.id)+'"':'');
   }
 
   /** Compute motion attr. */
@@ -175,7 +175,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
     return output;
   }
 
-  function _shownOnAnyDevice(el){return el.visible!==false||Object.values(el.responsive||{}).some(override=>override.visible===true);}
+  function _shownOnAnyDevice(el){return !!el.componentPart||el.visible!==false||Object.values(el.responsive||{}).some(override=>override.visible===true);}
 
   /** Compute group child class. */
   function groupChildClass(parentName, child, idx) {
@@ -1646,7 +1646,7 @@ ${linkJS}` : base;
       const auto = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
         ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
       /** Emit el and derived and name and parent width and parent layout. */
-      function emit(el, derived, name, parentWidth, parentLayout) {
+      function emit(el, derived, name, parentWidth, parentLayout, interactiveFlow=false) {
         const manual = el.responsive && el.responsive[bp.id];
         const ov = Object.assign({}, derived, manual);
         const lines = [];
@@ -1658,15 +1658,17 @@ ${linkJS}` : base;
           else lines.push('display: flex;','grid-template-columns: none;','flex-direction: '+(al.direction==='column'?'column':'row')+';','flex-wrap: '+(al.direction==='row-wrap'?'wrap':'nowrap')+';');
           lines.push(..._layoutGapCSS(al),'padding: '+['top','right','bottom','left'].map(/** Serialize device-specific four-sided spacing. */ side=>px(al.padding[side]||0)).join(' ')+';');
         }
-        if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
+        const stateFlow=(interactiveFlow||!!el.interactive)&&parentLayout?.enabled;
+        if(stateFlow)lines.push('position: relative;','left: 0;','top: 0;');
+        else if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
         // Explicit device widths preserve the user's sizing; only derived edge-to-edge layouts become fluid.
         const fullBleed = manual?.width == null && ov.width != null && ov.width >= parentWidth - 1;
         if (fullBleed) lines.push('width: 100%;', 'left: 0;');
         else if (ov.width != null) lines.push(`width: ${px(ov.width)};`);
         if (ov.height != null && ov.height !== 'auto') lines.push(`height: ${px(ov.height)};`);
-        if (ov.x != null && !fullBleed) lines.push(`left: ${px(ov.x)};`);
-        if (ov.y != null) lines.push(`top: ${px(ov.y)};`);
+        if (ov.x != null && !fullBleed && !stateFlow) lines.push(`left: ${px(ov.x)};`);
+        if (ov.y != null && !stateFlow) lines.push(`top: ${px(ov.y)};`);
         if(ov.fontSize!=null||hasOverride('fontSize'))lines.push('font-size: '+px(ov.fontSize??el.fontSize??14)+';');
         if(hasOverride('fontWeight'))lines.push('font-weight: '+(ov.fontWeight??el.fontWeight??400)+';');
         if(hasOverride('opacity')){const value=Number(ov.opacity??el.opacity??100);lines.push('opacity: '+(Number.isFinite(value)?Math.max(0,Math.min(100,value))/100:1)+';');}
@@ -1687,7 +1689,7 @@ ${linkJS}` : base;
         if (_isNestingContainer(el)) (el.children || []).forEach(/** Apply children.find and emit to this entry. */ (child, index) => {
           const children=ov.children || [];
           const patch=children.find(/** Match candidate.id to child.id. */ candidate=>candidate.id===child.id) || children[index];
-          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,{...el.autoLayout,...manual?.autoLayout});
+          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,{...el.autoLayout,...manual?.autoLayout},interactiveFlow||!!el.interactive);
         });
       }
       Object.values(elements).forEach(/** Apply emit and clsFn to this entry. */ el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
@@ -1944,6 +1946,7 @@ ${linkJS}` : base;
     svg, svg * { overflow: visible; }
     body { font-family: system-ui, -apple-system, sans-serif; background: #fff; }
     ${freehandCSS}
+    [data-more-ui] [data-more-part="trigger"]:focus-visible { outline: 2px solid #3157d5; outline-offset: 3px; z-index: 1; }
     ${motionCSS ? '\n    ' + motionCSS + '\n    ' : ''}
     ${cssBlocks.join('\n\n    ')}
     ${groupChildCSSBlocks.length ? '\n    ' + groupChildCSSBlocks.join('\n\n    ') : ''}
@@ -1961,6 +1964,7 @@ ${lottieBoot ? '<script>' + lottieBoot + '<\/script>' : ''}
 ${videoBoot}
 ${hasForms ? '<script data-more-form-runtime src="js/form-runtime.js"><\/script>' : ''}
 ${formBoot}
+${globalThis.InteractiveComponents?.hasComponents(elements)?'<script>'+InteractiveComponents.source()+'<\/script>':''}
 ${motionRuntime}
 ${fitBoot}
 </body>
@@ -1969,8 +1973,8 @@ ${fitBoot}
 
       case 'react': {
         const validate = el => {
-          if (/^form-/.test(el.type) || ['video', 'lottie'].includes(el.type) || el.textSpans?.length || el.motion?.tracks?.length || el.motionPreset || Object.values(el.responsive || {}).some(override => override.text !== undefined)) {
-            throw Object.assign(new Error('React export cannot yet preserve this page’s forms, rich text, media or motion. Choose HTML export for this design.'), { userMessage: 'This design needs HTML export to preserve its forms, rich text, media or motion.' });
+          if (el.interactive || /^form-/.test(el.type) || ['video', 'lottie'].includes(el.type) || el.textSpans?.length || el.motion?.tracks?.length || el.motionPreset || Object.values(el.responsive || {}).some(override => override.text !== undefined)) {
+            throw Object.assign(new Error('React export cannot yet preserve this page’s interactive components, forms, rich text, media or motion. Choose HTML export for this design.'), { userMessage: 'This design needs HTML export to preserve its interactive components, forms, rich text, media or motion.' });
           }
           (el.children || []).forEach(validate);
         };

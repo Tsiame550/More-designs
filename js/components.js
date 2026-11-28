@@ -958,6 +958,7 @@ const Components = (/** Initialize the components module in its private scope. *
     const section = document.getElementById('prop-section-component');
     if (!section) return;
 
+    if (el.interactive) { InteractiveComponents.panel(el,section);return; }
     if (el.designPreset === 'table') { ComponentPresets.tablePanel(el, section); return; }
 
     // Build the new inner HTML

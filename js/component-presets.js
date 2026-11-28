@@ -24,15 +24,34 @@ window.ComponentPresets = (() => {
       ['Name','Role','Status'].forEach((v,c)=>{children.push(text(v,pos+16,72,w*widths[c]-24,22,12,muted,600));pos+=w*widths[c];});
       rows.forEach((row,r)=>{let x=0;row.forEach((value,c)=>{const cell=text(value,x+16,120+r*64,w*widths[c]-24,40,w<500?11:13,c===2?'#16734f':ink);cell.tableCell={row:r,column:c};children.push(cell);x+=w*widths[c];});children.push(rect('Row divider',16,163+r*64,w-32,1,'#e8edf3'));});
     }
+    if(name==='Tabs' || name==='Accordion') {
+      const column={enabled:true,direction:'column',gap:0,padding:{top:0,right:0,bottom:0,left:0}};
+      const part=(n,role,index)=>Object.assign(n,{componentPart:{role,index}});
+      const panel=(index,title,copy)=>part(node('frame',title+' panel',0,0,w,180,{fill:'#ffffff',borderRadius:10,borderWidth:1,borderColor:'#e2e8f0',autoLayout:{...column,gap:12,padding:{top:24,right:24,bottom:24,left:24}},children:[text(title,0,0,w-48,32,22,ink,600),{...text(copy,0,0,w-48,80,14,muted),textAlign:'left',verticalAlign:'top'}]}),'panel',index);
+      if(name==='Tabs') {
+        const labels=['Overview','Features','Details'];
+        const list=part(node('frame','Tab navigation',0,0,w,52,{fill:'#f1f5f9',borderRadius:9,autoLayout:{...column,direction:'row'},children:labels.map((label,i)=>part(node('frame',label+' tab',0,0,w/3,52,{children:[text(label,12,14,w/3-24,24,14,ink,600),part(rect('Selected tab indicator',12,48,w/3-24,4,blue,2),'indicator',i)]}),'trigger',i))}),'tablist',0);
+        children=[list,panel(0,'Everything in one place','Organize your work, share ideas, and keep your team moving forward.'),panel(1,'Built for your workflow','Flexible tools and thoughtful details help you focus on what matters.'),panel(2,'The details matter','Explore the information you need to make your next decision with confidence.')];
+      } else {
+        children=['What is included?','Can I customize the design?','How do I get started?'].map((title,i)=>{
+          const trigger=part(node('frame',title,0,0,w,60,{fill:'#f8fafc',borderRadius:8,children:[text(title,20,18,w-76,24,14,ink,600),part(text('−',w-42,16,24,28,22,blue,500),'expanded',i),part(text('+',w-42,16,24,28,22,blue,500),'collapsed',i)]}),'trigger',i);
+          const content=panel(i,['Everything you need','Make it your own','Start with an idea'][i],['A complete set of editable layers, ready for your content and visual style.','Select any state in Properties, then edit its text, spacing, colors, and layers.','Choose a section, add your content, and preview the experience before exporting.'][i]);
+          return part(node('frame','Accordion item '+(i+1),0,0,w,240,{autoLayout:column,children:[trigger,content]}),'item',i);
+        });
+      }
+      const root=node('frame',name,0,0,w,300,{children,clipContent:false,autoLayout:{...column,gap:name==='Tabs'?16:12},interactive:{type:name.toLowerCase(),initial:0}});
+      return InteractiveComponents.applyState(root,0);
+    }
     return node('frame',name,0,0,w,h,{children,clipContent:true,fill:'transparent'});
   }
-  const names=['Button','Card','Badge','Avatar','Navbar','Toggle','Table'];
+  const names=['Button','Card','Badge','Avatar','Navbar','Toggle','Table','Tabs','Accordion'];
   function native(name) {
-    const root=build(name,name==='Table'?720:name==='Navbar'?840:352);
+    const root=build(name,name==='Table'?720:name==='Navbar'?840:['Tabs','Accordion'].includes(name)?620:352);
     for(const [bp,width] of [['tablet',704],['mobile',342]]) {
       const variant=build(name,Math.min(root.width,width));
       // Shared identities make native frame edits propagate across inherited layouts.
-      variant.children.forEach((child,i)=>{child.id=root.children[i].id;});
+      const alignIds=(nodes,base)=>nodes.forEach((child,i)=>{child.id=base[i].id;if(child.children)alignIds(child.children,base[i].children);});
+      alignIds(variant.children,root.children);
       (root.responsive ||= {})[bp]={width:variant.width,height:variant.height,children:variant.children};
     }
     if(name==='Table')root.designPreset='table';
@@ -65,7 +84,7 @@ window.ComponentPresets = (() => {
   }
   function previewNative(host,root) {
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',`-8 -8 ${root.width+16} ${root.height+16}`);svg.style.cssText='width:100%;height:90px;display:block';svg.setAttribute('aria-hidden','true');
-    root.children.forEach(n=>{let el;if(n.type==='text'){el=document.createElementNS(ns,'text');el.setAttribute('x',n.x);el.setAttribute('y',n.y+n.fontSize);el.setAttribute('font-size',n.fontSize);el.setAttribute('font-family','system-ui');el.setAttribute('font-weight',n.fontWeight);el.setAttribute('fill',n.textColor);el.textContent=n.text;}else{el=document.createElementNS(ns,n.type==='ellipse'?'ellipse':'rect');if(n.type==='ellipse'){el.setAttribute('cx',n.x+n.width/2);el.setAttribute('cy',n.y+n.height/2);el.setAttribute('rx',n.width/2);el.setAttribute('ry',n.height/2);}else{for(const k of ['x','y','width','height'])el.setAttribute(k,n[k]);el.setAttribute('rx',n.borderRadius||0);}el.setAttribute('fill',n.fill);}svg.appendChild(el);});host.appendChild(svg);
+    function draw(n,ox=0,oy=0){if(n.visible===false)return;const children=n.autoLayout?.enabled?AutoLayout.layoutChildren(n):n.children;n={...n,x:ox+n.x,y:oy+n.y};let el;if(n.type==='text'){el=document.createElementNS(ns,'text');el.setAttribute('x',n.x);el.setAttribute('y',n.y+n.fontSize);el.setAttribute('font-size',n.fontSize);el.setAttribute('font-family','system-ui');el.setAttribute('font-weight',n.fontWeight);el.setAttribute('fill',n.textColor);el.textContent=n.text;}else{el=document.createElementNS(ns,n.type==='ellipse'?'ellipse':'rect');if(n.type==='ellipse'){el.setAttribute('cx',n.x+n.width/2);el.setAttribute('cy',n.y+n.height/2);el.setAttribute('rx',n.width/2);el.setAttribute('ry',n.height/2);}else{for(const k of ['x','y','width','height'])el.setAttribute(k,n[k]);el.setAttribute('rx',n.borderRadius||0);}el.setAttribute('fill',n.fill);}svg.appendChild(el);(children||[]).forEach(child=>draw(child,n.x,n.y));}(root.autoLayout?.enabled?AutoLayout.layoutChildren(root):root.children).forEach(n=>draw(n));host.appendChild(svg);
   }
   function section(forms,addField) {
     const section=document.createElement('section');section.className='comp-section';

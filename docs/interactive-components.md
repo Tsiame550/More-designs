@@ -1,0 +1,15 @@
+# Interactive tabs and accordions
+
+Components → Presets includes Tabs and Accordion. Both contain native frames and text layers. Their behavior is attached to scoped part metadata, so labels, layer IDs, colors, and content can be edited without hardcoded text matching.
+
+Select the component and use **Properties → Layout → Component → Editing state** to reveal the content you want to edit. Double-click into its frame to edit the native layers. The selected state becomes the starting state in Preview and HTML export; changing it is one Undo step. Accordion also offers All collapsed. Starting state is shared; device content and layout overrides remain independent.
+
+Preview and HTML export support:
+
+- Tabs: click, Left/Right arrows, Home/End, Enter, and Space. One panel is shown at a time.
+- Accordion: click or Enter/Space to expand/collapse, and Up/Down arrows or Home/End to move between headings. One section can be open, or all can be collapsed.
+- Scoped state for duplicated components, accessible control/panel relationships, and layout flow when content is hidden or revealed.
+
+Preview state is disposable. It does not change the canvas or save over the chosen starting state. HTML ZIPs separate markup, styles, and scripts; interaction styling uses the stylesheet runtime. Choose HTML export for these components. React state generation is not included in this milestone.
+
+`npm run test:interactive-components` uses the real component cards and inspector to check insertion, state selection, Undo/Redo, manual nested text editing, device-specific text, duplication, save/reload, Preview, and actual exported ZIPs at 1440, 768, and 390 pixels. It exercises keyboard behavior, unique accessibility IDs, hidden-content flow, and stylesheet-only runtime styling.

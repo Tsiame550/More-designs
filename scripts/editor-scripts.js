@@ -43,6 +43,7 @@ module.exports = [
   'js/motion-presets.js',
   'js/react-export-layout.js',
   'js/codegen-react.js',
+  'js/interactive-components.js',
   'js/codegen.js',
   'js/ship-power.js',
   'js/clean-export.js',

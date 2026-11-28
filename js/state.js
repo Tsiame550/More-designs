@@ -653,6 +653,8 @@ const State = (/** Initialize the state module in its private scope. */ function
         penFill:      props.penFill      || 'none',
         
         children:     _cloneJson(props.children) || [],
+        interactive: _cloneJson(props.interactive) || null,
+        componentPart: _cloneJson(props.componentPart) || null,
         autoLayout:   props.autoLayout   || null,
         alSizing:     props.alSizing     || 'fixed',
         // Constraints — how element responds when parent frame is resized
@@ -762,6 +764,8 @@ const State = (/** Initialize the state module in its private scope. */ function
           alSizing:     props.alSizing     || 'fixed',
           constraints:  props.constraints  || { horizontal: 'left', vertical: 'top' },
           children:     props.children     || [],
+          interactive: _cloneJson(props.interactive) || null,
+          componentPart: _cloneJson(props.componentPart) || null,
           mainId:       props.mainId       || null,
           _isMain:      props._isMain      || false,
           overrides:    props.overrides    || {},
