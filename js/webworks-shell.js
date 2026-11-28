@@ -51,7 +51,14 @@
     const brand = make('a', 'ww-brand', '<img src="/img/more-logo.svg?v=cube-1" alt="More"><span>Webworks</span>');
     brand.href = 'dashboard.html#design'; brand.setAttribute('aria-label', 'More dashboard');
     identity.appendChild(brand); move('tb-center', identity);
-    const sync = document.querySelector('.status-sync'); if (sync) identity.appendChild(sync);
+    const sync = document.querySelector('.status-sync');
+    if (sync) {
+      const footer = sync.parentElement;
+      const compact = matchMedia('(max-width: 1200px)');
+      const placeSync = () => compact.matches ? footer.prepend(sync) : identity.appendChild(sync);
+      placeSync();
+      compact.addEventListener('change', placeSync);
+    }
     const devices = make('div', 'ww-device-slot'); devices.id = 'ww-device-slot';
     const actions = make('div', 'ww-header-actions');
     header.prepend(identity, devices, actions);

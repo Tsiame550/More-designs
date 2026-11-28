@@ -1686,18 +1686,22 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
     const label = document.getElementById('status-sync-label');
     const live  = document.getElementById('live-sync');
 
+    const retry = document.getElementById('status-save-retry');
     const cfg = {
-      synced:   { text: 'Synced',    dotCls: '',        liveCls: 'synced' },
-      pending:  { text: 'Unsynced', dotCls: 'syncing', liveCls: ''       },
-      syncing:  { text: 'Syncing',   dotCls: 'syncing', liveCls: ''       },
-      local:    { text: 'Local',     dotCls: 'syncing', liveCls: ''       },
-      offline:  { text: 'Offline',   dotCls: 'syncing', liveCls: ''       },
-      conflict: { text: 'Conflict',  dotCls: 'error',   liveCls: ''       },
-      error:    { text: 'Error',     dotCls: 'error',   liveCls: ''       },
-    }[state] || { text: 'Synced', dotCls: '', liveCls: 'synced' };
+      idle:     { text: 'No changes' },
+      synced:   { text: 'Saved', liveCls: 'synced' },
+      pending:  { text: 'Unsaved changes', dotCls: 'syncing' },
+      syncing:  { text: 'Saving…', dotCls: 'syncing' },
+      local:    { text: 'Saved on this device' },
+      offline:  { text: 'Offline · cloud save pending', dotCls: 'syncing' },
+      conflict: { text: 'Save conflict', dotCls: 'error' },
+      error:    { text: 'Couldn’t save', dotCls: 'error' },
+    }[state];
 
-    if (dot)   { dot.className = 'status-sync-dot'; if (cfg.dotCls) dot.classList.add(cfg.dotCls); }
-    if (label) { label.textContent = cfg.text; label.setAttribute('aria-live', 'polite'); }
+    if (!cfg) return;
+    if (dot) dot.className = 'status-sync-dot' + (cfg.dotCls ? ' ' + cfg.dotCls : '');
+    if (label && label.textContent !== cfg.text) label.textContent = cfg.text;
+    if (retry) retry.hidden = state !== 'error' || typeof API === 'undefined' || !API.cloudSave?._enabled;
     if (live)  { live.className = 'live-sync-indicator'; if (cfg.liveCls) live.classList.add(cfg.liveCls); }
   }
 
@@ -1772,7 +1776,8 @@ const UI = (/** Initialize the ui module in its private scope. */ function () {
     // State reactivity
     State.on('selectedElementId', /** Handle selectedElementId for State; run updateElementStatus. */ id => updateElementStatus(id));
 
-    setSyncState('synced');
+    setSyncState('idle');
+    document.getElementById('status-save-retry')?.addEventListener('click', () => window.ApiBridge?.saveNow());
 
     // Single shared debounce timer — prevents the isDirty listener and the
     // fallback interval from both triggering _autoSave on the same tick.

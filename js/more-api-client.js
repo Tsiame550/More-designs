@@ -275,6 +275,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
       cloudSave._lastConflict = null; cloudSave._retryCount = 0;
       cloudSave._enabled = true;
       cloudSave._revision = revision != null ? Number(revision) : null;
+      _setSyncUi('synced');
       console.log('[API] Cloud save enabled for file:', fileId, 'rev=', cloudSave._revision);
     },
 
@@ -295,6 +296,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
       cloudSave._fileId  = null;
       cloudSave._revision = null;
       cloudSave._lastConflict = null;
+      _setSyncUi('idle');
     },
 
     /**
@@ -361,7 +363,7 @@ const API = (/** Initialize the more api client module in its private scope. */ 
           console.warn('[API] Cloud save conflict — reload to merge. server rev=', err.revision);
           return null;
         }
-        if (!err.status || err.name === 'TypeError') {
+        if (navigator.onLine === false) {
           _setSyncUi('offline');
         } else {
           _setSyncUi('error');

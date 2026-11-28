@@ -108,7 +108,6 @@ body.webworks-shell .ww-zoom svg { width: 13px; height: 13px; }
   body.webworks-shell { --sidebar-width: 200px; --panel-width: 240px; }
   body.webworks-shell #topbar { gap: 10px; padding-inline: 12px; }
   .ww-identity { gap: 8px; }
-  .ww-identity .status-sync { display: none; }
   body.webworks-shell #file-name { max-width: 120px; }
   body.webworks-shell .ww-canvas-bar { gap: 3px; padding-inline: 8px; }
 }

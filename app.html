@@ -2115,7 +2115,8 @@ function handleFetchError(e, fallback){
     <div class="status-left">
       <div class="status-sync">
         <span class="status-sync-dot" id="status-dot"></span>
-        <span id="status-sync-label">Synced</span>
+        <span id="status-sync-label" role="status">No changes</span>
+        <button id="status-save-retry" type="button" hidden aria-label="Retry cloud save">Retry</button>
       </div>
       <div class="status-sep"></div>
       <!-- Room pill — visible as soon as room ID is known.
@@ -2147,7 +2148,7 @@ function handleFetchError(e, fallback){
             // Generate a new room ID and set the hash right now
             roomId = Math.random().toString(36).slice(2,8) +
                      Math.random().toString(36).slice(2,8);
-            history.replaceState(null, '', '#room=' + roomId);
+            history.replaceState(null, '', (hash.length > 1 ? hash + '&' : '#') + 'room=' + roomId);
           }
           var pill   = document.getElementById('room-pill');
           var pillId = document.getElementById('room-pill-id');

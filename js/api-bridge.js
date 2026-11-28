@@ -185,11 +185,7 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
     _fileId = fileId;
     localStorage.setItem(_fileIdKey(), fileId);
     cloudSave.enable(fileId);
-    if (typeof API !== 'undefined' && API.cloudSave) {
-      API.cloudSave._fileId = fileId;
-      API.cloudSave._enabled = true;
-      if (revision != null) API.cloudSave.setRevision(revision);
-    }
+    if (!_impersonating) API.cloudSave.init(fileId, revision);
 
     const nameEl = document.getElementById('file-name');
     if (nameEl && fileName) nameEl.textContent = fileName;
@@ -259,6 +255,7 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
     _pending: false,
 
     /** Compute enable. */ enable(fileId) {
+      clearTimeout(cloudSave._timer);
       cloudSave._fileId = fileId;
       console.log('[Bridge] Cloud save enabled →', fileId);
     },
@@ -266,6 +263,7 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
     /** Compute disable. */ disable() {
       cloudSave._fileId = null;
       clearTimeout(cloudSave._timer);
+      API.cloudSave.disable();
     },
 
     /** Schedule the supplied value. */ schedule() {
@@ -294,18 +292,20 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
         _showToast('Read-only support view — not saved');
         return;
       }
-      if (!cloudSave._fileId) return;
+      if (!cloudSave._fileId || API.cloudSave._pending) return;
       clearTimeout(cloudSave._timer);
       try {
         const ts = await API.cloudSave.push();
-        if (ts) {
+        if (ts && !API.cloudSave._needsSave) {
           _showToast('☁ Saved to cloud');
+        } else if (ts) {
+          return;
         } else if (API.cloudSave._lastConflict) {
           _showToast('Document changed elsewhere — reload to sync');
         } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          _showToast('Offline — saved locally');
+          _showToast('Offline — cloud save pending');
         } else {
-          _showToast('Cloud save failed — kept locally');
+          _showToast('Couldn’t save to cloud');
         }
       } catch (err) {
         _showToast(err.message || 'Cloud save failed');
@@ -429,7 +429,7 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
         const alreadyLive = typeof State !== 'undefined' && State.peekElements
           && Object.keys(State.peekElements()).length > 0;
         const sameFile = typeof UI !== 'undefined' && UI.autosaveRecord
-          && UI.autosaveRecord().cloudFileId === file.id;
+          && UI.autosaveRecord()?.cloudFileId === file.id;
         if (!alreadyLive && !sameFile && typeof State !== 'undefined' && typeof State.loadSnapshot === 'function') {
           State.loadSnapshot(localCanvas);
           if (typeof Canvas !== 'undefined' && Canvas.renderAll) Canvas.renderAll();
@@ -439,7 +439,10 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
         _keepFileInHash(file.id);
         _syncTitleAfterOpen();
         // Defer cloud push so restore frame stays interactive.
-        setTimeout(/** Defer load cloud file work until this scheduled callback. */ function () { cloudSave.push(); }, 0);
+        if (!_impersonating) {
+          API.cloudSave.markUnsaved();
+          API.cloudSave.schedulePush();
+        }
         _applyPhotoLabReturn(file.id);
         return true;
       }
@@ -775,16 +778,6 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
       // async auth.me() call (race between interval check and session verify)
       const existingModal = document.getElementById('more-auth-modal');
       if (existingModal) existingModal.remove();
-
-      // 4. Init cloud save + load/create cloud file
-      API.cloudSave.init = /** Compute api.cloud save.init. */ (fileId, revision) => {
-        cloudSave.enable(fileId);
-        clearTimeout(API.cloudSave._timer); API.cloudSave._generation++; API.cloudSave._needsSave=false;
-        API.cloudSave._lastConflict = null; API.cloudSave._retryCount = 0;
-        API.cloudSave._fileId  = fileId;
-        API.cloudSave._enabled = true;
-        API.cloudSave._revision = revision != null ? Number(revision) : null;
-      };
 
       // Wait for app to finish booting then hook save + load file
       // DOMContentLoaded already fired by now — we wait one tick for State to be ready
