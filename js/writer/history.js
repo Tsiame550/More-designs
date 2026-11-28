@@ -48,6 +48,7 @@ const WriterHistory = (/** Initialize the history module in its private scope. *
     const snap = {
       order: order,
       blocks: blocks,
+      writerMode: str(doc.meta?.writerMode, null),
       sections: str(doc.sections, []),
       pageSetup: str(doc.pageSetup, {}),
       objects: str(doc.objects, []),
@@ -56,9 +57,10 @@ const WriterHistory = (/** Initialize the history module in its private scope. *
       metaChanged: false,
     };
     if (prev) {
-      snap.metaChanged = snap.sections !== prev.sections || snap.pageSetup !== prev.pageSetup
+      snap.metaChanged = snap.writerMode !== prev.writerMode || snap.sections !== prev.sections || snap.pageSetup !== prev.pageSetup
         || snap.objects !== prev.objects || snap.trackChanges !== prev.trackChanges;
       if (!snap.metaChanged) {
+        snap.writerMode = prev.writerMode;
         snap.sections = prev.sections;
         snap.pageSetup = prev.pageSetup;
         snap.objects = prev.objects;
@@ -84,6 +86,10 @@ const WriterHistory = (/** Initialize the history module in its private scope. *
       return JSON.parse(s);
     });
     Object.keys(current).forEach(/** Collect this entry in touched. */ function (id) { if (!(id in snap.blocks)) touched.push(id); });
+    if(Object.prototype.hasOwnProperty.call(snap,'writerMode')){
+      const mode=JSON.parse(snap.writerMode);doc.meta=doc.meta||{};
+      if(mode===null)delete doc.meta.writerMode;else doc.meta.writerMode=mode;
+    }
     if (snap.sections) doc.sections = JSON.parse(snap.sections);
     if (snap.pageSetup) doc.pageSetup = JSON.parse(snap.pageSetup);
     if (snap.objects) doc.objects = JSON.parse(snap.objects);
@@ -141,7 +147,7 @@ const WriterHistory = (/** Initialize the history module in its private scope. *
     if (!entry) return 0;
     let n = (entry.order || []).length * 12;
     (entry.changed || []).forEach(/** Visit each entry while preparing entry cost. */ function (id) { n += (entry.blocks[id] || '').length; });
-    if (entry.metaChanged) n += entry.sections.length + entry.pageSetup.length + entry.objects.length + entry.trackChanges.length;
+    if (entry.metaChanged) n += (entry.writerMode||'').length + entry.sections.length + entry.pageSetup.length + entry.objects.length + entry.trackChanges.length;
     return n;
   }
 

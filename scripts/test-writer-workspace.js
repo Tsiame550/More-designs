@@ -22,6 +22,7 @@ const book=require('../js/writer/book');
     });
     await page.addInitScript(()=>localStorage.setItem('more_api_token','test'));
     await page.goto('http://localhost:3001/writer.html#file=quiet-hours');await page.locator('.w-page').first().waitFor();
+    if(process.env.WRITER_MODES_ONLY){await require('./test-writer-modes-browser')(page,errors);return;}
     if(process.env.WRITER_VERSIONS_ONLY){await require('./test-writer-versions-browser')(page,errors);return;}
     assert.equal(await page.locator('#canvas-zoom-label').innerText(),'100%');
     const geometry=()=>page.evaluate(()=>{const page=document.querySelector('.w-page');return {width:page.getBoundingClientRect().width,native:page.offsetWidth,height:page.getBoundingClientRect().height};});

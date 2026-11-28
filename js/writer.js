@@ -164,8 +164,50 @@
     } catch (_) {}
   }
 
+  let lastWorkspaceMode=null;
+  let outlineSignature='';
+  function syncWorkspaceMode() {
+    if(!doc||typeof WriterBook==='undefined')return;
+    const mode=WriterBook.workspaceMode(doc,projectState),isBook=mode==='book';
+    document.body.classList.toggle('writer-books',isBook);
+    document.body.classList.toggle('writer-document',!isBook);
+    document.body.dataset.writerMode=mode;
+    const select=document.getElementById('writer-mode');if(select){select.value=mode;select.disabled=!!projectState;}
+    const label=(id,text)=>{const element=document.getElementById(id);if(element)element.textContent=text;};
+    label('book-toggle',isBook?'Manuscript':'Outline');
+    label('btn-export',isBook?'Export book':'Export document');
+    label('btn-ship',isBook?'Review book':'Review document');
+    label('writer-review-heading',isBook?'Manuscript review':'Document review');
+    const title=document.getElementById('doc-title');if(title){title.title=isBook?'Book title':'Document title';title.setAttribute('aria-label',title.title);}
+    document.getElementById('btn-ship')?.setAttribute('title',isBook?'Manuscript checks':'Document checks');
+    for(const [format,text] of [['pdf',isBook?'Book PDF':'PDF'],['docx',isBook?'Manuscript DOCX':'DOCX']])document.querySelector('#export-menu [data-export='+format+']')?.replaceChildren(document.createTextNode(text));
+    const toggle=document.getElementById('book-toggle');
+    toggle?.setAttribute('aria-controls',isBook?'book-sidebar':'writer-document-outline');
+    if(lastWorkspaceMode!==mode){
+      if(isBook){document.body.classList.toggle('book-sidebar-closed',window.matchMedia('(max-width:900px)').matches);toggle?.setAttribute('aria-expanded',String(!document.body.classList.contains('book-sidebar-closed')));}
+      else {document.body.classList.add('document-outline-closed');toggle?.setAttribute('aria-expanded','false');}
+      lastWorkspaceMode=mode;
+    }
+    if(!isBook){
+      const headings=(doc.content||[]).filter(block=>block.type==='heading');
+      const signature=JSON.stringify(headings.map(block=>[block.id,block.text,block.level]));
+      const host=document.getElementById('document-outline-items');
+      if(host&&signature!==outlineSignature){
+        outlineSignature=signature;host.replaceChildren();
+        if(!headings.length){const empty=document.createElement('p');empty.textContent='No headings yet. Apply Heading 1–3 to organize your document.';host.appendChild(empty);}
+        headings.forEach(heading=>{
+          const button=document.createElement('button');button.type='button';button.textContent=heading.text||'Untitled heading';button.dataset.documentHeading=heading.id;
+          button.style.marginLeft=Math.max(0,Math.min(2,(heading.level||1)-1))*12+'px';
+          button.onclick=()=>{editor?.focusBlock(heading.id);if(window.matchMedia('(max-width:900px)').matches){document.body.classList.add('document-outline-closed');toggle?.setAttribute('aria-expanded','false');}};
+          host.appendChild(button);
+        });
+      }
+    }
+  }
+
   /** Refresh chrome. */
   function refreshChrome() {
+    syncWorkspaceMode();
     if (el.title && document.activeElement !== el.title) {
       el.title.value = fileName || 'Untitled document';
     }
@@ -184,8 +226,8 @@
     if (copyLive) copyLive.hidden = !liveUrl;
     const outputs = document.getElementById('stat-outputs');
     if (outputs && typeof WriterPublish !== 'undefined' && WriterPublish.statusText && doc) {
-      outputs.textContent = document.body.classList.contains('writer-books') ? 'PDF · DOCX' : WriterPublish.statusText(doc);
-      outputs.title = 'Book PDF and manuscript DOCX';
+      outputs.textContent='PDF · DOCX';
+      outputs.title=document.body.classList.contains('writer-books')?'Book PDF and manuscript DOCX':'Document PDF and DOCX';
     }
     if (typeof WriterLayout !== 'undefined' && WriterLayout.applyPrintGeometry && doc) {
       try { WriterLayout.applyPrintGeometry(doc); } catch (_) {}
@@ -392,19 +434,10 @@
         focus: /** Focus id. */ function (id) { if (editor.focusBlock) editor.focusBlock(id); },
         focusedId: /** Compute focused id. Returns the value selected by the condition. */ function () { return editor.getFocusId ? editor.getFocusId() : ''; },
       });
-      const bookToggle = document.getElementById('book-toggle');
-      if(bookToggle&&window.matchMedia('(max-width: 900px)').matches){document.body.classList.add('book-sidebar-closed');bookToggle.setAttribute('aria-expanded','false');}
-      if (bookToggle) bookToggle.addEventListener('click', /** Handle click for bookToggle; run document.body.classList.toggle and bookToggle.setAttribute. */ function () {
-        const hidden = document.body.classList.toggle('book-sidebar-closed');
-        bookToggle.setAttribute('aria-expanded', String(!hidden));
-      });
     }
     editor.setDoc(doc);
     if (projectState && editor.switchDocument) editor.switchDocument(doc, projectState.activeId);
-    if (projectState) {
-      const toggle = document.getElementById('book-toggle');
-      if (toggle) toggle.addEventListener('click', /** Handle click for toggle; run document.body.classList.toggle and toggle.setAttribute. */ function () { const closed = document.body.classList.toggle('book-sidebar-closed'); toggle.setAttribute('aria-expanded', String(!closed)); });
-    }
+    syncWorkspaceMode();
     host.addEventListener('focusin', /** Handle focusin for host; run syncTypeBar and WriterWriting.applyView. */ function (event) { syncTypeBar(); if (projectState) WriterWriting.applyView(host, WriterWriting.preferences(projectState.project), event.target.closest('[data-block]')?.dataset.block || editor.getFocusId()); });
     document.addEventListener('selectionchange', /** Handle selectionchange for document; run syncMarks and document.getElementById. */ function () {
       syncMarks();
@@ -997,6 +1030,9 @@
 
   /** Open prop pane. */
   function openPropPane(name) {
+    if(name==='outline'&&!projectState&&typeof WriterBook!=='undefined'&&WriterBook.workspaceMode(doc)==='document'){
+      syncWorkspaceMode();document.body.classList.remove('document-outline-closed');document.getElementById('book-toggle')?.setAttribute('aria-expanded','true');return;
+    }
     document.querySelectorAll('[data-prop]').forEach(/** Apply b.classList.toggle and b.getAttribute to this entry. */ function (b) {
       b.classList.toggle('on', b.getAttribute('data-prop') === name);
     });
@@ -1302,6 +1338,21 @@
 
   /** Connect ui. */
   function wireUi() {
+    document.getElementById('writer-mode')?.addEventListener('change',event=>{
+      if(!doc||projectState||!editor)return;
+      editor.replaceDocument(WriterBook.withWorkspaceMode(doc,event.target.value),{coalesceKey:null});
+      syncWorkspaceMode();
+    });
+    document.getElementById('book-toggle')?.addEventListener('click',()=>{
+      if(!projectState&&WriterBook.workspaceMode(doc)==='document'){
+        const closed=document.body.classList.toggle('document-outline-closed');document.getElementById('book-toggle').setAttribute('aria-expanded',String(!closed));return;
+      }
+      const hidden=document.body.classList.toggle('book-sidebar-closed');
+      document.getElementById('book-toggle').setAttribute('aria-expanded',String(!hidden));
+    });
+    document.getElementById('document-outline-close')?.addEventListener('click',()=>{document.body.classList.add('document-outline-closed');document.getElementById('book-toggle').setAttribute('aria-expanded','false');document.getElementById('book-toggle').focus();});
+    document.getElementById('document-templates')?.addEventListener('click',openTemplates);
+
     const projectButton = document.getElementById('book-project-new');
     if (projectButton) projectButton.addEventListener('click', /** Handle click for projectButton; run MoreDialog.confirm and WriterProject.create. May navigate the current page. */ async function () {
       try {
@@ -1467,12 +1518,12 @@
         openShipDesk();
       }
       const field = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
-      if (!field && mod && !e.altKey && e.key.toLowerCase() === 'z') {
+      if ((!field || e.target?.id==='writer-mode') && mod && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) runCmd('redo');
         else runCmd('undo');
       }
-      if (!field && mod && !e.altKey && e.key.toLowerCase() === 'y') {
+      if ((!field || e.target?.id==='writer-mode') && mod && !e.altKey && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         runCmd('redo');
       }
@@ -1699,7 +1750,7 @@
   /** Open templates. */
   async function openTemplates() {
     const bookStarters = document.getElementById('book-starters');
-    if (bookStarters) { bookStarters.click(); return; }
+    if (bookStarters && WriterBook.workspaceMode(doc,projectState)==='book') { bookStarters.click(); return; }
     if (typeof WriterTemplates === 'undefined') {
       setStatus('Templates unavailable');
       return;
@@ -1781,7 +1832,7 @@
     document.getElementById('writer-app')?.classList.add('writer-history-open');
     document.getElementById('nav-versions')?.setAttribute('aria-expanded','true');
     document.getElementById('view-versions')?.setAttribute('aria-expanded','true');
-    if(window.matchMedia('(max-width:900px)').matches){document.body.classList.add('book-sidebar-closed');document.getElementById('book-toggle')?.setAttribute('aria-expanded','false');}
+    if(window.matchMedia('(max-width:900px)').matches){document.body.classList.add('book-sidebar-closed','document-outline-closed');document.getElementById('book-toggle')?.setAttribute('aria-expanded','false');}
     panel.focus({preventScroll:true});paintVersions();
   }
 

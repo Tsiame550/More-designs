@@ -50,3 +50,33 @@ response cannot reopen a closed panel. Saved versions retain Compare and Restore
 
 `npm run test:writer-versions` covers these states, live editing beside the panel,
 saving, comparison/restoration, close/focus behavior, and desktop/phone geometry.
+
+## Document and book modes
+
+The toolbar now has an explicit **Workspace mode** choice: Document or Book.
+Invoices, letters, reports, imported documents, and blank documents default to
+Document mode. A title or Heading 1 does not imply a book. Document mode provides
+an optional heading outline and document-specific review/export labels, without
+chapter or front/back-matter controls. Outline is accessible from both the header
+and View → Outline.
+
+Existing book starter metadata or marked book matter selects Book mode. Independent
+local book projects remain Book mode. An explicit saved `meta.writerMode` choice
+wins over legacy metadata for ordinary cloud/local document envelopes. Book mode
+shows manuscript navigation, book starters, book review/export labels, and the
+existing action for creating an independent project copy.
+
+Changing workspace mode changes metadata and navigation only: content, styles,
+page dimensions, margins, and existing book metadata remain intact. Changes are
+saved with the document and are independent Undo/Redo steps, including rapid mode
+switches. History snapshots include just the workspace mode, rather than rewinding
+unrelated metadata such as document titles.
+
+An older book represented only by ordinary headings can be switched to Book mode
+using the toolbar choice. New explicit chapter additions mark the workspace Book.
+
+`npm run test:writer-modes` covers detection, all book starters, preserved document
+content and geometry, outline navigation, switching, rapid Undo/Redo, persistence,
+legacy books, and phone layouts. Existing book, project, workspace, and version
+history browser suites cover the surrounding workflows. The previously documented
+legacy engine loading-panel assertion remains unrelated to this change.

@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),model=require('../js/writer/model');global.WriterModel=model;
+const book=require('../js/writer/book');
+const doc=model.ensureDoc({product:'writer',schemaVersion:1,meta:{title:'Novel outline'},content:[model.headingBlock(1,'Chapter One'),{...model.emptyParagraph(),text:'An ordinary document may have headings.'}]});
+assert.equal(book.workspaceMode(doc),'document','names and headings do not select a book');
+assert.equal(book.workspaceMode({...doc,meta:{book:{}}}),'document');
+assert.equal(book.workspaceMode({...doc,meta:{book:{targetWords:0,author:''}}}),'document');
+for(const kind of Object.keys(book.STARTERS))assert.equal(book.workspaceMode(book.starter(kind,kind)),'book');
+assert.equal(book.workspaceMode({...doc,content:[{id:'matter',type:'heading',bookMatter:'dedication'}]}),'book');
+const source=JSON.stringify(doc),next=book.withWorkspaceMode(doc,'book');assert.equal(JSON.stringify(doc),source,'switching is immutable');
+assert.deepEqual(next.content,doc.content);assert.deepEqual(next.styles,doc.styles);assert.deepEqual(next.pageSetup,doc.pageSetup);
+const documentAgain=book.withWorkspaceMode(book.starter('novel','A novel'),'document');assert.equal(book.workspaceMode(documentAgain),'document','explicit choice wins over book metadata');
+assert.equal(book.workspaceMode(documentAgain,true),'book','independent project is always a book');
+assert.throws(()=>book.withWorkspaceMode(doc,'other'));
+const history=require('../js/writer/history'),steps=history.create();history.push(steps,doc);history.undo(steps,next);assert.equal(book.workspaceMode(next),'document');assert.equal(next.meta.title,doc.meta.title);history.redo(steps,next);assert.equal(book.workspaceMode(next),'book');
+console.log('Writer modes: explicit choice, all book starters, legacy matter/metadata, plain headings, immutable round trip and independent projects passed');

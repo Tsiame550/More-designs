@@ -33,6 +33,21 @@ const WriterBook = (/** Initialize the book module in its private scope. */ () =
         words: model().wordCount({ content: content.slice(row.index + 1, end) }) };
     });
   }
+  // Explicit choices win; ordinary headings never imply a book.
+  function workspaceMode(doc, project) {
+    if(project)return 'book';
+    const explicit=doc?.meta?.writerMode;
+    if(explicit==='document'||explicit==='book')return explicit;
+    const book=doc?.meta?.book;
+    if(book&&typeof book==='object'&&Object.values(book).some(value=>value!==null&&value!==undefined&&value!==''&&value!==0&&value!==false))return 'book';
+    if((doc?.content||[]).some(block=>block.bookMatter||block.bookContents||block.bookCover||block.bookAuthor))return 'book';
+    return 'document';
+  }
+  function withWorkspaceMode(doc, mode) {
+    if(!doc||!['document','book'].includes(mode))throw new Error('Choose Document or Book mode.');
+    const next=copy(doc);next.meta={...next.meta,writerMode:mode};return next;
+  }
+
   /** Refresh contents. Returns doc. */
   function refreshContents(doc) {
     const entries = parts(doc).filter(/** Exclude p.group against front. */ p => p.group !== 'front').map(/** Build a result with headingId, text, level. */ p => ({ headingId: p.id, text: p.title, level: 1 }));
@@ -41,7 +56,7 @@ const WriterBook = (/** Initialize the book module in its private scope. */ () =
   }
   /** Add doc and kind and title and focused id. Returns an object containing doc, id. */
   function add(doc, kind, title, focusedId) {
-    const next = copy(doc), m = model();
+    const next = withWorkspaceMode(doc,'book'), m = model();
     if (next.content.length === 1 && next.content[0].type === 'paragraph' && !next.content[0].text && !(kind === 'chapter' && next.content[0].id === focusedId)) next.content = [];
     if (kind !== 'chapter' && !MATTER[kind]) throw Error('Unknown book section');
     const existing = parts(next).find(/** Match p.kind to kind. */ p => p.kind === kind);
@@ -236,7 +251,7 @@ const WriterBook = (/** Initialize the book module in its private scope. */ () =
     refresh();
     return { refresh };
   }
-  return { MATTER, PRESETS, STARTERS, parts, add, rename, move, remove, settings, format, starter, refreshContents, mount };
+  return { workspaceMode, withWorkspaceMode, MATTER, PRESETS, STARTERS, parts, add, rename, move, remove, settings, format, starter, refreshContents, mount };
 })();
 if (typeof globalThis !== 'undefined') globalThis.WriterBook = WriterBook;
 if (typeof module !== 'undefined' && module.exports) module.exports = WriterBook;

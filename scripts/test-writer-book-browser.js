@@ -65,7 +65,7 @@ const book = require('../js/writer/book');
       openDoc = model.ensureDoc({ product:'writer', schemaVersion:1, content: hasNext ? [blank, model.pageBreakBlock(), model.headingBlock(1, 'Existing chapter'), model.emptyParagraph()] : [blank] });
       await page.reload();
       const editable = page.locator('[data-block="' + blank.id + '"][contenteditable=true]');
-      await editable.waitFor(); openDoc = null; await editable.click();
+      await editable.waitFor(); openDoc = null; await page.locator('#writer-mode').selectOption('book');await editable.click();
       await page.evaluate(/** Complete page.evaluate. */ () => { MoreDialog.prompt = /** Compute more dialog.prompt. */ async () => 'First-page chapter'; });
       await page.locator('[data-book-add="chapter"]').click();
       const heading = page.locator('[data-page="0"] [data-block][contenteditable=true]').filter({hasText:'First-page chapter'});

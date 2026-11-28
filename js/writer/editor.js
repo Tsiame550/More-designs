@@ -2073,7 +2073,7 @@ const WriterEditor = (/** Initialize the editor module in its private scope. */ 
 
     /** Replace document. */
     function replaceDocument(next, options) {
-      pushHist('replace');
+      pushHist(options?.coalesceKey===undefined?'replace':options.coalesceKey);
       state.doc = M().ensureDoc(next);
       state._allPainted = false;
       state.measuredHeights = null;
