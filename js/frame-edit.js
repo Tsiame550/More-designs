@@ -13,6 +13,14 @@
     for(const child of node.children || []){const hit=find(child,id,[...path,node]);if(hit)return hit;}
     return null;
   }
+  function findOnDevice(node,id,bp,path=[]) {
+    if(!node || typeof node!=='object')return null;
+    if(node.id===id)return {node,path};
+    for(const child of node.responsive?.[bp]?.children || node.children || []){
+      const found=findOnDevice(child,id,bp,[...path,node]);if(found)return found;
+    }
+    return null;
+  }
   function mark(node,id,value) {
     if(!node || typeof node!=='object')return;
     if(node.id===id){if(value)node._editing=true;else delete node._editing;}
@@ -20,7 +28,7 @@
     for(const variant of Object.values(node.responsive || {}))(variant.children || []).forEach(child=>mark(child,id,value));
   }
   function open(elements,rootId,targetId,bp,resolved,geometry) {
-    const root=elements[rootId],target=find(root,targetId),view=find(resolved,targetId);
+    const root=elements[rootId],view=find(resolved,targetId),target=find(root,targetId)||view;
     if(!target || !view || !['frame','group'].includes(target.node.type) || !view.node.children?.length)return null;
     if([...target.path,target.node].some(node=>node.locked || node.mainId || node._isMain))return null;
     const box=geometry.get(targetId);if(!box)return null;
@@ -43,7 +51,7 @@
     return {...proxy,x:Math.cos(angle)*dx-Math.sin(angle)*dy+pose.width/2-proxy.width/2,y:Math.sin(angle)*dx+Math.cos(angle)*dy+pose.height/2-proxy.height/2,rotation:(proxy.rotation || 0)-pose.rotation};
   }
   function commit(elements,session,resolve=node=>node) {
-    const output=copy(elements),root=output[session.rootId],target=find(root,session.targetId)?.node;
+    const output=copy(elements),root=output[session.rootId],target=(find(root,session.targetId)||findOnDevice(root,session.targetId,session.bp))?.node;
     if(!target){for(const id of Object.keys(session.initial))delete output[id];return output;}
     const changes=new Map(),removed=new Set();
     for(const [id,initial] of Object.entries(session.initial)) {

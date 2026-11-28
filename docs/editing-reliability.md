@@ -42,3 +42,23 @@ Relevant regression suites:
 These checks validate defined editing and frontend-export cases, rather than
 certifying every possible imported or manually constructed scene. Webworks remains
 a frontend design tool; this work does not restore website publishing.
+
+## Selection deletion and nested device lifecycle
+
+### Deletion behavior
+
+- Deleting a selection records one Undo step. Locked layers remain unless the user explicitly confirms Clear canvas.
+- Deleting a frame removes interaction references to its descendants, including device-only descendants, and clears surviving links to removed layer/form anchors.
+- Right-clicking a selected layer preserves the multi-selection; the context menu's Delete action removes that selection.
+- Deleting the final layer or clearing a canvas preserves its page and other pages. Remove pages explicitly through the Pages panel.
+- Context menus fit within the viewport and scroll when needed.
+
+### Nested device editing
+
+Frames that exist only in Tablet or Mobile layouts can be opened and edited. Device edits remain separate from the desktop content. Saving while native frame contents are open commits the nested content without temporary editor layers.
+
+### Verification
+
+Run `npm run test:editing-lifecycle`. The unit checks cover atomic deletion, locks, nested interaction cleanup, device-only frames, document capture, and Undo/Redo. Browser checks exercise three native templates at all three device sizes, including nested text editing, deletion, root duplication, save/reopen, and HTML export. Additional browser checks cover context-menu multi-delete and keeping pages when their canvas is emptied.
+
+For a manual check, insert a native template, double-click a frame and edit its text. Delete two selected layers and use Undo once. Duplicate a frame, switch devices, edit a device-only child, then save and reopen. Export each device size and check the edited content. Clear canvas and Undo to confirm both the design and its page remain available.

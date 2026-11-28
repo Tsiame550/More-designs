@@ -955,36 +955,53 @@ const State = (/** Initialize the state module in its private scope. */ function
       Object.assign(_state.elements[tempId], props);
     },
 
-    /** Delete element. Records undo history and marks the document as changed. */ deleteElement(id) {
-      if(_frameSession && id===_frameSession.rootId)this.exitGroupEdit();
-      if (!_state.elements[id]) return;
-      const removed=new Set();
-      if(_frameSession && _state.elements[id]._groupChild) {
-        const collect=node=>{removed.add(node.id);(node.children || []).forEach(collect);};
-        const proxy=_state.elements[id];collect({...proxy,id:proxy._origChildId});
-      }
-      this.pushHistory({includeProtoLinks:removed.size>0});
-      if(removed.size){_state.protoLinks=_state.protoLinks.filter(link=>!['sourceId','targetFrameId','scrollTargetId','validationTargetId'].some(key=>removed.has(link[key])));_notify('protoLinks');}
-
-      const el = _state.elements[id];
-      delete _state.elements[id];
-      _state.layerOrder = _state.layerOrder.filter(/** Exclude matching i and id. */ i => i !== id);
-      // If this was a promoted group child, also remove from the parent group's children array
-      // so it doesn't reappear on exitGroupEdit
-      if (el && el._groupChild && el._groupId && _state.elements[el._groupId]) {
-        const group = _state.elements[el._groupId];
-        if (group.children) {
-          group.children = group.children.filter(/** Exclude matching c.id and el. orig child id. */ c => c.id !== el._origChildId);
+    /** Delete a selection in one transaction, including interactions with removed descendants. */
+    deleteElements(ids, options = {}) {
+      const requested=[...new Set(ids || [])];
+      if(_state._activeGroupId && requested.includes(_state._activeGroupId))this.exitGroupEdit();
+      const selected=requested.filter(id=>_state.elements[id] && (options.force || !_state.elements[id].locked));
+      if(!selected.length)return [];
+      const removed=new Set(),removedForms=new Set();
+      const collect=node=>{
+        if(!node || typeof node!=='object')return;
+        if(node.id)removed.add(node.id);
+        if(node.type==='form-container'&&node.formName)removedForms.add(node.formName);
+        (node.children || []).forEach(collect);
+        for(const variant of Object.values(node.responsive || {}))(variant.children || []).forEach(collect);
+      };
+      selected.forEach(id=>{const el=_state.elements[id];collect(el._groupChild?{...el,id:el._origChildId}:el);});
+      const links=_state.protoLinks.filter(link=>!['sourceId','targetFrameId','scrollTargetId','validationTargetId'].some(key=>removed.has(link[key])));
+      const changedLinks=links.length!==_state.protoLinks.length;
+      this.pushHistory({includeProtoLinks:changedLinks});
+      for(const id of selected){
+        const el=_state.elements[id];delete _state.elements[id];
+        if(el._groupChild && el._groupId && _state.elements[el._groupId]){
+          const parent=_state.elements[el._groupId];
+          if(parent.children)parent.children=parent.children.filter(child=>child.id!==el._origChildId);
         }
       }
-      if (_state.selectedElementId === id) {
-        _state.selectedElementId = null;
-        _notify('selectedElementId');
-      }
-      _notify('elements');
-      _notify('layerOrder');
-      this.markDirty();
+      const anchors=new Set([...removed].map(id=>'#more-'+id));
+      removedForms.forEach(name=>anchors.add('#'+name));
+      const unlink=node=>{
+        if(anchors.has(node.link))node.link=null;
+        (node.children || []).forEach(unlink);
+        for(const variant of Object.values(node.responsive || {})){
+          if(anchors.has(variant.link))variant.link=null;
+          (variant.children || []).forEach(unlink);
+        }
+      };
+      Object.values(_state.elements).forEach(unlink);
+      if(_frameSession)unlink(_frameSession.resolvedRoot);
+      const deleted=new Set(selected);
+      _state.layerOrder=_state.layerOrder.filter(id=>!deleted.has(id));
+      _state.selectedElementIds=_state.selectedElementIds.filter(id=>!deleted.has(id));
+      if(deleted.has(_state.selectedElementId))_state.selectedElementId=_state.selectedElementIds.at(-1)||null;
+      if(changedLinks){_state.protoLinks=links;_notify('protoLinks');}
+      _notify('elements');_notify('layerOrder');_notify('selectedElementId');this.markDirty();
+      return selected;
     },
+    /** Delete one layer through the same atomic path as a multi-selection. */
+    deleteElement(id) {return this.deleteElements([id]);},
 
     /**
      * Clone a batch of layers and nested content with new IDs, remap copied forms/component
@@ -1752,10 +1769,11 @@ const State = (/** Initialize the state module in its private scope. */ function
       this._flushActivePage();
       const pages = _state.pages || [];
       const active = pages.find(/** Match p.id to state.active page id. */ p => p.id === _state.activePageId);
+      const elements=active?.elements||_frameDocument();
       return {
         version: 3,
-        elements: active && active.elements ? active.elements : _state.elements,
-        layerOrder: active && active.layerOrder ? active.layerOrder.slice() : _state.layerOrder.slice(),
+        elements,
+        layerOrder: (active?.layerOrder||_state.layerOrder).filter(id=>elements[id]),
         fileName: _state.fileName,
         frameWidth: _state.frameWidth,
         frameHeight: _state.frameHeight,

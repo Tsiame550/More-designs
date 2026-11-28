@@ -2619,7 +2619,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     dom.addEventListener('contextmenu', /** Handle contextmenu for dom; run e.preventDefault and e.stopPropagation. */ function (e) {
       e.preventDefault();
       e.stopPropagation();
-      selectElement(this.dataset.elementId);
+      if(!State.getSelectedIds().includes(this.dataset.elementId))selectElement(this.dataset.elementId);
       showContextMenu(e, this.dataset.elementId);
     });
 
@@ -3544,22 +3544,24 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       if (createInstItem) createInstItem.style.display = el._isMain ? '' : 'none';
       if (detachInstItem) detachInstItem.style.display = el.mainId  ? '' : 'none';
     }
-    let x = e.clientX, y = e.clientY;
-    if (x + 200 > window.innerWidth)  x = window.innerWidth  - 210;
-    if (y + 360 > window.innerHeight) y = window.innerHeight - 370;
-    ctxMenu.style.left = x + 'px';
-    ctxMenu.style.top  = y + 'px';
+    ctxMenu.style.maxHeight=Math.max(80,window.innerHeight-16)+'px';
+    ctxMenu.style.maxWidth=Math.max(80,window.innerWidth-16)+'px';
+    ctxMenu.style.overflowY='auto';ctxMenu.scrollTop=0;
     ctxMenu.classList.remove('hidden');
+    const menuBox=ctxMenu.getBoundingClientRect();
+    ctxMenu.style.left=Math.max(8,Math.min(e.clientX,window.innerWidth-menuBox.width-8))+'px';
+    ctxMenu.style.top=Math.max(8,Math.min(e.clientY,window.innerHeight-menuBox.height-8))+'px';
   }
 
   /** Clear current canvas. Records undo history. */
   async function _clearCurrentCanvas() {
     if (!await MoreDialog.confirm('Clear this canvas? Everything on this page will be removed. Undo brings it back.')) return;
-    if (State.pushHistory) State.pushHistory();
+    if(State.getActiveGroupId?.())State.exitGroupEdit();
+    if (State.pushHistory) State.pushHistory({includeProtoLinks:true});
     if (State.pauseHistory) State.pauseHistory();
     try {
       const ids = State.getLayerOrder().slice();
-      ids.forEach(/** Apply State.deleteElement to this entry. */ function (elId) { State.deleteElement(elId); });
+      State.deleteElements(ids,{force:true});
       State.set('rawPageHtml', null);
       State.set('rawPageHtmlDirty', false);
       State.set('htmlResponsive', {});
@@ -3590,11 +3592,6 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     }
     invalidatePassthrough();
     renderAll();
-    if (_dropEmptiedPage()) {
-      if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
-      if (typeof CanvasModeBadge !== 'undefined' && CanvasModeBadge.update) CanvasModeBadge.update();
-      return;
-    }
     if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
     if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
     if (typeof CanvasModeBadge !== 'undefined' && CanvasModeBadge.update) CanvasModeBadge.update();
@@ -3737,8 +3734,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
     switch (action) {
       case 'delete':
-        State.deleteElement(id);
-        UI.showToast('Element deleted');
+        if(State.getSelectedIds().includes(id))deleteSelected();
+        else {const removed=State.deleteElements([id]);UI.showToast(removed.length?'Element deleted':'Element is locked');}
         break;
       case 'duplicate': {
         const ids = State.getSelectedIds().includes(id) ? State.getSelectedIds() : [id];
@@ -4067,47 +4064,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       return el && !el.locked;
     });
     if (toDelete.length === 0) { UI.showToast('Element is locked'); return; }
-    toDelete.forEach(/** Apply State.deleteElement to this entry. */ id => State.deleteElement(id));
-    if (_dropEmptiedPage()) return;
+    State.deleteElements(toDelete);
     UI.showToast(toDelete.length > 1 ? `${toDelete.length} elements deleted` : 'Element deleted');
-  }
-
-  // An emptied page leaves the Pages panel. An assistant site leaves together,
-  // so deleting the design does not keep Home, About, and the rest behind.
-  /** Compute drop emptied page. */
-  function _dropEmptiedPage() {
-    if (!State.getActivePage || !State.get) return false;
-    const active = State.getActivePage();
-    if (!active) return false;
-    const order = State.getLayerOrder ? State.getLayerOrder() : [];
-    if (order.length) return false;
-    if (State.get('rawPageHtml')) return false;
-    const pages = State.get('pages') || [];
-    if (pages.length <= 1) {
-      if (active.assistantSiteId) active.assistantSiteId = null;
-      return false;
-    }
-    const siteId = active.assistantSiteId;
-    const dropIds = [];
-    pages.forEach(/** Collect this entry in dropIds. */ function (pg) {
-      if (!pg) return;
-      const empty = !pg.rawPageHtml && !(pg.layerOrder && pg.layerOrder.length) && pg.assistantSiteId;
-      if (pg.id === active.id || (siteId && pg.assistantSiteId === siteId) || empty) dropIds.push(pg.id);
-    });
-    const keep = pages.filter(/** Reuse pg and check drop ids.index of against 0. */ function (pg) { return pg && dropIds.indexOf(pg.id) < 0; });
-    if (!keep.length) {
-      dropIds.forEach(/** Apply State.deletePage to this entry. */ function (id) { if (id !== active.id) State.deletePage(id); });
-      active.assistantSiteId = null;
-      if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
-      UI.showToast('Generated pages removed');
-      return true;
-    }
-    dropIds.filter(/** Exclude matching id and active.id. */ function (id) { return id !== active.id; }).forEach(/** Apply State.deletePage to this entry. */ function (id) { State.deletePage(id); });
-    if (dropIds.indexOf(active.id) >= 0 && (State.get('pages') || []).length > 1) State.deletePage(active.id);
-    if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
-    renderAll();
-    UI.showToast(siteId ? 'Generated pages removed' : 'Page removed');
-    return true;
   }
 
   // ── Alignment ─────────────────────────────────
