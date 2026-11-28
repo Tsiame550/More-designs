@@ -9,6 +9,13 @@ const root = path.resolve(__dirname, '..');
 const files = new Map(), assets = new Map(), kits = [], versions = new Map();
 const initial = catalog.create('blank'); initial.pages[0].width = 600; initial.pages[0].height = 600;
 initial.pages[0].blocks = ['a','b','c'].map(/** Build a result with id, type, layerName, text, x, y. */ (id, index) => ({ id, type: 'headline', layerName: id.toUpperCase(), text: ['Alpha','Beta','Gamma'][index], x: [40,170,340][index], y: 60, width: 90, height: 42, fontSize: 20, fontWeight: 400, fontFamily: 'Arial, sans-serif', lineHeight: 1.2, color: '#20211e', zIndex: index + 1 }));
+if (process.env.STUDIO_COPY_STYLE_ONLY) {
+  const [source, first, second] = initial.pages[0].blocks;
+  Object.assign(source, { text: 'R19', fontFamily: 'Georgia, serif', fontSize: 30, fontWeight: 700, color: '#aa2244', letterSpacing: 2 });
+  first.text = 'R29';
+  second.text = 'R39';
+  initial.pages[0].blocks.push({ ...second, id: 'd', layerName: 'Locked price', text: 'R49', y: 170, locked: true });
+}
 if(process.env.STUDIO_TYPING_ONLY){
   for(let i=0;i<120;i++)initial.pages[0].blocks.push({...initial.pages[0].blocks[0],id:'extra-'+i,text:'Supporting copy '+i,y:220+i*45});
   for(let i=1;i<6;i++)initial.pages.push(JSON.parse(JSON.stringify({...initial.pages[0],id:'page-'+i})));
@@ -77,6 +84,39 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if (process.env.STUDIO_COPY_STYLE_ONLY) {
+      const blocks = () => files.get('project').data.pages[0].blocks;
+      const before = copy(blocks());
+      const copyStyle = page.getByRole('button', { name: 'Copy style', exact: true });
+      const applyStyle = page.getByRole('button', { name: 'Apply style', exact: true });
+      await selectLayer('a');
+      assert.equal(await applyStyle.isEnabled(), false);
+      await copyStyle.click();
+      await page.getByText('Style copied. Select text layers and choose Apply style.').waitFor();
+      await selectLayer('b');
+      await selectLayer('c', true);
+      await selectLayer('d', true);
+      await applyStyle.click();
+      await page.getByText('Style applied to 2 layers.').waitFor();
+      await waitSaved();
+      for (const index of [1, 2]) {
+        for (const key of ['text','x','y','width','height']) assert.equal(blocks()[index][key], before[index][key], key);
+        for (const key of ['fontFamily','fontSize','fontWeight','color','letterSpacing']) assert.equal(blocks()[index][key], before[0][key], key);
+      }
+      assert.equal(blocks()[3].color, before[3].color, 'locked prices keep their style');
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.equal(blocks()[1].fontSize, before[1].fontSize);
+      assert.equal(blocks()[2].color, before[2].color);
+      await page.locator('#btn-redo').click();
+      await waitSaved();
+      await page.reload();
+      await page.locator('#page-stage [data-id="b"]').waitFor();
+      assert.equal(await page.locator('#page-stage [data-id="b"]').evaluate(layer => layer.style.color), 'rgb(170, 34, 68)');
+      assert.deepEqual(errors, []);
+      console.log('Copy style: two prices updated, text and coordinates preserved, locked layer skipped, undo/redo and reopen passed');
+      return;
+    }
     if(process.env.STUDIO_ALT_DRAG_ONLY){
       const project=()=>files.get('project').data;
       const dragTarget=()=>page.locator('#page-stage .block[data-id="a"]');
