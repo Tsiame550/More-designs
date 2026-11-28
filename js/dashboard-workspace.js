@@ -86,7 +86,7 @@
   function showWebworks() {
     options.hidden = true;
     start.hidden = false;
-    title.textContent = "Create in Webworks";
+    title.textContent = "Start a website design";
     back.focus();
     loadTemplates();
   }
@@ -116,12 +116,12 @@
     if (creating || !choice.value) return;
     creating = true;
     close.disabled = back.disabled = blank.disabled = choice.disabled = use.disabled = true;
-    status.textContent = "Creating your project…";
+    status.textContent = "Preparing your design…";
     try {
       const result = await AccountPages.api("/templates/" + encodeURIComponent(choice.value) + "/use", "POST", {});
       location.href = MoreProjects.href(result.file);
     } catch (error) {
-      status.textContent = error.message || "Couldn’t create your project. Try again.";
+      status.textContent = error.message || "Couldn’t start your design. Try again.";
       creating = false;
       close.disabled = back.disabled = blank.disabled = choice.disabled = use.disabled = false;
       use.focus();

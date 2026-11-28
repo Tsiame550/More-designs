@@ -184,7 +184,7 @@
       </section>
       <section class="workspace-start" aria-label="Start creating"><div class="workspace-section-heading"><h2>What will you make?</h2><span>One idea. Every way to bring it to life.</span></div>
       <div class="workspace-actions">
-        <button type="button" data-create-kind="design"><span class="workspace-action-icon">▤</span><span><strong>A website</strong><small>Design with Webworks</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="design"><span class="workspace-action-icon">▤</span><span><strong>A website design</strong><small>Design with Webworks</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="studio"><span class="workspace-action-icon">◈</span><span><strong>A visual story</strong><small>Create with Studio</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="photolab"><span class="workspace-action-icon">◐</span><span><strong>A new perspective</strong><small>Edit with Photolab</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
@@ -384,12 +384,12 @@
 
 <div class="modal-bg" id="modal-bg" onclick="if(event.target===this)closeModal()">
   <div class="modal">
-    <div class="modal-title">New file</div>
-    <div class="modal-sub">Give your design file a name.</div>
+    <div class="modal-title">New website design</div>
+    <div class="modal-sub">Give your website design a name.</div>
     <input class="modal-input" type="text" id="new-file-name" placeholder="Untitled" maxlength="80" onkeydown="if(event.key==='Enter')createFile()">
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-confirm" id="btn-create" onclick="createFile()">Create file</button>
+      <button class="btn-confirm" id="btn-create" onclick="createFile()">Start design</button>
     </div>
   </div>
 </div>
@@ -1378,7 +1378,7 @@ if (!AUTH_FORWARDING) init();
   <section id="workspace-webworks-start" hidden>
     <div class="workspace-template-actions">
       <button type="button" class="workspace-text-link" id="workspace-create-back">Back to apps</button>
-      <button type="button" class="btn-new" id="workspace-create-blank">Blank project</button>
+      <button type="button" class="btn-new" id="workspace-create-blank">Blank design</button>
     </div>
     <label for="workspace-template-choice">Webworks template</label>
     <select id="workspace-template-choice" disabled></select>
