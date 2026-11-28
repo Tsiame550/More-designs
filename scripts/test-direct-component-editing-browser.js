@@ -47,7 +47,7 @@ module.exports=async(page,errors)=>{
     assert.equal(await page.evaluate(()=>State.getSelectedIds()[0]),id,'Alt-click selects the whole component');
     assert.equal(await page.evaluate(()=>State.getActiveFrameEdit()),null);
   }
-  for(const [name,label] of [['Button','Get started'],['Table','Alex Morgan'],['Navbar','Studio']])for(const bp of ['desktop','mobile']){
+  for(const [name,label] of [['Button','Get started'],['Table','Alex Morgan'],['Navbar','Studio'],['Toggle','Email notifications']])for(const bp of ['desktop','mobile']){
     const id=await page.evaluate(({name,bp})=>{
       if(State.getActiveGroupId())State.exitGroupEdit();CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});State.clearCanvasSilent();
       const id=ComponentPresets.insert(name);CanvasFeatures.setActiveBreakpoint(bp,{silent:true});Canvas.selectElement(id);Canvas.zoomToSelection();return id;

@@ -21,3 +21,10 @@ Preview state is disposable. It does not change the canvas or save over the chos
 Main components (the MAIN badge) also support double-click layer editing. Linked instances keep an explicit Edit main component action, plus Detach instance for an independent copy. A locked main remains protected. `npm run test:main-component-editing` checks real canvas double-clicks, the Edit content button, instance inheritance, Undo/Redo, save/reload, and locks for both presets at all three device breakpoints.
 
 `npm run test:direct-component-editing` verifies actual canvas clicks and inline typing for both presets at Desktop, Tablet, and Mobile, automatic scope changes, header state selection, Alt-click, Undo/Redo, and save/reload. Its pure geometry checks cover paint order, rotated layers, clipping, invisible/locked layers, and linked-instance protection.
+
+Toggle uses native editable track, thumb, and label layers for both On and Off
+states. Properties → Layout → Component → Editing state sets the initial value
+and supports Undo/Redo. Preview and HTML export expose `role="switch"` with a
+name derived from its editable label and `aria-checked`. Click, Space, and Enter
+change its state without resizing the component. Runtime changes do not edit the
+design or submit a form. Export as HTML to retain the interaction.

@@ -27,12 +27,40 @@ module.exports=async(page,errors)=>{
     return State.addElement({type:'frame',label:'Nested component stack',x:24,y:350,width:620,height:248,autoLayout:{enabled:true,direction:'column',gap:0},children:[child],responsive:{tablet:{x:24,y:350,width:620},mobile:{x:24,y:350,width:342}}}).id;
   },copy);
   console.log('Native state selection, nested edit and duplication passed');
+  await page.evaluate(()=>document.activeElement?.blur()); // Card handler calls below bypass the natural pointer blur.
   const accordion=await add('Accordion');
+  const toggle=await add('Toggle');
+  await page.locator('#component-editing-state').selectOption('-1');
+  assert.equal(await page.evaluate(id=>State.getElement(id).interactive.initial,toggle),-1);
+  assert(await page.evaluate(id=>{const n=State.getElement(id);return n.height===32&&Object.values(n.responsive).every(v=>v.height===32);},toggle),'Toggle states keep their bounds on every device');
+  await page.locator('#btn-undo').click();
+  assert.equal(await page.evaluate(id=>State.getElement(id).interactive.initial,toggle),0,'Starting state has one Undo step');
+  const secondToggle=await page.evaluate(id=>{const n=State.duplicateElement(id);InteractiveComponents.setState(n.id,-1);const source=State.getElement(n.id);State.updateElement(n.id,{y:source.y+64,responsive:{...source.responsive,tablet:{...source.responsive.tablet,y:source.y+64},mobile:{...source.responsive.mobile,y:source.y+64}}});return n.id;},toggle);
+
   const snapshot=await page.evaluate(()=>JSON.parse(JSON.stringify(State.captureDocument())));
   await page.evaluate(doc=>{State.loadSnapshot(doc);Canvas.renderAll();},snapshot);
   assert.equal(await page.evaluate(id=>State.getElement(id).interactive.type,accordion),'accordion');
   const findRoot=(frame,type,id)=>frame.locator('[data-more-ui="'+type+'"][data-more-id="'+id+'"]');
   async function exercise(frame,width=1440){
+    const control=findRoot(frame,'toggle',toggle),other=findRoot(frame,'toggle',secondToggle);
+    await control.locator('xpath=self::*[@role="switch"]').waitFor();
+    assert.equal(await control.getAttribute('aria-checked'),'true');
+    assert.equal(await control.getAttribute('aria-labelledby')!==null,true);
+    assert.equal(await control.getByText('Email notifications',{exact:true}).isVisible(),true);
+    assert.match(await control.locator('[data-more-part=expanded]').last().evaluate(n=>getComputedStyle(n).borderRadius),/50%|10px/,'Switch thumb stays round at every size');
+    const onTrack=control.locator('[data-more-part=expanded]').first(),offTrack=control.locator('[data-more-part=collapsed]').first();
+    const bounds=await control.boundingBox(),onThumb=await control.locator('[data-more-part=expanded]').last().boundingBox();
+    await control.click();assert.equal(await control.getAttribute('aria-checked'),'false');
+    assert(await offTrack.isVisible());assert.equal(await onTrack.isVisible(),false);
+    assert((await control.locator('[data-more-part=collapsed]').last().boundingBox()).x<onThumb.x-10,'The thumb moves to the off position');
+    await control.press('Space');assert.equal(await control.getAttribute('aria-checked'),'true');
+    assert(await onTrack.isVisible());assert.equal(await offTrack.isVisible(),false);
+    await control.press('Enter');assert.equal(await control.getAttribute('aria-checked'),'false');
+    assert.equal((await control.boundingBox()).height,bounds.height,'Toggling does not change layout height');
+    assert.equal(await other.getAttribute('aria-checked'),'false','Duplicate switch remains independent');
+    await other.click();assert.equal(await other.getAttribute('aria-checked'),'true');
+    assert.equal(await control.getAttribute('aria-checked'),'false');
+
     const first=findRoot(frame,'tabs',tabs),second=findRoot(frame,'tabs',copy),faq=findRoot(frame,'accordion',accordion);
     await first.getByRole('tab',{name:'Features',exact:true}).waitFor();
     assert.equal(await first.getByRole('tab',{name:'Features',exact:true}).getAttribute('aria-selected'),'true');
@@ -61,6 +89,7 @@ module.exports=async(page,errors)=>{
   console.log('Testing interactive preview');
   await page.locator('#btn-preview').click();await exercise(page.frameLocator('#lcr-iframe'));await page.locator('#lcr-close-btn').click();
   assert.equal(await page.evaluate(id=>State.getElement(id).interactive.initial,tabs),1,'Preview state is disposable');
+  assert.equal(await page.evaluate(id=>State.getElement(id).interactive.initial,toggle),0,'Preview switch state is disposable');
   const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await(await ExportZip.buildZipBlob('html',{scope:'current',flatRoot:true})).arrayBuffer())));
   const zip=new(require('adm-zip'))(Buffer.from(bytes));
   await page.context().route(origin+'/state-components/**',route=>{const name=new URL(route.request().url()).pathname.split('/state-components/')[1],entry=zip.getEntry(name);return route.fulfill(entry?{body:zip.readFile(entry),contentType:name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':'text/html'}:{status:404,body:name});});
@@ -80,5 +109,5 @@ module.exports=async(page,errors)=>{
   const reactMessage=await page.evaluate(()=>{try{CodeGen.generatePage('react',{strict:true});return '';}catch(error){return error.userMessage;}});
   assert.match(reactMessage,/HTML export/,'React export explains how to preserve state behavior');
   assert.deepEqual(errors,[]);
-  console.log('Interactive components: native insertion, state picker Undo/Redo, manual nested editing, independent duplicates, save/reload, preview, exported tabs/accordions and keyboard controls at three widths passed');
+  console.log('Interactive components: native insertion, state picker Undo/Redo, manual nested editing, independent duplicates, save/reload, preview, exported tabs/accordions/switches, independent on/off state, thumb positions, keyboard controls and fixed switch bounds at three widths passed');
 };

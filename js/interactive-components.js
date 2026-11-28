@@ -10,6 +10,7 @@
         const part=n.componentPart;if(!part)return;
         if(['panel','indicator','expanded','collapsed'].includes(part.role))n.visible=part.role==='collapsed'?part.index!==index:part.index===index;
       });
+      if(container.interactive?.type==='toggle')return;
       function measure(n){
         (n.children||[]).filter(child=>!child.interactive).forEach(measure);
         if(n.componentPart?.role==='item')n.height=(n.children||[]).filter(c=>c.visible!==false).reduce((h,c)=>h+c.height,0);
@@ -66,15 +67,16 @@
     const label=document.createElement('label');label.textContent='Editing state';label.style.cssText='display:block;margin:12px;font-size:12px';
     const select=document.createElement('select');select.id='component-editing-state';select.disabled=!!el.locked;select.setAttribute('aria-label','Editing state');select.style.cssText='display:block;width:100%;margin-top:8px;padding:8px';
     if(el.interactive.type==='accordion'||el.interactive.type==='navigation')select.add(new Option(el.interactive.type==='navigation'?'Menu closed':'All collapsed','-1'));
+    if(el.interactive.type==='toggle'){select.add(new Option('On','0'));select.add(new Option('Off','-1'));}
     scoped(el,n=>{if(n.componentPart?.role==='trigger'){let title=n.label;walk(n,c=>{if(c.type==='text'&&!c.componentPart)title=c.text||title;});select.add(new Option(title,String(n.componentPart.index)));}});
     select.value=String(el.interactive.initial??0);select.onchange=()=>setState(el.id,Number(select.value));label.appendChild(select);body.appendChild(label);
-    const edit=document.createElement('button');edit.textContent='Edit content';edit.id='component-edit-content';edit.disabled=!!el.locked||el.interactive.initial<0;edit.style.cssText='margin:4px 12px;padding:8px 12px';edit.onclick=()=>editContent(el.id);body.appendChild(edit);
-    const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='Click visible text or shapes to select and edit them. Double-click text to type. Click a tab label or question to reveal its content. Alt-click selects the whole component. Editing state sets the starting view in Preview and HTML export.';body.appendChild(hint);
+    const edit=document.createElement('button');edit.textContent='Edit content';edit.id='component-edit-content';edit.disabled=!!el.locked||(el.interactive.type!=='toggle'&&el.interactive.initial<0);edit.style.cssText='margin:4px 12px;padding:8px 12px';edit.onclick=()=>el.interactive.type==='toggle'?Canvas.editFrameContents(el.id):editContent(el.id);body.appendChild(edit);
+    const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent=el.interactive.type==='toggle'?'Choose On or Off to set the starting state. Click the label or shapes to edit them; double-click text to type. The switch toggles in Preview and HTML export with click, Space, or Enter.':'Click visible text or shapes to select and edit them. Double-click text to type. Click a tab label or question to reveal its content. Alt-click selects the whole component. Editing state sets the starting view in Preview and HTML export.';body.appendChild(hint);
   }
   function attributes(node){
     let result='';
-    if(['tabs','accordion','navigation'].includes(node.interactive?.type))result+=' data-more-ui="'+node.interactive.type+'" data-more-initial="'+Number(node.interactive.initial??0)+'"';
-    if(['tablist','trigger','panel','indicator','expanded','collapsed','item'].includes(node.componentPart?.role))result+=' data-more-part="'+node.componentPart.role+'" data-more-index="'+Number(node.componentPart.index??0)+'"';
+    if(['tabs','accordion','navigation','toggle'].includes(node.interactive?.type))result+=' data-more-ui="'+node.interactive.type+'" data-more-initial="'+Number(node.interactive.initial??0)+'"';
+    if(['tablist','trigger','panel','indicator','expanded','collapsed','item','label'].includes(node.componentPart?.role))result+=' data-more-part="'+node.componentPart.role+'" data-more-index="'+Number(node.componentPart.index??0)+'"';
     return result;
   }
   function install(){
@@ -88,6 +90,22 @@
       const parts=role=>[...container.querySelectorAll('[data-more-part="'+role+'"]')].filter(el=>el.closest('[data-more-ui]')===container);
       const triggers=parts('trigger'),panels=parts('panel'),prefix='more-ui-'+(++serial)+'-';
       const index=el=>Number(el.dataset.moreIndex);
+      if(container.dataset.moreUi==='toggle'){
+        container.setAttribute('role','switch');container.tabIndex=0;style(container).cursor='pointer';
+        const label=parts('label')[0];
+        if(label){if(!label.id)label.id=prefix+'label';container.setAttribute('aria-labelledby',label.id);}
+        else container.setAttribute('aria-label','Toggle');
+        const visualParts=[...parts('expanded'),...parts('collapsed')];
+        visualParts.forEach(el=>el.setAttribute('aria-hidden','true'));
+        function checked(on){
+          container.setAttribute('aria-checked',String(on));container.dataset.moreActive=on?'0':'-1';
+          visualParts.forEach(el=>{const visible=(el.dataset.morePart==='expanded')===on;el.hidden=!visible;style(el).display=visible?'block':'none';});
+        }
+        function toggle(){checked(container.getAttribute('aria-checked')!=='true');}
+        container.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggle();});
+        container.addEventListener('keydown',e=>{if(e.target===container&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopPropagation();if(!e.repeat)toggle();}});
+        checked(Number(container.dataset.moreInitial??0)===0);return;
+      }
       if(tabs)parts('tablist').forEach(el=>{el.setAttribute('role','tablist');el.setAttribute('aria-label','Sections');});
       ['indicator','expanded','collapsed'].forEach(role=>parts(role).forEach(el=>el.setAttribute('aria-hidden','true')));
       triggers.forEach((el,i)=>{

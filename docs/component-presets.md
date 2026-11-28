@@ -10,7 +10,10 @@ Button has a centered label and a native button in HTML export. Navbar has an
 editable brand, links, and contact button, with a mobile menu that opens and closes
 in Preview and HTML export using click, Enter, or Space. Its starting state is
 available in Properties → Layout → Component. Links and buttons do not configure
-a backend or a destination automatically. The switch remains a visual design.
+a backend or a destination automatically. Toggle is an accessible switch in Preview and HTML export: clicking its track or
+label, or pressing Space/Enter while focused, changes its color, thumb position,
+and checked state. Choose On or Off in its Editing state selector to set the
+starting value. Preview changes are disposable; duplicate switches act independently.
 
 Table includes a title, invitation action, column headers, member rows, status
 pills, dividers, count, and an empty state. Click a cell, header, or other visible

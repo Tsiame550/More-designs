@@ -13,7 +13,12 @@ window.ComponentPresets = (() => {
     if(name==='Button') {w=168;h=48;const surface=rect('Button background',0,0,w,h,blue,9);Object.assign(surface,{borderWidth:1,borderColor:'#2446ba',htmlTag:'span',shadow:{x:0,y:2,blur:4,spread:0,color:'rgba(25,45,110,0.16)'}});children=[surface,{...text('Get started',16,14,w-32,20,14,'#ffffff',600),textAlign:'center'}];}
     if(name==='Badge') {w=108;h=30;children=[rect('Badge background',0,0,w,h,'#e4f5ed',15),node('ellipse','Status dot',12,11,8,8,{fill:'#16845b'}),text('Active',28,6,68,20,12,'#126c4a',600)];}
     if(name==='Avatar') {w=48;h=48;children=[node('ellipse','Avatar background',0,0,48,48,{fill:'#e9edff'}),text('JD',12,13,30,24,16,blue,600)];}
-    if(name==='Toggle') {w=210;h=32;children=[rect('Switch track',0,2,48,28,blue,14),node('ellipse','Switch thumb',23,6,20,20,{fill:'#ffffff'}),text('Email notifications',60,6,150,24)];}
+    if(name==='Toggle') {
+      w=230;h=32;
+      const part=(n,role)=>Object.assign(n,{componentPart:{role,index:0}});
+      children=[part(rect('On track',0,2,48,28,blue,14),'expanded'),part(rect('Off track',0,2,48,28,'#94a3b8',14),'collapsed'),part(node('ellipse','On thumb',24,6,20,20,{fill:'#ffffff',borderRadius:10}),'expanded'),part(node('ellipse','Off thumb',4,6,20,20,{fill:'#ffffff',borderRadius:10}),'collapsed'),part(text('Email notifications',60,4,170,24),'label')];
+      return InteractiveComponents.applyState(node('frame',name,0,0,w,h,{children,interactive:{type:'toggle',initial:0}}),0);
+    }
     if(name==='Card') {w=Math.min(width,352);h=260;children=[rect('Card surface',0,0,w,h,'#ffffff',12),rect('Cover background',16,16,w-32,96,'#e9edff',8),node('ellipse','Cover accent',w-110,30,64,64,{fill:'#bdcafb'}),text('PROJECT SPOTLIGHT',24,132,w-48,20,11,blue,600),text('Make room for better ideas',24,158,w-48,50,20,ink,600),text('Explore the project →',24,224,w-48,24,13,blue,600)];}
     if(name==='Navbar') {
       const mobile=w<500,ctaW=mobile?96:128;
