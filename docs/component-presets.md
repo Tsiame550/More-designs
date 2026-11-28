@@ -1,13 +1,24 @@
 # Editable component examples
 
 Components → Presets contains populated native layer examples: Button, Card,
-Badge, Avatar, Navbar, Toggle, and Table. Preview thumbnails reflect the inserted
-layers. Double-click a frame to edit its contents using the ordinary inspector.
-The switch and navigation examples are visual frontend designs.
+Badge, Avatar, Navbar, Toggle, Table, Tabs, and Accordion. Preview thumbnails reflect
+the inserted layers. Click visible content to select its native layer in Properties;
+double-click text to type on the canvas. Alt-click selects the whole preset. Hidden
+content does not intercept canvas clicks. Linked instances retain their protections.
 
-Select a Table and choose **Edit table data** in Properties to change its three
-columns (Name, Role, Status), add rows, or remove rows. Save and insertion each
-create one Undo step. Data edits retain existing cell styling. These are native
+Button has a centered label and a native button in HTML export. Navbar has an
+editable brand, links, and contact button, with a mobile menu that opens and closes
+in Preview and HTML export using click, Enter, or Space. Its starting state is
+available in Properties → Layout → Component. Links and buttons do not configure
+a backend or a destination automatically. The switch remains a visual design.
+
+Table includes a title, invitation action, column headers, member rows, status
+pills, dividers, count, and an empty state. Click a cell, header, or other visible
+text to edit it directly. Choose **Edit table data** in Properties → Layout →
+Component, including while a cell is selected, to edit row values, add rows, or
+remove rows. Data changes update every device snapshot; canvas edits respect the
+active breakpoint. Save and insertion each create one Undo step. Data edits retain
+existing cell styles and customized headers. These are native
 editable layers, not a connected database or a sortable application widget.
 
 Components → Form elements offers a **Contact form** starter with a surface,
@@ -20,3 +31,8 @@ New visual examples include tablet/mobile geometry; exported HTML is checked at
 1440, 768, and 390 pixels. No remote images or AI requests are required.
 
 Run `npm run test:component-presets` for the focused browser checks.
+
+`npm run test:direct-component-editing` also tests actual canvas clicks and inline
+typing on Button, Table, and Navbar, including Mobile hidden-layer hit testing.
+The preset browser checks cover an empty table, native HTML buttons, and the mobile
+navbar menu in actual exported ZIPs at all three widths.

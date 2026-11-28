@@ -58,6 +58,38 @@ module.exports=async(page,errors)=>{
       await exported.screenshot({path:'/tmp/component-export-'+width+'.png',fullPage:true});
     }
   } finally {await exported.close();}
+  // Rebuilding row data preserves styling and supports the fully empty table.
+  await page.evaluate(id=>{Canvas.selectElement(id);ComponentPresets.tablePanel(State.getElement(id),document.getElementById('prop-section-component'));},await page.evaluate(()=>Object.values(State.get('elements')).find(n=>n.designPreset==='table').id));
+  await page.locator('#preset-edit-table').click();
+  for(let i=0;i<3;i++)await page.getByRole('button',{name:'Remove row 1',exact:true}).click();
+  await page.getByRole('button',{name:'Save table',exact:true}).click();
+  assert.equal(await page.evaluate(()=>Object.values(State.get('elements')).find(n=>n.designPreset==='table').children.filter(n=>n.tableCell).length),0);
+  assert(await page.evaluate(()=>Object.values(State.get('elements')).find(n=>n.designPreset==='table').responsive.mobile.children.some(n=>n.text==='No team members yet')));
+  await page.evaluate(()=>State.undo());
+  assert.equal(await page.evaluate(()=>Object.values(State.get('elements')).find(n=>n.designPreset==='table').children.filter(n=>n.tableCell).length),9);
+
+  await page.evaluate(()=>{State.clearCanvasSilent();State.setProtoLinks([]);ComponentPresets.insert('Navbar');ComponentPresets.insert('Button');ComponentPresets.insert('Table');});
+  const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await(await ExportZip.buildZipBlob('html',{scope:'current',flatRoot:true})).arrayBuffer())));
+  const zip=new(require('adm-zip'))(Buffer.from(bytes)),origin=new URL(page.url()).origin;
+  await page.context().route(origin+'/polished-presets/**',route=>{const name=new URL(route.request().url()).pathname.split('/polished-presets/')[1],entry=zip.getEntry(name);return route.fulfill(entry?{body:zip.readFile(entry),contentType:name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':'text/html'}:{status:404,body:name});});
+  const preview=await page.context().newPage();preview.on('pageerror',e=>errors.push(e.message));
+  try{for(const width of [1440,768,390]){
+    await preview.setViewportSize({width,height:1000});await preview.goto(origin+'/polished-presets/index.html');
+    await preview.getByRole('button',{name:'Get started',exact:true}).waitFor();
+    assert.equal(await preview.getByRole('button',{name:'Get started',exact:true}).getByText('Get started',{exact:true}).evaluate(n=>getComputedStyle(n).textAlign),'center','Button label retains its canvas alignment');
+    const member=preview.getByText('Alex Morgan',{exact:true});
+    assert.equal(await member.evaluate(n=>getComputedStyle(n.closest('[data-more-id]')).justifyContent),'center','Table cells retain vertical alignment');
+    const nav=preview.getByRole('navigation',{name:'Primary navigation'}),menu=nav.getByRole('button',{name:'Toggle navigation menu'});
+    if(width===390){
+      await menu.click();assert.equal(await menu.getAttribute('aria-expanded'),'true');
+      assert(await nav.getByRole('region').getByText('Services',{exact:true}).isVisible());
+      await menu.press('Space');assert.equal(await menu.getAttribute('aria-expanded'),'false');
+      await menu.press('Enter');assert.equal(await menu.getAttribute('aria-expanded'),'true');
+      await menu.click();
+    }else assert.equal(await menu.isVisible(),false);
+    assert.equal(await preview.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Presets fit '+width);
+    await preview.screenshot({path:'/tmp/polished-presets-'+width+'.png',fullPage:true});
+  }}finally{await preview.close();}
   assert.deepEqual(errors,[]);
   console.log('Component presets: populated native layers, mobile bounds, editable table data, atomic form undo, labeled fields and search passed');
 };

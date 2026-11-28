@@ -6,7 +6,8 @@ module.exports=async(page,errors)=>{
     const input=await page.evaluate(({document,bp})=>{
       if(State.getActiveGroupId())State.exitGroupEdit();CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});
       NativeLibrary.apply(document);CanvasFeatures.setAutoFit(false);
-      const root=ComponentPresets.native('Card');root.x=40;root.y=120;root.height=380;
+      const root=ComponentPresets.native('Card');delete root.designPreset; // Exercise ordinary frame navigation; preset direct clicks have their own suite.
+      root.x=40;root.y=120;root.height=380;
       const nested={id:'lifecycle-nested',type:'frame',label:'Nested card',x:16,y:280,width:300,height:70,fill:'#edf3ef',children:[{id:'lifecycle-copy',type:'text',label:'Nested text',text:'Nested desktop',x:12,y:16,width:260,height:36,fontSize:16,textColor:'#172033'}]};
       root.children.push(nested);
       for(const device of ['tablet','mobile']){

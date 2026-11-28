@@ -1106,8 +1106,8 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if (el) _populateConstraints(el);
 
     // Component panel — show for components and instances
-    _showSection('prop-section-component', !!el && (el._isMain || !!el.mainId || type === 'component' || (el.designPreset === 'table' || !!el.interactive)));
-    if (el && (el._isMain || el.mainId || type === 'component' || (el.designPreset === 'table' || !!el.interactive))) _populateComponentPanel(el);
+    _showSection('prop-section-component', !!el && (el._isMain || !!el.mainId || type === 'component' || (!!globalThis.ComponentPresets?.tableOwner(el) || !!el.interactive)));
+    if (el && (el._isMain || el.mainId || type === 'component' || (!!globalThis.ComponentPresets?.tableOwner(el) || !!el.interactive))) _populateComponentPanel(el);
 
     // Interactions — show for every selected element
     _showSection('prop-section-interactions', !!el);
@@ -2300,7 +2300,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
   /** Compute populate component panel. */
   function _populateComponentPanel(el) {
     const section=document.getElementById('prop-section-component');
-    if(section)section.dataset.wwGroup=el.interactive?'layout':'advanced';
+    if(section)section.dataset.wwGroup=(el.interactive||globalThis.ComponentPresets?.tableOwner(el))?'layout':'advanced';
     // Delegate to the Components module which owns all component UI
     if (window.Components && typeof Components.renderComponentPanel === 'function') {
       Components.renderComponentPanel(el);

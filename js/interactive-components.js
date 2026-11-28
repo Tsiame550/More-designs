@@ -65,7 +65,7 @@
 
     const label=document.createElement('label');label.textContent='Editing state';label.style.cssText='display:block;margin:12px;font-size:12px';
     const select=document.createElement('select');select.id='component-editing-state';select.disabled=!!el.locked;select.setAttribute('aria-label','Editing state');select.style.cssText='display:block;width:100%;margin-top:8px;padding:8px';
-    if(el.interactive.type==='accordion')select.add(new Option('All collapsed','-1'));
+    if(el.interactive.type==='accordion'||el.interactive.type==='navigation')select.add(new Option(el.interactive.type==='navigation'?'Menu closed':'All collapsed','-1'));
     scoped(el,n=>{if(n.componentPart?.role==='trigger'){let title=n.label;walk(n,c=>{if(c.type==='text'&&!c.componentPart)title=c.text||title;});select.add(new Option(title,String(n.componentPart.index)));}});
     select.value=String(el.interactive.initial??0);select.onchange=()=>setState(el.id,Number(select.value));label.appendChild(select);body.appendChild(label);
     const edit=document.createElement('button');edit.textContent='Edit content';edit.id='component-edit-content';edit.disabled=!!el.locked||el.interactive.initial<0;edit.style.cssText='margin:4px 12px;padding:8px 12px';edit.onclick=()=>editContent(el.id);body.appendChild(edit);
@@ -73,7 +73,7 @@
   }
   function attributes(node){
     let result='';
-    if(['tabs','accordion'].includes(node.interactive?.type))result+=' data-more-ui="'+node.interactive.type+'" data-more-initial="'+Number(node.interactive.initial??0)+'"';
+    if(['tabs','accordion','navigation'].includes(node.interactive?.type))result+=' data-more-ui="'+node.interactive.type+'" data-more-initial="'+Number(node.interactive.initial??0)+'"';
     if(['tablist','trigger','panel','indicator','expanded','collapsed','item'].includes(node.componentPart?.role))result+=' data-more-part="'+node.componentPart.role+'" data-more-index="'+Number(node.componentPart.index??0)+'"';
     return result;
   }
@@ -84,6 +84,7 @@
     function mount(container){
       if(mounted.has(container))return;mounted.add(container);
       const tabs=container.dataset.moreUi==='tabs';
+      if(container.dataset.moreUi==='navigation'){container.setAttribute('role','navigation');container.setAttribute('aria-label','Primary navigation');}
       const parts=role=>[...container.querySelectorAll('[data-more-part="'+role+'"]')].filter(el=>el.closest('[data-more-ui]')===container);
       const triggers=parts('trigger'),panels=parts('panel'),prefix='more-ui-'+(++serial)+'-';
       const index=el=>Number(el.dataset.moreIndex);
@@ -91,6 +92,7 @@
       ['indicator','expanded','collapsed'].forEach(role=>parts(role).forEach(el=>el.setAttribute('aria-hidden','true')));
       triggers.forEach((el,i)=>{
         if(!el.id)el.id=prefix+'control-'+i;el.setAttribute('role',tabs?'tab':'button');style(el).cursor='pointer';
+        if(container.dataset.moreUi==='navigation')el.setAttribute('aria-label','Toggle navigation menu');
         const panel=panels.find(p=>index(p)===index(el));
         if(panel){if(!panel.id)panel.id=prefix+'panel-'+i;panel.setAttribute('role',tabs?'tabpanel':'region');if(tabs)panel.tabIndex=0;panel.setAttribute('aria-labelledby',el.id);el.setAttribute('aria-controls',panel.id);}
       });

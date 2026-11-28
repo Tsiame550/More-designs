@@ -904,7 +904,8 @@ const Components = (/** Initialize the components module in its private scope. *
     if (!section) return;
 
     if (el.interactive) { InteractiveComponents.panel(el,section);return; }
-    if (el.designPreset === 'table') { ComponentPresets.tablePanel(el, section); return; }
+    const table=globalThis.ComponentPresets?.tableOwner(el);
+    if (table) { ComponentPresets.tablePanel(table, section); return; }
 
     // Build the new inner HTML
     let html = '';

@@ -47,5 +47,21 @@ module.exports=async(page,errors)=>{
     assert.equal(await page.evaluate(()=>State.getSelectedIds()[0]),id,'Alt-click selects the whole component');
     assert.equal(await page.evaluate(()=>State.getActiveFrameEdit()),null);
   }
+  for(const [name,label] of [['Button','Get started'],['Table','Alex Morgan'],['Navbar','Studio']])for(const bp of ['desktop','mobile']){
+    const id=await page.evaluate(({name,bp})=>{
+      if(State.getActiveGroupId())State.exitGroupEdit();CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});State.clearCanvasSilent();
+      const id=ComponentPresets.insert(name);CanvasFeatures.setActiveBreakpoint(bp,{silent:true});Canvas.selectElement(id);Canvas.zoomToSelection();return id;
+    },{name,bp});
+    console.log('Native preset editing:',name,bp);
+    const target=await point(id,label);await page.mouse.click(target.x,target.y);
+    assert.equal(await page.evaluate(()=>State.getSelectedElement()?._origChildId),target.id,name+' native preset supports direct selection at '+bp);
+    if(name==='Table')assert(await page.locator('#preset-edit-table').isVisible(),'Table data editing stays available from a selected cell');
+    const currentPoint=await point(id,label);await page.mouse.dblclick(currentPoint.x,currentPoint.y);
+    const inline=page.locator('.canvas-element [contenteditable=true]');await inline.waitFor();await inline.fill(name+' custom');await inline.press('Tab');await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(({id,child})=>FrameEdit.find(CanvasFeatures.resolveElement(State.getElement(id)),child).node.text,{id,child:target.id}),name+' custom');
+    await page.locator('#btn-undo').click();
+    assert.equal(await page.evaluate(({id,child})=>FrameEdit.find(CanvasFeatures.resolveElement(State.getElement(id)),child).node.text,{id,child:target.id}),label,'Native preset inline edit has a working Undo');
+    const saved=await page.evaluate(()=>State.captureDocument());assert(!Object.values(saved.elements).some(n=>n._groupChild),'Temporary editing proxies are not saved');
+  }
   assert.deepEqual(errors,[]);console.log('Direct editing: real clicks reveal states and select nested text, double-click edits inline, scope switching, Undo/Redo, save/reload and whole-component selection passed at three devices');
 };

@@ -319,9 +319,7 @@ const CodeGen = (/** Initialize the codegen module in its private scope. */ func
         out = out.concat(_buildGroupChildCSS(child.children, cn, childAL));
       } else {
         if (child.type === 'text') {
-          lines.push(`color: ${child.textColor || '#111827'};`);
-          if (child.fontSize)   lines.push(`font-size: ${px(child.fontSize)};`);
-          if (child.fontWeight) lines.push(`font-weight: ${child.fontWeight};`);
+          lines.push(..._buildCSSProps(child));
         } else if (vectorChild) {
           lines.push(`background: transparent;`);
           if (child.type === 'svg') {

@@ -6,23 +6,36 @@ window.ComponentPresets = (() => {
   function node(type,label,x,y,width,height,extra={}) {
     return {id:'preset-'+Date.now().toString(36)+'-'+(++sequence),type,label,x,y,width,height,fill:'transparent',opacity:100,rotation:0,visible:true,borderWidth:0,borderRadius:0,...extra};
   }
-  const text = (value,x,y,w,h=24,size=14,color=ink,weight=400) => node('text',value,x,y,w,h,{text:value,fontFamily:'Inter, system-ui',fontSize:size,textColor:color,fontWeight:weight,lineHeight:1.4,textWrap:true});
+  const text = (value,x,y,w,h=24,size=14,color=ink,weight=400) => node('text',value,x,y,w,h,{text:value,fontFamily:'Inter, system-ui',fontSize:size,textColor:color,fontWeight:weight,lineHeight:1.4,textWrap:true,textAlign:'left',verticalAlign:'center'});
   const rect = (label,x,y,w,h,fill,r=0) => node('rect',label,x,y,w,h,{fill,borderRadius:r});
   function build(name,width,rows) {
     let children=[], h=64, w=width;
-    if(name==='Button') {w=152;h=44;children=[rect('Button background',0,0,w,h,blue,8),text('Get started',20,12,112,22,14,'#ffffff',600)];}
+    if(name==='Button') {w=168;h=48;const surface=rect('Button background',0,0,w,h,blue,9);Object.assign(surface,{borderWidth:1,borderColor:'#2446ba',htmlTag:'span',shadow:{x:0,y:2,blur:4,spread:0,color:'rgba(25,45,110,0.16)'}});children=[surface,{...text('Get started',16,14,w-32,20,14,'#ffffff',600),textAlign:'center'}];}
     if(name==='Badge') {w=108;h=30;children=[rect('Badge background',0,0,w,h,'#e4f5ed',15),node('ellipse','Status dot',12,11,8,8,{fill:'#16845b'}),text('Active',28,6,68,20,12,'#126c4a',600)];}
     if(name==='Avatar') {w=48;h=48;children=[node('ellipse','Avatar background',0,0,48,48,{fill:'#e9edff'}),text('JD',12,13,30,24,16,blue,600)];}
     if(name==='Toggle') {w=210;h=32;children=[rect('Switch track',0,2,48,28,blue,14),node('ellipse','Switch thumb',23,6,20,20,{fill:'#ffffff'}),text('Email notifications',60,6,150,24)];}
     if(name==='Card') {w=Math.min(width,352);h=260;children=[rect('Card surface',0,0,w,h,'#ffffff',12),rect('Cover background',16,16,w-32,96,'#e9edff',8),node('ellipse','Cover accent',w-110,30,64,64,{fill:'#bdcafb'}),text('PROJECT SPOTLIGHT',24,132,w-48,20,11,blue,600),text('Make room for better ideas',24,158,w-48,50,20,ink,600),text('Explore the project →',24,224,w-48,24,13,blue,600)];}
-    if(name==='Navbar') {h=w<500?112:72;children=[rect('Navigation surface',0,0,w,h,'#ffffff',8),text('STUDIO',24,24,110,24,16,ink,700),text('Work',w<500?24:w-328,w<500?76:26,50,24,13),text('About',w<500?96:w-258,w<500?76:26,55,24,13),rect('Contact button',w-142,16,118,40,blue,7),text('Contact us',w-128,26,95,24,13,'#ffffff',600)];}
+    if(name==='Navbar') {
+      const mobile=w<500,ctaW=mobile?96:128;
+      const links=['Work','Services','About'];
+      const top=node('frame','Navigation bar',0,0,w,76,{children:[rect('Brand mark',20,24,28,28,blue,8),{...text('S',25,27,18,20,13,'#ffffff',700),textAlign:'center'},text('Studio',60,24,mobile?94:140,28,mobile?17:19,ink,700),...links.map((label,i)=>({...text(label,mobile?16:w-454+i*88,28,76,24,13,muted,500),visible:!mobile})),node('frame','Contact button',w-(mobile?156:152),18,ctaW,40,{buttonType:'button',children:[rect('Contact surface',0,0,ctaW,40,blue,8),{...text('Contact',12,10,ctaW-24,20,13,'#ffffff',600),textAlign:'center'}]}),Object.assign(node('frame','Mobile menu',w-44,22,28,32,{visible:mobile,children:[rect('Menu line 1',4,8,20,2,ink,1),rect('Menu line 2',4,15,20,2,ink,1),rect('Menu line 3',4,22,20,2,ink,1)]}),{componentPart:{role:'trigger',index:0}})]});
+      const menu=node('frame','Navigation links',0,76,w,164,{visible:false,fill:'#f8fafc',autoLayout:{enabled:true,direction:'column',gap:8,padding:{top:16,right:20,bottom:16,left:20}},componentPart:{role:'panel',index:0},children:links.map(label=>text(label,0,0,w-40,36,14,ink,500))});
+      return InteractiveComponents.applyState(node('frame',name,0,0,w,76,{fill:'#ffffff',borderWidth:1,borderColor:'#dce3ee',borderRadius:12,clipContent:false,autoLayout:{enabled:true,direction:'column',gap:0},interactive:{type:'navigation',initial:-1},children:[top,menu]}),-1);
+    }
     if(name==='Table') {
       rows=rows||[['Alex Morgan','Product designer','Active'],['Sam Rivera','Developer','Active'],['Jordan Lee','Editor','Invited']];
-      h=100+rows.length*64;
-      children=[rect('Table surface',0,0,w,h,'#ffffff',10),text('Team members',20,18,w-40,28,18,ink,600),rect('Column header',0,60,w,40,'#f1f5f9')];
+      const mobile=w<500,head=mobile?136:92,start=head+44,footer=rows.length?44:120;
+      h=start+rows.length*72+footer;
+      children=[Object.assign(rect('Table surface',0,0,w,h,'#ffffff',12),{borderWidth:1,borderColor:'#dce3ee'}),text('Team members',20,20,w-40,28,mobile?18:20,ink,600),text('Manage team access and permissions.',20,54,w-40,22,12,muted),rect('Invite member button',mobile?20:w-160,mobile?86:24,140,36,blue,7),{...text('Invite member',mobile?32:w-148,mobile?94:32,116,20,12,'#ffffff',600),textAlign:'center'},rect('Column header',1,head,w-2,44,'#f8fafc')];
       const widths=[.44,.34,.22];let pos=0;
-      ['Name','Role','Status'].forEach((v,c)=>{children.push(text(v,pos+16,72,w*widths[c]-24,22,12,muted,600));pos+=w*widths[c];});
-      rows.forEach((row,r)=>{let x=0;row.forEach((value,c)=>{const cell=text(value,x+16,120+r*64,w*widths[c]-24,40,w<500?11:13,c===2?'#16734f':ink);cell.tableCell={row:r,column:c};children.push(cell);x+=w*widths[c];});children.push(rect('Row divider',16,163+r*64,w-32,1,'#e8edf3'));});
+      ['Name','Role','Status'].forEach((value,c)=>{children.push({...text(value,pos+16,head+13,w*widths[c]-24,20,11,muted,600),tableColumn:c});pos+=w*widths[c];});
+      rows.forEach((row,r)=>{let x=0;row.forEach((value,c)=>{
+        const y=start+r*72;
+        if(c===2){const pending=/invited|pending/i.test(value),badgeW=Math.min(w*widths[c]-20,Math.max(52,value.length*7+20));children.push(rect('Status background '+r,x+10,y+23,badgeW,26,pending?'#fff3d6':'#e8f7ef',13));}
+        const cell=text(value,x+(c===2?16:16),y+16,w*widths[c]-24,40,mobile?12:13,c===2?(/invited|pending/i.test(value)?'#946000':'#16734f'):ink,c===0?600:400);cell.tableCell={row:r,column:c};children.push(cell);x+=w*widths[c];
+      });children.push(rect('Row divider '+r,16,start+(r+1)*72-1,w-32,1,'#edf1f6'));});
+      if(rows.length){const count=text('Showing '+rows.length+' members',20,h-30,w-40,20,12,muted);count.label='Member count';count.presetDynamic=true;children.push(count);}
+      else children.push({...text('No team members yet',20,start+28,w-40,28,16,ink,600),textAlign:'center'},{...text('Add a row to begin.',20,start+62,w-40,24,13,muted),textAlign:'center'});
     }
     if(name==='Tabs' || name==='Accordion') {
       const column={enabled:true,direction:'column',gap:0,padding:{top:0,right:0,bottom:0,left:0}};
@@ -46,7 +59,7 @@ window.ComponentPresets = (() => {
   }
   const names=['Button','Card','Badge','Avatar','Navbar','Toggle','Table','Tabs','Accordion'];
   function native(name) {
-    const root=build(name,name==='Table'?720:name==='Navbar'?840:['Tabs','Accordion'].includes(name)?620:352);
+    const root=build(name,name==='Table'?760:name==='Navbar'?960:['Tabs','Accordion'].includes(name)?620:352);
     for(const [bp,width] of [['tablet',704],['mobile',342]]) {
       const variant=build(name,Math.min(root.width,width));
       // Shared identities make native frame edits propagate across inherited layouts.
@@ -54,7 +67,8 @@ window.ComponentPresets = (() => {
       alignIds(variant.children,root.children);
       (root.responsive ||= {})[bp]={width:variant.width,height:variant.height,children:variant.children};
     }
-    if(name==='Table')root.designPreset='table';
+    root.designPreset=name.toLowerCase();
+    if(name==='Button')root.buttonType='button';
     return root;
   }
   function position() {
@@ -68,7 +82,7 @@ window.ComponentPresets = (() => {
     const root=native(name);Object.assign(root,position());for(const bp of ['tablet','mobile'])Object.assign(root.responsive[bp],{x:root.x,y:root.y});
     State.pushHistory();let added;
     State.runWithoutHistory(()=>{added=State.addElement(root);State.updateElementSilent(added.id,{...root,id:added.id});grow(root.y+root.height+24);});
-    Canvas.renderAll();Canvas.selectElement(added.id);Canvas.zoomToSelection();UI.showToast(root.interactive?'Click content to edit · Alt-click selects the whole component':name==='Table'?'Table added — edit rows in Properties or double-click a cell':name+' added — double-click to edit its layers');
+    Canvas.renderAll();Canvas.selectElement(added.id);Canvas.zoomToSelection();UI.showToast('Click any visible content to edit · Alt-click selects the whole preset');
     return added.id;
   }
   function contactForm() {
@@ -102,9 +116,10 @@ window.ComponentPresets = (() => {
       card.onclick=()=>forms?(p.comp==='Form'?contactForm():addField(p.comp,p.def,p.w,p.h)):insert(p.comp);grid.appendChild(card);
     });return section;
   }
+  function tableOwner(el){const root=el?._groupChild?State.getElement(el._groupId):el;return root?.designPreset==='table'&&!root.mainId?root:null;}
   function tablePanel(el,section) {
     const body=section.querySelector('.prop-section-body');body.replaceChildren();
-    const hint=document.createElement('p');hint.textContent='Edit table rows here, or double-click the table to style individual cells.';hint.style.cssText='font:12px/1.5 system-ui;padding:0 12px';body.appendChild(hint);
+    const hint=document.createElement('p');hint.textContent='Click a cell or header to edit it directly. Edit table data to add or remove rows across every device size.';hint.style.cssText='font:12px/1.5 system-ui;padding:0 12px';body.appendChild(hint);
     const button=document.createElement('button');button.textContent='Edit table data';button.id='preset-edit-table';button.style.cssText='margin:4px 12px 12px;padding:8px 12px';body.appendChild(button);button.onclick=()=>editTable(el.id);
   }
   function retainStyles(nodes, previous) {
@@ -114,19 +129,21 @@ window.ComponentPresets = (() => {
         : !p.tableCell && p.label===n.label);
       if(!old)return;
       const geometry={x:n.x,y:n.y,width:n.width,height:n.height};
-      const value=n.tableCell?{text:n.text,tableCell:n.tableCell}:{};
+      const value=n.tableCell?{text:n.text,tableCell:n.tableCell}:n.presetDynamic?{text:n.text}:{};
       Object.assign(n,old,geometry,value);
     });
   }
   function editTable(id) {
-    const el=State.getElement(id);if(!el)return;
+    if(State.getActiveGroupId())State.exitGroupEdit();
+    const el=State.getElement(id);if(!el||el.locked||el.mainId)return;
+    Canvas.selectElement(id);
     const cells=el.children.filter(n=>n.tableCell);const rows=[];cells.forEach(n=>(rows[n.tableCell.row] ||= [])[n.tableCell.column]=n.text);
     const dialog=document.createElement('dialog');dialog.id='preset-table-dialog';dialog.style.cssText='width:min(680px,90vw);max-height:85vh;overflow:auto;padding:24px;border:1px solid #dce2ea;border-radius:12px;color:#172033;background:white;font:14px system-ui';
     const heading=document.createElement('h2');heading.textContent='Edit table data';dialog.appendChild(heading);const area=document.createElement('div');dialog.appendChild(area);
-    function render(){area.replaceChildren();rows.forEach((row,r)=>{const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;margin:12px 0';row.forEach((value,c)=>{const label=document.createElement('label');label.textContent=['Name','Role','Status'][c];label.style.cssText='font-size:11px';const input=document.createElement('input');input.value=value;input.style.cssText='box-sizing:border-box;width:100%;padding:9px;margin-top:4px;border:1px solid #cbd5e1;border-radius:5px';input.oninput=()=>rows[r][c]=input.value;label.appendChild(input);line.appendChild(label);});const remove=document.createElement('button');remove.textContent='Remove';remove.setAttribute('aria-label','Remove row '+(r+1));remove.onclick=()=>{rows.splice(r,1);render();};line.appendChild(remove);area.appendChild(line);});}
+    function render(){area.replaceChildren();rows.forEach((row,r)=>{const line=document.createElement('div');line.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;margin:12px 0';row.forEach((value,c)=>{const label=document.createElement('label');label.textContent=el.children.find(n=>n.tableColumn===c)?.text||['Name','Role','Status'][c];label.style.cssText='font-size:11px';const input=document.createElement('input');input.value=value;input.style.cssText='box-sizing:border-box;width:100%;padding:9px;margin-top:4px;border:1px solid #cbd5e1;border-radius:5px';input.oninput=()=>rows[r][c]=input.value;label.appendChild(input);line.appendChild(label);});const remove=document.createElement('button');remove.textContent='Remove';remove.setAttribute('aria-label','Remove row '+(r+1));remove.onclick=()=>{rows.splice(r,1);render();};line.appendChild(remove);area.appendChild(line);});}
     render();const add=document.createElement('button');add.textContent='Add row';add.onclick=()=>{rows.push(['New member','Role','Active']);render();};dialog.appendChild(add);
-    const save=document.createElement('button');save.textContent='Save table';save.style.cssText='margin:16px;padding:10px 16px;background:#3157d5;color:white;border:0;border-radius:6px';save.onclick=()=>{const current=State.getElement(id);if(!current){dialog.close();return;}const next=build('Table',current.width,rows);retainStyles(next.children,current.children);const responsive=clone(current.responsive||{});for(const bp of ['tablet','mobile']){const variant=build('Table',responsive[bp]?.width||342,rows);retainStyles(variant.children,responsive[bp]?.children);variant.children.forEach((n,i)=>{n.id=next.children[i].id;});responsive[bp]={...responsive[bp],height:variant.height,children:variant.children};}State.updateElement(id,{children:next.children,height:next.height,responsive});Canvas.renderAll();dialog.close();};dialog.appendChild(save);
+    const save=document.createElement('button');save.textContent='Save table';save.style.cssText='margin:16px;padding:10px 16px;background:#3157d5;color:white;border:0;border-radius:6px';save.onclick=()=>{const current=State.getElement(id);if(!current){dialog.close();return;}const next=build('Table',current.width,rows);retainStyles(next.children,current.children);const responsive=clone(current.responsive||{});for(const bp of ['tablet','mobile']){const variant=build('Table',responsive[bp]?.width||342,rows);retainStyles(variant.children,responsive[bp]?.children);variant.children.forEach((n,i)=>{n.id=next.children[i].id;});responsive[bp]={...responsive[bp],height:variant.height,children:variant.children};}State.pushHistory();State.set('elements',{...State.peekElements(),[id]:{...current,children:next.children,height:next.height,responsive}});State.markDirty();Canvas.renderAll();dialog.close();};dialog.appendChild(save);
     const close=document.createElement('button');close.textContent='Cancel';close.onclick=()=>dialog.close();dialog.appendChild(close);dialog.addEventListener('close',()=>dialog.remove());document.body.appendChild(dialog);dialog.showModal();
   }
-  return {section,insert,contactForm,native,tablePanel,previewNative};
+  return {section,insert,contactForm,native,tablePanel,tableOwner,previewNative};
 })();

@@ -1510,10 +1510,10 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     dom.style.transformOrigin = 'center center';
     dom.style.transform = _elBoxTransform(el.x, el.y, el);
 
-    // Visibility — hidden elements are suppressed in canvas render already;
-    // keep the DOM div present (for layer panel interaction) but mark it so
-    // the canvas skips it. No opacity manipulation here.
+    // Hidden layers stay in the document and Layers panel, but their transparent
+    // hit targets must not intercept clicks on visible content beneath them.
     dom.style.display  = '';
+    dom.style.visibility = el.visible === false ? 'hidden' : '';
     if (el.visible === false) {
       dom.dataset.hidden = 'true';
     } else {
@@ -2602,7 +2602,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const rect=surface.getBoundingClientRect(),scale=currentZoom/100;
     let hit=FrameEdit.pick(view,geometry,{x:(e.clientX-rect.left)/scale,y:(e.clientY-rect.top)/scale});
     if(!hit||!hit.path.length)return null;
-    if(!owner?.interactive&&!owner?._isMain&&![...hit.path,hit.node].some(n=>n.interactive||n._isMain))return null;
+    if(!owner?.interactive&&!owner?._isMain&&!owner?.designPreset&&![...hit.path,hit.node].some(n=>n.interactive||n._isMain||n.designPreset))return null;
     // A header click reveals its state and still selects the label for editing.
     const trigger=[...hit.path,hit.node].find(n=>n.componentPart?.role==='trigger');
     if(raw.interactive&&trigger&&raw.interactive.initial!==trigger.componentPart.index){
