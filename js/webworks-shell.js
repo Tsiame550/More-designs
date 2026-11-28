@@ -50,7 +50,11 @@
     const identity = make('div', 'ww-identity');
     const brand = make('a', 'ww-brand', '<img src="/img/more-logo.svg?v=cube-1" alt="More"><span>Webworks</span>');
     brand.href = 'dashboard.html#design'; brand.setAttribute('aria-label', 'More dashboard');
-    identity.appendChild(brand); move('tb-center', identity);
+    identity.appendChild(brand);
+    const home = move('tb-dashboard', identity);
+    if (home) home.innerHTML = icon('home');
+    move('ww-quick-open', identity);
+    move('tb-center', identity);
     const sync = document.querySelector('.status-sync');
     if (sync) {
       const footer = sync.parentElement;
@@ -66,8 +70,6 @@
     // Keep export options attached to their original group.
     const exportGroup = document.querySelector('.btn-export-group');
     if (exportGroup) { exportGroup.prepend($('btn-export')); actions.appendChild(exportGroup); }
-    const home = move('tb-dashboard', actions);
-    if (home) { home.innerHTML = icon('home'); home.setAttribute('aria-label', 'Dashboard'); }
     const avatar = $('rail-avatar-btn'); if (avatar) actions.appendChild(avatar.parentElement);
 
     const modes = document.querySelector('.view-mode-group'); actions.prepend(modes);

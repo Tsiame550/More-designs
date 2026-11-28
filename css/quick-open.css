@@ -31,3 +31,27 @@
 #quick-open-results [role="option"] span { overflow-wrap: anywhere; }
 #quick-open-results [role="option"] small { flex-shrink: 0; color: #526077; }
 #quick-open-results [aria-selected="true"], #quick-open-results [role="option"]:hover { background: #ebefff; }
+
+.editor-project-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  padding: 0;
+  border: 1px solid var(--border, #dadfe7);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.editor-project-action svg { width: 17px; height: 17px; }
+.editor-project-action:hover { background: var(--surface-2, #eef1f6); }
+.editor-project-action:focus-visible { outline: 2px solid #5069df; outline-offset: 2px; }
+.writer-workspace .wr-top .editor-project-action { order: -3; }
+@media (max-width: 650px) {
+  .editor-project-action { width: 28px; height: 28px; flex-basis: 28px; }
+}

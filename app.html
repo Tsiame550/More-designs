@@ -520,7 +520,7 @@ function handleFetchError(e, fallback){
 
     <!-- LEFT: Dashboard + menus + draw tools -->
     <div class="tb-left">
-    <a href="dashboard.html#design" class="tb-dashboard" id="tb-dashboard" title="Back to dashboard">← Dashboard</a>
+    <a href="dashboard.html#design" class="tb-dashboard editor-project-action" id="tb-dashboard" title="Back to workspace" aria-label="Back to workspace">← Workspace</a>
 
 
     <!-- File Menu -->
@@ -611,12 +611,13 @@ function handleFetchError(e, fallback){
       </div>
 
     </div><!-- /tb-left -->
+    <button type="button" class="editor-project-action" id="ww-quick-open" data-quick-open aria-label="Quick Open" aria-keyshortcuts="Control+K Meta+K" title="Quick Open (Ctrl+K or ⌘K)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 4 4"/></svg></button>
 
     <!-- Document title fills the mid topbar; deferred tools stay mounted for listeners -->
     <div id="tb-center" class="tb-center" role="group" aria-label="Document">
-      <div class="tb-doc-title" id="file-chip" title="Rename file">
+      <div class="tb-doc-title" id="file-chip" title="Rename project">
         <div id="file-dot" class="file-dot saved" aria-hidden="true"></div>
-        <span id="file-name" class="file-name" contenteditable="true" spellcheck="false" role="textbox" aria-label="File name">Untitled</span>
+        <span id="file-name" class="file-name" contenteditable="true" spellcheck="false" role="textbox" aria-label="Rename project">Untitled</span>
         <span id="file-saved-label" class="tb-doc-saved" aria-live="polite"></span>
       </div>
 

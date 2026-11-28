@@ -178,7 +178,6 @@
     label('btn-export',isBook?'Export book':'Export document');
     label('btn-ship',isBook?'Review book':'Review document');
     label('writer-review-heading',isBook?'Manuscript review':'Document review');
-    const title=document.getElementById('doc-title');if(title){title.title=isBook?'Book title':'Document title';title.setAttribute('aria-label',title.title);}
     document.getElementById('btn-ship')?.setAttribute('title',isBook?'Manuscript checks':'Document checks');
     for(const [format,text] of [['pdf',isBook?'Book PDF':'PDF'],['docx',isBook?'Manuscript DOCX':'DOCX']])document.querySelector('#export-menu [data-export='+format+']')?.replaceChildren(document.createTextNode(text));
     const toggle=document.getElementById('book-toggle');

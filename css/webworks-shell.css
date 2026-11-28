@@ -29,7 +29,6 @@ body.webworks-shell .ww-header-actions .btn-export-chevron { border-radius: 0 6p
 body.webworks-shell .ww-header-actions #btn-preview { width: auto; padding: 0 10px; height: 32px; border: 1px solid var(--border-md); border-radius: 6px 0 0 6px; gap: 6px; font-size: 10px; }
 body.webworks-shell .ww-header-actions #btn-preview::after { content: 'Preview'; }
 body.webworks-shell .ww-header-actions #btn-preview-chevron { height: 32px; border: 1px solid var(--border-md); }
-body.webworks-shell #tb-dashboard { width: 30px; height: 30px; padding: 6px; border: 0; color: #7c7589; background: transparent; margin: 0; }
 body.webworks-shell #rail-avatar-btn { width: 28px; height: 28px; margin: 0; border: 1px solid #e6dfef; background: #f0ebf8; font-size: 10px; }
 body.webworks-shell #profile-dropdown { top: 53px !important; right: 16px !important; bottom: auto !important; left: auto !important; }
 body.webworks-shell #breakpoint-bar { display: flex; border: 1px solid #e9e6f0; border-radius: 7px; padding: 3px; height: 33px; min-height: 0; background: #f8f7fb; gap: 3px; margin: 0; }
@@ -126,7 +125,6 @@ body.webworks-shell .ww-zoom svg { width: 13px; height: 13px; }
   .ww-device-slot { order: 3; width: 100%; display: flex; justify-content: center; }
   .ww-header-actions { gap: 4px; }
   body.webworks-shell .ww-header-actions .btn-export { padding-inline: 8px; }
-  body.webworks-shell #topbar .ww-header-actions #tb-dashboard { width: 26px; }
   body.webworks-shell #statusbar .status-center, body.webworks-shell #room-pill { display: none !important; }
 }
 @media(prefers-reduced-motion:reduce) { body.webworks-shell #sidebar-left, body.webworks-shell #panel-right { transition: none; } }
@@ -147,6 +145,7 @@ body.webworks-shell .ww-header-actions .view-mode-group .tb-btn.active { backgro
 }
 @media(max-width:760px) {
   .ww-device-slot { position: static; transform: none; }
+  .ww-identity { flex-basis: 100%; }
   .ww-brand img { width: 62px; height: 23px; }
   body.webworks-shell #file-name { max-width: 50px; }
   body.webworks-shell .ww-header-actions #btn-preview-chevron { display: none; }
