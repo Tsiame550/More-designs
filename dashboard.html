@@ -121,14 +121,32 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
 /* SEARCH */
 .search-wrap{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);padding:0 12px;height:36px;margin-bottom:22px}
-.search-wrap input{flex:1;border:none;outline:none;background:none;font-family:var(--font);font-size:13px;color:var(--text-primary)}
+.search-wrap:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.search-wrap input{flex:1;min-width:0;border:none;outline:none;background:none;font-family:var(--font);font-size:13px;color:var(--text-primary)}
 .search-wrap input::placeholder{color:var(--text-tertiary)}
+
+/* DESIGN FILES */
+.file-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.file-resume[hidden]{display:none}
+.file-resume-details{min-width:0}
+.file-resume-title{font-size:12px;color:var(--text-secondary);margin-bottom:4px}
+.file-resume .btn-new{flex-shrink:0;text-decoration:none}
+.design-file-link{display:block;color:inherit;text-decoration:none;min-width:0}
+.design-file-link:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#files-grid .file-menu-btn{display:flex;z-index:1}
+#files-grid.is-list{grid-template-columns:1fr;gap:8px}
+#files-grid.is-list .design-file-link{display:flex;align-items:center;padding-right:44px}
+#files-grid.is-list .file-thumb{width:76px;height:52px;flex-shrink:0;border-bottom:0;border-right:1px solid var(--border)}
+#files-grid.is-list .file-info{min-width:0}
+#files-grid.is-list .file-menu-btn{top:13px}
 
 /* FILTER / VIEW */
 .toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.filter-tabs{display:flex;gap:2px;background:var(--surface-2);padding:3px;border-radius:var(--radius-md);width:fit-content}
-.filter-tab{padding:5px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;color:var(--text-secondary);cursor:pointer;border:none;background:none;font-family:var(--font);transition:background var(--transition),color var(--transition)}
-.filter-tab.active{background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow-sm)}
+.file-section-select{display:none}
+@media(max-width:768px){
+  #section-label{display:none}
+  .file-section-select{display:block;max-width:75%;font:inherit;color:var(--text-primary);background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);padding:6px}
+}
 .view-toggle{display:flex;gap:2px}
 .view-btn{width:28px;height:28px;border-radius:var(--radius-sm);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);transition:background var(--transition),color var(--transition)}
 .view-btn:hover,.view-btn.active{background:var(--surface-2);color:var(--text-primary)}
@@ -314,16 +332,20 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
     </div>
 
     <div class="sb-section">Workspace</div>
-    <button class="sb-item active" onclick="setSection('recent',this)">
+    <button class="sb-item active" data-file-section="recent" aria-current="true" onclick="setSection('recent')">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M7 4v3l2 1.5"/></svg>
       Recents
     </button>
-    <button class="sb-item" onclick="setSection('drafts',this)">
+    <button class="sb-item" data-file-section="all" onclick="setSection('all')">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1"/><path d="M2 6h10M6 6v6"/></svg>
+      All files
+    </button>
+    <button class="sb-item" data-file-section="drafts" onclick="setSection('drafts')">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h8a1 1 0 011 1v9l-2.5-1.5-2 1.5-2-1.5L3 12V3a1 1 0 011-1z"/></svg>
-      Drafts
+      My files
       <span class="sb-count" id="count-drafts">—</span>
     </button>
-    <button class="sb-item" onclick="setSection('shared',this)">
+    <button class="sb-item" data-file-section="shared" onclick="setSection('shared')">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="5" r="2"/><circle cx="10" cy="4" r="1.5"/><path d="M1 12c0-2 1.8-3.5 4-3.5s4 1.5 4 3.5"/><path d="M10 6.5c1.2 0 2 .8 2 2v1.5"/></svg>
       Shared with me
     </button>
@@ -334,7 +356,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <div class="sb-divider"></div>
     <div class="sb-section">Explore</div>
-    <button class="sb-item" onclick="setSection('templates',this)">
+    <button class="sb-item" onclick="setSection('templates')">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="12" height="12" rx="2"/><path d="M1 5h12M5 5v8"/></svg>
       Templates
     </button>
@@ -370,29 +392,34 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- DESIGN VIEW -->
     <div id="view-design">
+      <div class="file-resume" id="file-resume" hidden>
+        <div class="file-resume-details">
+          <div class="file-resume-title">Pick up where you left off</div>
+          <div class="file-name" id="file-resume-name"></div>
+        </div>
+        <a class="btn-new" id="file-resume-link">Continue editing</a>
+      </div>
       <div class="search-wrap">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4"/><path d="M10 10l2.5 2.5"/></svg>
-        <input type="text" placeholder="Search files…" id="search-input" oninput="handleSearch(this.value)">
+        <input type="search" placeholder="Search files…" aria-label="Search files in this section" id="search-input" oninput="renderFiles()">
       </div>
 
       <div class="toolbar">
-        <div class="filter-tabs">
-          <button class="filter-tab active" onclick="setFilter('all',this)">All files</button>
-          <button class="filter-tab" onclick="setFilter('recent',this)">Recent</button>
-          <button class="filter-tab" onclick="setFilter('mine',this)">Mine</button>
-        </div>
+        <span class="sec-title" id="section-label">Recent files</span>
+        <select id="file-section-select" class="file-section-select" aria-label="File section" onchange="setSection(this.value)">
+          <option value="recent">Recent files</option>
+          <option value="all">All files</option>
+          <option value="drafts">My files</option>
+          <option value="shared">Shared with me</option>
+        </select>
         <div class="view-toggle">
-          <button class="view-btn active" title="Grid" onclick="setView('grid',this)">
+          <button class="view-btn active" title="Grid" aria-label="Grid view" aria-pressed="true" data-view="grid" onclick="setView('grid')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg>
           </button>
-          <button class="view-btn" title="List" onclick="setView('list',this)">
+          <button class="view-btn" title="List" aria-label="List view" aria-pressed="false" data-view="list" onclick="setView('list')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3h8M4 7h8M4 11h8M1.5 3h.01M1.5 7h.01M1.5 11h.01"/></svg>
           </button>
         </div>
-      </div>
-
-      <div class="sec-header">
-        <span class="sec-title" id="section-label">Recent files</span>
       </div>
 
       <div id="files-loading" aria-busy="true" aria-label="Loading files"></div>
@@ -401,7 +428,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
       <div class="empty" id="files-empty" style="display:none">
         <div class="empty-icon">🎨</div>
-        <div class="empty-title" id="empty-title">No files yet</div>
+        <div class="empty-title" id="empty-title" role="status">No files yet</div>
         <div class="empty-sub" id="empty-sub">Create your first file to start designing.</div>
         <button class="btn-new" onclick="openNewFile()" style="margin-top:6px">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
@@ -589,7 +616,9 @@ function handleFetchError(e, fallback){
   if(typeof fallback === 'function') fallback(); else redirectError('500');
 }
 
-let USER=null, FILES=[], TEAM_FILES=[], CTX_ID=null, CTX_NAME='';
+let USER=null, FILES=[], CTX_ID=null, CTX_NAME='';
+let fileSection='recent';
+const FILE_SECTIONS={recent:'Recent files',all:'All files',drafts:'My files',shared:'Shared with me'};
 let FILES_READY=false;
 let FILES_FAIL=false;
 
@@ -644,6 +673,7 @@ async function init(){
     if (USER && USER.id) {
       try { localStorage.setItem('more_user_id', String(USER.id)); } catch (_) {}
     }
+    try { setView(localStorage.getItem('more_design_file_view')); } catch (_) {}
     applyHashTool();
     paintHubLoadings();
     await loadFiles();
@@ -694,10 +724,9 @@ async function loadFiles(){
     if(!r.ok) throw new Error();
     FILES=(await r.json()).files||[];
     FILES_READY=true;
-    document.getElementById('count-drafts').textContent=FILES.length||'0';
-    renderFiles(FILES);
+    renderFiles();
     const active=document.querySelector('.tool-tab.active');
-    const on=active&&(active.getAttribute('onclick')||'');
+    const on=active?.getAttribute('onclick')||'';
     if(on.indexOf('photolab')>=0) renderToolFiles('photolab');
     else if(on.indexOf('codebridge')>=0) renderToolFiles('codebridge');
     else if(on.indexOf('writer')>=0){ renderToolFiles('writer'); renderToolFiles('formbuilder'); }
@@ -731,99 +760,73 @@ function paintHubFails(msg, retry){
   if(filesGrid) filesGrid.style.display='none';
 }
 
-async function loadTeamFiles(){
-  showHubSkel(document.getElementById('files-loading'),4);
-  document.getElementById('files-grid').style.display='none';
-  document.getElementById('files-empty').style.display='none';
-  try{
-    // Fetch all teams the user belongs to
-    const tr=await fetch(`${API}/teams`,{headers:{Authorization:`Bearer ${TOKEN}`}});
-    if(!tr.ok) throw new Error('Could not load teams');
-    const teams=(await tr.json()).teams||[];
-    if(!teams.length){
-      showEmpty('No teams yet','You are not a member of any team. Create or join a team first.');
-      document.getElementById('files-empty').querySelector('button').style.display='none';
-      return;
-    }
-    // Fetch files for every team in parallel
-    const results=await Promise.all(teams.map(t=>
-      fetch(`${API}/teams/${t.id}/files`,{headers:{Authorization:`Bearer ${TOKEN}`}})
-        .then(r=>r.ok?r.json():{files:[]})
-        .then(d=>(d.files||[]).map(f=>({...f,_team:t.name,_team_id:t.id})))
-        .catch(()=>[])
-    ));
-    TEAM_FILES=results.flat();
-    // Exclude files the user already owns (they show under "My files")
-    const ownIds=new Set(FILES.map(f=>f.id));
-    const received=TEAM_FILES.filter(f=>!ownIds.has(f.id));
-    if(!received.length){
-      showEmpty('No received files','Files shared into your teams will appear here.');
-      document.getElementById('files-empty').querySelector('button').style.display='none';
-      return;
-    }
-    renderTeamFiles(received);
-  } catch(e){
-    const loadEl=document.getElementById('files-loading');
-    const msg=window.moreLoad?moreLoad.say((e&&e.message)||'Couldn’t load team files'):'Couldn’t load team files. Try again.';
-    if(loadEl&&window.moreLoad){
-      document.getElementById('files-grid').style.display='none';
-      document.getElementById('files-empty').style.display='none';
-      loadEl.style.display='block';
-      moreLoad.failInline(loadEl,{message:msg,retry:loadTeamFiles});
-    } else {
-      showEmpty('Couldn’t load team files',msg);
-      document.getElementById('files-empty').querySelector('button').style.display='none';
-    }
-  }
+function designFileHref(file){
+  const page=TOOL_PAGES[file.kind]||(file.kind==='flowmap'?'megstudio.html':'app.html');
+  return page+'#file='+encodeURIComponent(file.id);
 }
 
-function renderTeamFiles(files){
-  document.getElementById('files-loading').style.display='none';
-  const grid=document.getElementById('files-grid');
+function renderFiles(){
+  if(!FILES_READY) return;
+  const search=document.getElementById('search-input');
+  const query=search.value.trim().toLowerCase();
+  const designs=FILES.filter(file=>!TOOL_KINDS.includes(file.kind));
+  const mine=designs.filter(file=>file.owner_id===USER.id);
+  document.getElementById('count-drafts').textContent=mine.length;
+
+  const resume=document.getElementById('file-resume');
+  const latest=mine.reduce((best,file)=>!best||file.updated_at>best.updated_at?file:best,null);
+  resume.hidden=!latest||fileSection!=='recent'||!!query;
+  if(!resume.hidden){
+    document.getElementById('file-resume-name').textContent=latest.name;
+    document.getElementById('file-resume-link').href=designFileHref(latest);
+  }
+
+  const shared=fileSection==='shared';
+  const sectionFiles=shared?FILES.filter(file=>file.owner_id!==USER.id):fileSection==='drafts'?mine:designs;
+  const matches=sectionFiles.filter(file=>file.name.toLowerCase().includes(query))
+    .sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+  const files=fileSection==='recent'&&!query?matches.slice(0,12):matches;
   const empty=document.getElementById('files-empty');
-  if(!files.length){ grid.style.display='none'; empty.style.display='flex'; return; }
+  empty.querySelector('button').style.display=shared||query?'none':'';
+  if(!files.length){
+    if(query) showEmpty('No matching files','Try a different file name.');
+    else if(shared) showEmpty('No shared files','Files shared through your teams will appear here.');
+    else showEmpty();
+    return;
+  }
+
+  document.getElementById('files-loading').style.display='none';
   empty.style.display='none';
+  const grid=document.getElementById('files-grid');
   grid.style.display='grid';
-  // No "New file" card on the shared section
-  grid.innerHTML=files.map(f=>{
-    const ago=timeAgo(f.updated_at||f.created_at);
-    const thumb=f.thumbnail
-      ?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
-      :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
-    const teamBadge=f._team?`<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 6px;border-radius:4px;background:var(--accent-dim);color:var(--accent-text);font-weight:500;margin-top:2px;"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 13c0-2.2 1.8-4 4-4h4c2.2 0 4 1.8 4 4"/><circle cx="8" cy="5" r="3"/></svg>${esc(f._team)}</span>`:'';
-    return `<div class="file-card" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
-      <div class="file-thumb">${thumb}
-        <button class="file-menu-btn" onclick="event.stopPropagation();showCtx(event,'${f.id}','${esc(f.name)}')">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
-        </button>
-      </div>
-      <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${ago}</div>${teamBadge}</div>
+  grid.innerHTML=files.map(file=>{
+    const name=esc(file.name);
+    const thumb=file.thumbnail
+      ?`<img src="${esc(file.thumbnail)}" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
+      :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
+    return `<div class="file-card" data-file-id="${esc(file.id)}">
+      <a class="design-file-link" href="${designFileHref(file)}">
+        <div class="file-thumb">${thumb}</div>
+        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">Edited ${timeAgo(file.updated_at)}</div></div>
+      </a>
+      <button type="button" class="file-menu-btn" aria-label="File actions for ${name}">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
+      </button>
     </div>`;
   }).join('');
 }
 
-function renderFiles(files){
-    const designOnly=(files||FILES).filter(f=>!['megstudio','photolab','codebridge','writer','formbuilder'].includes(f.kind||'design'));
-  document.getElementById('files-loading').style.display='none';
-  const grid=document.getElementById('files-grid');
-  const empty=document.getElementById('files-empty');
-  if(!designOnly.length){ grid.style.display='none'; empty.style.display='flex'; return; }
-  empty.style.display='none';
-  grid.style.display='grid';
-  grid.innerHTML=`<div class="card-new" onclick="openNewFile()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New file</span></div>`
-    +designOnly.map(f=>{
-      const ago=timeAgo(f.updated_at);
-      const thumb=f.thumbnail?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`:`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
-      return `<div class="file-card" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
-        <div class="file-thumb">${thumb}
-          <button class="file-menu-btn" onclick="event.stopPropagation();showCtx(event,'${f.id}','${esc(f.name)}')">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
-          </button>
-        </div>
-        <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${ago}</div></div>
-      </div>`;
-    }).join('');
+function openDesignFileMenu(event){
+  const card=event.target.closest('[data-file-id]');
+  const file=card&&FILES.find(file=>String(file.id)===card.dataset.fileId);
+  if(file) showCtx(event,file.id,file.name);
 }
+
+const designGrid=document.getElementById('files-grid');
+designGrid.addEventListener('contextmenu',openDesignFileMenu);
+designGrid.addEventListener('click',event=>{
+  if(event.target.closest('.file-menu-btn')) openDesignFileMenu(event);
+});
 
 function showEmpty(title,sub){
   document.getElementById('files-loading').style.display='none';
@@ -854,36 +857,32 @@ function buildTemplates(){
 async function createFromTemplate(name){ await doCreate(name); }
 
 // ── SECTIONS ──
-function setSection(sec,el){
-  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
-  el.classList.add('active');
-  document.getElementById('tmpl-section').style.display='none';
-  document.getElementById('files-empty').querySelector('button').style.display='';
-  if(sec==='recent'){ document.getElementById('section-label').textContent='Recent files'; renderFiles(FILES.slice(0,12)); }
-  else if(sec==='drafts'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
-  else if(sec==='shared'){ document.getElementById('section-label').textContent='Shared with me'; loadTeamFiles(); }
-  else if(sec==='teams'){ window.location.href='team.html'; return; }
-  else if(sec==='templates'){
+function setSection(section){
+  if(section==='templates'){
     window.location.href='templates.html';
     return;
   }
+  fileSection=section;
+  document.querySelectorAll('[data-file-section]').forEach(item=>{
+    const active=item.dataset.fileSection===section;
+    item.classList.toggle('active',active);
+    if(active) item.setAttribute('aria-current','true');
+    else item.removeAttribute('aria-current');
+  });
+  document.getElementById('section-label').textContent=FILE_SECTIONS[section];
+  document.getElementById('file-section-select').value=section;
+  renderFiles();
 }
 
-// ── FILTER / SEARCH / VIEW ──
-function setFilter(f,el){
-  document.querySelectorAll('.filter-tab').forEach(t=>t.classList.remove('active')); el.classList.add('active');
-  if(f==='all'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
-  else if(f==='recent'){ document.getElementById('section-label').textContent='Recent'; renderFiles(FILES.slice(0,6)); }
-  else{ document.getElementById('section-label').textContent='My files'; renderFiles(FILES); }
-}
-function handleSearch(q){
-  if(!q.trim()){ renderFiles(FILES); return; }
-  renderFiles(FILES.filter(f=>f.name.toLowerCase().includes(q.toLowerCase())));
-}
-function setView(v,el){
-  document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active')); el.classList.add('active');
-  const g=document.getElementById('files-grid');
-  g.style.gridTemplateColumns=v==='list'?'1fr':'';
+function setView(view){
+  const selected=view==='list'?'list':'grid';
+  document.querySelectorAll('.view-btn[data-view]').forEach(button=>{
+    const active=button.dataset.view===selected;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+  designGrid.classList.toggle('is-list',selected==='list');
+  try { localStorage.setItem('more_design_file_view',selected); } catch (_) {}
 }
 
 // ── TOOL TABS ──
@@ -895,6 +894,9 @@ function showHubSkel(el, count){
 }
 
 function paintHubLoadings(){
+  document.getElementById('file-resume').hidden=true;
+  document.getElementById('files-grid').style.display='none';
+  document.getElementById('files-empty').style.display='none';
   showHubSkel(document.getElementById('files-loading'),4);
   ['photolab','writer','formbuilder','codebridge'].forEach(function(k){
     const empty=document.getElementById(k+'-empty');
@@ -1361,7 +1363,9 @@ function showCtx(e,id,name){
   e.preventDefault(); e.stopPropagation();
   CTX_ID=id; CTX_NAME=name;
   const m=document.getElementById('ctx'); m.classList.add('open');
-  let x=e.clientX, y=e.clientY;
+  const anchor=e.target.closest('.file-menu-btn');
+  const bounds=anchor&&anchor.getBoundingClientRect();
+  let x=bounds?bounds.left:e.clientX, y=bounds?bounds.bottom:e.clientY;
   if(x+170>window.innerWidth) x=window.innerWidth-180;
   if(y+160>window.innerHeight) y=window.innerHeight-170;
   m.style.left=x+'px'; m.style.top=y+'px';
@@ -1398,10 +1402,12 @@ async function ctxDuplicate(){
 }
 async function ctxDelete(){
   if(!CTX_ID) return;
+  const id=CTX_ID;
   if(!await MoreDialog.confirm(`Move "${CTX_NAME}" to trash? You can restore it within 30 days.`)) return;
   try{
-    await fetch(`${API}/files/${CTX_ID}`,{method:'DELETE',headers:{Authorization:`Bearer ${TOKEN}`}});
-    FILES=FILES.filter(f=>f.id!==CTX_ID); renderFiles(FILES); toast('Moved to trash');
+    const response=await fetch(`${API}/files/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${TOKEN}`}});
+    if(!response.ok) throw new Error('Delete failed');
+    FILES=FILES.filter(f=>f.id!==id); renderFiles(); toast('Moved to trash');
   } catch{ toast('Failed to delete'); }
 }
 
