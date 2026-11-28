@@ -128,6 +128,45 @@
     return opts.selectedId === b.id;
   }
 
+  function canFitText(block) {
+    return global.StudioTypography?.isTextBlock(block) && !block.textOnPath && !block.textVertical &&
+      !(block.columnCount > 1) && !block.textWrap && !block.menuTable && !block.articleStats &&
+      !block.threadId && !block.threadNext && block.type !== 'sidebar';
+  }
+
+  function measureTextFrame(block, doc, page) {
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;contain:layout';
+    host.innerHTML = renderBlockHtml({ ...block }, { doc, page, preview: true });
+    const frame = host.firstElementChild;
+    if (!frame) return null;
+    Object.assign(frame.style, { transform: 'none', left: '0px', top: '0px' });
+    document.body.appendChild(host);
+    try {
+      if (!canFitText(block)) {
+        return { height: frame.scrollHeight, horizontal: frame.scrollWidth > frame.clientWidth + 1 };
+      }
+      frame.style.height = 'auto';
+      const height = Math.max(1, Math.ceil(frame.getBoundingClientRect().height), frame.scrollHeight);
+      const flow = frame.querySelector('.text-flow');
+      return { height, horizontal: (flow || frame).scrollWidth > (flow || frame).clientWidth + 1 };
+    } finally {
+      host.remove();
+    }
+  }
+
+  function showTextClipped(node, clipped) {
+    if (!node) return;
+    let warning = node.querySelector(':scope > .studio-overflow-warning');
+    if (!clipped) { warning?.remove(); return; }
+    if (warning) return;
+    warning = document.createElement('span');
+    warning.className = 'studio-overflow-warning';
+    warning.textContent = 'Text clipped';
+    warning.setAttribute('role', 'status');
+    node.appendChild(warning);
+  }
+
   /** Render block html. */
   function renderBlockHtml(b, opts) {
     opts = opts || {};
@@ -202,7 +241,7 @@
     let handles = '';
     const canEdit = isSelected(b, opts) && !b.locked && !b.fromMaster && !opts.preview && !opts.proofMode && !opts.pageEditLocked;
     if (isSelected(b,opts) && !opts.preview) handles = selectionHandlesHtml(b,null,canEdit);
-    return '<div class="block ' + blockClasses(b, doc) + sel + locked + proof + '" data-id="' + b.id + '" style="' + styleAttr(blockStyle(b, { doc: doc, pageBlocks: pageBlocks })) + '">' +
+    return '<div class="block ' + blockClasses(b, doc) + (canFitText(b) ? ' text-fit-frame' : '') + sel + locked + proof + '" data-id="' + b.id + '" style="' + styleAttr(blockStyle(b, { doc: doc, pageBlocks: pageBlocks })) + '">' +
       inner + handles + '</div>';
   }
 
@@ -1035,7 +1074,7 @@
       removeCopyCancelHandlers();
       removeTransformListeners();
       if(finishedDrag?.duplicateTransaction && config.onDuplicateDragFinish && !config.onDuplicateDragFinish(finishedDrag.duplicateTransaction))finishedDrag.moved=false;
-      if (finishedDrag && finishedDrag.moved && finishedDrag.mode !== 'shape-drag' && finishedDrag.mode !== 'shape-path' && finishedDrag.mode !== 'selection-transform' && config.onHistoryPush) {
+      if (finishedDrag && finishedDrag.moved && finishedDrag.mode !== 'shape-drag' && finishedDrag.mode !== 'shape-path' && finishedDrag.mode !== 'selection-transform' && !config.historyOnDragEnd && config.onHistoryPush) {
         if (global.StudioLayers) {
           const pages = config.getPages ? config.getPages() : [getPage()];
           pages.filter(Boolean).forEach(StudioLayers.syncGroupBounds);
@@ -1226,6 +1265,7 @@
       old.replaceWith(next); nodeById.set(blk.id, next);
       next.addEventListener('mousedown', onBlockMouseDown);
       next.addEventListener('dblclick', onBlockDblClick);
+      return next;
     }
     function readInlineText(editor) {
       const plain = value => value.replace(/\u00a0/g, ' ');
@@ -1277,6 +1317,8 @@
       overlay.style.outline = 'none';
       overlay.style.cursor = 'text';
       if (rich) overlay.style.textTransform = 'none';
+      const fitting = config.inlineFormatting && canFitText(b);
+      if (fitting) overlay.classList.add('text-fit-editor');
       overlay.style.zIndex = '9999';
       if (b.type === 'shape') {
         overlay.style.display = 'flex';
@@ -1295,7 +1337,36 @@
       sel.removeAllRanges();
       sel.addRange(range);
 
-      let toolbar, savedRange;
+      let toolbar, savedRange, fitFrame = 0;
+      function queueFit() {
+        if (!fitting || fitFrame) return;
+        fitFrame = requestAnimationFrame(() => {
+          fitFrame = 0;
+          if (finished) return;
+          const { text, runs } = readInlineText(overlay);
+          const draft = { ...b, text, inlineText: { source: text, runs } };
+          const metrics = measureTextFrame(draft, config.getDoc(), getPage());
+          if (!metrics) return;
+          const height = b.textHeightMode === 'auto' ? metrics.height : b.height;
+          overlay.style.height = height + 'px';
+          let warning = stageEl.querySelector('.studio-inline-fit-warning');
+          if (!metrics.horizontal && metrics.height <= height) { warning?.remove(); return; }
+          if (!warning) {
+            warning = document.createElement('span');
+            warning.className = 'studio-inline-fit-warning';
+            warning.setAttribute('role', 'status');
+            stageEl.appendChild(warning);
+          }
+          warning.textContent = 'Text clipped';
+          warning.style.left = b.x + 'px';
+          warning.style.top = b.y + height + 'px';
+        });
+      }
+      if (fitting) {
+        overlay.addEventListener('input', event => { if (!event.isComposing) queueFit(); });
+        overlay.addEventListener('compositionend', queueFit);
+        queueFit();
+      }
       function rememberSelection() {
         if (!sel.rangeCount) return;
         const selected = sel.getRangeAt(0);
@@ -1312,6 +1383,7 @@
         document.execCommand('styleWithCSS', false, true);
         document.execCommand(command, false, value);
         rememberSelection();
+        queueFit();
       }
 
       if (rich) {
@@ -1339,6 +1411,8 @@
       function finish(save) {
         if (finished) return;
         finished = true; finishInline = null;
+        cancelAnimationFrame(fitFrame);
+        stageEl.querySelector('.studio-inline-fit-warning')?.remove();
         const result = rich ? readInlineText(overlay) : { text: overlay.innerText };
         document.removeEventListener('selectionchange', rememberSelection);
         toolbar?.remove();
@@ -1416,6 +1490,9 @@
     snap: snap,
     blockStyle: blockStyle,
     renderBlockHtml: renderBlockHtml,
+    canFitText,
+    measureTextFrame,
+    showTextClipped,
     renderPageInner: renderPageInner,
     renderStageHtml: renderStageHtml,
     attachStage: attachStage,

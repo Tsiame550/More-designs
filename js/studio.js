@@ -28,11 +28,21 @@
   // Keep keystrokes local to one layer; snapshot and save only after a pause.
   let textEdit = null, textEditTimer = null, textPaintFrame = null, textSettleTimer = null;
   const textPaints = new Map();
+  function measureAndFit(block, fit = block.textHeightMode === 'auto') {
+    if (!StudioEditor.canFitText(block)) return null;
+    const metrics = StudioEditor.measureTextFrame(block, doc, currentPage());
+    if (fit && metrics) block.height = metrics.height;
+    return metrics;
+  }
   /** Paint text changes. */
   function paintTextChanges() {
     if (textPaintFrame) { cancelAnimationFrame(textPaintFrame); textPaintFrame = null; }
     for (const item of textPaints.values()) {
-      if (item.doc === doc && item.page === currentPage() && binding) binding.updateTextBlock(item.block);
+      if (item.doc === doc && item.page === currentPage() && binding) {
+        const metrics = measureAndFit(item.block);
+        const node = binding.updateTextBlock(item.block);
+        if (metrics) StudioEditor.showTextClipped(node, metrics.horizontal || metrics.height > item.block.height);
+      }
     }
     textPaints.clear();
   }
@@ -51,6 +61,7 @@
     if (!textEdit) return;
     const edit = textEdit; textEdit = null;
     if (edit.doc !== doc || !edit.page.blocks.includes(edit.block)) return;
+    if (edit.block.textHeightMode === 'auto' && edit.block.parentId) StudioLayers.syncGroupBounds(edit.page);
     pushHistory(); scheduleSave(); settleTextChanges();
   }
   /** Compute preview text. */
@@ -211,7 +222,7 @@
   function bindCanvas() {
     if (binding) binding.destroy();
     binding = StudioEditor.attachStage({
-      multiTransform: true, spacingGuides: true, inlineFormatting: true, stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
+      multiTransform: true, spacingGuides: true, inlineFormatting: true, historyOnDragEnd: true, stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
       getSelectedIds: /** Read selected ids. Returns selected. */ () => selected, getSelectedId: /** Read selected id. Returns from selected. */ () => selected[0], getZoom: /** Read zoom. Returns zoom. */ () => zoom, getSnapEnabled: /** Read snap enabled. */ () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: /** Read grid size. */ () => 1,
       isPageEditLocked: /** Check whether page edit locked. */ () => false, getTool: /** Read tool. */ () => 'select',
       onSelect: /** Handle select. */ (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
@@ -219,7 +230,15 @@
       onDuplicateDragCancel: transaction => finishDuplicateMove(transaction,true),
       onDuplicateDragFinish: transaction => finishDuplicateMove(transaction,false),
       onHistoryPush: pushHistory,
-      onDragEnd: gesture => commit(gesture.mode === 'selection-transform' ? gesture.originals.map(item => item.block.id) : selected),
+      onDragEnd: gesture => {
+        const ids = gesture.mode === 'selection-transform' ? gesture.originals.map(item => item.block.id) : selected;
+        if (gesture.mode === 'resize' || gesture.mode === 'selection-transform') {
+          for (const block of StudioLayers.descendants(currentPage(), ids)) {
+            if (block.textHeightMode === 'auto' && !StudioLayers.layerState(currentPage(), block).locked) measureAndFit(block);
+          }
+        }
+        commit(ids);
+      },
       onSave:save,
       onTextCommit:/** Handle text commit. */ (block,text,runs)=>{previewText(block,text,runs);flushTextEdit();},
       onBlockChange: /** Handle block change. */ (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
@@ -313,6 +332,7 @@
     $('props').innerHTML =
       (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
       (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + '<details class="property-section"><summary>Typography</summary>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) + '</details>' : '') +
+      (StudioEditor.canFitText(block) ? '<div class="studio-text-fit-controls"><label class="field">Text box height<select id="prop-text-height-mode"><option value="fixed">Fixed height</option><option value="auto">Auto height</option></select></label><button type="button" id="prop-fit-text-height">Fit height</button></div>' : '') +
       (block.type === 'image' ? '<button id="prop-img-selection" class="primary photo-action">' + icons.image + ' Edit image on canvas</button><p class="property-status">Brush or select an area directly on your design.</p><button id="prop-img-photolab" class="photo-action">Open full PhotoLab editor</button>' : '') +
       (isShape ? '<div class="field-row">' + field('Outline width', 'strokeWidth', block.strokeWidth || 0) + field('Outline color', 'stroke', /^#[\da-f]{6}$/i.test(block.stroke) ? block.stroke : '#20211e', 'color') + '</div>' + (block.shapeKind === 'rect' || block.type === 'divider' ? field('Corner radius', 'borderRadius', block.borderRadius || 0) : '') : '') +
       '<details class="property-section"><summary>Appearance</summary>' + rangeField('Opacity', 'opacity', Math.round((block.opacity == null ? 1 : block.opacity) * 100), 0, 100) +
@@ -329,6 +349,22 @@
       text.addEventListener('change',/** Handle change for text; run previewText and flushTextEdit. */ ()=>{previewText(block,text.value);flushTextEdit();});
       text.addEventListener('blur',/** Handle blur for text; run previewText and flushTextEdit. */ ()=>{previewText(block,text.value);flushTextEdit();settleTextChanges();});
       text.addEventListener('keydown',/** Handle keydown for text; run event.key.toLowerCase and event.preventDefault. */ event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save();}});
+    }
+    const heightMode = $('prop-text-height-mode');
+    if (heightMode) {
+      const fitHeight = $('prop-fit-text-height');
+      heightMode.value = block.textHeightMode === 'auto' ? 'auto' : 'fixed';
+      heightMode.disabled = state.locked;
+      fitHeight.disabled = state.locked || heightMode.value === 'auto';
+      $('props').querySelector('[data-prop="height"]').disabled = state.locked || heightMode.value === 'auto';
+      heightMode.onchange = () => patch({ textHeightMode: heightMode.value });
+      fitHeight.onclick = () => {
+        const previous = block.height;
+        const metrics = measureAndFit(block, true);
+        if (metrics && block.height !== previous) commit();
+        if (metrics?.horizontal) status('Widen the text box to fit the full line.');
+        $('prop-fit-text-height')?.focus();
+      };
     }
     $('props').querySelectorAll('[data-prop]').forEach(/** Apply input.addEventListener to this entry. */ input => input.addEventListener('change', /** Handle change for input; run includes and Number. */ () => {
       const key = input.dataset.prop;
@@ -382,7 +418,7 @@
     if ((properties.width != null && properties.width < 1) || (properties.height != null && properties.height < 1)) return;
     const styleKeys = ['fontFamily','fontSize','fontWeight','fontStyle','color','fill','opacity','lineHeight','letterSpacing'];
     const targets = Object.keys(properties).every(/** Check membership in style keys. */ key => styleKeys.includes(key)) ? currentPage().blocks.filter(/** Check membership in selected and exclude studio layers.layer state.locked and compute text block or match item.type to block.type. */ item => selected.includes(item.id) && !StudioLayers.layerState(currentPage(), item).locked && (textBlock(block) ? textBlock(item) : item.type === block.type)) : [block];
-    targets.forEach(/** Apply StudioLayers.transformGroup and currentPage to this entry. */ item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); }); commit();
+    targets.forEach(/** Apply StudioLayers.transformGroup and currentPage to this entry. */ item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); if (item.textHeightMode === 'auto') measureAndFit(item); }); commit();
   }
   /** Compute preview markup. */
   function previewMarkup(page, document, width, height) {

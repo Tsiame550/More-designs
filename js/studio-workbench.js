@@ -171,15 +171,13 @@
     /** Measure text. Returns found. */
     function measureText(document, allPages) {
       const found = [], pages = allPages ? document.pages : [app.page()].filter(Boolean);
-      const host = global.document.createElement('div'); host.style.cssText = 'position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;contain:layout';
-      global.document.body.appendChild(host);
-      pages.forEach(/** Visit each entry while preparing measure text. */ page => page.blocks.filter(/** Check membership in f.text types and exclude studio layers.layer state.hidden. */ b => F.textTypes.has(b.type) && !StudioLayers.layerState(page, b).hidden).forEach(/** Update host.innerHTML, node.style.transform, node.style.left from page.blocks.filter. */ b => {
-        host.innerHTML = StudioEditor.renderBlockHtml(b, { doc: document, page });
-        const node = host.firstElementChild; if (!node) return;
-        node.style.transform = 'none'; node.style.left = node.style.top = '0px';
-        if (node.scrollHeight > b.height + 2 || node.scrollWidth > b.width + 2) found.push({ page: page.id, block: b.id, code: 'text-overflow', message: (b.layerName || String(b.text).slice(0, 30)) + ': text does not fit its frame.' });
+      pages.forEach(page => page.blocks.filter(b => F.textTypes.has(b.type) && !StudioLayers.layerState(page, b).hidden).forEach(b => {
+        const metrics = StudioEditor.measureTextFrame(b, document, page);
+        if (metrics && (metrics.horizontal || metrics.height > b.height + 1)) {
+          found.push({ page: page.id, block: b.id, code: 'text-overflow', message: (b.layerName || String(b.text).slice(0, 30)) + ': text does not fit its frame.' });
+        }
       }));
-      host.remove(); return found;
+      return found;
     }
     /** Schedule checks. */
     function scheduleChecks() {
@@ -189,11 +187,8 @@
         issues = F.productionChecks(doc()).concat(measureText(doc(), false));
         $('studio-checks').textContent = issues.length ? issues.length + (issues.length === 1 ? ' check' : ' checks') : 'Checks';
         $('studio-checks').classList.toggle('has-issues', !!issues.length);
-        document.querySelectorAll('#page-stage .studio-overflow-warning').forEach(/** Apply node.remove to this entry. */ node => node.remove());
-        issues.filter(/** Check issue.code against text-overflow and match issue.page to app.page.id. */ issue => issue.code === 'text-overflow' && issue.page === app.page().id).forEach(/** Update badge.className, badge.textContent, badge.title from issues.filter. */ issue => {
-          const node = [...document.querySelectorAll('#page-stage .block')].find(/** Match node.dataset.id to issue.block. */ node => node.dataset.id === issue.block);
-          if (node) { const badge = document.createElement('button'); badge.className = 'studio-overflow-warning'; badge.textContent = 'Text overflow'; badge.title = 'Increase the frame size or reduce the font size'; badge.onclick = /** Compute badge.onclick. */ event => { event.stopPropagation(); app.select([issue.block]); app.render(); }; node.appendChild(badge); }
-        });
+        const clipped = new Set(issues.filter(issue => issue.code === 'text-overflow' && issue.page === app.page()?.id).map(issue => issue.block));
+        for (const node of document.querySelectorAll('#page-stage .block')) StudioEditor.showTextClipped(node, clipped.has(node.dataset.id));
       });},250);
     }
     /** Compute all checks. Returns checks. */

@@ -206,3 +206,19 @@
   white-space: nowrap;
 }
 .studio-inline-format label { display: flex; align-items: center; gap: 4px; }
+
+.block.text-fit-frame { border-width: 0; }
+.text-fit-frame:not(.type-halo) > .text-flow { max-height: 100%; overflow: hidden; }
+.inline-editor.text-fit-editor { padding: 0; border-width: 0 !important; box-shadow: 0 0 0 2px var(--accent); word-break: normal; }
+.studio-inline-fit-warning {
+  position: absolute;
+  z-index: 10000;
+  padding: 3px 5px;
+  background: #fff2d7;
+  color: #762e02;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.studio-text-fit-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin: 0 0 14px; }
+.studio-text-fit-controls .field { flex: 1; margin: 0; }
+.studio-overflow-warning { pointer-events: none; }
