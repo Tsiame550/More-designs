@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const frames=require('../js/frame-edit'),actions=require('../js/layer-actions');
+const geometry=root=>actions.describe({elements:{[root.id]:root},order:[root.id]});
+const root={id:'root',type:'component',_isMain:true,x:100,y:100,width:200,height:100,rotation:90,children:[{id:'text',type:'text',x:20,y:20,width:60,height:20,text:'Editable'}]};
+assert.equal(frames.pick(root,geometry(root),{x:220,y:100}).node.id,'text','Rotated children use their painted coordinates');
+const linked={...root,mainId:'master'};assert.equal(frames.pick(linked,geometry(linked),{x:220,y:100}),null,'Linked instances are protected');
+const stack={id:'stack',type:'frame',x:0,y:0,width:200,height:200,autoLayout:{enabled:true,direction:'column',gap:12},children:[{id:'first',type:'text',x:0,y:0,width:200,height:40},{id:'hidden',type:'text',x:0,y:0,width:200,height:90,visible:false},{id:'second',type:'text',x:0,y:0,width:200,height:40}]};
+const before=JSON.stringify(stack),view=frames.layoutTree(stack);
+assert.equal(view.children[2].y,52);assert.equal(JSON.stringify(stack),before,'Hit layout is disposable');
+assert.equal(frames.pick(view,geometry(view),{x:20,y:60}).node.id,'second','Hidden content leaves no hit target');
+const clipped={id:'clip',type:'frame',x:0,y:0,width:100,height:100,clipContent:true,children:[{id:'outside',type:'text',x:120,y:10,width:40,height:20}]};
+assert.equal(frames.pick(clipped,geometry(clipped),{x:130,y:20}),null,'Clipped descendants cannot be clicked outside the frame');
+const layers={id:'layers',type:'frame',x:0,y:0,width:100,height:100,children:[{id:'bottom',type:'text',x:0,y:0,width:100,height:100},{id:'top',type:'rect',x:10,y:10,width:80,height:80}]};
+assert.equal(frames.pick(layers,geometry(layers),{x:30,y:30}).node.id,'top','Paint order wins');
+layers.children[1].locked=true;assert.equal(frames.pick(layers,geometry(layers),{x:30,y:30}).node.id,'bottom','Locked children cannot be edited through direct selection');
+console.log('Frame picking: rotated main components, linked/locked protection, paint order, hidden content, clipping and disposable auto-layout geometry passed');

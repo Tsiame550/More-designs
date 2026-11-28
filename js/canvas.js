@@ -2543,6 +2543,9 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   /** Select element. */
   function selectElement(id) {
     _initModules();
+    if(_directComponentRoot&&State.getActiveFrameEdit?.()?.rootId===_directComponentRoot&&!State.getElement(id)?._groupChild){
+      State.exitGroupEdit();_directComponentRoot=null;_lastDirectPick=null;renderAll();
+    }
     State.selectElement(id);
     _syncSelectionHighlight();
   }
@@ -2588,6 +2591,49 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   let marqueeEl   = null;
   let marqueeStart = { x: 0, y: 0 };
 
+  let _lastDirectPick=null,_directComponentRoot=null;
+  function _pickComponentContent(e,raw){
+    if(!raw||e.button!==0||e.altKey||e.shiftKey||e.ctrlKey||e.metaKey||raw.locked||raw.mainId||!globalThis.FrameEdit?.pick)return null;
+    const session=State.getActiveFrameEdit?.();
+    const owner=State.getElement(raw._groupId||raw.id);
+    if(!raw.children?.length)return null;
+    let view=FrameEdit.layoutTree(_layoutEl(raw)),geometry;
+    try{geometry=LayerActions.describe({elements:{[view.id]:view},order:[view.id]});}catch(_){return null;}
+    const rect=surface.getBoundingClientRect(),scale=currentZoom/100;
+    let hit=FrameEdit.pick(view,geometry,{x:(e.clientX-rect.left)/scale,y:(e.clientY-rect.top)/scale});
+    if(!hit||!hit.path.length)return null;
+    if(!owner?.interactive&&![...hit.path,hit.node].some(n=>n.interactive))return null;
+    // A header click reveals its state and still selects the label for editing.
+    const trigger=[...hit.path,hit.node].find(n=>n.componentPart?.role==='trigger');
+    if(raw.interactive&&trigger&&raw.interactive.initial!==trigger.componentPart.index){
+      const leafId=hit.node.id;
+      InteractiveComponents.setState(raw.id,trigger.componentPart.index);
+      raw=State.getElement(raw.id);if(!raw)return null;
+      view=FrameEdit.layoutTree(_layoutEl(raw));const found=FrameEdit.find(view,leafId);
+      if(found&&found.node.visible!==false)hit=found;
+      else {const heading=FrameEdit.find(view,trigger.id);if(!heading)return null;const text=heading.node.children?.find(n=>n.type==='text'&&!n.componentPart);hit=text?{node:text,path:[...heading.path,heading.node]}:heading;}
+    }
+    if(session&&!raw._groupChild&&session.rootId!==raw.id)State.exitGroupEdit();
+    if(!State.enterFrameEdit(raw.id))return null;
+    const parent=hit.path.at(-1);
+    if(parent.id!==view.id&&!State.enterFrameEdit(parent.id))return null;
+    const proxy=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===hit.node.id);
+    if(!proxy)return null;
+    _directComponentRoot=State.getActiveFrameEdit()?.rootId;
+    renderAll();_renderElementNow(proxy);selectElement(proxy.id);
+    return _elDomMap.get(proxy.id);
+  }
+  function _directTextDoubleClick(e,dom){
+    const el=State.getElement(dom.dataset.elementId),key=el?._origChildId;
+    if(!key)return false;
+    const previous=_lastDirectPick;
+    _lastDirectPick={key,time:e.timeStamp,x:e.clientX,y:e.clientY};
+    if(previous?.key===key&&e.timeStamp-previous.time<500&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<5&&el.type==='text'){
+      _lastDirectPick=null;e.preventDefault();startInlineEdit(dom,_layoutEl(el));return true;
+    }
+    return false;
+  }
+
   // ── Bind events to an element DOM node ───────
   /** Bind element events. */
   function bindElementEvents(dom) {
@@ -2605,6 +2651,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
       if (State.get('tool') !== 'select') return;
       e.stopPropagation();
+      if(_editingElementId===this.dataset.elementId&&e.target.isContentEditable)return;
+      if(_editingElementId&&_editingElementId!==this.dataset.elementId)document.activeElement.blur();
 
       if (e.shiftKey) {
         State.toggleSelectElement(this.dataset.elementId);
@@ -2612,6 +2660,11 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
         return;
       }
 
+      const clicked=State.getElement(this.dataset.elementId);
+      if(e.altKey&&State.getActiveFrameEdit?.()?.rootId===_directComponentRoot&&_directComponentRoot){const rootId=clicked._groupId||clicked.id;_lastDirectPick=null;_directComponentRoot=null;State.exitGroupEdit();renderAll();selectElement(rootId);startDrag(e,_elDomMap.get(rootId));return;}
+      const direct=_pickComponentContent(e,clicked);
+      if(direct){if(!_directTextDoubleClick(e,direct))startDrag(e,direct);return;}
+      if(!e.altKey&&_directTextDoubleClick(e,this))return;
       if (!State.getSelectedIds().includes(this.dataset.elementId)) selectElement(this.dataset.elementId);
       const elCheck = State.getElement(this.dataset.elementId);
       if (elCheck && elCheck.locked) return; // locked — no drag
@@ -2628,7 +2681,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     dom.addEventListener('dblclick', /** Handle dblclick for dom; run State.getElement and e.stopPropagation. */ function (e) {
       const el = State.getElement(this.dataset.elementId);
       if (!el) return;
-      if (el.locked) return;
+      if (el.locked || _editingElementId===el.id) return;
       if((['frame','component'].includes(el.type) || el.type==='group' && (State.getActiveFrameEdit?.() || State.get('activeBreakpointId')!=='desktop')) && el.children?.length){e.stopPropagation();editFrameContents(el.id);return;}
       if (el.type === 'group') {
         e.stopPropagation();

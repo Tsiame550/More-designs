@@ -835,7 +835,7 @@ const State = (/** Initialize the state module in its private scope. */ function
         this.exitGroupEdit();
       } else if(_state._activeGroupId)this.exitGroupEdit();
       const base=_state.elements[rootId];if(!base || !globalThis.FrameEdit || !globalThis.LayerActions)return false;
-      const resolved=globalThis.CanvasFeatures?.resolveElement(base) || base;
+      const resolved=globalThis.FrameEdit.layoutTree(globalThis.CanvasFeatures?.resolveElement(base) || base);
       let geometry;
       try {geometry=globalThis.LayerActions.describe({elements:{[rootId]:resolved},order:[rootId]});}
       catch (_) {return false;}

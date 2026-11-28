@@ -34,7 +34,9 @@
       Object.values(node.responsive||{}).forEach(variant=>(variant.children||[]).forEach(update));
     }
     update(next);
-    State.updateElement(owner,{interactive:next.interactive,children:next.children,height:next.height,responsive:next.responsive});
+    // A component state changes the whole graph and its device snapshots together.
+    // Property routing would otherwise replace the prepared snapshots with the old active-device values.
+    State.pushHistory();State.set('elements',{...State.peekElements(),[owner]:next});State.markDirty();
     Canvas.renderAll();
     if(session&&target!==owner){
       State.enterFrameEdit(owner);
@@ -66,7 +68,7 @@
     scoped(el,n=>{if(n.componentPart?.role==='trigger'){let title=n.label;walk(n,c=>{if(c.type==='text'&&!c.componentPart)title=c.text||title;});select.add(new Option(title,String(n.componentPart.index)));}});
     select.value=String(el.interactive.initial??0);select.onchange=()=>setState(el.id,Number(select.value));label.appendChild(select);body.appendChild(label);
     const edit=document.createElement('button');edit.textContent='Edit content';edit.id='component-edit-content';edit.disabled=!!el.locked||el.interactive.initial<0;edit.style.cssText='margin:4px 12px;padding:8px 12px';edit.onclick=()=>editContent(el.id);body.appendChild(edit);
-    const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='Choose a state, then click Edit content or double-click its frame. This is also the starting state in Preview and HTML export.';body.appendChild(hint);
+    const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='Click visible text or shapes to select and edit them. Double-click text to type. Click a tab label or question to reveal its content. Alt-click selects the whole component. Editing state sets the starting view in Preview and HTML export.';body.appendChild(hint);
   }
   function attributes(node){
     let result='';

@@ -68,7 +68,7 @@ window.ComponentPresets = (() => {
     const root=native(name);Object.assign(root,position());for(const bp of ['tablet','mobile'])Object.assign(root.responsive[bp],{x:root.x,y:root.y});
     State.pushHistory();let added;
     State.runWithoutHistory(()=>{added=State.addElement(root);State.updateElementSilent(added.id,{...root,id:added.id});grow(root.y+root.height+24);});
-    Canvas.renderAll();Canvas.selectElement(added.id);Canvas.zoomToSelection();UI.showToast(name==='Table'?'Table added — edit rows in Properties or double-click a cell':name+' added — double-click to edit its layers');
+    Canvas.renderAll();Canvas.selectElement(added.id);Canvas.zoomToSelection();UI.showToast(root.interactive?'Click content to edit · Alt-click selects the whole component':name==='Table'?'Table added — edit rows in Properties or double-click a cell':name+' added — double-click to edit its layers');
     return added.id;
   }
   function contactForm() {

@@ -11,7 +11,7 @@ module.exports=async(page,errors)=>{
     },{name,bp});
     const root=page.locator('.canvas-element[data-element-id="'+fixture.id+'"]');
     if(name==='Accordion')await page.locator('#component-editing-state').selectOption('-1');
-    await root.dblclick();
+    await root.dblclick({modifiers:['Alt']});
     assert.equal(await page.evaluate(()=>State.getActiveFrameEdit()?.rootId),fixture.id,'Real double-click opens a main '+name+' on '+bp);
     await page.keyboard.press('Escape');
     await page.locator('#component-editing-state').selectOption('0');

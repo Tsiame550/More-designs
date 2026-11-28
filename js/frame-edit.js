@@ -1,9 +1,9 @@
 /* Disposable selection proxies for native frame contents. No live State writes. */
 (function(root,factory){
-  const api=factory();
+  const api=factory(typeof module==='object'&&module.exports?require('./layer-layout'):root.LayerLayout);
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.FrameEdit=api;
-})(globalThis,function(){
+})(globalThis,function(layout){
   'use strict';
   const copy=value=>JSON.parse(JSON.stringify(value));
   const deviceKeys=new Set(['x','y','width','height','fontSize','fill','textColor','visible','opacity','text','fontWeight','textWrap','rotation']);
@@ -20,6 +20,25 @@
       const found=findOnDevice(child,id,bp,[...path,node]);if(found)return found;
     }
     return null;
+  }
+  function layoutTree(node){
+    if(!node||typeof node!=='object')return node;
+    const output={...node};
+    if(node.children)output.children=node.children.map(layoutTree);
+    const engine=layout||globalThis.LayerLayout;
+    if(node.autoLayout?.enabled&&engine)output.children=engine.layoutChildren(output);
+    return output;
+  }
+  // Pick painted descendants in stacking order, using the same world geometry as frame editing.
+  function pick(node,geometry,point,path=[]) {
+    if(!node||node.visible===false||node.opacity===0||node.locked||node.mainId)return null;
+    const box=geometry.get(node.id);if(!box)return null;
+    const angle=-box.worldRotation*Math.PI/180,dx=point.x-box.bounds.x-box.bounds.width/2,dy=point.y-box.bounds.y-box.bounds.height/2;
+    const inside=Math.abs(Math.cos(angle)*dx-Math.sin(angle)*dy)<=node.width/2&&Math.abs(Math.sin(angle)*dx+Math.cos(angle)*dy)<=node.height/2;
+    if(!inside&&node.clipContent)return null;
+    const next=[...path,node];
+    for(const child of [...(node.children||[])].reverse()){const hit=pick(child,geometry,point,next);if(hit)return hit;}
+    return inside?{node,path}:null;
   }
   function mark(node,id,value) {
     if(!node || typeof node!=='object')return;
@@ -92,5 +111,5 @@
     mark(root,session.targetId,false);
     return output;
   }
-  return {open,commit,find};
+  return {open,commit,find,pick,layoutTree};
 });
