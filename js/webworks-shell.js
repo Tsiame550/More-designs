@@ -140,7 +140,7 @@
     if (!attachBreakpoints()) bpObserver.observe(document.body, { childList: true, subtree: true });
 
     const tabs = make('div', 'ww-inspector-tabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Inspector settings');
-    ['Layout','Style','Advanced'].forEach(/** Update button.type, button.dataset.inspectorGroup, button.onclick from the current entry. */ (name, index) => {
+    ['Layout','Style','Interact','Advanced'].forEach(/** Update button.type, button.dataset.inspectorGroup, button.onclick from the current entry. */ (name, index) => {
       const button = make('button', '', name); button.type = 'button'; button.dataset.inspectorGroup = name.toLowerCase(); button.setAttribute('aria-pressed', String(index === 0));
       button.onclick = /** Compute button.onclick. */ () => { document.body.dataset.inspectorGroup = button.dataset.inspectorGroup; tabs.querySelectorAll('button').forEach(/** Apply b.setAttribute and String to this entry. */ b => b.setAttribute('aria-pressed', String(b === button))); };
       tabs.appendChild(button);
@@ -167,7 +167,7 @@
     const advancedSections = new Set(['component','interactions','codegen','quickcode','pen','constraints']);
     document.querySelectorAll('#panel-properties > .prop-section').forEach(/** Update section.dataset.wwGroup from document.querySelectorAll. */ section => {
       const key = section.id.replace('prop-section-', '');
-      section.dataset.wwGroup = styleSections.has(key) ? 'style' : advancedSections.has(key) ? 'advanced' : 'layout';
+      section.dataset.wwGroup = key === 'interactions' ? 'interact' : styleSections.has(key) ? 'style' : advancedSections.has(key) ? 'advanced' : 'layout';
     });
     // Live HTML has its own contextual inspector; preserve all of its controls.
     /** Synchronize selection. */

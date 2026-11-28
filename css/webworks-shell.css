@@ -91,6 +91,7 @@ body.webworks-shell .prop-section-label { font-size: 10px; text-transform: none;
 body.webworks-shell .prop-input, body.webworks-shell .prop-select { height: 29px; border-color: #e7e3ed; border-radius: 5px; background: #faf9fc; font-size: 10px; }
 body.webworks-shell[data-inspector-group=layout] [data-ww-group]:not([data-ww-group=layout]),
 body.webworks-shell[data-inspector-group=style] [data-ww-group]:not([data-ww-group=style]),
+body.webworks-shell[data-inspector-group=interact] [data-ww-group]:not([data-ww-group=interact]),
 body.webworks-shell[data-inspector-group=advanced] [data-ww-group]:not([data-ww-group=advanced]) { display: none !important; }
 body.webworks-shell.ww-live-html .ww-inspector-tabs { display: none; }
 body.webworks-shell.ww-live-html #prop-section-web { display: block !important; }
@@ -192,3 +193,14 @@ body.webworks-shell .ww-text-fit:disabled{opacity:.4;cursor:default}
 .ww-align-actions button,.ww-align-actions select{display:block;padding:7px 0;border:0;border-radius:0;box-shadow:none;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .ww-align-actions button:hover,.ww-align-actions button:focus-visible,.ww-align-actions select:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
 .ww-align-actions button:disabled{opacity:.4;cursor:default}
+
+/* Guided prototype setup uses the same saved interactions as Preview/export. */
+.interaction-guide { margin: 10px 0 14px; font-size: 12px; line-height: 1.5; }
+.interaction-guide p { color: var(--text-secondary); margin: 6px 0 10px; }
+.interaction-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.interaction-shortcuts button, .interaction-preview { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--surface); color: var(--text-primary); font: inherit; cursor: pointer; }
+.interaction-shortcuts button:hover, .interaction-preview:hover { background: var(--surface-hover, #f4f0fa); }
+.interaction-preview { width: 100%; margin-top: 8px; color: var(--accent, #7253c9); }
+.interaction-status { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: var(--text-secondary); }
+.interaction-status[data-ready=false] { color: #a34b25; }
+.interaction-guide button:disabled { opacity: .5; cursor: default; }

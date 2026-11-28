@@ -1234,6 +1234,42 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
   }
 
   // ── Build card ─────────────────────────────────────────────────────
+  // Describe saved links without rebuilding controls while a user changes a target.
+  function _interactionNodes() {
+    const nodes=new Map();
+    function visit(n){if(!n)return;nodes.set(n.id,n);(n.children||[]).forEach(visit);Object.values(n.responsive||{}).forEach(v=>(v.children||[]).forEach(visit));}
+    Object.values(State.peekElements()).filter(n=>!n._groupChild).forEach(visit);
+    return nodes;
+  }
+  function _interactionDescription(link) {
+    const nodes=_interactionNodes();
+    const page=State.getPages().find(p=>p.id===link.targetPageId),target=nodes.get(link.action==='scroll'?link.scrollTargetId:link.targetFrameId);
+    let issue='',destination='';
+    if(link.action==='navigate_page'){issue=!page?'Choose a screen to open.':'';destination=page?.name||'';}
+    if(['navigate','overlay','scroll'].includes(link.action)){issue=!target?'Choose a target layer or frame.':'';destination=target?.label||target?.type||'';}
+    if(link.action==='url')issue=!link.url?'Enter a destination URL.':!CodeGen.safeLinkHref(link.url)?'Use a valid http, https, mailto, tel, or relative URL.':'';
+    if(link.action==='set_variable'&&!link.variableName)issue='Enter a variable name.';
+    if(['show_validation','hide_validation'].includes(link.action)&&!nodes.has(link.validationTargetId))issue='Choose a validation message.';
+    if(link.trigger==='keypress'&&!link.key)issue='Choose a key for this interaction.';
+    const trigger=_TRIGGERS.find(t=>t.value===link.trigger)?.label||link.trigger;
+    const action=_ACTIONS.find(a=>a.value===link.action)?.label||link.action;
+    return {issue,summary:trigger+' → '+action+(destination?' · '+destination:'')};
+  }
+  function _refreshInteractionStatus(){
+    const links=State.getProtoLinks();
+    document.querySelectorAll('#interactions-list .interaction-status').forEach(node=>{
+      const link=links.find(l=>l.id===node.dataset.statusLink);if(!link)return;
+      const status=_interactionDescription(link);node.dataset.ready=String(!status.issue);
+      node.textContent=status.issue||status.summary;
+    });
+    const preview=document.getElementById('interaction-preview');
+    if(preview){const current=State.getProtoLinksFrom(State.get('selectedElementId'));preview.disabled=!current.length||current.some(l=>_interactionDescription(l).issue);}
+  }
+  function _addGuidedInteraction(id,action){
+    const el=State.getElement(id);if(!el||el.locked)return;
+    State.addProtoLink({sourceId:id,trigger:'click',action,animation:'none'});
+    _renderInteractions(id);if(window.Proto)Proto._renderAllWires?.();
+  }
   /** Build interaction card. Returns card. */
   function _buildInteractionCard(elementId, link) {
     const linkId = link.id;
@@ -1277,6 +1313,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     delBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
     delBtn.style.cssText = 'background:none;border:none;cursor:pointer;color:var(--text-tertiary);padding:3px;border-radius:4px;display:flex;align-items:center;flex-shrink:0;transition:color 0.1s,background 0.1s;';
     delBtn.title = 'Remove interaction';
+    delBtn.setAttribute('aria-label','Remove interaction');
     delBtn.addEventListener('mouseenter', /** Handle mouseenter for delBtn; update delBtn.style.color and delBtn.style.background. */ () => { delBtn.style.color = '#ef4444'; delBtn.style.background = '#fee2e2'; });
     delBtn.addEventListener('mouseleave', /** Handle mouseleave for delBtn; update delBtn.style.color and delBtn.style.background. */ () => { delBtn.style.color = ''; delBtn.style.background = ''; });
     delBtn.addEventListener('click', /** Handle click for delBtn; run State.removeProtoLinkById and _renderInteractions. */ () => {
@@ -1285,6 +1322,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       if (window.Proto) Proto.refreshPanel(elementId);
     });
 
+    triggerSel.setAttribute('aria-label','Interaction trigger');
     triggerRow.append(triggerIcon, trigLabel, triggerSel, delBtn);
     card.appendChild(triggerRow);
 
@@ -1408,6 +1446,8 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     _refreshAnimSection(link.action);
     _refreshDurationRow(link.animation || 'none');
 
+    const status=document.createElement('p');status.className='interaction-status';status.dataset.statusLink=linkId;status.setAttribute('role','status');card.appendChild(status);
+    if(State.getElement(elementId)?.locked)card.querySelectorAll('button,input,select').forEach(control=>control.disabled=true);
     return card;
   }
 
@@ -1435,6 +1475,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
         State.updateProtoLink(linkId, { targetFrameId: val });
         if (window.Proto) Proto.refreshPanel(link.sourceId);
       });
+      frameSel.setAttribute('aria-label',link.action==='overlay'?'Overlay frame':'Destination frame');
       container.appendChild(_row('To', frameSel));
 
       // Overlay-specific options
@@ -1474,6 +1515,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
         State.updateProtoLink(linkId, { targetPageId: val });
         if (window.Proto) Proto.refreshPanel(link.sourceId);
       });
+      pageSel.setAttribute('aria-label','Destination screen');
       container.appendChild(_row('To', pageSel));
 
     } else if (link.action === 'url') {
@@ -1492,10 +1534,8 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       container.appendChild(_row('Open in', targetSel));
 
     } else if (link.action === 'scroll') {
-      const allElements = State.peekElements ? State.peekElements() : {};
-      const elements    = allElements && allElements.elements ? allElements.elements : allElements;
-      const layerOrder  = State.getLayerOrder ? State.getLayerOrder() : [];
-      const allEls      = layerOrder.map(/** Select elements.id. */ id => elements[id]).filter(/** Reuse el and exclude el.visible against false. */ el => el && el.visible !== false);
+      // Native editing proxies are temporary; destinations must use saved layer IDs.
+      const allEls = [..._interactionNodes().values()].filter(el=>el.visible!==false);
       const elOptions   = allEls.map(/** Build a result with value, label. */ el => ({ value: el.id, label: el.label || el.type || el.id }));
       elOptions.unshift({ value: '', label: '— choose element —' });
 
@@ -1503,6 +1543,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
         State.updateProtoLink(linkId, { scrollTargetId: val });
         if (window.Proto) Proto.refreshPanel(link.sourceId);
       });
+      elSel.setAttribute('aria-label','Scroll target');
       container.appendChild(_row('To', elSel));
 
       const speedSel = _makeSelect(
@@ -1575,6 +1616,8 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
    * Called by populateProperties() and by Proto.refreshPanel() via Panel.renderInteractions.
    */
   function _renderInteractions(elementId) {
+    // Proto refreshes use the saved child ID; keep the active editing selection.
+    if(!State.getElement(elementId)){const proxy=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===elementId);if(proxy)elementId=proxy.id;}
     const list    = document.getElementById('interactions-list');
     const empty   = document.getElementById('interactions-empty');
     const addBtn  = document.getElementById('btn-add-interaction');
@@ -1583,9 +1626,23 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     list.innerHTML = '';
 
     const links = (State.getProtoLinksFrom ? State.getProtoLinksFrom(elementId) : []) || [];
+    const section=document.getElementById('prop-section-interactions');
+    let guide=document.getElementById('interaction-guide');
+    if(!guide){guide=document.createElement('div');guide.id='interaction-guide';guide.className='interaction-guide';list.before(guide);}
+    guide.replaceChildren();
+    const selected=State.getElement(elementId),name=document.createElement('strong');name.textContent=selected?.label||selected?.type||'Selected layer';guide.appendChild(name);
+    const hint=document.createElement('p');hint.textContent='Choose what this layer does, select its destination, then test the flow in Preview.';guide.appendChild(hint);
+    const shortcuts=document.createElement('div');shortcuts.className='interaction-shortcuts';guide.appendChild(shortcuts);
+    for(const [action,title] of [['navigate_page','Go to screen'],['overlay','Open overlay'],['close_overlay','Close overlay'],['scroll','Scroll to layer']]){
+      const button=document.createElement('button');button.type='button';button.textContent=title;button.disabled=!selected||!!selected.locked;button.onclick=()=>_addGuidedInteraction(elementId,action);shortcuts.appendChild(button);
+    }
+    const preview=document.createElement('button');preview.type='button';preview.id='interaction-preview';preview.className='interaction-preview';preview.textContent='Preview interactions';preview.onclick=()=>document.getElementById('btn-preview')?.click();guide.appendChild(preview);
+    if(section)section.dataset.wwGroup='interact';
+
 
     if (empty)  empty.style.display  = links.length ? 'none' : '';
     if (addBtn) {
+      addBtn.disabled=!selected||!!selected.locked;
       // Wire add button once
       if (!addBtn._interactionWired) {
         addBtn._interactionWired = true;
@@ -1593,13 +1650,14 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
           const id = State.get('selectedElementId');
           if (!id) return;
           const el = State.getElement ? State.getElement(id) : null;
+          if(el?.locked)return;
           const isForm = el && window.Forms && Forms.isFormType(el.type);
           const used = new Set((State.getProtoLinksFrom?.(id) || []).map(/** Select l.trigger. */ l => l.trigger));
           const triggerPool = isForm
             ? _triggersForElement(id).map(/** Select t.value. */ t => t.value)
             : ['click','hover','mouseenter','mouseleave','dblclick','keypress','after_delay','load'];
-          const trigger = triggerPool.find(/** Exclude used.has. */ t => !used.has(t)) || (isForm ? 'submit' : 'click');
-          const defaultAction = (trigger === 'submit' && isForm) ? 'navigate_page' : 'navigate';
+          const trigger = isForm ? (triggerPool.find(t=>!used.has(t))||'click') : 'click';
+          const defaultAction = 'navigate_page';
           State.addProtoLink?.({ sourceId: id, targetFrameId: null, trigger, action: defaultAction, animation: 'none', validate: true });
           _renderInteractions(id);
           if (window.Proto) Proto._renderAllWires?.();
@@ -1611,6 +1669,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       const card = _buildInteractionCard(elementId, link);
       if (card) list.appendChild(card);
     });
+    _refreshInteractionStatus();
   }
 
   /** Read frame options. Returns a derived array. */
@@ -1621,7 +1680,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     if (!elements || !layerOrder) return [];
     return layerOrder
       .map(/** Select elements.id. */ id => elements[id])
-      .filter(/** Reuse el and check el.type against frame or check el.type against rect or check el.type against group. */ el => el && (el.type === 'frame' || el.type === 'rect' || el.type === 'group'));
+      .filter(/** Reuse el and check el.type against frame or check el.type against rect or check el.type against group. */ el => el && !el._groupChild && (el.type === 'frame' || el.type === 'rect' || el.type === 'group'));
   }
 
   // ── Pen / Path properties section ────────────
@@ -4021,6 +4080,8 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
     // Update disabled state when selection changes
     State.on('selectedElementId', _updateAlignState);
     State.on('elements', _updateAlignState);
+    State.on('protoLinks', _refreshInteractionStatus);
+    State.on('pages', _refreshInteractionStatus);
 
     document.addEventListener('click', /** Handle click for document; run e.target.closest and AutoLayout.wrapSelection. */ function (e) {
       const btn = e.target.closest('.align-btn');
