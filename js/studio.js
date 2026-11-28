@@ -346,7 +346,8 @@
     const styleTargets = () => {
       const page = currentPage();
       return page.blocks.filter(target => selected.includes(target.id) &&
-        styleKind(target) === kind && !StudioLayers.layerState(page, target).locked);
+        styleKind(target) === kind && !StudioLayers.layerState(page, target).locked &&
+        !(kind === 'shape' && linkedShapeStyle(target)));
     };
     const canApply = () => copiedStyle?.fileId === fileId && copiedStyle.kind === kind && styleTargets().length > 0;
     apply.disabled = !canApply();
@@ -371,6 +372,66 @@
       commit();
       $('studio-style-feedback').textContent = targets.length === 1 ? 'Style applied to 1 layer.' : 'Style applied to ' + targets.length + ' layers.';
       $('studio-apply-style').focus({ preventScroll: true });
+    };
+  }
+
+  function linkedShapeStyle(block) {
+    return block.type === 'shape' && doc.shapeStyles?.find(style => style.id === block.shapeStyleId);
+  }
+
+  function shapeStyleTargets() {
+    const page = currentPage();
+    return page.blocks.filter(block => selected.includes(block.id) && block.type === 'shape' &&
+      !StudioLayers.layerState(page, block).locked);
+  }
+
+  function linkShapes(style) {
+    const targets = shapeStyleTargets().filter(block => block.shapeStyleId !== style.id);
+    if (!targets.length) return;
+    for (const block of targets) {
+      Object.assign(block, StudioFeatures.clone(styleValues(style.values, 'shape')));
+      block.shapeStyleId = style.id;
+    }
+    commit();
+  }
+
+  function bindLinkedShapeStyles(block, locked) {
+    const select = $('studio-linked-shape-style');
+    const style = linkedShapeStyle(block);
+    for (const item of doc.shapeStyles || []) select.add(new Option(item.name, item.id));
+    select.value = style?.id || '';
+    select.disabled = locked || !doc.shapeStyles?.length;
+    $('studio-link-shape-style').disabled = locked || !select.value;
+    $('studio-new-shape-style').disabled = locked;
+    $('studio-unlink-shape-style').hidden = !style;
+    $('studio-unlink-shape-style').disabled = locked;
+    $('studio-shape-style-help').textContent = style
+      ? 'Edits to fill, gradient, outline, or corners update every shape linked to ' + style.name + '.'
+      : 'Link shapes across pages to keep their appearance in sync.';
+    select.onchange = () => { $('studio-link-shape-style').disabled = !select.value; };
+    $('studio-link-shape-style').onclick = () => {
+      const chosen = doc.shapeStyles?.find(item => item.id === select.value);
+      if (chosen) linkShapes(chosen);
+    };
+    $('studio-new-shape-style').onclick = async () => {
+      const targetDoc = doc, targetPage = currentPage();
+      const name = (await MoreDialog.prompt('Name the shape style', '', { confirmLabel: 'Create style', required: true }))?.trim().slice(0, 60);
+      if (!name || doc !== targetDoc || currentPage() !== targetPage || selectedBlock() !== block ||
+          StudioLayers.layerState(targetPage, block).locked) return;
+      doc.shapeStyles ||= [];
+      if (doc.shapeStyles.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+        status('A shape style with that name already exists.');
+        return;
+      }
+      const created = { id: crypto.randomUUID(), name, values: StudioFeatures.clone(styleValues(block, 'shape')) };
+      doc.shapeStyles.push(created);
+      linkShapes(created);
+    };
+    $('studio-unlink-shape-style').onclick = () => {
+      const linked = shapeStyleTargets().filter(target => linkedShapeStyle(target));
+      if (!linked.length) return;
+      for (const target of linked) delete target.shapeStyleId;
+      commit();
     };
   }
 
@@ -399,6 +460,11 @@
       (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
       (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + '<details class="property-section"><summary>Typography</summary>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) + '</details>' : '') +
       (copyKind ? '<div class="studio-style-actions"><button type="button" id="studio-copy-style">Copy style</button><button type="button" id="studio-apply-style">Apply style</button></div><p class="property-status" id="studio-style-feedback" role="status"></p>' : '') +
+      (copyKind === 'shape' ? '<details class="property-section" data-linked-shape-styles><summary>Linked shape style</summary>' +
+        '<label class="field">Shape style<select id="studio-linked-shape-style"><option value="">Choose a style</option></select></label>' +
+        '<div class="studio-style-actions"><button type="button" id="studio-new-shape-style">Create style</button>' +
+        '<button type="button" id="studio-link-shape-style">Link style</button><button type="button" id="studio-unlink-shape-style">Unlink style</button></div>' +
+        '<p class="property-status" id="studio-shape-style-help"></p></details>' : '') +
       (StudioEditor.canFitText(block) ? '<div class="studio-text-fit-controls"><label class="field">Text box height<select id="prop-text-height-mode"><option value="fixed">Fixed height</option><option value="auto">Auto height</option></select></label><button type="button" id="prop-fit-text-height">Fit height</button></div>' : '') +
       (block.type === 'image' ? '<button id="prop-img-selection" class="primary photo-action">' + icons.image + ' Edit image on canvas</button><p class="property-status">Brush or select an area directly on your design.</p><button id="prop-img-photolab" class="photo-action">Open full PhotoLab editor</button>' : '') +
       (isShape ? '<div class="field-row">' + field('Outline width', 'strokeWidth', block.strokeWidth || 0) + field('Outline color', 'stroke', /^#[\da-f]{6}$/i.test(block.stroke) ? block.stroke : '#20211e', 'color') + '</div>' + (block.shapeKind === 'rect' || block.type === 'divider' ? field('Corner radius', 'borderRadius', block.borderRadius || 0) : '') : '') +
@@ -418,6 +484,7 @@
       text.addEventListener('keydown',/** Handle keydown for text; run event.key.toLowerCase and event.preventDefault. */ event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save();}});
     }
     if (copyKind) bindStyleActions(block, copyKind);
+    if (copyKind === 'shape') bindLinkedShapeStyles(block, state.locked);
     const heightMode = $('prop-text-height-mode');
     if (heightMode) {
       const fitHeight = $('prop-fit-text-height');
@@ -484,9 +551,27 @@
     const block = selectedBlock(); if (!block) return;
     if (StudioLayers.layerState(currentPage(), block).locked) { status('Unlock this layer before editing'); renderProps(); return; }
     if ((properties.width != null && properties.width < 1) || (properties.height != null && properties.height < 1)) return;
+    const editsSharedStyle = block.type === 'shape' && Object.keys(properties).some(key => copiedStyleFields.shape.includes(key));
+    const style = editsSharedStyle && linkedShapeStyle(block);
+    if (style) {
+      const members = doc.pages.flatMap(page => page.blocks
+        .filter(item => item.type === 'shape' && item.shapeStyleId === style.id)
+        .map(item => ({ page, item })));
+      if (members.some(({ page, item }) => StudioLayers.layerState(page, item).locked)) {
+        status('Unlock the linked shapes before updating this style.');
+        renderProps();
+        return;
+      }
+      const styleChanges = Object.fromEntries(Object.entries(properties).filter(([key]) => copiedStyleFields.shape.includes(key)));
+      Object.assign(style.values, StudioFeatures.clone(styleChanges));
+      for (const { item } of members) Object.assign(item, StudioFeatures.clone(styleChanges));
+      Object.assign(block, properties);
+      commit();
+      return;
+    }
     const styleKeys = ['fontFamily','fontSize','fontWeight','fontStyle','color','fill','opacity','lineHeight','letterSpacing'];
     const targets = Object.keys(properties).every(/** Check membership in style keys. */ key => styleKeys.includes(key)) ? currentPage().blocks.filter(/** Check membership in selected and exclude studio layers.layer state.locked and compute text block or match item.type to block.type. */ item => selected.includes(item.id) && !StudioLayers.layerState(currentPage(), item).locked && (textBlock(block) ? textBlock(item) : item.type === block.type)) : [block];
-    targets.forEach(/** Apply StudioLayers.transformGroup and currentPage to this entry. */ item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); if (item.textHeightMode === 'auto') measureAndFit(item); }); commit();
+    (editsSharedStyle ? targets.filter(item => !linkedShapeStyle(item)) : targets).forEach(/** Apply StudioLayers.transformGroup and currentPage to this entry. */ item => { StudioLayers.transformGroup(currentPage(), item, properties); Object.assign(item, properties); if (item.textHeightMode === 'auto') measureAndFit(item); }); commit();
   }
   /** Compute preview markup. */
   function previewMarkup(page, document, width, height) {
@@ -680,6 +765,7 @@
         if(!doc){chosenTemplate=id;chosenFormat=record.format||'square';$('new-design-name').value=record.name;showNew();return;}
         const template=StudioTemplateLibrary.instantiate(record),added=template.pages;
         doc.masters=(doc.masters||[]).concat(template.masters||[]);doc.textStyles=(doc.textStyles||[]).concat(template.textStyles||[]);
+        if (template.shapeStyles?.length) doc.shapeStyles = (doc.shapeStyles || []).concat(template.shapeStyles);
         doc.customFonts=(doc.customFonts||[]).concat((template.customFonts||[]).filter(/** Exclude some. */ font=>!(doc.customFonts||[]).some(/** Complete some. */ old=>(old.family||old.label)===(font.family||font.label))));
         added.forEach(/** Update page.name from added. */ page=>{page.name=record.name+' · '+page.name;doc.pages.push(page);});pageId=added[0].id;selected=[];commit();fit();
         if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed');

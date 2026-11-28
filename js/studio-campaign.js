@@ -15,6 +15,7 @@
  /** Compute breakout. Returns base. */
  function breakout(page,b,frameId,cloneBlock){
   const frame=page.blocks.find(/** Match item.id to frame id. */ item=>item.id===frameId);if(!frame||frame.type!=='shape'||!['rect','ellipse'].includes(frame.shapeKind)||locked(page,b)||locked(page,frame))throw new Error('Choose an unlocked rectangle or ellipse frame.');
+  if(frame.shapeStyleId)throw new Error('Unlink the frame style before turning the frame into an outline.');
   if(b.rotation||frame.rotation||b.skewX||b.skewY||b.flipX||b.flipY)throw new Error('Reset photo/frame rotation, flip and skew before creating the breakout.');
   if((frame.parentId||null)!==(b.parentId||null))throw new Error('Photo and frame must be in the same group.');
   if(b.maskDisabled||(!b.layerMask&&!b.textMask))throw new Error('Select or mask the subject first so it can extend beyond the frame.');

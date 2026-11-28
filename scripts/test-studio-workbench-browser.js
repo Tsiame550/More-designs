@@ -23,6 +23,14 @@ if (process.env.STUDIO_COPY_STYLE_ONLY) {
     gradientFill: index === 0 ? { from: '#332288', to: '#8844aa', angle: 45 } : null, locked: index === 3,
   })));
 }
+if (process.env.STUDIO_LINKED_SHAPES_ONLY) {
+  initial.pages.push({ ...initial.pages[0], id: 'story', name: 'Story', blocks: [] }, { ...initial.pages[0], id: 'flyer', name: 'Flyer', blocks: [] });
+  initial.pages.forEach((page, index) => page.blocks.push({
+    id: 'button-' + index, type: 'shape', shapeKind: 'rect', layerName: 'CTA', text: ['Shop now', 'Tap to shop', 'Visit us'][index],
+    x: 75 + index * 30, y: 190, width: 140 + index * 25, height: 50, borderRadius: 10,
+    fill: '#332288', gradientFill: { from: '#332288', to: '#8844aa', angle: 45 }, zIndex: 10,
+  }));
+}
 if(process.env.STUDIO_TYPING_ONLY){
   for(let i=0;i<120;i++)initial.pages[0].blocks.push({...initial.pages[0].blocks[0],id:'extra-'+i,text:'Supporting copy '+i,y:220+i*45});
   for(let i=1;i<6;i++)initial.pages.push(JSON.parse(JSON.stringify({...initial.pages[0],id:'page-'+i})));
@@ -153,6 +161,57 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.deepEqual(errors, []);
       console.log('Copy shape style: gradient, outline, corners, size and labels, locked layer, undo/redo and reopen passed');
 
+      return;
+    }
+    if (process.env.STUDIO_LINKED_SHAPES_ONLY) {
+      const buttons = () => files.get('project').data.pages.map((entry, index) => entry.blocks.find(layer => layer.id === 'button-' + index));
+      const before = copy(buttons());
+      const settings = page.locator('[data-linked-shape-styles]');
+      async function selectButton(index) {
+        if (index) await page.locator('#page-list button').nth(index).click();
+        await selectLayer('button-' + index);
+        await settings.evaluate(section => { section.open = true; });
+      }
+      await selectButton(0);
+      await settings.getByRole('button', { name: 'Create style' }).click();
+      const nameDialog = page.getByRole('dialog', { name: 'Name the shape style' });
+      await nameDialog.getByRole('textbox').fill('Primary CTA');
+      await nameDialog.getByRole('button', { name: 'Create style' }).click();
+      await waitSaved();
+      const id = buttons()[0].shapeStyleId;
+      assert.ok(id);
+      for (const index of [1, 2]) {
+        await selectButton(index);
+        await settings.getByLabel('Shape style').selectOption(id);
+        await settings.getByRole('button', { name: 'Link style' }).click();
+        await waitSaved();
+      }
+      const gradient = page.locator('#props [data-gradient-angle]');
+      await gradient.evaluate(input => { input.closest('details').open = true; });
+      await gradient.fill('90');
+      await gradient.dispatchEvent('change');
+      await waitSaved();
+      assert.deepEqual(buttons().map(button => button.gradientFill.angle), [90, 90, 90]);
+      assert.deepEqual(buttons().map(({ text, x, y, width, height }) => ({ text, x, y, width, height })),
+        before.map(({ text, x, y, width, height }) => ({ text, x, y, width, height })));
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.deepEqual(buttons().map(button => button.gradientFill.angle), [45, 45, 45]);
+      await settings.getByRole('button', { name: 'Unlink style' }).click();
+      await waitSaved();
+      assert.equal(buttons()[2].shapeStyleId, undefined);
+      assert.equal(buttons()[2].gradientFill.angle, 45);
+      await selectButton(1);
+      await gradient.evaluate(input => { input.closest('details').open = true; });
+      await gradient.fill('180');
+      await gradient.dispatchEvent('change');
+      await waitSaved();
+      assert.deepEqual(buttons().map(button => button.gradientFill.angle), [180, 180, 45]);
+      await page.reload();
+      await selectButton(1);
+      assert.equal(await settings.getByLabel('Shape style').inputValue(), id);
+      assert.deepEqual(errors, []);
+      console.log('Linked shape styles: three pages, shared gradient, independent geometry, one-step undo, unlink and reopen passed');
       return;
     }
     if(process.env.STUDIO_ALT_DRAG_ONLY){

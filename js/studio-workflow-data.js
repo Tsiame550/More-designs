@@ -23,7 +23,7 @@
   doc.pages=formats.map(/** Reuse page. */ format=>{const page=make(format).pages[0];page.id=id+'-'+format;page.name=(input.name||'Campaign')+' · '+Campaign.formats[format].label;page.campaignGroup=id;
    const ids=new Map(page.blocks.map(/** Build a result tuple. */ (b,i)=>[b.id,page.id+'-layer-'+i]));
    page.blocks.forEach(/** Update b.id, b.clipTo, b.adjustmentTargets from page.blocks. */ (b,i)=>{b.id=ids.get(b.id);if(b.clipTo)b.clipTo=ids.get(b.clipTo)||null;if(b.adjustmentTargets)b.adjustmentTargets=b.adjustmentTargets.map(/** Read the supplied value or reuse id. */ id=>ids.get(id)||id);if(b.photoLink){b.photoLink.id=page.id+'-'+b.photoLink.id;delete b.photoLink.geometry;}if(b.parentId&&ids.has(b.parentId))b.parentId=ids.get(b.parentId);const role=b.campaignRole;if(['headline','description','price','cta'].includes(role)&&input[role]!=null)b.text=String(input[role]);if(role==='brand')b.text=input.brand?.name||'YOUR BRAND';if(input.brand?.font&&b.text!=null)b.fontFamily=input.brand.font;
-    if(input.brand?.color){if(['brand','headline','description','price'].includes(role))b.color=ink(input.brand.color,page.background);if(role==='cta')b.color=ink('#ffffff',input.brand.color);if(role==='cta-background'){b.fill=input.brand.color;if(contrast(input.brand.color,page.background)<1.5){b.stroke=ink('#ffffff',page.background);b.strokeWidth=2;}}}
+    if(input.brand?.color){if(['brand','headline','description','price'].includes(role))b.color=ink(input.brand.color,page.background);if(role==='cta')b.color=ink('#ffffff',input.brand.color);if(role==='cta-background'&&!doc.shapeStyles?.some(style=>style.id===b.shapeStyleId)){b.fill=input.brand.color;if(contrast(input.brand.color,page.background)<1.5){b.stroke=ink('#ffffff',page.background);b.strokeWidth=2;}}}
     if(role==='hero'&&input.photo)Object.assign(b,photoPatch(input.photo,b));
    });if(input.brand?.logo){page.blocks.push({id:page.id+'-logo',type:'image',campaignRole:'logo',src:input.brand.logo,x:page.width*.075,y:page.height*.018,width:page.width*.12,height:page.height*.035,objectFit:'contain',fill:'transparent',layerName:'Brand logo',zIndex:page.blocks.length+1});}return page;});return doc;
  }
@@ -40,7 +40,7 @@
   const page=doc.pages.find(/** Match p.id to page id. */ p=>p.id===pageId),members=group(doc,page);if(members.length<2)throw new Error('Create matching formats before editing a campaign together.');
   const targets=input.pageIds?members.filter(/** Check membership in input.page ids. */ p=>input.pageIds.includes(p.id)):members;
   if(!targets.length)throw new Error('Choose at least one format.');
-  const result={entries:[],locked:[],missing:[],brand:input.brand?clone(input.brand):null,brandBefore:JSON.stringify(doc.brand||{}),campaignGroup:page.campaignGroup};
+  const result={entries:[],locked:[],missing:[],linkedStyles:[],brand:input.brand?clone(input.brand):null,brandBefore:JSON.stringify(doc.brand||{}),campaignGroup:page.campaignGroup};
   targets.forEach(/** Apply Set and wanted.add to this entry. */ p=>{
    const wanted=new Set(Object.keys(input.copy||{}));if(input.photo)wanted.add('hero');
    wanted.forEach(/** Apply p.blocks.some to this entry. */ role=>{if(!p.blocks.some(/** Match b.campaign role to role. */ b=>b.campaignRole===role))result.missing.push({page:p.name,role});});
@@ -49,7 +49,7 @@
     if(role==='hero'&&input.photo)Object.assign(patch,photoPatch(input.photo,b));
     if(input.brand&&Object.hasOwn(input.brand,'name')&&role==='brand')patch.text=String(input.brand.name);
     if(input.brand?.font&&['headline','description','price','cta','brand'].includes(role))patch.fontFamily=input.brand.font;
-    if(input.brand?.color){if(['brand','headline','description','price'].includes(role))patch.color=ink(input.brand.color,p.background);if(role==='cta')patch.color=ink('#ffffff',input.brand.color);if(role==='cta-background'){patch.fill=input.brand.color;if(contrast(input.brand.color,p.background)<1.5){patch.stroke=ink('#ffffff',p.background);patch.strokeWidth=2;}}}
+    if(input.brand?.color){if(['brand','headline','description','price'].includes(role))patch.color=ink(input.brand.color,p.background);if(role==='cta')patch.color=ink('#ffffff',input.brand.color);if(role==='cta-background'){const linked=doc.shapeStyles?.find(style=>style.id===b.shapeStyleId);if(linked){result.linkedStyles.push({page:p.name,name:linked.name});return;}patch.fill=input.brand.color;if(contrast(input.brand.color,p.background)<1.5){patch.stroke=ink('#ffffff',p.background);patch.strokeWidth=2;}}}
     if(!Object.keys(patch).length||Object.keys(patch).every(/** Match json.stringify to json.stringify. */ k=>JSON.stringify(b[k])===JSON.stringify(patch[k])))return;
     const state=g.StudioLayers?StudioLayers.layerState(p,b):b;
     if(state.locked){result.locked.push({page:p.name,role});return;}
