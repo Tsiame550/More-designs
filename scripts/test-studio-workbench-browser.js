@@ -224,6 +224,20 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.equal(await settings.getByLabel('Typography style').inputValue(), id);
       assert.deepEqual(errors, []);
       console.log('Linked typography: three formats, preserved copy and character styles, auto height, fixed height warning, undo, unlink and reopen passed');
+      await page.getByRole('button', { name: 'Styles', exact: true }).click();
+      const styles = page.locator('[data-panel="styles"]');
+      await styles.getByLabel('Project style').selectOption({ label: 'Promo headline' });
+      await styles.getByLabel('Font size').fill('48');
+      await styles.getByRole('button', { name: 'Save style' }).click();
+      await waitSaved();
+      assert.deepEqual(headlines().map(layer => layer.fontSize), [48, 48, 20]);
+      assert.ok(headlines()[1].height >= 48);
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.deepEqual(headlines().map(layer => layer.fontSize), [34, 34, 20]);
+      assert.deepEqual(errors, []);
+      console.log('Styles panel: direct typography edit, auto-height and undo passed');
+
       return;
     }
     if (process.env.STUDIO_LINKED_SHAPES_ONLY) {
@@ -275,6 +289,23 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.equal(await settings.getByLabel('Shape style').inputValue(), id);
       assert.deepEqual(errors, []);
       console.log('Linked shape styles: three pages, shared gradient, independent geometry, one-step undo, unlink and reopen passed');
+      await page.getByRole('button', { name: 'Styles', exact: true }).click();
+      const styles = page.locator('[data-panel="styles"]');
+      await styles.getByText('Used by 2 layers', { exact: true }).waitFor();
+      await styles.getByLabel('Project style').selectOption({ label: 'Primary CTA' });
+      await styles.getByLabel('Gradient angle').fill('225');
+      assert.match(await styles.getByLabel('Style preview').evaluate(node => node.style.background), /225deg/);
+      await styles.getByRole('button', { name: 'Save style' }).click();
+      await waitSaved();
+      assert.deepEqual(buttons().map(button => button.gradientFill.angle), [225, 225, 45]);
+      await styles.getByRole('button', { name: 'Story · CTA' }).click();
+      assert.equal(await page.locator('#page-stage .selected[data-id="button-1"]').count(), 1);
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.deepEqual(buttons().map(button => button.gradientFill.angle), [180, 180, 45]);
+      assert.deepEqual(errors, []);
+      console.log('Styles panel: usage count, live gradient preview, direct edit, jump to layer and one-step undo passed');
+
       return;
     }
     if(process.env.STUDIO_ALT_DRAG_ONLY){

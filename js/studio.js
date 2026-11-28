@@ -454,6 +454,156 @@
       '<p class="property-status"></p></details>';
   }
 
+  function linkedStyleUses(kind, id) {
+    const { reference } = linkedStyleSettings[kind];
+    return doc.pages.flatMap(page => page.blocks
+      .filter(item => item[reference] === id && styleKind(item) === kind)
+      .map(item => ({ page, item })));
+  }
+
+  function updateLinkedStyle(kind, style, changes) {
+    const uses = linkedStyleUses(kind, style.id);
+    if (uses.some(({ page, item }) => StudioLayers.layerState(page, item).locked)) {
+      status('Unlock the linked layers before updating this style.');
+      return false;
+    }
+    Object.assign(style.values, StudioFeatures.clone(changes));
+    for (const { page, item } of uses) {
+      Object.assign(item, StudioFeatures.clone(changes));
+      if (kind === 'text' && item.textHeightMode === 'auto') measureAndFit(item, true, page);
+    }
+    return true;
+  }
+
+  let stylePanelSelection = '';
+  function renderStylesPanel() {
+    if (activeTab !== 'styles') return;
+    const panel = $('studio-styles-panel');
+    const entries = Object.entries(linkedStyleSettings).flatMap(([kind, settings]) =>
+      (doc?.[settings.collection] || []).map(style => ({ kind, style, key: kind + ':' + style.id })));
+    panel.replaceChildren();
+    if (!entries.length) {
+      const note = document.createElement('p');
+      note.className = 'property-status';
+      note.textContent = 'Create a linked style from a text or shape layer to manage it here.';
+      panel.appendChild(note);
+      return;
+    }
+
+    const entry = entries.find(item => item.key === stylePanelSelection) || entries[0];
+    const { kind, style } = entry;
+    stylePanelSelection = entry.key;
+    const uses = linkedStyleUses(kind, style.id);
+    const locked = uses.some(({ page, item }) => StudioLayers.layerState(page, item).locked);
+    panel.innerHTML = '<label class="field">Project style<select></select></label>' +
+      '<div class="studio-style-preview" aria-label="Style preview"></div><form></form>' +
+      '<h3>Used by ' + uses.length + (uses.length === 1 ? ' layer' : ' layers') + '</h3><ul></ul>';
+    const menu = panel.querySelector('select');
+    for (const type of ['shape', 'text']) {
+      const group = document.createElement('optgroup');
+      group.label = type === 'shape' ? 'Shape styles' : 'Typography styles';
+      for (const item of entries.filter(item => item.kind === type)) group.appendChild(new Option(item.style.name, item.key));
+      if (group.children.length) menu.appendChild(group);
+    }
+    menu.value = entry.key;
+    menu.onchange = () => { stylePanelSelection = menu.value; renderStylesPanel(); panel.querySelector('select').focus(); };
+
+    const form = panel.querySelector('form');
+    const values = style.values;
+    const gradient = values.gradientFill;
+    const color = (key, label, value, fallback) => {
+      const hex = typeof value === 'string' && /^#[0-9a-f]{3}$/i.test(value)
+        ? '#' + [...value.slice(1)].map(character => character.repeat(2)).join('') : value;
+      return field(label, key, /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback, 'color');
+    };
+    const number = (key, label, value, min, max, step = 1) =>
+      '<label class="field">' + label + '<input name="' + key + '" type="number" value="' +
+      esc(value) + '" min="' + min + '" max="' + max + '" step="' + step + '" required></label>';
+    if (kind === 'shape') {
+      form.innerHTML = color('fill', 'Fill', values.fill, '#e5e7eb') +
+        '<label class="field"><span><input name="useGradient" type="checkbox"' + (gradient ? ' checked' : '') + '> Use gradient</span></label>' +
+        '<div class="field-row">' + color('from', 'Gradient start', gradient?.from, '#7253c9') +
+        color('to', 'Gradient end', gradient?.to, '#f4a261') + '</div>' +
+        number('angle', 'Gradient angle', gradient?.angle ?? 135, 0, 360) +
+        color('stroke', 'Outline color', values.stroke, '#20211e') +
+        number('strokeWidth', 'Outline width', values.strokeWidth ?? 0, 0, 100, .1) +
+        number('borderRadius', 'Corner radius', values.borderRadius ?? 0, 0, 8192, .1);
+    } else {
+      form.innerHTML = field('Font family', 'fontFamily', values.fontFamily || 'Arial, sans-serif', 'text') +
+        number('fontSize', 'Font size', values.fontSize ?? 14, 4, 600, .1) +
+        number('fontWeight', 'Font weight', values.fontWeight ?? 400, 100, 900, 1) +
+        color('color', 'Text color', values.color, '#20211e') +
+        number('letterSpacing', 'Letter spacing', values.letterSpacing ?? 0, -50, 100, .1) +
+        number('lineHeight', 'Line height', values.lineHeight ?? 1.4, .5, 5, .01);
+    }
+    const preview = panel.querySelector('.studio-style-preview');
+    const controls = [...form.querySelectorAll('input')];
+    const input = key => controls.find(item => (item.dataset.prop || item.name) === key);
+    const value = key => input(key).value;
+    const initial = new Map(controls.map(item => [item, item.type === 'checkbox' ? item.checked : item.value]));
+    const changed = key => {
+      const item = input(key);
+      return initial.get(item) !== (item.type === 'checkbox' ? item.checked : item.value);
+    };
+    function previewStyle() {
+      if (kind === 'shape') {
+        const fill = changed('fill') ? value('fill') : values.fill || value('fill');
+        const stroke = changed('stroke') ? value('stroke') : values.stroke || 'transparent';
+        preview.style.background = input('useGradient').checked
+          ? 'linear-gradient(' + Number(value('angle')) + 'deg,' + value('from') + ',' + value('to') + ')' : fill;
+        preview.style.border = Number(value('strokeWidth')) + 'px solid ' + stroke;
+        preview.style.borderRadius = Number(value('borderRadius')) + 'px';
+      } else {
+        preview.textContent = 'Aa';
+        Object.assign(preview.style, { fontFamily: value('fontFamily'), fontSize: Math.min(48, Number(value('fontSize'))) + 'px',
+          fontWeight: value('fontWeight'), color: changed('color') ? value('color') : values.color || value('color'), letterSpacing: value('letterSpacing') + 'px', lineHeight: value('lineHeight') });
+      }
+    }
+    form.insertAdjacentHTML('beforeend', '<button type="submit" class="primary">Save style</button><p class="property-status" role="status"></p>');
+    const submit = form.querySelector('button');
+    const note = form.querySelector('[role="status"]');
+    submit.disabled = locked;
+    if (locked) note.textContent = 'Unlock the linked layers to save changes.';
+    form.oninput = previewStyle;
+    previewStyle();
+    form.onsubmit = event => {
+      event.preventDefault();
+      const changes = {};
+      for (const key of kind === 'shape' ? ['fill', 'stroke', 'strokeWidth', 'borderRadius'] :
+        ['fontFamily', 'fontSize', 'fontWeight', 'color', 'letterSpacing', 'lineHeight']) {
+        if (changed(key)) changes[key] = input(key).type === 'number' ? Number(value(key)) : value(key);
+      }
+      if (kind === 'shape' && (changed('useGradient') || (input('useGradient').checked && ['from', 'to', 'angle'].some(changed)))) {
+        changes.gradientFill = input('useGradient').checked ? { from: value('from'), to: value('to'), angle: Number(value('angle')) } : null;
+      }
+      if (changes.fontFamily !== undefined && !CSS.supports('font-family', changes.fontFamily)) {
+        note.textContent = 'Enter a valid font family.';
+        return;
+      }
+      if (!Object.keys(changes).length) { note.textContent = 'No style changes to save.'; return; }
+      if (!updateLinkedStyle(kind, style, changes)) { note.textContent = 'Unlock the linked layers to save changes.'; return; }
+      commit();
+      panel.querySelector('button[type="submit"]')?.focus({ preventScroll: true });
+    };
+
+    const list = panel.querySelector('ul');
+    for (const { page, item } of uses) {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = page.name + ' · ' + StudioLayers.layerDisplayName(item, StudioData.blockLabel);
+      button.onclick = () => {
+        pageId = page.id;
+        selected = [item.id];
+        render();
+        zoomToSelection();
+        $('page-stage').focus({ preventScroll: true });
+      };
+      row.appendChild(button);
+      list.appendChild(row);
+    }
+  }
+
   const expandedPropertySections = new Set();
   /** Render props. */
   function renderProps() {
@@ -573,21 +723,8 @@
     const editsSharedStyle = Object.keys(styleChanges).length > 0;
     const style = editsSharedStyle && linkedStyle(block, kind);
     if (style) {
-      const { reference } = linkedStyleSettings[kind];
-      const members = doc.pages.flatMap(page => page.blocks
-        .filter(item => styleKind(item) === kind && item[reference] === style.id)
-        .map(item => ({ page, item })));
-      if (members.some(({ page, item }) => StudioLayers.layerState(page, item).locked)) {
-        status('Unlock the linked layers before updating this style.');
-        render();
-        return;
-      }
-      Object.assign(style.values, StudioFeatures.clone(styleChanges));
-      Object.assign(block, properties);
-      for (const { page, item } of members) {
-        Object.assign(item, StudioFeatures.clone(styleChanges));
-        if (kind === 'text' && item.textHeightMode === 'auto' && StudioEditor.canFitText(item)) measureAndFit(item, true, page);
-      }
+      if (!updateLinkedStyle(kind, style, styleChanges)) { render(); return; }
+      for (const [key, value] of Object.entries(properties)) if (!(key in styleChanges)) block[key] = value;
       commit();
       return;
     }
@@ -643,6 +780,7 @@
     syncShellControls();
     renderCanvas(); renderProps(); renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
     renderPageList();
+    renderStylesPanel();
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
     $('btn-export').disabled = !doc || exporting;
   }
@@ -808,6 +946,7 @@
     document.querySelectorAll('[data-tab]').forEach(/** Apply button.setAttribute and String to this entry. */ button => { button.setAttribute('aria-pressed', String(button.dataset.tab === tab)); });
     document.querySelectorAll('[data-panel]').forEach(/** Update panel.hidden from document.querySelectorAll. */ panel => { panel.hidden = panel.dataset.panel !== tab; });
     if (tab === 'layers') renderLayers();
+    if (tab === 'styles') renderStylesPanel();
     if(tab==='templates'&&templateListLoaded)loadPublishedTemplates();
     syncDesignPanels();
     if (workbench) workbench.render();
@@ -1012,7 +1151,7 @@
   });
   // Keep creation tools together and document management at the foot of the rail.
   const rail = document.querySelector('.studio-rail');
-  ['templates','text','elements','library','uploads','brand','layers','resize','history'].forEach(/** Apply rail.querySelector and rail.appendChild to this entry. */ tab => {
+  ['templates','text','elements','library','uploads','brand','styles','layers','resize','history'].forEach(/** Apply rail.querySelector and rail.appendChild to this entry. */ tab => {
     const button = rail.querySelector('[data-tab="' + tab + '"]'); if (button) rail.appendChild(button);
   });
   syncShellControls();

@@ -241,3 +241,11 @@
 
 .studio-style-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 #studio-style-feedback:empty { display: none; }
+
+.studio-style-library { padding: 0 14px 16px; }
+.studio-style-library .field select { width: 100%; }
+.studio-style-library ul { padding: 0; margin: 0; list-style: none; display: grid; gap: 5px; }
+.studio-style-library li button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+.studio-style-library h3 { margin-top: 14px; font-size: 11px; }
+.studio-style-preview { min-height: 48px; margin-bottom: 12px; display: grid; place-items: center; background: var(--surface-2); }
+.studio-style-library form .property-status:empty { display: none; }
