@@ -425,6 +425,42 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await waitSaved();
       assert.equal(framingPhoto().src, beforeSwap.src);
       assert.deepEqual(framingPhoto().crop, beforeSwap.crop);
+      const photoNode = page.locator('#page-stage .block[data-id="' + beforeSwap.id + '"]');
+      const preview = page.getByLabel('Reposition photo on canvas');
+      await page.getByRole('button', { name: 'Crop on canvas' }).click();
+      await preview.waitFor();
+      await page.getByLabel('Crop zoom').fill('3');
+      await preview.press('Escape');
+      await preview.waitFor({ state: 'detached' });
+      assert.deepEqual(framingPhoto().crop, beforeSwap.crop);
+      await photoNode.dblclick();
+      await preview.waitFor();
+      await page.getByLabel('Crop zoom').fill('3');
+      const cropBox = await preview.boundingBox();
+      const cx = cropBox.x + cropBox.width / 2, cy = cropBox.y + cropBox.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx + 25, cy + 18, { steps: 4 });
+      await page.mouse.up();
+      await preview.press('Enter');
+      await waitSaved();
+      assert.ok(framingPhoto().crop.w < beforeSwap.crop.w);
+      assert.notEqual(framingPhoto().crop.x, (1 - framingPhoto().crop.w) / 2);
+      for (const key of ['x', 'y', 'width', 'height', 'rotation']) assert.equal(framingPhoto()[key], beforeSwap[key]);
+      const canvasCropStyle = await photoNode.locator('img').evaluate(img =>
+        [img.style.left, img.style.top, img.style.width, img.style.height]);
+      const output = await browser.newPage();
+      try {
+        await output.route('**/*', route => route.abort());
+        await output.setContent(require('../src/lib/studioExport').buildDocumentHtml(files.get('project').data, 'Crop test'));
+        const exported = await output.locator('[data-studio-export-block="' + beforeSwap.id + '"] img').evaluate(img =>
+          [img.style.left, img.style.top, img.style.width, img.style.height]);
+        assert.deepEqual(exported, canvasCropStyle);
+      } finally { await output.close(); }
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.deepEqual(framingPhoto().crop, beforeSwap.crop);
+      console.log('Canvas crop: double-click, zoom and pan, Escape, Enter, one-step undo and export parity passed');
       assert.deepEqual(errors, []);
       console.log('Photo replacement: frame and shape mask preserved, crop reset, and one-step undo passed');
       return;

@@ -222,3 +222,19 @@
 .studio-text-fit-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; margin: 0 0 14px; }
 .studio-text-fit-controls .field { flex: 1; margin: 0; }
 .studio-overflow-warning { pointer-events: none; }
+
+.block.studio-crop-on-canvas {
+  cursor: grab;
+  touch-action: none;
+  outline: 2px solid var(--accent);
+}
+.studio-crop-on-canvas:active { cursor: grabbing; }
+.studio-crop-on-canvas * { pointer-events: none; }
+.studio-crop-canvas-controls,
+.studio-crop-canvas-controls label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio-crop-canvas-controls input { width: clamp(50px, 12vw, 120px); }

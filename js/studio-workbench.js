@@ -104,16 +104,149 @@
         app.patch({ tableData: rows, menuRowHeight: height, fontSize: Math.max(8, Math.min(100, Number($('studio-menu-size').value) || 22)), height: rows.length * height });
       };
     }
+    let canvasCrop = null;
+
+    function cancelCanvasCrop(restoreFocus = false) {
+      const session = canvasCrop;
+      if (!session) return;
+      canvasCrop = null;
+      session.events.abort();
+      session.preview?.remove();
+      session.controls?.remove();
+      if (session.node.isConnected) session.node.style.visibility = session.visibility;
+      if (restoreFocus) $('page-stage').focus({ preventScroll: true });
+    }
+
+    function cropSettings(block, width, height) {
+      if (!block.crop) return { zoom: 1, x: .5, y: .5 };
+      const base = F.coverCrop(block, width, height, 1, .5, .5);
+      return {
+        zoom: Math.max(1, Math.min(5, base.w / block.crop.w)),
+        x: block.crop.x / Math.max(.0001, 1 - block.crop.w),
+        y: block.crop.y / Math.max(.0001, 1 - block.crop.h),
+      };
+    }
+
+    async function cropOnCanvas(photo, node) {
+      if (!photo.src || locked(photo)) return;
+      cancelCanvasCrop();
+      const session = { events: new AbortController(), node, visibility: node.style.visibility };
+      canvasCrop = session;
+      const targetDoc = doc(), targetPage = app.page(), source = photo.src;
+      const current = () => canvasCrop === session && doc() === targetDoc && app.page() === targetPage &&
+        node.isConnected && block() === photo && targetPage.blocks.includes(photo) && photo.src === source && !locked(photo);
+      const { signal } = session.events;
+      const listen = (target, name, callback, options = {}) => target.addEventListener(name, callback, { ...options, signal });
+      try {
+        const image = await moreImageOps.loadImage(source);
+        if (!current()) { if (canvasCrop === session) cancelCanvasCrop(); return; }
+        const { naturalWidth: width, naturalHeight: height } = image;
+        const state = cropSettings(photo, width, height);
+        const originalCrop = photo.crop;
+        const initial = { ...state };
+        const renderedPhoto = StudioData.getEffectiveBlocks(targetPage, targetDoc).find(item => item.id === photo.id) || photo;
+        const crop = () => F.coverCrop(photo, width, height, state.zoom, state.x, state.y);
+        const preview = session.preview = document.createElement('div');
+        preview.className = 'block image studio-crop-on-canvas';
+        preview.setAttribute('aria-label', 'Reposition photo on canvas');
+        preview.tabIndex = 0;
+        preview.style.cssText = node.style.cssText;
+        const controls = session.controls = document.createElement('div');
+        controls.className = 'studio-crop-canvas-controls';
+        controls.setAttribute('role', 'group');
+        controls.setAttribute('aria-label', 'Crop controls');
+        controls.innerHTML = '<label>Crop zoom <input type="range" min="1" max="5" step=".01" aria-label="Crop zoom"></label>' +
+          '<button type="button" data-canvas-crop-reset>Reset</button>' +
+          '<button type="button" data-canvas-crop-cancel>Cancel</button>' +
+          '<button type="button" class="primary" data-canvas-crop-apply>Apply crop</button>';
+        const zoom = controls.querySelector('input');
+        zoom.value = state.zoom;
+        node.after(preview);
+        document.querySelector('.canvas-toolbar').prepend(controls);
+        let drag = null, pendingFrame = 0;
+        signal.addEventListener('abort', () => cancelAnimationFrame(pendingFrame), { once: true });
+        function paint() {
+          preview.innerHTML = StudioImages.renderImageHtml({ ...renderedPhoto, objectFit: 'cover', crop: crop() });
+        }
+        function queuePaint() {
+          if (pendingFrame) return;
+          pendingFrame = requestAnimationFrame(() => { pendingFrame = 0; paint(); });
+        }
+        function apply() {
+          if (!current()) { cancelCanvasCrop(); return; }
+          const next = crop();
+          const unchanged = originalCrop && ['x', 'y', 'zoom'].every(key => initial[key] === state[key]);
+          cancelCanvasCrop(true);
+          if (unchanged) return;
+          Object.assign(photo, { crop: next, objectFit: 'cover', sourceWidth: width, sourceHeight: height });
+          app.commit();
+        }
+        function nudge(dx, dy, start = state) {
+          const c = crop();
+          const clamp = value => Math.max(0, Math.min(1, value));
+          state.x = clamp(start.x - dx / photo.width * c.w / Math.max(.001, 1 - c.w));
+          state.y = clamp(start.y - dy / photo.height * c.h / Math.max(.001, 1 - c.h));
+          queuePaint();
+        }
+        function keydown(event) {
+          if (event.key === 'Escape') cancelCanvasCrop(true);
+          else if (event.key === 'Enter' && !event.target.closest('button')) apply();
+          else if (event.target === preview && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+            const step = event.shiftKey ? 10 : 1;
+            nudge(event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0,
+              event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+          } else return;
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        listen(preview, 'keydown', keydown);
+        listen(controls, 'keydown', keydown);
+        listen(preview, 'pointerdown', event => {
+          if (event.button !== 0 || drag) return;
+          event.preventDefault();
+          event.stopPropagation();
+          preview.focus({ preventScroll: true });
+          preview.setPointerCapture(event.pointerId);
+          const transform = getComputedStyle(preview).transform;
+          drag = {
+            id: event.pointerId, clientX: event.clientX, clientY: event.clientY, ...state,
+            inverse: new DOMMatrixReadOnly(transform === 'none' ? undefined : transform).inverse(),
+          };
+        });
+        listen(preview, 'pointermove', event => {
+          if (event.pointerId !== drag?.id) return;
+          const dx = (event.clientX - drag.clientX) / app.zoom();
+          const dy = (event.clientY - drag.clientY) / app.zoom();
+          nudge(drag.inverse.a * dx + drag.inverse.c * dy, drag.inverse.b * dx + drag.inverse.d * dy, drag);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+          listen(preview, type, event => { if (event.pointerId === drag?.id) drag = null; });
+        }
+        listen(document, 'pointerdown', event => {
+          if (!preview.contains(event.target) && !controls.contains(event.target)) cancelCanvasCrop();
+        }, { capture: true });
+        listen(zoom, 'input', () => { state.zoom = Number(zoom.value); queuePaint(); });
+        listen(controls.querySelector('[data-canvas-crop-reset]'), 'click', () => {
+          Object.assign(state, { zoom: 1, x: .5, y: .5 });
+          zoom.value = 1;
+          queuePaint();
+        });
+        listen(controls.querySelector('[data-canvas-crop-cancel]'), 'click', () => cancelCanvasCrop(true));
+        listen(controls.querySelector('[data-canvas-crop-apply]'), 'click', apply);
+        paint();
+        node.style.visibility = 'hidden';
+        preview.focus({ preventScroll: true });
+      } catch (error) {
+        if (canvasCrop === session) { cancelCanvasCrop(); notify(error); }
+      }
+    }
+
     /** Compute crop. */
     async function crop(b) {
       if (locked(b)) return;
       const source = b.src, image = await moreImageOps.loadImage(source);
       const sw = image.naturalWidth, sh = image.naturalHeight;
-      let zoom = 1, x = .5, y = .5, drag = null;
-      if (b.crop) {
-        const base = F.coverCrop(b, sw, sh, 1, .5, .5);
-        zoom = Math.max(1, base.w / b.crop.w); x = b.crop.x / Math.max(.0001, 1 - b.crop.w); y = b.crop.y / Math.max(.0001, 1 - b.crop.h);
-      }
+      let { zoom, x, y } = cropSettings(b, sw, sh), drag = null;
       const width = Math.min(500, b.width), height = width * b.height / b.width;
       cropDialog = dialog('Reposition photo', '<p class="panel-note">Drag to move the photo inside its frame. The original image stays intact.</p><div class="studio-crop-preview" style="width:' + width + 'px;height:' + height + 'px;max-height:55vh;aspect-ratio:' + b.width + '/' + b.height + '"><canvas></canvas></div><label class="field">Zoom<input data-crop-zoom type="range" min="1" max="5" step=".01" value="' + zoom + '"></label><div class="feature-dialog-actions"><button data-crop-reset>Reset</button><button data-crop-apply class="primary">Apply crop</button></div>', /** Complete dialog; run element.querySelector and paint. */ element => {
         const canvas = element.querySelector('canvas'); canvas.width = Math.round(width * 2); canvas.height = Math.round(height * 2);
@@ -140,7 +273,7 @@
     /** Compute photo tools. */
     function photoTools(b) {
       const tools = document.createElement('details'); tools.className = 'property-section'; tools.dataset.studioExtension = 'photo'; tools.open = true;
-      tools.innerHTML = '<summary>Photo framing</summary><div class="studio-photo-actions"><button id="studio-replace-photo">Replace photo</button><input id="studio-replace-file" type="file" accept="image/*" hidden><button id="studio-select-subject">Select subject</button><button id="studio-fit-page">Fit whole photo to page</button><button id="studio-fill-page">Fill page with crop</button><button id="studio-reposition">Crop / reposition</button><button id="studio-remove-background">Remove solid backdrop</button></div><label class="field">Shape mask<select id="studio-photo-mask">' + StudioImages.MASK_PRESETS.map(/** Complete StudioImages.MASK_PRESETS.map; run esc. */ mask => '<option value="' + mask.id + '">' + esc(mask.label) + '</option>').join('') + '</select></label><p class="property-status">Select subject for people and products, or remove a solid backdrop. Refine the result in Layer mask.</p>';
+      tools.innerHTML = '<summary>Photo framing</summary><div class="studio-photo-actions"><button id="studio-replace-photo">Replace photo</button><input id="studio-replace-file" type="file" accept="image/*" hidden><button id="studio-select-subject">Select subject</button><button id="studio-fit-page">Fit whole photo to page</button><button id="studio-fill-page">Fill page with crop</button><button id="studio-crop-on-canvas" type="button">Crop on canvas</button><button id="studio-reposition">Crop / reposition</button><button id="studio-remove-background">Remove solid backdrop</button></div><label class="field">Shape mask<select id="studio-photo-mask">' + StudioImages.MASK_PRESETS.map(/** Complete StudioImages.MASK_PRESETS.map; run esc. */ mask => '<option value="' + mask.id + '">' + esc(mask.label) + '</option>').join('') + '</select></label><p class="property-status">Select subject for people and products, or remove a solid backdrop. Refine the result in Layer mask.</p>';
       $('props').appendChild(tools); tools.querySelectorAll('button,select').forEach(/** Update node.disabled from tools.querySelectorAll. */ node => node.disabled = locked(b));
       $('studio-photo-mask').value = b.imageMask || '';
       $('studio-photo-mask').onchange = /** Compute $.onchange. Returns the result of app.patch. */ event => app.patch({ imageMask: event.target.value });
@@ -187,6 +320,10 @@
           app.status(mode==='fit'?'Whole photo visible. Different proportions may leave space around it.':'Page filled. Use Crop / reposition to choose the visible area.');
         };
       });
+      $('studio-crop-on-canvas').onclick = () => {
+        const node = [...$('page-stage').querySelectorAll('.block[data-id]')].find(item => item.dataset.id === b.id);
+        if (node) cropOnCanvas(b, node);
+      };
       $('studio-reposition').onclick = /** Compute $.onclick. Returns the result of crop.catch. */ () => crop(b).catch(notify);
       $('studio-remove-background').onclick = /** Compute $.onclick. Returns the result of removeBackground.catch. */ () => removeBackground(b).catch(notify);
     }
@@ -415,7 +552,7 @@
     $('studio-download-backup').onclick = /** Compute $.onclick. */ () => {
       if (!doc()) return; const blob = new Blob([JSON.stringify(doc(), null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'studio-design-backup.json'; link.click(); setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ () => URL.revokeObjectURL(url), 4000);
     };
-    return { editImage: b => creative && creative.maskEditor(b), render, rememberSections, conflict, exportSettings,reviewExportBounds,textChanged:scheduleChecks, checks: allChecks };
+    return { cropOnCanvas, cancelCanvasCrop, editImage: b => creative && creative.maskEditor(b), render, rememberSections, conflict, exportSettings,reviewExportBounds,textChanged:scheduleChecks, checks: allChecks };
   }
   global.StudioWorkbench = { mount };
 })(typeof window !== 'undefined' ? window : globalThis);

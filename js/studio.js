@@ -199,6 +199,7 @@
   }
   /** Render canvas. */
   function renderCanvas() {
+    workbench?.cancelCanvasCrop();
     const page = currentPage();
     $('empty-canvas').hidden = !!page; $('stage-wrap').hidden = !page;
     if (!page) return;
@@ -240,6 +241,15 @@
         commit(ids);
       },
       onSave:save,
+      onPhotoCrop: (block, node) => {
+        if (selected.length !== 1 || selected[0] !== block.id) {
+          choose(block.id);
+          binding.syncSelection();
+          renderProps();
+          renderLayers();
+        }
+        workbench?.cropOnCanvas(block, node);
+      },
       onTextCommit:/** Handle text commit. */ (block,text,runs)=>{previewText(block,text,runs);flushTextEdit();},
       onBlockChange: /** Handle block change. */ (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
     });

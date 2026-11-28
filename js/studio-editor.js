@@ -1244,7 +1244,14 @@
       if (getTool() === 'hand') return;
       const node = e.currentTarget;
       const b = getBlock(node.dataset.id);
-      if (unavailable(b) || b.type === 'image' || b.type === 'divider') return;
+      if (unavailable(b) || b.type === 'divider') return;
+      if (b.type === 'image') {
+        if (config.onPhotoCrop && b.src) {
+          e.stopPropagation();
+          config.onPhotoCrop(b, node);
+        }
+        return;
+      }
       if (b.type === 'shape' && !(global.StudioShapes && StudioShapes.acceptsText(b))) return;
       e.stopPropagation();
       startInlineEdit(node, b);
