@@ -75,6 +75,7 @@ module.exports = [
   'js/minimap.js',
   'js/photolab-handoff.js',
   'js/more-api-client.js',
+  'js/quick-open.js',
   'js/plan-gate-client.js',
   'js/i18n.js',
   'js/analytics-client.js',
