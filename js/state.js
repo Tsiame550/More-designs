@@ -1205,6 +1205,8 @@ const State = (/** Initialize the state module in its private scope. */ function
         targetPageId:   link.targetPageId   || null,
         trigger:        link.trigger        || 'click',
         action:         link.action         || 'navigate',
+        overlayPosition: link.overlayPosition || 'center',
+        overlayBackground: link.overlayBackground || 'rgba(0,0,0,0.4)',
         // URL / external
         url:            link.url            || '',
         externalTarget: link.externalTarget || '_blank',

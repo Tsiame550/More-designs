@@ -680,7 +680,7 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
   }
 
   /** Build interactions js. Returns the result of parts.join. */
-  function _buildInteractionsJs(pageSnapshots, assetPrefix) {
+  function _buildInteractionsJs(pageSnapshots, assetPrefix, standalone = false) {
     if (typeof State === 'undefined') return '// No interactions\n';
     const links = (State.getProtoLinks && State.getProtoLinks()) || [];
 
@@ -689,18 +689,19 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
 
     const elementById = {};
     pageSnapshots.forEach(/** Visit each entry while preparing build interactions js. */ pg => {
-      Object.values(pg.elements || {}).forEach(/** Update elementById from Object.values. */ el => { elementById[el.id] = el; });
+      const visit=el=>{if(!el)return;elementById[el.id]=el;(el.children||[]).forEach(visit);Object.values(el.responsive||{}).forEach(v=>(v.children||[]).forEach(visit));};
+      Object.values(pg.elements || {}).forEach(visit);
     });
 
     const hasForms = typeof Forms !== 'undefined' && pageSnapshots.some(/** Compute page has forms. */ pg => Forms.pageHasForms(pg.elements));
     const needsMotion = _projectNeedsMotionRuntime(pageSnapshots);
     const parts = [];
 
-    if (needsMotion && typeof MotionCompile !== 'undefined' && MotionCompile.runtimeScript) {
+    if (!standalone && needsMotion && typeof MotionCompile !== 'undefined' && MotionCompile.runtimeScript) {
       parts.push('/** more export — element motion triggers (click / inView) */\n' + MotionCompile.runtimeScript());
     }
 
-    if (hasForms && typeof Forms !== 'undefined' && Forms.buildPageInitScript) {
+    if (!standalone && hasForms && typeof Forms !== 'undefined' && Forms.buildPageInitScript) {
       parts.push('/** more export — form bindings */\n' + Forms.buildPageInitScript(links, elementById));
     }
 
@@ -716,12 +717,16 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
     const lines = [
       '/** more export — proto link interactions */',
       '(function () {',
-      '  function q(sel) { return document.querySelector(sel); }',
+      '  var protoIds='+JSON.stringify(Object.fromEntries(Object.values(elementById).map(el=>['.'+_svCls(el),el.id])))+';',
+      `  function q(sel) { var id=protoIds[sel];return (id&&document.querySelector('[data-more-id='+JSON.stringify(id)+']'))||document.querySelector(sel); }`,
+      PrototypeOverlays.source(),
     ];
 
     links.forEach(/** Update body from links. */ link => {
       const srcEl = elementById[link.sourceId];
       if (!srcEl) return;
+      // The generated page already initializes native form submission handlers.
+      if(standalone && link.trigger==='submit' && ['form-container','form-button'].includes(srcEl.type))return;
       const srcCls = _svCls(srcEl);
       const evt = evtMap[link.trigger] || 'click';
       let body = '';
@@ -729,7 +734,7 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
       switch (link.action) {
         case 'navigate_page': {
           const slug = slugById[link.targetPageId] || link.targetPageId;
-          body = `    if (window.moreNavigatePage) window.moreNavigatePage(${JSON.stringify(slug)});\n    else { window.location.href = ${JSON.stringify((assetPrefix || '') + 'pages/' + slug + '.html')}; }`;
+          body = `    if (window.moreNavigatePage) window.moreNavigatePage(${JSON.stringify(slug)});\n    else { window.location.href = ${JSON.stringify(standalone ? _hrefForExportSlug(slug) : (assetPrefix || '') + 'pages/' + slug + '.html')}; }`;
           break;
         }
         case 'navigate': {
@@ -737,9 +742,17 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
           if (tgt) body = `    var t=q(".${_svCls(tgt)}"); if(t) t.scrollIntoView({behavior:"smooth",block:"start"});`;
           break;
         }
+        case 'overlay': {
+          const tgt=elementById[link.targetFrameId];
+          if(tgt)body=`    MorePrototypeOverlay.open(q(".${_svCls(tgt)}"),${JSON.stringify({position:link.overlayPosition,background:link.overlayBackground,label:tgt.label})});`;
+          break;
+        }
+        case 'close_overlay':
+          body='    MorePrototypeOverlay.close();';
+          break;
         case 'url': {
-          const url = link.url || '#';
-          body = `    window.open(${JSON.stringify(url)}, ${JSON.stringify(link.externalTarget || '_blank')});`;
+          const url = CodeGen.safeLinkHref(link.url);
+          if(url)body = `    window.open(${JSON.stringify(url)}, ${JSON.stringify(link.externalTarget || '_blank')},'noopener');`;
           break;
         }
         case 'scroll': {
@@ -796,14 +809,18 @@ HTML markup, CSS declarations and executable JavaScript are separated into reada
         `    var el = q(".${srcCls}");`,
         '    if (!el) return;',
         '    MoreExportStyles.forElement(el).cursor = "pointer";',
-        `    el.addEventListener(${JSON.stringify(evt)}, function (e) {`,
+        '    if(!el.matches("button,a,input,select,textarea")){el.tabIndex=0;el.setAttribute("role","button");}',
+        `    document.addEventListener(${JSON.stringify(evt)}, function (e) {`,
+        `      var el=e.target.closest&&e.target.closest(${JSON.stringify("[data-more-id="+JSON.stringify(srcEl.id)+"]")}); if(!el)return;`,
+        ['mouseenter','mouseleave'].includes(evt)?'      if(e.target!==el)return;':'',
         '      e.preventDefault();',
         body,
-        '    });',
+        `    },${['mouseenter','mouseleave','invalid'].includes(evt)});`,
         '  })();'
       );
     });
 
+    links.filter(l=>l.action==='overlay').forEach(link=>{const target=elementById[link.targetFrameId];if(target)lines.push(`  var overlaySource=q(".${_svCls(target)}");if(overlaySource)MorePrototypeOverlay.hideSource(overlaySource);`);});
     lines.push('})();');
     parts.push(lines.join('\n'));
     return parts.join('\n\n');
@@ -1384,7 +1401,8 @@ Multi-page: use hash links (\`#page-home\`) or open standalone files in \`pages/
           const complete = selected.map((page, index) => {
             if (byId.has(page.id)) return byId.get(page.id);
             const snapshot = bySnapshot.get(page.id);
-            const html = snapshot ? _runWithPageState(snapshot, () => CodeGen.generatePage('html')) : '';
+            let html = snapshot ? _runWithPageState(snapshot, () => CodeGen.generatePage('html')) : '';
+            if(snapshot){const runtime=_buildInteractionsJs(snapshots,'',true).replace(/<\/script/gi,'<\\/script');html=html.replace(/<\/body>/i,'<script>'+runtime+'</script></body>');}
             if (snapshot && !html) throw new Error('A canvas page could not be generated');
             return { id: page.id, name: page.name || 'Page ' + (index + 1),
               slug: globalThis.SitePages?.routes().find(p=>p.id===page.id)?.slug || page.slug || _pageSlug(page.name, page.id, index), generated: true,

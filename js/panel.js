@@ -1140,6 +1140,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
   const _ACTIONS = [
     { value: 'navigate',       label: 'Navigate to Frame' },
     { value: 'overlay',        label: 'Open Overlay' },
+    { value: 'close_overlay',  label: 'Close Overlay' },
     { value: 'navigate_page',  label: 'Navigate to Page' },
     { value: 'url',            label: 'Open URL' },
     { value: 'scroll',         label: 'Scroll to Element' },
@@ -1390,6 +1391,7 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
       _refreshAnimSection(val);
     });
 
+    actionSel.setAttribute('aria-label','Interaction action');
     card.appendChild(_row('', actionSel));
     card.appendChild(detailsContainer);
     _renderActionDetails(detailsContainer, linkId, link);
@@ -1413,7 +1415,9 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
   function _renderActionDetails(container, linkId, link) {
     container.innerHTML = '';
 
-    if (link.action === 'navigate' || link.action === 'overlay') {
+    if(link.action==='close_overlay'){
+      const hint=document.createElement('p');hint.className='panel-note';hint.textContent='Closes the active overlay. Test it in Preview.';container.appendChild(hint);
+    } else if (link.action === 'navigate' || link.action === 'overlay') {
       const frames = _getFrameOptions();
       if (!frames.length) {
         const hint = document.createElement('div');

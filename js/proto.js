@@ -484,6 +484,7 @@ const Proto = (/** Initialize the proto module in its private scope. */ () => {
           const tgt = l.targetFrameId ? State.getElement(l.targetFrameId) : null;
           return tgt ? `◱ Overlay ${tgt.label || tgt.type}` : '◱ (choose overlay)';
         }
+        case 'close_overlay': return '✕ Close overlay';
         case 'navigate_page': {
           const pg = (State.getPages?.() || []).find(/** Match p.id to l.target page id. */ p => p.id === l.targetPageId);
           return pg ? `⇒ ${pg.name}` : '⇒ (choose page)';
@@ -937,6 +938,7 @@ function _bindDelayTriggers(){
 
 // ── Key triggers ──
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&_overlayOpen){e.preventDefault();_clearOverlay();return;}
   const currentScreen=document.getElementById('screen-'+_current);
   if(!currentScreen)return;
   if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
@@ -1001,6 +1003,7 @@ function _run(linkData,el){
       if(_overlayOpen){_clearOverlay();return;}
       _openOverlay(target,overlayPos,overlayBg,resolvedAnim,ms);break;
     }
+    case'close_overlay':_clearOverlay();break;
     case'navigate_page':{
       if(!target){toast('⚠ No page selected');return;}
       const pageScreens=_screens.filter(s=>s.pageId===target);
@@ -1043,7 +1046,7 @@ function _links(el){try{return el?.dataset?.protoLinks?JSON.parse(el.dataset.pro
 
 const frame=document.getElementById('proto-frame');
 frame.addEventListener('click',e=>{
-  if(_overlayOpen){return;}
+  if(_overlayOpen&&!e.target.closest('.proto-overlay-frame')){return;}
   const el=e.target.closest('[data-proto-links]');if(!el)return;
   const ls=_links(el);if(!ls)return;
   ls.filter(l=>!l.trigger||l.trigger==='click').forEach(l=>_run(l,el));

@@ -46,6 +46,7 @@ module.exports = [
   'js/codegen.js',
   'js/ship-power.js',
   'js/clean-export.js',
+  'js/prototype-overlays.js',
   'js/export-zip.js',
   'js/canvas-preview.js',
   'js/codeparser.js',
