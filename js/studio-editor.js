@@ -480,7 +480,7 @@
 
     /** Ensure guides. Returns guides el. */
     function ensureGuides() {
-      if (!guidesEl) {
+      if (!guidesEl || guidesEl.parentNode !== stageEl) {
         guidesEl = document.createElement('div');
         guidesEl.className = 'snap-guides';
         stageEl.appendChild(guidesEl);
@@ -494,18 +494,25 @@
       if (guidesEl) guidesEl.innerHTML = '';
     }
 
-    /** Show guides. */
-    function showGuides(lines) {
-      const key = (lines || []).map(/** Complete map. */ function (ln) { return ln.type + ':' + ln.pos; }).join('|');
-      if (key === guideKey) return;
-      guideKey = key;
-      const g = ensureGuides();
-      g.innerHTML = (lines || []).map(/** Complete map. */ function (ln) {
-        if (ln.type === 'v') {
-          return '<div class="guide-v" style="left:' + ln.pos + 'px"></div>';
-        }
-        return '<div class="guide-h" style="top:' + ln.pos + 'px"></div>';
+    /** Render the winning alignment guides and optional gap measurements. */
+    function showGuides(lines, gaps = []) {
+      const html = lines.map(line => {
+        const vertical = line.type === 'v';
+        return '<div class="guide-' + line.type + '" style="' + (vertical ? 'left:' : 'top:') + line.pos + 'px">' +
+          (line.label ? '<span>' + line.label + '</span>' : '') + '</div>';
+      }).join('') + gaps.map(gap => {
+        const length = gap.stop - gap.start;
+        const style = gap.axis === 'x'
+          ? 'left:' + gap.start + 'px;top:' + gap.at + 'px;width:' + length + 'px'
+          : 'top:' + gap.start + 'px;left:' + gap.at + 'px;height:' + length + 'px';
+        return '<div class="studio-gap-guide studio-gap-' + gap.axis + '" style="' + style + '"><span>' +
+          Number(length.toFixed(1)) + ' px</span></div>';
       }).join('');
+      if (html === guideKey) return;
+      guideKey = html;
+      const guides = ensureGuides();
+      guides.style.setProperty('--guide-label-scale', String(1 / getZoom()));
+      guides.innerHTML = html;
     }
 
     /** Compute index nodes. */
@@ -695,17 +702,16 @@
     }
 
     /** Compute snap lines. Returns an object containing x, y, lines. */
-    function computeSnapLines(block, nx, ny, skipIds) {
+    function computeSnapLines(block, nx, ny, skipIds, neighbors) {
       const page = getPage();
       if (!page || !snapOn()) return { x: nx, y: ny, lines: [] };
       const threshold = 6;
-      const lines = [];
       const skip = skipIds || [];
       const edges = {
         l: nx, r: nx + block.width, cx: nx + block.width / 2,
         t: ny, b: ny + block.height, cy: ny + block.height / 2,
       };
-      const margin = page.margin || 56;
+      const margin = config.spacingGuides ? page.margin ?? 56 : page.margin || 56;
       const targetsX = [margin, page.width / 2, page.width - margin];
       const targetsY = [margin, page.height / 2, page.height - margin];
       const doc = config.getDoc ? config.getDoc() : null;
@@ -716,43 +722,42 @@
           spec.baselines.forEach(/** Collect this entry in targetsY. */ function (y) { targetsY.push(y); });
         }
       }
-      (page.blocks || []).forEach(/** Apply skip.indexOf and StudioLayers.layerState to this entry. */ function (b) {
-        if (b.id === block.id || skip.indexOf(b.id) >= 0) return;
-        if (global.StudioLayers ? StudioLayers.layerState(page, b).hidden : b.layerHidden) return;
+      const labelsX = targetsX.map((_, index) => ['Page margin', 'Page center', 'Page margin'][index] || 'Grid');
+      const labelsY = targetsY.map((_, index) => ['Page margin', 'Page center', 'Page margin'][index] || 'Grid');
+      for (const b of neighbors || page.blocks || []) {
+        if (!neighbors && (b.id === block.id || skip.includes(b.id) ||
+            (global.StudioLayers ? StudioLayers.layerState(page, b).hidden : b.layerHidden))) continue;
         targetsX.push(b.x, b.x + b.width / 2, b.x + b.width);
         targetsY.push(b.y, b.y + b.height / 2, b.y + b.height);
-      });
-      let bestDx = null;
-      let bestDy = null;
-      const blockEdgesX = [
-        { key: 'l', val: edges.l }, { key: 'cx', val: edges.cx }, { key: 'r', val: edges.r },
-      ];
-      const blockEdgesY = [
-        { key: 't', val: edges.t }, { key: 'cy', val: edges.cy }, { key: 'b', val: edges.b },
-      ];
-      blockEdgesX.forEach(/** Visit each entry while preparing compute snap lines. */ function (be) {
-        targetsX.forEach(/** Update bestDx from targetsX. */ function (tx) {
-          const d = Math.abs(be.val - tx);
-          if (d <= threshold && (bestDx == null || d < Math.abs(bestDx))) {
-            bestDx = tx - be.val;
-            lines.push({ type: 'v', pos: tx });
+        labelsX.push('Layer edge', 'Layer center', 'Layer edge');
+        labelsY.push('Layer edge', 'Layer center', 'Layer edge');
+      }
+      function bestMatch(values, targets, labels, type) {
+        let best = null;
+        for (const value of values) {
+          for (let index = 0; index < targets.length; index++) {
+            const delta = targets[index] - value;
+            if (Math.abs(delta) <= threshold && (!best || Math.abs(delta) < Math.abs(best.delta))) {
+              best = { delta, type, pos: targets[index], label: config.spacingGuides ? labels[index] : '' };
+            }
           }
-        });
-      });
-      blockEdgesY.forEach(/** Visit each entry while preparing compute snap lines. */ function (be) {
-        targetsY.forEach(/** Update bestDy from targetsY. */ function (ty) {
-          const d = Math.abs(be.val - ty);
-          if (d <= threshold && (bestDy == null || d < Math.abs(bestDy))) {
-            bestDy = ty - be.val;
-            lines.push({ type: 'h', pos: ty });
-          }
-        });
-      });
-      return {
-        x: nx + (bestDx || 0),
-        y: ny + (bestDy || 0),
-        lines: lines.slice(0, 4),
-      };
+        }
+        return best;
+      }
+      const x = bestMatch([edges.l, edges.cx, edges.r], targetsX, labelsX, 'v');
+      const y = bestMatch([edges.t, edges.cy, edges.b], targetsY, labelsY, 'h');
+      return { x: nx + (x?.delta || 0), y: ny + (y?.delta || 0), lines: [x, y].filter(Boolean) };
+    }
+
+    function prepareSpacing() {
+      if (!config.spacingGuides || !drag.moveIds.length) return;
+      const page = getPage();
+      const ids = new Set(drag.moveIds);
+      const bounds = page.blocks.filter(block => ids.has(block.id) && block.type !== 'group');
+      if (!bounds.length) return;
+      drag.spacingBounds = transformBounds(bounds);
+      drag.spacingNeighbors = page.blocks.filter(block => !ids.has(block.id) &&
+        block.type !== 'group' && !StudioLayers.layerState(page, block).hidden).map(StudioFeatures.bounds);
     }
 
     /** Handle mouse move. */
@@ -813,6 +818,7 @@
         drag.id=copy.id;drag.moveIds=copy.ids;drag.copyIds=new Set(copy.ids);drag.duplicateTransaction=copy.transaction;drag.starts={};
         copy.ids.forEach(id=>{const block=getBlock(id);if(block)drag.starts[id]={x:block.x,y:block.y};});
         const primary=getBlock(copy.id);drag.ox=primary.x;drag.oy=primary.y;
+        prepareSpacing();
       }
       const b = getBlock(drag.id);
       if (unavailable(b)) return;
@@ -820,32 +826,49 @@
       if (drag.mode === 'move') {
         const dx = (e.clientX - drag.startX) / zoom;
         const dy = (e.clientY - drag.startY) / zoom;
-        let nx = drag.ox + dx;
-        let ny = drag.oy + dy;
-        const snapped = computeSnapLines(b, nx, ny, drag.moveIds);
-        let finalX = snapped.x;
-        let finalY = snapped.y;
-        if (!snapped.lines.length) {
-          finalX = snap(nx, snapEnabled, step);
-          finalY = snap(ny, snapEnabled, step);
-        } else {
-          finalX = Math.round(finalX);
-          finalY = Math.round(finalY);
+        const bounds = drag.spacingBounds;
+        const baseX = bounds ? bounds.x : drag.ox, baseY = bounds ? bounds.y : drag.oy;
+        const nx = baseX + dx, ny = baseY + dy;
+        const snapped = computeSnapLines(bounds || b, nx, ny, drag.moveIds, drag.spacingNeighbors);
+        let finalX = snapped.lines.length ? Math.round(snapped.x) : snap(nx, snapEnabled, step);
+        let finalY = snapped.lines.length ? Math.round(snapped.y) : snap(ny, snapEnabled, step);
+        let gaps = [];
+        if (bounds) {
+          const page = getPage(), margin = page.margin ?? 56;
+          const inspect = (x, y, tolerance) => [
+            StudioFeatures.spacing({ ...bounds, x, y }, drag.spacingNeighbors, 'x', margin, page.width - margin, tolerance),
+            StudioFeatures.spacing({ ...bounds, x, y }, drag.spacingNeighbors, 'y', margin, page.height - margin, tolerance),
+          ];
+          finalX = snapped.lines.some(line => line.type === 'v') ? snapped.x : baseX + Math.round(dx);
+          finalY = snapped.lines.some(line => line.type === 'h') ? snapped.y : baseY + Math.round(dy);
+          if (snapEnabled) {
+            const [horizontal, vertical] = inspect(nx, ny, 6);
+            if (horizontal.delta !== null) {
+              finalX = nx + horizontal.delta;
+              snapped.lines = snapped.lines.filter(line => line.type !== 'v');
+            }
+            if (vertical.delta !== null) {
+              finalY = ny + vertical.delta;
+              snapped.lines = snapped.lines.filter(line => line.type !== 'h');
+            }
+          }
+          gaps = inspect(finalX, finalY, .001).flatMap(result =>
+            snapEnabled && result.gaps.length ? result.gaps : e.altKey && !drag.duplicateIntent ? result.measurements : []);
         }
-        const offX = finalX - drag.ox;
-        const offY = finalY - drag.oy;
+        const offX = finalX - baseX;
+        const offY = finalY - baseY;
         drag.moveIds.forEach(/** Update blk.x, blk.y from drag.moveIds. */ function (bid) {
           const blk = getBlock(bid);
           if (!blk || (unavailable(blk) && !drag.copyIds?.has(bid))) return;
           const start = drag.starts[bid];
           if (!start) return;
-          blk.x = Math.round(start.x + offX);
-          blk.y = Math.round(start.y + offY);
+          blk.x = bounds ? start.x + offX : Math.round(start.x + offX);
+          blk.y = bounds ? start.y + offY : Math.round(start.y + offY);
           syncBlockNode(blk);
         });
         const box = stageEl.querySelector('.selection-transform-box');
         if (box) box.style.translate = offX + 'px ' + offY + 'px';
-        showGuides(snapped.lines);
+        showGuides(snapped.lines, gaps);
         drag.moved = true;
       } else if (drag.mode === 'resize') {
         const dx = (e.clientX - drag.startX) / zoom;
@@ -1093,6 +1116,7 @@
           moved: false,
         };
       }
+      if (drag.mode === 'move') prepareSpacing();
       if (b.type === 'group' && (drag.mode === 'resize' || drag.mode === 'rotate') && global.StudioLayers) {
         const page = getPage();
         drag.groupStart = { x: b.x, y: b.y, width: b.width, height: b.height, rotation: b.rotation || 0 };

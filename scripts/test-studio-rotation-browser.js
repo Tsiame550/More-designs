@@ -22,7 +22,7 @@ const root = path.resolve(__dirname, '..');
     await page.addScriptTag({ path: path.join(root, 'js/studio-editor.js') });
     await page.evaluate(() => {
       window.rotationTest = {
-        reset({ group = false, locked = false, lockedChild = false, zoom = 1, multi = false } = {}) {
+        reset({ group = false, locked = false, lockedChild = false, zoom = 1, multi = false, spacing = false } = {}) {
           if (this.binding) this.binding.destroy();
           this.zoom = zoom;
           this.model = { id: 'rotation-page', width: 600, height: 600, blocks: group ? [
@@ -31,7 +31,15 @@ const root = path.resolve(__dirname, '..');
             { id: 'two', type: 'headline', text: 'Two', x: 320, y: 280, width: 80, height: 40, rotation: 10, zIndex: 3, parentId: 'item', locked: lockedChild },
           ] : [{ id: 'item', type: 'headline', text: 'Rotate', x: 200, y: 220, width: 140, height: 80, rotation: 0, zIndex: 1, locked }] };
           const ids = multi ? ['item', 'locked'] : ['item'];
-          if (multi) this.model.blocks.push({ id: 'locked', type: 'headline', locked: true, x: 50, y: 80, width: 50, height: 30 });
+          if (spacing) {
+            this.model.margin = 40;
+            this.model.blocks = [80, 200, 345].map((x, index) => ({
+              id: ['a', 'b', 'item'][index], type: 'headline', text: 'Card',
+              x, y: 100, width: 90, height: 80,
+            }));
+            if (multi) ids.splice(0, ids.length, 'a', 'b', 'item');
+          }
+          if (multi && !spacing) this.model.blocks.push({ id: 'locked', type: 'headline', locked: true, x: 50, y: 80, width: 50, height: 30 });
           this.gestures = 0; this.history = [JSON.stringify(this.model)];
           this.render = () => {
             const stage = document.getElementById('stage');
@@ -42,9 +50,9 @@ const root = path.resolve(__dirname, '..');
           this.binding = StudioEditor.attachStage({
             stageEl: document.getElementById('stage'), getPage: () => this.model,
             getPages: () => [this.model], getSelectedIds: () => ids, getSelectedId: () => 'item', multiTransform: multi,
-            getZoom: () => this.zoom, getSnapEnabled: () => false,
+            getZoom: () => this.zoom, getSnapEnabled: () => spacing, spacingGuides: spacing,
             onHistoryPush: () => this.history.push(JSON.stringify(this.model)),
-            onDragEnd: () => { if (multi) { StudioLayers.syncGroupBounds(this.model); this.history.push(JSON.stringify(this.model)); } this.gestures++; this.render(); },
+            onDragEnd: () => { if (multi && !spacing) { StudioLayers.syncGroupBounds(this.model); this.history.push(JSON.stringify(this.model)); } this.gestures++; this.render(); },
           });
           this.render();
         },
@@ -146,7 +154,33 @@ const root = path.resolve(__dirname, '..');
       return model.blocks.find(block => block.id === 'one').x;
     });
     assert.equal(aligned, 40);
+    async function dragCard(id, dx, dy, inspect, measure = false) {
+      const card = await page.locator('.block[data-id="' + id + '"]').boundingBox();
+      const x = card.x + card.width / 2, y = card.y + card.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      if (measure) await page.keyboard.down('Alt');
+      await page.mouse.move(x + dx, y + dy, { steps: 5 });
+      await inspect();
+      await page.mouse.up();
+      if (measure) await page.keyboard.up('Alt');
+    }
+    await reset({ spacing: true });
+    await dragCard('item', -22, 0, async () => {
+      await page.waitForFunction(() => document.querySelectorAll('.studio-gap-x').length === 2);
+      assert.deepEqual(await page.locator('.studio-gap-x span').allTextContents(), ['30 px', '30 px']);
+    });
+    assert.equal((await state()).model.blocks[2].x, 320);
+    await dragCard('item', 20, 0, async () => {
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('.studio-gap-x span')).some(node => node.textContent === '50 px'));
+    }, true);
+    assert.equal((await state()).model.blocks.length, 3, 'Alt pressed after the drag starts only measures');
+    await reset({ spacing: true, multi: true });
+    await dragCard('item', -38, 0, async () => {
+      await page.waitForFunction(() => document.querySelector('.guide-v span')?.textContent === 'Page margin');
+    });
+    assert.deepEqual((await state()).model.blocks.map(block => block.x), [40, 160, 305], 'selection snaps as a unit without changing internal gaps');
     assert.deepEqual(errors, []);
-    console.log('Studio rotation: normal/Shift/Alt increments, modifier priority, zoom/negative angles, group geometry, locked protection, multi-selection scaling/rotation, cancellation, margin alignment and one-step undo passed');
+    console.log('Studio rotation: normal/Shift/Alt increments, modifier priority, zoom/negative angles, group geometry, locked protection, multi-selection scaling/rotation, cancellation, margin alignment, one-step undo and drag spacing guides passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

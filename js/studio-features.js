@@ -63,6 +63,52 @@
     blocks.forEach(/** Update cursor from blocks. */ block => { const b = bounds(block), delta = cursor - b[position]; translate(page, block, position === 'x' ? delta : 0, position === 'y' ? delta : 0); cursor += b[size] + gap; });
     return true;
   }
+  // Measure along a row or column where the artwork overlaps on the other axis.
+  function spacing(box, neighbors, axis, marginStart, marginEnd, tolerance) {
+    const pos = axis === 'x' ? 'x' : 'y';
+    const cross = axis === 'x' ? 'y' : 'x';
+    const size = axis === 'x' ? 'width' : 'height';
+    const depth = axis === 'x' ? 'height' : 'width';
+    const end = item => item[pos] + item[size];
+    const middle = box[cross] + box[depth] / 2;
+    const row = neighbors.filter(item => item[cross] < box[cross] + box[depth] && item[cross] + item[depth] > box[cross]);
+    const preceding = start => row.reduce((best, item) => end(item) <= start && (!best || end(item) > end(best)) ? item : best, null);
+    const following = stop => row.reduce((best, item) => item[pos] >= stop && (!best || item[pos] < best[pos]) ? item : best, null);
+    const before = preceding(box[pos] + tolerance);
+    const after = following(end(box) - tolerance);
+
+    let gaps = [];
+    const gap = (start, stop) => ({ axis, start, stop, at: middle });
+    let delta = null;
+    if (before && after) {
+      const target = (end(before) + after[pos] - box[size]) / 2;
+      if (target >= end(before)) {
+        delta = target - box[pos];
+        gaps = [gap(end(before), target), gap(target + box[size], after[pos])];
+      }
+    } else if (before) {
+      const prior = preceding(before[pos]);
+      if (prior) {
+        const distance = before[pos] - end(prior);
+        delta = end(before) + distance - box[pos];
+        gaps = [gap(end(prior), before[pos]), gap(end(before), end(before) + distance)];
+      }
+    } else if (after) {
+      const next = following(end(after));
+      if (next) {
+        const distance = next[pos] - end(after);
+        delta = after[pos] - distance - end(box);
+        gaps = [gap(after[pos] - distance, after[pos]), gap(end(after), next[pos])];
+      }
+    }
+    const measurements = [
+      gap(Math.max(marginStart <= box[pos] ? marginStart : -Infinity, before ? end(before) : -Infinity), box[pos]),
+      gap(end(box), Math.min(marginEnd >= end(box) ? marginEnd : Infinity, after ? after[pos] : Infinity)),
+    ].filter(item => Number.isFinite(item.start) && Number.isFinite(item.stop) && item.stop > item.start);
+    const equal = delta !== null && Math.abs(delta) <= tolerance && gaps[0].stop - gaps[0].start > 0;
+    return { delta: equal ? delta : null, gaps: equal ? gaps : [], measurements };
+  }
+
   /** Compute adapt page. Returns output. */
   function adaptPage(page, width, height, mode) {
     if (!(width >= 40 && height >= 40 && width <= 8192 && height <= 8192)) throw new Error('Choose a canvas between 40 and 8192 px.');
@@ -116,7 +162,7 @@
     });
     return issues;
   }
-  const api = { clone, bounds, selectedRoots, align, distribute, adaptPage, coverCrop, menuRows, menuHtml, productionChecks, textTypes, escape };
+  const api = { clone, bounds, selectedRoots, align, distribute, spacing, adaptPage, coverCrop, menuRows, menuHtml, productionChecks, textTypes, escape };
   global.StudioFeatures = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
