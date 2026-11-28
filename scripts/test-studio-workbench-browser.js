@@ -31,6 +31,17 @@ if (process.env.STUDIO_LINKED_SHAPES_ONLY) {
     fill: '#332288', gradientFill: { from: '#332288', to: '#8844aa', angle: 45 }, zIndex: 10,
   }));
 }
+if (process.env.STUDIO_LINKED_TYPOGRAPHY_ONLY) {
+  const base = initial.pages[0];
+  initial.pages = ['Feed', 'Story', 'Flyer'].map((name, index) => {
+    const text = ['Save today', 'Shop this weekend', 'Visit our store'][index];
+    return { ...base, id: 'type-page-' + index, name, blocks: [{
+      ...base.blocks[0], id: 'copy-' + index, text, x: 40 + index * 15, width: 110, height: 42,
+      textHeightMode: index === 1 ? 'auto' : 'fixed',
+      inlineText: { source: text, runs: [{ start: 0, end: 4, weight: 700, color: '#aa2244' }] },
+    }] };
+  });
+}
 if(process.env.STUDIO_TYPING_ONLY){
   for(let i=0;i<120;i++)initial.pages[0].blocks.push({...initial.pages[0].blocks[0],id:'extra-'+i,text:'Supporting copy '+i,y:220+i*45});
   for(let i=1;i<6;i++)initial.pages.push(JSON.parse(JSON.stringify({...initial.pages[0],id:'page-'+i})));
@@ -95,7 +106,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await context.addInitScript(/** Complete context.addInitScript; run localStorage.setItem. Updates browser storage. */ () => { try { localStorage.setItem('more_api_token', 'isolated-workbench-test'); } catch (_) {} });
     await context.route('**/*', /** Complete context.route; run URL and route.request.url. Performs a network request. */ async route => { const url = new URL(route.request().url()); if (url.hostname === 'localhost' && url.port === '3001') await route.continue({ url: origin + url.pathname + url.search }); else if (url.origin === origin || ['data:','blob:'].includes(url.protocol)) await route.continue(); else await route.abort(); });
     const page = await context.newPage(); page.setDefaultTimeout(15000); const errors = []; page.on('pageerror', /** Handle pageerror for page. */ error => errors.push(error.message));
-    await page.goto(origin + '/studio.html#file=project'); await page.locator('#page-stage .block[data-id="a"]').waitFor();
+    await page.goto(origin + '/studio.html#file=project'); await page.locator('#page-stage .block[data-id]').first().waitFor();
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
@@ -161,6 +172,58 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.deepEqual(errors, []);
       console.log('Copy shape style: gradient, outline, corners, size and labels, locked layer, undo/redo and reopen passed');
 
+      return;
+    }
+    if (process.env.STUDIO_LINKED_TYPOGRAPHY_ONLY) {
+      const headlines = () => files.get('project').data.pages.map(entry => entry.blocks[0]);
+      const initialHeadlines = copy(headlines());
+      const settings = page.locator('[data-linked-text-styles]');
+      async function pickHeadline(index) {
+        await page.locator('#page-list button').nth(index).click();
+        await selectLayer('copy-' + index);
+        await settings.evaluate(section => { section.open = true; });
+      }
+      await pickHeadline(0);
+      await settings.getByRole('button', { name: 'Create style' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Name the typography style' });
+      await dialog.getByRole('textbox').fill('Promo headline');
+      await dialog.getByRole('button', { name: 'Create style' }).click();
+      await waitSaved();
+      const id = headlines()[0].typographyStyleId;
+      assert.ok(id);
+      for (const index of [1, 2]) {
+        await pickHeadline(index);
+        await settings.getByLabel('Typography style').selectOption(id);
+        await settings.getByRole('button', { name: 'Link style' }).click();
+        await waitSaved();
+      }
+      const heights = headlines().map(layer => layer.height);
+      await page.getByRole('spinbutton', { name: 'Font size', exact: true }).fill('42');
+      await page.getByRole('spinbutton', { name: 'Font size', exact: true }).dispatchEvent('change');
+      await waitSaved();
+      assert.deepEqual(headlines().map(layer => layer.fontSize), [42, 42, 42]);
+      assert.ok(headlines()[1].height > heights[1]);
+      assert.equal(headlines()[2].height, heights[2]);
+      await page.getByText('Text clipped', { exact: true }).waitFor();
+      headlines().forEach((layer, index) => {
+        for (const key of ['text','x','y','width','inlineText']) assert.deepEqual(layer[key], initialHeadlines[index][key]);
+      });
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.deepEqual(headlines().map(layer => layer.fontSize), [20, 20, 20]);
+      assert.deepEqual(headlines().map(layer => layer.height), heights);
+      await settings.getByRole('button', { name: 'Unlink style' }).click();
+      await waitSaved();
+      await pickHeadline(0);
+      await page.getByRole('spinbutton', { name: 'Font size', exact: true }).fill('34');
+      await page.getByRole('spinbutton', { name: 'Font size', exact: true }).dispatchEvent('change');
+      await waitSaved();
+      assert.deepEqual(headlines().map(layer => layer.fontSize), [34, 34, 20]);
+      await page.reload();
+      await pickHeadline(1);
+      assert.equal(await settings.getByLabel('Typography style').inputValue(), id);
+      assert.deepEqual(errors, []);
+      console.log('Linked typography: three formats, preserved copy and character styles, auto height, fixed height warning, undo, unlink and reopen passed');
       return;
     }
     if (process.env.STUDIO_LINKED_SHAPES_ONLY) {

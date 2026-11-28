@@ -525,16 +525,20 @@
   function cloneFreshDocument(src) {
     const doc=JSON.parse(JSON.stringify(src)),ids=new Map(),groups=new Map(),styles=new Map();doc.product='studio';
     (doc.textStyles||[]).forEach(/** Update style.id from the current entry. */ style=>{styles.set(style.id,uid('style'));style.id=styles.get(style.id);});
-    const shapeStyles = new Map();
-    if (Array.isArray(doc.shapeStyles)) doc.shapeStyles.forEach(style => {
-      if (!style || typeof style.id !== 'string') return;
-      const oldId = style.id;
-      style.id = uid('shape-style');
-      shapeStyles.set(oldId, style.id);
-    });
+    const styleReferences = [['shapeStyles', 'shapeStyleId'], ['typographyStyles', 'typographyStyleId']];
+    const linkedIds = new Map(styleReferences.map(([collection, reference]) => {
+      const ids = new Map();
+      if (Array.isArray(doc[collection])) for (const style of doc[collection]) {
+        if (!style || typeof style.id !== 'string') continue;
+        const oldId = style.id;
+        style.id = uid('linked-style');
+        ids.set(oldId, style.id);
+      }
+      return [reference, ids];
+    }));
     const scopes=(doc.pages||[]).concat(doc.masters||[]);
     scopes.forEach(/** Apply uid and forEach to this entry. */ p=>{ids.set(p.id,uid('page'));(p.blocks||[]).forEach(/** Apply uid to this entry. */ b=>ids.set(b.id,uid('blk')));if(p.campaignGroup&&!groups.has(p.campaignGroup))groups.set(p.campaignGroup,uid('campaign'));});
-    scopes.forEach(/** Update p.id, p.masterId, p.campaignGroup from scopes. */ p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(/** Update b.id, b.photoLink.id, b.generatedText.sourceLayerId from the current entry. */ b=>{b.id=ids.get(b.id);if(shapeStyles.has(b.shapeStyleId))b.shapeStyleId=shapeStyles.get(b.shapeStyleId);if(b.photoLink?.id){const key='photo:'+b.photoLink.id;if(!groups.has(key))groups.set(key,uid('photo-link'));b.photoLink.id=groups.get(key);}if(b.generatedText?.sourceLayerId)b.generatedText.sourceLayerId=ids.get(b.generatedText.sourceLayerId)||null;if(b.adjustmentTargets)b.adjustmentTargets=b.adjustmentTargets.map(/** Read the supplied value or reuse id. */ id=>ids.get(id)||id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev','clipTo'].forEach(/** Update b.key from the current entry. */ key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
+    scopes.forEach(/** Update p.id, p.masterId, p.campaignGroup from scopes. */ p=>{p.id=ids.get(p.id);if(p.masterId&&ids.has(p.masterId))p.masterId=ids.get(p.masterId);if(p.campaignGroup)p.campaignGroup=groups.get(p.campaignGroup);(p.blocks||[]).forEach(/** Update b.id, b.photoLink.id, b.generatedText.sourceLayerId from the current entry. */ b=>{b.id=ids.get(b.id);for(const [reference,styleIds] of linkedIds){if(styleIds.has(b[reference]))b[reference]=styleIds.get(b[reference]);}if(b.photoLink?.id){const key='photo:'+b.photoLink.id;if(!groups.has(key))groups.set(key,uid('photo-link'));b.photoLink.id=groups.get(key);}if(b.generatedText?.sourceLayerId)b.generatedText.sourceLayerId=ids.get(b.generatedText.sourceLayerId)||null;if(b.adjustmentTargets)b.adjustmentTargets=b.adjustmentTargets.map(/** Read the supplied value or reuse id. */ id=>ids.get(id)||id);if(b.textStyleId&&styles.has(b.textStyleId))b.textStyleId=styles.get(b.textStyleId);['parentId','threadNext','threadPrev','clipTo'].forEach(/** Update b.key from the current entry. */ key=>{if(b[key]&&ids.has(b[key]))b[key]=ids.get(b[key]);});});});
     return normalizeDocument(doc);
   }
 
@@ -772,8 +776,9 @@
   /** Normalize document. Returns doc. */
   function normalizeDocument(doc) {
     if (!doc) return doc;
-    if (doc.shapeStyles !== undefined) {
-      doc.shapeStyles = Array.isArray(doc.shapeStyles) ? doc.shapeStyles.filter(style =>
+    for (const collection of ['shapeStyles', 'typographyStyles']) {
+      if (doc[collection] === undefined) continue;
+      doc[collection] = Array.isArray(doc[collection]) ? doc[collection].filter(style =>
         style && typeof style.id === 'string' && typeof style.name === 'string' && style.values && typeof style.values === 'object') : [];
     }
     if (doc.designType) {
