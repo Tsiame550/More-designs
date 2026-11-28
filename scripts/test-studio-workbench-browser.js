@@ -92,6 +92,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     }
     if (req.method === 'PUT') {
       const input = await body();
+      if (process.env.STUDIO_PERFORMANCE_ONLY) await new Promise(resolve => setTimeout(resolve, 1200));
       if (forceConflict) { forceConflict = false; file.revision++; res.statusCode = 409; json({ error: 'Revision conflict', revision: file.revision }); return; }
       if (input.revision !== file.revision) { res.statusCode = 409; json({ error: 'Revision conflict', revision: file.revision }); return; }
       Object.assign(file, input); file.revision++;
@@ -114,6 +115,85 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await context.addInitScript(/** Complete context.addInitScript; run localStorage.setItem. Updates browser storage. */ () => { try { localStorage.setItem('more_api_token', 'isolated-workbench-test'); } catch (_) {} });
     await context.route('**/*', /** Complete context.route; run URL and route.request.url. Performs a network request. */ async route => { const url = new URL(route.request().url()); if (url.hostname === 'localhost' && url.port === '3001') await route.continue({ url: origin + url.pathname + url.search }); else if (url.origin === origin || ['data:','blob:'].includes(url.protocol)) await route.continue(); else await route.abort(); });
     const page = await context.newPage(); page.setDefaultTimeout(15000); const errors = []; page.on('pageerror', /** Handle pageerror for page. */ error => errors.push(error.message));
+    if (process.env.STUDIO_PERFORMANCE_ONLY) {
+      const png = await page.evaluate(() => {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 4096;
+        const ctx = canvas.getContext('2d'), gradient = ctx.createLinearGradient(0, 0, 4096, 4096);
+        gradient.addColorStop(0, '#c9b9aa'); gradient.addColorStop(1, '#495c52');
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, 4096, 4096); return canvas.toDataURL();
+      });
+      assets.set('/fixture-assets/benchmark.png', { mime: 'image/png', bytes: Buffer.from(png.split(',')[1], 'base64') });
+      files.get('project').data.pages = Array.from({ length: 20 }, (_, i) => ({
+        id: 'bench-' + i, name: 'Campaign ' + (i + 1), width: 1080, height: 1080, background: '#fff',
+        blocks: Array.from({ length: 200 }, (_, j) => {
+          const type = j % 10 === 0 ? 'image' : j % 3 === 0 ? 'headline' : 'shape';
+          const text = 'Layer ' + j;
+          return {
+            id: 'bench-' + i + '-' + j, type, shapeKind: 'rect', text,
+            x: 20 + j % 10 * 100, y: 20 + Math.floor(j / 10) * 50, width: 80, height: 40,
+            fontSize: 12, fontFamily: 'Arial, sans-serif', color: '#222222', fill: '#e7e2da', zIndex: j + 1,
+            ...(type === 'headline' ? { inlineText: { source: text, runs: [{ start: 0, end: 5, weight: 700, color: '#aa2244' }] } } : {}),
+            ...(type === 'image' ? { src: origin + '/fixture-assets/benchmark.png', sourceWidth: 4096, sourceHeight: 4096,
+              ...(j % 20 === 0 ? { layerMask: { width: 80, height: 40, baseHidden: false, strokes: [{ polygon: true, reveal: false, points: [[0,0],[.2,0],[0,.2]] }], revision: 1 } } : {}),
+            } : {}),
+          };
+        }),
+      }));
+      const layers = page.locator('#page-stage .block[data-id]');
+      const opened = Date.now();
+      await page.goto(origin + '/studio.html#file=project');
+      await layers.first().waitFor();
+      await page.waitForFunction(() => document.querySelectorAll('#page-list > button').length === 20);
+      const loadMs = Date.now() - opened;
+      const results = await page.evaluate(async design => {
+        const timings = {};
+        for (const [name, run] of [
+          ['layerResolutionMs', () => design.pages.forEach(page => StudioLayers.effectiveBlocks(page.blocks))],
+          ['productionChecksMs', () => StudioFeatures.productionChecks(design)],
+          ['pageSwitchMs', index => document.querySelector('#page-list [data-page="bench-' + (index % 2 ? 0 : 1) + '"]').click()],
+        ]) {
+          const times = [];
+          for (let i = 0; i < 5; i++) {
+            await new Promise(requestAnimationFrame);
+            const start = performance.now();
+            run(i);
+            times.push(performance.now() - start);
+          }
+          timings[name] = Number(times.sort((a, b) => a - b)[2].toFixed(1));
+        }
+        return timings;
+      }, files.get('project').data);
+      const target = page.locator('#page-stage [data-id="bench-1-1"]');
+      await target.click();
+      const saving = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/files/project'));
+      await page.locator('#page-stage').focus();
+      await page.keyboard.press('ArrowRight');
+      await saving;
+      const box = await target.boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const moving = Date.now();
+      await page.mouse.move(x + 42, y + 28, { steps: 8 });
+      await page.mouse.up();
+      const dragMs = Date.now() - moving;
+      await page.waitForFunction(() => document.getElementById('save-status').textContent === 'Saved');
+      assert.ok(loadMs < 12000, 'large project opens within the smoke-test budget');
+      assert.ok(results.pageSwitchMs < 1000, 'page switching stays within the smoke-test budget');
+      assert.ok(dragMs < 3000, 'dragging remains responsive while a save is pending');
+      assert.equal(files.get('project').data.pages.length, 20);
+      assert.ok(files.get('project').data.pages[1].blocks[1].y > 20, 'drag during an earlier save survives the next save');
+      await page.waitForFunction(() => document.querySelectorAll('#page-list > button > .preview-inner').length === 20);
+      const thumbnail = await page.locator('#page-list [data-page="bench-19"] .preview-inner').elementHandle();
+      await page.locator('#page-stage').focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await thumbnail.evaluate(node => node.isConnected), true, 'editing one page keeps unrelated previews');
+      await page.waitForFunction(() => document.getElementById('save-status').textContent === 'Saved');
+
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify({ loadMs, ...results, dragMs }));
+      return;
+    }
     await page.goto(origin + '/studio.html#file=project'); await page.locator('#page-stage .block[data-id]').first().waitFor();
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };

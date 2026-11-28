@@ -67,7 +67,7 @@
     "test:studio-mobile": "STUDIO_MOBILE=1 node scripts/test-studio-workbench-browser.js",
     "test:studio-firefox": "STUDIO_TEST_BROWSER=firefox STUDIO_MARKETING=1 node scripts/test-studio-workbench-browser.js",
     "test:studio-webkit": "STUDIO_TEST_BROWSER=webkit STUDIO_MARKETING=1 node scripts/test-studio-workbench-browser.js",
-    "test:studio-performance": "STUDIO_STRESS=1 node scripts/test-studio-workbench-browser.js",
+    "test:studio-performance": "STUDIO_PERFORMANCE_ONLY=1 node scripts/test-studio-workbench-browser.js",
     "test:studio-subject": "node scripts/test-studio-subject-browser.js",
     "test:studio-campaign": "node scripts/test-studio-campaign.js",
     "test:studio-composite": "node scripts/test-studio-composite.js",

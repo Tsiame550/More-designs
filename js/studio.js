@@ -801,24 +801,88 @@
     });
   }
   const pagePreviews = new Map();
-  /** Render page list. */
-  function renderPageList() {
-    const pages=doc?doc.pages:[],ids=new Set(pages.map(/** Select page.id. */ page=>page.id)),shared=doc?JSON.stringify([doc.masters,doc.textStyles,doc.savedTextStyles,doc.customFonts]):'';
-    for(const [id,entry] of pagePreviews)if(!ids.has(id)){entry.node.remove();pagePreviews.delete(id);}
-    pages.forEach(/** Update node.dataset.page, entry, entry.node.innerHTML from pages. */ (page,index)=>{
-      const signature=JSON.stringify(page)+shared;let entry=pagePreviews.get(page.id);
-      if(!entry){const node=document.createElement('button');node.dataset.page=page.id;entry={node,signature:null};pagePreviews.set(page.id,entry);}
-      if(entry.signature!==signature){entry.node.innerHTML='<span class="page-index">'+(index+1)+'</span>'+previewMarkup(page,doc,48,56);entry.signature=signature;}
-      entry.node.querySelector('.page-index').textContent=index+1;entry.node.title=page.name;entry.node.setAttribute('aria-label','Page '+(index+1)+': '+page.name);entry.node.setAttribute('aria-current',String(page.id===pageId));
-      if($('page-list').children[index]!==entry.node)$('page-list').insertBefore(entry.node,$('page-list').children[index]||null);
-    });
+  const pendingPagePreviews = new Map();
+  let pagePreviewWorkScheduled = false;
+
+  function paintPagePreview(entry, page, signature) {
+    entry.node.querySelector('.preview-inner')?.remove();
+    entry.node.insertAdjacentHTML('beforeend', previewMarkup(page, doc, 48, 56));
+    entry.signature = signature;
   }
-  $('page-list').addEventListener('click',/** Handle click for $; run event.target.closest and render. */ event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(/** Match page.id to button.dataset.page. */ page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render();fit();});
+
+  function schedulePagePreviews() {
+    if (pagePreviewWorkScheduled || !pendingPagePreviews.size) return;
+    pagePreviewWorkScheduled = true;
+    const work = deadline => {
+      pagePreviewWorkScheduled = false;
+      let painted = 0;
+      for (const [id, job] of pendingPagePreviews) {
+        if (painted && (painted >= 2 || deadline.timeRemaining() < 5)) break;
+        pendingPagePreviews.delete(id);
+        paintPagePreview(job.entry, job.page, job.signature);
+        painted++;
+      }
+      schedulePagePreviews();
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(work, { timeout: 250 });
+    else setTimeout(() => work({ timeRemaining: () => 0 }), 32);
+  }
+
+  function renderPageList() {
+    const list = $('page-list');
+    const pages = doc?.pages || [];
+    const ids = new Set(pages.map(page => page.id));
+    const shared = doc ? JSON.stringify([doc.masters, doc.textStyles, doc.savedTextStyles, doc.customFonts]) : '';
+    for (const [id, entry] of pagePreviews) {
+      if (ids.has(id)) continue;
+      entry.node.remove();
+      pagePreviews.delete(id);
+      pendingPagePreviews.delete(id);
+    }
+    pages.forEach((page, index) => {
+      const signature = JSON.stringify(page) + shared;
+      let entry = pagePreviews.get(page.id);
+      if (!entry) {
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.dataset.page = page.id;
+        const number = document.createElement('span');
+        number.className = 'page-index';
+        node.appendChild(number);
+        entry = { node, number, signature: null };
+        pagePreviews.set(page.id, entry);
+      }
+      if (entry.signature !== signature) {
+        if (page.id === pageId) {
+          pendingPagePreviews.delete(page.id);
+          paintPagePreview(entry, page, signature);
+        } else {
+          pendingPagePreviews.set(page.id, { entry, page, signature });
+        }
+      } else {
+        pendingPagePreviews.delete(page.id);
+      }
+      entry.number.textContent = index + 1;
+      entry.node.title = page.name;
+      entry.node.setAttribute('aria-label', 'Page ' + (index + 1) + ': ' + page.name);
+      entry.node.setAttribute('aria-current', String(page.id === pageId));
+      if (list.children[index] !== entry.node) list.insertBefore(entry.node, list.children[index] || null);
+    });
+    schedulePagePreviews();
+  }
+  $('page-list').addEventListener('click',/** Handle click for $; run event.target.closest and render. */ event=>{const button=event.target.closest('button[data-page]');if(!button||!doc?.pages.some(/** Match page.id to button.dataset.page. */ page=>page.id===button.dataset.page))return;pageId=button.dataset.page;selected=[];render({ fitCanvas: true });});
   /** Render the supplied value. */
-  function render() {
+  function render({ fitCanvas = false } = {}) {
     flushActiveText();
     syncShellControls();
-    renderCanvas(); renderProps(); renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
+    if (fitCanvas) {
+      renderProps();
+      fit();
+    } else {
+      renderCanvas();
+      renderProps();
+    }
+    renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
     renderPageList();
     renderStylesPanel();
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
@@ -1011,7 +1075,7 @@
       $('doc-title').value = file.name || 'Untitled design';
       let cached = null; try { cached = JSON.parse(localStorage.getItem('studio-draft:' + fileId) || 'null'); } catch (_) { status('A damaged local draft was skipped. The saved design is intact.'); }
       if (!options.serverOnly && cached && await MoreDialog.confirm('Restore your unsaved local design?')) { doc = StudioData.normalizeDocument(cached.doc); pageId = doc.pages[0].id; $('doc-title').value = cached.name; dirty = true; conflicted = cached.revision !== revision; }
-      history = []; historyIndex = -1; pushHistory(); bindCanvas(); if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed'); render(); fit(); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
+      history = []; historyIndex = -1; pushHistory(); bindCanvas(); if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed'); render({ fitCanvas: true }); status(dirty ? 'Local draft restored. Make an edit to save.' : 'Saved');
       if (window.moreLoad) moreLoad.done();
       if (conflicted && workbench) workbench.conflict();
     } catch (error) { status(error.message); if (window.moreLoad) moreLoad.fail(null, { message: error.message, retry: /** Retry the supplied value. Returns the result of load. */ () => load(id) }); }

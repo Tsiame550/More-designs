@@ -162,8 +162,10 @@
     const issues = [];
     (doc.pages || []).forEach(/** Apply forEach to this entry. */ (page, index) => {
       const storyZone = page.safeZone === 'story' ? storySafeZone(page) : null;
-      (page.blocks || []).forEach(/** Apply StudioLayers.layerState and slice to this entry. */ block => {
-        const state = global.StudioLayers ? StudioLayers.layerState(page, block) : { hidden: block.layerHidden };
+      const blocks = page.blocks || [];
+      const byId = blocks.some(block => block.parentId) ? new Map(blocks.map(block => [block.id, block])) : undefined;
+      blocks.forEach(/** Apply StudioLayers.layerState and slice to this entry. */ block => {
+        const state = global.StudioLayers ? StudioLayers.layerState(page, block, byId) : { hidden: block.layerHidden };
         if (state.hidden || block.type === 'group') return;
         const label = block.layerName || (block.text || block.type).slice(0, 35);
         if (storyZone && storySafeZoneOverlap(page, block, storyZone)) issues.push({ page: page.id, block: block.id, code: 'story-safe-zone', message: 'Page ' + (index + 1) + ': ' + label + ' overlaps a Story interface area.' });

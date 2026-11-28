@@ -191,25 +191,29 @@
   }
 
   /** Compute layer state. Returns an object containing hidden, locked. */
-  function layerState(page, block) {
-    const byId = new Map((page.blocks || []).map(/** Build a result tuple. */ function (b) { return [b.id, b]; }));
-    const visited = new Set();
-    let hidden = false, locked = false;
-    let current = block;
-    while (current && !visited.has(current.id)) {
-      visited.add(current.id);
-      hidden = hidden || !!current.layerHidden;
-      locked = locked || !!current.locked || !!current.fromMaster;
-      current = byId.get(current.parentId);
+  function layerState(page, block, byId) {
+    let hidden = !!block?.layerHidden;
+    let locked = !!block?.locked || !!block?.fromMaster;
+    if (!block?.parentId || (hidden && locked)) return { hidden, locked };
+    byId ||= new Map((page.blocks || []).map(item => [item.id, item]));
+    const visited = new Set([block.id]);
+    let parent = byId.get(block.parentId);
+    while (parent && !visited.has(parent.id)) {
+      visited.add(parent.id);
+      hidden ||= !!parent.layerHidden;
+      locked ||= !!parent.locked || !!parent.fromMaster;
+      if (hidden && locked) break;
+      parent = byId.get(parent.parentId);
     }
-    return { hidden: hidden, locked: locked };
+    return { hidden, locked };
   }
 
   /** Compute effective blocks. Returns the value selected by the condition. */
   function effectiveBlocks(blocks) {
     const page = { blocks: blocks };
+    const byId = blocks.some(block => block.parentId) ? new Map(blocks.map(block => [block.id, block])) : undefined;
     const resolved=blocks.map(/** Compute assign. */ function (b) {
-      const state = layerState(page, b);
+      const state = layerState(page, b, byId);
       return Object.assign({}, b, { layerHidden: state.hidden, locked: state.locked });
     });
     const compositor=global.StudioCompositing||(typeof require==='function'?require('./studio-compositing'):null);
