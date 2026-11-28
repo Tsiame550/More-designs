@@ -11,3 +11,18 @@ console.log('Guided workflow: editable drafts, unique IDs, logos, reviewed group
 for(const color of ['#7253c9','#ffffff','#111111','#ffff00']){const preview=D.draft({kind:'event',headline:'Readable campaign',brand:{name:'Brand',color,font:'Arial, sans-serif'},formats:['square','story','flyer']});for(const page of preview.pages){for(const b of page.blocks.filter(/** Check membership in. */ b=>['brand','headline','description','price'].includes(b.campaignRole)))assert.ok(D.contrast(b.color,page.background)>=4.5);const button=page.blocks.find(/** Check b.campaign role against cta-background. */ b=>b.campaignRole==='cta-background'),label=page.blocks.find(/** Check b.campaign role against cta. */ b=>b.campaignRole==='cta');assert.ok(D.contrast(label.color,button.fill)>=4.5);}}
 
 const approved={id:'approved',document:{product:'studio',pages:[{id:'approved-p',width:1080,height:1350,background:'#fff',blocks:[{id:'hero',type:'image',src:'asset',x:300,y:200,width:500,height:800,campaignRole:'hero',clipTo:'frame'},{id:'frame',type:'shape',shapeKind:'rect',x:350,y:250,width:400,height:600},{id:'title',type:'headline',text:'Original',x:60,y:60,width:950,height:150,fontSize:80,campaignRole:'headline'}]}]}};const refitted=D.draft({template:approved,headline:'Reflow campaign',formats:['square','story'],layoutMode:'reflow'});assert.equal(refitted.pages.length,2);refitted.pages.forEach(/** Apply assert.equal and p.blocks.find to this entry. */ p=>assert.equal(p.blocks.find(/** Check b.campaign role against hero. */ b=>b.campaignRole==='hero').clipTo,p.blocks.find(/** Check b.type against shape. */ b=>b.type==='shape').id));assert.equal(approved.document.pages[0].blocks[0].clipTo,'frame');
+
+const replacement = { src: '/new-photo.png', width: 600, height: 800 };
+const layoutMask = { coordinateSpace: 'layout', width: 100 };
+const layoutPhoto = { layerMask: layoutMask, maskDisabled: true, photolabFile: 'old-photo', crop: { w: .5 }, assetCredit: { creator: 'Old creator' } };
+const layoutPatch = D.photoPatch(replacement, layoutPhoto);
+assert.deepEqual(layoutPatch.layerMask, layoutMask);
+assert.notEqual(layoutPatch.layerMask, layoutMask);
+assert.equal(layoutPatch.maskDisabled, true);
+assert.equal(layoutPatch.photolabFile, null);
+assert.equal(layoutPatch.crop, null);
+assert.deepEqual(layoutPatch.assetCredit, {});
+const subjectPatch = D.photoPatch(replacement, { ...layoutPhoto, layerMask: { coordinateSpace: 'source', subject: {} } });
+assert.equal(subjectPatch.layerMask, null);
+assert.equal(subjectPatch.maskDisabled, false);
+assert.equal(subjectPatch.textMask, null);

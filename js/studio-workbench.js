@@ -145,7 +145,38 @@
       $('studio-photo-mask').value = b.imageMask || '';
       $('studio-photo-mask').onchange = /** Compute $.onchange. Returns the result of app.patch. */ event => app.patch({ imageMask: event.target.value });
       $('studio-replace-photo').onclick=/** Compute $.onclick. Returns the result of $.click. */ ()=>$('studio-replace-file').click();
-      $('studio-replace-file').onchange=/** Compute $.onchange. */ async event=>{const file=event.target.files[0],targetDoc=doc(),targetPage=app.page(),source=b.src;event.target.value='';if(!file)return;try{if(!file.type.startsWith('image/')||file.size>24*1024*1024)throw new Error('Choose an image under 24 MB.');const asset=await uploadAsset(file),image=await moreImageOps.loadImage(asset.url);if(doc()!==targetDoc||app.page()!==targetPage||!targetPage.blocks.includes(b)||locked(b)||b.src!==source)throw new Error('The photo changed during upload. Try again.');Object.assign(b,{src:asset.url,sourceWidth:image.naturalWidth,sourceHeight:image.naturalHeight,sourceVector:file.type==='image/svg+xml',crop:null,layerMask:null,textMask:null,maskDisabled:false});app.commit();}catch(error){notify(error);}};
+      $('studio-replace-file').onchange = async event => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file || locked(b)) return;
+        const targetDoc = doc(), targetPage = app.page(), source = b.src;
+        const replace = $('studio-replace-photo');
+        replace.disabled = true;
+        replace.textContent = 'Replacing photo…';
+        try {
+          if (!file.type.startsWith('image/') || file.size > 24 * 1024 * 1024) {
+            throw new Error('Choose an image under 24 MB.');
+          }
+          const asset = await uploadAsset(file);
+          const image = await moreImageOps.loadImage(asset.url);
+          if (doc() !== targetDoc || app.page() !== targetPage || block() !== b ||
+              !targetPage.blocks.includes(b) || locked(b) || b.src !== source) {
+            throw new Error('The selected photo changed during upload. Try again.');
+          }
+          Object.assign(b, StudioWorkflowData.photoPatch({
+            src: asset.url, width: image.naturalWidth, height: image.naturalHeight,
+            vector: file.type === 'image/svg+xml',
+          }, b));
+          app.commit();
+        } catch (error) {
+          notify(error);
+        } finally {
+          if (replace.isConnected) {
+            replace.disabled = locked(b);
+            replace.textContent = 'Replace photo';
+          }
+        }
+      };
       $('studio-select-subject').onclick = /** Compute $.onclick. Returns the result of creative.selectSubject. */ () => creative.selectSubject(b);
       // Explicit framing actions discard an old zoom crop without changing the source photo.
       ['fit','fill'].forEach(mode => {

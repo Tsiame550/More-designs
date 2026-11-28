@@ -27,8 +27,14 @@
     if(role==='hero'&&input.photo)Object.assign(b,photoPatch(input.photo,b));
    });if(input.brand?.logo){page.blocks.push({id:page.id+'-logo',type:'image',campaignRole:'logo',src:input.brand.logo,x:page.width*.075,y:page.height*.018,width:page.width*.12,height:page.height*.035,objectFit:'contain',fill:'transparent',layerName:'Brand logo',zIndex:page.blocks.length+1});}return page;});return doc;
  }
- /** Compute photo patch. Returns an object containing src, sourceWidth, sourceHeight, sourceVector, assetCredit, crop. */
- function photoPatch(item,block){return {src:item.src,sourceWidth:item.width,sourceHeight:item.height,sourceVector:!!item.vector,assetCredit:clone(item.credit||{}),crop:null,layerMask:block?.layerMask?.coordinateSpace==='layout'?clone(block.layerMask):null,textMask:null,maskDisabled:false};}
+ function photoPatch(item, block) {
+  const layoutMask = block?.layerMask?.coordinateSpace === 'layout' ? clone(block.layerMask) : null;
+  return {
+   src: item.src, sourceWidth: item.width, sourceHeight: item.height, sourceVector: !!item.vector,
+   assetCredit: clone(item.credit || {}), photolabFile: null, crop: null,
+   layerMask: layoutMask, textMask: null, maskDisabled: !!layoutMask && !!block.maskDisabled,
+  };
+ }
  /** Compute plan. Returns result. */
  function plan(doc,pageId,input){
   const page=doc.pages.find(/** Match p.id to page id. */ p=>p.id===pageId),members=group(doc,page);if(members.length<2)throw new Error('Create matching formats before editing a campaign together.');

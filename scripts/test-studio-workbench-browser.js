@@ -410,7 +410,25 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#btn-undo').click();await waitSaved();
     assert.deepEqual(framingPhoto().crop,originalFrame.crop);
     console.log('Photo framing: proportional corner resize, uncropped Fit image, whole-photo page fit, explicit page fill and undo passed');
-    if(process.env.STUDIO_FRAMING_ONLY){assert.deepEqual(errors,[]);return;}
+    if (process.env.STUDIO_FRAMING_ONLY) {
+      await page.locator('#studio-photo-mask').selectOption('circle');
+      await waitSaved();
+      const beforeSwap = structuredClone(framingPhoto());
+      await page.locator('#studio-replace-file').setInputFiles(path.join(root, 'scripts/fixtures/studio-subject-astronaut.png'));
+      await page.waitForFunction(source => document.querySelector('#page-stage .block.selected img')?.getAttribute('src') !== source, beforeSwap.src);
+      await waitSaved();
+      const swapped = framingPhoto();
+      assert.notEqual(swapped.src, beforeSwap.src);
+      for (const key of ['x', 'y', 'width', 'height', 'rotation', 'imageMask', 'objectFit']) assert.equal(swapped[key], beforeSwap[key], key);
+      assert.equal(swapped.crop, null);
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.equal(framingPhoto().src, beforeSwap.src);
+      assert.deepEqual(framingPhoto().crop, beforeSwap.crop);
+      assert.deepEqual(errors, []);
+      console.log('Photo replacement: frame and shape mask preserved, crop reset, and one-step undo passed');
+      return;
+    }
     await page.locator('#studio-photo-mask').selectOption('circle'); await waitSaved();
     const photo = files.get('project').data.pages[0].blocks.find(/** Check block.type against image. */ block => block.type === 'image'); assert.ok(photo.crop.w < 1); assert.equal(photo.imageMask,'circle');
     const unchangedSource = photo.src; await page.locator('#studio-remove-background').click();
