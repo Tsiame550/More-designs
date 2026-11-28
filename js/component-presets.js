@@ -87,7 +87,7 @@ window.ComponentPresets = (() => {
     const root=native(name);Object.assign(root,position());for(const bp of ['tablet','mobile'])Object.assign(root.responsive[bp],{x:root.x,y:root.y});
     State.pushHistory();let added;
     State.runWithoutHistory(()=>{added=State.addElement(root);State.updateElementSilent(added.id,{...root,id:added.id});grow(root.y+root.height+24);});
-    Canvas.renderAll();Canvas.selectElement(added.id);Canvas.zoomToSelection();UI.showToast('Click any visible content to edit · Alt-click selects the whole preset');
+    Canvas.renderAll();Canvas.selectElement(added.id);Canvas.zoomToSelection({zoomIn:false});UI.showToast('Click any visible content to edit · Alt-click selects the whole preset');
     return added.id;
   }
   function contactForm() {
@@ -98,7 +98,7 @@ window.ComponentPresets = (() => {
     items.forEach(item=>{item.responsive={tablet:{x:x+item.x,y:y+item.y,width:item.width,height:item.height,fontSize:item.fontSize},mobile:{x:24+Math.min(item.x,20),y:y+item.y,height:item.height,fontSize:item.fontSize,width:item.type==='form-container'||item.label==='Form surface'?342:302}};item.x+=x;item.y+=y;});
     State.pushHistory();let added;
     State.runWithoutHistory(()=>{added=State.addElements(items);grow(y+664);});
-    Canvas.renderAll();Canvas.selectElement(added[1].id);Canvas.zoomToSelection();UI.showToast('Contact form added — select any field to edit it');
+    Canvas.renderAll();Canvas.selectElement(added[1].id);Canvas.zoomToSelection({zoomIn:false});UI.showToast('Contact form added — select any field to edit it');
     return added;
   }
   function previewNative(host,root) {

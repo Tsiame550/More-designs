@@ -4,6 +4,24 @@ module.exports=async(page,errors)=>{
   await page.evaluate(()=>{Components.renderComponentsSidebar();document.getElementById('panel-components').style.display='block';});
   // Use the same card handlers as the visible library, independent of rail state.
   const click=async name=>page.evaluate(name=>document.querySelector('#panel-components .comp-card[data-comp="'+name+'"]').click(),name);
+  for(const bp of ['desktop','tablet','mobile'])for(const name of ['Button','Toggle','Badge','Avatar','Table','Navbar']){
+    await page.evaluate(bp=>{if(State.getActiveGroupId())State.exitGroupEdit();CanvasFeatures.setActiveBreakpoint(bp,{silent:true});CanvasFeatures.setAutoFit(false);State.clearCanvasSilent();Canvas.setZoom(75);},bp);
+    await click(name);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const result=await page.evaluate(()=>{
+      const id=State.getSelectedIds()[0],box=document.querySelector('.canvas-element[data-element-id="'+id+'"]').getBoundingClientRect(),vp=document.getElementById('canvas-viewport').getBoundingClientRect();
+      return {zoom:Canvas.getZoom(),inside:box.left>=vp.left-1&&box.right<=vp.right+1&&box.top>=vp.top-1&&box.bottom<=vp.bottom+1};
+    });
+    assert(result.zoom<=75,'Inserting '+name+' does not increase zoom on '+bp);
+    if(['Button','Toggle','Badge','Avatar'].includes(name))assert.equal(result.zoom,75,'Small presets keep the chosen zoom');
+    assert(result.inside,'The inserted '+name+' is revealed inside the viewport on '+bp);
+  }
+  await page.evaluate(()=>{CanvasFeatures.setActiveBreakpoint('desktop',{silent:true});State.clearCanvasSilent();Canvas.setZoom(50);});
+  await click('Button');await page.evaluate(()=>Canvas.zoomToSelection());
+  assert(await page.evaluate(()=>Canvas.getZoom()>50),'Explicit Zoom to selection still enlarges a small control');
+  await page.evaluate(()=>{State.clearCanvasSilent();Canvas.setZoom(75);});
+  await click('Input');assert(await page.evaluate(()=>Canvas.getZoom()<=75),'Individual form controls do not magnify on insertion');
+  await page.evaluate(()=>State.clearCanvasSilent());
   await click('Table');
   const table=await page.evaluate(()=>{const e=Object.values(State.get('elements')).find(e=>e.designPreset==='table');return {id:e.id,type:e.type,children:e.children,variants:e.responsive};});
   assert.equal(table.type,'frame');assert.equal(table.children.filter(n=>n.tableCell).length,9);

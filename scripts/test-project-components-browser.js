@@ -11,8 +11,10 @@ module.exports=async(page,errors)=>{
   await page.locator('#btn-undo').click();assert.equal(await page.evaluate(id=>State.getElement(id)._isMain,main),false);await card.waitFor({state:'detached'});assert.equal(await page.evaluate(id=>State.getElement(id)._isMain,main),false,'Save is one Undo step');
   await page.locator('#btn-redo').click();await card.waitFor();
   const destination=await page.evaluate(()=>{const pg=State.addPage('Product');State.switchPage(pg.id);Canvas.renderAll();Components.renderComponentsSidebar();return pg.id;});
+  await page.evaluate(()=>Canvas.setZoom(50));
   await card.getByRole('button',{name:'Insert linked copy',exact:true}).click();const first=await page.evaluate(()=>State.getSelectedIds()[0]);
   await card.getByRole('button',{name:'Insert linked copy',exact:true}).click();const second=await page.evaluate(()=>State.getSelectedIds()[0]);
+  assert(await page.evaluate(()=>Canvas.getZoom()<=50),'Inserting linked components does not increase zoom');
   assert.notEqual(first,second);assert.equal(await page.evaluate(id=>ProjectComponents.count(id),main),2);
   const slot=await page.evaluate(id=>{const node=ProjectComponents.find(id),child=node.children.find(n=>n.text==='Make room for better ideas');return {id:child.id,key:Components.getSlots(id)[child.id]};},main);
   await page.evaluate(id=>Canvas.selectElement(id),first);await page.locator('button[data-inspector-group=advanced]').click();

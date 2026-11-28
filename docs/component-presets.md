@@ -6,6 +6,10 @@ the inserted layers. Click visible content to select its native layer in Propert
 double-click text to type on the canvas. Alt-click selects the whole preset. Hidden
 content does not intercept canvas clicks. Linked instances retain their protections.
 
+Insertion keeps the current zoom and centers the new preset in view; oversized
+content may zoom out to fit. This also applies to form controls and linked project
+components. The explicit Zoom to selection command still enlarges a selection.
+
 Button has a centered label and a native button in HTML export. Navbar has an
 editable brand, links, and contact button, with a mobile menu that opens and closes
 in Preview and HTML export using click, Enter, or Space. Its starting state is

@@ -30,7 +30,7 @@
     const desktop=position('desktop'),responsive={};
     for(const bp of State.get('breakpoints')||[])if(bp.id!=='desktop')responsive[bp.id]={...main.responsive?.[bp.id],...position(bp.id)};
     const instance=Components.createInstance(id,{...desktop,responsive});
-    if(instance){Canvas.renderAll();Canvas.selectElement(instance.id);Canvas.zoomToSelection();UI.showToast('Linked copy added — edit the main component to update shared design.');}
+    if(instance){Canvas.renderAll();Canvas.selectElement(instance.id);Canvas.zoomToSelection({zoomIn:false});UI.showToast('Linked copy added — edit the main component to update shared design.');}
     return instance;
   }
   function openSave(){

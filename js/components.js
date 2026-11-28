@@ -888,7 +888,7 @@ const Components = (/** Initialize the components module in its private scope. *
     }
     const el = State.addElement(props);
     if (State.get('activeBreakpointId') === 'desktop') State.set('frameHeight', Math.max(State.get('frameHeight'), y+h+24));
-    if (typeof Canvas !== 'undefined') { Canvas.renderAll(); Canvas.selectElement(el.id); Canvas.zoomToSelection(); }
+    if (typeof Canvas !== 'undefined') { Canvas.renderAll(); Canvas.selectElement(el.id); Canvas.zoomToSelection({zoomIn:false}); }
     if (typeof UI !== 'undefined') UI.showToast(`${name} added`);
   }
 

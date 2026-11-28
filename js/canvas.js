@@ -560,10 +560,10 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   }
 
   /** Compute zoom to selection. */
-  function zoomToSelection() {
+  function zoomToSelection(options = {}) {
     const ids = State.getSelectedIds();
     if (!ids.length || !viewport) return;
-    const els = ids.map(/** Read element. */ id => State.getElement(id)).filter(Boolean);
+    const els = ids.map(/** Use the selected layers at the active device size. */ id => _layoutEl(State.getElement(id))).filter(Boolean);
     if (!els.length) return;
     const minX = Math.min(...els.map(/** Select e.x. */ e => e.x));
     const minY = Math.min(...els.map(/** Select e.y. */ e => e.y));
@@ -575,7 +575,10 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const PAD  = 80;
     const vpW  = viewport.clientWidth  - PAD * 2;
     const vpH  = viewport.clientHeight - PAD * 2;
-    const z    = Math.min(vpW / selW, vpH / selH, ZOOM_MAX) * 100;
+    // Insertion reveals the component without magnifying small controls.
+    // Explicit Zoom to selection still fits and enlarges the chosen layers.
+    const limit = options.zoomIn === false ? currentZoom : ZOOM_MAX;
+    const z = Math.min(Math.min(vpW / selW, vpH / selH) * 100, limit);
     setZoom(Math.max(ZOOM_MIN, Math.round(z)));
     // After zoom settles, scroll to centre on selection
     requestAnimationFrame(/** Defer zoom to selection work until this scheduled callback. */ () => {
