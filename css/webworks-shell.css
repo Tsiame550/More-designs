@@ -113,8 +113,6 @@ body.webworks-shell .ww-zoom svg { width: 13px; height: 13px; }
 @media(max-width:1000px) {
   body.webworks-shell #panel-right { position: absolute; top: 104px; bottom: 40px; right: 10px; z-index: 150; border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 6px 24px #28203218; }
   body.webworks-shell:not(.ww-manual-inspector):not(.ww-code-view) #panel-right { display: none !important; }
-  body.webworks-shell #ww-responsive-options > summary { font-size: 0; }
-  body.webworks-shell #ww-responsive-options > summary::after { content: 'Responsive'; font-size: 10px; }
 }
 @media(max-width:760px) {
   .ww-brand > span { display: none; }

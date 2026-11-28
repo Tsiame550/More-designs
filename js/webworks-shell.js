@@ -74,13 +74,13 @@
 
     const modes = document.querySelector('.view-mode-group'); actions.prepend(modes);
     const history = make('div', 'ww-history'); history.id = 'ww-history'; move('btn-undo', history); move('btn-redo', history); bar.appendChild(history);
-    const responsive = disclosure('Responsive settings', 'ww-responsive-options'); bar.appendChild(responsive);
-    const checkOverflow=make('button','ww-text-action','Check responsive overflow');checkOverflow.id='ww-check-overflow';checkOverflow.type='button';responsive.lastElementChild.appendChild(checkOverflow);
+    const responsive = disclosure('Check layout', 'ww-responsive-options'); bar.appendChild(responsive);
+    const checkOverflow=make('button','ww-text-action','Recheck tablet and phone');checkOverflow.id='ww-check-overflow';checkOverflow.type='button';responsive.lastElementChild.appendChild(checkOverflow);
     const overflowStatus=make('p','ww-overflow-status');overflowStatus.id='ww-overflow-status';overflowStatus.setAttribute('role','status');overflowStatus.hidden=true;
     const overflowResults=make('div','ww-overflow-results');overflowResults.id='ww-overflow-results';responsive.lastElementChild.append(overflowStatus,overflowResults);
-    checkOverflow.addEventListener('click',/** Inspect both small-screen layouts without altering the current canvas or history. */ ()=>{
+    function reviewLayout(){
       const report=CanvasFeatures.checkResponsiveOverflow();overflowStatus.hidden=false;overflowResults.replaceChildren();
-      overflowStatus.textContent=report.unsupported?'Live HTML uses its own CSS. Check its responsive preview.':report.truncated?'First 100 layer bounds to review.':report.results.length?report.results.length+' layer bounds to review.':'No top-level horizontal overflow found.';
+      overflowStatus.textContent=report.unsupported?'Use the tablet and phone previews to check this HTML design.':report.truncated?'Showing the first 100 layers that extend past a tablet or phone edge.':report.results.length?'Select a layer below to see where it extends past a tablet or phone edge.':'No top-level layers extend past the tablet or phone edges.';
       report.results.forEach(/** Render each out-of-bounds layer as a plain text navigation action. */ issue=>{
         const button=make('button','ww-text-action');button.type='button';button.dataset.overflowId=issue.id;button.dataset.overflowBreakpoint=issue.breakpoint;
         button.textContent=issue.device+' · '+issue.label+' · '+[issue.left?issue.left+'px left':'',issue.right?issue.right+'px right':''].filter(Boolean).join(', ');
@@ -92,12 +92,14 @@
         if(CanvasFeatures.getResponsiveWidthFit(issue.id,issue.breakpoint)){
           const fit=make('button','ww-text-action ww-overflow-fit','Fit width on '+issue.device);fit.type='button';fit.dataset.overflowFit=issue.id;fit.dataset.fitBreakpoint=issue.breakpoint;fit.title='Adjust horizontal position and width only on this device. Stack children may reflow.';
           fit.addEventListener('click',/** Apply a current fit plan as one undoable device edit, then refresh review results. */ ()=>{
-            const changed=CanvasFeatures.fitResponsiveWidth(issue.id,issue.breakpoint);checkOverflow.click();checkOverflow.focus();
+            const changed=CanvasFeatures.fitResponsiveWidth(issue.id,issue.breakpoint);reviewLayout();checkOverflow.focus();
             if(changed&&typeof UI!=='undefined')UI.showToast?.('Width fitted on '+issue.device);
           });overflowResults.appendChild(fit);
         }
       });
-    });
+    }
+    checkOverflow.addEventListener('click', reviewLayout);
+    responsive.firstElementChild.addEventListener('click', () => { if (!responsive.open) reviewLayout(); });
     const project = disclosure('Project tools', 'ww-project-options'); bar.appendChild(project);
     const alignMenu=make('details','ww-align-menu');alignMenu.id='ww-alignment';
     alignMenu.innerHTML='<summary>Align layers</summary><div class="ww-align-actions"><label for="ww-align-reference">Relative to</label><select id="ww-align-reference" aria-label="Alignment reference"><option value="auto">Automatic</option><option value="selection">Selection</option><option value="artboard">Artboard</option></select></div>';
