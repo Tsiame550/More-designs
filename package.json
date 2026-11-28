@@ -94,6 +94,7 @@
     "test:manual-layout": "node scripts/test-manual-layout.js && WEBWORKS_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:responsive-layout": "node scripts/test-manual-layout.js && WEBWORKS_RESPONSIVE_LAYOUT_ONLY=1 node scripts/test-webworks-shell.js",
     "test:component-presets": "WEBWORKS_COMPONENT_PRESETS_ONLY=1 node scripts/test-webworks-shell.js",
+    "test:main-component-editing": "WEBWORKS_MAIN_COMPONENT_EDITING_ONLY=1 node scripts/test-webworks-shell.js",
     "test:interactive-components": "WEBWORKS_INTERACTIVE_COMPONENTS_ONLY=1 node scripts/test-webworks-shell.js",
     "test:prototype-navigation": "WEBWORKS_PROTOTYPE_NAVIGATION_ONLY=1 node scripts/test-webworks-shell.js",
     "test:editing-lifecycle": "node scripts/test-editing-lifecycle.js && WEBWORKS_EDITING_LIFECYCLE_ONLY=1 node scripts/test-webworks-shell.js",

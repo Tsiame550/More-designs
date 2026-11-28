@@ -82,6 +82,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.equal(await page.locator('[data-rail-tab=ai], #btn-ai-enhance, #ai-assistant-panel').count(), 0, 'retired AI controls are absent');
     assert.equal(await page.evaluate(() => typeof globalThis.AI), 'undefined', 'retired AI module is not loaded');
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if(process.env.WEBWORKS_MAIN_COMPONENT_EDITING_ONLY){await require('./test-main-component-editing-browser')(page,errors);return;}
     if(process.env.WEBWORKS_INTERACTIVE_COMPONENTS_ONLY){await require('./test-interactive-components-browser')(page,errors);return;}
     if(process.env.WEBWORKS_PROTOTYPE_NAVIGATION_ONLY){await require('./test-prototype-navigation-browser')(page,errors);return;}
     if(process.env.WEBWORKS_EDITING_LIFECYCLE_ONLY){await require('./test-editing-lifecycle-browser')(page,errors);return;}

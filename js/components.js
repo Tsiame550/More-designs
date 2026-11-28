@@ -126,6 +126,10 @@ const Components = (/** Initialize the components module in its private scope. *
       });
     }
 
+    // Main-content editing markers belong to the editor session, not linked instances.
+    const clearEditing=node=>{if(!node||typeof node!=='object')return;delete node._editing;(node.children||[]).forEach(clearEditing);Object.values(node.responsive||{}).forEach(variant=>(variant.children||[]).forEach(clearEditing));};
+    clearEditing(resolved);
+
     return resolved;
   }
 

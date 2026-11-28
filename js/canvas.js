@@ -2530,7 +2530,9 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   }
 
   function editFrameContents(id) {
-    if(!State.enterFrameEdit(id))return false;
+    const source=State.getElement(id);
+    if(source?.mainId){UI.showToast('This is a linked instance. Edit its main component or detach it in Properties.');return false;}
+    if(!State.enterFrameEdit(id)){UI.showToast('This layer cannot be opened. Check whether its parent is locked.');return false;}
     renderAll();
     const first=State.getLayerOrder().find(id=>State.getElement(id)?._groupChild);
     if(first)selectElement(first);
@@ -2627,7 +2629,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       const el = State.getElement(this.dataset.elementId);
       if (!el) return;
       if (el.locked) return;
-      if((el.type==='frame' || el.type==='group' && (State.getActiveFrameEdit?.() || State.get('activeBreakpointId')!=='desktop')) && el.children?.length){e.stopPropagation();editFrameContents(el.id);return;}
+      if((['frame','component'].includes(el.type) || el.type==='group' && (State.getActiveFrameEdit?.() || State.get('activeBreakpointId')!=='desktop')) && el.children?.length){e.stopPropagation();editFrameContents(el.id);return;}
       if (el.type === 'group') {
         e.stopPropagation();
         if ((el.children || []).length) {
@@ -2652,11 +2654,6 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       } else if (el.type === 'pen') {
         e.stopPropagation();
         enterPenEditMode(el.id);
-      } else if (el.type === 'component' && el.children && el.children.length > 0) {
-        // Component with children — double-click does nothing at the top level.
-        // To edit a child's text, double-click the child directly (future: child select mode).
-        e.stopPropagation();
-        UI.showToast('Double-click a child element to edit its content');
       } else if(el.type!=='frame' || el.text) {
         startInlineEdit(this, _layoutEl(el));
       }

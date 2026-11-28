@@ -2,7 +2,7 @@
 
 Components → Presets includes Tabs and Accordion. Both contain native frames and text layers. Their behavior is attached to scoped part metadata, so labels, layer IDs, colors, and content can be edited without hardcoded text matching.
 
-Select the component and use **Properties → Layout → Component → Editing state** to reveal the content you want to edit. Double-click into its frame to edit the native layers. The selected state becomes the starting state in Preview and HTML export; changing it is one Undo step. Accordion also offers All collapsed. Starting state is shared; device content and layout overrides remain independent.
+Select the component and use **Properties → Layout → Component → Editing state** to reveal the content you want to edit. Click **Edit content** to open the selected panel directly, or double-click into its frame to edit the native layers. The selected state becomes the starting state in Preview and HTML export; changing it is one Undo step. Accordion also offers All collapsed. Starting state is shared; device content and layout overrides remain independent.
 
 Preview and HTML export support:
 
@@ -13,3 +13,5 @@ Preview and HTML export support:
 Preview state is disposable. It does not change the canvas or save over the chosen starting state. HTML ZIPs separate markup, styles, and scripts; interaction styling uses the stylesheet runtime. Choose HTML export for these components. React state generation is not included in this milestone.
 
 `npm run test:interactive-components` uses the real component cards and inspector to check insertion, state selection, Undo/Redo, manual nested text editing, device-specific text, duplication, save/reload, Preview, and actual exported ZIPs at 1440, 768, and 390 pixels. It exercises keyboard behavior, unique accessibility IDs, hidden-content flow, and stylesheet-only runtime styling.
+
+Main components (the MAIN badge) also support double-click layer editing. Linked instances keep an explicit Edit main component action, plus Detach instance for an independent copy. A locked main remains protected. `npm run test:main-component-editing` checks real canvas double-clicks, the Edit content button, instance inheritance, Undo/Redo, save/reload, and locks for both presets at all three device breakpoints.

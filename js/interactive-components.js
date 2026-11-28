@@ -22,7 +22,7 @@
     return node;
   }
   function setState(id,index){
-    const selected=State.getElement(id);if(!selected||selected.locked||!selected.interactive)return;
+    const selected=State.getElement(id);if(!selected||selected.locked||selected.mainId||!selected.interactive)return;
     const session=State.getActiveFrameEdit?.();
     const owner=selected._groupChild?selected._groupId:id,target=selected._origChildId||id;
     if(State.getActiveGroupId?.())State.exitGroupEdit();
@@ -43,14 +43,30 @@
       Canvas.selectElement(proxy?.id||owner);
     }else Canvas.selectElement(owner);
   }
+  function editContent(id){
+    const selected=State.getElement(id);if(!selected||selected.locked||selected.mainId)return;
+    let content=null;
+    scoped(selected,node=>{if(node.componentPart?.role==='panel'&&node.componentPart.index===selected.interactive?.initial)content=node;});
+    if(!content){UI.showToast('Choose a section in Editing state first.');return;}
+    if(!Canvas.editFrameContents(id))return;
+    Canvas.editFrameContents(content.id);
+  }
   function panel(el,section){
     const body=section.querySelector('.prop-section-body');body.replaceChildren();
+    if(el.mainId){
+      const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='This is a linked instance. Edit the main component to update its shared content.';body.appendChild(hint);
+      const edit=document.createElement('button');edit.textContent='Edit main component';edit.style.cssText='margin:4px 12px 12px;padding:8px 12px';edit.onclick=()=>{Canvas.selectElement(el.mainId);Canvas.zoomToSelection();};body.appendChild(edit);
+      if(!el._groupChild){const detach=document.createElement('button');detach.textContent='Detach instance';detach.style.cssText='margin:4px 12px 12px;padding:8px 12px';detach.disabled=!!el.locked;detach.onclick=()=>{Components.detachInstance(el.id);Canvas.selectElement(el.id);};body.appendChild(detach);}
+      return;
+    }
+
     const label=document.createElement('label');label.textContent='Editing state';label.style.cssText='display:block;margin:12px;font-size:12px';
     const select=document.createElement('select');select.id='component-editing-state';select.disabled=!!el.locked;select.setAttribute('aria-label','Editing state');select.style.cssText='display:block;width:100%;margin-top:8px;padding:8px';
     if(el.interactive.type==='accordion')select.add(new Option('All collapsed','-1'));
     scoped(el,n=>{if(n.componentPart?.role==='trigger'){let title=n.label;walk(n,c=>{if(c.type==='text'&&!c.componentPart)title=c.text||title;});select.add(new Option(title,String(n.componentPart.index)));}});
     select.value=String(el.interactive.initial??0);select.onchange=()=>setState(el.id,Number(select.value));label.appendChild(select);body.appendChild(label);
-    const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='Choose a state, then double-click its frame to edit the layers. This is also the starting state in Preview and HTML export.';body.appendChild(hint);
+    const edit=document.createElement('button');edit.textContent='Edit content';edit.id='component-edit-content';edit.disabled=!!el.locked||el.interactive.initial<0;edit.style.cssText='margin:4px 12px;padding:8px 12px';edit.onclick=()=>editContent(el.id);body.appendChild(edit);
+    const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='Choose a state, then click Edit content or double-click its frame. This is also the starting state in Preview and HTML export.';body.appendChild(hint);
   }
   function attributes(node){
     let result='';
@@ -110,5 +126,5 @@
     function contains(node){return !!node.interactive||(node.children||[]).some(contains)||Object.values(node.responsive||{}).some(variant=>(variant.children||[]).some(contains));}
     return Object.values(elements||{}).some(contains);
   }
-  root.InteractiveComponents={hasComponents,applyState,setState,panel,attributes,source:()=> '('+install.toString()+')();'};
+  root.InteractiveComponents={hasComponents,applyState,setState,editContent,panel,attributes,source:()=> '('+install.toString()+')();'};
 })(globalThis);

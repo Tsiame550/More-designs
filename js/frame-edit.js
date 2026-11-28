@@ -29,8 +29,8 @@
   }
   function open(elements,rootId,targetId,bp,resolved,geometry) {
     const root=elements[rootId],view=find(resolved,targetId),target=find(root,targetId)||view;
-    if(!target || !view || !['frame','group'].includes(target.node.type) || !view.node.children?.length)return null;
-    if([...target.path,target.node].some(node=>node.locked || node.mainId || node._isMain))return null;
+    if(!target || !view || !['frame','group','component'].includes(target.node.type) || !view.node.children?.length)return null;
+    if([...target.path,target.node].some(node=>node.locked || node.mainId))return null;
     const box=geometry.get(targetId);if(!box)return null;
     const pose={x:box.bounds.x+box.bounds.width/2,y:box.bounds.y+box.bounds.height/2,rotation:box.worldRotation,width:view.node.width,height:view.node.height};
     const output=copy(elements),initial={},ids=[];
