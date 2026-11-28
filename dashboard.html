@@ -185,23 +185,30 @@
         <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="codebridge"><span class="workspace-action-icon">⌘</span><span><strong>Something interactive</strong><small>Build with Codebridge</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
       </div></section>
+      <div class="workspace-resume" id="workspace-resume" hidden>
+        <div class="workspace-resume-details">
+          <div class="file-meta">Your latest project</div>
+          <div class="file-name" id="workspace-resume-name"></div>
+        </div>
+        <a class="workspace-text-link" id="workspace-resume-link">Continue editing <span aria-hidden="true">→</span></a>
+      </div>
       <div class="workspace-section-heading workspace-files-heading"><h2 id="workspace-files-title">Recent files</h2><button type="button" class="workspace-text-link" id="workspace-view-more" hidden>View more <span aria-hidden="true">→</span></button></div>
       <div class="search-wrap">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4"/><path d="M10 10l2.5 2.5"/></svg>
-        <input type="text" placeholder="Search all your work…" aria-label="Search all your work" id="search-input" oninput="handleSearch(this.value)">
+        <input type="search" placeholder="Search all your work…" aria-label="Search all your work" id="search-input" oninput="renderFiles()">
       </div>
 
       <div class="toolbar">
         <div class="filter-tabs">
-          <button class="filter-tab" data-workspace-filter="all" onclick="setFilter('all',this)">All files</button>
-          <button class="filter-tab active" data-workspace-filter="recent" onclick="setFilter('recent',this)">Recent</button>
-          <button class="filter-tab" data-workspace-filter="mine" onclick="setFilter('mine',this)">Mine</button>
+          <button class="filter-tab" data-workspace-filter="all" onclick="setFilter('all')">All files</button>
+          <button class="filter-tab active" data-workspace-filter="recent" onclick="setFilter('recent')">Recent</button>
+          <button class="filter-tab" data-workspace-filter="mine" onclick="setFilter('mine')">Mine</button>
         </div>
         <div class="view-toggle">
-          <button class="view-btn active" title="Grid" onclick="setView('grid',this)">
+          <button class="view-btn active" title="Grid" aria-label="Grid view" data-file-view="grid" onclick="setView('grid')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg>
           </button>
-          <button class="view-btn" title="List" onclick="setView('list',this)">
+          <button class="view-btn" title="List" aria-label="List view" data-file-view="list" onclick="setView('list')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3h8M4 7h8M4 11h8M1.5 3h.01M1.5 7h.01M1.5 11h.01"/></svg>
           </button>
         </div>
@@ -411,7 +418,7 @@ function handleFetchError(e, fallback){
   if(typeof fallback === 'function') fallback(); else redirectError('500');
 }
 
-let USER=null, FILES=[], TEAM_FILES=[], CTX_ID=null, CTX_NAME='';
+let USER=null, FILES=[], CTX_ID=null, CTX_NAME='';
 let workspaceScope='recent';
 let FILES_READY=false;
 let FILES_FAIL=false;
@@ -526,7 +533,7 @@ async function loadFiles(){
     FILES=(await r.json()).files||[];
     FILES_READY=true;
     document.getElementById('count-drafts').textContent=FILES.length||'0';
-    renderFiles(FILES);
+    renderFiles();
     const active=document.querySelector('.tool-tab.active');
     const on=active&&(active.getAttribute('onclick')||'');
     if(on.indexOf('photolab')>=0) renderToolFiles('photolab');
@@ -564,106 +571,89 @@ function paintHubFails(msg, retry){
 }
 
 /** Load team files. Performs a network request. */
-async function loadTeamFiles(){
-  showHubSkel(document.getElementById('files-loading'),4);
-  document.getElementById('files-grid').style.display='none';
-  document.getElementById('files-empty').style.display='none';
-  try{
-    // Fetch all teams the user belongs to
-    const tr=await fetch(`${API}/teams`,{headers:{Authorization:`Bearer ${TOKEN}`}});
-    if(!tr.ok) throw new Error('Could not load teams');
-    const teams=(await tr.json()).teams||[];
-    if(!teams.length){
-      showEmpty('No teams yet','You are not a member of any team. Create or join a team first.');
-      document.getElementById('files-empty').querySelector('button').style.display='none';
-      return;
-    }
-    // Fetch files for every team in parallel
-    const results=await Promise.all(teams.map(/** Compute catch. Performs a network request. */ t=>
-      fetch(`${API}/teams/${t.id}/files`,{headers:{Authorization:`Bearer ${TOKEN}`}})
-        .then(/** Decode the response JSON or build a result with files. */ r=>r.ok?r.json():{files:[]})
-        .then(/** Transform the collection into result values. */ d=>(d.files||[]).map(/** Build a result with _team, _team_id. */ f=>({...f,_team:t.name,_team_id:t.id})))
-        .catch(/** Handle a rejected load team files operation. */ ()=>[])
-    ));
-    TEAM_FILES=results.flat();
-    // Exclude files the user already owns (they show under "My files")
-    const ownIds=new Set(FILES.map(/** Select f.id. */ f=>f.id));
-    const received=TEAM_FILES.filter(/** Exclude own ids.has. */ f=>!ownIds.has(f.id));
-    if(!received.length){
-      showEmpty('No received files','Files shared into your teams will appear here.');
-      document.getElementById('files-empty').querySelector('button').style.display='none';
-      return;
-    }
-    renderTeamFiles(received);
-  } catch(e){
-    const loadEl=document.getElementById('files-loading');
-    const msg=window.moreLoad?moreLoad.say((e&&e.message)||'Couldn’t load team files'):'Couldn’t load team files. Try again.';
-    if(loadEl&&window.moreLoad){
-      document.getElementById('files-grid').style.display='none';
-      document.getElementById('files-empty').style.display='none';
-      loadEl.style.display='block';
-      moreLoad.failInline(loadEl,{message:msg,retry:loadTeamFiles});
-    } else {
-      showEmpty('Couldn’t load team files',msg);
-      document.getElementById('files-empty').querySelector('button').style.display='none';
-    }
-  }
+function workspaceFileHref(file){
+  const kind=file.kind==='flowmap'?'studio':file.kind;
+  return (TOOL_PAGES[kind]||'app.html')+'#file='+encodeURIComponent(file.id);
 }
 
-/** Render team files. */
-function renderTeamFiles(files){
-  document.getElementById('files-loading').style.display='none';
-  const grid=document.getElementById('files-grid');
+function renderFiles(){
+  if(!FILES_READY) return;
+  const search=document.getElementById('search-input');
+  const query=search.value.trim().toLowerCase();
+  const sorted=[...FILES].sort((a,b)=>(Date.parse(b.updated_at||b.created_at)||0)-(Date.parse(a.updated_at||a.created_at)||0));
+  const mine=file=>file.owner_id===USER.id;
+  const shared=workspaceScope==='shared';
+  const scoped=shared?sorted.filter(file=>!mine(file)):workspaceScope==='mine'?sorted.filter(mine):sorted;
+  const matches=scoped.filter(file=>file.name.toLowerCase().includes(query));
+  const home=workspaceScope==='recent';
+  const recent=home&&!query;
+  const workspaceFiles=recent?matches.slice(0,4):matches;
+  const searchLabel=shared?'Search shared files':workspaceScope==='mine'?'Search my files':'Search all your work';
+  search.placeholder=searchLabel+'…';
+  search.setAttribute('aria-label',searchLabel);
+
+  const latest=recent&&sorted.find(mine);
+  const resume=document.getElementById('workspace-resume');
+  resume.hidden=!latest;
+  if(latest){
+    document.getElementById('workspace-resume-name').textContent=latest.name;
+    document.getElementById('workspace-resume-link').href=workspaceFileHref(latest);
+  }
+
+  const heading=shared?'Shared with me':workspaceScope==='mine'?'My files':recent?'Recent files':'Your work';
+  document.body.dataset.workspaceScope=recent?'recent':'all';
+  document.getElementById('workspace-files-title').textContent=query?'Search results':heading;
+  document.getElementById('section-label').textContent=heading;
+  document.getElementById('workspace-view-more').hidden=!recent||scoped.length<=4;
+  document.querySelectorAll('[data-workspace-filter]').forEach(button=>{
+    const active=button.dataset.workspaceFilter===workspaceScope;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+  document.querySelector('#view-design .filter-tabs').style.visibility=shared?'hidden':'';
   const empty=document.getElementById('files-empty');
-  if(!files.length){ grid.style.display='none'; empty.style.display='flex'; return; }
+  empty.querySelector('button').style.display=query||shared?'none':'';
+  if(!workspaceFiles.length){
+    if(query) showEmpty('No matching files','Try a different file name.');
+    else if(shared) showEmpty('No shared files','Files shared with you through a team will appear here.');
+    else showEmpty();
+    return;
+  }
+
+  document.getElementById('files-loading').style.display='none';
   empty.style.display='none';
+  const grid=document.getElementById('files-grid');
   grid.style.display='grid';
-  // No "New file" card on the shared section
-  grid.innerHTML=files.map(/** Build the formatted text. */ f=>{
-    const ago=timeAgo(f.updated_at||f.created_at);
-    const thumb=f.thumbnail
-      ?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
-      :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
-    const teamBadge=f._team?`<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 6px;border-radius:4px;background:var(--accent-dim);color:var(--accent-text);font-weight:500;margin-top:2px;"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 13c0-2.2 1.8-4 4-4h4c2.2 0 4 1.8 4 4"/><circle cx="8" cy="5" r="3"/></svg>${esc(f._team)}</span>`:'';
-    return `<div class="file-card" tabindex="0" role="button" onkeydown="if(event.key==='Enter')this.ondblclick()" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
-      <div class="file-thumb">${thumb}
-        <button class="file-menu-btn" onclick="event.stopPropagation();showCtx(event,'${f.id}','${esc(f.name)}')">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
-        </button>
-      </div>
-      <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${ago}</div>${teamBadge}</div>
+  const kinds={design:'Webworks',studio:'Studio',photolab:'Photolab',writer:'Writer',codebridge:'Codebridge',formbuilder:'Form',flowmap:'Studio'};
+  grid.innerHTML=workspaceFiles.map(file=>{
+    const name=esc(file.name);
+    const kind=file.kind||'design';
+    const thumb=file.thumbnail
+      ?`<img src="${esc(file.thumbnail)}" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
+      :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
+    return `<div class="file-card" data-file-id="${esc(file.id)}">
+      <a class="workspace-file-link" href="${workspaceFileHref(file)}">
+        <div class="file-thumb" data-kind="${esc(kind)}">${thumb}<span class="workspace-file-kind">${esc(kinds[kind]||'Project')}</span></div>
+        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">Edited ${timeAgo(file.updated_at||file.created_at)}</div></div>
+      </a>
+      <button type="button" class="file-menu-btn" aria-label="File actions for ${name}">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
+      </button>
     </div>`;
   }).join('');
 }
 
-/** Render files. */
-function renderFiles(files){
-  const matchingFiles = [...(files || FILES)].sort((a,b) => (Date.parse(b.updated_at || b.created_at) || 0) - (Date.parse(a.updated_at || a.created_at) || 0));
-  const searching = !!document.getElementById('search-input').value.trim();
-  const recent = workspaceScope === 'recent' && !searching;
-  const workspaceFiles = recent ? matchingFiles.slice(0,4) : matchingFiles;
-  document.body.dataset.workspaceScope = recent ? 'recent' : 'all';
-  document.getElementById('workspace-files-title').textContent = searching ? 'Search results' : recent ? 'Recent files' : 'Your work';
-  document.getElementById('workspace-view-more').hidden = !recent || matchingFiles.length <= 4;
-  document.getElementById('files-loading').style.display='none';
-  const grid=document.getElementById('files-grid');
-  const empty=document.getElementById('files-empty');
-  if(!workspaceFiles.length){ grid.style.display='none'; empty.style.display='flex'; return; }
-  empty.style.display='none';
-  grid.style.display='grid';
-  grid.innerHTML=workspaceFiles.map(/** Build the formatted text. */ f=>{
-      const ago=timeAgo(f.updated_at);
-      const thumb=f.thumbnail?`<img src="${f.thumbnail}" style="width:100%;height:100%;object-fit:cover" loading="lazy">`:`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
-      return `<div class="file-card" ondblclick="openFile('${f.id}')" oncontextmenu="showCtx(event,'${f.id}','${esc(f.name)}')">
-        <div class="file-thumb" data-kind="${esc(f.kind||'design')}">${thumb}<span class="workspace-file-kind">${esc(({design:'Webworks',studio:'Studio',photolab:'Photolab',writer:'Writer',codebridge:'Codebridge',formbuilder:'Form',flowmap:'Studio'})[f.kind||'design']||'Project')}</span>
-          <button class="file-menu-btn" onclick="event.stopPropagation();showCtx(event,'${f.id}','${esc(f.name)}')">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
-          </button>
-        </div>
-        <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${ago}</div></div>
-      </div>`;
-    }).join('');
+function openWorkspaceFileMenu(event){
+  const card=event.target.closest('[data-file-id]');
+  const file=card&&FILES.find(file=>String(file.id)===card.dataset.fileId);
+  if(file) showCtx(event,file.id,file.name);
 }
+
+const workspaceGrid=document.getElementById('files-grid');
+workspaceGrid.addEventListener('contextmenu',openWorkspaceFileMenu);
+workspaceGrid.addEventListener('click',event=>{
+  if(event.target.closest('.file-menu-btn')) openWorkspaceFileMenu(event);
+});
 
 /** Show empty. */
 function showEmpty(title,sub){
@@ -698,45 +688,38 @@ async function createFromTemplate(name){ await doCreate(name); }
 
 // ── SECTIONS ──
 /** Set section. May navigate the current page. */
-function setSection(sec,el){
-  workspaceScope = sec === 'recent' ? 'recent' : 'all';
-  document.querySelectorAll('[data-workspace-filter]').forEach(button => button.classList.toggle('active',button.dataset.workspaceFilter === workspaceScope));
-  document.getElementById('workspace-view-more').hidden = true;
-  switchTool('design',document.querySelector('.tool-tabs .tool-tab'));
-  document.querySelectorAll('.sb-item').forEach(/** Apply i.classList.remove to this entry. */ i=>i.classList.remove('active'));
-  el.classList.add('active');
-  document.getElementById('tmpl-section').style.display='none';
-  document.getElementById('files-empty').querySelector('button').style.display='';
-  if(sec==='recent'){ document.getElementById('section-label').textContent='Recent files'; renderFiles(FILES); }
-  else if(sec==='drafts'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
-  else if(sec==='shared'){ document.getElementById('section-label').textContent='Shared with me'; loadTeamFiles(); }
-  else if(sec==='teams'){ window.location.href='team.html'; return; }
-  else if(sec==='templates'){
+function setSection(section,button){
+  if(section==='templates'){
     window.location.href='templates.html';
     return;
   }
+  workspaceScope=section==='drafts'?'all':section;
+  switchTool('design',document.querySelector('.tool-tabs .tool-tab'));
+  document.querySelectorAll('.sb-item').forEach(item=>item.classList.toggle('active',item===button));
+  renderFiles();
 }
 
-// ── FILTER / SEARCH / VIEW ──
-/** Set filter. */
-function setFilter(f,el){
-  workspaceScope = f === 'recent' ? 'recent' : 'all';
-  document.querySelectorAll('.filter-tab').forEach(/** Apply t.classList.remove to this entry. */ t=>t.classList.remove('active')); el.classList.add('active');
-  if(f==='all'){ document.getElementById('section-label').textContent='All files'; renderFiles(FILES); }
-  else if(f==='recent'){ document.getElementById('section-label').textContent='Recent'; renderFiles(FILES); }
-  else{ document.getElementById('section-label').textContent='My files'; renderFiles(FILES); }
+function setFilter(filter){
+  if(filter==='recent'){
+    setSection('recent',document.querySelector('.sb-item[onclick*="recent"]'));
+    return;
+  }
+  workspaceScope=filter;
+  renderFiles();
 }
-/** Handle search. */
-function handleSearch(q){
-  if(!q.trim()){ renderFiles(FILES); return; }
-  renderFiles(FILES.filter(/** Check membership in f.name.to lower case. */ f=>f.name.toLowerCase().includes(q.toLowerCase())));
+
+function setView(view){
+  const selected=view==='list'?'list':'grid';
+  document.querySelectorAll('[data-file-view]').forEach(button=>{
+    const active=button.dataset.fileView===selected;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+  workspaceGrid.classList.toggle('is-list',selected==='list');
+  try { localStorage.setItem('more_workspace_file_view',selected); } catch (_) {}
 }
-/** Set view. */
-function setView(v,el){
-  document.querySelectorAll('.view-btn').forEach(/** Apply b.classList.remove to this entry. */ b=>b.classList.remove('active')); el.classList.add('active');
-  const g=document.getElementById('files-grid');
-  g.style.gridTemplateColumns=v==='list'?'1fr':'';
-}
+
+try { setView(localStorage.getItem('more_workspace_file_view')); } catch (_) { setView('grid'); }
 
 // ── TOOL TABS ──
 /** Show hub skel. */
@@ -749,6 +732,7 @@ function showHubSkel(el, count){
 
 /** Paint hub loadings. */
 function paintHubLoadings(){
+  document.getElementById('workspace-resume').hidden=true;
   showHubSkel(document.getElementById('files-loading'),4);
   ['photolab','writer','formbuilder','codebridge'].forEach(/** Update empty.style.display from the current entry. */ function(k){
     const empty=document.getElementById(k+'-empty');
@@ -1185,7 +1169,9 @@ function showCtx(e,id,name){
   e.preventDefault(); e.stopPropagation();
   CTX_ID=id; CTX_NAME=name;
   const m=document.getElementById('ctx'); m.classList.add('open');
-  let x=e.clientX, y=e.clientY;
+  const button=e.target.closest('.file-menu-btn');
+  const bounds=button&&button.getBoundingClientRect();
+  let x=bounds?bounds.left:e.clientX, y=bounds?bounds.bottom:e.clientY;
   if(x+170>window.innerWidth) x=window.innerWidth-180;
   if(y+160>window.innerHeight) y=window.innerHeight-170;
   m.style.left=x+'px'; m.style.top=y+'px';
@@ -1207,9 +1193,11 @@ function ctxOpen(){
 /** Compute ctx rename. Performs a network request. */
 async function ctxRename(){
   if(!CTX_ID) return;
+  const id=CTX_ID;
   const n=await MoreDialog.prompt('Rename file:',CTX_NAME); if(!n||!n.trim()) return;
   try{
-    await fetch(`${API}/files/${CTX_ID}`,{method:'PATCH',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:n.trim()})});
+    const response=await fetch(`${API}/files/${id}`,{method:'PATCH',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:n.trim()})});
+    if(!response.ok) throw new Error('Rename failed');
     toast('File renamed'); await loadFiles();
   } catch{ toast('Failed to rename'); }
 }
@@ -1226,10 +1214,12 @@ async function ctxDuplicate(){
 /** Compute ctx delete. Performs a network request. */
 async function ctxDelete(){
   if(!CTX_ID) return;
+  const id=CTX_ID;
   if(!await MoreDialog.confirm(`Move "${CTX_NAME}" to trash? You can restore it within 30 days.`)) return;
   try{
-    await fetch(`${API}/files/${CTX_ID}`,{method:'DELETE',headers:{Authorization:`Bearer ${TOKEN}`}});
-    FILES=FILES.filter(/** Exclude matching f.id and ctx id. */ f=>f.id!==CTX_ID); renderFiles(FILES); toast('Moved to trash');
+    const response=await fetch(`${API}/files/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${TOKEN}`}});
+    if(!response.ok) throw new Error('Delete failed');
+    FILES=FILES.filter(file=>file.id!==id); renderFiles(); toast('Moved to trash');
   } catch{ toast('Failed to delete'); }
 }
 
