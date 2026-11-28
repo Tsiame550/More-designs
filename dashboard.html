@@ -1369,7 +1369,28 @@ paintHubLoadings();
 if (!AUTH_FORWARDING) init();
 </script>
 <script src="/js/error-handler.js"></script>
-<dialog id="workspace-create-dialog" aria-labelledby="workspace-create-title"><div class="workspace-dialog-head"><div><p class="workspace-eyebrow">MAKE SOMETHING MORE</p><h2 id="workspace-create-title">Start with an idea.</h2></div><button type="button" id="workspace-create-close" aria-label="Close create menu">×</button></div><div id="workspace-create-options"></div></dialog>
+<dialog id="workspace-create-dialog" aria-labelledby="workspace-create-title">
+  <div class="workspace-dialog-head">
+    <h2 id="workspace-create-title">Create a project</h2>
+    <button type="button" id="workspace-create-close" aria-label="Close create menu">×</button>
+  </div>
+  <div id="workspace-create-options"></div>
+  <section id="workspace-webworks-start" hidden>
+    <div class="workspace-template-actions">
+      <button type="button" class="workspace-text-link" id="workspace-create-back">Back to apps</button>
+      <button type="button" class="btn-new" id="workspace-create-blank">Blank project</button>
+    </div>
+    <label for="workspace-template-choice">Webworks template</label>
+    <select id="workspace-template-choice" disabled></select>
+    <div id="workspace-template-preview" hidden>
+      <img id="workspace-template-image" alt="" hidden>
+      <p id="workspace-template-description" hidden></p>
+    </div>
+    <p id="workspace-template-status" role="status"></p>
+    <button type="button" class="workspace-text-link" id="workspace-template-retry" hidden>Reload templates</button>
+    <button type="button" class="btn-new" id="workspace-template-use" disabled>Use template</button>
+  </section>
+</dialog>
 <script src="/js/dashboard-workspace.js"></script>
 </body>
 </html>

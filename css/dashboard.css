@@ -1903,3 +1903,38 @@ body[data-workspace-scope="recent"] #view-design .sec-header {
 #workspace-pin-action[hidden] {
   display: none;
 }
+
+#workspace-webworks-start:not([hidden]) {
+  display: grid;
+  gap: 10px;
+}
+.workspace-template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#workspace-template-choice {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-md);
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+}
+#workspace-template-image {
+  width: 100%;
+  max-height: 36vh;
+  object-fit: contain;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+#workspace-template-description,
+#workspace-template-status {
+  color: var(--text-secondary);
+}
+#workspace-template-status:empty { display: none; }
+#workspace-template-use { justify-self: start; }
+#workspace-create-dialog button:disabled { opacity: .55; cursor: default; }
