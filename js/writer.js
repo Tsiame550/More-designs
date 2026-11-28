@@ -1488,6 +1488,7 @@
         e.preventDefault();
         runCmd('underline');
       }
+      if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&document.getElementById('versions-studio')?.hidden===false){e.preventDefault();closeVersions();return;}
       if (e.key === 'Escape' && focusMode && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         toggleFocus();
@@ -1720,52 +1721,68 @@
     return payload;
   }
 
-  /** Paint versions. */
-  async function paintVersions() {
-    const list = document.getElementById('ver-list');
-    const status = document.getElementById('ver-status');
-    const diff = document.getElementById('ver-diff');
-    if (diff) diff.hidden = true;
-    if (!list || typeof WriterVersions === 'undefined') return;
-    if (!fileId) {
-      list.innerHTML = '<p class="wr-muted">Save the document before naming a version.</p>';
-      return;
+  let versionsRequest=0;
+  let versionsReturnFocus=null;
+  function versionMessage(kind,title,message,action) {
+    const list=document.getElementById('ver-list');if(!list)return;
+    list.replaceChildren();list.dataset.state=kind;
+    const card=document.createElement('div');card.className='writer-version-message';
+    const heading=document.createElement('h3');heading.textContent=title;card.appendChild(heading);
+    const copy=document.createElement('p');copy.textContent=message;card.appendChild(copy);
+    if(kind==='locked'){
+      const link=document.createElement('a');link.href='billing.html';link.textContent='View plans';card.appendChild(link);
+      const note=document.createElement('small');note.textContent='You can keep writing and saving your document.';card.appendChild(note);
     }
-    if (status) status.textContent = 'Loading versions…';
-    try {
-      const rows = await WriterVersions.list(fileId);
-      if (status) {
-        status.textContent = rows.length
-          ? 'Restore keeps page setup and the live URL.'
-          : 'No named versions yet.';
-      }
-      list.innerHTML = rows.map(/** Complete rows.map; run esc and WriterVersions.formatWhen. */ function (v) {
-        return '<article class="ver-card" data-ver="' + esc(v.id) + '"><h3>' + esc(v.label || 'Version') +
-          '</h3><div class="meta">' + esc(WriterVersions.formatWhen(v.created_at)) + '</div>' +
-          '<button type="button" class="wr-link" data-ver-compare="' + esc(v.id) + '">Compare</button> ' +
-          '<button type="button" class="wr-link wr-link-strong" data-ver-restore="' + esc(v.id) + '">Restore</button></article>';
-      }).join('') || '<p class="wr-muted">No named versions yet.</p>';
-      list.querySelectorAll('[data-ver-compare]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
-        btn.addEventListener('click', /** Handle click for btn; run compareVersion and btn.getAttribute. */ function () { compareVersion(btn.getAttribute('data-ver-compare')); });
-      });
-      list.querySelectorAll('[data-ver-restore]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
-        btn.addEventListener('click', /** Handle click for btn; run restoreNamedVersion and btn.getAttribute. */ function () { restoreNamedVersion(btn.getAttribute('data-ver-restore')); });
-      });
-    } catch (err) {
-      if (status) status.textContent = err.message || 'Could not load versions';
-      list.innerHTML = '';
-    }
+    if(action){const button=document.createElement('button');button.type='button';button.textContent='Try again';button.onclick=action;card.appendChild(button);}
+    list.appendChild(card);
   }
-
-  /** Open versions. */
+  function versionFailure(err) {
+    const locked=err.data?.code==='PLAN_REQUIRED'&&(!err.data.feature||err.data.feature==='version_history');
+    const status=document.getElementById('ver-status');if(status)status.textContent=locked?'Available on Pro and Team plans.':'Version history could not be loaded.';
+    const saveButton=document.getElementById('ver-save');if(saveButton)saveButton.hidden=true;
+    versionMessage(locked?'locked':'error',locked?'Keep earlier drafts': 'Could not load versions',locked?'Save named versions so you can compare changes and return to an earlier draft.':(err.message||'Check your connection and try again.'),locked?null:paintVersions);
+  }
+  /** Fetch history without replacing or navigating away from the editor. */
+  async function paintVersions() {
+    const list=document.getElementById('ver-list'),status=document.getElementById('ver-status'),saveButton=document.getElementById('ver-save');
+    const request=++versionsRequest;
+    const diff=document.getElementById('ver-diff');if(diff)diff.hidden=true;
+    if(saveButton){saveButton.hidden=true;saveButton.disabled=true;}
+    if(!list)return;
+    if(!fileId){if(status)status.textContent='This document has not been saved to your account.';versionMessage('unsaved','Save your document first','Version history becomes available after this document is saved to your account.');return;}
+    if(typeof WriterVersions==='undefined'){versionFailure(new Error('Version history is unavailable. Refresh Writer and try again.'));return;}
+    if(status)status.textContent='Loading version history…';
+    versionMessage('loading','Loading versions','Your manuscript stays open while history loads.');
+    try {
+      const rows=await WriterVersions.list(fileId);if(request!==versionsRequest)return;
+      if(!Array.isArray(rows))throw new Error('The version list could not be read. Please try again.');
+      if(status)status.textContent='Saved copies of this document. Compare changes or restore a version.';
+      if(saveButton){saveButton.hidden=false;saveButton.disabled=false;}
+      list.dataset.state=rows.length?'ready':'empty';
+      list.innerHTML=rows.map(v=>'<article class="ver-card" data-ver="'+esc(v.id)+'"><h3>'+esc(v.label||'Version')+'</h3><div class="meta">'+esc(WriterVersions.formatWhen(v.created_at))+'</div><button type="button" class="wr-link" data-ver-compare="'+esc(v.id)+'">Compare</button> <button type="button" class="wr-link wr-link-strong" data-ver-restore="'+esc(v.id)+'">Restore</button></article>').join('');
+      if(!rows.length)versionMessage('empty','No saved versions yet','Save a version before a major revision so you can return to it later.');
+      list.querySelectorAll('[data-ver-compare]').forEach(button=>button.onclick=()=>compareVersion(button.dataset.verCompare));
+      list.querySelectorAll('[data-ver-restore]').forEach(button=>button.onclick=()=>restoreNamedVersion(button.dataset.verRestore));
+    } catch(err){if(request===versionsRequest)versionFailure(err);}
+  }
+  function closeVersions() {
+    const panel=document.getElementById('versions-studio');if(panel)panel.hidden=true;
+    document.getElementById('writer-app')?.classList.remove('writer-history-open');
+    document.getElementById('nav-versions')?.setAttribute('aria-expanded','false');
+    document.getElementById('view-versions')?.setAttribute('aria-expanded','false');
+    if(document.activeElement?.closest('.stage'))return;
+    const target=versionsReturnFocus?.isConnected&&versionsReturnFocus.getClientRects().length?versionsReturnFocus:document.getElementById('book-toggle');
+    target?.focus();
+  }
   function openVersions() {
-    const studio = document.getElementById('versions-studio');
-    if (!studio) {
-      setStatus('Versions unavailable');
-      return;
-    }
-    studio.hidden = false;
-    paintVersions();
+    const panel=document.getElementById('versions-studio');if(!panel){setStatus('Versions unavailable');return;}
+    versionsReturnFocus=document.activeElement;
+    panel.hidden=false;
+    document.getElementById('writer-app')?.classList.add('writer-history-open');
+    document.getElementById('nav-versions')?.setAttribute('aria-expanded','true');
+    document.getElementById('view-versions')?.setAttribute('aria-expanded','true');
+    if(window.matchMedia('(max-width:900px)').matches){document.body.classList.add('book-sidebar-closed');document.getElementById('book-toggle')?.setAttribute('aria-expanded','false');}
+    panel.focus({preventScroll:true});paintVersions();
   }
 
   /** Save named version. */
@@ -1776,6 +1793,8 @@
     }
     const label = await MoreDialog.prompt('Version name', fileName || 'Named version');
     if (!label) return;
+    const saveButton=document.getElementById('ver-save');if(saveButton?.disabled||saveButton?.hidden)return;
+    if(saveButton)saveButton.disabled=true;
     await save();
     try {
       await WriterVersions.save(fileId, label);
@@ -1783,6 +1802,7 @@
       paintVersions();
     } catch (err) {
       setStatus(err.message || 'Could not save version');
+      versionFailure(err);
     }
   }
 
@@ -1841,10 +1861,8 @@
     document.getElementById('nav-versions') && document.getElementById('nav-versions').addEventListener('click', /** Handle click for document.getElementById; run openVersions. */ function () {
       openVersions();
     });
-    document.getElementById('ver-back') && document.getElementById('ver-back').addEventListener('click', /** Handle click for document.getElementById; run document.getElementById. */ function () {
-      const studio = document.getElementById('versions-studio');
-      if (studio) studio.hidden = true;
-    });
+    document.getElementById('view-versions')?.addEventListener('click',openVersions);
+    document.getElementById('ver-back')?.addEventListener('click',closeVersions);
     document.getElementById('ver-save') && document.getElementById('ver-save').addEventListener('click', /** Handle click for document.getElementById; run saveNamedVersion. */ function () {
       saveNamedVersion();
     });

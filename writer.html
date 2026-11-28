@@ -31,7 +31,7 @@
       <button type="button" id="nav-templates" title="Templates">Templates</button>
       <button type="button" id="nav-outline" title="Outline">Outline</button>
       <button type="button" id="nav-research" title="Research">Research</button>
-      <button type="button" id="nav-versions" title="Versions">Versions</button>
+      <button type="button" id="nav-versions" title="Versions" aria-controls="versions-studio" aria-expanded="false">Versions</button>
       <button type="button" id="nav-comments" title="Comments">Comments</button>
       <button type="button" data-prop="trash">Trash</button>
       <a href="support.html" title="Help">Help</a>
@@ -425,6 +425,7 @@
           <div class="wr-rgroup-body wr-ricons">
             <button type="button" id="view-focus" title="Focus mode">Focus</button>
             <button type="button" id="view-outline" title="Outline">Outline</button>
+            <button type="button" id="view-versions" aria-controls="versions-studio" aria-expanded="false">Versions</button>
             <button type="button" id="view-ship" title="Ship desk">Ship desk</button>
             <button type="button" id="view-print-preview" title="Print preview" aria-pressed="false">Print preview</button>
           </div>
@@ -471,6 +472,13 @@
       <div class="wr-ruler-h" id="wr-ruler-h" aria-hidden="true"></div>
       <div class="wr-ruler-v" id="wr-ruler-v" aria-hidden="true"></div>
       <div class="stage" data-writer-pages></div>
+      <section id="versions-studio" class="writer-versions-panel" hidden role="region" aria-labelledby="ver-heading" tabindex="-1">
+        <header class="writer-versions-header"><div><span class="writer-versions-eyebrow">DOCUMENT HISTORY</span><h2 id="ver-heading">Versions</h2></div><button type="button" id="ver-back" aria-label="Close versions" title="Close versions (Esc)">×</button></header>
+        <p id="ver-status" role="status" aria-live="polite">Saved copies of this document.</p>
+        <div id="ver-list" class="ver-list"></div>
+        <button type="button" id="ver-save" class="writer-version-save" hidden>Save a version</button>
+        <div id="ver-diff" class="ver-diff" hidden><h3 id="ver-diff-title">Compare</h3><div id="ver-diff-body" class="ver-diff-body"></div></div>
+      </section>
       <div class="w-zoom" aria-label="Zoom">
         <button type="button" id="canvas-zoom-out" title="Zoom out">−</button>
         <button type="button" id="canvas-zoom-reset" title="Actual size (100%)"><span id="canvas-zoom-label">100%</span></button>
@@ -913,19 +921,6 @@
   </header>
   <p class="intel-status" id="assets-status">Insert a cloud image without leaving the document.</p>
   <div class="tpl-grid" id="assets-grid"></div>
-</section>
-<section id="versions-studio" class="stamp-studio" hidden>
-  <header class="stamp-studio-bar">
-    <button type="button" id="ver-back" class="wr-link">Back</button>
-    <h2>Versions</h2>
-    <button type="button" id="ver-save" class="wr-link wr-link-strong">Save version</button>
-  </header>
-  <p class="intel-status" id="ver-status">Named snapshots of this Writer file. Restore replaces the live document. Compare shows a text-level diff.</p>
-  <div class="ver-list" id="ver-list"></div>
-  <div id="ver-diff" class="ver-diff" hidden>
-    <h3 id="ver-diff-title">Compare</h3>
-    <div id="ver-diff-body" class="ver-diff-body"></div>
-  </div>
 </section>
 <section id="comments-studio" class="stamp-studio" hidden>
   <header class="stamp-studio-bar">

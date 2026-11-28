@@ -1223,3 +1223,35 @@ body[data-book-paragraph-focus=true] #writer-app [data-block][contenteditable=tr
 #book-close{display:none;float:right;border:0;background:transparent;color:#64756a;font-size:20px;line-height:1;padding:2px 4px}
 @media(max-width:900px){#book-close{display:block}}
 @media(max-width:600px){.writer-books .wr-nav{display:none}.writer-books:not(.book-project-open) .book-sidebar{left:0;bottom:72px;max-width:85vw}}
+
+/* Document history is a nonmodal companion to the writing surface. */
+.writer-versions-panel{position:relative;inset:auto;z-index:5;display:flex;flex-direction:column;flex:0 0 320px;width:320px;min-width:0;min-height:0;max-width:40%;overflow:auto;background:#fff;border-left:1px solid #e2e7e1;color:#273a2e;outline:none}
+.writer-versions-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 20px 14px}
+.writer-versions-eyebrow{font-size:9px;letter-spacing:.12em;color:#78867c}
+.writer-versions-header h2{font-size:18px;letter-spacing:-.3px;font-weight:600;margin:6px 0 0}
+.writer-versions-header button{width:30px;height:30px;border:0;border-radius:6px;background:transparent;font-size:22px;color:#6c7b70}
+.writer-versions-header button:hover{background:#edf3ef}
+#versions-studio #ver-status{padding:0 20px 18px;font-size:11px;line-height:1.7;color:#6c7b70;flex-shrink:0}
+#versions-studio .ver-list{padding:0 20px;flex:0 0 auto;overflow:visible;gap:12px}
+.writer-version-message{padding:18px;border:1px solid #e4eae3;border-radius:10px;background:#fafbf9}
+.writer-version-message h3{font-size:13px;font-weight:600;margin:0 0 10px}
+.writer-version-message p{font-size:12px;line-height:1.75;color:#65766a;margin:0}
+.writer-version-message a,.writer-version-message button,.writer-version-save{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:8px 12px;border:0;border-radius:6px;background:#254438;color:#fff;text-decoration:none;font-size:11px;font-weight:500;margin-top:16px}
+.writer-version-message small{display:block;margin-top:14px;font-size:10px;line-height:1.7;color:#78867c}
+.writer-version-save{margin:16px 20px;flex-shrink:0}
+.writer-versions-panel .ver-card{box-shadow:none;border:1px solid #e4eae3;border-radius:8px;padding:14px}
+.writer-versions-panel .ver-card:hover{box-shadow:none;border-color:#bdcdbf}
+.writer-versions-panel .ver-diff{margin:0 20px 20px;flex-shrink:0}
+.writer-versions-panel .ver-diff-body{max-height:none;overflow-wrap:anywhere}
+.writer-history-open .w-zoom{right:332px}
+@media(max-width:900px){.writer-versions-panel{flex-basis:280px;width:280px;max-width:45%}.writer-history-open .w-zoom{right:292px}.writer-versions-header{padding:16px}.writer-versions-panel #ver-list,#versions-studio #ver-status{padding-inline:16px}}
+@media(max-width:600px){.writer-history-open{flex-direction:column}.writer-versions-panel{flex:0 0 auto;max-width:100%;width:100%;max-height:46%;min-height:180px;border-left:0;border-top:1px solid #e2e7e1}.writer-history-open .stage{flex:1;min-height:0}.writer-history-open .w-zoom{display:none}.writer-versions-header{padding:12px 16px}.writer-versions-header h2{font-size:16px}.writer-version-message{padding:12px}.writer-version-message small{margin-top:8px}.writer-versions-panel .writer-version-save{margin:12px 16px}}
+@media print{.writer-versions-panel{display:none!important}}
+#writer-app.writer-history-open{--history-width:320px;grid-template-columns:minmax(0,1fr) var(--history-width);grid-template-rows:minmax(0,1fr)}
+#writer-app.writer-history-open .stage{grid-column:1;grid-row:1}
+#writer-app.writer-history-open .writer-versions-panel{grid-column:2;grid-row:1;width:100%;height:100%;max-width:100%;max-height:100%}
+#writer-app.writer-history-open.wr-rulers-on{grid-template-columns:18px minmax(0,1fr) var(--history-width);grid-template-rows:18px minmax(0,1fr)}
+#writer-app.writer-history-open.wr-rulers-on .stage{grid-column:2;grid-row:2}
+#writer-app.writer-history-open.wr-rulers-on .writer-versions-panel{grid-column:3;grid-row:1/-1}
+@media(max-width:900px){#writer-app.writer-history-open{--history-width:280px}}
+@media(max-width:600px){#writer-app.writer-history-open,#writer-app.writer-history-open.wr-rulers-on{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(180px,42%)}#writer-app.writer-history-open .stage,#writer-app.writer-history-open.wr-rulers-on .stage{grid-column:1;grid-row:1}#writer-app.writer-history-open .writer-versions-panel,#writer-app.writer-history-open.wr-rulers-on .writer-versions-panel{grid-column:1;grid-row:2}#writer-app.writer-history-open .wr-ruler-h,#writer-app.writer-history-open .wr-ruler-v,#writer-app.writer-history-open .wr-ruler-corner{display:none}}

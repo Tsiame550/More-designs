@@ -33,3 +33,20 @@ Validation:
 The older `test-writer-engine.js` suite has a pre-existing source-string assertion
 requiring `moreLoad.pane` in writer.js. The committed baseline did not contain it;
 this change does not alter that loading-panel implementation or its assertion.
+
+## Versions panel
+
+Versions opens beside the manuscript, rather than replacing the editor. It is
+available from More → Versions and View → Versions. The panel is nonmodal and
+closes with its × button or Escape. On phones it occupies the lower part of the
+writing surface, leaving the manuscript visible above it. The panel is excluded
+from print output.
+
+History has distinct loading, empty, plan-required, permission, and service-error
+states. Plan-required responses explain the feature and link to the plans page;
+other failures offer retry. Save a version is shown only after the history API
+confirms access. Server plan and access checks remain unchanged. A late history
+response cannot reopen a closed panel. Saved versions retain Compare and Restore.
+
+`npm run test:writer-versions` covers these states, live editing beside the panel,
+saving, comparison/restoration, close/focus behavior, and desktop/phone geometry.
