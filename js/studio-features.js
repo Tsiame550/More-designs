@@ -36,7 +36,8 @@
     const blocks = selectedRoots(page, ids).filter(/** Compute movable. */ block => movable(page, block));
     if (!blocks.length) return false;
     const boxes = blocks.map(bounds);
-    const target = reference === 'page' || blocks.length === 1 ? { x: 0, y: 0, width: page.width, height: page.height }
+    const margin = reference === 'margin' ? Math.max(0, Math.min(Number(page.margin) || 0, page.width / 2, page.height / 2)) : 0;
+    const target = reference === 'page' || reference === 'margin' || blocks.length === 1 ? { x: margin, y: margin, width: page.width - 2 * margin, height: page.height - 2 * margin }
       : { x: Math.min(...boxes.map(/** Select b.x. */ b => b.x)), y: Math.min(...boxes.map(/** Select b.y. */ b => b.y)), width: Math.max(...boxes.map(/** Combine b.x and b.width. */ b => b.x + b.width)) - Math.min(...boxes.map(/** Select b.x. */ b => b.x)), height: Math.max(...boxes.map(/** Combine b.y and b.height. */ b => b.y + b.height)) - Math.min(...boxes.map(/** Select b.y. */ b => b.y)) };
     blocks.forEach(/** Update dx, dy from blocks. */ block => {
       const b = bounds(block); let dx = 0, dy = 0;

@@ -516,19 +516,153 @@
       });
     }
 
+    function transformTargets() {
+      const page = getPage();
+      const ids = getSelectedIds();
+      if (!config.multiTransform || !page || ids.length < 2 || config.isPageEditLocked?.()) return [];
+      const lockedLinks = new Set(page.blocks.filter(block =>
+        block.photoLink?.id && StudioLayers.layerState(page, block).locked).map(block => block.photoLink.id));
+      return StudioLayers.descendants(page, ids).filter(block => {
+        if (block.type === 'group') return false;
+        const state = StudioLayers.layerState(page, block);
+        return !state.locked && !state.hidden && !lockedLinks.has(block.photoLink?.id);
+      });
+    }
+
+    function transformBounds(blocks) {
+      const boxes = blocks.map(StudioFeatures.bounds);
+      const x = Math.min(...boxes.map(box => box.x));
+      const y = Math.min(...boxes.map(box => box.y));
+      return {
+        x, y,
+        width: Math.max(1, Math.max(...boxes.map(box => box.x + box.width)) - x),
+        height: Math.max(1, Math.max(...boxes.map(box => box.y + box.height)) - y),
+      };
+    }
+
+    function positionTransformBox(box, bounds) {
+      Object.assign(box.style, {
+        left: bounds.x + 'px', top: bounds.y + 'px',
+        width: bounds.width + 'px', height: bounds.height + 'px',
+      });
+    }
+
+    function startTransform(event, handle) {
+      if (event.button !== 0 || drag || getTool() !== 'select') return;
+      const blocks = transformTargets();
+      if (blocks.length < 2) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const bounds = transformBounds(blocks);
+      const point = pageCoords(event);
+      drag = {
+        mode: 'selection-transform', page: getPage(), handle, bounds, point,
+        originals: blocks.map(block => ({
+          block, x: block.x, y: block.y, width: block.width, height: block.height,
+          rotation: block.rotation, fontSize: block.fontSize,
+        })),
+        moved: false,
+      };
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+      document.addEventListener('keydown', cancelTransform, true);
+      global.addEventListener('blur', cancelTransform);
+    }
+
+    function applyTransform(event) {
+      if (drag.page !== getPage()) return;
+      const { bounds, point, handle, originals } = drag;
+      const next = pageCoords(event);
+      const rotating = handle === 'rotate';
+      const x = bounds.x + bounds.width * (rotating ? .5 : Number(handle.includes('w')));
+      const y = bounds.y + bounds.height * (rotating ? .5 : Number(handle.includes('n')));
+      const dx = point.x - x, dy = point.y - y;
+      const projection = ((next.x - point.x) * dx + (next.y - point.y) * dy) / Math.max(1, dx * dx + dy * dy);
+      const scale = rotating ? 1 : Math.max(.05, ...originals.map(item => 1 / Math.max(1, Math.min(item.width, item.height))), 1 + projection);
+      const delta = (Math.atan2(next.y - y, next.x - x) - Math.atan2(dy, dx)) * 180 / Math.PI;
+      const increment = event.shiftKey ? 15 : event.altKey ? .1 : 1;
+      const degrees = rotating ? Math.round(delta / increment) * increment : 0;
+      const radians = degrees * Math.PI / 180;
+      const sin = Math.sin(radians), cos = Math.cos(radians);
+      drag.moved = scale !== 1 || degrees % 360 !== 0;
+      for (const { block, ...original } of originals) {
+        const cx = original.x + original.width / 2 - x;
+        const cy = original.y + original.height / 2 - y;
+        block.width = original.width * scale;
+        block.height = original.height * scale;
+        block.x = drag.moved ? x + (cx * cos - cy * sin) * scale - block.width / 2 : original.x;
+        block.y = drag.moved ? y + (cx * sin + cy * cos) * scale - block.height / 2 : original.y;
+        if (rotating) {
+          if (drag.moved) block.rotation = (original.rotation || 0) + degrees;
+          else if (original.rotation == null) delete block.rotation;
+          else block.rotation = original.rotation;
+        }
+        if (original.fontSize != null && !rotating) block.fontSize = original.fontSize * scale;
+        syncBlockNode(block);
+        const node = nodeById.get(block.id);
+        if (node && original.fontSize != null && !rotating) node.style.fontSize = block.fontSize + 'px';
+      }
+      const box = stageEl.querySelector('.selection-transform-box');
+      if (box) positionTransformBox(box, transformBounds(originals.map(item => item.block)));
+    }
+
+    function removeTransformListeners() {
+      document.removeEventListener('keydown', cancelTransform, true);
+      global.removeEventListener('blur', cancelTransform);
+    }
+
+    function cancelTransform(event) {
+      if (drag?.mode !== 'selection-transform') return;
+      const undo = (event.ctrlKey || event.metaKey) && event.key?.toLowerCase() === 'z';
+      if (event.type === 'keydown' && event.key !== 'Escape' && !undo) return;
+      if (event.type === 'keydown') { event.preventDefault(); event.stopImmediatePropagation(); }
+      for (const { block, ...original } of drag.originals) {
+        for (const [key, value] of Object.entries(original)) {
+          if (value === undefined) delete block[key];
+          else block[key] = value;
+        }
+        syncBlockNode(block);
+        if (original.fontSize != null && nodeById.has(block.id)) nodeById.get(block.id).style.fontSize = original.fontSize + 'px';
+      }
+      drag = null;
+      cancelAnimationFrame(moveRaf);
+      moveRaf = 0;
+      moveEvent = null;
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      removeTransformListeners();
+      syncSelectionChrome();
+    }
+
     /** Synchronize selection chrome. */
     function syncSelectionChrome() {
       const ids = getSelectedIds();
       const lockedPage = config.isPageEditLocked && config.isPageEditLocked();
+      const targets = transformTargets();
+      stageEl.querySelector('.selection-transform-box')?.remove();
       stageEl.querySelectorAll('.block').forEach(/** Apply ids.indexOf and node.classList.contains to this entry. */ function (node) {
         const on = ids.indexOf(node.dataset.id) >= 0;
         const blockLocked = node.classList.contains('locked');
         node.classList.toggle('selected', on);
         node.querySelectorAll('.resize-handle, .rotate-handle, .image-selection-bounds').forEach(/** Apply h.remove to this entry. */ function (h) { h.remove(); });
-        if (on) {
+        if (on && targets.length < 2) {
           node.insertAdjacentHTML('beforeend', selectionHandlesHtml(getBlock(node.dataset.id),node.querySelector('img'),!lockedPage && !blockLocked));
         }
       });
+      if (targets.length < 2) return;
+      const box = document.createElement('div');
+      box.className = 'selection-transform-box';
+      positionTransformBox(box, transformBounds(targets));
+      const handles = [['nw', 'Scale selection'], ['ne', 'Scale selection'], ['sw', 'Scale selection'], ['se', 'Scale selection'], ['rotate', 'Rotate selection (Shift: 15°)']];
+      for (const [handle, title] of handles) {
+        const node = document.createElement('span');
+        node.className = handle === 'rotate' ? 'rotate-handle' : 'resize-handle rh-' + handle;
+        node.dataset.selectionHandle = handle;
+        node.title = title;
+        node.addEventListener('mousedown', event => startTransform(event, handle));
+        box.appendChild(node);
+      }
+      stageEl.appendChild(box);
     }
 
     /** Synchronize block node. */
@@ -638,6 +772,8 @@
       const step = gridStep();
       const snapEnabled = snapOn();
 
+      if (drag.mode === 'selection-transform') { applyTransform(e); return; }
+
       if (drag.mode === 'marquee') {
         const x1 = Math.min(drag.startX, e.clientX);
         const y1 = Math.min(drag.startY, e.clientY);
@@ -707,6 +843,8 @@
           blk.y = Math.round(start.y + offY);
           syncBlockNode(blk);
         });
+        const box = stageEl.querySelector('.selection-transform-box');
+        if (box) box.style.translate = offX + 'px ' + offY + 'px';
         showGuides(snapped.lines);
         drag.moved = true;
       } else if (drag.mode === 'resize') {
@@ -837,6 +975,7 @@
       if(transaction && config.onDuplicateDragCancel)config.onDuplicateDragCancel(transaction);
     }
     function onMouseUp(e) {
+      if (drag?.mode === 'selection-transform' && drag.page !== getPage()) { cancelTransform(e); return; }
       if (moveRaf) {
         cancelAnimationFrame(moveRaf);
         moveRaf = 0;
@@ -871,8 +1010,9 @@
       }
       const finishedDrag = drag;
       removeCopyCancelHandlers();
+      removeTransformListeners();
       if(finishedDrag?.duplicateTransaction && config.onDuplicateDragFinish && !config.onDuplicateDragFinish(finishedDrag.duplicateTransaction))finishedDrag.moved=false;
-      if (finishedDrag && finishedDrag.moved && finishedDrag.mode !== 'shape-drag' && finishedDrag.mode !== 'shape-path' && config.onHistoryPush) {
+      if (finishedDrag && finishedDrag.moved && finishedDrag.mode !== 'shape-drag' && finishedDrag.mode !== 'shape-path' && finishedDrag.mode !== 'selection-transform' && config.onHistoryPush) {
         if (global.StudioLayers) {
           const pages = config.getPages ? config.getPages() : [getPage()];
           pages.filter(Boolean).forEach(StudioLayers.syncGroupBounds);
@@ -1125,12 +1265,13 @@
         node.addEventListener('dblclick', onBlockDblClick);
         const image=node.querySelector('img'), block=getBlock(node.dataset.id);
         if(image && block && block.type==='image' && block.objectFit==='contain') {
-          const refresh=()=>{if(node.isConnected && node.classList.contains('selected'))syncSelectionChrome();};
+          const refresh=()=>{if(!drag && node.isConnected && node.classList.contains('selected'))syncSelectionChrome();};
           if(image.complete && image.naturalWidth)refresh();
           else image.addEventListener('load',refresh,{once:true});
         }
 
       });
+      if (config.multiTransform && getSelectedIds().length > 1) syncSelectionChrome();
     }
 
     stageEl.addEventListener('mousedown', onStageMouseDown);
@@ -1141,6 +1282,7 @@
       updateTextBlock,finishEditing:/** Compute finish editing. */ save=>{if(finishInline)finishInline(save);},
       destroy: /** Destroy the supplied value. */ function () {
         if(drag?.duplicateIntent)cancelCopyGesture({type:'blur'});
+        cancelTransform({type:'blur'});
         removeCopyCancelHandlers();
         stageEl.removeEventListener('mousedown', onStageMouseDown);
         if (guidesEl) guidesEl.remove();

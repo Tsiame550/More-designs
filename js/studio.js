@@ -121,10 +121,10 @@
     } finally { saving = false; }
   }
   /** Commit the supplied value. */
-  function commit() {
+  function commit(changedIds = selected) {
     if (!doc) return;
     flushActiveText();
-    let blockedLink=false;if(window.StudioCompositing)doc.pages.forEach(/** Update blockedLink from doc.pages. */ page=>{if(StudioCompositing.sync(page,page===currentPage()?selected:[]))blockedLink=true;});
+    let blockedLink=false;if(window.StudioCompositing)doc.pages.forEach(/** Update blockedLink from doc.pages. */ page=>{if(StudioCompositing.sync(page,page===currentPage()?(Array.isArray(changedIds)?changedIds:selected):[]))blockedLink=true;});
     doc.pages.forEach(StudioLayers.syncGroupBounds);
     pushHistory(); render(); scheduleSave();if(blockedLink)status('Unlock all linked copies to move them. Photos stayed aligned.');
   }
@@ -204,14 +204,16 @@
   function bindCanvas() {
     if (binding) binding.destroy();
     binding = StudioEditor.attachStage({
-      stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
+      multiTransform: true, stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
       getSelectedIds: /** Read selected ids. Returns selected. */ () => selected, getSelectedId: /** Read selected id. Returns from selected. */ () => selected[0], getZoom: /** Read zoom. Returns zoom. */ () => zoom, getSnapEnabled: /** Read snap enabled. */ () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: /** Read grid size. */ () => 1,
       isPageEditLocked: /** Check whether page edit locked. */ () => false, getTool: /** Read tool. */ () => 'select',
       onSelect: /** Handle select. */ (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
       onDuplicateDragStart: beginDuplicateMove,
       onDuplicateDragCancel: transaction => finishDuplicateMove(transaction,true),
       onDuplicateDragFinish: transaction => finishDuplicateMove(transaction,false),
-      onHistoryPush: pushHistory, onDragEnd: commit,onSave:save,
+      onHistoryPush: pushHistory,
+      onDragEnd: gesture => commit(gesture.mode === 'selection-transform' ? gesture.originals.map(item => item.block.id) : selected),
+      onSave:save,
       onTextCommit:/** Handle text commit. */ (block,text)=>{previewText(block,text);flushTextEdit();},
       onBlockChange: /** Handle block change. */ (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
     });

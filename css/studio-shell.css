@@ -159,3 +159,12 @@
   .selection-toolbar { flex-basis: calc(100% - 116px); }
   .shell-focus-toggle { margin-left: 0; }
 }
+
+.selection-transform-box {
+  position: absolute;
+  z-index: 9002;
+  outline: 1px solid var(--accent);
+  pointer-events: none;
+}
+.selection-transform-box [data-selection-handle] { pointer-events: auto; }
+.selection-transform-box .rotate-handle { transform: translateX(-50%); }

@@ -16,12 +16,13 @@ const root = path.resolve(__dirname, '..');
     const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setContent('<style>' + fs.readFileSync(path.join(root, 'css/studio.css'), 'utf8') + '</style><div id="stage" style="position:relative;margin:80px;width:600px;height:600px;transform-origin:top left"></div>');
+    await page.setContent('<style>' + fs.readFileSync(path.join(root, 'css/studio.css'), 'utf8') + fs.readFileSync(path.join(root, 'css/studio-shell.css'), 'utf8') + '</style><div id="stage" style="position:relative;margin:80px;width:600px;height:600px;transform-origin:top left"></div>');
     await page.addScriptTag({ path: path.join(root, 'js/studio-layers.js') });
+    await page.addScriptTag({ path: path.join(root, 'js/studio-features.js') });
     await page.addScriptTag({ path: path.join(root, 'js/studio-editor.js') });
     await page.evaluate(() => {
       window.rotationTest = {
-        reset({ group = false, locked = false, lockedChild = false, zoom = 1 } = {}) {
+        reset({ group = false, locked = false, lockedChild = false, zoom = 1, multi = false } = {}) {
           if (this.binding) this.binding.destroy();
           this.zoom = zoom;
           this.model = { id: 'rotation-page', width: 600, height: 600, blocks: group ? [
@@ -29,19 +30,21 @@ const root = path.resolve(__dirname, '..');
             { id: 'one', type: 'headline', text: 'One', x: 200, y: 220, width: 80, height: 40, rotation: 0, zIndex: 2, parentId: 'item' },
             { id: 'two', type: 'headline', text: 'Two', x: 320, y: 280, width: 80, height: 40, rotation: 10, zIndex: 3, parentId: 'item', locked: lockedChild },
           ] : [{ id: 'item', type: 'headline', text: 'Rotate', x: 200, y: 220, width: 140, height: 80, rotation: 0, zIndex: 1, locked }] };
+          const ids = multi ? ['item', 'locked'] : ['item'];
+          if (multi) this.model.blocks.push({ id: 'locked', type: 'headline', locked: true, x: 50, y: 80, width: 50, height: 30 });
           this.gestures = 0; this.history = [JSON.stringify(this.model)];
           this.render = () => {
             const stage = document.getElementById('stage');
             stage.style.transform = 'scale(' + this.zoom + ')';
-            stage.innerHTML = StudioEditor.renderPageInner(this.model, { selectedIds: ['item'], selectedId: 'item' });
+            stage.innerHTML = StudioEditor.renderPageInner(this.model, { selectedIds: ids, selectedId: 'item' });
             if (this.binding) this.binding.bindBlocks();
           };
           this.binding = StudioEditor.attachStage({
             stageEl: document.getElementById('stage'), getPage: () => this.model,
-            getPages: () => [this.model], getSelectedIds: () => ['item'], getSelectedId: () => 'item',
+            getPages: () => [this.model], getSelectedIds: () => ids, getSelectedId: () => 'item', multiTransform: multi,
             getZoom: () => this.zoom, getSnapEnabled: () => false,
             onHistoryPush: () => this.history.push(JSON.stringify(this.model)),
-            onDragEnd: () => { this.gestures++; this.render(); },
+            onDragEnd: () => { if (multi) { StudioLayers.syncGroupBounds(this.model); this.history.push(JSON.stringify(this.model)); } this.gestures++; this.render(); },
           });
           this.render();
         },
@@ -96,7 +99,54 @@ const root = path.resolve(__dirname, '..');
     await page.mouse.move(lockedBox.x + 20, lockedBox.y + 20); await page.mouse.down();
     await page.mouse.move(lockedBox.x + 100, lockedBox.y + 60); await page.mouse.up();
     assert.deepEqual((await state()).model, lockedModel); assert.equal((await state()).history, 1);
+    await reset({ group: true, multi: true, zoom: .75 });
+    const initial = await state();
+    async function dragSelection(handle, destination, cancel = false) {
+      const rect = await page.locator('[data-selection-handle="' + handle + '"]').boundingBox();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const target = await destination(x, y);
+      await page.mouse.move(target.x, target.y, { steps: 5 });
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+    }
+    await dragSelection('se', (x, y) => ({ x: x + 75, y: y + 35 }));
+    const scaled = await state();
+    const scale = scaled.model.blocks[1].width / initial.model.blocks[1].width;
+    assert.ok(scale > 1.3);
+    assert.ok(Math.abs(scaled.model.blocks[2].height / initial.model.blocks[2].height - scale) < .001);
+    assert.ok(Math.abs((scaled.model.blocks[2].x - scaled.model.blocks[1].x) / 120 - scale) < .001);
+    assert.deepEqual(scaled.model.blocks.at(-1), initial.model.blocks.at(-1));
+    assert.equal(scaled.history, 2);
+    await page.evaluate(() => rotationTest.undo());
+    assert.deepEqual((await state()).model, initial.model);
+    await dragSelection('se', (x, y) => ({ x: x + 75, y: y + 35 }), true);
+    assert.deepEqual((await state()).model, initial.model);
+    assert.equal((await state()).history, 1);
+
+    const box = await page.locator('.selection-transform-box').boundingBox();
+    await page.keyboard.down('Shift');
+    await dragSelection('rotate', (x, y) => ({
+      x: box.x + box.width / 2 + (box.y + box.height / 2 - y),
+      y: box.y + box.height / 2 + x - (box.x + box.width / 2),
+    }));
+    await page.keyboard.up('Shift');
+    const rotated = await state();
+    assert.equal(rotated.model.blocks[1].rotation, 90);
+    assert.equal(rotated.model.blocks[2].rotation, 100);
+    assert.deepEqual(rotated.model.blocks.at(-1), initial.model.blocks.at(-1));
+    assert.equal(rotated.history, 2);
+    await page.evaluate(() => rotationTest.undo());
+    assert.deepEqual((await state()).model, initial.model);
+    const aligned = await page.evaluate(() => {
+      const model = rotationTest.model;
+      model.margin = 40;
+      StudioFeatures.align(model, ['one', 'locked'], 'left', 'margin');
+      return model.blocks.find(block => block.id === 'one').x;
+    });
+    assert.equal(aligned, 40);
     assert.deepEqual(errors, []);
-    console.log('Studio rotation: normal/Shift/Alt increments, modifier priority, zoom/negative angles, group geometry, locked protection and one-step undo passed');
+    console.log('Studio rotation: normal/Shift/Alt increments, modifier priority, zoom/negative angles, group geometry, locked protection, multi-selection scaling/rotation, cancellation, margin alignment and one-step undo passed');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
