@@ -15,6 +15,13 @@ if (process.env.STUDIO_COPY_STYLE_ONLY) {
   first.text = 'R29';
   second.text = 'R39';
   initial.pages[0].blocks.push({ ...second, id: 'd', layerName: 'Locked price', text: 'R49', y: 170, locked: true });
+  initial.pages[0].blocks.push(...['e','f','g','h'].map((id, index) => ({
+    id, type: 'shape', shapeKind: 'rect', layerName: 'Button ' + id, text: ['Buy now', 'Learn more', 'View offer', 'Locked'][index],
+    x: 25 + 135 * index, y: 260, width: 75 + index * 10, height: 40 + index * 10,
+    fill: index === 0 ? '#332288' : '#eeeeee', stroke: index === 0 ? '#221144' : '#777777',
+    strokeWidth: index === 0 ? 3 : 1, borderRadius: index === 0 ? 12 : 3, zIndex: 10 + index,
+    gradientFill: index === 0 ? { from: '#332288', to: '#8844aa', angle: 45 } : null, locked: index === 3,
+  })));
 }
 if(process.env.STUDIO_TYPING_ONLY){
   for(let i=0;i<120;i++)initial.pages[0].blocks.push({...initial.pages[0].blocks[0],id:'extra-'+i,text:'Supporting copy '+i,y:220+i*45});
@@ -115,6 +122,37 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.equal(await page.locator('#page-stage [data-id="b"]').evaluate(layer => layer.style.color), 'rgb(170, 34, 68)');
       assert.deepEqual(errors, []);
       console.log('Copy style: two prices updated, text and coordinates preserved, locked layer skipped, undo/redo and reopen passed');
+      const shape = id => blocks().find(block => block.id === id);
+      const initialShapes = ['e','f','g','h'].map(id => copy(shape(id)));
+      await selectLayer('e');
+      await copyStyle.click();
+      await selectLayer('a');
+      assert.equal(await applyStyle.isEnabled(), false, 'a shape style cannot be applied to text');
+      await selectLayer('f');
+      await selectLayer('g', true);
+      await selectLayer('h', true);
+      await applyStyle.click();
+      await page.getByText('Style applied to 2 layers.').waitFor();
+      await waitSaved();
+      for (const index of [1, 2]) {
+        const target = shape(initialShapes[index].id);
+        for (const key of ['text','x','y','width','height','shapeKind']) assert.equal(target[key], initialShapes[index][key], key);
+        for (const key of ['fill','gradientFill','stroke','strokeWidth','borderRadius']) assert.deepEqual(target[key], initialShapes[0][key], key);
+      }
+      assert.deepEqual(shape('h'), initialShapes[3], 'the locked shape stays unchanged');
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      for (const index of [1, 2]) assert.deepEqual(shape(initialShapes[index].id), initialShapes[index]);
+      await page.locator('#btn-redo').click();
+      await waitSaved();
+      await page.reload();
+      const buttonShape = page.locator('#page-stage [data-id="f"] .shape-svg rect');
+      await buttonShape.waitFor();
+      assert.equal(await buttonShape.getAttribute('rx'), '12');
+      assert.match(await buttonShape.getAttribute('fill'), /^url\(#sg_/);
+      assert.deepEqual(errors, []);
+      console.log('Copy shape style: gradient, outline, corners, size and labels, locked layer, undo/redo and reopen passed');
+
       return;
     }
     if(process.env.STUDIO_ALT_DRAG_ONLY){

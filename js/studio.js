@@ -319,52 +319,58 @@
     $('tool-lock').disabled = locked && !block.locked;
     $('tool-lock').onclick = /** Compute $.onclick. */ () => { block.locked = !block.locked; commit(); };
   }
-  let copiedTextStyle;
-  const copiedTextFields = [
-    'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'color',
-    'align', 'lineHeight', 'letterSpacing', 'kerning', 'fontKerning', 'paragraphSpacing',
-    'openTypeFeatures',
-  ];
+  let copiedStyle;
+  const copiedStyleFields = {
+    text: [
+      'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'color',
+      'align', 'lineHeight', 'letterSpacing', 'kerning', 'fontKerning', 'paragraphSpacing',
+      'openTypeFeatures',
+    ],
+    shape: ['fill', 'gradientFill', 'stroke', 'strokeWidth', 'borderRadius'],
+  };
 
-  function styleTargets() {
-    const page = currentPage();
-    return page.blocks.filter(block => selected.includes(block.id) &&
-      StudioTypography.isTextBlock(block) && !StudioLayers.layerState(page, block).locked);
+  function styleKind(block) {
+    if (StudioTypography.isTextBlock(block)) return 'text';
+    return block.type === 'shape' ? 'shape' : null;
   }
 
-  function bindTextStyleActions(block) {
-    const copy = $('studio-copy-text-style');
-    const apply = $('studio-apply-text-style');
-    const feedback = $('studio-text-style-feedback');
-    const canApply = () => copiedTextStyle?.fileId === fileId && styleTargets().length > 0;
+  function styleValues(block, kind) {
+    const effective = kind === 'text' ? StudioTypography.resolveTypo({ ...block }, doc) : block;
+    return Object.fromEntries(copiedStyleFields[kind].map(field => [field, effective[field] ?? null]));
+  }
+
+  function bindStyleActions(block, kind) {
+    const copy = $('studio-copy-style');
+    const apply = $('studio-apply-style');
+    const feedback = $('studio-style-feedback');
+    const styleTargets = () => {
+      const page = currentPage();
+      return page.blocks.filter(target => selected.includes(target.id) &&
+        styleKind(target) === kind && !StudioLayers.layerState(page, target).locked);
+    };
+    const canApply = () => copiedStyle?.fileId === fileId && copiedStyle.kind === kind && styleTargets().length > 0;
     apply.disabled = !canApply();
     copy.onclick = () => {
-      const effective = StudioTypography.resolveTypo({ ...block }, doc);
-      copiedTextStyle = {
-        fileId,
-        values: Object.fromEntries(copiedTextFields.map(field => [field, effective[field] ?? null])),
-      };
-      feedback.textContent = 'Style copied. Select text layers and choose Apply style.';
+      copiedStyle = { fileId, kind, values: StudioFeatures.clone(styleValues(block, kind)) };
+      feedback.textContent = 'Style copied. Select ' + kind + ' layers and choose Apply style.';
       apply.disabled = !canApply();
     };
     apply.onclick = () => {
       if (!canApply()) return;
-      const values = copiedTextStyle.values;
-      const targets = styleTargets().filter(target => {
-        const effective = StudioTypography.resolveTypo({ ...target }, doc);
-        return copiedTextFields.some(field => (effective[field] ?? null) !== values[field]);
-      });
+      const values = copiedStyle.values;
+      const encoded = JSON.stringify(values);
+      const targets = styleTargets().filter(target => JSON.stringify(styleValues(target, kind)) !== encoded);
       if (!targets.length) {
-        feedback.textContent = 'The selected text already uses this style.';
+        feedback.textContent = 'The selected layers already use this style.';
         return;
       }
       for (const target of targets) {
-        Object.assign(target, values);
-        if (target.textHeightMode === 'auto') measureAndFit(target);
+        Object.assign(target, StudioFeatures.clone(values));
+        if (kind === 'text' && target.textHeightMode === 'auto') measureAndFit(target);
       }
       commit();
-      $('studio-text-style-feedback').textContent = targets.length === 1 ? 'Style applied to 1 layer.' : 'Style applied to ' + targets.length + ' layers.';
-      $('studio-apply-text-style').focus({ preventScroll: true });
+      $('studio-style-feedback').textContent = targets.length === 1 ? 'Style applied to 1 layer.' : 'Style applied to ' + targets.length + ' layers.';
+      $('studio-apply-style').focus({ preventScroll: true });
     };
   }
 
@@ -387,11 +393,12 @@
     renderSelectionTools(block, state && state.locked);
     if (!block) { $('props').innerHTML = ''; return; }
     const isText = textBlock(block), isShape = ['shape', 'divider'].includes(block.type);
+    const copyKind = styleKind(block);
     $('properties-title').textContent = isText ? 'Text properties' : block.type === 'image' ? 'Photo properties' : isShape ? 'Shape properties' : 'Group properties';
     $('props').innerHTML =
       (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
       (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + '<details class="property-section"><summary>Typography</summary>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) + '</details>' : '') +
-      (StudioTypography.isTextBlock(block) ? '<div class="studio-text-style-actions"><button type="button" id="studio-copy-text-style">Copy style</button><button type="button" id="studio-apply-text-style">Apply style</button></div><p class="property-status" id="studio-text-style-feedback" role="status"></p>' : '') +
+      (copyKind ? '<div class="studio-style-actions"><button type="button" id="studio-copy-style">Copy style</button><button type="button" id="studio-apply-style">Apply style</button></div><p class="property-status" id="studio-style-feedback" role="status"></p>' : '') +
       (StudioEditor.canFitText(block) ? '<div class="studio-text-fit-controls"><label class="field">Text box height<select id="prop-text-height-mode"><option value="fixed">Fixed height</option><option value="auto">Auto height</option></select></label><button type="button" id="prop-fit-text-height">Fit height</button></div>' : '') +
       (block.type === 'image' ? '<button id="prop-img-selection" class="primary photo-action">' + icons.image + ' Edit image on canvas</button><p class="property-status">Brush or select an area directly on your design.</p><button id="prop-img-photolab" class="photo-action">Open full PhotoLab editor</button>' : '') +
       (isShape ? '<div class="field-row">' + field('Outline width', 'strokeWidth', block.strokeWidth || 0) + field('Outline color', 'stroke', /^#[\da-f]{6}$/i.test(block.stroke) ? block.stroke : '#20211e', 'color') + '</div>' + (block.shapeKind === 'rect' || block.type === 'divider' ? field('Corner radius', 'borderRadius', block.borderRadius || 0) : '') : '') +
@@ -410,7 +417,7 @@
       text.addEventListener('blur',/** Handle blur for text; run previewText and flushTextEdit. */ ()=>{previewText(block,text.value);flushTextEdit();settleTextChanges();});
       text.addEventListener('keydown',/** Handle keydown for text; run event.key.toLowerCase and event.preventDefault. */ event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();save();}});
     }
-    if ($('studio-copy-text-style')) bindTextStyleActions(block);
+    if (copyKind) bindStyleActions(block, copyKind);
     const heightMode = $('prop-text-height-mode');
     if (heightMode) {
       const fitHeight = $('prop-fit-text-height');

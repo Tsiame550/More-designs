@@ -239,5 +239,5 @@
 }
 .studio-crop-canvas-controls input { width: clamp(50px, 12vw, 120px); }
 
-.studio-text-style-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-#studio-text-style-feedback:empty { display: none; }
+.studio-style-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#studio-style-feedback:empty { display: none; }
