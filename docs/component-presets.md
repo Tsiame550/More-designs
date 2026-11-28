@@ -6,6 +6,12 @@ the inserted layers. Click visible content to select its native layer in Propert
 double-click text to type on the canvas. Alt-click selects the whole preset. Hidden
 content does not intercept canvas clicks. Linked instances retain their protections.
 
+Click selects content for editing; dragging moves the complete preset so its
+background and label stay together. A small pointer threshold distinguishes the
+two gestures. Nested buttons move as a unit inside their surrounding design. To
+reposition an individual child deliberately, open **Edit content** first.
+Dropping and clicking blank canvas commits the movement without losing layers.
+
 Insertion keeps the current zoom and centers the new preset in view; oversized
 content may zoom out to fit. This also applies to form controls and linked project
 components. The explicit Zoom to selection command still enlarges a selection.
@@ -43,3 +49,7 @@ Run `npm run test:component-presets` for the focused browser checks.
 typing on Button, Table, and Navbar, including Mobile hidden-layer hit testing.
 The preset browser checks cover an empty table, native HTML buttons, and the mobile
 navbar menu in actual exported ZIPs at all three widths.
+
+`npm run test:preset-drag` verifies real background/label drags followed by canvas
+deselection, whole-preset geometry, one-step Undo/Redo and save/reload on all three
+devices, plus nested button movement and explicit individual-child editing.

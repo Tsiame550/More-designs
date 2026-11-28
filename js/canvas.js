@@ -89,6 +89,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   let dragOrigY     = 0;
   let dragGroupOrig = {}; // id → resolved geometry for multi-drag
   let dragChanged = false;
+  let dragComposite = null;
 
   let isResizing    = false;
   let resizeId      = null;
@@ -2536,6 +2537,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const source=State.getElement(id);
     if(source?.mainId){UI.showToast('This is a linked instance. Edit its main component or detach it in Properties.');return false;}
     if(!State.enterFrameEdit(id)){UI.showToast('This layer cannot be opened. Check whether its parent is locked.');return false;}
+    _directComponentRoot=null;_lastDirectPick=null;
     renderAll();
     const first=State.getLayerOrder().find(id=>State.getElement(id)?._groupChild);
     if(first)selectElement(first);
@@ -2622,7 +2624,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     if(parent.id!==view.id&&!State.enterFrameEdit(parent.id))return null;
     const proxy=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===hit.node.id);
     if(!proxy)return null;
-    _directComponentRoot=State.getActiveFrameEdit()?.rootId;
+    if(!session||session.rootId===_directComponentRoot)_directComponentRoot=State.getActiveFrameEdit()?.rootId;
     renderAll();_renderElementNow(proxy);selectElement(proxy.id);
     return _elDomMap.get(proxy.id);
   }
@@ -2726,6 +2728,17 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const el   = State.getElement(dragElId);
     if (!el || el.locked) { isDragging=false;dragEl=null;dragElId=null;return; }
     dragChanged=false; // History starts at the first actual movement, not a selection click.
+    dragComposite=null;
+    const session=State.getActiveFrameEdit?.();
+    if(el._groupChild&&session?.rootId===_directComponentRoot){
+      const root=State.getElement(session.rootId),view=_layoutEl(root),hit=FrameEdit.find(view,el._origChildId);
+      // Direct picking is for editing a click's content. A drag moves the enclosing
+      // control, rather than pulling a painted child out of its clipping frame.
+      const target=hit&&[...hit.path,hit.node].reverse().find(n=>n.buttonType&&n.children?.length)||view;
+      const found=FrameEdit.find(view,target.id);
+      dragComposite={rootId:root.id,targetId:target.id,parentId:found?.path.at(-1)?.id};
+    }
+
     const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
       ? CanvasFeatures.getResolvedLayout(el) : el;
     dragOrigX  = resolved.x;
@@ -4506,6 +4519,24 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   function onMouseMove(e) {
     // Drag to move
     if (isDragging && dragEl && dragElId) {
+      if(dragComposite){
+        if(Math.hypot(e.clientX-dragStartX,e.clientY-dragStartY)<4)return;
+        const target=dragComposite,startX=dragStartX,startY=dragStartY;
+        dragComposite=null;_directComponentRoot=null;_lastDirectPick=null;
+        if(dragEl){dragEl.style.cursor='';dragEl.style.willChange='auto';}
+        State.exitGroupEdit();
+        let selected=State.getElement(target.rootId);
+        if(target.targetId!==target.rootId){
+          if(!State.enterFrameEdit(target.rootId)){isDragging=false;return;}
+          if(target.parentId!==target.rootId&&!State.enterFrameEdit(target.parentId)){isDragging=false;return;}
+          selected=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===target.targetId);
+        }
+        if(!selected||selected.locked){isDragging=false;return;}
+        selectElement(selected.id);renderAll();
+        const dom=_renderElementNow(selected);
+        startDrag({button:0,clientX:startX,clientY:startY,preventDefault(){}},dom);
+        if(target.targetId!==target.rootId)_directComponentRoot=target.rootId;
+      }
       const scale = currentZoom / 100;
       const dx = (e.clientX - dragStartX) / scale;
       const dy = (e.clientY - dragStartY) / scale;
@@ -4634,7 +4665,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
         State.notifyElements();State.markDirty();renderAll();State.set('selectedElementId',State.get('selectedElementId'));
       }
       if(dragEl){dragEl.style.cursor='';dragEl.style.willChange='auto';}
-      isDragging=false;dragEl=null;dragElId=null;dragGroupOrig={};dragChanged=false;
+      isDragging=false;dragEl=null;dragElId=null;dragGroupOrig={};dragChanged=false;dragComposite=null;
     }
 
     if (isResizing && resizeId) {
