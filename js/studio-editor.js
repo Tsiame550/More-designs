@@ -1227,6 +1227,35 @@
       next.addEventListener('mousedown', onBlockMouseDown);
       next.addEventListener('dblclick', onBlockDblClick);
     }
+    function readInlineText(editor) {
+      const plain = value => value.replace(/\u00a0/g, ' ');
+      const text = plain(editor.innerText);
+      const runs = [];
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      let cursor = 0;
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const value = plain(node.data);
+        const start = text.indexOf(value, cursor);
+        if (start < 0 || !value.length) continue;
+        cursor = start + value.length;
+        let weight = null, color = null;
+        for (let element = node.parentElement; element && element !== editor; element = element.parentElement) {
+          const explicitWeight = element.style.fontWeight;
+          if (!weight && explicitWeight) weight = ['normal', '400'].includes(explicitWeight) ? 400 : Number(explicitWeight) >= 600 || explicitWeight === 'bold' ? 700 : null;
+          if (!weight && element.matches('b,strong')) weight = 700;
+          const explicitColor = element.style.color || element.getAttribute('color');
+          if (!color && explicitColor) {
+            const rgb = explicitColor.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+            if (rgb) color = '#' + rgb.slice(1).map(channel => Number(channel).toString(16).padStart(2, '0')).join('');
+            else if (/^#[0-9a-f]{6}$/i.test(explicitColor)) color = explicitColor.toLowerCase();
+          }
+        }
+        if (weight || color) runs.push({ start, end: cursor, weight, color });
+      }
+      return { text, runs: StudioTypography.inlineRuns({ text, inlineText: { source: text, runs } }) };
+    }
+
     /** Start inline edit. */
     function startInlineEdit(node, b) {
       if(finishInline)finishInline(true);
@@ -1234,13 +1263,20 @@
       const overlay = document.createElement('div');
       overlay.className = 'inline-editor';
       overlay.contentEditable = 'true';
+      overlay.setAttribute('role', 'textbox');
+      overlay.setAttribute('aria-label', 'Edit text on canvas');
+      overlay.setAttribute('aria-multiline', 'true');
       overlay.spellcheck = b.spellCheck !== false;
-      overlay.textContent = b.text || '';
+      const rich = config.inlineFormatting && StudioTypography.isTextBlock(b) && !b.textOnPath && !b.articleStats && !b.menuTable &&
+        !global.StudioTextMaterials?.settings(b);
+      if (rich) overlay.innerHTML = StudioTypography.inlineHtml(b.text || '', StudioTypography.inlineRuns(b));
+      else overlay.textContent = b.text || '';
       overlay.style.cssText = node.style.cssText;
       if(global.StudioTextMaterials&&StudioTextMaterials.settings(b)){overlay.style.cssText+=';'+StudioTextMaterials.css(b);overlay.style.caretColor=b.color&&b.color!=='transparent'?b.color:'#27262b';}
       overlay.style.border = '2px solid var(--accent,#000000)';
       overlay.style.outline = 'none';
       overlay.style.cursor = 'text';
+      if (rich) overlay.style.textTransform = 'none';
       overlay.style.zIndex = '9999';
       if (b.type === 'shape') {
         overlay.style.display = 'flex';
@@ -1259,24 +1295,81 @@
       sel.removeAllRanges();
       sel.addRange(range);
 
-      /** Compute finish. */
+      let toolbar, savedRange;
+      function rememberSelection() {
+        if (!sel.rangeCount) return;
+        const selected = sel.getRangeAt(0);
+        if (!overlay.contains(selected.commonAncestorContainer)) return;
+        savedRange = selected.collapsed ? null : selected.cloneRange();
+        if (toolbar) for (const control of toolbar.querySelectorAll('button,input')) control.disabled = !savedRange;
+      }
+
+      function format(command, value) {
+        if (!savedRange || !overlay.contains(savedRange.commonAncestorContainer)) return;
+        overlay.focus();
+        sel.removeAllRanges();
+        sel.addRange(savedRange);
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand(command, false, value);
+        rememberSelection();
+      }
+
+      if (rich) {
+        toolbar = document.createElement('div');
+        toolbar.className = 'studio-inline-format';
+        toolbar.setAttribute('role', 'group');
+        toolbar.setAttribute('aria-label', 'Format selected text');
+        toolbar.style.left = b.x + 'px';
+        toolbar.style.top = b.y + 'px';
+        toolbar.innerHTML = '<button type="button" title="Bold selected text" aria-label="Bold selected text" disabled><strong>B</strong></button>' +
+          '<label>Color <input type="color" aria-label="Selected text color" value="#222222" disabled></label>';
+        stageEl.appendChild(toolbar);
+        const bold = toolbar.querySelector('button'), color = toolbar.querySelector('input');
+        bold.addEventListener('mousedown', event => event.preventDefault());
+        bold.addEventListener('click', () => format('bold'));
+        color.addEventListener('change', () => format('foreColor', color.value));
+        document.addEventListener('selectionchange', rememberSelection);
+        overlay.addEventListener('drop', event => event.preventDefault());
+        overlay.addEventListener('paste', event => {
+          event.preventDefault();
+          document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+        });
+      }
+
       function finish(save) {
-        if(finished)return;finished=true;finishInline=null;
-        const text = overlay.innerText;
-        overlay.remove();node.style.visibility = '';
-        if (save&&text!==String(b.text||'')) {
-          if(config.onTextCommit)config.onTextCommit(b,text);
-          else{b.text=text;if(config.onHistoryPush)config.onHistoryPush();config.onBlockChange&&config.onBlockChange(b,true);}
+        if (finished) return;
+        finished = true; finishInline = null;
+        const result = rich ? readInlineText(overlay) : { text: overlay.innerText };
+        document.removeEventListener('selectionchange', rememberSelection);
+        toolbar?.remove();
+        overlay.remove(); node.style.visibility = '';
+        if (!save) return;
+        if (config.onTextCommit) config.onTextCommit(b, result.text, result.runs);
+        else if (result.text !== String(b.text || '')) {
+          b.text = result.text;
+          config.onHistoryPush?.();
+          config.onBlockChange?.(b, true);
         }
       }
       finishInline=finish;
       overlay.addEventListener('keydown', /** Handle keydown for overlay; run ev.key.toLowerCase and ev.preventDefault. */ function (ev) {
+        if (rich && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'b') { ev.preventDefault(); format('bold'); }
         if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='s'){ev.preventDefault();finish(true);if(config.onSave)config.onSave();}
         if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
         if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); finish(true); }
         ev.stopPropagation();
       });
-      overlay.addEventListener('blur', /** Handle blur for overlay; run finish. */ function () { finish(true); });
+      function handleBlur(event) {
+        if (overlay.contains(event.relatedTarget) || toolbar?.contains(event.relatedTarget)) return;
+        finish(true);
+      }
+      overlay.addEventListener('focusout', handleBlur);
+      toolbar?.addEventListener('focusout', handleBlur);
+      toolbar?.addEventListener('keydown', event => {
+        event.stopPropagation();
+        if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); finish(true); }
+      });
     }
 
     /** Bind blocks. */

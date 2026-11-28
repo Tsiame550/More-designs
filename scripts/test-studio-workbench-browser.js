@@ -319,17 +319,17 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await page.locator('#btn-redo').click();await waitSaved();assert.equal(savedText(),'Immediate text updates');
       await selectLayer('a');await page.locator('#prop-text').focus();
       await page.evaluate(/** Complete page.evaluate; run document.querySelector and f.dispatchEvent. */ ()=>{const f=document.querySelector('#prop-text');f.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));f.value='日本語';f.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));});
-      assert.equal(await page.locator('#page-stage [data-id="a"]').textContent(),'Immediate text updates');
+      assert.equal(await page.locator('#page-stage [data-id="a"] .text-flow').textContent(),'Immediate text updates');
       await page.evaluate(/** Complete page.evaluate; dispatch event. */ ()=>document.querySelector('#prop-text').dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
       await page.waitForFunction(/** Complete page.waitForFunction; check membership in document.query selector.text content. */ ()=>document.querySelector('#page-stage [data-id="a"]').textContent.includes('日本語'));
       await page.locator('#prop-text').press('Control+s');await waitSaved();assert.equal(savedText(),'日本語');
       await page.locator('#page-stage [data-id="a"]').dblclick();
       await page.locator('.inline-editor').fill('Cancelled');await page.locator('.inline-editor').press('Escape');
-      assert.equal(await page.locator('#page-stage [data-id="a"]').textContent(),'日本語');
+      assert.equal(await page.locator('#page-stage [data-id="a"] .text-flow').textContent(),'日本語');
       await page.locator('#page-stage [data-id="a"]').dblclick();
       await page.locator('.inline-editor').fill('Inline saved');await page.locator('.inline-editor').press('Control+Enter');await waitSaved();assert.equal(savedText(),'Inline saved');
       await page.locator('#btn-undo').click();await waitSaved();assert.equal(savedText(),'日本語','inline typing creates one undo step');
-      await page.reload();await page.locator('#page-stage [data-id="a"]').waitFor();assert.equal(await page.locator('#page-stage [data-id="a"]').textContent(),'日本語');
+      await page.reload();await page.locator('#page-stage [data-id="a"]').waitFor();assert.equal(await page.locator('#page-stage [data-id="a"] .text-flow').textContent(),'日本語');
       assert.deepEqual(errors,[]);console.log('Typing: live canvas updates in a 738-layer document, retained focus and neighboring nodes, grouped undo/redo, IME composition, immediate save, inline cancel/commit and reload passed');return;
     }
     if(process.env.STUDIO_MOBILE){

@@ -206,15 +206,70 @@
   }
 
   /** Format paragraphs. Returns the result of paras.map.join. */
-  function formatParagraphs(text, spacing, escFn) {
-    const e = escFn || esc;
-    const paras = String(text || '').split(/\n\n+/);
-    if (paras.length <= 1 && !spacing) return e(text || '');
-    const gap = spacing || 0;
-    return paras.map(/** Complete paras.map; run e. */ function (p, i) {
-      const margin = i < paras.length - 1 ? 'margin:0 0 ' + gap + 'px 0;' : 'margin:0;';
-      return '<p class="studio-para" style="' + margin + 'white-space:pre-wrap;">' + e(p) + '</p>';
-    }).join('');
+  function inlineRuns(block) {
+    if (typeof block.text !== 'string' || block.inlineText?.source !== block.text || !Array.isArray(block.inlineText.runs)) return [];
+    const runs = [];
+    let end = 0;
+    for (const run of block.inlineText.runs.slice(0, 10000)) {
+      if (!run || !Number.isInteger(run.start) || !Number.isInteger(run.end) ||
+          run.start < end || run.end <= run.start || run.end > block.text.length) continue;
+      const color = typeof run.color === 'string' && /^#[0-9a-f]{6}$/i.test(run.color) ? run.color : null;
+      const weight = [400, 700].includes(run.weight) ? run.weight : null;
+      if (!color && !weight) continue;
+      const previous = runs.at(-1);
+      if (previous?.end === run.start && previous.color === color && previous.weight === weight) previous.end = run.end;
+      else runs.push({ start: run.start, end: run.end, color, weight });
+      end = run.end;
+    }
+    return runs;
+  }
+
+  function retainInlineRuns(block, next) {
+    const runs = inlineRuns(block);
+    if (!runs.length) return runs;
+    const previous = block.text;
+    let start = 0, oldEnd = previous.length, newEnd = next.length;
+    while (start < oldEnd && start < newEnd && previous[start] === next[start]) start++;
+    while (oldEnd > start && newEnd > start && previous[oldEnd - 1] === next[newEnd - 1]) {
+      oldEnd--;
+      newEnd--;
+    }
+    const delta = newEnd - oldEnd;
+    return runs.flatMap(run => {
+      const kept = [];
+      if (run.start < start) kept.push({ ...run, end: Math.min(run.end, start) });
+      if (run.end > oldEnd) kept.push({ ...run, start: Math.max(run.start, oldEnd) + delta, end: run.end + delta });
+      return kept;
+    });
+  }
+
+  function inlineHtml(text, runs, escape = esc, offset = 0) {
+    let html = '', cursor = 0;
+    for (const run of runs) {
+      const start = Math.max(0, run.start - offset);
+      const end = Math.min(text.length, run.end - offset);
+      if (start >= end) continue;
+      const css = (run.weight ? 'font-weight:' + run.weight + ';' : '') + (run.color ? 'color:' + run.color : '');
+      html += escape(text.slice(cursor, start)) + '<span style="' + css + '">' + escape(text.slice(start, end)) + '</span>';
+      cursor = end;
+    }
+    return html + escape(text.slice(cursor));
+  }
+
+  function formatParagraphs(text, spacing, escFn, runs = []) {
+    const value = String(text || '');
+    const escape = escFn || esc;
+    const paragraphs = value.split(/(\n\n+)/);
+    if (paragraphs.length === 1 && !spacing) return inlineHtml(value, runs, escape);
+    let offset = 0, html = '';
+    for (let index = 0; index < paragraphs.length; index += 2) {
+      const paragraph = paragraphs[index];
+      const gap = index < paragraphs.length - 1 ? spacing || 0 : 0;
+      html += '<p class="studio-para" style="margin:0 0 ' + gap + 'px 0;white-space:pre-wrap;">' +
+        inlineHtml(paragraph, runs, escape, offset) + '</p>';
+      offset += paragraph.length + (paragraphs[index + 1]?.length || 0);
+    }
+    return html;
   }
 
   /** Render text on path. */
@@ -312,7 +367,7 @@
     const rb = resolveTypo(b, doc);
     if (rb.textOnPath) return renderTextOnPath(rb);
     const exclusions = wrapExclusionsHtml(rb, pageBlocks);
-    const inner = formatParagraphs(rb.text, rb.paragraphSpacing, esc);
+    const inner = formatParagraphs(rb.text, rb.paragraphSpacing, esc, inlineRuns(rb));
     const html='<div class="text-flow">' + exclusions + inner + '</div>';
     return global.StudioTextMaterials?StudioTextMaterials.wrap(rb,html):html;
   }
@@ -664,6 +719,10 @@
     openSpellModal: openSpellModal,
     typographyTools: typographyTools,
     formatParagraphs: formatParagraphs,
+    inlineRuns,
+    inlineHtml,
+    retainInlineRuns,
     totalLetterSpacing: totalLetterSpacing,
   };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.StudioTypography;
 })(typeof window !== 'undefined' ? window : globalThis);

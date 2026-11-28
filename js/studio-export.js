@@ -114,7 +114,7 @@
     let inner = rb.textWrap && global.StudioTypography
       ? StudioTypography.renderTextContent(rb, doc, pageBlocks)
       : (global.StudioTypography
-        ? StudioTypography.formatParagraphs(rb.text, rb.paragraphSpacing, esc)
+        ? StudioTypography.formatParagraphs(rb.text, rb.paragraphSpacing, esc, StudioTypography.inlineRuns(rb))
         : esc(rb.text || ''));
     if(!rb.textWrap&&global.StudioTextMaterials)inner=StudioTextMaterials.wrap(rb,inner);
     let textExtra = '';

@@ -16,7 +16,7 @@ doc.onboardingComplete = true;
 doc.pages = [data.createPage('Cover')];
 doc.pages[0].masterId = null;
 doc.pages[0].blocks = [
-  data.createBlock('headline', { id: 'headline', layerName: 'Cover headline', text: 'WORLD CLASS', x: 80, y: 100, width: 400, height: 100, zIndex: 1 }),
+  data.createBlock('headline', { id: 'headline', layerName: 'Cover headline', text: 'Save 30% this weekend.\nOnline only.', x: 80, y: 100, width: 400, height: 100, zIndex: 1 }),
   data.createBlock('body', { id: 'deck', layerName: 'Cover deck', text: 'Editorial craft', x: 80, y: 220, width: 300, height: 80, zIndex: 2 }),
 ];
 let savedDoc = doc;
@@ -65,6 +65,41 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     });
     await page.goto('http://127.0.0.1:' + port + '/studio.html#file=quality-test');
     await page.locator('#page-stage .block[data-id="headline"]').waitFor();
+    const headline = page.locator('#page-stage .block[data-id="headline"]');
+    await headline.dblclick();
+    const inline = page.getByRole('textbox', { name: 'Edit text on canvas' });
+    await inline.evaluate(editor => {
+      const range = document.createRange();
+      range.setStart(editor.firstChild, 5);
+      range.setEnd(editor.firstChild, 8);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    await page.getByRole('button', { name: 'Bold selected text' }).click();
+    const color = page.getByLabel('Selected text color');
+    await color.focus();
+    await color.fill('#aa2244');
+    await inline.press('Control+Enter');
+    const formatted = headline.locator('.text-flow span').filter({ hasText: '30%' });
+    await formatted.waitFor();
+    assert.equal(await formatted.evaluate(node => node.style.fontWeight), '700');
+    assert.equal(await formatted.evaluate(node => node.style.color), 'rgb(170, 34, 68)');
+    await page.locator('#btn-undo').click();
+    assert.equal(await formatted.count(), 0);
+    await page.locator('#btn-redo').click();
+    await formatted.waitFor();
+    await page.waitForFunction(() => document.getElementById('save-status')?.textContent === 'Saved');
+    const savedHeadline = savedDoc.pages[0].blocks.find(block => block.id === 'headline');
+    assert.equal(savedHeadline.text, 'Save 30% this weekend.\nOnline only.');
+    assert.deepEqual(savedHeadline.inlineText.runs, [{ start: 5, end: 8, color: '#aa2244', weight: 700 }]);
+    await page.reload();
+    await formatted.waitFor();
+    const exportHtml = require('../src/lib/studioExport').buildDocumentHtml(savedDoc, 'Promo');
+    assert.match(exportHtml, /<span style="font-weight:700;color:#aa2244">30%<\/span> this weekend\.\nOnline only\./);
+    const clientHtml = await page.evaluate(document => StudioExport.buildDocumentHtml(document, 'Promo'), savedDoc);
+    assert.match(clientHtml, /<span style="font-weight:700;color:#aa2244">30%<\/span> this weekend\.\nOnline only\./);
+    console.log('Inline typography: selected-word bold and color, undo/redo, save/reload and both export renderers passed');
     await page.locator('[data-tab="layers"]').click();
     const row = /** Compute row. Returns the result of page.locator. */ id => page.locator('#layer-list .layer-item[data-id="' + id + '"]');
     await row('deck').focus();await page.keyboard.press('Shift+ArrowDown');

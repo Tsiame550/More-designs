@@ -9,6 +9,7 @@ const StudioFeatures = require('../../js/studio-features');
 const StudioComposite = require('../../js/studio-composite');
 const StudioTextMaterials = require('../../js/studio-text-materials');
 const StudioShapes = require('../../js/studio-shapes');
+const StudioTypography = require('../../js/studio-typography');
 const {paintPadding}=require('./studioExportBounds');
 
 const MoreEan = require('../../js/ean13.js');
@@ -224,16 +225,6 @@ function textBlockCss(b) {
   return parts.join(';');
 }
 
-/** Format paragraphs. Returns the result of paras.map.join. */
-function formatParagraphs(text, spacing) {
-  const paras = String(text || '').split(/\n\n+/);
-  if (paras.length <= 1 && !spacing) return esc(text || '');
-  return paras.map(/** Complete paras.map; run esc. */ function (p, i) {
-    const margin = i < paras.length - 1 ? 'margin:0 0 ' + (spacing || 0) + 'px 0;' : 'margin:0;';
-    return '<p style="' + margin + 'white-space:pre-wrap;">' + esc(p) + '</p>';
-  }).join('');
-}
-
 const IMAGE_FILTER_PRESETS = {
   grayscale: 'grayscale(1)',
   sepia: 'sepia(0.85)',
@@ -382,7 +373,7 @@ function blockHtml(b, page) {
       '<textPath href="#' + pid + '">' + esc(b.text || '') + '</textPath></text></svg>';
     return '<div style="' + base + '">' + svg + '</div>';
   }
-  const inner = StudioTextMaterials.wrap(b,formatParagraphs(b.text, b.paragraphSpacing));
+  const inner = StudioTextMaterials.wrap(b,StudioTypography.formatParagraphs(b.text, b.paragraphSpacing, esc, StudioTypography.inlineRuns(b)));
   let textExtra = '';
   if (b.jumpMarker) textExtra += 'font-style:italic;color:#6B7280;font-size:' + (b.fontSize || 10) + 'px;';
   if (b.adSlot) textExtra += 'color:#9CA3AF;font-size:' + (b.fontSize || 10) + 'px;';

@@ -54,12 +54,19 @@
     pushHistory(); scheduleSave(); settleTextChanges();
   }
   /** Compute preview text. */
-  function previewText(block, value) {
+  function previewText(block, value, runs) {
     const page = currentPage();
-    if (!page || !page.blocks.includes(block) || StudioLayers.layerState(page, block).locked || block.text === value) return;
+    if (!page || !page.blocks.includes(block) || StudioLayers.layerState(page, block).locked) return;
+    const previous = block.text;
+    if (runs === undefined && previous === value) return;
+    if (runs !== undefined && previous === value && JSON.stringify(StudioTypography.inlineRuns(block)) === JSON.stringify(runs)) return;
     if (textEdit && textEdit.block !== block) flushTextEdit();
     if (!textEdit) textEdit = { doc, page, block };
-    block.text = value; dirty = true; clearTimeout(timer); clearTimeout(textSettleTimer);
+    if (runs === undefined) runs = StudioTypography.retainInlineRuns(block, value);
+    block.text = value;
+    if (runs.length) block.inlineText = { source: value, runs };
+    else delete block.inlineText;
+    dirty = true; clearTimeout(timer); clearTimeout(textSettleTimer);
     status(navigator.onLine === false ? 'Offline · draft kept in this browser' : 'Editing text…');
     textPaints.set(block.id, { doc, page, block });
     if (!textPaintFrame) textPaintFrame = requestAnimationFrame(paintTextChanges);
@@ -204,7 +211,7 @@
   function bindCanvas() {
     if (binding) binding.destroy();
     binding = StudioEditor.attachStage({
-      multiTransform: true, spacingGuides: true, stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
+      multiTransform: true, spacingGuides: true, inlineFormatting: true, stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
       getSelectedIds: /** Read selected ids. Returns selected. */ () => selected, getSelectedId: /** Read selected id. Returns from selected. */ () => selected[0], getZoom: /** Read zoom. Returns zoom. */ () => zoom, getSnapEnabled: /** Read snap enabled. */ () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: /** Read grid size. */ () => 1,
       isPageEditLocked: /** Check whether page edit locked. */ () => false, getTool: /** Read tool. */ () => 'select',
       onSelect: /** Handle select. */ (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
@@ -214,7 +221,7 @@
       onHistoryPush: pushHistory,
       onDragEnd: gesture => commit(gesture.mode === 'selection-transform' ? gesture.originals.map(item => item.block.id) : selected),
       onSave:save,
-      onTextCommit:/** Handle text commit. */ (block,text)=>{previewText(block,text);flushTextEdit();},
+      onTextCommit:/** Handle text commit. */ (block,text,runs)=>{previewText(block,text,runs);flushTextEdit();},
       onBlockChange: /** Handle block change. */ (block, full) => { if (full) { pushHistory(); render(); } scheduleSave(); },
     });
   }
