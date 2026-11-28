@@ -57,8 +57,9 @@
     const body=section.querySelector('.prop-section-body');body.replaceChildren();
     if(el.mainId){
       const hint=document.createElement('p');hint.className='panel-note';hint.style.margin='12px';hint.textContent='This is a linked instance. Edit the main component to update its shared content.';body.appendChild(hint);
-      const edit=document.createElement('button');edit.textContent='Edit main component';edit.style.cssText='margin:4px 12px 12px;padding:8px 12px';edit.onclick=()=>{Canvas.selectElement(el.mainId);Canvas.zoomToSelection();};body.appendChild(edit);
+      const edit=document.createElement('button');edit.textContent='Edit main component';edit.style.cssText='margin:4px 12px 12px;padding:8px 12px';edit.onclick=()=>ProjectComponents.goTo(el.mainId);body.appendChild(edit);
       if(!el._groupChild){const detach=document.createElement('button');detach.textContent='Detach instance';detach.style.cssText='margin:4px 12px 12px;padding:8px 12px';detach.disabled=!!el.locked;detach.onclick=()=>{Components.detachInstance(el.id);Canvas.selectElement(el.id);};body.appendChild(detach);}
+      ProjectComponents.contentEditor(el,body);
       return;
     }
 

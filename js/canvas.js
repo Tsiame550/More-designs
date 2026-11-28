@@ -2602,7 +2602,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const rect=surface.getBoundingClientRect(),scale=currentZoom/100;
     let hit=FrameEdit.pick(view,geometry,{x:(e.clientX-rect.left)/scale,y:(e.clientY-rect.top)/scale});
     if(!hit||!hit.path.length)return null;
-    if(!owner?.interactive&&![...hit.path,hit.node].some(n=>n.interactive))return null;
+    if(!owner?.interactive&&!owner?._isMain&&![...hit.path,hit.node].some(n=>n.interactive||n._isMain))return null;
     // A header click reveals its state and still selects the label for editing.
     const trigger=[...hit.path,hit.node].find(n=>n.componentPart?.role==='trigger');
     if(raw.interactive&&trigger&&raw.interactive.initial!==trigger.componentPart.index){

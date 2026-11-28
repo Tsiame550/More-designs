@@ -63,6 +63,11 @@ const Components = (/** Initialize the components module in its private scope. *
     return 'comp-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 0xFFFF).toString(16);
   }
 
+  function findChild(node,id){if(!node||typeof node!=='object')return null;if(node.id===id)return node;for(const child of node.children||[]){const found=findChild(child,id);if(found)return found;}return null;}
+  function slotsFor(main){if(!main)return {};const draft={...main,slots:{...main.slots}};_autoDetectSlots(draft);return draft.slots;}
+  function getSlots(id){return slotsFor(getMain(id));}
+  function getMain(id){return globalThis.ProjectComponents?.find(id)||State.getElement(id);}
+
   // ─── Core: resolve an instance's effective state ────────────────
   /**
    * Returns the "resolved" element for rendering.
@@ -72,7 +77,7 @@ const Components = (/** Initialize the components module in its private scope. *
    */
   function resolve(el) {
     if (!el || !el.mainId) return el;
-    const main = State.getElement(el.mainId);
+    const main = getMain(el.mainId);
     if (!main) return el; // main deleted — show stale instance as-is
 
     // 1. Start from main's base props
@@ -87,6 +92,7 @@ const Components = (/** Initialize the components module in its private scope. *
     resolved.overrides  = el.overrides  || {};
     resolved.slotValues = el.slotValues || {};
     resolved._activeVariant = el._activeVariant || null;
+    for(const [bp,variant] of Object.entries(resolved.responsive||{})){const pose=el.responsive?.[bp];if(pose)for(const key of ['x','y'])if(pose[key]!=null)variant[key]=pose[key];}
 
     // 2. Apply active variant on top of main
     if (el._activeVariant && main.variants) {
@@ -105,25 +111,26 @@ const Components = (/** Initialize the components module in its private scope. *
       resolved[k] = el[k];
     });
 
-    // 4. Resolve children: main children + instance slot values + variant child overrides
-    if (main.children && main.children.length) {
-      resolved.children = main.children.map(/** Reuse resolved child. */ child => {
-        const resolvedChild = _deepClone(child);
-        // Apply variant child overrides first
-        const vco = (resolved._variantChildOverrides || {})[child.id];
-        if (vco) Object.assign(resolvedChild, vco);
-        // Apply instance slot values on top
-        const slotKey = (main.slots || {})[child.id];
-        if (slotKey) {
-          const sv = (el.slotValues || {})[slotKey];
-          if (sv) {
-            SLOT_OVERRIDABLE.forEach(/** Update resolvedChild.k from SLOT_OVERRIDABLE. */ k => {
-              if (k in sv) resolvedChild[k] = sv[k];
-            });
-          }
-        }
-        return resolvedChild;
-      });
+    // Resolve nested slots and device snapshots from the live source, keeping copy-specific content.
+    if(main.children)resolved.children=_deepClone(main.children);
+    const sourceSlots=slotsFor(main);
+    function applyContent(node){
+      const variant=(resolved._variantChildOverrides||{})[node.id];if(variant)Object.assign(node,variant);
+      const slot=sourceSlots[node.id],value=slot&&(el.slotValues||{})[slot];
+      if(value)SLOT_OVERRIDABLE.forEach(key=>{if(key in value)node[key]=value[key];});
+      (node.children||[]).forEach(applyContent);
+      Object.values(node.responsive||{}).forEach(view=>(view.children||[]).forEach(applyContent));
+    }
+    applyContent(resolved);
+
+    // Inactive-page sources can hold unsolved local positions. Instances must paint
+    // the same arranged children as the native canvas and generated flex layout.
+    if(globalThis.FrameEdit?.layoutTree){
+      resolved.children=FrameEdit.layoutTree(resolved).children;
+      for(const view of Object.values(resolved.responsive||{}))if(view.children){
+        const autoLayout=view.autoLayout?{...resolved.autoLayout,...view.autoLayout,padding:{...resolved.autoLayout?.padding,...view.autoLayout.padding}}:resolved.autoLayout;
+        view.children=FrameEdit.layoutTree({...resolved,...view,autoLayout}).children;
+      }
     }
 
     // Main-content editing markers belong to the editor session, not linked instances.
@@ -170,15 +177,15 @@ const Components = (/** Initialize the components module in its private scope. *
    * Image children → slot key is "image-{label}".
    */
   function _autoDetectSlots(main) {
-    (main.children || []).forEach(/** Update main.slots from the current entry. */ child => {
-      if (child.type === 'text' || child.text) {
-        const key = _slugify(child.label || 'text');
-        main.slots[child.id] = key;
-      } else if (child.type === 'image' || child.src) {
-        const key = 'image-' + _slugify(child.label || 'image');
-        main.slots[child.id] = key;
+    const used=new Set(Object.values(main.slots||{})),seen=new Set();
+    function visit(child){
+      if(!seen.has(child.id)&&!child.componentPart?.role&&((child.type==='text'||child.text)||(child.type==='image'||child.src))){
+        seen.add(child.id);
+        if(!main.slots[child.id]){const base=(child.type==='image'?'image-':'')+(_slugify(child.label||'content')||'content');let key=base,index=2;while(used.has(key))key=base+'-'+index++;used.add(key);main.slots[child.id]=key;}
       }
-    });
+      (child.children||[]).forEach(visit);
+    }
+    (main.children||[]).forEach(visit);
   }
 
   /** Compute slugify. Returns the transformed text. */
@@ -192,7 +199,7 @@ const Components = (/** Initialize the components module in its private scope. *
    * The instance is placed 24px offset from the main.
    */
   function createInstance(mainId, opts = {}) {
-    const main = State.getElement(mainId);
+    const main = getMain(mainId);
     if (!main || !main._isMain) return null;
 
     State.pushHistory();
@@ -210,6 +217,9 @@ const Components = (/** Initialize the components module in its private scope. *
       _activeVariant: null,
       type:           'component',
     };
+    inst.responsive=_deepClone(opts.responsive||main.responsive||{});
+    for(const value of Object.values(inst.responsive)){value.x=opts.x??inst.x;value.y=opts.y??inst.y;}
+    if(opts.responsive)inst.responsive=_deepClone(opts.responsive);
 
     const elements   = State.get('elements');
     const layerOrder = State.get('layerOrder');
@@ -409,12 +419,12 @@ const Components = (/** Initialize the components module in its private scope. *
     if (props === null) {
       delete inst.slotValues[slotKey];
       // Re-sync child from main
-      const main = State.getElement(inst.mainId);
+      const main = getMain(inst.mainId);
       if (main) {
-        const slotChildId = Object.keys(main.slots || {}).find(/** Match main.slots.k to slot key. */ k => main.slots[k] === slotKey);
+        const slotChildId = Object.keys(slotsFor(main)).find(k=>slotsFor(main)[k]===slotKey);
         if (slotChildId) {
-          const mainChild = (main.children || []).find(/** Match c.id to slot child id. */ c => c.id === slotChildId);
-          const instChild = (inst.children || []).find(/** Match c.id to slot child id. */ c => c.id === slotChildId);
+          const mainChild = findChild(main,slotChildId);
+          const instChild = findChild(inst,slotChildId);
           if (mainChild && instChild) Object.assign(instChild, _deepClone(mainChild));
         }
       }
@@ -437,7 +447,7 @@ const Components = (/** Initialize the components module in its private scope. *
     inst.slotValues = {};
 
     // Full re-sync from main
-    const main = State.getElement(inst.mainId);
+    const main = getMain(inst.mainId);
     if (main) {
       OVERRIDABLE.forEach(/** Update inst.k from OVERRIDABLE. */ k => { inst[k] = _deepClone(main[k]); });
       inst.children = _deepClone(main.children || []);
@@ -536,7 +546,7 @@ const Components = (/** Initialize the components module in its private scope. *
   function applyVariant(instanceId, variantId) {
     const inst = State.getElement(instanceId);
     if (!inst || !inst.mainId) return;
-    const main = State.getElement(inst.mainId);
+    const main = getMain(inst.mainId);
     if (!main) return;
 
     State.pushHistory();
@@ -556,7 +566,7 @@ const Components = (/** Initialize the components module in its private scope. *
       // Re-apply slot values on top
       if (inst.slotValues) {
         Object.keys(inst.slotValues).forEach(/** Apply inst.children.find to this entry. */ slotKey => {
-          const childId = Object.keys(main.slots || {}).find(/** Match main.slots.k to slot key. */ k => main.slots[k] === slotKey);
+          const childId = Object.keys(slotsFor(main)).find(k=>slotsFor(main)[k]===slotKey);
           const child   = childId && inst.children.find(/** Match c.id to child id. */ c => c.id === childId);
           if (child) {
             SLOT_OVERRIDABLE.forEach(/** Update child.k from SLOT_OVERRIDABLE. */ k => {
@@ -630,8 +640,6 @@ const Components = (/** Initialize the components module in its private scope. *
     const container = document.getElementById('panel-components');
     if (!container) return;
 
-    const mains = getMainComponents();
-
     // Preserve search input
     const existingSearch = container.querySelector('#components-search-input');
     const searchVal = existingSearch ? existingSearch.value : '';
@@ -646,74 +654,7 @@ const Components = (/** Initialize the components module in its private scope. *
       </div>
     `;
 
-    // ── User components section ──────────────────────────────────
-    if (mains.length === 0) {
-      container.innerHTML += `
-        <div style="padding:20px 16px;text-align:center;color:var(--text-tertiary);font-size:11px;line-height:1.6;">
-          <div style="font-size:22px;margin-bottom:8px;">◻</div>
-          No saved components yet.<br>
-          Select an element and press <kbd style="background:var(--surface-2);padding:1px 5px;border-radius:3px;font-size:10px;">K</kbd>
-          to make it a component.
-        </div>`;
-    } else {
-      const section = document.createElement('div');
-      section.className = 'comp-section';
-      section.innerHTML = `<div style="font-size:10px;font-weight:500;letter-spacing:0.6px;text-transform:uppercase;
-        color:var(--text-tertiary);padding:4px 12px 6px;">Your components</div>`;
-
-      mains.forEach(/** Update card.className, card.dataset.mainId, card.style.cssText from mains. */ main => {
-        const instCount = getInstances(main.id).length;
-        const varCount  = (main.variants || []).length;
-        const card = document.createElement('div');
-        card.className = 'comp-card user-comp-card';
-        card.dataset.mainId = main.id;
-        card.style.cssText = `
-          display:flex;align-items:center;gap:8px;
-          padding:7px 10px;cursor:pointer;border-radius:6px;
-          margin:0 6px 2px;transition:background 80ms;
-        `;
-        card.innerHTML = `
-          <div style="width:36px;height:36px;border-radius:6px;border:1px solid var(--border-md);
-               flex-shrink:0;overflow:hidden;background:${main.fill||'#F3F4F6'};
-               display:flex;align-items:center;justify-content:center;font-size:9px;
-               color:var(--text-tertiary);">
-            ${_buildThumbnailSVG(main)}
-          </div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:12px;font-weight:500;color:var(--text-primary);
-                 white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_esc(main.label)}</div>
-            <div style="font-size:10px;color:var(--text-tertiary);margin-top:1px;">
-              ${instCount} instance${instCount!==1?'s':''}
-              ${varCount ? ` · ${varCount} variant${varCount!==1?'s':''}` : ''}
-            </div>
-          </div>
-          <button class="comp-ctx-btn" data-main-id="${main.id}" title="Options"
-            style="opacity:0;width:20px;height:20px;border:none;background:none;
-                   cursor:pointer;color:var(--text-tertiary);border-radius:4px;
-                   display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-              <circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/>
-            </svg>
-          </button>
-        `;
-        // Hover reveal ctx button
-        card.addEventListener('mouseenter', /** Handle mouseenter for card; run card.querySelector. */ () => card.querySelector('.comp-ctx-btn').style.opacity = '1');
-        card.addEventListener('mouseleave', /** Handle mouseleave for card; run card.querySelector. */ () => card.querySelector('.comp-ctx-btn').style.opacity = '0');
-        // Click card → place instance on canvas
-        card.addEventListener('click', /** Handle click for card; run e.target.closest and _placeInstance. */ e => {
-          if (e.target.closest('.comp-ctx-btn')) return;
-          _placeInstance(main.id);
-        });
-        // Ctx button → component options menu
-        card.querySelector('.comp-ctx-btn').addEventListener('click', /** Handle click for card.querySelector; run e.stopPropagation and _showComponentContextMenu. */ e => {
-          e.stopPropagation();
-          _showComponentContextMenu(e, main.id);
-        });
-        section.appendChild(card);
-      });
-
-      container.appendChild(section);
-    }
+    container.appendChild(ProjectComponents.section(_buildThumbnailSVG));
 
     // ── Preset library section ───────────────────────────────────
     const presets = _buildPresetsSection();
@@ -1110,7 +1051,7 @@ const Components = (/** Initialize the components module in its private scope. *
 
   /** Build instance panel. */
   function _buildInstancePanel(el) {
-    const main       = State.getElement(el.mainId);
+    const main       = getMain(el.mainId);
     const overKeys   = Object.keys(el.overrides || {});
     const slotKeys   = Object.keys(el.slotValues || {});
     const variants   = (main && main.variants) || [];
@@ -1135,10 +1076,10 @@ const Components = (/** Initialize the components module in its private scope. *
     });
 
     // Slot value editors for slots that can be text-overridden
-    const slots = (main && main.slots) || {};
+    const slots = slotsFor(main);
     const slotEditors = Object.keys(slots).map(/** Build the formatted text. */ childId => {
       const slotKey  = slots[childId];
-      const mainChild = ((main && main.children) || []).find(/** Match c.id to child id. */ c => c.id === childId);
+      const mainChild = main&&findChild(main,childId);
       if (!mainChild || !mainChild.text) return ''; // only show text slots for now
       const currentVal = (el.slotValues || {})[slotKey];
       const displayVal = currentVal ? currentVal.text : (mainChild.text || '');
@@ -1146,7 +1087,7 @@ const Components = (/** Initialize the components module in its private scope. *
       return `
         <div style="margin-bottom:6px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
-            <label style="font-size:10px;color:var(--text-tertiary);">${_esc(slotKey)}</label>
+            <label style="font-size:10px;color:var(--text-tertiary);">${_esc(mainChild.label||slotKey)}</label>
             ${isOverridden ? `<button class="slot-reset-btn" data-slot-key="${_esc(slotKey)}"
               style="font-size:9px;padding:1px 5px;border-radius:3px;border:none;
                      background:var(--danger-dim);color:var(--danger-text);cursor:pointer;">reset</button>` : ''}
@@ -1187,7 +1128,7 @@ const Components = (/** Initialize the components module in its private scope. *
         ${slotEditors ? `
           <div style="margin-bottom:10px;">
             <div style="font-size:10px;font-weight:500;letter-spacing:0.5px;text-transform:uppercase;
-                         color:var(--text-tertiary);margin-bottom:5px;">Slot content</div>
+                         color:var(--text-tertiary);margin-bottom:5px;">Customize this copy</div>
             ${slotEditors}
           </div>` : ''}
 
@@ -1308,7 +1249,7 @@ const Components = (/** Initialize the components module in its private scope. *
     const gotoBtn = body.querySelector('#comp-goto-main-btn');
     if (gotoBtn && el.mainId) {
       gotoBtn.addEventListener('click', /** Handle click for gotoBtn; run Canvas.selectElement. */ () => {
-        if (typeof Canvas !== 'undefined') Canvas.selectElement(el.mainId);
+        if (globalThis.ProjectComponents)ProjectComponents.goTo(el.mainId);else if (typeof Canvas !== 'undefined') Canvas.selectElement(el.mainId);
       });
     }
 
@@ -1323,7 +1264,7 @@ const Components = (/** Initialize the components module in its private scope. *
 
     // Instance: slot text inputs
     body.querySelectorAll('.slot-text-input').forEach(/** Apply input.addEventListener to this entry. */ input => {
-      input.addEventListener('input', /** Handle input for input; run setSlotValue and Canvas.renderAll. */ () => {
+      input.addEventListener('change', /** Handle input for input; run setSlotValue and Canvas.renderAll. */ () => {
         setSlotValue(id, input.dataset.slotKey, { text: input.value });
         if (typeof Canvas !== 'undefined') Canvas.renderAll();
       });
@@ -1397,7 +1338,7 @@ const Components = (/** Initialize the components module in its private scope. *
       // Debounce the sidebar re-render
       clearTimeout(_sidebarTimer);
       _sidebarTimer = setTimeout(/** Defer renderComponentsSidebar until this scheduled callback. */ () => {
-        if (State.get('sidebarTab') === 'components') {
+        if (State.get('sidebarTab') === 'components' || document.getElementById('panel-components')?.getClientRects().length) {
           renderComponentsSidebar();
         }
       }, 150);
@@ -1438,6 +1379,7 @@ const Components = (/** Initialize the components module in its private scope. *
     applyVariant,
     renameVariant,
     deleteVariant,
+    getSlots,
     getMainComponents,
     getInstances,
     renderComponentsSidebar,

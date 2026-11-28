@@ -34,6 +34,7 @@ module.exports = [
   'js/panel.js',
   'js/layer-layout.js',
   'js/autolayout.js',
+  'js/project-components.js',
   'js/components.js',
   'js/pages.js',
   'js/lottie-player.js',

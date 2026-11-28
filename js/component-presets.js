@@ -128,5 +128,5 @@ window.ComponentPresets = (() => {
     const save=document.createElement('button');save.textContent='Save table';save.style.cssText='margin:16px;padding:10px 16px;background:#3157d5;color:white;border:0;border-radius:6px';save.onclick=()=>{const current=State.getElement(id);if(!current){dialog.close();return;}const next=build('Table',current.width,rows);retainStyles(next.children,current.children);const responsive=clone(current.responsive||{});for(const bp of ['tablet','mobile']){const variant=build('Table',responsive[bp]?.width||342,rows);retainStyles(variant.children,responsive[bp]?.children);variant.children.forEach((n,i)=>{n.id=next.children[i].id;});responsive[bp]={...responsive[bp],height:variant.height,children:variant.children};}State.updateElement(id,{children:next.children,height:next.height,responsive});Canvas.renderAll();dialog.close();};dialog.appendChild(save);
     const close=document.createElement('button');close.textContent='Cancel';close.onclick=()=>dialog.close();dialog.appendChild(close);dialog.addEventListener('close',()=>dialog.remove());document.body.appendChild(dialog);dialog.showModal();
   }
-  return {section,insert,contactForm,native,tablePanel};
+  return {section,insert,contactForm,native,tablePanel,previewNative};
 })();
