@@ -204,6 +204,9 @@
           <button class="filter-tab active" data-workspace-filter="recent" onclick="setFilter('recent')">Recent</button>
           <button class="filter-tab" data-workspace-filter="mine" onclick="setFilter('mine')">Mine</button>
         </div>
+        <select class="workspace-app-filter" id="workspace-app-filter" aria-label="Filter by app" onchange="renderFiles()">
+          <option value="">All apps</option>
+        </select>
         <div class="view-toggle">
           <button class="view-btn active" title="Grid" aria-label="Grid view" data-file-view="grid" onclick="setView('grid')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg>
@@ -349,6 +352,10 @@
 
 <!-- CONTEXT MENU -->
 <div class="ctx" id="ctx">
+  <button type="button" class="ctx-item" id="workspace-pin-action" onclick="toggleWorkspacePin()" hidden>
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 10v5M5 2h6l-1 4 2 2v2H4V8l2-2z"/></svg>
+    <span>Pin project</span>
+  </button>
   <button class="ctx-item" onclick="ctxOpen()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M4.5 6.5h4M6.5 4.5v4"/></svg>Open</button>
   <button class="ctx-item" onclick="ctxRename()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 10h2l5-5-2-2-5 5v2zM8 3l1.5-1.5 1.5 1.5L9.5 4.5 8 3z"/></svg>Rename</button>
   <button class="ctx-item" onclick="ctxDuplicate()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M4 4V3a1 1 0 00-1-1H3a1 1 0 00-1 1v6a1 1 0 001 1h1"/></svg>Duplicate</button>
@@ -420,6 +427,8 @@ function handleFetchError(e, fallback){
 
 let USER=null, FILES=[], CTX_ID=null, CTX_NAME='';
 let workspaceScope='recent';
+let workspacePins=new Set();
+const WORKSPACE_APPS={design:'Webworks',studio:'Studio',photolab:'Photolab',writer:'Writer',codebridge:'Codebridge',formbuilder:'Forms'};
 let FILES_READY=false;
 let FILES_FAIL=false;
 
@@ -451,6 +460,10 @@ async function init(){
     const r=await fetchTimeout(`${API}/auth/me`,{headers:{Authorization:`Bearer ${TOKEN}`}},8000);
     if(!r.ok){ if(r.status===401||r.status===403){ clearAuth(); redirectError(String(r.status)); } else { redirectError('500'); } return; }
     USER=(await r.json()).user;
+    try {
+      const savedPins=JSON.parse(localStorage.getItem(workspacePinKey()));
+      if(Array.isArray(savedPins)) workspacePins=new Set(savedPins);
+    } catch (_) {}
     const ini=((USER.name||USER.email)||'?')[0].toUpperCase();
     // Show profile photo if available (e.g. from Google login), otherwise show initial
     /** Set avatar. */
@@ -576,6 +589,19 @@ function workspaceFileHref(file){
   return (TOOL_PAGES[kind]||'app.html')+'#file='+encodeURIComponent(file.id);
 }
 
+function workspacePinKey(){
+  return 'more_workspace_pins:'+USER.id;
+}
+
+function workspaceApp(file){
+  return file.kind==='flowmap'?'studio':file.kind||'design';
+}
+
+const workspaceAppFilter=document.getElementById('workspace-app-filter');
+for(const [kind,label] of Object.entries(WORKSPACE_APPS)){
+  workspaceAppFilter.add(new Option(label,kind));
+}
+
 function renderFiles(){
   if(!FILES_READY) return;
   const search=document.getElementById('search-input');
@@ -584,8 +610,13 @@ function renderFiles(){
   const mine=file=>file.owner_id===USER.id;
   const shared=workspaceScope==='shared';
   const scoped=shared?sorted.filter(file=>!mine(file)):workspaceScope==='mine'?sorted.filter(mine):sorted;
-  const matches=scoped.filter(file=>file.name.toLowerCase().includes(query));
   const home=workspaceScope==='recent';
+  const app=home?'':workspaceAppFilter.value;
+  workspaceAppFilter.hidden=home;
+  const matches=scoped.filter(file=>(!app||workspaceApp(file)===app)&&file.name.toLowerCase().includes(query));
+  if(workspaceScope==='all'||workspaceScope==='mine'){
+    matches.sort((a,b)=>Number(workspacePins.has(String(b.id)))-Number(workspacePins.has(String(a.id))));
+  }
   const recent=home&&!query;
   const workspaceFiles=recent?matches.slice(0,4):matches;
   const searchLabel=shared?'Search shared files':workspaceScope==='mine'?'Search my files':'Search all your work';
@@ -612,9 +643,10 @@ function renderFiles(){
   });
   document.querySelector('#view-design .filter-tabs').style.visibility=shared?'hidden':'';
   const empty=document.getElementById('files-empty');
-  empty.querySelector('button').style.display=query||shared?'none':'';
+  empty.querySelector('button').style.display=query||app||shared?'none':'';
   if(!workspaceFiles.length){
-    if(query) showEmpty('No matching files','Try a different file name.');
+    if(app) showEmpty('No matching files','Choose another app or change your search.');
+    else if(query) showEmpty('No matching files','Try a different file name.');
     else if(shared) showEmpty('No shared files','Files shared with you through a team will appear here.');
     else showEmpty();
     return;
@@ -624,17 +656,17 @@ function renderFiles(){
   empty.style.display='none';
   const grid=document.getElementById('files-grid');
   grid.style.display='grid';
-  const kinds={design:'Webworks',studio:'Studio',photolab:'Photolab',writer:'Writer',codebridge:'Codebridge',formbuilder:'Form',flowmap:'Studio'};
   grid.innerHTML=workspaceFiles.map(file=>{
     const name=esc(file.name);
-    const kind=file.kind||'design';
+    const kind=workspaceApp(file);
+    const pinned=workspacePins.has(String(file.id));
     const thumb=file.thumbnail
       ?`<img src="${esc(file.thumbnail)}" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
       :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
     return `<div class="file-card" data-file-id="${esc(file.id)}">
       <a class="workspace-file-link" href="${workspaceFileHref(file)}">
-        <div class="file-thumb" data-kind="${esc(kind)}">${thumb}<span class="workspace-file-kind">${esc(kinds[kind]||'Project')}</span></div>
-        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">Edited ${timeAgo(file.updated_at||file.created_at)}</div></div>
+        <div class="file-thumb" data-kind="${esc(kind)}">${thumb}<span class="workspace-file-kind">${esc(WORKSPACE_APPS[kind]||'Project')}</span></div>
+        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">Edited ${timeAgo(file.updated_at||file.created_at)}${pinned?' · Pinned':''}</div></div>
       </a>
       <button type="button" class="file-menu-btn" aria-label="File actions for ${name}">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
@@ -646,7 +678,11 @@ function renderFiles(){
 function openWorkspaceFileMenu(event){
   const card=event.target.closest('[data-file-id]');
   const file=card&&FILES.find(file=>String(file.id)===card.dataset.fileId);
-  if(file) showCtx(event,file.id,file.name);
+  if(!file) return;
+  const pinAction=document.getElementById('workspace-pin-action');
+  pinAction.querySelector('span').textContent=workspacePins.has(String(file.id))?'Unpin project':'Pin project';
+  showCtx(event,file.id,file.name,true);
+  if(event.detail===0 && event.type==='click') pinAction.focus();
 }
 
 const workspaceGrid=document.getElementById('files-grid');
@@ -1165,18 +1201,38 @@ async function doCreate(name){
 
 // ── CONTEXT MENU ──
 /** Show ctx. */
-function showCtx(e,id,name){
+function showCtx(e,id,name,workspaceFile=false){
   e.preventDefault(); e.stopPropagation();
   CTX_ID=id; CTX_NAME=name;
+  document.getElementById('workspace-pin-action').hidden=!workspaceFile;
   const m=document.getElementById('ctx'); m.classList.add('open');
   const button=e.target.closest('.file-menu-btn');
   const bounds=button&&button.getBoundingClientRect();
   let x=bounds?bounds.left:e.clientX, y=bounds?bounds.bottom:e.clientY;
   if(x+170>window.innerWidth) x=window.innerWidth-180;
-  if(y+160>window.innerHeight) y=window.innerHeight-170;
+  y=Math.max(0,Math.min(y,window.innerHeight-m.offsetHeight-10));
   m.style.left=x+'px'; m.style.top=y+'px';
 }
 document.addEventListener('click',/** Handle click for document; run document.getElementById.classList.remove and document.getElementById. */ ()=>document.getElementById('ctx').classList.remove('open'));
+function toggleWorkspacePin(){
+  const id=String(CTX_ID);
+  const pinned=workspacePins.has(id);
+  const next=new Set(workspacePins);
+  if(pinned) next.delete(id);
+  else next.add(id);
+  try {
+    localStorage.setItem(workspacePinKey(),JSON.stringify([...next]));
+  } catch (_) {
+    toast('Couldn’t save this pin in your browser');
+    return;
+  }
+  workspacePins=next;
+  renderFiles();
+  const card=[...workspaceGrid.children].find(item=>item.dataset.fileId===id);
+  card?.querySelector('.file-menu-btn').focus({preventScroll:true});
+  toast(pinned?'Project unpinned':'Project pinned');
+}
+
 /** Compute ctx open. May navigate the current page. */
 function ctxOpen(){
   if(!CTX_ID) return;

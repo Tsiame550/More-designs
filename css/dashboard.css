@@ -1886,3 +1886,20 @@ body[data-workspace-scope="recent"] #view-design .sec-header {
   outline: 2px solid #5069df;
   outline-offset: 2px;
 }
+
+#view-design .toolbar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workspace-app-filter {
+  margin-left: auto;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+#workspace-pin-action[hidden] {
+  display: none;
+}
