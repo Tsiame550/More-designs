@@ -197,6 +197,38 @@
     focusedCanvasPage='';focusedCanvasBounds=null;$('stage-wrap').style.margin='';
     zoom = Math.max(.1, Math.min(1, ($('canvas-scroll').clientWidth - 92) / page.width, ($('canvas-scroll').clientHeight - 92) / page.height)); renderCanvas();
   }
+  function updateStoryWarnings(changed) {
+    const page = currentPage();
+    const zone = page?.safeZone === 'story' ? StudioFeatures.storySafeZone(page) : null;
+    if (!zone) return;
+    const stage = $('page-stage');
+    const nodes = new Map([...stage.querySelectorAll('.block[data-id]')].map(node => [node.dataset.id, node]));
+    for (const block of changed || page.blocks) {
+      const node = nodes.get(block.id);
+      if (!node) continue;
+      const overlap = !StudioLayers.layerState(page, block).hidden && StudioFeatures.storySafeZoneOverlap(page, block, zone);
+      node.toggleAttribute('data-story-unsafe', overlap);
+    }
+    const count = stage.querySelectorAll('[data-story-unsafe]').length;
+    const warning = stage.querySelector('.studio-story-warning');
+    const message = count === 1 ? '1 layer overlaps a Story interface area' : count ? count + ' layers overlap Story interface areas' : 'Story safe zone';
+    if (warning && warning.textContent !== message) warning.textContent = message;
+  }
+
+  function renderStoryGuide(page) {
+    const zone = page.safeZone === 'story' ? StudioFeatures.storySafeZone(page) : null;
+    if (!zone) return;
+    const guide = document.createElement('div');
+    guide.className = 'studio-story-guide';
+    guide.style.setProperty('--story-top', zone.top + 'px');
+    guide.style.setProperty('--story-bottom', (page.height - zone.bottom) + 'px');
+    guide.style.setProperty('--story-label-scale', String(1 / zoom));
+    guide.innerHTML = '<div class="studio-story-top"></div><div class="studio-story-bottom"></div>' +
+      '<span class="studio-story-warning" role="status"></span>';
+    $('page-stage').appendChild(guide);
+    updateStoryWarnings();
+  }
+
   /** Render canvas. */
   function renderCanvas() {
     workbench?.cancelCanvasCrop();
@@ -214,6 +246,7 @@
 
     $('page-stage').innerHTML = StudioEditor.renderPageInner(page, { doc, selectedIds: selected, selectedId: selected[0] });
     if (binding) binding.bindBlocks();
+    renderStoryGuide(page);
     $('zoom-label').textContent = Math.round(zoom * 100) + '%';
     $('canvas-label').textContent = page.name + ' · ' + Math.round(page.width) + ' × ' + Math.round(page.height);
     const formatName = Object.values(StudioCatalog.FORMATS).find(/** Match format.width to page.width and match format.height to page.height. */ format => format.width === page.width && format.height === page.height);
@@ -231,6 +264,7 @@
       onDuplicateDragCancel: transaction => finishDuplicateMove(transaction,true),
       onDuplicateDragFinish: transaction => finishDuplicateMove(transaction,false),
       onHistoryPush: pushHistory,
+      onGeometryPreview: updateStoryWarnings,
       onDragEnd: gesture => {
         const ids = gesture.mode === 'selection-transform' ? gesture.originals.map(item => item.block.id) : selected;
         if (gesture.mode === 'resize' || gesture.mode === 'selection-transform') {
@@ -741,6 +775,12 @@
   function syncDesignPanels() {
     const page = currentPage();
     if (!page) return;
+    const storyAvailable = !!StudioFeatures.storySafeZone(page);
+    $('studio-story-guide').disabled = !storyAvailable;
+    $('studio-story-guide').checked = storyAvailable && page.safeZone === 'story';
+    $('studio-story-guide-note').textContent = storyAvailable
+      ? 'The shaded areas are estimates for Story controls. Keep important text and buttons clear of them.'
+      : 'Use a 9:16 page to show the guide.';
     if (document.activeElement !== $('resize-width')) $('resize-width').value = Math.round(page.width);
     if (document.activeElement !== $('resize-height')) $('resize-height').value = Math.round(page.height);
     if (document.activeElement !== $('canvas-background')) $('canvas-background').value = /^#[\da-f]{6}$/i.test(page.background) ? page.background : '#ffffff';
@@ -1052,6 +1092,13 @@
   $('resize-presets').innerHTML = Object.entries(StudioCatalog.FORMATS).map(/** Complete Object.entries.map; run esc. */ ([id, format]) => '<button data-resize="' + id + '"><span>' + esc(format.label) + '</span><small>' + format.width + ' × ' + format.height + '</small></button>').join('');
   $('resize-presets').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { const format = StudioCatalog.FORMATS[button.dataset.resize]; resizeCanvas(format.width, format.height); });
   $('canvas-background').onchange = /** Compute $.onchange. */ event => { if (!doc) return; currentPage().background = event.target.value; commit(); };
+  $('studio-story-guide').onchange = event => {
+    const page = currentPage();
+    if (!StudioFeatures.storySafeZone(page)) return;
+    if (event.target.checked) page.safeZone = 'story';
+    else delete page.safeZone;
+    commit();
+  };
   $('btn-resize').onclick = /** Compute $.onclick. Returns the result of resizeCanvas. */ () => resizeCanvas(Number($('resize-width').value), Number($('resize-height').value));
   document.querySelectorAll('[data-shape]').forEach(/** Update button.onclick from document.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => {
     if (!doc) { showNew(); return; }

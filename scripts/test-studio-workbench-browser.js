@@ -42,6 +42,14 @@ if (process.env.STUDIO_LINKED_TYPOGRAPHY_ONLY) {
     }] };
   });
 }
+if (process.env.STUDIO_STORY_GUIDE_ONLY) {
+  const story = initial.pages[0];
+  Object.assign(story, { width: 1080, height: 1920, name: 'Story' });
+  story.blocks = [
+    { id: 'backdrop', type: 'shape', shapeKind: 'rect', x: 0, y: 0, width: 1080, height: 1920, fill: '#eeeeee', zIndex: 1 },
+    { id: 'cta', type: 'shape', shapeKind: 'rect', layerName: 'CTA', text: 'Shop now', x: 320, y: 1300, width: 440, height: 100, fill: '#334488', zIndex: 2 },
+  ];
+}
 if(process.env.STUDIO_TYPING_ONLY){
   for(let i=0;i<120;i++)initial.pages[0].blocks.push({...initial.pages[0].blocks[0],id:'extra-'+i,text:'Supporting copy '+i,y:220+i*45});
   for(let i=1;i<6;i++)initial.pages.push(JSON.parse(JSON.stringify({...initial.pages[0],id:'page-'+i})));
@@ -306,6 +314,42 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       assert.deepEqual(errors, []);
       console.log('Styles panel: usage count, live gradient preview, direct edit, jump to layer and one-step undo passed');
 
+      return;
+    }
+    if (process.env.STUDIO_STORY_GUIDE_ONLY) {
+      const model = () => files.get('project').data;
+      const cta = page.locator('#page-stage [data-id="cta"]');
+      await page.getByRole('button', { name: 'Resize', exact: true }).click();
+      const guideToggle = page.getByRole('checkbox', { name: 'Story safe zone' });
+      await guideToggle.check();
+      await waitSaved();
+      const guide = page.locator('#page-stage .studio-story-guide');
+      await guide.waitFor();
+      assert.equal(await page.locator('#page-stage [data-story-unsafe]').count(), 0, 'a full bleed backdrop stays exempt');
+      const stage = await page.locator('#page-stage').boundingBox();
+      const move = async (distance, expected) => {
+        const box = await cta.boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + distance * stage.width / 1080, { steps: 5 });
+        await guide.getByText(expected, { exact: true }).waitFor();
+        await page.mouse.up();
+        await waitSaved();
+      };
+      await move(290, '1 layer overlaps a Story interface area');
+      assert.equal(await cta.getAttribute('data-story-unsafe'), '');
+      const findings = await page.evaluate(doc => StudioFeatures.productionChecks(doc), model());
+      assert.deepEqual(findings.filter(issue => issue.code === 'story-safe-zone').map(issue => issue.block), ['cta']);
+      await move(-290, 'Story safe zone');
+      assert.equal(await cta.getAttribute('data-story-unsafe'), null);
+      const serverHtml = require('../src/lib/studioExport').buildDocumentHtml(model(), 'Story');
+      const browserHtml = await page.evaluate(doc => StudioExport.buildDocumentHtml(doc, 'Story'), model());
+      for (const html of [serverHtml, browserHtml]) assert.doesNotMatch(html, /studio-story-guide|data-story-unsafe|Story interface area/);
+      await page.reload();
+      await guide.waitFor();
+      assert.deepEqual(errors, []);
+      console.log('Story safe zone: live drag warning and clear, background exemption, export isolation and reopen passed');
       return;
     }
     if(process.env.STUDIO_ALT_DRAG_ONLY){

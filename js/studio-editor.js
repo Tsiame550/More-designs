@@ -678,6 +678,7 @@
       document.removeEventListener('mouseup', onMouseUp);
       removeTransformListeners();
       syncSelectionChrome();
+      config.onGeometryPreview?.();
     }
 
     /** Synchronize selection chrome. */
@@ -816,7 +817,11 @@
       const step = gridStep();
       const snapEnabled = snapOn();
 
-      if (drag.mode === 'selection-transform') { applyTransform(e); return; }
+      if (drag.mode === 'selection-transform') {
+        applyTransform(e);
+        config.onGeometryPreview?.(drag.originals.map(item => item.block));
+        return;
+      }
 
       if (drag.mode === 'marquee') {
         const x1 = Math.min(drag.startX, e.clientX);
@@ -982,6 +987,10 @@
         }
         syncBlockNode(b);
         drag.moved = true;
+      }
+      if (config.onGeometryPreview && drag.moved) {
+        const ids = drag.moveIds || [drag.id, ...(drag.children || []).map(child => child.id)];
+        config.onGeometryPreview(ids.map(getBlock).filter(Boolean));
       }
     }
 

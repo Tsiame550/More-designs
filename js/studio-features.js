@@ -141,13 +141,32 @@
     return '<div class="studio-menu-rows" style="width:100%;font-family:' + escape(block.fontFamily || 'Arial, sans-serif') + ';font-size:' + size + 'px;color:' + escape(block.color || '#20211e') + '">' + rows.map(/** Complete rows.map; run escape. */ row => '<div style="height:' + rowHeight + 'px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;border-bottom:1px solid currentColor;padding:10px 0;box-sizing:border-box"><div style="min-width:0"><strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escape(row[0]) + '</strong><span style="font-size:.68em;opacity:.7;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px">' + escape(row[1]) + '</span></div><strong style="text-align:right;white-space:nowrap">' + escape(row[2]) + '</strong></div>').join('') + '</div>';
   }
   /** Compute production checks. Returns issues. */
+  function storySafeZone(page) {
+    if (!page || !(page.height > 0) || Math.abs(page.width / page.height - 9 / 16) > .005) return null;
+    const scale = page.height / 1920;
+    return { top: 250 * scale, bottom: page.height - 350 * scale };
+  }
+
+  function storySafeZoneOverlap(page, block, zone = storySafeZone(page)) {
+    if (!zone || block.layerHidden || block.opacity === 0 ||
+        ['group', 'adjustment'].includes(block.type)) return false;
+    const box = bounds(block);
+    const bottom = box.y + box.height;
+    if (box.x >= page.width || box.x + box.width <= 0 || bottom <= 0 || box.y >= page.height) return false;
+    const background = ['image', 'shape'].includes(block.type) && !String(block.text || '').trim() &&
+      box.x <= 1 && box.y <= 1 && box.x + box.width >= page.width - 1 && bottom >= page.height - 1;
+    return !background && (box.y < zone.top - .01 || bottom > zone.bottom + .01);
+  }
+
   function productionChecks(doc) {
     const issues = [];
     (doc.pages || []).forEach(/** Apply forEach to this entry. */ (page, index) => {
+      const storyZone = page.safeZone === 'story' ? storySafeZone(page) : null;
       (page.blocks || []).forEach(/** Apply StudioLayers.layerState and slice to this entry. */ block => {
         const state = global.StudioLayers ? StudioLayers.layerState(page, block) : { hidden: block.layerHidden };
         if (state.hidden || block.type === 'group') return;
         const label = block.layerName || (block.text || block.type).slice(0, 35);
+        if (storyZone && storySafeZoneOverlap(page, block, storyZone)) issues.push({ page: page.id, block: block.id, code: 'story-safe-zone', message: 'Page ' + (index + 1) + ': ' + label + ' overlaps a Story interface area.' });
         if (block.x < 0 || block.y < 0 || block.x + block.width > page.width + 1 || block.y + block.height > page.height + 1) issues.push({ page: page.id, block: block.id, code: 'outside', message: 'Page ' + (index + 1) + ': ' + label + ' extends beyond the canvas.' });
         if (block.type === 'image' && block.src && !block.sourceVector && block.sourceWidth && block.sourceHeight) {
           const crop = block.crop || { w: 1, h: 1 };
@@ -162,7 +181,7 @@
     });
     return issues;
   }
-  const api = { clone, bounds, selectedRoots, align, distribute, spacing, adaptPage, coverCrop, menuRows, menuHtml, productionChecks, textTypes, escape };
+  const api = { clone, bounds, selectedRoots, align, distribute, spacing, adaptPage, coverCrop, menuRows, menuHtml, storySafeZone, storySafeZoneOverlap, productionChecks, textTypes, escape };
   global.StudioFeatures = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
