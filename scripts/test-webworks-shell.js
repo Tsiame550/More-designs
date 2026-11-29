@@ -110,6 +110,43 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       return;
     }
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_OPEN_TAB_ONLY) {
+      const pages = await page.evaluate(() => {
+        const canvas = State.getActivePageId();
+        const portfolio = State.addPage('Portfolio');
+        State.switchPage(portfolio.id);
+        State.set('rawPageHtml', '<!doctype html><html><body><h1>Portfolio fixture</h1></body></html>');
+        State._flushActivePage();
+        State.switchPage(canvas);
+        Canvas.renderAll();
+        return { canvas, portfolio: portfolio.id };
+      });
+      const preview = async () => {
+        const opened = page.waitForEvent('popup');
+        await page.locator('#btn-preview-chevron').click();
+        await page.locator('#preview-drop-browser').click();
+        const tab = await opened;
+        await tab.waitForLoadState();
+        return tab;
+      };
+      let tab = await preview();
+      assert.match(await tab.locator('body').innerText(), /Spaces for living well/);
+      assert.doesNotMatch(await tab.locator('body').innerText(), /Portfolio fixture/);
+      await tab.close();
+
+      await page.evaluate(id => { State.switchPage(id); Canvas.renderAll(); }, pages.portfolio);
+      tab = await preview();
+      await tab.getByRole('heading', { name: 'Portfolio fixture' }).waitFor();
+      await tab.close();
+
+      await page.evaluate(() => { const blank = State.addPage('Empty'); State.switchPage(blank.id); Canvas.renderAll(); });
+      tab = await preview();
+      assert.equal(await tab.locator('body').innerText(), '');
+      await tab.close();
+      assert.deepEqual(errors, []);
+      console.log('Browser preview follows the active canvas, live HTML, and blank page');
+      return;
+    }
     if(process.env.WEBWORKS_PRESET_DRAG_ONLY){await require('./test-preset-drag-browser')(page,errors);return;}
     if(process.env.WEBWORKS_PROJECT_COMPONENTS_ONLY){await require('./test-project-components-browser')(page,errors);return;}
     if(process.env.WEBWORKS_DIRECT_COMPONENT_EDITING_ONLY){await require('./test-direct-component-editing-browser')(page,errors);return;}

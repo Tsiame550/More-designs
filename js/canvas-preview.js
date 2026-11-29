@@ -1002,15 +1002,15 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
     // ── HTML Passthrough (same logic as _generateAndSync) ───────────────
     if (typeof State !== 'undefined') {
       if (typeof State._flushActivePage === 'function') State._flushActivePage();
-      var rawHtml = State.get('rawPageHtml');
-      var pageData = (typeof TemplateNav !== 'undefined' && TemplateNav.collectPageData)
-        ? TemplateNav.collectPageData() : [];
-      var canExport = !!rawHtml;
-      if (!canExport && pageData.length) canExport = true;
-      if (canExport) {
+      // Match the embedded preview: HTML from another page or an old bundle
+      // must not override the active canvas.
+      var rawHtml = (typeof SiteTruth !== 'undefined' && SiteTruth.getLiveHtml)
+        ? SiteTruth.getLiveHtml()
+        : State.get('rawPageHtml');
+      if (rawHtml) {
         var exportHtml = (typeof TemplateNav !== 'undefined' && TemplateNav.buildOpenTabHtml)
-          ? TemplateNav.buildOpenTabHtml()
-          : (rawHtml || '');
+          ? TemplateNav.buildOpenTabHtml() || rawHtml
+          : rawHtml;
         var tabInteractions = _buildInteractionJs();
         if (tabInteractions && exportHtml) {
           if (/<body[^>]*>/i.test(exportHtml)) {
@@ -1036,7 +1036,8 @@ const CanvasPreview = (/** Initialize the canvas preview module in its private s
 
     var full = '';
     try { full = CodeGen.generatePage('html'); } catch(e) { return; }
-    if (!full) return;
+    if (!full) full = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Canvas preview</title></head><body></body></html>';
 
     // Inject the proto-link interaction JS (scroll, navigate, etc.)
     // CodeGen.generatePage() outputs the visual HTML/CSS but omits
