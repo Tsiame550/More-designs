@@ -156,14 +156,22 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#btn-create').click();
     await page.locator('#new-design-dialog').waitFor({ state: 'hidden' });
     await page.waitForFunction(/** Complete page.waitForFunction; check membership in document.get element by id.text content. */ () => document.getElementById('canvas-label').textContent.includes('1080 × 1920'));
+    await page.getByRole('button', { name: 'Choose a template' }).click();
+    const preview = page.locator('#studio-template-preview');
     await page.locator('[data-template="menu"]').click();
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    assert.equal(await page.locator('#page-list button').count(), 1);
+    assert.equal(await page.locator('#page-stage .block').count(), 0);
+    await page.locator('[data-template="menu"]').click();
+    await preview.getByRole('button', { name: 'Use template' }).click();
+    assert.ok(await page.locator('#studio-blank-actions').isHidden());
     await page.waitForFunction(/** Complete page.waitForFunction; check membership in document.get element by id.text content. */ () => document.getElementById('canvas-label').textContent.includes('794 × 1123'));
     assert.ok(await page.locator('#page-stage .block').count() > 8, 'menu has editable item and price blocks');
     await page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const designId = new URLSearchParams(page.url().split('#')[1]).get('file');
     assert.equal(files.get(designId).data.designType, 'Blank');
-    assert.equal(files.get(designId).data.pages.length, 2);
-    assert.equal(files.get(designId).data.pages[1].width, 794);
+    assert.equal(files.get(designId).data.pages.length, 1);
+    assert.equal(files.get(designId).data.pages[0].width, 794);
     assert.equal(files.get(designId).data.publicationMode, undefined);
     assert.ok(await page.locator('.studio-properties').isHidden(), 'inspector stays hidden without a selection');
     assert.ok(await page.locator('#selection-toolbar').isHidden());
@@ -226,6 +234,16 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     assert.ok(await page.locator('#download-menu').isHidden());
     console.log('Studio reference UI: light More branding, Home/profile, template filters, contextual text/shape/photo controls, resizing, download menu and undo passed');
     if (process.env.STUDIO_SCREENSHOT) await page.screenshot({ path: process.env.STUDIO_SCREENSHOT });
+    await page.locator('[data-tab="templates"]').click();
+    await page.locator('[data-template="menu"]').click();
+    await preview.getByRole('button', { name: 'Add as new page' }).click();
+    await page.waitForFunction(() => document.getElementById('save-status').textContent === 'Saved');
+    assert.equal(files.get(designId).data.pages.length, 2);
+    assert.ok(files.get(designId).data.pages[0].blocks.length > 8);
+    await page.locator('#btn-add-page').click();
+    await page.locator('#studio-blank-text').click();
+    assert.ok(await page.locator('#studio-blank-actions').isHidden());
+    assert.equal(await page.locator('#page-stage .block.body').count(), 1);
     console.log('Studio marketing workflow: create story, apply menu template, editable prices, general metadata and autosave passed');
 
     // Webworks uses the real editor state and context-menu integration.

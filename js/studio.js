@@ -233,6 +233,7 @@
   function renderCanvas() {
     workbench?.cancelCanvasCrop();
     const page = currentPage();
+    $('studio-blank-actions').hidden = !isBlankPage(page);
     $('empty-canvas').hidden = !!page; $('stage-wrap').hidden = !page;
     if (!page) return;
     if(focusedCanvasPage && focusedCanvasPage!==fileId+':'+page.id){focusedCanvasPage='';focusedCanvasBounds=null;$('stage-wrap').style.margin='';}
@@ -884,6 +885,7 @@
     }
     renderLayers(); syncDesignPanels(); if (workbench) workbench.render();
     renderPageList();
+    if (fitCanvas && activeTab === 'templates') templates();
     renderStylesPanel();
     $('btn-undo').disabled = historyIndex <= 0; $('btn-redo').disabled = historyIndex >= history.length - 1;
     $('btn-export').disabled = !doc || exporting;
@@ -1010,6 +1012,86 @@
     try{publishedTemplates=await StudioTemplateLibrary.list();templateListLoaded=true;$('template-library-status').textContent=publishedTemplates.length?'':'No published templates yet. Start blank, or ask your administrator to publish designs.';templates();}
     catch(error){publishedTemplates=[];templateListLoaded=false;$('template-library-status').textContent=error.message+' You can still start blank.';$('template-library-retry').hidden=false;templates();}
   }
+  function isBlankPage(page) {
+    return !!page && !page.blocks.length && !page.masterId;
+  }
+
+  $('studio-choose-template').onclick = () => {
+    showPanel('templates');
+    document.querySelector('.studio-body').classList.remove('panel-collapsed');
+    syncShellControls();
+    ($('template-list').querySelector('button:not(:disabled)') || $('template-search')).focus();
+  };
+  $('studio-blank-text').onclick = () => {
+    insert('body');
+    $('page-stage').focus({ preventScroll: true });
+  };
+
+  async function previewTemplate(item) {
+    const dialog = $('studio-template-preview');
+    const art = $('studio-template-art'), feedback = $('studio-template-status'), action = $('studio-use-template');
+    const destination = currentPage();
+    const targetDoc = doc;
+    const replaceBlank = isBlankPage(destination);
+    $('studio-template-title').textContent = item.name;
+    art.replaceChildren();
+    feedback.textContent = 'Loading preview…';
+    action.textContent = destination && !replaceBlank ? 'Add as new page' : 'Use template';
+    action.disabled = true;
+    action.onclick = null;
+    dialog.showModal();
+    const previewId = Symbol();
+    dialog.previewId = previewId;
+    try {
+      const record = await StudioTemplateLibrary.get(item.id);
+      if (!dialog.open || dialog.previewId !== previewId) return;
+      const template = StudioTemplateLibrary.instantiate(record);
+      const first = template.pages[0];
+      if (record.preview_url || item.preview_url) {
+        const image = new Image();
+        image.alt = record.name + ' preview';
+        image.src = record.preview_url || item.preview_url;
+        art.append(image);
+      } else {
+        art.innerHTML = previewMarkup(first, template, art.clientWidth, art.clientHeight);
+      }
+      feedback.textContent = template.pages.length > 1 ? template.pages.length + ' editable pages' : '';
+      action.disabled = false;
+      action.onclick = () => {
+        dialog.close();
+        if (doc !== targetDoc) return;
+        if (!doc) {
+          chosenTemplate = item.id;
+          chosenFormat = record.format || 'square';
+          $('new-design-name').value = record.name;
+          showNew();
+          return;
+        }
+        doc.masters = (doc.masters || []).concat(template.masters || []);
+        doc.textStyles = (doc.textStyles || []).concat(template.textStyles || []);
+        for (const { collection } of Object.values(linkedStyleSettings)) {
+          if (template[collection]?.length) doc[collection] = (doc[collection] || []).concat(template[collection]);
+        }
+        const fonts = doc.customFonts || [];
+        doc.customFonts = fonts.concat((template.customFonts || []).filter(font =>
+          !fonts.some(old => (old.family || old.label) === (font.family || font.label))));
+        for (const page of template.pages) page.name = record.name + ' · ' + page.name;
+        const index = doc.pages.indexOf(destination);
+        if (index >= 0 && replaceBlank && isBlankPage(destination)) doc.pages.splice(index, 1, ...template.pages);
+        else doc.pages.push(...template.pages);
+        pageId = first.id;
+        selected = [];
+        if (matchMedia('(max-width:650px)').matches) document.querySelector('.studio-body').classList.add('panel-collapsed');
+        commit();
+        fit();
+        templates();
+        $('page-stage').focus({ preventScroll: true });
+      };
+    } catch (error) {
+      if (dialog.open && dialog.previewId === previewId) feedback.textContent = error.message;
+    }
+  }
+
   /** Compute templates. */
   function templates() {
     const query=$('template-search').value.toLowerCase(),blank={id:'blank',name:'Blank canvas',category:'Blank',description:'Start a design from scratch.'};
@@ -1017,25 +1099,35 @@
     if(!categories.includes(templateCategory))templateCategory='All';
     $('template-filters').innerHTML=categories.map(/** Complete categories.map; run esc. */ category=>'<button data-category="'+esc(category)+'" aria-pressed="'+(templateCategory===category)+'">'+esc(category)+'</button>').join('');
     $('template-filters').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button=>button.onclick=/** Compute button.onclick. */ ()=>{templateCategory=button.dataset.category;templates();});
-    const items=[blank,...publishedTemplates].filter(/** Check template category against All or match template category to t.category and check membership in to lower case. */ t=>(templateCategory==='All'||templateCategory===t.category)&&(t.name+t.category+(t.description||'')).toLowerCase().includes(query));
-    $('template-count').textContent=publishedTemplates.length+' published designs';
-    $('template-list').innerHTML=items.map(/** Complete items.map; run esc. */ t=>'<button class="template-card" '+(openingDesign?'disabled ':'')+'data-template="'+esc(t.id)+'" title="'+esc(t.description||'')+'"><div class="template-art">'+(t.id==='blank'?'<span class="blank-preview">+</span>':t.preview_url?'<img loading="lazy" src="'+esc(t.preview_url)+'" alt="'+esc(t.name)+' preview" style="width:100%;height:100%;object-fit:contain">':'<span class="blank-preview" style="font-size:12px">'+esc(t.name)+'</span>')+'</div><div class="template-copy"><strong>'+esc(t.name)+'</strong><small>'+esc(t.category)+'</small></div></button>').join('')||'<p class="empty-panel">No published designs match this search.</p>';
-    $('template-list').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button=>button.onclick=/** Compute button.onclick. */ async()=>{
-      const id=button.dataset.template;
-      if(id==='blank'){chosenTemplate='blank';chosenFormat='square';showNew();return;}
-      button.disabled=true;
-      try{
-        const record=await StudioTemplateLibrary.get(id);
-        if(!doc){chosenTemplate=id;chosenFormat=record.format||'square';$('new-design-name').value=record.name;showNew();return;}
-        const template=StudioTemplateLibrary.instantiate(record),added=template.pages;
-        doc.masters=(doc.masters||[]).concat(template.masters||[]);doc.textStyles=(doc.textStyles||[]).concat(template.textStyles||[]);
-        for (const { collection } of Object.values(linkedStyleSettings)) {
-          if (template[collection]?.length) doc[collection] = (doc[collection] || []).concat(template[collection]);
-        }
-        doc.customFonts=(doc.customFonts||[]).concat((template.customFonts||[]).filter(/** Exclude some. */ font=>!(doc.customFonts||[]).some(/** Complete some. */ old=>(old.family||old.label)===(font.family||font.label))));
-        added.forEach(/** Update page.name from added. */ page=>{page.name=record.name+' · '+page.name;doc.pages.push(page);});pageId=added[0].id;selected=[];commit();fit();
-        if(matchMedia('(max-width:650px)').matches)document.querySelector('.studio-body').classList.add('panel-collapsed');
-      }catch(error){status(error.message);}finally{if(button.isConnected)button.disabled=false;}
+    const page = currentPage();
+    const score = item => {
+      const format = StudioCatalog.FORMATS[item.format];
+      if (!page || !format) return 0;
+      const difference = Math.abs(Math.log((format.width / format.height) / (page.width / page.height)));
+      return difference < .02 ? 2 : difference < .25 ? 1 : 0;
+    };
+    const matches = t => (templateCategory === 'All' || templateCategory === t.category) &&
+      (t.name + t.category + (t.description || '')).toLowerCase().includes(query);
+    const items = publishedTemplates.filter(matches).sort((a, b) => score(b) - score(a));
+    $('template-count').textContent = publishedTemplates.length + ' published designs';
+    $('template-list').innerHTML = items.map(t =>
+      '<button class="template-card" ' + (openingDesign ? 'disabled ' : '') + 'data-template="' + esc(t.id) +
+      '"><div class="template-art">' + (t.preview_url
+        ? '<img loading="lazy" src="' + esc(t.preview_url) + '" alt="">'
+        : '<span class="blank-preview">' + esc(t.name) + '</span>') +
+      '</div><div class="template-copy"><strong>' + esc(t.name) + '</strong><small>' + esc(t.category) +
+      '</small></div></button>').join('') +
+      (matches(blank) ? '<button class="studio-start-blank" data-template="blank">Blank canvas</button>' : '');
+    if (!$('template-list').children.length) $('template-list').innerHTML = '<p class="empty-panel">No published designs match this search.</p>';
+    $('template-list').querySelectorAll('button').forEach(button => {
+      button.onclick = () => {
+        const id = button.dataset.template;
+        if (id === 'blank') {
+          chosenTemplate = 'blank';
+          chosenFormat = 'square';
+          showNew();
+        } else previewTemplate(items.find(item => String(item.id) === id));
+      };
     });
   }
   $('template-library-retry').onclick=loadPublishedTemplates;

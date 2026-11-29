@@ -1250,7 +1250,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     recoveryId=new URLSearchParams(page.url().split('#')[1]).get('file'); assert.equal(await page.evaluate(/** Complete page.evaluate; select json.parse.name. */ id=>JSON.parse(localStorage.getItem('studio-draft:'+id)).name,recoveryId),'Offline edit');
     await context.setOffline(false); await waitSaved(); assert.equal(files.get(recoveryId).name,'Offline edit');
     console.log('Workbench: offline drafts survive locally and save after reconnect');
-    await page.locator('[data-tab="templates"]').click();await page.locator('#template-list [data-template="product-campaign"]').click();await waitSaved();
+    await page.locator('[data-tab="templates"]').click();await page.locator('#template-list [data-template="product-campaign"]').click();await page.locator("#studio-use-template").click();await waitSaved();
     await page.locator('[data-tab="resize"]').click();const beforeCampaign=files.get(recoveryId).data.pages.length;await page.locator('#studio-create-campaign').click();await waitSaved();
     const campaignPages=files.get(recoveryId).data.pages.slice(beforeCampaign);assert.equal(campaignPages.length,3);assert.ok(campaignPages.some(/** Check p.height against 1920. */ p=>p.height===1920));assert.ok(campaignPages.some(/** Check p.width against 559. */ p=>p.width===559));assert.equal(new Set(campaignPages.map(/** Select p.id. */ p=>p.id)).size,3);assert.ok(campaignPages.every(/** Compute some. */ p=>p.blocks.some(/** Check b.campaign role against hero. */ b=>b.campaignRole==='hero')));
     console.log('Campaign layouts: coordinated post/story/flyer preserve editable artwork and unique IDs');
