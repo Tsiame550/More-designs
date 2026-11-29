@@ -845,12 +845,26 @@
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
+  function lintJson(src) {
+    try {
+      JSON.parse(src);
+      return [];
+    } catch (error) {
+      const offset = Number(/\bposition (\d+)/i.exec(error.message)?.[1]);
+      const before = src.slice(0, Number.isFinite(offset) ? offset : src.length).split('\n');
+      return [{ line: before.length, col: before.at(-1).length + 1, severity: 'error',
+        message: 'Invalid JSON. Check quotes, commas, and matching brackets.', rule: 'json-syntax', source: 'json' }];
+    }
+  }
+
   const CodeLint = {
     js: lintJs,
+    json: lintJson,
     css: lintCss,
     html: lintHtml,
     run: /** Compute run. Returns an array. */ function (language, src, opts) {
       if (language === 'css') return lintCss(src, opts);
+      if (language === 'json') return lintJson(src);
       if (language === 'js' || language === 'javascript') return lintJs(src, opts);
       if (language === 'html') return lintHtml(src, opts);
       return [];

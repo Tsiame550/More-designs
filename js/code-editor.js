@@ -346,7 +346,15 @@
   function tokenize(language, src) {
     if (language === 'css') return tokenizeCss(src);
     if (language === 'js') return tokenizeJs(src);
-    return tokenizeHtml(src);
+    if (language === 'html' || language === 'head') return tokenizeHtml(src);
+    if (language === 'json') return tokenizeJs(src);
+    if (language === 'markdown') return src.split(/(\r?\n)/).map(line => {
+      if (/^\s{0,3}#{1,6}\s/.test(line)) return ['kw', line];
+      if (/^\s{0,3}(?:>|[-*+]\s|\d+\.\s)/.test(line)) return ['cmt', line];
+      if (/^\s*(?:\x60{3}|~{3})/.test(line)) return ['str', line];
+      return ['txt', line];
+    });
+    return [['txt', src]];
   }
 
   /** Turn a token stream into one HTML string per source line. */
@@ -537,6 +545,7 @@
     function commentTokens() {
       if (language === 'js') return { line: '//', open: '/*', close: '*/' };
       if (language === 'css') return { line: '', open: '/*', close: '*/' };
+      if (!['html', 'head', 'markdown'].includes(language)) return null;
       return { line: '', open: '<!--', close: '-->' };
     }
 
@@ -547,6 +556,7 @@
     function toggleComment() {
       const block = selectedLines();
       const tokens = commentTokens();
+      if (!tokens) return;
       const lines = block.text.split('\n');
       let next;
       if (tokens.line) {

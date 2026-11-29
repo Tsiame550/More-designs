@@ -141,6 +141,12 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       await query.press('Enter');
       assert.equal(await page.locator('.ce.is-active .ce-input').evaluate(input =>
         input.value.slice(input.selectionStart, input.selectionEnd)), 'third');
+      await create('file','config.json','{"broken": }');
+      await page.locator('#problems-list').getByText('Invalid JSON', { exact: false }).waitFor();
+      await page.locator('.ce.is-active .ce-input').fill('{"enabled": true}');
+      await page.locator('#problems-list').getByText('Invalid JSON', { exact: false }).waitFor({ state: 'detached' });
+      await create('file','README.md','# Project notes');
+      assert.equal(await page.locator('.ce.is-active .ce-highlight .t-kw').textContent(), '# Project notes');
       await create('folder','assets');
       await create('file','assets/theme.css','h1 { color: rgb(12, 34, 56); }');
       await create('file','assets/about.js','document.querySelector("#status").textContent="JavaScript connected";');

@@ -158,7 +158,7 @@
    * Choose the editor/linter language from a filename; unknown extensions remain text rather than executable
    * project commands.
    */
-  function language(name){return /\.css$/i.test(name)?'css':/\.(?:js|mjs)$/i.test(name)?'js':/\.(?:html?|svg)$/i.test(name)?'html':'text';}
+  function language(name){if (/\.json$/i.test(name)) return 'json'; if (/\.md$/i.test(name)) return 'markdown'; return /\.css$/i.test(name)?'css':/\.(?:js|mjs)$/i.test(name)?'js':/\.(?:html?|svg)$/i.test(name)?'html':'text';}
   /**
    * Interpret the supported project filesystem commands and return output, working directory and change
    * flags. This dispatcher never invokes an OS process, Node runtime or package manager.
