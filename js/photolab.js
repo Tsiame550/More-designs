@@ -12,7 +12,6 @@
   let fileId = null;
   let fileName = 'Untitled photo';
   let doc = null;
-  let saveTimer = null;
   let returnCtx = null;
 
   const el = {
@@ -1708,28 +1707,28 @@
     }
   }
 
-  /** Schedule save. */
-  function scheduleSave() {
-    clearTimeout(saveTimer);
-    el.status.textContent = 'Saving…';
-    saveTimer = setTimeout(save, 900);
-  }
-
-  /** Save the supplied value. Performs a network request. */
-  async function save() {
-    if (!fileId) return;
-    try {
-      const r = await fetch(API + '/files/' + fileId, {
+  const autosave = moreDocumentSave({
+    tool: 'photolab',
+    fileId: () => fileId,
+    status: message => { el.status.textContent = message; },
+    snapshot: () => ({ data: doc, name: fileName }),
+    async request(id, payload) {
+      const response = await fetch(API + '/files/' + encodeURIComponent(id), {
         method: 'PUT',
         headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: doc, name: fileName }),
+        body: JSON.stringify(payload),
       });
-      if (!r.ok) throw new Error();
-      el.status.textContent = 'Saved';
-    } catch (_) {
-      el.status.textContent = 'Save failed';
-    }
-  }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error || 'Save failed');
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    },
+  });
+  const scheduleSave = autosave.schedule;
+  const save = autosave.save;
 
   /** Load id. Performs a network request. */
   async function load(id) {
@@ -1737,9 +1736,10 @@
     if (!r.ok) throw new Error();
     const d = await r.json();
     fileId = id;
-    fileName = d.file.name;
+    const recovered = autosave.restore(d.file.revision);
+    fileName = recovered?.name || d.file.name;
     if (window.moreSpine && moreSpine.rememberProject) moreSpine.rememberProject(fileId, 'photolab');
-    doc = d.file.data;
+    doc = recovered?.data || d.file.data;
     if (!doc || doc.product !== 'photolab') throw new Error();
     if (!doc.filters) doc.filters = defaultFilters();
     doc.filters = Object.assign(defaultFilters(), doc.filters);
@@ -3439,16 +3439,11 @@
   });
 
   if (el.btnReturn) {
-    el.btnReturn.addEventListener('click', /** Handle click for el.btnReturn; run clearTimeout and save. May navigate the current page. */ async function () {
+    el.btnReturn.addEventListener('click', /** Handle click for el.btnReturn; run save. May navigate the current page. */ async function () {
       if (!returnCtx || !returnCtx.returnHref) return;
       if (!doc.src) { el.status.textContent = 'Upload an image first'; return; }
       try {
-        if (saveTimer) clearTimeout(saveTimer);
         await save();
-        if (el.status.textContent === 'Save failed') {
-          el.status.textContent = 'Save the edit before returning';
-          return;
-        }
         const asClip = isVideo() || motionActive();
         el.status.textContent = asClip ? 'Sending the clip back…' : 'Sending the picture back…';
         let posterUrl = '';
@@ -3983,7 +3978,7 @@
     location.href = 'dashboard.html#photolab';
   });
 
-  el.title.addEventListener('change', /** Handle change for el.title; run scheduleSave. */ function () {
+  el.title.addEventListener('input', /** Handle input for el.title; run scheduleSave. */ function () {
     fileName = el.title.value.trim() || 'Untitled photo';
     scheduleSave();
   });

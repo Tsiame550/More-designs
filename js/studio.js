@@ -1186,7 +1186,7 @@
     $('btn-profile').textContent = (user.name || user.email || '?').trim().split(/\s+/).slice(0, 2).map(/** Select word. */ word => word[0]).join('').toUpperCase();
     if (user.avatar_url) { const image = new Image(); image.alt = ''; image.src = user.avatar_url; $('btn-profile').replaceChildren(image); }
   }).catch(/** Ignore this rejected optional operation. */ () => {});
-  window.addEventListener('beforeunload', /** Handle beforeunload for window; run rememberDraft and event.preventDefault. */ event => { rememberDraft(); if (dirty && draftStorageFailed) { event.preventDefault(); event.returnValue = ''; } });
+  window.addEventListener('beforeunload', /** Handle beforeunload for window; run flushActiveText, rememberDraft, and event.preventDefault. */ event => { flushActiveText(); rememberDraft(); if (dirty && draftStorageFailed) { event.preventDefault(); event.returnValue = ''; } });
   /** Save copy. Returns previous. May navigate the current page. */
   async function saveCopy() {
     if (!doc) return;
@@ -1267,7 +1267,6 @@
   });
   syncShellControls();
   window.addEventListener('pagehide',flushActiveText);
-  window.addEventListener('beforeunload',flushActiveText);
   window.addEventListener('online', /** Handle online for window; run save. */ () => { if (dirty && !conflicted) save(); });
   templates(); render(); loadPublishedTemplates();
   const match = location.hash.match(/file=([^&]+)/); if (match) load(decodeURIComponent(match[1]));

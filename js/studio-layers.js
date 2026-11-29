@@ -296,7 +296,7 @@
       b.y = y + (b.y - group.y) * sy;
       b.width *= sx;
       b.height *= sy;
-      if (b.fontSize != null && (sx !== 1 || sy !== 1)) b.fontSize *= Math.min(sx, sy);
+      if (b.fontSize != null && !b.typographyStyleId && !b.textStyleId && (sx !== 1 || sy !== 1)) b.fontSize *= Math.min(sx, sy);
     });
   }
 

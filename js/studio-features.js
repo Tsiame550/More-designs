@@ -110,7 +110,7 @@
   }
 
   /** Compute adapt page. Returns output. */
-  function adaptPage(page, width, height, mode) {
+  function adaptPage(page, width, height, mode, { keepLinkedStyles = false } = {}) {
     if (!(width >= 40 && height >= 40 && width <= 8192 && height <= 8192)) throw new Error('Choose a canvas between 40 and 8192 px.');
     const output = clone(page), sx = width / page.width, sy = height / page.height;
     const uniform = Math.min(sx, sy), xScale = mode === 'reflow' ? sx : uniform, yScale = mode === 'reflow' ? sy : uniform;
@@ -120,7 +120,17 @@
       const background = Math.abs(block.x) < 2 && Math.abs(block.y) < 2 && block.width >= page.width - 2 && block.height >= page.height - 2;
       block.x = block.x * xScale + ox; block.y = block.y * yScale + oy; block.width *= xScale; block.height *= yScale;
       if (background && ['shape','image','divider'].includes(block.type)) { block.x = 0; block.y = 0; block.width = width; block.height = height; }
-      ['fontSize','letterSpacing','strokeWidth','borderRadius','menuRowHeight'].forEach(/** Update block.key from the current entry. */ key => { if (Number.isFinite(block[key])) block[key] *= uniform; });
+      const typography = ['fontSize', 'letterSpacing'];
+      const shape = ['strokeWidth', 'borderRadius'];
+      if (!keepLinkedStyles && uniform !== 1) {
+        delete block.typographyStyleId;
+        delete block.textStyleId;
+        delete block.shapeStyleId;
+      }
+      const scalable = ['menuRowHeight'];
+      if (!block.typographyStyleId && !block.textStyleId) scalable.push(...typography);
+      if (!block.shapeStyleId) scalable.push(...shape);
+      for (const key of scalable) if (Number.isFinite(block[key])) block[key] *= uniform;
     });
     return output;
   }

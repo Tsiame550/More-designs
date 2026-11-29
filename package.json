@@ -61,6 +61,7 @@
     "test:studio-rotation": "node scripts/test-studio-rotation-browser.js",
     "test:photolab-selection": "node scripts/test-photolab-selection.js",
     "test:photolab-embedded": "node scripts/test-photolab-embedded-browser.js",
+    "test:document-autosave": "node scripts/test-document-autosave.js",
     "test:studio-library": "node scripts/test-studio-library.js",
     "test:studio-workflows": "node scripts/test-studio-workflows.js",
     "test:studio-marketing": "STUDIO_MARKETING_ONLY=1 STUDIO_MARKETING=1 node scripts/test-studio-workbench-browser.js",

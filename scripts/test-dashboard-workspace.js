@@ -93,6 +93,17 @@ const server = http.createServer((req, res) => {
       0,
       "oldest file is excluded",
     );
+    await page.route("**/files/project-0", route => route.fulfill({
+      json: { file: { ...files[0], data: { pages: [] } } },
+    }));
+    await page.route("**/files", route => route.request().method() === "POST"
+      ? route.fulfill({ status: 403, json: { error: "File limit reached" } })
+      : route.fallback());
+    await page.locator("#files-grid .file-card").filter({ hasText: "Brand website" })
+      .locator(".file-menu-btn").click();
+    await page.locator("#ctx").getByRole("button", { name: "Duplicate" }).click();
+    await page.locator("#toast").filter({ hasText: "File limit reached" }).waitFor();
+    assert.equal(await page.locator("#files-grid .file-card").count(), 4);
     await page.locator("#workspace-view-more").click();
     assert.equal(
       await page.locator("#files-grid .file-card").count(),
@@ -108,9 +119,9 @@ const server = http.createServer((req, res) => {
       assert(await image.evaluate((node) => node.naturalWidth > 0), "new template artwork loads");
     }
     await page.locator("#workspace-title").scrollIntoViewIfNeeded();
-    await page.getByRole("textbox", { name: "Search all your work" }).fill("Field notes");
+    await page.getByRole("searchbox", { name: "Search all your work" }).fill("Field notes");
     assert.equal(await page.locator("#files-grid .file-card").count(), 1);
-    await page.getByRole("textbox", { name: "Search all your work" }).fill("");
+    await page.getByRole("searchbox", { name: "Search all your work" }).fill("");
     await page.route("**/writer.html*", (route) =>
       route.fulfill({ contentType: "text/html", body: "<h1>Writer project</h1>" }),
     );
@@ -121,6 +132,7 @@ const server = http.createServer((req, res) => {
     await page.locator("[data-workspace-create]").first().click();
     assert(await page.locator("#workspace-create-dialog").isVisible());
     await page.locator("#workspace-create-options [data-create-kind=design]").click();
+    await page.locator("#workspace-create-blank").click();
     assert(await page.locator("#modal-bg").evaluate((el) => el.classList.contains("open")));
     await page.keyboard.press("Escape");
     await page.locator(".workspace-apps summary").click();

@@ -10,7 +10,7 @@
     let exportPreferenceFile=null,exportOutsideTouched=false;
     let checkTimer=null;
     let frame = 0, issues = [], versionsFile = '', kitsLoaded = false, kits = [], cropDialog = null;
-    const imageSizes = new Map(), expandedSections = new Set();
+    const expandedSections = new Set();
     /** Compute remember sections. */
     function rememberSections() { $('props').querySelectorAll('details[data-studio-extension]').forEach(/** Apply node.querySelector and expandedSections.add to this entry. */ node => { const title = node.querySelector('summary').textContent; if (node.open) expandedSections.add(title); else expandedSections.delete(title); }); }
     const creative = global.StudioCreative ? StudioCreative.mount(app, { dialog, uploadAsset }) : null;
@@ -361,14 +361,37 @@
     }
     /** Compute all checks. Returns checks. */
     async function allChecks() {
-      if (!doc()) return [];
+      const design = doc();
+      if (!design) return [];
       await document.fonts.ready;
-      await Promise.all(doc().pages.flatMap(/** Complete doc.pages.flatMap; select page.blocks. */ page => page.blocks).filter(/** Check b.type against image and select b.src and exclude b.source width. */ b => b.type === 'image' && b.src && !b.sourceWidth).map(/** Complete doc.pages.flatMap.filter.map; run moreImageOps.loadImage. */ async b => {
-        try { let size = imageSizes.get(b.src); if (!size) { const image = await moreImageOps.loadImage(b.src); size = [image.naturalWidth, image.naturalHeight]; imageSizes.set(b.src, size); } b.sourceWidth = size[0]; b.sourceHeight = size[1]; } catch (_) { /* Unavailable images are reported separately below. */ }
+      const sources = new Map();
+      const missing = [];
+      await Promise.all(design.pages.flatMap(page => {
+        const byId = new Map(page.blocks.map(block => [block.id, block]));
+        return page.blocks.filter(block => block.type === 'image' && block.src &&
+          !StudioLayers.layerState(page, block, byId).hidden).map(async block => {
+          const src = block.src;
+          if (!sources.has(src)) sources.set(src, moreImageOps.loadImage(src));
+          try {
+            const image = await sources.get(src);
+            if (block.src === src && (!block.sourceWidth || !block.sourceHeight)) {
+              block.sourceWidth = image.naturalWidth;
+              block.sourceHeight = image.naturalHeight;
+            }
+          } catch (_) {
+            if (block.src === src) missing.push({ page: page.id, block: block.id, code: 'missing-image', message: 'An image could not be loaded. Check its source before exporting.' });
+          }
+        });
       }));
-      const checks = F.productionChecks(doc()).concat(measureText(doc(), true));
-      await Promise.all((doc().customFonts || []).map(/** Complete map; run document.fonts.load and Error. */ async font => { try { const faces = await document.fonts.load('16px ' + (font.stack || font.family || font.label)); if (!faces.length) throw new Error('missing'); } catch (_) { checks.push({ page: doc().pages[0].id, block: '', code: 'font', message: (font.label || 'Custom font') + ' could not be loaded; export may use a fallback font.' }); } }));
-      doc().pages.forEach(/** Visit each entry while preparing all checks. */ page => page.blocks.filter(/** Check b.type against image and select b.src and exclude b.source width. */ b => b.type === 'image' && b.src && !b.sourceWidth).forEach(/** Collect this entry in checks. */ b => checks.push({ page: page.id, block: b.id, code: 'missing-image', message: 'An image could not be loaded. Check its source before exporting.' })));
+      const checks = F.productionChecks(design).concat(measureText(design, true), missing);
+      await Promise.all((design.customFonts || []).map(async font => {
+        try {
+          const faces = await document.fonts.load('16px ' + (font.stack || font.family || font.label));
+          if (!faces.length) throw new Error('missing');
+        } catch (_) {
+          checks.push({ page: design.pages[0].id, block: '', code: 'font', message: (font.label || 'Custom font') + ' could not be loaded; export may use a fallback font.' });
+        }
+      }));
       return checks;
     }
     /** Show checks. */

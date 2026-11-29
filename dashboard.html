@@ -1251,12 +1251,18 @@ async function ctxRename(){
 /** Compute ctx duplicate. Performs a network request. */
 async function ctxDuplicate(){
   if(!CTX_ID) return;
+  const name = CTX_NAME;
   try{
     const r=await fetch(`${API}/files/${CTX_ID}`,{headers:{Authorization:`Bearer ${TOKEN}`}});
     const d=await r.json();
-    await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:(d.file?.name||CTX_NAME)+' (copy)',data:d.file?.data,kind:d.file?.kind})});
+    if (!r.ok || !d.file) throw new Error(d.error || 'Could not open the original file');
+    const response=await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:(d.file.name||name)+' (copy)',data:d.file.data,kind:d.file.kind})});
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Failed to duplicate');
+    }
     toast('File duplicated'); await loadFiles();
-  } catch{ toast('Failed to duplicate'); }
+  } catch(error){ toast(error.message || 'Failed to duplicate'); }
 }
 /** Compute ctx delete. Performs a network request. */
 async function ctxDelete(){

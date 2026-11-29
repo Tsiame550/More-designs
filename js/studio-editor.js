@@ -643,7 +643,7 @@
           else if (original.rotation == null) delete block.rotation;
           else block.rotation = original.rotation;
         }
-        if (original.fontSize != null && !rotating) block.fontSize = original.fontSize * scale;
+        if (original.fontSize != null && !rotating && !block.typographyStyleId && !block.textStyleId) block.fontSize = original.fontSize * scale;
         syncBlockNode(block);
         const node = nodeById.get(block.id);
         if (node && original.fontSize != null && !rotating) node.style.fontSize = block.fontSize + 'px';
@@ -955,7 +955,7 @@
             child.y = b.y + (original.y - start.y) * sy;
             child.width = original.width * sx;
             child.height = original.height * sy;
-            if (original.fontSize != null) child.fontSize = original.fontSize * Math.min(sx, sy);
+            if (original.fontSize != null && !child.typographyStyleId && !child.textStyleId) child.fontSize = original.fontSize * Math.min(sx, sy);
             syncBlockNode(child);
           });
         }

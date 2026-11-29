@@ -2,15 +2,13 @@
 (/** Initialize the formbuilder module in its private scope. May navigate the current page. */ function () {
   'use strict';
 
-  const API = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-    ? 'http://localhost:3001' : (document.querySelector('meta[name="more-api"]') || {}).content || 'http://localhost:3001';
+  const API = moreApiBase();
   const TOKEN = localStorage.getItem('more_api_token') || '';
   if (!TOKEN) { location.href = 'login.html'; return; }
 
   let fileId = null;
   let fileName = 'Untitled form';
   let doc = emptyDoc();
-  let saveTimer = null;
   let mode = 'build';
   let selectedId = '';
 
@@ -42,25 +40,18 @@
   }
 
   /** Ensure file. Returns file id. Performs a network request and may navigate the current page. */
-  async function ensureFile() {
-    if (fileId) return fileId;
-    el.status.textContent = 'Creating cloud form…';
+  async function createFile(payload) {
     const r = await fetch(API + '/files', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: fileName || 'Untitled form',
-        kind: 'formbuilder',
-        data: FormBuilderExport.normalizeEnvelope(doc),
-      }),
+      body: JSON.stringify({ ...payload, kind: 'formbuilder' }),
     });
     const d = await r.json().catch(/** Handle a rejected ensure file operation. */ function () { return {}; });
     if (!r.ok) throw new Error(d.error || 'Could not create form file');
     fileId = d.file && d.file.id;
     if (!fileId) throw new Error('No file id');
     location.hash = 'file=' + encodeURIComponent(fileId);
-    el.status.textContent = 'Saved to cloud';
-    return fileId;
+    return d;
   }
 
   /** Paint settings. */
@@ -173,37 +164,35 @@
     return (doc.fields || []).find(/** Match f.id to selected id. */ function (f) { return f.id === selectedId; }) || null;
   }
 
-  /** Schedule save. */
-  function scheduleSave() {
-    clearTimeout(saveTimer);
-    el.status.textContent = 'Saving…';
-    saveTimer = setTimeout(save, 900);
-  }
-
-  /** Save the supplied value. Performs a network request. */
-  async function save() {
-    try {
-      await ensureFile();
-    } catch (err) {
-      el.status.textContent = (err && err.message) || 'Save failed';
-      return;
-    }
-    syncIndex();
-    readSettings();
-    applyBrandFromSpine();
-    doc.title = fileName;
-    try {
-      const r = await fetch(API + '/files/' + fileId, {
+  const autosave = moreDocumentSave({
+    tool: 'formbuilder',
+    fileId: () => fileId,
+    status: message => { el.status.textContent = message; },
+    snapshot() {
+      syncIndex();
+      readSettings();
+      applyBrandFromSpine();
+      doc.title = fileName;
+      return { data: FormBuilderExport.normalizeEnvelope(doc), name: fileName };
+    },
+    create: createFile,
+    async request(id, payload) {
+      const response = await fetch(API + '/files/' + encodeURIComponent(id), {
         method: 'PUT',
         headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: FormBuilderExport.normalizeEnvelope(doc), name: fileName }),
+        body: JSON.stringify(payload),
       });
-      if (!r.ok) throw new Error();
-      el.status.textContent = 'Saved';
-    } catch (_) {
-      el.status.textContent = 'Save failed';
-    }
-  }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error || 'Save failed');
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    },
+  });
+  const scheduleSave = autosave.schedule;
+  const save = autosave.save;
 
   /** Paint list. */
   function paintList() {
@@ -514,9 +503,10 @@
     if (!r.ok) throw new Error('Could not open form');
     const d = await r.json();
     fileId = id;
-    fileName = d.file.name;
+    const recovered = autosave.restore(d.file.revision);
+    fileName = recovered?.name || d.file.name;
     if (window.moreSpine && moreSpine.rememberProject) moreSpine.rememberProject(fileId, 'formbuilder');
-    doc = FormBuilderExport.normalizeEnvelope(d.file.data || emptyDoc(fileName));
+    doc = FormBuilderExport.normalizeEnvelope(recovered?.data || d.file.data || emptyDoc(fileName));
     if (!Array.isArray(doc.fields)) doc.fields = [];
     el.title.value = fileName;
     selectedId = doc.fields[0] ? doc.fields[0].id : '';
@@ -584,9 +574,18 @@
       if (hash.writerFile) applyWriterHandoff(hash);
       if (window.moreLoad) moreLoad.done();
     } else {
-      if (hash.writerFile) applyWriterHandoff(hash);
+      const recovered = autosave.restore();
+      if (recovered) {
+        doc = FormBuilderExport.normalizeEnvelope(recovered.data);
+        fileName = recovered.name;
+        el.title.value = fileName;
+        selectedId = doc.fields[0]?.id || '';
+        el.status.textContent = 'Recovered unsaved form';
+      } else {
+        if (hash.writerFile) applyWriterHandoff(hash);
+        el.status.textContent = 'New form — edits auto-save to the cloud';
+      }
       if (window.moreLoad) moreLoad.done();
-      el.status.textContent = 'New form — edits auto-save to the cloud';
       paint();
     }
   }
@@ -755,16 +754,9 @@
     w.focus();
     setTimeout(/** Defer w.print until this scheduled callback. */ function () { w.print(); }, 300);
   });
-  document.getElementById('btn-publish').addEventListener('click', /** Handle click for document.getElementById; run moreLoad.action and ensureFile. */ async function () {
+  document.getElementById('btn-publish').addEventListener('click', /** Handle click for document.getElementById; run moreLoad.action and save. */ async function () {
     const pubBtn = this;
     if (window.moreLoad) moreLoad.action(pubBtn, true, 'Publishing…');
-    try {
-      await ensureFile();
-    } catch (err) {
-      el.status.textContent = (err && err.message) || 'Save the form first';
-      if (window.moreLoad) moreLoad.action(pubBtn, false);
-      return;
-    }
     readSettings();
     applyBrandFromSpine();
     if (typeof WriterPublish !== 'undefined') {
