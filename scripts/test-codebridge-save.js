@@ -126,6 +126,21 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       hold=false;fail=false;await page.locator('#btn-files').click();await page.locator('#project-file-actions summary').click();
       /** Create kind and name and text. */
       async function create(kind,name,text){await page.locator('#project-path').fill(name);await page.locator('#project-new-'+kind).click();assert.equal(await page.locator('#project-file-status').textContent(),'');if(text!==undefined)await page.locator('.ce.is-active .ce-input').fill(text);}
+      await create('file','check.txt','first\nsecond\nthird');
+      await page.keyboard.press('Control+p');
+      const picker = page.getByRole('dialog', { name: 'Go to file' });
+      const query = picker.getByRole('searchbox');
+      await query.fill('check.txt:2');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('#extra-file-tab').textContent(), 'check.txt');
+      assert.equal(await page.locator('.ce.is-active .ce-input').evaluate(input =>
+        input.value.slice(input.selectionStart, input.selectionEnd)), 'second');
+      await page.locator('#project-quick-file').click();
+      await query.fill(':3');
+      await query.press('Enter');
+      assert.equal(await page.locator('.ce.is-active .ce-input').evaluate(input =>
+        input.value.slice(input.selectionStart, input.selectionEnd)), 'third');
       await create('folder','assets');
       await create('file','assets/theme.css','h1 { color: rgb(12, 34, 56); }');
       await create('file','assets/about.js','document.querySelector("#status").textContent="JavaScript connected";');

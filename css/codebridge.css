@@ -408,3 +408,22 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
 /* Text actions stay discoverable by keyboard without outlined control boxes. */
 .btn:focus-visible,.icon-btn:focus-visible,.device:focus-visible,.menu button:focus-visible,.back:focus-visible,#preview-page:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
 .btn:disabled,.icon-btn:disabled{opacity:.4;cursor:default}
+
+#project-file-picker {
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(520px, 85dvh);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid #c9c4d5;
+  border-radius: 12px;
+  background: #fff;
+  color: #232033;
+}
+#project-file-picker::backdrop { background: #21173380; }
+#project-file-picker form { float: right; }
+#project-file-picker h2 { margin: 0 0 12px; }
+#project-picker-query { width: 100%; padding: 9px; box-sizing: border-box; }
+#project-picker-results { display: grid; gap: 4px; }
+#project-picker-results button { text-align: left; overflow-wrap: anywhere; }
+
+#project-quick-file { border: 0; background: transparent; text-align: left; }

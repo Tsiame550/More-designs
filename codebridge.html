@@ -72,6 +72,7 @@
   <section class="editor-col" id="editor-col">
     <aside id="project-explorer" class="project-explorer" aria-label="Project files" hidden>
       <strong>Project files</strong>
+      <button type="button" id="project-quick-file">Go to file…</button>
       <input type="search" id="project-filter" class="project-path" aria-label="Filter project files" placeholder="Filter files…" spellcheck="false">
       <div id="project-tree" class="project-tree"></div>
       <details id="project-file-actions" class="project-file-actions">
@@ -218,6 +219,13 @@
 </main>
 
 
+<dialog id="project-file-picker" aria-labelledby="project-picker-title">
+  <form method="dialog"><button aria-label="Close file picker">Close</button></form>
+  <h2 id="project-picker-title">Go to file</h2>
+  <input id="project-picker-query" type="search" aria-label="File name or line number" placeholder="File name, file:line, or :line" autocomplete="off" spellcheck="false">
+  <p id="project-picker-status" role="status"></p>
+  <div id="project-picker-results"></div>
+</dialog>
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>
 <script src="/js/more-library.js"></script>

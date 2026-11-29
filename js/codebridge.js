@@ -669,6 +669,70 @@
       });host.appendChild(button);
     });
   });
+  const filePicker = document.getElementById('project-file-picker');
+  const pickerQuery = document.getElementById('project-picker-query');
+  const pickerResults = document.getElementById('project-picker-results');
+
+  function renderFilePicker() {
+    const query = pickerQuery.value.trim();
+    const location = query.match(/:(\d+)$/);
+    const pathQuery = (location ? query.slice(0, location.index) : query).toLowerCase();
+    const line = location ? Number(location[1]) : null;
+    const files = Object.keys(CodebridgeProject.entries(doc));
+    const matches = location && !pathQuery
+      ? [activeLang === 'head' ? '<head>' : selectedPath]
+      : files.filter(path => path.toLowerCase().includes(pathQuery)).sort((a, b) => {
+        const rank = path => {
+          const name = path.toLowerCase();
+          return name === pathQuery ? 0 : name.split('/').at(-1).startsWith(pathQuery) ? 1 : 2;
+        };
+        return rank(a) - rank(b) || a.localeCompare(b);
+      });
+    pickerResults.replaceChildren(...matches.slice(0, 50).map(path => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'project-file';
+      button.textContent = path + (line ? ':' + line : '');
+      button.onclick = () => {
+        if (path !== '<head>' && !Object.hasOwn(CodebridgeProject.entries(doc), path)) {
+          renderFilePicker();
+          return;
+        }
+        const key = path === '<head>' ? 'head' : fileKey(path);
+        filePicker.close();
+        setActive(key);
+        if (line) editors[key].revealLine(line);
+      };
+      return button;
+    }));
+    document.getElementById('project-picker-status').textContent =
+      matches.length ? (matches.length > 50 ? 'Showing the first 50 files' : matches.length + ' matching files') : 'No matching files';
+  }
+
+  function openFilePicker() {
+    if (!doc || filePicker.open) return;
+    pickerQuery.value = '';
+    renderFilePicker();
+    filePicker.showModal();
+    pickerQuery.focus();
+  }
+
+  document.getElementById('project-quick-file').onclick = openFilePicker;
+  pickerQuery.addEventListener('input', renderFilePicker);
+  filePicker.addEventListener('keydown', event => {
+    event.stopPropagation();
+    const buttons = [...pickerResults.querySelectorAll('button')];
+    const index = buttons.indexOf(document.activeElement);
+    if (event.key === 'Enter' && event.target === pickerQuery) {
+      event.preventDefault();
+      buttons[0]?.click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = event.key === 'ArrowDown' ? index + 1 : index < 0 ? buttons.length - 1 : index - 1;
+      (buttons[next] || pickerQuery).focus();
+    }
+  });
+
   document.getElementById('project-search-form').addEventListener('submit',/** Search current in-memory code only when requested, without changing source or saving. */ event=>{
     event.preventDefault();
     const {results,truncated}=CodebridgeProject.search(doc,document.getElementById('project-search-query').value);
@@ -1576,6 +1640,11 @@
 
   document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and openFind. */ function (e) {
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      openFilePicker();
+      return;
+    }
     if (mod && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); openFind(); }
     if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); clearTimeout(saveTimer); save(); }
     if (mod && e.key === 'Enter') { e.preventDefault(); run(); }
