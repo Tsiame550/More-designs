@@ -215,10 +215,11 @@
           run.start < end || run.end <= run.start || run.end > block.text.length) continue;
       const color = typeof run.color === 'string' && /^#[0-9a-f]{6}$/i.test(run.color) ? run.color : null;
       const weight = [400, 700].includes(run.weight) ? run.weight : null;
-      if (!color && !weight) continue;
+      const style = ['normal', 'italic'].includes(run.style) ? run.style : null;
+      if (!color && !weight && !style) continue;
       const previous = runs.at(-1);
-      if (previous?.end === run.start && previous.color === color && previous.weight === weight) previous.end = run.end;
-      else runs.push({ start: run.start, end: run.end, color, weight });
+      if (previous?.end === run.start && previous.color === color && previous.weight === weight && (previous.style || null) === style) previous.end = run.end;
+      else runs.push({ start: run.start, end: run.end, color, weight, ...(style && { style }) });
       end = run.end;
     }
     return runs;
@@ -249,7 +250,7 @@
       const start = Math.max(0, run.start - offset);
       const end = Math.min(text.length, run.end - offset);
       if (start >= end) continue;
-      const css = (run.weight ? 'font-weight:' + run.weight + ';' : '') + (run.color ? 'color:' + run.color : '');
+      const css = (run.weight ? 'font-weight:' + run.weight + ';' : '') + (run.style ? 'font-style:' + run.style + ';' : '') + (run.color ? 'color:' + run.color : '');
       html += escape(text.slice(cursor, start)) + '<span style="' + css + '">' + escape(text.slice(start, end)) + '</span>';
       cursor = end;
     }

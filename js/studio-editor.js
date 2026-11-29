@@ -1297,11 +1297,12 @@
         const start = text.indexOf(value, cursor);
         if (start < 0 || !value.length) continue;
         cursor = start + value.length;
-        let weight = null, color = null;
+        let weight = null, color = null, style = null;
         for (let element = node.parentElement; element && element !== editor; element = element.parentElement) {
           const explicitWeight = element.style.fontWeight;
           if (!weight && explicitWeight) weight = ['normal', '400'].includes(explicitWeight) ? 400 : Number(explicitWeight) >= 600 || explicitWeight === 'bold' ? 700 : null;
           if (!weight && element.matches('b,strong')) weight = 700;
+          if (!style) style = element.style.fontStyle || (element.matches('i,em') ? 'italic' : null);
           const explicitColor = element.style.color || element.getAttribute('color');
           if (!color && explicitColor) {
             const rgb = explicitColor.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
@@ -1309,7 +1310,7 @@
             else if (/^#[0-9a-f]{6}$/i.test(explicitColor)) color = explicitColor.toLowerCase();
           }
         }
-        if (weight || color) runs.push({ start, end: cursor, weight, color });
+        if (weight || color || style) runs.push({ start, end: cursor, weight, color, style });
       }
       return { text, runs: StudioTypography.inlineRuns({ text, inlineText: { source: text, runs } }) };
     }
@@ -1385,12 +1386,28 @@
         overlay.addEventListener('compositionend', queueFit);
         queueFit();
       }
+      const viewport = stageEl.closest('.canvas-scroll');
+      function positionToolbar() {
+        if (!toolbar) return;
+        const rect = savedRange?.getBoundingClientRect();
+        const bounds = viewport?.getBoundingClientRect();
+        toolbar.hidden = !rect || !rect.width || !!(bounds &&
+          (rect.bottom <= bounds.top || rect.top >= bounds.bottom ||
+           rect.right <= bounds.left || rect.left >= bounds.right));
+        if (toolbar.hidden) return;
+        const left = rect.left + (rect.width - toolbar.offsetWidth) / 2;
+        const above = rect.top - toolbar.offsetHeight - 8;
+        const top = above >= (bounds?.top ?? 0) + 8 ? above : rect.bottom + 8;
+        toolbar.style.left = Math.max(8, Math.min(left, window.innerWidth - toolbar.offsetWidth - 8)) + 'px';
+        toolbar.style.top = Math.max(8, Math.min(top, window.innerHeight - toolbar.offsetHeight - 8)) + 'px';
+      }
+
       function rememberSelection() {
-        if (!sel.rangeCount) return;
-        const selected = sel.getRangeAt(0);
-        if (!overlay.contains(selected.commonAncestorContainer)) return;
-        savedRange = selected.collapsed ? null : selected.cloneRange();
-        if (toolbar) for (const control of toolbar.querySelectorAll('button,input')) control.disabled = !savedRange;
+        if (!toolbar || toolbar.contains(document.activeElement)) return;
+        const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+        savedRange = range && !range.collapsed && overlay.contains(range.commonAncestorContainer)
+          ? range.cloneRange() : null;
+        positionToolbar();
       }
 
       function format(command, value) {
@@ -1409,14 +1426,18 @@
         toolbar.className = 'studio-inline-format';
         toolbar.setAttribute('role', 'group');
         toolbar.setAttribute('aria-label', 'Format selected text');
-        toolbar.style.left = b.x + 'px';
-        toolbar.style.top = b.y + 'px';
-        toolbar.innerHTML = '<button type="button" title="Bold selected text" aria-label="Bold selected text" disabled><strong>B</strong></button>' +
-          '<label>Color <input type="color" aria-label="Selected text color" value="#222222" disabled></label>';
-        stageEl.appendChild(toolbar);
-        const bold = toolbar.querySelector('button'), color = toolbar.querySelector('input');
-        bold.addEventListener('mousedown', event => event.preventDefault());
+        toolbar.hidden = true;
+        toolbar.innerHTML = '<button type="button" title="Bold selected text" aria-label="Bold selected text"><strong>B</strong></button>' +
+          '<button type="button" title="Italicize selected text" aria-label="Italicize selected text"><em>I</em></button>' +
+          '<label>Color <input type="color" aria-label="Selected text color" value="#222222"></label>';
+        document.body.appendChild(toolbar);
+        const [bold, italic] = toolbar.querySelectorAll('button');
+        const color = toolbar.querySelector('input');
+        for (const button of [bold, italic]) button.addEventListener('mousedown', event => event.preventDefault());
         bold.addEventListener('click', () => format('bold'));
+        italic.addEventListener('click', () => format('italic'));
+        viewport?.addEventListener('scroll', positionToolbar);
+        window.addEventListener('resize', positionToolbar);
         color.addEventListener('change', () => format('foreColor', color.value));
         document.addEventListener('selectionchange', rememberSelection);
         overlay.addEventListener('drop', event => event.preventDefault());
@@ -1433,6 +1454,8 @@
         stageEl.querySelector('.studio-inline-fit-warning')?.remove();
         const result = rich ? readInlineText(overlay) : { text: overlay.innerText };
         document.removeEventListener('selectionchange', rememberSelection);
+        viewport?.removeEventListener('scroll', positionToolbar);
+        window.removeEventListener('resize', positionToolbar);
         toolbar?.remove();
         overlay.remove(); node.style.visibility = '';
         if (!save) return;
@@ -1445,7 +1468,15 @@
       }
       finishInline=finish;
       overlay.addEventListener('keydown', /** Handle keydown for overlay; run ev.key.toLowerCase and ev.preventDefault. */ function (ev) {
-        if (rich && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'b') { ev.preventDefault(); format('bold'); }
+        if (rich && (ev.ctrlKey || ev.metaKey) && ['b', 'i'].includes(ev.key.toLowerCase())) {
+          ev.preventDefault();
+          rememberSelection();
+          format(ev.key.toLowerCase() === 'b' ? 'bold' : 'italic');
+        }
+        if (ev.key === 'Tab' && !ev.shiftKey && toolbar && !toolbar.hidden) {
+          ev.preventDefault();
+          toolbar.querySelector('button').focus();
+        }
         if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='s'){ev.preventDefault();finish(true);if(config.onSave)config.onSave();}
         if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
         if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); finish(true); }
