@@ -655,6 +655,7 @@
     document.querySelector('.studio-properties').hidden = !hasSelection;
     const state = block ? StudioLayers.layerState(page, block) : null;
     renderSelectionTools(block, state && state.locked);
+    renderCanvasActions(page, block, state);
     if (!block) { $('props').innerHTML = ''; return; }
     const isText = textBlock(block), isShape = ['shape', 'divider'].includes(block.type);
     const copyKind = styleKind(block);
@@ -1126,6 +1127,40 @@
   document.addEventListener('click', /** Handle click for document; run event.target.closest and $. */ event => { if (!event.target.closest('.download-wrap')) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', /** Handle keydown for document; run $ and $.setAttribute. */ event => { if (event.key === 'Escape' && !$('download-menu').hidden) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); $('btn-export').focus(); } });
   $('doc-title').onchange = /** Compute $.onchange. */ () => { if (doc) scheduleSave(); };
+  $('canvas-add-text').onclick = () => insert('body');
+  $('canvas-copy').onclick = () => { copy(); status('Selection copied'); };
+  $('canvas-fit').onclick = fit;
+  $('canvas-font').onchange = event => patch({ fontFamily: event.target.value });
+  $('canvas-font-size').onchange = event => {
+    const size = event.target.valueAsNumber;
+    if (size >= 4 && size <= 600) patch({ fontSize: size });
+    else renderProps();
+  };
+  $('canvas-text-color').onchange = event => patch({ color: event.target.value });
+  $('canvas-text-align').onchange = event => patch({ align: event.target.value });
+
+  function renderCanvasActions(page, block, state) {
+    $('canvas-actions').hidden = !page;
+    $('canvas-copy').disabled = !block;
+    const editableText = textBlock(block) && selected.length === 1 && !state.locked && !state.hidden;
+    $('canvas-text-actions').hidden = !editableText;
+    if (!editableText) return;
+    const text = StudioTypography.resolveTypo({ ...block }, doc);
+    const font = $('canvas-font');
+    const family = text.fontFamily || 'Arial, sans-serif';
+    const choices = StudioTypography.fontList(doc);
+    const options = new Map(choices.filter(choice => choice.stack).map(choice => [choice.stack, choice.label]));
+    if (!options.has(family)) options.set(family, family);
+    if (options.size !== font.options.length ||
+        [...font.options].some(option => options.get(option.value) !== option.text)) {
+      font.replaceChildren(...Array.from(options, ([value, label]) => new Option(label, value)));
+    }
+    font.value = family;
+    $('canvas-font-size').value = text.fontSize || 28;
+    $('canvas-text-color').value = /^#[\da-f]{6}$/i.test(text.color) ? text.color : '#20211e';
+    $('canvas-text-align').value = text.align || 'left';
+  }
+
   const canvasMenu = $('canvas-menu');
   const canvasStage = $('page-stage');
   const canvasViewport = $('canvas-scroll');
