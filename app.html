@@ -2707,10 +2707,13 @@ function handleFetchError(e, fallback){
     plugins:    'panel-plugins',
   };
 
+  var lastPanelTab = 'pages';
+
   /** Set panels open. */
   function setPanelsOpen(open) {
     var panels = document.getElementById('sidebar-panels');
     if (!panels) return;
+    var changed = document.body.classList.contains('sidebar-panels-open') !== open;
     if (open) {
       panels.classList.remove('is-hidden');
       panels.style.display = '';
@@ -2720,18 +2723,25 @@ function handleFetchError(e, fallback){
       panels.style.display = 'none';
       document.body.classList.remove('sidebar-panels-open');
     }
+    if (changed) window.dispatchEvent(new Event('resize'));
   }
 
   /** Compute switch rail tab. */
   function switchRailTab(tabName) {
     document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(/** Apply btn.classList.toggle to this entry. */ function (btn) {
-      btn.classList.toggle('active', btn.dataset.railTab === tabName);
+      var active = btn.dataset.railTab === tabName;
+      btn.classList.toggle('active', active);
+      if (PANEL_MAP[btn.dataset.railTab]) {
+        btn.setAttribute('aria-controls', PANEL_MAP[btn.dataset.railTab]);
+        btn.setAttribute('aria-expanded', String(active));
+      }
     });
     document.querySelectorAll('#sidebar-panels .sidebar-panel').forEach(/** Apply panel.classList.remove to this entry. */ function (panel) {
       panel.classList.remove('active');
     });
     var targetId = PANEL_MAP[tabName];
     if (targetId) {
+      lastPanelTab = tabName;
       var target = document.getElementById(targetId);
       if (target) target.classList.add('active');
       setPanelsOpen(true);
@@ -2741,13 +2751,15 @@ function handleFetchError(e, fallback){
     }
   }
   window.moreSwitchRailTab = switchRailTab;
+  window.moreToggleRailPanel = function () {
+    switchRailTab(document.body.classList.contains('sidebar-panels-open') ? null : lastPanelTab);
+  };
 
   document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
     btn.addEventListener('click', /** Handle click for btn; run openDesignAi and btn.classList.contains. */ function () {
       var tab = btn.dataset.railTab;
       if (btn.classList.contains('active') && PANEL_MAP[tab]) {
-        btn.classList.remove('active');
-        setPanelsOpen(false);
+        switchRailTab(null);
         return;
       }
       switchRailTab(tab);
@@ -2755,8 +2767,7 @@ function handleFetchError(e, fallback){
   });
 
   // Clean UI: start with side panel collapsed (icon rail only)
-  setPanelsOpen(false);
-  document.querySelectorAll('.rail-btn.active').forEach(/** Apply b.classList.remove to this entry. */ function (b) { b.classList.remove('active'); });
+  switchRailTab(null);
 
   // Load user photo (or initials) into rail avatar — match dashboard/profile pages
   (/** Initialize the app.html module in its private scope. Performs a network request. */ function() {

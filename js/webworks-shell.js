@@ -5,6 +5,7 @@
   /** Compute icon. */
   function icon(name) {
     const paths = {
+      navigation: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
       home: '<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3z"/>',
       focus: '<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>',
       settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="white"/><circle cx="15" cy="17" r="3" fill="white"/>',
@@ -144,7 +145,6 @@
         chip.setAttribute('aria-label', name.charAt(0).toUpperCase() + name.slice(1) + ' breakpoint');
         chip.setAttribute('aria-pressed', String(chip.classList.contains('active')));
       });
-      if ($('bp-auto-fit') && window.moreSwitchRailTab) window.moreSwitchRailTab('pages');
       return !!$('bp-auto-fit');
     }
     const bpObserver = new MutationObserver(/** Complete MutationObserver; run attachBreakpoints and bpObserver.disconnect. */ () => { if (attachBreakpoints()) bpObserver.disconnect(); });
@@ -239,10 +239,38 @@
       if (!window.Icons) window.Icons = { refresh: refreshShellIcons };
       refreshShellIcons();
     }
-    if (window.moreSwitchRailTab) window.moreSwitchRailTab('pages');
+    const navigation = make('button', 'ww-icon', icon('navigation'));
+    navigation.id = 'ww-navigation-toggle';
+    navigation.type = 'button';
+    navigation.setAttribute('aria-controls', 'sidebar-panels');
+    navigation.onclick = () => {
+      if (document.body.classList.contains('ww-focus')) {
+        focus.click();
+        if (document.body.classList.contains('sidebar-panels-open')) return;
+      }
+      window.moreToggleRailPanel?.();
+    };
+    bar.prepend(navigation);
+    $('sidebar-rail').addEventListener('click', event => {
+      if (document.body.classList.contains('ww-focus') &&
+          event.target.closest('[data-rail-tab][aria-controls]')) {
+        const tab = event.target.closest('[data-rail-tab]').dataset.railTab;
+        focus.click();
+        window.moreSwitchRailTab?.(tab);
+      }
+    });
+    const syncNavigation = () => {
+      const open = $('sidebar-panels').getClientRects().length > 0;
+      const label = open ? 'Hide navigation panel' : 'Show navigation panel';
+      navigation.setAttribute('aria-expanded', String(open));
+      navigation.setAttribute('aria-label', label);
+      navigation.title = label;
+    };
+    new MutationObserver(syncNavigation).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    syncNavigation();
     document.querySelectorAll('.sidebar-panel-header').forEach(/** Update close.onclick from document.querySelectorAll. */ heading => {
       const close = make('button', 'ww-panel-close', '×'); close.setAttribute('aria-label', 'Close navigation panel');
-      close.onclick = /** Compute close.onclick. */ () => { const active = document.querySelector('.rail-btn.active'); if (active) active.click(); };
+      close.onclick = /** Compute close.onclick. */ () => { const active = document.querySelector('.rail-btn.active'); if (active) { active.click(); active.focus(); } };
       heading.appendChild(close);
     });
     // Prefer Pages, Insert, Assets, then advanced navigation, without duplicating buttons.

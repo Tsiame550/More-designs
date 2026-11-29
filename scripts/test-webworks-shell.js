@@ -81,6 +81,34 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.waitForFunction(/** Complete page.waitForFunction; run document.querySelector. */ ()=>typeof Canvas!=='undefined'&&document.querySelector('#canvas-viewport'));
     assert.equal(await page.locator('[data-rail-tab=ai], #btn-ai-enhance, #ai-assistant-panel').count(), 0, 'retired AI controls are absent');
     assert.equal(await page.evaluate(() => typeof globalThis.AI), 'undefined', 'retired AI module is not loaded');
+    if (process.env.WEBWORKS_CANVAS_FIRST_ONLY) {
+      const navigation = page.locator('#ww-navigation-toggle');
+      const sidebar = page.locator('#sidebar-panels');
+      const viewport = page.locator('#canvas-viewport');
+      const width = () => viewport.evaluate(node => node.clientWidth);
+      assert.equal(await sidebar.isVisible(), false);
+      const fullWidth = await width();
+      await navigation.click();
+      assert.equal(await navigation.getAttribute('aria-expanded'), 'true');
+      assert.ok(await page.locator('#panel-pages').isVisible());
+      assert.ok(await width() < fullWidth);
+      await page.locator('[data-rail-tab="layers"]').click();
+      await page.locator('#panel-layers .ww-panel-close').click();
+      assert.equal(await width(), fullWidth);
+      await navigation.click();
+      assert.ok(await page.locator('#panel-layers').isVisible());
+      await page.locator('#ww-focus').click();
+      assert.equal(await sidebar.isVisible(), false);
+      await page.locator('[data-rail-tab="templates"]').click();
+      assert.ok(await page.locator('#panel-templates').isVisible());
+      await page.locator('#ww-focus').click();
+      await navigation.click();
+      assert.ok(await page.locator('#panel-templates').isVisible());
+      assert.ok(await page.locator('#ww-device-slot [data-bp="mobile"]').isVisible());
+      assert.deepEqual(errors, []);
+      console.log('Webworks Canvas first: wider initial viewport, restored panels, accessible toggle and focus mode passed');
+      return;
+    }
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
     if(process.env.WEBWORKS_PRESET_DRAG_ONLY){await require('./test-preset-drag-browser')(page,errors);return;}
     if(process.env.WEBWORKS_PROJECT_COMPONENTS_ONLY){await require('./test-project-components-browser')(page,errors);return;}
