@@ -156,7 +156,7 @@ async function start() {
 
   const FRONTEND_DIR = process.env.FRONTEND_DIR || path.resolve(__dirname);
 
-  // Admin console — must register BEFORE express.static so meta tags get injected
+  // Admin console — serve the same sign-in shell on both URLs
   /** Compute serve admin. Returns the result of res.status.send. Accesses filesystem data and writes the HTTP response. */
   function serveAdmin(_req, res) {
     const fs = require('fs');
@@ -165,15 +165,6 @@ async function start() {
     try { html = fs.readFileSync(adminPath, 'utf8'); }
     catch { return res.status(500).send('Admin page not found'); }
 
-    const adminEmail  = (process.env.ADMIN_EMAIL  || '').replace(/"/g, '&quot;');
-    const adminSecret = (process.env.ADMIN_SECRET_TOKEN || '').replace(/"/g, '&quot;');
-
-    const injection = [
-      `<meta name="more-admin-email"  content="${adminEmail}">`,
-      `<meta name="more-admin-secret" content="${adminSecret}">`,
-    ].join('\n');
-
-    html = html.replace('</head>', injection + '\n</head>');
     res.setHeader('Content-Type', 'text/html');
     res.setHeader('Cache-Control', 'no-store');
     res.send(html);

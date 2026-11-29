@@ -44,6 +44,7 @@
     "test:billing": "node scripts/test-billing.js",
     "test:schema": "node scripts/test-document-schema.js",
     "test:api-contract": "node scripts/test-api-contract.js",
+    "test:account-security": "node scripts/test-account-security.js",
     "test:auth-boot": "node scripts/test-auth-boot-browser.js",
     "test:landing-browser": "node scripts/test-landing-browser.js",
     "test:marketing": "node scripts/test-marketing-pages.js",

@@ -20,7 +20,7 @@ const db              = require('../lib/db');
 const { detectCountry } = require('../lib/analytics');
 const { sign }        = require('../lib/jwt');
 const { sendMagicLink, sendVerificationEmail, sendShareLinkEmail } = require('../lib/mailer');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, findLiveSession } = require('../middleware/auth');
 const { isAuthDisabled, issueDevSession } = require('../lib/authBypass');
 const { deleteCanvas } = require('../lib/canvas');
 const { adminLoginSecurityChain, getClientIp, resetRateLimits } = require('../middleware/adminSecurity');
@@ -239,15 +239,35 @@ router.post('/resend-verification', magicRateLimit, /** Handle POST /resend-veri
 
 // POST /auth/login
 // Body: { email, password }
-router.post('/login', /** Handle POST /login requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
+async function passwordRateLimit(req, res, next) {
+  try {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const result = await rateLimitStore.consume('password:login:' + ip, 15, 15 * 60 * 1000);
+    if (result.unavailable) return res.status(503).json({ error: 'Sign-in is temporarily unavailable' });
+    if (!result.ok) {
+      res.set('Retry-After', String(result.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many sign-in attempts. Try again later.' });
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+router.post('/login', passwordRateLimit, /** Handle POST /login requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { email, password } = req.body || {};
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password || email.length > 254 || password.length > 1024) {
     return res.status(400).json({ error: 'Email and password required' });
   }
 
   const normalised = email.toLowerCase().trim();
   const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
   if (!user || !user.password_hash) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  const match = await bcrypt.compare(password, user.password_hash);
+  if (!match) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
@@ -260,11 +280,6 @@ router.post('/login', /** Handle POST /login requests. Accesses database state a
 
   if (user.suspended) {
     return res.status(403).json({ error: 'This account has been suspended.', code: 'SUSPENDED' });
-  }
-
-  const match = await bcrypt.compare(password, user.password_hash);
-  if (!match) {
-    return res.status(401).json({ error: 'Invalid email or password' });
   }
 
   const token = await createSession(user.id);
@@ -433,7 +448,7 @@ router.post('/verify', /** Handle POST /verify requests. Accesses database state
   }
 
   // Check session is still active (not revoked via logout)
-  const session = await db.get(`SELECT * FROM sessions WHERE jwt_jti = ?`, [decoded.jti]);
+  const session = await findLiveSession(decoded);
   if (!session) {
     return res.status(401).json({ error: 'Session not found or revoked', code: 'TOKEN_EXPIRED' });
   }
@@ -779,15 +794,15 @@ router.get('/google/callback', /** Handle GET /google/callback requests. Perform
 // POST /auth/admin/login
 // Uses ADMIN_SECRET_TOKEN from .env as the password.
 router.post('/admin/login', ...adminLoginSecurityChain, /** Handle POST /admin/login requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   const ip = getClientIp(req);
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password || email.length > 254 || password.length > 1024) {
     return res.status(400).json({ error: 'Email and password required' });
   }
 
   const adminToken = process.env.ADMIN_SECRET_TOKEN;
-  if (!adminToken || password !== adminToken) {
+  if (!adminToken || !crypto.timingSafeEqual(Buffer.from(hashToken(password), 'hex'), Buffer.from(hashToken(adminToken), 'hex'))) {
     recordLoginFailure(ip, email, req);
     return res.status(401).json({ error: 'Invalid credentials' });
   }
@@ -822,7 +837,7 @@ router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, /** Handle PO
   const { challengeId, code } = req.body || {};
   const ip = getClientIp(req);
 
-  if (!challengeId || !code) {
+  if (typeof challengeId !== 'string' || typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
     return res.status(400).json({ error: 'challengeId and code required' });
   }
 
@@ -833,7 +848,7 @@ router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, /** Handle PO
   }
 
   const user = await db.get(`SELECT * FROM users WHERE id = ?`, [challenge.userId]);
-  if (!user || user.role !== 'owner') {
+  if (!user || user.suspended || !['owner', 'admin'].includes(user.role)) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 

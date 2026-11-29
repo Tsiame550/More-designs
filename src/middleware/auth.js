@@ -13,6 +13,17 @@ const { isAuthDisabled, ensureLocalDevUser } = require('../lib/authBypass');
 
 const PENDING_TOKEN = 'dev-bypass-pending';
 
+async function findLiveSession(decoded) {
+  if (!decoded?.jti || !decoded.sub) return null;
+  const session = await db.get(
+    `SELECT * FROM sessions WHERE jwt_jti = ? AND (expires_at || 'Z')::timestamptz > NOW()`,
+    [decoded.jti]
+  );
+  if (!session || session.user_id !== decoded.sub ||
+      (session.session_kind === 'admin') !== (decoded.aud === 'more-admin')) return null;
+  return session;
+}
+
 /**
  * Verify a bearer token and require a live session plus an unsuspended user. Return the attached
  * user/session metadata or null for an unusable token.
@@ -27,10 +38,7 @@ async function attachFromToken(token) {
     return null;
   }
 
-  const session = await db.get(
-    `SELECT * FROM sessions WHERE jwt_jti = ? AND (expires_at || 'Z')::timestamptz > NOW()`,
-    [decoded.jti]
-  );
+  const session = await findLiveSession(decoded);
   if (!session) return null;
 
   const user = await db.get(`SELECT * FROM users WHERE id = ?`, [decoded.sub]);
@@ -126,4 +134,4 @@ async function optionalAuth(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth, optionalAuth, blockImpersonateWrites };
+module.exports = { requireAuth, optionalAuth, blockImpersonateWrites, findLiveSession };

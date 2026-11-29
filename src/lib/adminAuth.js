@@ -32,7 +32,6 @@ function hashValue(raw) {
 function getClientIp(req) {
   return (
     req.ip ||
-    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
     req.socket?.remoteAddress ||
     'unknown'
   );
@@ -79,7 +78,7 @@ async function notifyFailedLoginAlert(ip, email, count, req) {
 /** Create admin session. Returns token. Accesses database state. */
 async function createAdminSession(userId, req) {
   const { sign } = require('./jwt');
-  const { token, jti, expiresAt } = sign(userId);
+  const { token, jti, expiresAt } = sign(userId, { audience: 'more-admin' });
   const ip = getClientIp(req);
   const ua = (req.headers['user-agent'] || '').slice(0, 500);
   await db.run(
@@ -175,29 +174,23 @@ async function disableTotp(userId) {
 }
 
 /** Compute owner requires2fa. */
-function ownerRequires2fa(user) {
-  if (user.role !== 'owner') return false;
+function adminRequires2fa(user) {
+  if (!['owner', 'admin'].includes(user.role)) return false;
   const mode = (process.env.ADMIN_2FA_MODE || 'totp').toLowerCase();
-  if (mode === 'off') return false;
+  if (mode === 'off' && process.env.NODE_ENV !== 'production') return false;
   return true;
 }
 
 /** Compute needs2fa step. */
-async function needs2faStep(user) {
-  if (!ownerRequires2fa(user)) return false;
-  const mode = (process.env.ADMIN_2FA_MODE || 'totp').toLowerCase();
-  if (mode === 'email') return true;
-  const totp = await getTotpRecord(user.id);
-  if (totp) return true;
-  // Owner without TOTP configured — require email OTP until they set up TOTP
-  return mode === 'totp' || mode === 'auto';
+function needs2faStep(user) {
+  return adminRequires2fa(user);
 }
 
 /** Compute create2fa challenge. Returns an object containing challengeId, method. Accesses database state. */
 async function create2faChallenge(user, req) {
   const challengeId = uuidv4();
   const totp = await getTotpRecord(user.id);
-  const mode = totp ? 'totp' : 'email';
+  const mode = totp && (process.env.ADMIN_2FA_MODE || '').toLowerCase() !== 'email' ? 'totp' : 'email';
 
   let code = null;
   if (mode === 'email') {
@@ -237,17 +230,12 @@ async function create2faChallenge(user, req) {
 
 /** Compute verify2fa challenge. Returns an object containing ok, userId, method, codeHash. Accesses database state. */
 async function verify2faChallenge(challengeId, code, req) {
-  const ch = await db.get(`SELECT * FROM admin_2fa_challenges WHERE id = ?`, [challengeId]);
+  const ch = await db.get(
+    "DELETE FROM admin_2fa_challenges WHERE id = ? AND expires_at_ms >= ? AND (ip IS NULL OR ip = ?) RETURNING *",
+    [challengeId, Date.now(), getClientIp(req)]
+  );
   if (!ch) return { ok: false, error: 'Challenge expired or invalid' };
-  if (Date.now() > Number(ch.expires_at_ms)) {
-    await db.run(`DELETE FROM admin_2fa_challenges WHERE id = ?`, [challengeId]);
-    return { ok: false, error: 'Challenge expired' };
-  }
-  if (ch.ip && ch.ip !== getClientIp(req)) {
-    return { ok: false, error: 'Challenge IP mismatch' };
-  }
 
-  await db.run(`DELETE FROM admin_2fa_challenges WHERE id = ?`, [challengeId]);
   return {
     ok: true,
     userId: ch.user_id,
@@ -366,7 +354,7 @@ module.exports = {
   saveTotpSetup,
   enableTotp,
   disableTotp,
-  ownerRequires2fa,
+  adminRequires2fa,
   needs2faStep,
   create2faChallenge,
   verify2faChallenge,

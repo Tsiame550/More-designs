@@ -25,7 +25,7 @@ const db={
  async get(sql,params=[]){
   reads.push({sql,params});
   if(sql.includes('FROM sessions')) {
-   return ['session-a','session-b'].includes(params[0])?{session_kind:'user'}:null;
+   return ['session-a','session-b'].includes(params[0])?{session_kind:'user',user_id:params[0]==='session-a'?A:B}:null;
   }
   if(sql.includes('FROM users WHERE id'))return users.get(params[0])||null;
   if(sql.includes('FROM flow_automations')) {

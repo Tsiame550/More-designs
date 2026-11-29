@@ -25,9 +25,9 @@ const EXPIRES = /** Read the configured token lifetime, defaulting to 30 days. *
  * @param {string} userId Subject identifying the signed-in user.
  * @returns {Object} Token, revocable session identifier and expiration metadata.
  */
-function sign(userId) {
+function sign(userId, { audience } = {}) {
   const jti = uuidv4();
-  const token = jwt.sign({ sub: userId, jti }, SECRET(), { expiresIn: EXPIRES() });
+  const token = jwt.sign({ sub: userId, jti }, SECRET(), { expiresIn: EXPIRES(), ...(audience && { audience }) });
   // Parse expiry from the signed token so we don't duplicate the logic
   const decoded = jwt.decode(token);
   const expiresAt = new Date(decoded.exp * 1000).toISOString().replace('T', ' ').replace('Z', '');

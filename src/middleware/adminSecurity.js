@@ -7,7 +7,7 @@
  *
  * Layer 1 — IP Allowlist              : Only pre-approved IPs may reach /admin
  * Layer 2 — Rate Limiting             : Max 5 attempts / 15 min per IP
- * Layer 3 — Secret Admin Token Header : X-Admin-Token header (env secret)
+ * Layer 3 — Admin API key authentication
  * Layer 4 — Time-Window Restriction   : Admin access only during allowed hours (UTC)
  * Layer 5 — JWT + Session Validation  : requireAuth (existing)
  * Layer 6 — Role Enforcement          : requireOwner (existing)
@@ -20,7 +20,6 @@
 
 'use strict';
 
-const crypto = require('crypto');
 const { requireAuth } = require('./auth');
 const { requireAdmin } = require('./admin');
 const {
@@ -53,11 +52,7 @@ if (process.env.NODE_ENV === 'production' && !IP_ALLOWLIST) {
   );
 }
 
-/**
- * ADMIN_SECRET_TOKEN — must be sent as X-Admin-Token header.
- * Generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
- */
-const ADMIN_SECRET_TOKEN = process.env.ADMIN_SECRET_TOKEN || null;
+
 
 /**
  * ADMIN_HOURS_UTC — JSON array [startHour, endHour] in UTC (24h).
@@ -285,10 +280,10 @@ function layerLoginRateLimit(req, res, next) {
   })(req, res, next);
 }
 
-// ─── Layer 3: Secret Admin Token or API Key ───────────────────────────────────
+// ─── Layer 3: Admin API key ───────────────────────────────────
 
 /** Compute layer secret token. Returns the result of block. */
-async function layerSecretToken(req, res, next) {
+async function layerApiKey(req, res, next) {
   const ip = getClientIp(req);
 
   const apiKeyRaw = req.headers['x-admin-api-key'] || '';
@@ -323,27 +318,6 @@ async function layerSecretToken(req, res, next) {
     return block(res, ip, 3, 'Invalid X-Admin-Api-Key', req);
   }
 
-  if (!ADMIN_SECRET_TOKEN) {
-    audit('WARN', ip, null, 3, 'ADMIN_SECRET_TOKEN not set — skipping (set it in .env!)', req);
-    return next();
-  }
-
-  const provided = req.headers['x-admin-token'] || '';
-
-  let valid = false;
-  try {
-    const a = Buffer.from(provided.padEnd(64));
-    const b = Buffer.from(ADMIN_SECRET_TOKEN.padEnd(64));
-    if (a.length === b.length) {
-      valid = crypto.timingSafeEqual(a, b) && provided === ADMIN_SECRET_TOKEN;
-    }
-  } catch (_) { valid = false; }
-
-  if (!valid) {
-    return block(res, ip, 3, 'Invalid or missing X-Admin-Token header', req);
-  }
-
-  audit('INFO', ip, null, 3, 'Admin token valid ✓', req);
   next();
 }
 
@@ -396,6 +370,9 @@ async function layerJwt(req, res, next) {
 
   requireAuth(req, res, /** Complete requireAuth; decode the response JSON. Writes the HTTP response. */ async () => {
     res.json = originalJson;
+    if (req.sessionKind !== 'admin') {
+      return res.status(401).json({ error: 'Admin sign-in required' });
+    }
     if (await isAdminSessionIdle(req.jwtJti)) {
       audit('WARN', ip, req.user?.id, 5, 'Admin session idle timeout', req);
       return res.status(401).json({ error: 'Admin session expired due to inactivity' });
@@ -478,7 +455,7 @@ function getAuditLog() {
 const adminSecurityChain = [
   layerAuditEntry,
   layerIpAllowlist,
-  layerSecretToken,
+  layerApiKey,
   layerTimeWindow,
   layerJwt,
   layerAuthenticatedRateLimit,
@@ -505,7 +482,7 @@ module.exports = {
   layerIpAllowlist,
   layerLoginRateLimit,
   layerAuthenticatedRateLimit,
-  layerSecretToken,
+  layerApiKey,
   layerTimeWindow,
   layerJwt,
   layerRoleCheck,

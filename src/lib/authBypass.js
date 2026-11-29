@@ -13,6 +13,7 @@ const DEV_NAME = 'Local Dev';
 
 /** Check whether auth disabled. */
 function isAuthDisabled() {
+  if (process.env.NODE_ENV === 'production') return false;
   const v = String(process.env.more_AUTH_DISABLED || '').trim().toLowerCase();
   return v === '1' || v === 'true' || v === 'yes' || v === 'on';
 }

@@ -1548,19 +1548,12 @@ const API_BASE = (/** Initialize the admin.html module in its private scope. */ 
   return (meta&&meta.content)?meta.content:'http://localhost:3001';
 })();
 
-let _token = localStorage.getItem('more_api_token') || '';
+let _token = sessionStorage.getItem('more_admin_session') || '';
 let _currentUser = null;
 let _adminPermissions = null;
 let _2faChallengeId = null;
 let _idleTimer = null;
-// ── Admin credentials — meta tags from server + sessionStorage after login ──
-/** Read admin secret. */
-function getAdminSecret() {
-  return sessionStorage.getItem('more_admin_secret')
-    || (document.querySelector('meta[name="more-admin-secret"]') || {}).content
-    || '';
-}
-const _adminEmail  = (document.querySelector('meta[name="more-admin-email"]')  || {}).content || '';
+sessionStorage.removeItem('more_admin_secret');
 let _allAnn = [], _allAds = [];
 let _editingAnnId = null, _editingAdId = null, _adType = 'banner';
 let _adCards = [];
@@ -1591,8 +1584,6 @@ function setServerOffline(offline) {
 function adminHeaders() {
   const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
   if (_token) h['Authorization'] = 'Bearer ' + _token;
-  const secret = getAdminSecret();
-  if (secret) h['X-Admin-Token'] = secret;
   return h;
 }
 
@@ -1621,7 +1612,7 @@ async function api(method, path, body){
 /** Handle session expired. Updates browser storage. */
 function handleSessionExpired(){
   _token='';
-  localStorage.removeItem('more_api_token');
+  sessionStorage.removeItem('more_admin_session');
   document.getElementById('shell').classList.remove('ready');
   document.getElementById('auth-screen').style.display='flex';
   document.getElementById('auth-status').textContent='Session expired. Sign in again.';
@@ -1658,13 +1649,16 @@ async function adminLogin(){
       if(r.ok&&d.token){
         _token=d.token;
         _2faChallengeId=null;
-        localStorage.setItem('more_api_token',_token);
-        const pass=document.getElementById('auth-password').value;
-        if(pass) sessionStorage.setItem('more_admin_secret', pass);
+        sessionStorage.setItem('more_admin_session',_token);
+        document.getElementById('auth-password').value='';
         document.getElementById('auth-2fa-step').style.display='none';
         await initAdmin(d.user||{});
       } else {
-        status.textContent=d.error||'Invalid code.';
+        _2faChallengeId=null;
+        document.getElementById('auth-2fa-step').style.display='none';
+        document.getElementById('auth-2fa-code').value='';
+        document.getElementById('auth-submit-btn').textContent='Sign in';
+        status.textContent=(d.error||'Invalid code.')+' Sign in again for a new code.';
       }
     }catch(e){status.textContent='Cannot connect to server.';}
     return;
@@ -1690,8 +1684,8 @@ async function adminLogin(){
     }
     if(r.ok&&d.token){
       _token=d.token;
-      localStorage.setItem('more_api_token',_token);
-      sessionStorage.setItem('more_admin_secret', pass);
+      sessionStorage.setItem('more_admin_session',_token);
+      document.getElementById('auth-password').value='';
       await initAdmin(d.user||{});
     } else {
       status.textContent=d.error||'Invalid credentials.';
@@ -1710,7 +1704,8 @@ async function initAdmin(user){
     const p=await api('GET','/admin/security/permissions');
     _adminPermissions=p.permissions||{};
   }catch(_){
-    _adminPermissions={isOwner:user.role==='owner',role:user.role||'admin'};
+    handleSessionExpired();
+    return;
   }
   applyRoleUi();
   document.getElementById('auth-screen').style.display='none';
@@ -1733,7 +1728,7 @@ function applyRoleUi(){
 /** Sign out. Updates browser storage. */
 async function signOut(){
   try{await api('POST','/auth/logout');}catch(_){}
-  localStorage.removeItem('more_api_token');
+  sessionStorage.removeItem('more_admin_session');
   sessionStorage.removeItem('more_admin_secret');
   _token='';
   _currentUser=null;
@@ -1742,7 +1737,6 @@ async function signOut(){
 
 /** Compute try restore session. Updates browser storage. */
 async function tryRestoreSession(){
-  if(_adminEmail) document.getElementById('auth-email').value=_adminEmail;
   if(!_token){
     document.getElementById('auth-screen').style.display='flex';
     return;
@@ -1756,7 +1750,7 @@ async function tryRestoreSession(){
     }
   }catch(_){
     _token='';
-    localStorage.removeItem('more_api_token');
+    sessionStorage.removeItem('more_admin_session');
     document.getElementById('auth-screen').style.display='flex';
   }
 }
@@ -1777,7 +1771,7 @@ let _roadmapFilter = 'all';
 
 const ADMIN_ROADMAP = [
   { batch: 'Security & access (1–8)', items: [
-    { id: 1, title: 'Wire adminSecurityChain', desc: 'IP allowlist, rate limits, X-Admin-Token, audit logging on /admin/*', status: 'done', page: 'security' },
+    { id: 1, title: 'Wire adminSecurityChain', desc: 'IP allowlist, rate limits, verified admin sessions and audit logging', status: 'done', page: 'security' },
     { id: 2, title: 'Enforce admin login in UI', desc: 'Require POST /auth/admin/login before loading the shell', status: 'done', page: 'security' },
     { id: 3, title: 'Role-based admin permissions', desc: 'Owner vs admin scopes (delete users, impersonate, etc.)', status: 'done', page: 'security' },
     { id: 4, title: 'Two-factor authentication for owners', desc: 'TOTP on admin login', status: 'done', page: 'security' },
