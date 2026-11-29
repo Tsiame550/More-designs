@@ -9,6 +9,13 @@ const root = path.resolve(__dirname, '..');
 const files = new Map(), assets = new Map(), kits = [], versions = new Map();
 const initial = catalog.create('blank'); initial.pages[0].width = 600; initial.pages[0].height = 600;
 initial.pages[0].blocks = ['a','b','c'].map(/** Build a result with id, type, layerName, text, x, y. */ (id, index) => ({ id, type: 'headline', layerName: id.toUpperCase(), text: ['Alpha','Beta','Gamma'][index], x: [40,170,340][index], y: 60, width: 90, height: 42, fontSize: 20, fontWeight: 400, fontFamily: 'Arial, sans-serif', lineHeight: 1.2, color: '#20211e', zIndex: index + 1 }));
+if (process.env.STUDIO_CANVAS_ACTIONS_ONLY) {
+  initial.pages[0].blocks[1].locked = true;
+  initial.pages[0].blocks[2].layerHidden = true;
+  initial.pages.push({ ...initial.pages[0], id: 'other-page', name: 'Other page', blocks: [
+    { ...initial.pages[0].blocks[0], id: 'other-layer' },
+  ] });
+}
 if (process.env.STUDIO_COPY_STYLE_ONLY) {
   const [source, first, second] = initial.pages[0].blocks;
   Object.assign(source, { text: 'R19', fontFamily: 'Georgia, serif', fontSize: 30, fontWeight: 700, color: '#aa2244', letterSpacing: 2 });
@@ -198,6 +205,50 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if (process.env.STUDIO_CANVAS_ACTIONS_ONLY) {
+      const stage = page.locator('#page-stage');
+      const menu = page.getByRole('menu', { name: 'Canvas actions' });
+      const activeIds = () => stage.locator('.block.selected').evaluateAll(nodes => nodes.map(node => node.dataset.id));
+      const blank = () => stage.click({ button: 'right', position: { x: 250, y: 250 } });
+      const layer = stage.locator('[data-id="a"]');
+      await layer.click();
+      await page.keyboard.press('Control+a');
+      assert.deepEqual(await activeIds(), ['a']);
+      assert.equal(await page.evaluate(() => window.getSelection().toString()), '');
+      await page.keyboard.press('Meta+a');
+      assert.deepEqual(await activeIds(), ['a']);
+      await layer.dblclick();
+      const inline = stage.locator('[contenteditable="true"]');
+      await inline.waitFor();
+      await page.keyboard.press('Control+a');
+      assert.equal(await page.evaluate(() => window.getSelection().toString()), 'Alpha');
+      await page.keyboard.press('Escape');
+
+      await layer.click({ button: 'right' });
+      await menu.getByRole('menuitem', { name: 'Copy', exact: true }).click();
+      await blank();
+      await menu.getByRole('menuitem', { name: 'Paste', exact: true }).click();
+      assert.equal(await stage.locator('.block[data-id]').count(), 3);
+      await page.keyboard.press('Shift+F10');
+      await menu.getByRole('menuitem', { name: 'Duplicate' }).waitFor();
+      await page.keyboard.press('End');
+      assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Delete');
+      await page.keyboard.press('Escape');
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await stage.evaluate(node => node === document.activeElement), true);
+
+      await page.locator('#page-list [data-page="other-page"]').click();
+      await blank();
+      await menu.getByRole('menuitem', { name: 'Add shape' }).click();
+      await page.keyboard.press('Control+a');
+      const otherIds = await activeIds();
+      assert.equal(otherIds.length, 2);
+      assert.ok(otherIds.includes('other-layer'));
+      assert.ok(!otherIds.includes('a'));
+      assert.deepEqual(errors, []);
+      console.log('Studio canvas actions: active-page selection, inline text, right-click actions, and keyboard menu passed');
+      return;
+    }
     if (process.env.STUDIO_COPY_STYLE_ONLY) {
       const blocks = () => files.get('project').data.pages[0].blocks;
       const before = copy(blocks());

@@ -1101,6 +1101,7 @@
 
     /** Handle block mouse down. */
     function onBlockMouseDown(e) {
+      if (e.button !== 0) return;
       if (getShapeTool() && config.onCancelShapeTool) config.onCancelShapeTool();
       if (getTool() === 'hand') return;
       if (config.isPageEditLocked && config.isPageEditLocked()) return;
@@ -1198,6 +1199,7 @@
 
     /** Handle stage mouse down. */
     function onStageMouseDown(e) {
+      if (e.button !== 0) return;
       if (getTool() === 'hand') return;
       if (!isStageBackground(e.target)) return;
 

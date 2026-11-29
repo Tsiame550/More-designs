@@ -60,3 +60,37 @@
 /* Fitted photos are selected at the visible image, not the unused space in their frame. */
 .block.selected:has(>.image-selection-bounds){border-color:transparent;box-shadow:none}
 .image-selection-bounds{position:absolute;pointer-events:none;border:1px solid var(--accent);box-shadow:0 0 0 1px var(--accent)}
+
+.studio-canvas-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 174px;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--border-md);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(27 20 43 / 16%);
+}
+.studio-canvas-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.studio-canvas-menu button:enabled:is(:hover, :focus-visible) {
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+.studio-canvas-menu button:disabled {
+  color: var(--text-2);
+  opacity: .65;
+  cursor: default;
+}

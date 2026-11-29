@@ -259,7 +259,7 @@
       multiTransform: true, spacingGuides: true, inlineFormatting: true, historyOnDragEnd: true, stageEl: $('page-stage'), getPage: currentPage, getPages: /** Read pages. Returns an array. */ () => [currentPage()], getDoc: /** Read doc. Returns doc. */ () => doc,
       getSelectedIds: /** Read selected ids. Returns selected. */ () => selected, getSelectedId: /** Read selected id. Returns from selected. */ () => selected[0], getZoom: /** Read zoom. Returns zoom. */ () => zoom, getSnapEnabled: /** Read snap enabled. */ () => !doc.editorSettings || doc.editorSettings.snap !== false, getGridSize: /** Read grid size. */ () => 1,
       isPageEditLocked: /** Check whether page edit locked. */ () => false, getTool: /** Read tool. */ () => 'select',
-      onSelect: /** Handle select. */ (id, opts) => { choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
+      onSelect: /** Handle select. */ (id, opts) => { $('page-stage').focus({ preventScroll: true }); choose(id, opts && opts.additive); binding.syncSelection(); renderProps(); renderLayers(); if (workbench) workbench.render(); },
       onDuplicateDragStart: beginDuplicateMove,
       onDuplicateDragCancel: transaction => finishDuplicateMove(transaction,true),
       onDuplicateDragFinish: transaction => finishDuplicateMove(transaction,false),
@@ -1126,10 +1126,125 @@
   document.addEventListener('click', /** Handle click for document; run event.target.closest and $. */ event => { if (!event.target.closest('.download-wrap')) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', /** Handle keydown for document; run $ and $.setAttribute. */ event => { if (event.key === 'Escape' && !$('download-menu').hidden) { $('download-menu').hidden = true; $('btn-export').setAttribute('aria-expanded', 'false'); $('btn-export').focus(); } });
   $('doc-title').onchange = /** Compute $.onchange. */ () => { if (doc) scheduleSave(); };
+  const canvasMenu = $('canvas-menu');
+  const canvasStage = $('page-stage');
+  const canvasViewport = $('canvas-scroll');
+  const textControl = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+  const canvasEditing = '.creative-mask-editing, .studio-crop-on-canvas';
+
+  function editableCanvasLayers() {
+    const page = currentPage();
+    if (!page) return [];
+    const byId = new Map(page.blocks.map(block => [block.id, block]));
+    return page.blocks.filter(block => {
+      const state = StudioLayers.layerState(page, block, byId);
+      return !state.hidden && !state.locked && !block.fromMaster;
+    });
+  }
+
+  function selectCanvasLayers() {
+    window.getSelection()?.removeAllRanges();
+    const layers = editableCanvasLayers();
+    const ids = new Set(layers.map(block => block.id));
+    choose(layers.filter(block => !ids.has(block.parentId)).map(block => block.id));
+    render();
+    canvasStage.focus({ preventScroll: true });
+  }
+
+  function closeCanvasMenu(restoreFocus = false) {
+    if (canvasMenu.hidden) return;
+    canvasMenu.hidden = true;
+    if (restoreFocus) (currentPage() ? canvasStage : $('btn-start')).focus({ preventScroll: true });
+  }
+
+  function openCanvasMenu(x, y) {
+    const page = currentPage();
+    const chosen = page?.blocks.filter(block => selected.includes(block.id)) || [];
+    const canEdit = chosen.some(block => !StudioLayers.layerState(page, block).locked);
+    const actions = !page ? [{ label: 'Create design', run: showNew }] : chosen.length ? [
+      { label: 'Copy', run: copy },
+      { label: 'Paste', run: paste, disabled: !clipboard },
+      { label: 'Duplicate', run: duplicate },
+      { label: 'Bring to front', run: () => arrange('front'), disabled: !canEdit },
+      { label: 'Send to back', run: () => arrange('back'), disabled: !canEdit },
+      { label: 'Delete', run: remove, disabled: !canEdit },
+    ] : [
+      { label: 'Add text', run: () => insert('body') },
+      { label: 'Add shape', run: () => insert('shape') },
+      { label: 'Paste', run: paste, disabled: !clipboard },
+      { label: 'Select all layers', run: selectCanvasLayers, disabled: !editableCanvasLayers().length },
+      { label: 'Fit to canvas', run: fit },
+    ];
+
+    canvasMenu.replaceChildren(...actions.map(({ label, run, disabled }) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.tabIndex = -1;
+      item.textContent = label;
+      item.disabled = !!disabled;
+      item.onclick = () => { closeCanvasMenu(true); run(); };
+      return item;
+    }));
+    canvasMenu.hidden = false;
+    canvasMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - canvasMenu.offsetWidth - 8)) + 'px';
+    canvasMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - canvasMenu.offsetHeight - 8)) + 'px';
+    canvasMenu.querySelector('button:not(:disabled)').focus({ preventScroll: true });
+  }
+
+  canvasViewport.addEventListener('contextmenu', event => {
+    if (event.target.closest(textControl + ', button') || canvasStage.querySelector(canvasEditing) ||
+        document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    const layer = event.target.closest('.block[data-id]');
+    const hit = currentPage()?.blocks.find(block => block.id === layer?.dataset.id);
+    const keyboard = event.button === 0;
+    if (!keyboard && (hit ? !selected.includes(hit.id) : selected.length)) {
+      choose(hit?.id);
+      render();
+    }
+    const rect = canvasStage.getBoundingClientRect();
+    openCanvasMenu(keyboard ? rect.left + 12 : event.clientX, keyboard ? rect.top + 12 : event.clientY);
+  });
+
+  canvasMenu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      closeCanvasMenu(true);
+      if (event.key === 'Escape') event.preventDefault();
+      return;
+    }
+    const items = [...canvasMenu.querySelectorAll('button:not(:disabled)')];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') items[(index + 1) % items.length].focus();
+    else if (event.key === 'ArrowUp') items[(index + items.length - 1) % items.length].focus();
+    else if (event.key === 'Home') items[0].focus();
+    else if (event.key === 'End') items.at(-1).focus();
+    else return;
+    event.preventDefault();
+  });
+
+  document.addEventListener('pointerdown', event => {
+    if (!canvasMenu.contains(event.target)) closeCanvasMenu();
+  });
+  canvasViewport.addEventListener('scroll', () => closeCanvasMenu(true));
+  window.addEventListener('resize', () => closeCanvasMenu(true));
+
   document.addEventListener('keydown', /** Handle keydown for document; run event.target.closest and document.querySelector. */ event => {
     if (event.defaultPrevented || event.target.closest('[role=menu]') || event.target.closest('dialog') || document.querySelector('dialog[open]')) return;
-    const typing = event.target.closest('input,textarea,select,[contenteditable=true]');
-    if (typing) return;
+    const typing = event.target.closest(textControl);
+    if (typing || canvasStage.querySelector(canvasEditing)) return;
+    if (event.target === canvasStage && ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')) {
+      event.preventDefault();
+      const rect = canvasStage.getBoundingClientRect();
+      openCanvasMenu(rect.left + 12, rect.top + 12);
+      return;
+    }
+    if (currentPage() && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      selectCanvasLayers();
+      return;
+    }
     if(event.shiftKey && !event.ctrlKey && !event.metaKey && event.code==='Digit2'){event.preventDefault();zoomToSelection();return;}
     const bracket=event.code==='BracketRight' || event.key===']' || event.key==='}'?'up':event.code==='BracketLeft' || event.key==='[' || event.key==='{'?'down':null;
     if((event.ctrlKey || event.metaKey) && !event.altKey && bracket){
