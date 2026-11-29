@@ -1981,6 +1981,16 @@ const Panel = (/** Initialize the panel module in its private scope. */ function
 
     if (!el) { _clearProperties(); return; }
 
+    const scrollField = document.getElementById('scroll-position-field');
+    const scrollSelect = document.getElementById('scroll-position-select');
+    scrollField.hidden = !!el._groupChild;
+    scrollSelect.disabled = !!el.locked;
+    scrollSelect.value = el.scrollPosition || 'normal';
+    scrollSelect.onchange = () => {
+      const current = State.getElement(el.id);
+      if (current && !current.locked && !current._groupChild) _updateEl(el.id, { scrollPosition: scrollSelect.value });
+    };
+
     _updateBreakpointEditBanner(State.getElement(el.id) || el);
 
     // Store raw numbers — inputs display resolved values at active breakpoint.

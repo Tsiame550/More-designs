@@ -110,6 +110,39 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       return;
     }
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_SCROLL_POSITION_ONLY) {
+      const bars = await page.evaluate(() => {
+        const fixed = State.addElement({ type: 'rect', x: 0, y: 20, width: 1440, height: 40, fill: '#332244' });
+        const sticky = State.addElement({ type: 'rect', x: 0, y: 200, width: 1440, height: 40, fill: '#996699' });
+        State.addElement({ type: 'rect', x: 0, y: 1900, width: 1440, height: 60 });
+        Canvas.renderAll();
+        Canvas.selectElement(fixed.id);
+        return { fixed: fixed.id, sticky: sticky.id };
+      });
+      const control = page.locator('#scroll-position-select');
+      await control.evaluate(select => { select.closest('details')?.setAttribute('open', ''); });
+      await control.selectOption('fixed');
+      await page.evaluate(id => Canvas.selectElement(id), bars.sticky);
+      await control.selectOption('sticky');
+      const opened = page.waitForEvent('popup');
+      await page.evaluate(() => CanvasPreview.openInTab());
+      const tab = await opened;
+      await tab.setViewportSize({ width: 1200, height: 700 });
+      const tops = () => tab.evaluate(() => Object.fromEntries(
+        [...document.querySelectorAll('[data-more-scroll-position]')].map(el =>
+          [el.dataset.moreScrollPosition, el.getBoundingClientRect().top])
+      ));
+      await tab.waitForFunction(() => typeof window.__svRefit === 'function');
+      const initial = await tops();
+      assert.ok(initial.fixed > 0 && initial.sticky > initial.fixed);
+      await tab.evaluate(() => scrollTo(0, 500));
+      await tab.waitForFunction(() => Math.abs(document.querySelector('[data-more-scroll-position="sticky"]').getBoundingClientRect().top) < 2);
+      assert.ok(Math.abs((await tops()).fixed - initial.fixed) < 2);
+      await tab.close();
+      assert.deepEqual(errors, []);
+      console.log('Webworks scroll positioning: inspector settings, fixed viewport offset and sticky threshold passed');
+      return;
+    }
     if (process.env.WEBWORKS_BOTTOM_DRAG_ONLY) {
       const frameId = await page.evaluate(() => {
         const frame = State.addElement({ type: 'frame', x: 8, y: 850, width: 1432, height: 168 });

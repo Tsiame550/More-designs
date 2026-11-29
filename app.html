@@ -1625,6 +1625,14 @@ function handleFetchError(e, fallback){
         <!-- Layout -->
         <div class="prop-section" id="prop-section-layout">
           <div class="prop-section-label">Layout</div>
+          <div class="prop-field" id="scroll-position-field" hidden>
+            <label class="prop-label" for="scroll-position-select">Scroll behavior</label>
+            <select class="prop-select" id="scroll-position-select">
+              <option value="normal">Scroll with page</option>
+              <option value="sticky">Sticky at top</option>
+              <option value="fixed">Fixed to viewport</option>
+            </select>
+          </div>
           <div class="prop-grid-2">
             <div class="prop-field">
               <label class="prop-label">W</label>

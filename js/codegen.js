@@ -1750,8 +1750,14 @@ ${linkJS}` : base;
       'hostStyle.marginLeft="0";hostStyle.marginRight="0";' +
       'hostStyle.marginTop="0";}' +
       'artStyle.marginRight=(aw*(s-1))+"px";artStyle.marginBottom=(ah*(s-1))+"px";}' +
-      'fit();window.__svRefit=fit;window.addEventListener("resize",fit);' +
-      'if(window.visualViewport){window.visualViewport.addEventListener("resize",fit);window.visualViewport.addEventListener("scroll",fit);}' +
+      'var pinned=Array.from(art.querySelectorAll("[data-more-scroll-position]"));' +
+      'function pin(){if(!pinned.length)return;var rect=art.getBoundingClientRect(),scale=rect.width/(art.offsetWidth||W);' +
+      'if(!scale)return;for(var i=0;i<pinned.length;i++){var el=pinned[i],y=-rect.top/scale;' +
+      'if(el.dataset.moreScrollPosition==="sticky")y=Math.max(0,Math.min(y-el.offsetTop,art.offsetHeight-el.offsetTop-el.offsetHeight));' +
+      'MoreExportStyles.forElement(el).translate="0 "+y+"px";}}' +
+      'if(pinned.length){window.addEventListener("scroll",pin,{passive:true});window.addEventListener("resize",pin);}' +
+      'function refresh(){fit();pin();}refresh();window.__svRefit=refresh;window.addEventListener("resize",refresh);' +
+      'if(window.visualViewport){window.visualViewport.addEventListener("resize",refresh);window.visualViewport.addEventListener("scroll",refresh);}' +
       '})();';
   }
 
@@ -1889,7 +1895,9 @@ ${linkJS}` : base;
           const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
           const formAttr = el.type === 'form-container' && typeof Forms !== 'undefined' ? Forms.formAttributes(el) : '';
           const content = _htmlInner(el, name, {...opts,_deviceCopy:true});
-          return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
+          const pinned = ['sticky', 'fixed'].includes(el.scrollPosition);
+          const scrollAttr = pinned ? ` data-more-scroll-position="${el.scrollPosition}"` : '';
+          return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr}${scrollAttr} style="z-index:${idx + 1 + (pinned ? ids.length : 0)};">${_bodyOf(el, content)}</${tag}>`;
         });
 
         const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand');
