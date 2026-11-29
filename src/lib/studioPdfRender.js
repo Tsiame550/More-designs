@@ -9,6 +9,7 @@ const { imposedSheetSize } = require('./studioExport');
 const { launchStudioBrowser } = require('./studioBrowser');
 const {expandExportPages}=require('./studioExportBounds');
 
+const { a5Trim } = require('../../js/studio-features');
 const { applyPdfxIntent } = require('./studioPdfx');
 
 /** Render pdf raw. Returns pdf. */
@@ -21,7 +22,7 @@ async function renderPdfRaw(html, doc, opts) {
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: 'networkidle' });
-    const bleed = opts.marks ? (opts.bleed || 9) : 0;
+    const bleed = opts.marks ? (opts.bleed ?? 9) : 0;
     let size = opts.impose
       ? imposedSheetSize(doc, opts.impose, bleed)
       : (/** Initialize the local renderPdfRaw subtask immediately. */ function () {
@@ -43,13 +44,28 @@ async function renderPdfRaw(html, doc, opts) {
       height: size.height + 'px',
       margin: { top: 0, right: 0, bottom: 0, left: 0 },
     });
-    if (opts.marks && !opts.impose) {
+    if (!opts.outside && !opts.impose && (opts.marks || doc.pages.some(a5Trim))) {
       const { PDFDocument } = require('pdf-lib');
       const output = await PDFDocument.load(pdf);
-      output.getPages().forEach(/** Apply sheet.setBleedBox and sheet.getWidth to this entry. */ (sheet, index) => {
-        const design = doc.pages[index] || doc.pages[0], inset = bleed * .75;
-        sheet.setBleedBox(0, 0, sheet.getWidth(), sheet.getHeight());
-        sheet.setTrimBox(inset, inset, design.width * .75, design.height * .75);
+      if (output.getPageCount() !== doc.pages.length) throw new Error('PDF output page count did not match the design.');
+      output.getPages().forEach((sheet, index) => {
+        const design = doc.pages[index], inset = bleed * .75;
+        const a5 = a5Trim(design);
+        const width = a5 ? a5.width * 72 / 25.4 : design.width * .75;
+        const height = a5 ? a5.height * 72 / 25.4 : design.height * .75;
+        if (a5) {
+          const sheetWidth = width + 2 * inset, sheetHeight = height + 2 * inset;
+          // Keep bleed in physical units while mapping the rounded canvas to exact trim.
+          const sx = width / (design.width * .75), sy = height / (design.height * .75);
+          sheet.scaleContent(sx, sy);
+          sheet.translateContent(inset * (1 - sx), sheetHeight - sheet.getHeight() * sy - inset * (1 - sy));
+          sheet.setMediaBox(0, 0, sheetWidth, sheetHeight);
+          sheet.setCropBox(0, 0, sheetWidth, sheetHeight);
+        }
+        if (a5 || opts.marks) {
+          sheet.setBleedBox(0, 0, sheet.getWidth(), sheet.getHeight());
+          sheet.setTrimBox(inset, inset, width, height);
+        }
       });
       return Buffer.from(await output.save());
     }

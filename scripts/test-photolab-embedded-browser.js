@@ -244,6 +244,13 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     await page.locator('#studio-blank-text').click();
     assert.ok(await page.locator('#studio-blank-actions').isHidden());
     assert.equal(await page.locator('#page-stage .block.body').count(), 1);
+    await page.locator('[data-tab="resize"]').click();
+    await page.locator('[data-resize="flyer"]').click();
+    await page.locator('#studio-print-guides').check();
+    assert.ok(await page.locator('#page-stage .studio-print-guides').isVisible());
+    assert.match(await page.locator('#studio-print-size').textContent(), /148 × 210 mm/);
+    await page.locator('[data-resize="square"]').click();
+    assert.equal(await page.locator('#page-stage .studio-print-guides').count(), 0);
     console.log('Studio marketing workflow: create story, apply menu template, editable prices, general metadata and autosave passed');
 
     // Webworks uses the real editor state and context-menu integration.

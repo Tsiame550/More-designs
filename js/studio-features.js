@@ -168,6 +168,47 @@
     return !background && (box.y < zone.top - .01 || bottom > zone.bottom + .01);
   }
 
+  const pxPerMm = 96 / 25.4;
+  function a5Trim(page) {
+    const near = (px, mm) => Math.abs(px - mm * pxPerMm) < 1;
+    if (near(page.width, 148) && near(page.height, 210)) return { width: 148, height: 210 };
+    if (near(page.width, 210) && near(page.height, 148)) return { width: 210, height: 148 };
+    return null;
+  }
+
+  function printChecks(doc, bleed) {
+    return doc.pages.flatMap(page => {
+      if (!a5Trim(page)) return [];
+      const safe = 5 * pxPerMm;
+      const byId = new Map(page.blocks.map(block => [block.id, block]));
+      return page.blocks.flatMap(block => {
+        if (block.opacity === 0 || global.StudioLayers?.layerState(page, block, byId).hidden || block.layerHidden) return [];
+        const box = bounds(block), right = box.x + box.width, bottom = box.y + box.height;
+        const label = block.layerName || block.text?.slice(0, 35) || block.type;
+        const issue = (code, message) => [{ page: page.id, block: block.id, code, message: (page.name || 'Page') + ' · ' + label + ': ' + message }];
+        if (block.text?.trim() && (box.x < safe || box.y < safe || right > page.width - safe || bottom > page.height - safe)) {
+          return issue('print-safe-area', 'Keep important text at least 5 mm inside the trim.');
+        }
+        if (block.type === 'image' && block.src && !block.sourceVector && block.sourceWidth && block.sourceHeight) {
+          const crop = block.crop || { w: 1, h: 1 };
+          const ppi = Math.min(block.sourceWidth * crop.w / block.width, block.sourceHeight * crop.h / block.height) * 96;
+          if (ppi >= 150 && ppi < 300) return issue('print-resolution', 'About ' + Math.round(ppi) + ' ppi. Aim for 300 ppi for sharp print.');
+        }
+        if (bleed > 0 && ['shape', 'image', 'divider'].includes(block.type)) {
+          // Plain full-page backgrounds are extended by the print renderer.
+          const autoBleed = Math.abs(block.x) < 2 && Math.abs(block.y) < 2 &&
+            block.width >= page.width - 2 && block.height >= page.height - 2;
+          const overlaps = right > 0 && bottom > 0 && box.x < page.width && box.y < page.height;
+          const shortBleed = (box.x <= 1 && box.x > -bleed + .1) || (box.y <= 1 && box.y > -bleed + .1) ||
+            (right >= page.width - 1 && right < page.width + bleed - .1) ||
+            (bottom >= page.height - 1 && bottom < page.height + bleed - .1);
+          if (!autoBleed && overlaps && shortBleed) return issue('print-bleed', 'Extend edge artwork to the bleed guide.');
+        }
+        return [];
+      });
+    });
+  }
+
   function productionChecks(doc) {
     const issues = [];
     (doc.pages || []).forEach(/** Apply forEach to this entry. */ (page, index) => {
@@ -193,7 +234,7 @@
     });
     return issues;
   }
-  const api = { clone, bounds, selectedRoots, align, distribute, spacing, adaptPage, coverCrop, menuRows, menuHtml, storySafeZone, storySafeZoneOverlap, productionChecks, textTypes, escape };
+  const api = { clone, bounds, selectedRoots, align, distribute, spacing, adaptPage, coverCrop, menuRows, menuHtml, storySafeZone, storySafeZoneOverlap, a5Trim, pxPerMm, printChecks, productionChecks, textTypes, escape };
   global.StudioFeatures = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

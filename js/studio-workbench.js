@@ -360,7 +360,7 @@
       });},250);
     }
     /** Compute all checks. Returns checks. */
-    async function allChecks() {
+    async function allChecks(printBleed = null) {
       const design = doc();
       if (!design) return [];
       await document.fonts.ready;
@@ -384,6 +384,7 @@
         });
       }));
       const checks = F.productionChecks(design).concat(measureText(design, true), missing);
+      if (printBleed !== null) checks.push(...F.printChecks(design, printBleed));
       await Promise.all((design.customFonts || []).map(async font => {
         try {
           const faces = await document.fonts.load('16px ' + (font.stack || font.family || font.label));
@@ -396,7 +397,7 @@
     }
     /** Show checks. */
     function showChecks() {
-      allChecks().then(/** Compute dialog. */ checks => dialog('Design checks', checks.length ? '<p class="panel-note">Review these before sharing or printing. Decorative artwork may intentionally extend beyond the canvas.</p><ul class="studio-check-list">' + checks.map(/** Complete checks.map; run esc. */ check => '<li><button data-check-block="' + esc(check.block) + '" data-check-page="' + esc(check.page) + '">' + esc(check.message) + '</button></li>').join('') + '</ul>' : '<p class="property-status">No frame overflow, off-canvas content, or known low-resolution photos found.</p>', /** Complete dialog; compute for each. */ element => element.querySelectorAll('[data-check-block]').forEach(/** Update button.onclick from element.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { app.select([button.dataset.checkBlock], button.dataset.checkPage); app.render(); element.close(); }))).catch(notify);
+      allChecks(Number($('studio-export-bleed-size').value || 0) * F.pxPerMm).then(/** Compute dialog. */ checks => dialog('Design checks', checks.length ? '<p class="panel-note">Review these before sharing or printing. Decorative artwork may intentionally extend beyond the canvas.</p><ul class="studio-check-list">' + checks.map(/** Complete checks.map; run esc. */ check => '<li><button data-check-block="' + esc(check.block) + '" data-check-page="' + esc(check.page) + '">' + esc(check.message) + '</button></li>').join('') + '</ul>' : '<p class="property-status">No frame overflow, off-canvas content, or known low-resolution photos found.</p>', /** Complete dialog; compute for each. */ element => element.querySelectorAll('[data-check-block]').forEach(/** Update button.onclick from element.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { app.select([button.dataset.checkBlock], button.dataset.checkPage); app.render(); element.close(); }))).catch(notify);
     }
     /** Load kits. Performs a network request. */
     async function loadKits() {

@@ -248,6 +248,14 @@
     $('page-stage').innerHTML = StudioEditor.renderPageInner(page, { doc, selectedIds: selected, selectedId: selected[0] });
     if (binding) binding.bindBlocks();
     renderStoryGuide(page);
+    if ($('studio-print-guides').checked && StudioFeatures.a5Trim(page)) {
+      const guide = document.createElement('div');
+      guide.className = 'studio-print-guides';
+      guide.setAttribute('aria-hidden', 'true');
+      guide.style.setProperty('--safe', 5 * StudioFeatures.pxPerMm + 'px');
+      guide.style.setProperty('--bleed', Number($('studio-export-bleed-size').value || 0) * StudioFeatures.pxPerMm + 'px');
+      $('page-stage').appendChild(guide);
+    }
     $('zoom-label').textContent = Math.round(zoom * 100) + '%';
     $('canvas-label').textContent = page.name + ' · ' + Math.round(page.width) + ' × ' + Math.round(page.height);
     const formatName = Object.values(StudioCatalog.FORMATS).find(/** Match format.width to page.width and match format.height to page.height. */ format => format.width === page.width && format.height === page.height);
@@ -776,6 +784,11 @@
   function syncDesignPanels() {
     const page = currentPage();
     if (!page) return;
+    const trim = StudioFeatures.a5Trim(page);
+    $('studio-print-guides').disabled = !trim;
+    $('studio-print-size').textContent = trim
+      ? trim.width + ' × ' + trim.height + ' mm trim · 5 mm safe area'
+      : 'Choose Flyer · A5 to use print guides.';
     const storyAvailable = !!StudioFeatures.storySafeZone(page);
     $('studio-story-guide').disabled = !storyAvailable;
     $('studio-story-guide').checked = storyAvailable && page.safeZone === 'story';
@@ -1183,7 +1196,7 @@
       if (dirty && !await save()) throw new Error('Save this design before exporting');
       const settings = workbench ? workbench.exportSettings() : { ids: [pageId], scale: 1, transparent: false, bleed: 0 };
       if(workbench&&!await workbench.reviewExportBounds(settings,format.toLowerCase())){status('Export cancelled');return;}
-      const checks = (workbench ? await workbench.checks() : []).filter(/** Exclude check.page or check membership in settings.ids or check check.code against font and exclude. */ check=>(!check.page||settings.ids.includes(check.page)||check.code==='font')&&!((settings.outside||settings.cropReviewed)&&check.code==='outside'));
+      const checks = (workbench ? await workbench.checks(format.toLowerCase() === 'pdf' ? settings.bleed : null) : []).filter(/** Exclude check.page or check membership in settings.ids or check check.code against font and exclude. */ check=>(!check.page||settings.ids.includes(check.page)||check.code==='font')&&!((settings.outside||settings.cropReviewed||(format.toLowerCase()==='pdf'&&settings.bleed))&&check.code==='outside'));
       if (checks.length && !await MoreDialog.confirm(checks.length + ' design check(s) need review. Continue with this download?')) { status('Export cancelled. Open Checks to review.'); return; }
       const filtered = Object.assign({}, doc, { pages: doc.pages.filter(/** Check membership in settings.ids. */ page => settings.ids.includes(page.id)) });
       let blob;
@@ -1363,6 +1376,10 @@
   $('resize-presets').innerHTML = Object.entries(StudioCatalog.FORMATS).map(/** Complete Object.entries.map; run esc. */ ([id, format]) => '<button data-resize="' + id + '"><span>' + esc(format.label) + '</span><small>' + format.width + ' × ' + format.height + '</small></button>').join('');
   $('resize-presets').querySelectorAll('button').forEach(/** Update button.onclick from $.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { const format = StudioCatalog.FORMATS[button.dataset.resize]; resizeCanvas(format.width, format.height); });
   $('canvas-background').onchange = /** Compute $.onchange. */ event => { if (!doc) return; currentPage().background = event.target.value; commit(); };
+  $('studio-print-guides').onchange = renderCanvas;
+  $('download-menu').addEventListener('change', event => {
+    if (event.target.id === 'studio-export-bleed-size' && $('studio-print-guides').checked) renderCanvas();
+  });
   $('studio-story-guide').onchange = event => {
     const page = currentPage();
     if (!StudioFeatures.storySafeZone(page)) return;
