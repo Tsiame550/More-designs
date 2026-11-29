@@ -45,7 +45,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     for (let i = 0; i < list.length; i++) {
       const r = _layoutEl(list[i]);
       if (!r) continue;
-      const bottom = (r.y || 0) + (r.height || 0);
+      const bottom = _visualBounds(r).y2;
       if (bottom > maxY) maxY = bottom;
     }
     return maxY;
@@ -85,6 +85,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   let dragElId      = null;
   let dragStartX    = 0;
   let dragStartY    = 0;
+  let dragScrollTop = 0;
+  let dragScrollFrame = 0;
   let dragOrigX     = 0;
   let dragOrigY     = 0;
   let dragGroupOrig = {}; // id → resolved geometry for multi-drag
@@ -472,7 +474,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       // inflate the shell or the viewport centers on empty gray.
       const passthrough = _isPassthroughMode();
       const _maxY = passthrough ? fh : _contentBottom(State.peekElements ? State.peekElements() : {}, fh);
-      const surfaceH = passthrough ? fh : Math.max(fh, _maxY + 80);
+      const surfaceH = passthrough ? fh : Math.max(fh, _maxY);
       surface.style.width  = fw + 'px';
       surface.style.height = surfaceH + 'px';
 
@@ -765,7 +767,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     const fw = State.get('frameWidth')  || 1440;
     const fh = State.get('frameHeight') || 900;
     const maxY = _contentBottom(State.peekElements ? State.peekElements() : {}, fh);
-    const surfaceH = Math.max(fh, maxY + 80);
+    const surfaceH = Math.max(fh, maxY);
     const cur = parseFloat(surface.style.height) || 0;
     if (surfaceH > cur + 0.5) {
       surface.style.height = surfaceH + 'px';
@@ -2410,7 +2412,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     // Use the real bottom edge of all elements so sections positioned below
     // frameHeight are never clipped by an under-sized surface div.
     const _maxY   = _contentBottom(elements, fh);
-    const surfaceH = Math.max(fh, _maxY + 80);
+    const surfaceH = Math.max(fh, _maxY);
     surface.style.width  = fw + 'px';
     surface.style.height = surfaceH + 'px';
     _fitShellToSurface(fw, surfaceH);
@@ -2745,6 +2747,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     dragOrigY  = resolved.y;
     dragStartX = e.clientX;
     dragStartY = e.clientY;
+    dragScrollTop = viewport.scrollTop;
 
     // Capture origins for every selected element (for group drag)
     dragGroupOrig = {};
@@ -4517,6 +4520,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
   // ── Mouse move ───────────────────────────────
   /** Handle mouse move. */
   function onMouseMove(e) {
+    if (dragScrollFrame) cancelAnimationFrame(dragScrollFrame);
+    dragScrollFrame = 0;
     // Drag to move
     if (isDragging && dragEl && dragElId) {
       if(dragComposite){
@@ -4539,7 +4544,19 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
       }
       const scale = currentZoom / 100;
       const dx = (e.clientX - dragStartX) / scale;
-      const dy = (e.clientY - dragStartY) / scale;
+      const dy = (e.clientY - dragStartY + viewport.scrollTop - dragScrollTop) / scale;
+      if (dragChanged || Math.abs(dx) + Math.abs(dy) >= .001) {
+        const edge = viewport.getBoundingClientRect().bottom - e.clientY;
+        if (edge < 48 && e.clientY >= viewport.getBoundingClientRect().top) {
+          dragScrollFrame = requestAnimationFrame(() => {
+            dragScrollFrame = 0;
+            if (!isDragging) return;
+            const previous = viewport.scrollTop;
+            viewport.scrollTop += Math.min(24, Math.max(1, (48 - edge) / 2));
+            if (viewport.scrollTop !== previous) onMouseMove(e);
+          });
+        }
+      }
 
       // Compute raw snapped position for the primary element
       const primaryOrig = dragGroupOrig[dragElId];
@@ -4658,6 +4675,8 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
 
   /** Handle mouse up. Marks the document as changed. */
   function onMouseUp(e) {
+    if (dragScrollFrame) cancelAnimationFrame(dragScrollFrame);
+    dragScrollFrame = 0;
     if (isDragging && dragElId) {
       _clearGuides();
       if(dragChanged){
@@ -4758,6 +4777,7 @@ const Canvas = (/** Initialize the canvas module in its private scope. */ functi
     if(raw._groupChild)State.updateGroupChildSilent(resizeId,patch);else State.updateElementSilent(resizeId,patch);
     AutoLayout?.syncLayout?.(resizeId);
     if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
+    _syncSurfaceHeight();
   }
 
 

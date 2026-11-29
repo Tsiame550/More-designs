@@ -110,6 +110,33 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       return;
     }
     const id=await page.evaluate(/** Complete page.evaluate; select t.id. */ ()=>{const t=State.addElement({type:'text',text:'Spaces for living well.',label:'Hero heading',x:80,y:160,width:580,height:180,fontSize:72,fontFamily:'Georgia',fill:'#29252c'});Canvas.renderAll();Canvas.selectElement(t.id);return t.id;});
+    if (process.env.WEBWORKS_BOTTOM_DRAG_ONLY) {
+      const frameId = await page.evaluate(() => {
+        const frame = State.addElement({ type: 'frame', x: 8, y: 850, width: 1432, height: 168 });
+        Canvas.renderAll();
+        Canvas.selectElement(frame.id);
+        return frame.id;
+      });
+      const surface = page.locator('#canvas-surface');
+      await page.waitForFunction(() => parseFloat(document.getElementById('canvas-surface').style.height) === 1018);
+      const layer = surface.locator('.canvas-element[data-element-id="' + frameId + '"]');
+      await layer.scrollIntoViewIfNeeded();
+      const box = await layer.boundingBox();
+      const viewport = await page.locator('#canvas-viewport').boundingBox();
+      const readY = () => page.evaluate(id => State.getElement(id).y, frameId);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, viewport.y + viewport.height - 12, { steps: 6 });
+      const moved = await readY();
+      await page.waitForFunction(({ id, moved }) => State.getElement(id).y > moved + 30, { id: frameId, moved });
+      await page.mouse.up();
+      const finalY = await readY();
+      await page.waitForFunction(y => Math.abs(parseFloat(document.getElementById('canvas-surface').style.height) - (y + 168)) < 1, finalY);
+      assert.ok(finalY > 850);
+      assert.deepEqual(errors, []);
+      console.log('Webworks: the artboard fits the lowest frame and scrolls as it is dragged downward');
+      return;
+    }
     if (process.env.WEBWORKS_OPEN_TAB_ONLY) {
       const pages = await page.evaluate(() => {
         const canvas = State.getActivePageId();
