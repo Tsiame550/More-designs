@@ -338,3 +338,45 @@ body{
   .status{min-width:0}
   .toggle span{display:none}
 }
+
+.workspace-jump{display:none}
+
+@media (max-width:700px) {
+  html:has(.codebridge-page),body.codebridge-page{height:auto;overflow:visible}
+  .codebridge-page{
+    --cb-code-size:16px;
+    --cb-line:23px;
+  }
+  .codebridge-page .topbar{height:auto;flex-wrap:wrap;padding:8px}
+  .codebridge-page .back{min-height:40px;white-space:nowrap}
+  .codebridge-page .doc-title{max-width:none;font-size:16px}
+  .codebridge-page .top-actions{flex:1 0 100%;flex-wrap:wrap}
+  .codebridge-page .toggle{min-height:40px;padding:0 4px}
+  .codebridge-page .toggle span{display:inline}
+  .codebridge-page .btn,.codebridge-page .icon-btn{min-height:40px}
+  .codebridge-page .menu{top:100%;min-width:185px;max-width:calc(100vw - 16px)}
+  .codebridge-page .menu button{min-height:40px}
+  .workspace-jump{display:flex;flex-wrap:wrap;gap:8px;padding:6px 8px;background:var(--cb-surface-2)}
+  .codebridge-page .main{display:block;height:auto}
+  .codebridge-page .editor-col,.codebridge-page .preview-col{width:100%!important;min-width:0}
+  .codebridge-page .splitter{display:none}
+  .codebridge-page .editor-stack{min-height:clamp(240px,52dvh,520px)}
+  .codebridge-page .libs-pane{flex:auto;max-height:58dvh}
+  .codebridge-page .lib-add input{min-width:0}
+  .codebridge-page .filetabs{overflow-x:auto}
+  .codebridge-page .filetab{flex:none;min-height:44px}
+  .codebridge-page .statusline{gap:6px;padding-inline:6px}
+  .codebridge-page .findbar{flex-wrap:wrap}
+  .codebridge-page .findbar input[type=text]{flex-basis:42%;height:36px;font-size:16px}
+  .codebridge-page .dock{height:158px}
+  .codebridge-page .dock.is-collapsed,.codebridge-page .dock-tabs{height:44px}
+  .codebridge-page .dock-tabs{padding-inline:4px}
+  .codebridge-page .dock-tab{height:40px;padding-inline:5px}
+  .codebridge-page .preview-col{height:max(360px,64dvh)}
+  .codebridge-page .preview-bar{height:auto;min-height:44px;flex-wrap:wrap;gap:4px}
+  .codebridge-page .device{height:40px;padding-inline:6px}
+  .codebridge-page .preview-stage{justify-content:flex-start;padding:6px}
+  .codebridge-page .preview-stage.is-constrained #preview-frame{flex:none;max-width:none;margin-inline:auto}
+  .codebridge-page .modal{z-index:10000;padding:8px}
+  .codebridge-page .modal-card{width:100%;max-height:90dvh;padding:14px}
+}

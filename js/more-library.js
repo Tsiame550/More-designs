@@ -41,6 +41,7 @@
       '.ml-card span{display:block;margin-top:4px;font:11px/1.2 ui-sans-serif,system-ui,sans-serif;color:#44403c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.ml-foot{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid #e7e5e4;font:12px ui-sans-serif,system-ui,sans-serif;color:#57534e}',
       '.ml-foot button{margin-left:auto;background:#1c1917;color:#fafaf9;border-color:#1c1917}',
+      '@media(max-width:700px){.ml-back{padding:8px}.ml-body{flex-direction:column}.ml-nav{display:flex;width:100%;flex-shrink:0;border-right:0;border-bottom:1px solid #e7e5e4}.ml-nav button{width:auto;white-space:nowrap;min-height:40px}.ml-main{min-height:0}.ml-tools input{min-width:0;font-size:16px}.ml-foot{flex-wrap:wrap}.ml-foot span{overflow-wrap:anywhere;min-width:0}}',
       '.ml-status{padding:24px;color:#78716c;font:13px ui-sans-serif,system-ui,sans-serif}',
     ].join('');
     document.head.appendChild(style);
@@ -137,7 +138,7 @@
         '<div class="ml-main"><div class="ml-tools"><input data-ml="q" type="search" placeholder="Search photos, like girl, car, running" aria-label="Search library"/>' +
         '<button type="button" data-ml="shuffle">Shuffle</button></div>' +
         '<div class="ml-grid" data-ml="grid"><div class="ml-status">Loading…</div></div></div></div>' +
-        '<div class="ml-foot"><video class="ml-player" data-ml="player" controls muted playsinline></video><span data-ml="credit"></span><button type="button" data-ml="use" disabled>Insert</button></div>' +
+        '<div class="ml-foot"><video class="ml-player" data-ml="player" controls muted playsinline></video><span data-ml="credit"></span><button type="button" data-ml="use" disabled' + (opts.browseOnly ? ' hidden' : '') + '>Insert</button></div>' +
       '</div>';
     document.body.appendChild(root);
     document.addEventListener('keydown', onKey);
@@ -227,6 +228,7 @@
         useBtn.disabled = false;
         showClip(item);
       });
+      if (opts.browseOnly) return;
       card.addEventListener('dblclick', function () { choose(item); });
       card.setAttribute('draggable', 'true');
       card.addEventListener('dragstart', function (e) {
@@ -335,7 +337,7 @@
       search.placeholder = searchHint(state.category);
       paintNav(cats);
       loadGrid();
-      search.focus();
+      if (!global.matchMedia('(pointer: coarse)').matches) search.focus();
     }).catch(function (err) {
       grid.innerHTML = '<div class="ml-status">' + esc((err && err.message) || 'Could not load the library') + '</div>';
     });

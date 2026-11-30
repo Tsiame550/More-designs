@@ -8,13 +8,11 @@ body.more-phone{
   --phone-ink:#141414;
   --phone-muted:#5c5a55;
   --phone-line:rgba(20,20,20,.1);
-  --phone-surface:#ffffff;
-  --phone-accent:#141414;
   --phone-dock-h:64px;
   --phone-safe-b:env(safe-area-inset-bottom,0px);
 }
 
-body.more-phone{
+body.more-phone-has-dock{
   background:var(--phone-bg);
   color:var(--phone-ink);
   padding-bottom:calc(var(--phone-dock-h) + var(--phone-safe-b) + 8px);
@@ -24,7 +22,7 @@ body.more-phone{
 .more-phone-dock{
   position:fixed;
   left:0;right:0;bottom:0;
-  z-index:9000;
+  z-index:70;
   display:flex;
   align-items:stretch;
   justify-content:space-around;
@@ -44,6 +42,7 @@ body.more-phone{
   justify-content:center;
   gap:3px;
   min-width:0;
+  min-height:44px;
   padding:6px 2px;
   border-radius:12px;
   color:var(--phone-muted);
@@ -80,172 +79,37 @@ body.more-phone{
   line-height:1.45;
 }
 
-/* ── Home ── */
-.more-phone-home{
-  padding:8px 0 24px;
+/* Dashboard */
+html.more-phone:has(.phone-dashboard),
+body.more-phone.phone-dashboard{
+  height:auto;
+  min-height:100%;
+  overflow:visible;
 }
-.more-phone-hero{
-  margin-bottom:20px;
+.more-phone.phone-dashboard .sidebar,
+.more-phone.phone-dashboard .tool-tabs,
+.more-phone.phone-dashboard .design-new,
+.more-phone.phone-dashboard #ctx-open-canvas[hidden],
+.phone-dashboard #browse-media[hidden]{display:none !important}
+.more-phone.phone-dashboard .topbar{
+  position:sticky;
+  justify-content:space-between;
 }
-.more-phone-kicker{
-  margin:0 0 6px;
-  font-size:12px;
-  font-weight:700;
-  letter-spacing:.14em;
-  text-transform:uppercase;
-  color:var(--phone-muted);
-}
-.more-phone-hero h1{
-  margin:0 0 8px;
-  font-size:28px;
-  font-weight:600;
-  letter-spacing:-.03em;
-  line-height:1.15;
-  color:var(--phone-ink);
-}
-.more-phone-lede{
-  margin:0;
-  font-size:15px;
-  line-height:1.5;
-  color:var(--phone-muted);
-  max-width:34ch;
-}
-.more-phone-dest{
-  display:flex;
-  flex-direction:column;
-  gap:10px;
-}
-.more-phone-card{
-  display:flex;
-  align-items:center;
-  gap:14px;
-  padding:16px;
-  border-radius:16px;
-  background:var(--phone-surface);
-  border:1px solid var(--phone-line);
-  text-decoration:none;
-  color:inherit;
-  transition:border-color .15s ease, transform .15s ease;
-}
-.more-phone-card:active{transform:scale(.985)}
-.more-phone-card-icon{
-  width:44px;height:44px;
-  border-radius:12px;
-  display:grid;place-items:center;
-  background:rgba(20,20,20,.05);
-  flex:0 0 auto;
-}
-.more-phone-card-icon svg{width:22px;height:22px}
-.more-phone-card-text{
-  flex:1;min-width:0;
-  display:flex;flex-direction:column;gap:2px;
-}
-.more-phone-card-text strong{
-  font-size:16px;
-  font-weight:600;
-  letter-spacing:-.02em;
-}
-.more-phone-card-text span{
-  font-size:13px;
-  color:var(--phone-muted);
-  line-height:1.35;
-}
-.more-phone-card-go{
-  color:var(--phone-muted);
-  font-size:18px;
-}
-.more-phone-links{
-  display:flex;
-  flex-wrap:wrap;
-  gap:14px;
-  margin-top:22px;
-  padding-top:4px;
-}
-.more-phone-links a{
-  font-size:13px;
-  font-weight:500;
-  color:var(--phone-muted);
-  text-decoration:none;
-}
-.more-phone-links a:active{color:var(--phone-ink)}
-
-.more-phone-photo-actions{
-  margin-top:20px;
-}
-.more-phone-photo-card .file-thumb img{
-  width:100%;height:100%;object-fit:cover;
-}
-
-/* ── Dashboard chrome on phone ── */
-body.more-phone .sidebar{display:none !important}
-body.more-phone .topbar{
-  position:sticky;top:0;z-index:50;
-  padding:10px 14px;
-  background:rgba(246,245,242,.92);
-  backdrop-filter:blur(10px);
-  border-bottom:1px solid var(--phone-line);
-}
-body.more-phone .tool-tabs{display:none !important}
-body.more-phone .topbar-brand-name{display:none}
-body.more-phone .btn-new{display:inline-flex}
-body.more-phone .topbar-right .btn-new{display:none}
-body.more-phone .megstudio-body .btn-new{
-  display:inline-flex;
-  height:36px;
-  padding:0 14px;
-  font-size:13px;
-}
-body.more-phone .layout{display:block}
-body.more-phone .main{
-  padding:16px 16px 8px !important;
-  max-width:560px;
-  margin:0 auto;
-}
-body.more-phone .megstudio-hero{
-  padding:8px 0 16px;
-  border-bottom:none;
-  background:transparent;
-}
-body.more-phone .megstudio-hero h1{
-  font-size:26px;
-  font-weight:600;
-  letter-spacing:-.03em;
-  margin:0 0 6px;
-}
-body.more-phone .megstudio-hero p{
-  font-size:14px;
-  line-height:1.5;
-  color:var(--phone-muted);
-  max-width:36ch;
-  margin:0;
-}
-body.more-phone .megstudio-body{padding:0 0 24px}
-body.more-phone .sec-header{
-  margin:8px 0 12px;
-  align-items:center;
-}
-body.more-phone .sec-title{
-  font-size:12px;
-  font-weight:700;
-  letter-spacing:.08em;
-  text-transform:uppercase;
-  color:var(--phone-muted);
-}
-body.more-phone .file-grid{
-  grid-template-columns:1fr 1fr;
-  gap:10px;
-}
-body.more-phone .file-card{
-  border-radius:14px;
-  border-color:var(--phone-line);
-  background:var(--phone-surface);
-}
-body.more-phone .empty{
-  padding:36px 12px;
-  text-align:center;
-}
-body.more-phone .empty-title{font-size:17px;font-weight:600}
-body.more-phone .empty-sub{font-size:13px;color:var(--phone-muted);max-width:28ch;margin:6px auto 0}
+.more-phone.phone-dashboard .layout{display:block;height:auto;padding-top:0}
+.more-phone.phone-dashboard .main{padding:16px;max-width:720px;margin:0 auto}
+.more-phone.phone-dashboard .file-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.more-phone.phone-dashboard .file-grid.is-list{grid-template-columns:1fr}
+.more-phone.phone-dashboard .file-resume{flex-wrap:wrap}
+.more-phone.phone-dashboard .toast{bottom:calc(var(--phone-dock-h) + var(--phone-safe-b) + 12px)}
+.phone-work-tools{display:none}
+.more-phone .phone-work-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.phone-work-tools a{padding:8px 12px;border:1px solid var(--border);border-radius:8px;color:inherit;text-decoration:none}
+.phone-chat-log{display:grid;gap:12px;margin:12px 0}
+.phone-chat-message{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.phone-chat-message strong{display:block;margin-bottom:4px}
+.phone-chat-form{display:grid;gap:8px}
+.phone-chat-form textarea{width:100%;min-height:92px;resize:vertical;padding:10px;border:1px solid var(--border-md);border-radius:8px;font:inherit;font-size:16px}
+.phone-chat-form .btn-new{justify-self:start}
 
 /* ── Writer ── */
 body.more-phone.wr-body,
@@ -323,39 +187,11 @@ body.more-phone .stage{
 }
 body.more-phone .app-nav .nav-item[href="app.html"]{display:none !important}
 
-/* ── Codebridge ── */
-body.more-phone .topbar{
-  flex-wrap:wrap;
-  height:auto;
-  min-height:48px;
-  row-gap:6px;
-}
-body.more-phone .top-actions{
-  flex-wrap:wrap;
-  gap:6px;
-}
-body.more-phone .main#main,
-body.more-phone #main.main{
-  display:flex;
-  flex-direction:column;
-  height:calc(100dvh - 96px - var(--phone-dock-h) - var(--phone-safe-b));
-}
-body.more-phone .editor-col,
-body.more-phone .preview-col{
-  min-height:0;
-  flex:1;
-}
-body.more-phone .preview-col{
-  border-left:none;
-  border-top:1px solid var(--phone-line);
-  max-height:42%;
-}
-body.more-phone .filetabs{overflow-x:auto}
-body.more-phone #btn-template,
-body.more-phone #btn-library,
-body.more-phone #btn-tidy,
-body.more-phone #btn-find{display:none}
+.more-phone [data-desktop-canvas]{display:none!important}
+.more-phone .tmpl-card{cursor:default}
+.more-phone .file-meta .btn-new{margin-top:6px}
+#phone-chat-clear{margin-top:10px}
 
-@media (min-width:701px){
-  .more-phone-dock{display:none !important}
+@media (max-width:360px){
+  .more-phone.phone-dashboard .file-grid{grid-template-columns:1fr}
 }

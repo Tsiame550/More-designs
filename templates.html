@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
+  <link rel="stylesheet" href="/css/mobile-shell.css" />
+  <script src="/js/more-api-base.js"></script>
+  <script src="/js/mobile-shell.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -34,7 +37,7 @@
       <div id="tmpl-empty" class="empty-state" style="display:none">
         <h3>No templates yet</h3>
         <p>Published templates from the admin console appear here.</p>
-        <a class="btn btn-primary btn-sm" href="dashboard.html" style="margin-top:12px">Create blank file</a>
+        <a class="btn btn-primary btn-sm" data-desktop-canvas href="dashboard.html" style="margin-top:12px">Create blank file</a>
       </div>
     </div>
   </main>
@@ -47,6 +50,10 @@
 const AP = AccountPages;
 const L = LoadingUI;
 const LOGGED_IN = !!AP.token();
+const phoneTemplates = document.documentElement.classList.contains('more-phone');
+if (phoneTemplates) {
+  document.querySelector('.page-sub').textContent = 'Browse published templates. Open More on a larger screen to start a canvas project.';
+}
 if (LOGGED_IN) {
   AP.renderSidebar('templates');
 } else {
@@ -103,7 +110,7 @@ function render(list) {
       '<div class="tmpl-cat">' + AP.esc(t.category) + '</div></div></div>';
   }).join('');
   grid.querySelectorAll('.tmpl-card').forEach(card => {
-    card.addEventListener('click', () => useTemplate(card.dataset.id));
+    if (!phoneTemplates) card.addEventListener('click', () => useTemplate(card.dataset.id));
   });
 }
 
@@ -134,6 +141,7 @@ async function load() {
           const card = document.querySelector('.tmpl-card[data-id="' + hashId + '"]');
           if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
+        if (phoneTemplates) return;
         if (AP.token() && !_autoUsedHash) {
           _autoUsedHash = true;
           const onceKey = 'more_tmpl_autouse_' + hashId;

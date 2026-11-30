@@ -3812,7 +3812,7 @@
         if (pending) {
           sessionStorage.removeItem('more_photolab_open');
           const open = JSON.parse(pending);
-          if (open && open.src && doc && !doc.src) {
+          if (open && (!open.id || open.id === hash.file) && open.src && doc && !doc.src) {
             doc.src = open.src;
             doc.media = 'image';
             if (open.name && el.title) {

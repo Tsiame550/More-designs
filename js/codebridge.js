@@ -889,6 +889,12 @@
     el.findCount.textContent = n + ' replaced';
   });
 
+  document.querySelectorAll('.workspace-jump [data-jump]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      document.getElementById(button.dataset.jump).scrollIntoView({ block: 'start' });
+    });
+  });
+
   // Preview device widths
   document.querySelectorAll('.device').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -896,7 +902,6 @@
       btn.classList.add('is-active');
       const width = parseInt(btn.dataset.width, 10);
       el.frame.style.width = width ? width + 'px' : '100%';
-      el.frame.style.maxWidth = '100%';
       el.stage.classList.toggle('is-constrained', Boolean(width));
       reportPreviewSize();
     });
@@ -906,7 +911,8 @@
     const rect = el.frame.getBoundingClientRect();
     el.previewSize.textContent = Math.round(rect.width) + ' × ' + Math.round(rect.height);
   }
-  window.addEventListener('resize', reportPreviewSize);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(reportPreviewSize).observe(el.frame);
+  else window.addEventListener('resize', reportPreviewSize);
 
   // Splitter
   (function splitter() {

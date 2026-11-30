@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
+  <link rel="stylesheet" href="/css/mobile-shell.css" />
+  <script src="/js/more-api-base.js"></script>
+  <script src="/js/mobile-shell.js"></script>
   <link rel="stylesheet" href="/css/library.css" />
 </head>
 <body>
@@ -543,8 +546,8 @@
       let actions = '';
       actions += '<button type="button" class="btn btn-sm" id="btn-like">' + (c.liked ? 'Liked' : 'Like') + '</button>';
       actions += '<button type="button" class="btn btn-sm" id="btn-save">' + (c.saved ? 'Saved' : 'Save') + '</button>';
-      if (c.is_template) actions += '<button type="button" class="btn btn-sm btn-primary" id="btn-use">Use template</button>';
-      if (c.is_remixable) actions += '<button type="button" class="btn btn-sm btn-primary" id="btn-remix">Remix</button>';
+      if (!document.documentElement.classList.contains('more-phone') && c.is_template) actions += '<button type="button" class="btn btn-sm btn-primary" id="btn-use">Use template</button>';
+      if (!document.documentElement.classList.contains('more-phone') && c.is_remixable) actions += '<button type="button" class="btn btn-sm btn-primary" id="btn-remix">Remix</button>';
       if (a.username && !mine) {
         actions += '<button type="button" class="btn btn-sm" id="btn-follow">' +
           (c.following_author ? 'Following' : 'Follow') + '</button>';

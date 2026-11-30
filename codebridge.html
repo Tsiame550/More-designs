@@ -10,7 +10,7 @@
 <script src="/js/more-api-base.js"></script>
 <script src="/js/mobile-shell.js"></script>
 </head>
-<body>
+<body class="codebridge-page">
 
 <header class="topbar">
   <button type="button" id="btn-back" class="back" title="Back to dashboard">← Dashboard</button>
@@ -37,6 +37,11 @@
     </div>
   </div>
 </header>
+<nav class="workspace-jump" aria-label="Codebridge workspace">
+  <button type="button" class="btn" data-jump="editor-col">Editor</button>
+  <button type="button" class="btn" data-jump="dock">Problems &amp; console</button>
+  <button type="button" class="btn" data-jump="preview-col">Preview</button>
+</nav>
 
 <main class="main" id="main" data-load-root>
   <section class="editor-col" id="editor-col">
@@ -122,7 +127,7 @@
 
   <div class="splitter" id="splitter" title="Drag to resize"></div>
 
-  <section class="preview-col">
+  <section class="preview-col" id="preview-col">
     <div class="preview-bar">
       <span class="preview-label">Preview</span>
       <div class="device-row">

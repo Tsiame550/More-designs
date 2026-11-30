@@ -238,7 +238,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 <script src="/js/more-api-base.js"></script>
 <script src="/js/mobile-shell.js"></script>
 </head>
-<body>
+<body class="phone-dashboard">
 <div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Preparing More">
   <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
 </div>
@@ -285,7 +285,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.5 2a4.5 4.5 0 00-4.5 4.5v2L2 10h11l-1-1.5v-2A4.5 4.5 0 007.5 2z"/><path d="M6.5 12a1 1 0 002 0"/></svg>
       <span id="notif-bell-badge" style="display:none;position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--surface)"></span>
     </a>
-    <button class="btn-new" onclick="openNewFile()">
+    <button class="btn-new design-new" onclick="openNewFile()">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
       New file
     </button>
@@ -392,6 +392,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- DESIGN VIEW -->
     <div id="view-design">
+      <nav class="phone-work-tools" aria-label="Workspaces">
+        <a href="#writer">Writer</a>
+        <a href="#photolab">Photolab</a>
+        <a href="trash.html">Trash</a>
+      </nav>
       <div class="file-resume" id="file-resume" hidden>
         <div class="file-resume-details">
           <div class="file-resume-title">Pick up where you left off</div>
@@ -430,7 +435,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
         <div class="empty-icon">🎨</div>
         <div class="empty-title" id="empty-title" role="status">No files yet</div>
         <div class="empty-sub" id="empty-sub">Create your first file to start designing.</div>
-        <button class="btn-new" onclick="openNewFile()" style="margin-top:6px">
+        <button class="btn-new design-new" onclick="openNewFile()" style="margin-top:6px">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
           New file
         </button>
@@ -461,7 +466,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
     <div id="view-writer" class="tool-panel tool-workspace">
       <div class="megstudio-hero">
         <h1>Writer</h1>
-        <p>Documents, fillable fields, and Forms — brand kits, cloud files, and the same account as Design and MegStudio.</p>
+        <p data-desktop-canvas>Documents, fillable fields, and Forms — brand kits, cloud files, and the same account as Design and MegStudio.</p>
       </div>
       <div class="megstudio-body">
         <div class="sec-header"><span class="sec-title">Your documents</span>
@@ -469,11 +474,13 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
         <div class="file-grid" id="writer-grid" style="display:none"></div>
         <div class="empty" id="writer-empty" style="display:none"><div class="empty-icon">📄</div><div class="empty-title">No documents yet</div><div class="empty-sub">Create a Writer document. Open it to type on the page, apply styles, and save to the cloud.</div></div>
 
-        <div class="sec-header" style="margin-top:28px"><span class="sec-title">Forms</span>
-          <button class="btn-new" onclick="createToolFile('formbuilder','Untitled form',this)">+ New form</button></div>
-        <p style="margin:0 0 12px;color:#BE185D;font-size:13px;line-height:1.45">Forms are part of Writer. Build, publish a live URL, then open the form to review responses or export CSV.</p>
-        <div class="file-grid" id="formbuilder-grid" style="display:none"></div>
-        <div class="empty" id="formbuilder-empty" style="display:none"><div class="empty-icon">📋</div><div class="empty-title">No forms yet</div><div class="empty-sub">Create a blank form here, or open Writer → Forms. Publish to collect responses.</div></div>
+        <div data-desktop-canvas>
+          <div class="sec-header" style="margin-top:28px"><span class="sec-title">Forms</span>
+            <button class="btn-new" onclick="createToolFile('formbuilder','Untitled form',this)">+ New form</button></div>
+          <p style="margin:0 0 12px;color:#BE185D;font-size:13px;line-height:1.45">Forms are part of Writer. Build, publish a live URL, then open the form to review responses or export CSV.</p>
+          <div class="file-grid" id="formbuilder-grid" style="display:none"></div>
+          <div class="empty" id="formbuilder-empty" style="display:none"><div class="empty-icon">📋</div><div class="empty-title">No forms yet</div><div class="empty-sub">Create a blank form here, or open Writer → Forms. Publish to collect responses.</div></div>
+        </div>
       </div>
     </div>
 
@@ -518,6 +525,8 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
         <p>Private snippets and assets for your account. Public work lives in the Community Library.</p>
         <p style="margin-top:14px">
           <a class="btn-new" href="community.html" style="text-decoration:none;display:inline-flex">Open Community Library</a>
+          <a class="btn-new" href="library.html" style="text-decoration:none;display:inline-flex">Manage components</a>
+          <button class="btn-new" type="button" id="browse-media" hidden>Browse media</button>
         </p>
       </div>
       <div class="megstudio-body">
@@ -530,6 +539,22 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
         <div id="library-assets" class="file-grid"></div>
       </div>
     </div>
+
+    <section id="view-chat" class="tool-panel tool-workspace">
+      <div class="megstudio-hero">
+        <h1>AI chat</h1>
+        <button type="button" class="btn-new" id="phone-chat-clear" disabled>Clear chat</button>
+      </div>
+      <div class="megstudio-body">
+        <div id="phone-chat-log" class="phone-chat-log" role="log" aria-label="Conversation"></div>
+        <form id="phone-chat-form" class="phone-chat-form">
+          <label for="phone-chat-input">Message</label>
+          <textarea id="phone-chat-input" required maxlength="6000" enterkeyhint="send"></textarea>
+          <div id="phone-chat-status" role="status"></div>
+          <button type="submit" class="btn-new" disabled>Send</button>
+        </form>
+      </div>
+    </section>
 
     <!-- CODEBRIDGE -->
     <div id="view-codebridge" class="tool-panel tool-workspace">
@@ -550,7 +575,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
 <!-- CONTEXT MENU -->
 <div class="ctx" id="ctx">
-  <button class="ctx-item" onclick="ctxOpen()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M4.5 6.5h4M6.5 4.5v4"/></svg>Open</button>
+  <button class="ctx-item" id="ctx-open-canvas" onclick="ctxOpen()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M4.5 6.5h4M6.5 4.5v4"/></svg>Open</button>
   <button class="ctx-item" onclick="ctxRename()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 10h2l5-5-2-2-5 5v2zM8 3l1.5-1.5 1.5 1.5L9.5 4.5 8 3z"/></svg>Rename</button>
   <button class="ctx-item" onclick="ctxDuplicate()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M4 4V3a1 1 0 00-1-1H3a1 1 0 00-1 1v6a1 1 0 001 1h1"/></svg>Duplicate</button>
   <div class="ctx-div"></div>
@@ -592,6 +617,7 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 <script src="/js/auth-bypass.js"></script>
 <script src="/js/account-pages.js"></script>
 <script src="/js/more-spine.js"></script>
+<script src="/js/more-library.js"></script>
 
 <script src="/js/megstudio-data.js?v=cover-templates"></script>
 <script src="/js/megstudio-publish.js"></script>
@@ -674,7 +700,8 @@ async function init(){
       try { localStorage.setItem('more_user_id', String(USER.id)); } catch (_) {}
     }
     try { setView(localStorage.getItem('more_design_file_view')); } catch (_) {}
-    applyHashTool();
+    if(phoneDashboard) initPhoneChat();
+    else applyHashTool();
     paintHubLoadings();
     await loadFiles();
     buildTemplates();
@@ -731,7 +758,7 @@ async function loadFiles(){
     else if(on.indexOf('codebridge')>=0) renderToolFiles('codebridge');
     else if(on.indexOf('writer')>=0){ renderToolFiles('writer'); renderToolFiles('formbuilder'); }
     else if(on.indexOf('megstudio')>=0) renderMegFiles();
-    else if(on.indexOf('library')>=0) renderLibraryWorkspace();
+    else if(!phoneDashboard&&on.indexOf('library')>=0) renderLibraryWorkspace();
   } catch(e){
     FILES_FAIL=true;
     paintHubFails(window.moreLoad?moreLoad.say('Couldn’t load your files'):'Couldn’t load your files. Try again.', loadFiles);
@@ -739,7 +766,7 @@ async function loadFiles(){
 }
 
 function paintHubFails(msg, retry){
-  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','meg-files-loading','library-items','library-assets'].forEach(function(id){
+  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','meg-files-loading',...(phoneDashboard?[]:['library-items','library-assets'])].forEach(function(id){
     const el=document.getElementById(id);
     if(!el) return;
     el.style.display=el.classList.contains('file-grid')?'grid':'block';
@@ -765,16 +792,20 @@ function designFileHref(file){
   return page+'#file='+encodeURIComponent(file.id);
 }
 
+function requiresCanvas(file){
+  return !['photolab','writer','codebridge'].includes(file.kind);
+}
+
 function renderFiles(){
   if(!FILES_READY) return;
   const search=document.getElementById('search-input');
   const query=search.value.trim().toLowerCase();
-  const designs=FILES.filter(file=>!TOOL_KINDS.includes(file.kind));
+  const designs=phoneDashboard?FILES:FILES.filter(file=>!TOOL_KINDS.includes(file.kind));
   const mine=designs.filter(file=>file.owner_id===USER.id);
   document.getElementById('count-drafts').textContent=mine.length;
 
   const resume=document.getElementById('file-resume');
-  const latest=mine.reduce((best,file)=>!best||file.updated_at>best.updated_at?file:best,null);
+  const latest=mine.filter(file=>!phoneDashboard||!requiresCanvas(file)).reduce((best,file)=>!best||file.updated_at>best.updated_at?file:best,null);
   resume.hidden=!latest||fileSection!=='recent'||!!query;
   if(!resume.hidden){
     document.getElementById('file-resume-name').textContent=latest.name;
@@ -804,11 +835,15 @@ function renderFiles(){
     const thumb=file.thumbnail
       ?`<img src="${esc(file.thumbnail)}" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
       :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
+    const canvasOnly=phoneDashboard&&requiresCanvas(file);
+    const detail=canvasOnly?'Edit on a larger screen':'Edited '+timeAgo(file.updated_at);
+    const tag=canvasOnly?'div':'a';
+    const href=canvasOnly?'':' href="'+designFileHref(file)+'"';
     return `<div class="file-card" data-file-id="${esc(file.id)}">
-      <a class="design-file-link" href="${designFileHref(file)}">
+      <${tag} class="design-file-link"${href}>
         <div class="file-thumb">${thumb}</div>
-        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">Edited ${timeAgo(file.updated_at)}</div></div>
-      </a>
+        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">${detail}</div></div>
+      </${tag}>
       <button type="button" class="file-menu-btn" aria-label="File actions for ${name}">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
       </button>
@@ -832,7 +867,7 @@ function showEmpty(title,sub){
   document.getElementById('files-loading').style.display='none';
   document.getElementById('files-grid').style.display='none';
   document.getElementById('empty-title').textContent=title||'No files yet';
-  document.getElementById('empty-sub').textContent=sub||'Create your first file to start designing.';
+  document.getElementById('empty-sub').textContent=sub||(phoneDashboard?'Create a file in Writer, Photolab, or Codebridge.':'Create your first file to start designing.');
   document.getElementById('files-empty').style.display='flex';
 }
 
@@ -913,23 +948,31 @@ function paintHubLoadings(){
   if(megTmpl && !megTmpl.dataset.ready && typeof LoadingUI!=='undefined'){
     LoadingUI.show(megTmpl, LoadingUI.templateGrid(3));
   }
-  showHubSkel(document.getElementById('library-items'),4);
-  showHubSkel(document.getElementById('library-assets'),3);
-}
-
-function applyHashTool(){
-  let tool=(window.location.hash||'').replace('#','');
-  if(tool==='formbuilder') tool='writer';
-  if(tool==='flowmap') tool='megstudio';
-  if(tool==='home') tool='design';
-  if(TOOLS.includes(tool)&&tool!=='design'){
-    const tab=document.querySelector('.tool-tab[data-phone-tool="'+tool+'"]')
-      ||document.querySelector('.tool-tab[onclick*="'+tool+'"]');
-    if(tab||tool==='photo') switchTool(tool,tab||document.body);
+  if(!phoneDashboard){
+    showHubSkel(document.getElementById('library-items'),4);
+    showHubSkel(document.getElementById('library-assets'),3);
   }
 }
 
-const TOOLS=['design','photolab','megstudio','writer','library','codebridge','photo'];
+const phoneDashboard=document.documentElement.classList.contains('more-phone');
+const TOOLS=['design','photolab','megstudio','writer','library','codebridge','chat'];
+
+function applyHashTool(){
+  let tool=location.hash.slice(1);
+  if(phoneDashboard){
+    if(tool==='photo') tool='library';
+    if(!['writer','photolab','library','codebridge','chat'].includes(tool)) tool='design';
+    switchTool(tool, null, false);
+    return;
+  }
+  if(tool==='formbuilder') tool='writer';
+  if(tool==='flowmap') tool='megstudio';
+  if(TOOLS.includes(tool)&&tool!=='design'){
+    const tab=document.querySelector('.tool-tab[onclick*="'+tool+'"]');
+    if(tab) switchTool(tool,tab);
+  }
+}
+
 const TOOL_KINDS=['megstudio','photolab','codebridge','writer','formbuilder'];
 const TOOL_PAGES={photolab:'photolab.html',codebridge:'codebridge.html',megstudio:'megstudio.html',writer:'writer.html',formbuilder:'formbuilder.html'};
 const TOOL_ICONS={photolab:'📷',codebridge:'⌨',megstudio:'📰',writer:'📄',formbuilder:'📋',photo:'🖼'};
@@ -938,8 +981,12 @@ function toolFiles(kind){
   return FILES.filter(f=>(f.kind||'design')===kind);
 }
 
-function switchTool(tool,el){
-  document.querySelectorAll('.tool-tab').forEach(t=>t.classList.remove('active')); el.classList.add('active');
+function switchTool(tool,el,updateHash=true){
+  el=el||document.querySelector('.tool-tab[onclick*="' + tool + '"]');
+  document.querySelectorAll('.tool-tab').forEach(t=>t.classList.toggle('active',t===el));
+  if(phoneDashboard){
+    MoreMobileShell.updateDock(['chat','library','codebridge'].includes(tool)?tool:'work');
+  }
   document.body.classList.toggle('tool-writer', tool==='writer');
   TOOLS.forEach(id=>{
     const v=document.getElementById('view-'+id);
@@ -953,7 +1000,7 @@ function switchTool(tool,el){
     mainArea.style.padding='';
     mainArea.style.overflow='';
   }
-  if(window.moreSpine){
+  if(window.moreSpine&&tool!=='chat'){
     const spineTool = tool==='library' ? 'design' : tool;
     moreSpine.init({ tool: spineTool });
   }
@@ -963,7 +1010,7 @@ function switchTool(tool,el){
   else if(tool==='codebridge') renderToolFiles('codebridge');
   else if(tool==='library') renderLibraryWorkspace();
   else if(tool==='design' && FILES_FAIL) paintHubFails(window.moreLoad?moreLoad.say('Couldn’t load your files'):'Couldn’t load your files. Try again.', loadFiles);
-  location.hash=tool;
+  if(updateHash) location.hash=tool;
 }
 
 function renderToolFiles(kind){
@@ -988,15 +1035,21 @@ function renderToolFiles(kind){
   grid.removeAttribute('aria-busy');
   const icon=TOOL_ICONS[kind]||'📄';
   grid.innerHTML=`<div class="card-new" onclick="createToolFile('${kind}',null,this)"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New</span></div>`
-    +list.map(f=>`<div class="file-card" ondblclick="openToolFile('${kind}','${f.id}')">
+    +list.map(f=>{
+      const tag=phoneDashboard?'a':'div';
+      const action=phoneDashboard
+        ? ' class="file-card design-file-link" href="'+designFileHref(f)+'"'
+        : ` class="file-card" ondblclick="openToolFile('${kind}','${f.id}')"`;
+      return `<${tag}${action}>
       <div class="file-thumb"><div class="file-ph" style="opacity:.7;font-size:32px">${icon}</div></div>
       <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${timeAgo(f.updated_at||f.created_at)}</div></div>
-    </div>`).join('');
+    </${tag}>`;
+    }).join('');
 }
 
 function openToolFile(kind,id){ window.location.href=TOOL_PAGES[kind]+'#file='+id; }
 
-async function createToolFile(kind, defaultName, btn){
+async function createToolFile(kind, defaultName, btn, beforeOpen){
   let label=defaultName;
   if(!label){
     label=await MoreDialog.prompt('Project name:');
@@ -1012,6 +1065,7 @@ async function createToolFile(kind, defaultName, btn){
       return;
     }
     const d=await r.json();
+    if(beforeOpen) beforeOpen(d.file.id);
     openToolFile(kind,d.file.id);
   }catch(e){ toast(window.moreLoad?moreLoad.say('Couldn’t create this file'):'Couldn’t create this file. Try again.'); }
   finally{ if(window.moreLoad) moreLoad.action(btn,false); }
@@ -1030,10 +1084,24 @@ async function renderLibraryWorkspace(){
     ]);
     const lib=libR.ok?(await libR.json()).items||[]:[];
     const assets=astR.ok?(await astR.json()).assets||[]:[];
-    itemsEl.innerHTML=lib.length?lib.map(i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${i.kind==='megstudio-block'||i.payload&&i.payload.block?`<button class="btn-new" style="margin:8px" onclick="libraryInsertMegBlock('${esc(i.id)}')">Use in Megstudio</button>`:''}</div>`).join('')
+    itemsEl.innerHTML=lib.length?lib.map(i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${!phoneDashboard&&(i.kind==='megstudio-block'||i.payload&&i.payload.block)?`<button class="btn-new" style="margin:8px" onclick="libraryInsertMegBlock('${esc(i.id)}')">Use in Megstudio</button>`:''}</div>`).join('')
       :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No saved components — save blocks from Megstudio or add one here.</div></div>';
-    assetsEl.innerHTML=assets.length?assets.map(a=>`<div class="file-card"><div class="file-thumb" onclick="libraryUseAsset('${esc(a.url)}','${esc(a.name||'Photo')}')"><img src="${esc(a.url)}" style="width:100%;height:100%;object-fit:cover;cursor:pointer" loading="lazy" title="Insert in Megstudio"/></div><div class="file-info"><div class="file-name">${esc(a.name)}</div><div class="file-meta">${Math.round((a.size||0)/1024)} KB · <a href="#" onclick="libraryUseAsset('${esc(a.url)}','Photo: ${esc(a.name||'Library')}');return false">→ Megstudio</a></div></div></div>`).join('')
+    assetsEl.innerHTML=assets.length?assets.map((asset,index)=>`<div class="file-card">
+      <div class="file-thumb"><img src="${esc(asset.url)}" style="width:100%;height:100%;object-fit:cover" loading="lazy" alt=""></div>
+      <div class="file-info"><div class="file-name">${esc(asset.name)}</div>
+        <div class="file-meta">${Math.round((asset.size||0)/1024)} KB</div>
+        <button type="button" class="btn-new" data-asset-index="${index}">${phoneDashboard?'Edit in Photolab':'Use in Megstudio'}</button>
+      </div></div>`).join('')
       :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No images uploaded yet.</div></div>';
+    assetsEl.querySelectorAll('[data-asset-index]').forEach(btn=>{
+      const asset=assets[Number(btn.dataset.assetIndex)];
+      const name=asset.name||'Untitled photo';
+      const openAsset=()=>libraryUseAsset(asset.url,name,btn);
+      btn.addEventListener('click',openAsset);
+      if(!phoneDashboard){
+        btn.closest('.file-card').querySelector('.file-thumb').addEventListener('click',openAsset);
+      }
+    });
   }catch(e){
     const msg=window.moreLoad?moreLoad.say('Couldn’t load library'):'Couldn’t load library. Try again.';
     if(window.moreLoad){
@@ -1050,7 +1118,13 @@ async function libraryAddItem(){
     .then(r=>r.ok?renderLibraryWorkspace():Promise.reject()).catch(()=>toast('Failed to save'));
 }
 
-async function libraryUseAsset(url,credit){
+async function libraryUseAsset(url,credit,btn){
+  if(phoneDashboard){
+    await createToolFile('photolab',credit,btn,id=>{
+      sessionStorage.setItem('more_photolab_open',JSON.stringify({src:url,name:credit,id}));
+    });
+    return;
+  }
   sessionStorage.setItem('more_meg_insert',JSON.stringify({url,credit:credit||'Photo: Library'}));
   const mags=megFiles();
   if(mags.length===1){ window.location.href='megstudio.html#file='+mags[0].id+''; return; }
@@ -1362,6 +1436,8 @@ async function doCreate(name){
 function showCtx(e,id,name){
   e.preventDefault(); e.stopPropagation();
   CTX_ID=id; CTX_NAME=name;
+  const file=FILES.find(item=>item.id===id);
+  document.getElementById('ctx-open-canvas').hidden=phoneDashboard&&file&&requiresCanvas(file);
   const m=document.getElementById('ctx'); m.classList.add('open');
   const anchor=e.target.closest('.file-menu-btn');
   const bounds=anchor&&anchor.getBoundingClientRect();
@@ -1374,6 +1450,7 @@ document.addEventListener('click',()=>document.getElementById('ctx').classList.r
 function ctxOpen(){
   if(!CTX_ID) return;
   const f=FILES.find(x=>x.id===CTX_ID);
+  if(phoneDashboard&&f&&requiresCanvas(f)) return;
   const kind=f&&f.kind;
   if(kind==='flowmap'){ window.location.href='megstudio.html#file='+CTX_ID; return; }
   else if(kind==='photolab') openToolFile('photolab', CTX_ID);
@@ -1414,6 +1491,9 @@ async function ctxDelete(){
 // ── LOGOUT ──
 async function handleLogout(){
   if(!await MoreDialog.confirm('Sign out?')) return;
+  if(USER){
+    try { sessionStorage.removeItem('more_phone_chat:'+USER.id); } catch (_) {}
+  }
   clearAuth();
 }
 async function clearAuth(){
@@ -1500,7 +1580,90 @@ document.querySelectorAll('.tp-waitlist-btn').forEach(btn => {
 });
 
 paintHubLoadings();
-init();
+if(phoneDashboard){
+  const browse=document.getElementById('browse-media');
+  browse.hidden=false;
+  browse.addEventListener('click',()=>MoreLibrary.open({browseOnly:true}));
+
+  const canvas=new URLSearchParams(location.search).get('canvas');
+  if(canvas){
+    const notice=document.createElement('p');
+    notice.className='more-phone-banner';
+    notice.setAttribute('role','status');
+    notice.textContent='Open this canvas on a larger screen to edit it.';
+    document.getElementById('view-design').prepend(notice);
+  }
+}
+
+function initPhoneChat(){
+  const form=document.getElementById('phone-chat-form');
+  const input=document.getElementById('phone-chat-input');
+  const log=document.getElementById('phone-chat-log');
+  const status=document.getElementById('phone-chat-status');
+  const send=form.querySelector('button');
+  const clear=document.getElementById('phone-chat-clear');
+  const storageKey='more_phone_chat:'+USER.id;
+  let messages=[];
+  try { messages=JSON.parse(sessionStorage.getItem(storageKey))||[]; } catch (_) {}
+
+  function appendChatMessage(role,content){
+    const entry=document.createElement('div');
+    entry.className='phone-chat-message';
+    const author=document.createElement('strong');
+    author.textContent=role==='user'?'You':'More';
+    const text=document.createElement('span');
+    text.textContent=content;
+    entry.append(author,text);
+    log.append(entry);
+  }
+
+  messages.forEach(message=>appendChatMessage(message.role,message.content));
+  send.disabled=false;
+  clear.disabled=!messages.length;
+  clear.addEventListener('click',()=>{
+    messages=[];
+    log.replaceChildren();
+    clear.disabled=true;
+    status.textContent='';
+    try { sessionStorage.removeItem(storageKey); } catch (_) {}
+  });
+
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const content=input.value.trim();
+    if(!content||send.disabled) return;
+    send.disabled=true;
+    clear.disabled=true;
+    input.readOnly=true;
+    status.textContent='Waiting for a reply…';
+    const message={role:'user',content};
+    appendChatMessage(message.role,message.content);
+    try{
+      const response=await fetchTimeout(API+'/ai/messages',{
+        method:'POST',
+        headers:{Authorization:'Bearer '+TOKEN,'Content-Type':'application/json'},
+        body:JSON.stringify({messages:[...messages.slice(-10),message],max_tokens:1024})
+      },45000);
+      const data=await response.json();
+      if(!response.ok||!data.text) throw new Error(data.error||'No reply received. Try again.');
+      const reply={role:'assistant',content:data.text};
+      messages=[...messages.slice(-38),message,reply];
+      try { sessionStorage.setItem(storageKey,JSON.stringify(messages)); } catch (_) {}
+      appendChatMessage(reply.role,reply.content);
+      input.value='';
+      status.textContent='';
+    }catch(error){
+      log.lastElementChild.remove();
+      status.textContent=error.message||'Couldn’t send the message. Try again.';
+    }finally{
+      send.disabled=false;
+      clear.disabled=!messages.length;
+      input.readOnly=false;
+    }
+  });
+}
+
+if(TOKEN) init();
 </script>
 <script src="/js/error-handler.js"></script>
 </body>
